@@ -1055,11 +1055,17 @@ canvas.addEventListener(
     } else if (settings.wheelPan) {
       follow = false;
       rig.panScreen(e.clientX, e.clientY, e.clientX - dx, e.clientY - dy);
-    } else if (settings.wheelTilt) {
-      // scroll up looks more from above, scroll down lowers towards a side view
-      rig.tilt(-dy * 0.0016);
     } else {
-      zoomBy();
+      // scroll left and right rotates; ignore a small sideways drift on a vertical scroll
+      // (and the reverse) so a plain scroll does one thing
+      const ax = Math.abs(dx);
+      const ay = Math.abs(dy);
+      if (ax > ay * 0.3) rig.rotate(dx * 0.003, true);
+      if (ay > ax * 0.3) {
+        // scroll up looks more from above, scroll down lowers towards a side view
+        if (settings.wheelTilt) rig.tilt(-dy * 0.0016);
+        else zoomBy();
+      }
     }
   },
   { passive: false },

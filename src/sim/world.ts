@@ -5,7 +5,7 @@
 
 import { hungarian } from './assign.ts';
 import { type Formation, legalizeSlots, placeSlots, slotOffsets } from './formation.ts';
-import { generateMap, isBlocked, nearestWalkable, ROAD_PERIOD, ROAD_WIDTH, tileCenter, tileOf, TILE, type GameMap } from './map.ts';
+import { generateMap, isBlocked, isRoad, nearestWalkable, ROAD_PERIOD, ROAD_WIDTH, tileCenter, tileOf, TILE, type GameMap } from './map.ts';
 import { Hasher, ONE, dist, idiv, isqrt, normalize } from './math.ts';
 import { findPath, pathLength, smoothPath } from './path.ts';
 import { nextInt, seedRng, type RngState } from './rng.ts';
@@ -1087,6 +1087,20 @@ function spotAgent(w: World, u: Unit): Unit | null {
   return best;
 }
 
+/** A road tile 20-60 m away for the next leg of a patrol. */
+function patrolTile(w: World, cx: number, cy: number): [number, number] | null {
+  const m = w.map;
+  for (let tries = 0; tries < 24; tries++) {
+    const x = cx - 60 + nextInt(w.rng, 121);
+    const y = cy - 60 + nextInt(w.rng, 121);
+    if (x < 2 || y < 2 || x >= m.w - 2 || y >= m.h - 2) continue;
+    if (!isRoad(x, y) || isBlocked(m, x, y)) continue;
+    const d = dist(x, y, cx, cy);
+    if (d >= 20 && d <= 60) return [x, y];
+  }
+  return randomWalkableTile(w, cx, cy, 24);
+}
+
 function isLeader(w: World, u: Unit): boolean {
   for (const v of w.units) if (v.kind === HOSTILE && v.group === u.group && v.hp > 0) return v.id === u.id;
   return false;
@@ -1105,8 +1119,9 @@ function hostileThink(w: World, u: Unit): void {
       return;
     }
     if (!isLeader(w, u)) return;
-    u.idle = 120 + nextInt(w.rng, 220);
-    const t = randomWalkableTile(w, tileOf(u.x), tileOf(u.y), 24);
+    // keep walking the streets: a short look round, then off to another road
+    u.idle = 10 + nextInt(w.rng, 30);
+    const t = patrolTile(w, tileOf(u.x), tileOf(u.y));
     if (!t) return;
     const ids: number[] = [];
     for (const v of w.units) {

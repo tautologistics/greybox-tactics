@@ -1,5 +1,9 @@
 # Completed
 
+- 2026-12-12: Sideways scroll (trackpad swipe or tilt wheel) rotates the camera;
+  hostile squads now patrol continuously, road to road 20-60 m apart, with short
+  pauses (Chris couldn't reach them before). 34 tests.
+
 - 2026-12-12: M2 first slice, the skirmish: weapons, unit types and stances as
   content data (`src/content/combat.ts`); health, line of fire, hit chance with
   distance and movement; hostile squads that patrol, spot (stance-dependent),

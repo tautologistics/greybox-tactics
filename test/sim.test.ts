@@ -509,6 +509,21 @@ describe('combat', () => {
     expect(ag.every((u) => u.focus === 0)).toBe(true);
   });
 
+  it('hostile squads keep walking the streets when nothing is going on', () => {
+    const w = createWorld({ seed: 5, agents: 1, civilians: 0, hostiles: 8, size: 192, incidents: false });
+    const ho = w.units.filter((u) => u.kind === HOSTILE);
+    const start = ho.map((u) => [u.x, u.y]);
+    let movingTicks = 0;
+    const T = 1200;
+    for (let i = 0; i < T; i++) {
+      step(w);
+      if (ho.some((u) => u.moving)) movingTicks++;
+    }
+    expect(movingTicks / T).toBeGreaterThan(0.8);
+    // each squad has wandered well away from where it started
+    for (let g = 0; g < 2; g++) expect(dist(ho[g * 4].x, ho[g * 4].y, start[g * 4][0], start[g * 4][1])).toBeGreaterThan(15000);
+  });
+
   it('gunfire is heard: shots make gunfire events', () => {
     const { w } = skirmish(1);
     expect(w.incidents.some((i) => i.kind === 0)).toBe(true);

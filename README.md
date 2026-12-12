@@ -47,7 +47,7 @@ The in-game `?` button lists every control. Short version:
   a waypoint.
 - **Mouse:** left click selects or moves, Shift+click adds a waypoint, left
   drag box-selects, right drag moves with facing, middle drag, Space+drag or Ctrl/Cmd+drag pans, Alt+drag orbits,
-  wheel tilts (top-down to side view), Ctrl/Cmd+wheel or pinch zooms at cursor, Shift+wheel rotates.
+  wheel tilts (top-down to side view), Ctrl/Cmd+wheel or pinch zooms at cursor, Shift+wheel or sideways scroll rotates.
 - **Keyboard:** WASD pan, Q/E rotate, R/F tilt, 1–9 select, Z X C V B
   formations, K stance, Space tap focus, N test event under the mouse, J jump to alert, Backspace back, P pause.
 - **Combat:** click or tap a visible enemy to attack it. Covert / Ready /
