@@ -1,5 +1,19 @@
 # Decisions
 
+## 2026-12-12 Waypoint routes as one concatenated path
+Chris asked for multi-waypoint orders: a plain click replaces the target,
+a modifier adds waypoints. Mouse uses Shift (also with right click and right
+drag). Touch uses a Route toggle: the first tap starts a new route, each tap
+after adds a waypoint, matching "click, then Shift+click" on desktop.
+In the sim a queued move (`queue: true`) appends a leg from each unit's
+current goal to its new slot. Slots for the new leg are assigned from the
+units' previous goals, not their current positions, so the formation stays
+consistent. All legs live in one path, so units pass through waypoints
+without stopping and arrive-together pacing covers the whole route. `legs`
+records each leg's target and end index so a stuck unit re-routes to its
+current leg and keeps the rest; a unit crowded at an intermediate waypoint
+skips on to the next leg.
+
 ## 2026-12-12 Mechanics and controls before anything else
 Chris: gameplay mechanics come first; gray cubes in a gray box world are fine.
 Priorities are pathfinding, intelligent dispatch, group formations, and the

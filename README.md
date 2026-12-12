@@ -42,7 +42,9 @@ The in-game `?` button lists every control. Short version:
 - **Touch:** tap agent to select, tap ground to move, press and hold then drag
   to set facing, one finger pans (flick to glide), two fingers pan, pinch and
   twist together, the camera puck rotates and tilts, tap the minimap to jump.
-- **Mouse:** left click selects or moves, left drag box-selects, right drag
-  moves with facing, middle drag pans, Alt+drag orbits, wheel zooms at cursor.
+  Turn on Route to tap out a path: the first tap starts it, each later tap adds
+  a waypoint.
+- **Mouse:** left click selects or moves, Shift+click adds a waypoint, left
+  drag box-selects, right drag moves with facing, middle drag pans, Alt+drag orbits, wheel zooms at cursor.
 - **Keyboard:** WASD pan, Q/E rotate, R/F tilt, 1–9 select, Z X C V B
   formations, Space focus, J jump to alert, Backspace back, P pause.

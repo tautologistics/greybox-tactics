@@ -66,6 +66,16 @@ ptr('pointerdown', canvas, 400, 350, { ...T, id: 14 }); ptr('pointerdown', canva
 ptr('pointermove', canvas, 380, 330, { ...T, id: 14 }); ptr('pointermove', canvas, 640, 400, { ...T, id: 15 });
 ptr('pointerup', canvas, 640, 400, { ...T, id: 15 }); ptr('pointermove', canvas, 360, 320, { ...T, id: 14 }); ptr('pointerup', canvas, 360, 320, { ...T, id: 14 });
 const ordersAfterTouch = w.graybox.world.log.length;
+// waypoints: shift+click with mouse, and route mode on touch
+ptr('pointerdown', canvas, 650, 420, { shift: true }); ptr('pointerup', canvas, 650, 420, { shift: true });
+const shiftCmd = w.graybox.world.log[w.graybox.world.log.length - 1];
+w.document.getElementById('routeBtn').click();
+ptr('pointerdown', canvas, 450, 300, { ...T, id: 21 }); ptr('pointerup', canvas, 450, 300, { ...T, id: 21 });
+ptr('pointerdown', canvas, 480, 260, { ...T, id: 22 }); ptr('pointerup', canvas, 480, 260, { ...T, id: 22 });
+const routeCmds = w.graybox.world.log.slice(-2).map((c) => !!c.queue);
+const legs = Math.max(...[...w.graybox.selected].map((id) => w.graybox.world.units[id - 1].legs.length / 3));
+w.document.getElementById('routeBtn').click();
+console.log(JSON.stringify({ shiftQueued: !!shiftCmd?.queue, routeCmds, legs }));
 const yaw0 = w.graybox.rig.t.yaw, pitch0 = w.graybox.rig.t.pitch;
 // puck and minimap
 const puck = w.document.getElementById('puck');
@@ -95,6 +105,8 @@ const problems = [...errors];
 if (st.renders < 50) problems.push(`only ${st.renders} frames rendered`);
 if (ordersAfterMouse < 2) problems.push('mouse orders were not issued');
 if (ordersAfterTouch < ordersAfterMouse + 2) problems.push('touch orders were not issued');
+if (!shiftCmd?.queue) problems.push('shift+click did not add a waypoint');
+if (routeCmds[0] !== false || routeCmds[1] !== true) problems.push('route mode did not start then extend a route');
 console.log(problems.length ? 'FAIL\n' + problems.slice(0, 8).join('\n') : 'OK');
 w.close();
 process.exit(problems.length ? 1 : 0);

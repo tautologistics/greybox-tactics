@@ -1,5 +1,8 @@
 # Completed
 
+- 2026-12-12: Waypoint routes. Shift+click (mouse) or the Route toggle (touch)
+  adds waypoints; units flow through them without stopping, re-forming at
+  each one, and arrive together at the end. Two sim tests and smoke checks.
 - 2026-12-12: Graybox client: Three.js renderer, camera rig, HUD, minimap,
   touch/mouse/keyboard input, single-file build, headless smoke test.
 - 2026-12-12: Sim core: procedural city, A* with smoothing, formations with

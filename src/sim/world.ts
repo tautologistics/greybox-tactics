@@ -51,6 +51,12 @@ export interface Unit {
   order: number;
   /** Target arrival tick for arrive-together. */
   arriveBy: number;
+  /**
+   * Route legs, flattened [x, y, endIdx, ...]: each leg's target slot and the
+   * path index at which that leg is complete. The path holds every leg
+   * concatenated, so units flow through waypoints without stopping.
+   */
+  legs: number[];
 }
 
 export interface MoveCmd {
@@ -66,6 +72,8 @@ export interface MoveCmd {
   fy?: number;
   /** Arrive together: slow the closer units so everyone arrives at once. */
   together: boolean;
+  /** Add this as a waypoint after the current route instead of replacing it. */
+  queue?: boolean;
 }
 export interface StopCmd {
   t: 'stop';
@@ -142,6 +150,7 @@ function makeUnit(id: number, kind: number, x: number, y: number): Unit {
     idle: 0,
     order: 0,
     arriveBy: 0,
+    legs: [],
   };
 }
 
@@ -239,8 +248,12 @@ export function planMove(
   spacing: number,
   fxIn?: number,
   fyIn?: number,
+  fromGoals = false,
 ): MovePlan | null {
   const units = ids.map((id) => unitById(w, id)).filter((u): u is Unit => !!u);
+  // where each unit starts this leg from: its current goal when appending a waypoint
+  const ox = (u: Unit): number => (fromGoals && u.moving ? u.goalX : u.x);
+  const oy = (u: Unit): number => (fromGoals && u.moving ? u.goalY : u.y);
   if (units.length === 0) return null;
   const m = w.map;
   let cx = x;
@@ -258,8 +271,8 @@ export function planMove(
     let sx = 0;
     let sy = 0;
     for (const u of units) {
-      sx += u.x;
-      sy += u.y;
+      sx += ox(u);
+      sy += oy(u);
     }
     const mx = idiv(sx, units.length);
     const my = idiv(sy, units.length);
@@ -271,7 +284,7 @@ export function planMove(
   const ideal = n === 1 ? ([[cx, cy]] as [number, number][]) : placeSlots(slotOffsets(formation, n, spacing), cx, cy, fx, fy);
   const legal = legalizeSlots(m, cx, cy, ideal, r, Math.max(2 * r + 150, idiv(spacing * 4, 5)));
   // assign slots to units minimising total straight-line distance
-  const cost = units.map((u) => legal.map(([sx, sy]) => dist(u.x, u.y, sx, sy)));
+  const cost = units.map((u) => legal.map(([sx, sy]) => dist(ox(u), oy(u), sx, sy)));
   const assign = hungarian(cost);
   return {
     cx,
@@ -307,24 +320,81 @@ function routeUnit(w: World, u: Unit, gx: number, gy: number): boolean {
   u.pathIdx = 0;
   u.goalX = gx;
   u.goalY = gy;
+  u.legs = [gx, gy, u.path.length];
   u.moving = true;
   u.bestDist = Infinity;
   u.noProgress = 0;
   return true;
 }
 
+/** Append a leg from the unit's current goal to (gx, gy). False if unreachable. */
+function appendLeg(w: World, u: Unit, gx: number, gy: number): boolean {
+  const m = w.map;
+  let sx = tileOf(u.goalX);
+  let sy = tileOf(u.goalY);
+  if (isBlocked(m, sx, sy)) [sx, sy] = nearestWalkable(m, sx, sy);
+  let gtx = tileOf(gx);
+  let gty = tileOf(gy);
+  if (isBlocked(m, gtx, gty)) {
+    [gtx, gty] = nearestWalkable(m, gtx, gty);
+    gx = tileCenter(gtx);
+    gy = tileCenter(gty);
+  }
+  w.stats.pathsThisTick++;
+  w.stats.pathsTotal++;
+  const tiles = findPath(m, sx, sy, gtx, gty, 40000);
+  if (!tiles) return false;
+  const seg = smoothPath(m, u.goalX, u.goalY, tiles, gx, gy, u.radius - 20);
+  for (const v of seg) u.path.push(v);
+  u.goalX = gx;
+  u.goalY = gy;
+  u.legs.push(gx, gy, u.path.length);
+  return true;
+}
+
+/**
+ * Re-route to the current leg's target after getting stuck, keeping the
+ * later legs of the route.
+ */
+function rerouteKeepingLegs(w: World, u: Unit): void {
+  let k = 0;
+  while (k < u.legs.length && u.legs[k + 2] <= u.pathIdx) k += 3;
+  if (k >= u.legs.length) {
+    routeUnit(w, u, u.goalX, u.goalY);
+    return;
+  }
+  const tail = u.path.slice(u.legs[k + 2]);
+  const later = u.legs.slice(k + 3);
+  const oldEnd = u.legs[k + 2];
+  const finalX = u.goalX;
+  const finalY = u.goalY;
+  if (!routeUnit(w, u, u.legs[k], u.legs[k + 1])) return;
+  const base = u.path.length;
+  for (const v of tail) u.path.push(v);
+  for (let i = 0; i < later.length; i += 3) u.legs.push(later[i], later[i + 1], later[i + 2] - oldEnd + base);
+  if (later.length) {
+    u.goalX = finalX;
+    u.goalY = finalY;
+  }
+}
+
 function applyMove(w: World, c: MoveCmd): void {
-  const plan = planMove(w, c.ids, c.x, c.y, c.formation, c.spacing, c.fx, c.fy);
+  const plan = planMove(w, c.ids, c.x, c.y, c.formation, c.spacing, c.fx, c.fy, !!c.queue);
   if (!plan) return;
   const routed: Unit[] = [];
   plan.ids.forEach((id, i) => {
     const u = unitById(w, id)!;
     const [sx, sy] = plan.slots[i];
-    u.repaths = 0;
     u.order = 0;
     u.goalFx = plan.fx;
     u.goalFy = plan.fy;
     u.speed = u.maxSpeed;
+    if (c.queue && u.moving && u.path.length > 0) {
+      if (appendLeg(w, u, sx, sy)) routed.push(u);
+      else routed.push(u); // keep going on the existing route
+      return;
+    }
+    u.repaths = 0;
     if (routeUnit(w, u, sx, sy)) {
       routed.push(u);
     }
@@ -373,6 +443,7 @@ function applyCommand(w: World, c: Command): void {
         const u = unitById(w, id);
         if (!u) continue;
         u.path = [];
+        u.legs = [];
         u.moving = false;
         u.order = 0;
         u.goalX = u.x;
@@ -535,19 +606,36 @@ function checkProgress(w: World, u: Unit): void {
     arrive(u);
     return;
   }
+  // crowded at an intermediate waypoint: carry on with the next leg
+  if (u.noProgress > 15 && skipCrowdedWaypoint(u)) return;
   if (u.noProgress > 30) {
     if (u.repaths >= 4) {
       arrive(u);
       return;
     }
     u.repaths++;
-    routeUnit(w, u, u.goalX, u.goalY);
+    rerouteKeepingLegs(w, u);
   }
+}
+
+function skipCrowdedWaypoint(u: Unit): boolean {
+  for (let k = 0; k + 3 < u.legs.length; k += 3) {
+    if (u.legs[k + 2] <= u.pathIdx) continue;
+    if (dist(u.x, u.y, u.legs[k], u.legs[k + 1]) < 900) {
+      u.pathIdx = u.legs[k + 2];
+      u.bestDist = Infinity;
+      u.noProgress = 0;
+      return true;
+    }
+    return false;
+  }
+  return false;
 }
 
 function arrive(u: Unit): void {
   u.moving = false;
   u.path = [];
+  u.legs = [];
   u.pathIdx = 0;
   u.speed = u.maxSpeed;
   u.order = 0;
@@ -628,6 +716,8 @@ export function hashWorld(w: World): string {
     h.int(u.idle);
     h.int(u.order);
     h.int(u.arriveBy);
+    h.int(u.legs.length);
+    for (const v of u.legs) h.int(v);
   }
   for (const e of w.incidents) {
     h.int(e.id);
@@ -674,7 +764,7 @@ export function restore(s: Snapshot): World {
     map: generateMap(c.opts.seed),
     tick: c.tick,
     rng: Uint32Array.from(c.rng),
-    units: c.units.map((u) => ({ ...u, bestDist: u.bestDist ?? Infinity })),
+    units: c.units.map((u) => ({ ...u, legs: u.legs ?? [], bestDist: u.bestDist ?? Infinity })),
     nextId: c.nextId,
     incidents: c.incidents,
     nextIncident: c.nextIncident,

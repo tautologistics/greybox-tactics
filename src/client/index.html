@@ -140,6 +140,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
     <button id="focusBtn" title="Centre on selection (Space)">Focus</button>
     <button id="followBtn" title="Follow selection (L)">Follow</button>
     <button id="boxBtn" title="Touch: next drag draws a selection box">Box</button>
+    <button id="routeBtn" title="Route: first tap starts a route, each later tap adds a waypoint (mouse: Shift+click)">Route</button>
     <button id="stopBtn" title="Stop (H)">Stop</button>
   </div>
   <div class="row" id="fmtRow">
@@ -160,7 +161,8 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
     <h3>Touch</h3>
     <table>
       <tr><td>Tap agent</td><td>Select it. Tap a squad chip to select; long-press a chip to add or remove.</td></tr>
-      <tr><td>Tap ground</td><td>Move the selection there, in the current formation.</td></tr>
+      <tr><td>Tap ground</td><td>Move the selection there, in the current formation. A new tap replaces the target.</td></tr>
+      <tr><td>Route button</td><td>Turn it on, then tap a series of points: the first tap starts a route, each tap after adds a waypoint. Turn it off to go back to plain taps.</td></tr>
       <tr><td>Press and hold, then drag</td><td>With a selection: drag the arrow to set the facing, release to send. With none: draw a selection box.</td></tr>
       <tr><td>One finger drag</td><td>Pan. Flick to glide.</td></tr>
       <tr><td>Two fingers</td><td>Pan, pinch to zoom and twist to rotate, all at once.</td></tr>
@@ -171,7 +173,8 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
     </table>
     <h3>Mouse</h3>
     <table>
-      <tr><td>Left click</td><td>Select agent (Shift adds). On ground: move the selection.</td></tr>
+      <tr><td>Left click</td><td>Select agent (Shift adds). On ground: move the selection, replacing any route.</td></tr>
+      <tr><td>Shift + click on ground</td><td>Add a waypoint to the end of the route. Works with right click and right drag too.</td></tr>
       <tr><td>Left drag</td><td>Selection box (Shift adds).</td></tr>
       <tr><td>Right click / right drag</td><td>Move / move with facing. Right drag with nothing selected pans.</td></tr>
       <tr><td>Middle drag</td><td>Pan.</td></tr>
@@ -191,7 +194,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
       <tr><td>J / Backspace</td><td>Jump to newest alert / back to previous view</td></tr>
       <tr><td>P , .</td><td>Pause, slower, faster. Orders work while paused.</td></tr>
       <tr><td>O</td><td>Toggle orthographic camera</td></tr>
-      <tr><td>Esc</td><td>Deselect, close panels</td></tr>
+      <tr><td>Esc</td><td>Close panels, turn Route off, deselect</td></tr>
     </table>
     <p class="hint">Red alerts appear every 30 seconds somewhere in the city. They exist to practise getting the camera and the squad there fast.</p>
   </div>

@@ -86,6 +86,9 @@ let paused = false;
 let acc = 0;
 let follow = false;
 let boxArmed = false;
+/** Touch route mode: the first tap starts a new route, later taps add waypoints. */
+let routeArmed = false;
+let routeFresh = false;
 let previewHold = 0;
 let lastPlan: MovePlan | null = null;
 const seenIncidents = new Set<number>();
@@ -230,7 +233,7 @@ function inMap(x: number, z: number): boolean {
   return x >= 0 && z >= 0 && x < world.map.w && z < world.map.h;
 }
 
-function makeCmd(x: number, z: number, facing?: [number, number]): MoveCmd {
+function makeCmd(x: number, z: number, facing?: [number, number], queue = false): MoveCmd {
   const cmd: MoveCmd = {
     t: 'move',
     ids: [...selected].sort((a, b) => a - b),
@@ -240,6 +243,7 @@ function makeCmd(x: number, z: number, facing?: [number, number]): MoveCmd {
     spacing: SPACINGS[spacingIdx],
     together,
   };
+  if (queue) cmd.queue = true;
   if (facing) {
     cmd.fx = Math.round(facing[0] * 1024);
     cmd.fy = Math.round(facing[1] * 1024);
@@ -247,15 +251,23 @@ function makeCmd(x: number, z: number, facing?: [number, number]): MoveCmd {
   return cmd;
 }
 
-function previewFor(x: number, z: number, facing?: [number, number]): MovePlan | null {
-  const c = makeCmd(x, z, facing);
-  return planMove(world, c.ids, c.x, c.y, c.formation, c.spacing, c.fx, c.fy);
+function previewFor(x: number, z: number, facing?: [number, number], queue = false): MovePlan | null {
+  const c = makeCmd(x, z, facing, queue);
+  return planMove(world, c.ids, c.x, c.y, c.formation, c.spacing, c.fx, c.fy, queue);
 }
 
-function order(x: number, z: number, facing?: [number, number]): void {
+/** Whether the next order adds a waypoint. Shift (mouse) or route mode (touch). */
+function wantQueue(shift: boolean): boolean {
+  if (shift) return true;
+  if (routeArmed) return !routeFresh;
+  return false;
+}
+
+function order(x: number, z: number, facing?: [number, number], queue = false): void {
   if (selected.size === 0 || !inMap(x, z)) return;
-  const plan = previewFor(x, z, facing);
-  issue(world, makeCmd(x, z, facing));
+  if (routeArmed) routeFresh = false;
+  const plan = previewFor(x, z, facing, queue);
+  issue(world, makeCmd(x, z, facing, queue));
   scene.flashMarker(x, z);
   lastPlan = plan;
   previewHold = 0.9;
@@ -368,6 +380,7 @@ function refreshButtons(): void {
   $('togetherBtn').classList.toggle('on', together);
   $('followBtn').classList.toggle('on', follow);
   $('boxBtn').classList.toggle('on', boxArmed);
+  $('routeBtn').classList.toggle('on', routeArmed);
   $('pauseBtn').classList.toggle('on', paused);
   $('pauseBtn').textContent = paused ? '▶' : '❚❚';
   $('pauseBtn').setAttribute('aria-label', paused ? 'Resume' : 'Pause');
@@ -406,6 +419,13 @@ $('boxBtn').addEventListener('click', () => {
   if (boxArmed) toast('Drag to draw a selection box');
 });
 $('stopBtn').addEventListener('click', stopSelected);
+function setRoute(on: boolean): void {
+  routeArmed = on;
+  routeFresh = on;
+  refreshButtons();
+  toast(on ? 'Route: first tap starts a route, each tap after adds a waypoint' : 'Route off');
+}
+$('routeBtn').addEventListener('click', () => setRoute(!routeArmed));
 $('spacingBtn').addEventListener('click', () => {
   spacingIdx = (spacingIdx + 1) % SPACINGS.length;
   refreshButtons();
@@ -601,6 +621,7 @@ let mode: Mode = 'none';
 let boxAdd = false;
 let longTimer = 0;
 let orderPoint: [number, number] | null = null;
+let orderQueue = false;
 let multiBase: { mx: number; my: number; d: number; a: number } | null = null;
 let panSamples: { t: number; dx: number; dz: number }[] = [];
 let lastTap = { t: 0, id: -1 as number | null };
@@ -635,15 +656,16 @@ function facingFrom(x: number, y: number): [number, number] | undefined {
 function updateFacingPreview(x: number, y: number): void {
   if (!orderPoint) return;
   const f = facingFrom(x, y);
-  const plan = previewFor(orderPoint[0], orderPoint[1], f);
+  const plan = previewFor(orderPoint[0], orderPoint[1], f, orderQueue);
   scene.setPreview(plan, true);
   previewHold = 0;
 }
 
-function beginFacing(sx: number, sy: number): boolean {
+function beginFacing(sx: number, sy: number, shift = false): boolean {
   const g = rig.groundAt(sx, sy);
   if (!g || selected.size === 0 || !inMap(g.x, g.z)) return false;
   orderPoint = [g.x, g.z];
+  orderQueue = wantQueue(shift);
   mode = 'facing';
   modeTag.style.display = 'block';
   updateFacingPreview(sx, sy);
@@ -652,7 +674,7 @@ function beginFacing(sx: number, sy: number): boolean {
 
 function endFacing(x: number, y: number, send: boolean): void {
   modeTag.style.display = 'none';
-  if (send && orderPoint) order(orderPoint[0], orderPoint[1], facingFrom(x, y));
+  if (send && orderPoint) order(orderPoint[0], orderPoint[1], facingFrom(x, y), orderQueue);
   else scene.setPreview(null, false);
   orderPoint = null;
 }
@@ -668,9 +690,10 @@ function tapAt(x: number, y: number, add: boolean, radius: number): void {
     return;
   }
   lastTap = { t: now, id: null };
-  if (!settings.leftMove || selected.size === 0) return;
+  if (selected.size === 0) return;
+  if (!settings.leftMove && !add && !routeArmed) return;
   const g = rig.groundAt(x, y);
-  if (g) order(g.x, g.z);
+  if (g) order(g.x, g.z, undefined, wantQueue(add));
 }
 
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -776,7 +799,7 @@ canvas.addEventListener('pointermove', (e) => {
       showBox(p.x0, p.y0, p.x, p.y);
       break;
     case 'rightPending':
-      if (moved > 5) beginFacing(p.x0, p.y0);
+      if (moved > 5) beginFacing(p.x0, p.y0, e.shiftKey);
       break;
     case 'facing':
       updateFacingPreview(p.x, p.y);
@@ -830,7 +853,7 @@ function finishPointer(e: PointerEvent, cancelled: boolean): void {
         break;
       case 'rightPending': {
         const g = rig.groundAt(p.x, p.y);
-        if (g) order(g.x, g.z);
+        if (g) order(g.x, g.z, undefined, wantQueue(e.shiftKey));
         break;
       }
       case 'facing':
@@ -980,6 +1003,8 @@ window.addEventListener('keydown', (e) => {
       else if (mode === 'facing') {
         endFacing(0, 0, false);
         mode = 'none';
+      } else if (routeArmed) {
+        setRoute(false);
       } else {
         selected.clear();
         follow = false;

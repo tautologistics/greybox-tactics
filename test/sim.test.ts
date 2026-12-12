@@ -220,6 +220,53 @@ describe('world', () => {
     expect(Math.max(...times) - Math.min(...times)).toBeLessThanOrEqual(12);
   });
 
+  it('queued waypoints are followed in order without stopping', () => {
+    const w = createWorld({ seed: 1, civilians: 0, incidents: false });
+    const ids = w.units.filter((u) => u.kind === AGENT).map((u) => u.id);
+    const ax = tileCenter(80);
+    const ay = tileCenter(55);
+    const bx = tileCenter(80);
+    const by = tileCenter(80);
+    issue(w, { t: 'move', ids, x: ax, y: ay, formation: 'column', spacing: 1500, together: true });
+    // where each unit's first-leg slot is
+    const legA = new Map(ids.map((id) => [id, [w.units[id - 1].legs[0], w.units[id - 1].legs[1]]]));
+    const plan = planMove(w, ids, bx, by, 'column', 1500, undefined, undefined, true)!;
+    issue(w, { t: 'move', ids, x: bx, y: by, formation: 'column', spacing: 1500, together: true, queue: true });
+    for (const id of ids) expect(w.units[id - 1].legs.length).toBe(6);
+    const nearA = new Set<number>();
+    const arrivedAt = new Map<number, number>();
+    for (let i = 0; i < 900 && arrivedAt.size < ids.length; i++) {
+      step(w);
+      for (const id of ids) {
+        const u = w.units[id - 1];
+        const [lx, ly] = legA.get(id)!;
+        if (Math.hypot(u.x - lx, u.y - ly) < 1500) nearA.add(id);
+        if (!u.moving && !arrivedAt.has(id)) {
+          // nobody stops at the first waypoint
+          expect(nearA.has(id)).toBe(true);
+          arrivedAt.set(id, w.tick);
+        }
+      }
+    }
+    expect(arrivedAt.size).toBe(ids.length);
+    expect(nearA.size).toBe(ids.length);
+    plan.ids.forEach((id, i) => {
+      const u = w.units[id - 1];
+      expect(Math.hypot(u.x - plan.slots[i][0], u.y - plan.slots[i][1])).toBeLessThan(800);
+    });
+    const times = [...arrivedAt.values()];
+    expect(Math.max(...times) - Math.min(...times)).toBeLessThanOrEqual(15);
+  });
+
+  it('a plain move after a route replaces the whole route', () => {
+    const w = createWorld({ seed: 1, civilians: 0, incidents: false });
+    const ids = w.units.filter((u) => u.kind === AGENT).map((u) => u.id);
+    issue(w, { t: 'move', ids, x: tileCenter(80), y: tileCenter(55), formation: 'line', spacing: 1500, together: false });
+    issue(w, { t: 'move', ids, x: tileCenter(80), y: tileCenter(80), formation: 'line', spacing: 1500, together: false, queue: true });
+    issue(w, { t: 'move', ids, x: tileCenter(55), y: tileCenter(30), formation: 'line', spacing: 1500, together: false });
+    for (const id of ids) expect(w.units[id - 1].legs.length).toBe(3);
+  });
+
   it('no unit ever ends a tick inside a wall', () => {
     const w = createWorld({ seed: 9, civilians: 60 });
     const ids = w.units.filter((u) => u.kind === AGENT).map((u) => u.id);
@@ -250,6 +297,8 @@ describe('determinism', () => {
       for (const [at, x, y] of orders) {
         if (t === at) issue(w, { t: 'move', ids, x: tileCenter(x), y: tileCenter(y), formation: 'wedge', spacing: 1400, together: true });
       }
+      // a queued waypoint route as well
+      if (t === 460) issue(w, { t: 'move', ids, x: tileCenter(70), y: tileCenter(100), formation: 'column', spacing: 1400, together: true, queue: true });
       step(w);
     }
     return w;

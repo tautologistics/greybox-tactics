@@ -117,6 +117,10 @@ export class Scene {
   private marker: THREE.Mesh;
   private markerT = 0;
   private incidentGroup = new THREE.Group();
+  private wpGroup = new THREE.Group();
+  private wpPool: THREE.Mesh[] = [];
+  private wpGeo = new THREE.CircleGeometry(0.2, 16).rotateX(-Math.PI / 2);
+  private wpMat = new THREE.MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.9, depthTest: false, depthWrite: false });
   private incidentPool: THREE.Group[] = [];
   private tmpM = new THREE.Matrix4();
   private tmpQ = new THREE.Quaternion();
@@ -135,7 +139,7 @@ export class Scene {
     const sun = new THREE.DirectionalLight(0xffffff, 1.6);
     sun.position.set(0.6, 1, 0.35);
     this.scene.add(sun);
-    this.scene.add(this.mapGroup, this.ghostGroup, this.incidentGroup);
+    this.scene.add(this.mapGroup, this.ghostGroup, this.incidentGroup, this.wpGroup);
 
     // agent body with a nose so facing reads at a glance
     const body = new THREE.BoxGeometry(0.7, AGENT_H, 0.7);
@@ -256,6 +260,7 @@ export class Scene {
     if (this.agentViews.length + 0 !== w.units.filter((u) => u.kind === AGENT).length) this.rebuildUnits();
     let ci = 0;
     let ai = 0;
+    let wi = 0;
     const pts: number[] = [];
     for (let i = 0; i < w.units.length; i++) {
       const u = w.units[i];
@@ -273,6 +278,22 @@ export class Scene {
         v.ring.position.set(x, 0.02, z);
         (v.ring.material as THREE.MeshBasicMaterial).color.setHex(sel ? ACCENT : 0xbfbfbf);
         (v.ring.material as THREE.MeshBasicMaterial).opacity = sel ? 1 : 0.55;
+        if (sel && u.moving) {
+          // waypoints still ahead on this unit's route
+          for (let k = 0; k < u.legs.length; k += 3) {
+            if (u.legs[k + 2] <= u.pathIdx) continue;
+            let m = this.wpPool[wi];
+            if (!m) {
+              m = new THREE.Mesh(this.wpGeo, this.wpMat);
+              m.renderOrder = 10;
+              this.wpPool.push(m);
+              this.wpGroup.add(m);
+            }
+            m.visible = true;
+            m.position.set(mm(u.legs[k]), 0.04, mm(u.legs[k + 1]));
+            wi++;
+          }
+        }
         if (showPaths && sel && u.moving) {
           let lx = x;
           let lz = z;
@@ -290,6 +311,7 @@ export class Scene {
         this.civMesh.setMatrixAt(ci++, this.tmpM);
       }
     }
+    for (let k = wi; k < this.wpPool.length; k++) this.wpPool[k].visible = false;
     this.civMesh.count = ci;
     this.civMesh.instanceMatrix.needsUpdate = true;
     const g = this.pathLines.geometry;
