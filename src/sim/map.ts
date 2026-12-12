@@ -13,8 +13,11 @@ export interface GameMap {
   seed: number;
   /** 1 = blocked. Index = y * w + x. */
   blocked: Uint8Array;
-  /** Height in decimetres for blocked tiles (render only). */
+  /** Height in decimetres for blocked tiles. */
   height: Uint8Array;
+  /** 1 = a low obstacle (crate, car, low wall): blocks walking but not sight or
+   *  fire, and gives half cover. Missing = no low obstacles. */
+  low?: Uint8Array;
   /** Spawn tile (a street intersection). */
   spawnX: number;
   spawnY: number;
@@ -139,6 +142,32 @@ function clutter(m: GameMap, rng: RngState): void {
       if (ok) fill(m, x, y, w, h, 15);
     }
   }
+  // sidewalk furniture against building walls (planters, bins, barriers): low
+  // cover along the streets, never in front of an alley or a door
+  const n = Math.floor((m.w * m.h) / 140);
+  for (let i = 0; i < n; i++) {
+    const x = 1 + nextInt(rng, m.w - 2);
+    const y = 1 + nextInt(rng, m.h - 2);
+    if (isRoad(x, y) || isBlocked(m, x, y)) continue;
+    const px = x % ROAD_PERIOD;
+    const py = y % ROAD_PERIOD;
+    // which side the road is on; the building wall must be on the other side
+    let wx = 0;
+    let wy = 0;
+    if (px === ROAD_WIDTH) wx = 1;
+    else if (px === ROAD_PERIOD - 1) wx = -1;
+    else if (py === ROAD_WIDTH) wy = 1;
+    else if (py === ROAD_PERIOD - 1) wy = -1;
+    else continue;
+    const len = 1 + nextInt(rng, 2);
+    let ok = true;
+    for (let k = 0; k < len && ok; k++) {
+      const tx = x + (wy !== 0 ? k : 0);
+      const ty = y + (wx !== 0 ? k : 0);
+      if (isBlocked(m, tx, ty) || !isBlocked(m, tx + wx, ty + wy)) ok = false;
+    }
+    if (ok) fill(m, x, y, wy !== 0 ? len : 1, wx !== 0 ? len : 1, 9);
+  }
 }
 
 /** Make every walkable tile reachable from spawn; unreachable pockets become rubble. */
@@ -223,7 +252,21 @@ export function generateMap(seed: number, w = 128, h = 128): GameMap {
   clear(m, m.spawnX - 2, m.spawnY - 2, 5, 5);
 
   enforceConnectivity(m);
+  markLow(m);
   return m;
+}
+
+/** Obstacles up to this tall (decimetres) can be seen and shot over. */
+export const LOW_MAX = 16;
+
+function markLow(m: GameMap): void {
+  m.low = new Uint8Array(m.w * m.h);
+  for (let i = 0; i < m.w * m.h; i++) if (m.blocked[i] && m.height[i] <= LOW_MAX && m.height[i] > 6) m.low[i] = 1;
+}
+
+/** Blocks sight and fire: blocked and not a low obstacle. */
+export function isOpaque(m: GameMap, i: number): boolean {
+  return m.blocked[i] === 1 && !(m.low && m.low[i]);
 }
 
 /**

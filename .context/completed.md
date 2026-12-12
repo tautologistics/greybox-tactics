@@ -1,5 +1,12 @@
 # Completed
 
+- 2026-12-12: Cover. Low obstacles (crates, cars, plaza walls, new sidewalk
+  furniture) block walking but not sight or fire and give half cover; walls and
+  building corners give full cover, with a one-tile lean so units can fight
+  round corners. Units in a fight step into cover within 4 m. Client: warm tint
+  on low obstacles, cover mark by health bars, cover-tinted move previews.
+  38 tests.
+
 - 2026-12-12: Sideways scroll (trackpad swipe or tilt wheel) rotates the camera;
   hostile squads now patrol continuously, road to road 20-60 m apart, with short
   pauses (Chris couldn't reach them before). 34 tests.

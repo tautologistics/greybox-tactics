@@ -4,6 +4,9 @@ import { describe, expect, it } from 'vitest';
 import {
   AGENT,
   HOSTILE,
+  coverAgainst,
+  fireLine,
+  hitChance,
   addEvent,
   CALM,
   CIVILIAN,
@@ -527,5 +530,71 @@ describe('combat', () => {
   it('gunfire is heard: shots make gunfire events', () => {
     const { w } = skirmish(1);
     expect(w.incidents.some((i) => i.kind === 0)).toBe(true);
+  });
+});
+
+describe('cover', () => {
+  /** Open 40x24 map with a low wall (x = 20, y 6..17) and a building block (x 8..11, y 2..5). */
+  function coverMap(): GameMap {
+    const m = openMap(40, 24);
+    m.low = new Uint8Array(m.w * m.h);
+    for (let y = 6; y <= 17; y++) {
+      m.blocked[y * m.w + 20] = 1;
+      m.height[y * m.w + 20] = 10;
+      m.low[y * m.w + 20] = 1;
+    }
+    for (let y = 2; y <= 5; y++)
+      for (let x = 8; x <= 11; x++) {
+        m.blocked[y * m.w + x] = 1;
+        m.height[y * m.w + x] = 60;
+      }
+    return m;
+  }
+
+  it('a low wall gives half cover from the far side only; a building edge gives full', () => {
+    const m = coverMap();
+    expect(coverAgainst(m, 19, 10, 30, 10)).toBe(1); // tucked behind the wall
+    expect(coverAgainst(m, 19, 10, 5, 10)).toBe(0); // shooter on the same side
+    expect(coverAgainst(m, 19, 10, 20, 11)).toBe(0); // point blank
+    expect(coverAgainst(m, 12, 4, 2, 4)).toBe(2); // against the building, shooter beyond it
+    expect(coverAgainst(m, 12, 6, 2, 0)).toBe(2); // the building's corner shields a diagonal shot
+  });
+
+  it('shots pass over low walls, not through buildings, and can lean round a corner', () => {
+    const m = coverMap();
+    expect(tileLine(m, 15, 10, 30, 10)).toBe(true);
+    expect(tileLine(m, 2, 4, 20, 4)).toBe(false);
+    // a unit just past the building's corner leans out to see along the street
+    expect(fireLine(m, 12, 5, 2, 6)).toBe(true);
+  });
+
+  /** A world on the cover map with one agent and one hostile. */
+  function duel(ax: number, ay: number, hx: number, hy: number): World {
+    const w = createWorld({ seed: 1, agents: 1, civilians: 0, incidents: false, size: 64 });
+    w.map = coverMap();
+    w.vision = makeVision(w.map);
+    const a = w.units[0];
+    a.x = tileCenter(ax);
+    a.y = tileCenter(ay);
+    issue(w, { t: 'spawn', kind: HOSTILE, x: tileCenter(hx), y: tileCenter(hy) });
+    return w;
+  }
+
+  it('cover lowers the chance to be hit', () => {
+    const w = duel(19, 10, 30, 10);
+    const [a, h] = w.units;
+    const open = duel(17, 3, 30, 3);
+    expect(hitChance(w, h, a)).toBeLessThan(hitChance(open, open.units[1], open.units[0]) - 15);
+  });
+
+  it('in a firefight an agent in the open steps behind nearby cover', () => {
+    const w = duel(17, 12, 32, 12);
+    const [a, h] = w.units;
+    h.weapon = -1; // unarmed target so the agent survives to be checked
+    h.hp = h.maxHp = 100000;
+    for (let i = 0; i < 120 && a.cover === 0; i++) step(w);
+    expect(a.cover).toBe(1);
+    expect(tileOf(a.x)).toBe(19);
+    expect(a.target).toBe(h.id);
   });
 });

@@ -5,13 +5,13 @@
 
 import { hungarian } from './assign.ts';
 import { type Formation, legalizeSlots, placeSlots, slotOffsets } from './formation.ts';
-import { generateMap, isBlocked, isRoad, nearestWalkable, ROAD_PERIOD, ROAD_WIDTH, tileCenter, tileOf, TILE, type GameMap } from './map.ts';
+import { generateMap, isBlocked, isOpaque, isRoad, nearestWalkable, ROAD_PERIOD, ROAD_WIDTH, tileCenter, tileOf, TILE, type GameMap } from './map.ts';
 import { Hasher, ONE, dist, idiv, isqrt, normalize } from './math.ts';
 import { findPath, pathLength, smoothPath } from './path.ts';
 import { nextInt, seedRng, type RngState } from './rng.ts';
 import { makeVision, packBits, tileLine, unpackBits, updateVision, type Vision } from './vision.ts';
 import { EVENT_KINDS, type EventKind } from '../content/events.ts';
-import { DEFAULT_STANCE, STANCES, UNIT_TYPES, WEAPONS } from '../content/combat.ts';
+import { COVER_PENALTY, COVER_SEEK_TILES, DEFAULT_STANCE, HOSTILES_SEEK_COVER, STANCES, UNIT_TYPES, WEAPONS } from '../content/combat.ts';
 
 export const TICK_HZ = 20;
 export const TICK_MS = 1000 / TICK_HZ;
@@ -86,8 +86,11 @@ export interface Unit {
   target: number;
   /** Agents: unit named in an attack order (0 = none). */
   focus: number;
-  /** 1 while moving to close in on an enemy rather than on a player order. */
+  /** 1 while moving to close in on an enemy, 2 while stepping into cover
+   *  (rather than on a player order). */
   chasing: number;
+  /** Cover held against the current target: 0 none, 1 half, 2 full (display only). */
+  cover: number;
   /** Agents: index into STANCES. */
   stance: number;
   /** Hostiles: 0 patrolling, 1 alerted. */
@@ -270,6 +273,7 @@ function makeUnit(id: number, kind: number, x: number, y: number): Unit {
     lastY: 0,
     alertTick: 0,
     hurtTick: -1,
+    cover: 0,
   };
 }
 
@@ -1005,6 +1009,102 @@ function updateIncidents(w: World): void {
 const PATROL_SPEED = 120; // 2.4 m/s
 const CLOSE_NOTICE = 4000; // anyone this close is noticed whichever way they face
 
+/**
+ * Cover a unit on tile (tx, ty) has against fire from tile (sx, sy): 0 none,
+ * 1 half (a low obstacle beside it on the shooter's side), 2 full (a wall).
+ * Looks at the neighbouring tile towards the shooter; for a diagonal shot the
+ * two side tiles count as half cover at most (a building corner).
+ */
+export function coverAgainst(m: GameMap, tx: number, ty: number, sx: number, sy: number): number {
+  const dx = sx - tx;
+  const dy = sy - ty;
+  const ax = dx < 0 ? -dx : dx;
+  const ay = dy < 0 ? -dy : dy;
+  if (ax <= 1 && ay <= 1) return 0; // point blank: no cover
+  const stx = ax * 2 >= ay ? Math.sign(dx) : 0;
+  const sty = ay * 2 >= ax ? Math.sign(dy) : 0;
+  const level = (x: number, y: number): number => {
+    if (!isBlocked(m, x, y)) return 0;
+    if (x < 0 || y < 0 || x >= m.w || y >= m.h) return 0;
+    return isOpaque(m, y * m.w + x) ? 2 : 1;
+  };
+  let c = level(tx + stx, ty + sty);
+  if (stx !== 0 && sty !== 0 && c < 1) {
+    if (level(tx + stx, ty) || level(tx, ty + sty)) c = 1;
+  }
+  return c;
+}
+
+/** Chance (0-100) that u's next shot at t hits. */
+export function hitChance(w: World, u: Unit, t: Unit): number {
+  const wk = WEAPONS[u.weapon];
+  const d = dist(u.x, u.y, t.x, t.y);
+  let acc = wk.accuracy - idiv(wk.falloff * d, 10000) - (u.moving ? wk.moving : 0) - (t.moving ? 5 : 0);
+  // cover only helps a unit that has stopped behind it
+  if (!t.moving) acc -= COVER_PENALTY[coverAgainst(w.map, tileOf(t.x), tileOf(t.y), tileOf(u.x), tileOf(u.y))];
+  return acc < 5 ? 5 : acc > 95 ? 95 : acc;
+}
+
+/** Another fighter is standing on, or heading for, this spot. */
+function spotTaken(w: World, u: Unit, x: number, y: number): boolean {
+  for (const v of w.units) {
+    if (v === u || v.kind === CIVILIAN || v.hp <= 0) continue;
+    if (dist(v.x, v.y, x, y) < 800) return true;
+    if (v.moving && dist(v.goalX, v.goalY, x, y) < 800) return true;
+  }
+  return false;
+}
+
+/**
+ * Standing in the open in a fight: step to the nearest tile within a few metres
+ * that has cover against t and still a clear shot at it. Returns true if it set off.
+ */
+function seekCover(w: World, u: Unit, t: Unit): boolean {
+  if ((w.tick + u.id) % 20 !== 0 || u.weapon < 0) return false;
+  const m = w.map;
+  const ux = tileOf(u.x);
+  const uy = tileOf(u.y);
+  const ttx = tileOf(t.x);
+  const tty = tileOf(t.y);
+  if (coverAgainst(m, ux, uy, ttx, tty) > 0) return false;
+  const range = WEAPONS[u.weapon].range;
+  const R = COVER_SEEK_TILES;
+  let bx = 0;
+  let by = 0;
+  let bs = -1;
+  for (let dy = -R; dy <= R; dy++) {
+    for (let dx = -R; dx <= R; dx++) {
+      const x = ux + dx;
+      const y = uy + dy;
+      if (isBlocked(m, x, y)) continue;
+      const c = coverAgainst(m, x, y, ttx, tty);
+      if (c === 0) continue;
+      const cx = tileCenter(x);
+      const cy = tileCenter(y);
+      if (dist(cx, cy, t.x, t.y) > range || !fireLine(m, x, y, ttx, tty)) continue;
+      const score = c * 100 - (dx < 0 ? -dx : dx) * 10 - (dy < 0 ? -dy : dy) * 10;
+      if (score <= bs || spotTaken(w, u, cx, cy)) continue;
+      bs = score;
+      bx = cx;
+      by = cy;
+    }
+  }
+  if (bs < 0) return false;
+  u.goalFx = 0;
+  u.goalFy = 0;
+  u.repaths = 0;
+  u.order = 0;
+  if (!routeUnit(w, u, bx, by)) return false;
+  // a long way round (the other side of a building) is not worth it in a firefight
+  if (pathLength(u.x, u.y, u.path) > (R + 3) * TILE) {
+    stopHere(u);
+    return false;
+  }
+  u.speed = u.maxSpeed;
+  u.chasing = 2;
+  return true;
+}
+
 function isEnemy(a: Unit, b: Unit): boolean {
   return (a.kind === AGENT && b.kind === HOSTILE) || (a.kind === HOSTILE && b.kind === AGENT);
 }
@@ -1013,11 +1113,42 @@ function clearLine(w: World, a: Unit, b: Unit): boolean {
   return tileLine(w.map, tileOf(a.x), tileOf(a.y), tileOf(b.x), tileOf(b.y));
 }
 
+/**
+ * Line of fire between two tiles, letting either end lean one tile sideways
+ * (around a corner or over a wall edge). A unit tucked against a wall can
+ * shoot and be shot this way, and the wall then gives it full cover.
+ */
+export function fireLine(m: GameMap, ax: number, ay: number, bx: number, by: number): boolean {
+  if (tileLine(m, ax, ay, bx, by)) return true;
+  const dx = bx - ax;
+  const dy = by - ay;
+  const side = (dx < 0 ? -dx : dx) >= (dy < 0 ? -dy : dy);
+  const ox = side ? 0 : 1;
+  const oy = side ? 1 : 0;
+  for (let i = -1; i <= 1; i++) {
+    const lax = ax + ox * i;
+    const lay = ay + oy * i;
+    if (i !== 0 && isBlocked(m, lax, lay)) continue;
+    for (let j = -1; j <= 1; j++) {
+      if (i === 0 && j === 0) continue;
+      const lbx = bx + ox * j;
+      const lby = by + oy * j;
+      if (j !== 0 && isBlocked(m, lbx, lby)) continue;
+      if (tileLine(m, lax, lay, lbx, lby)) return true;
+    }
+  }
+  return false;
+}
+
+function fireClear(w: World, a: Unit, b: Unit): boolean {
+  return fireLine(w.map, tileOf(a.x), tileOf(a.y), tileOf(b.x), tileOf(b.y));
+}
+
 /** In weapon range with a clear line of fire. */
 function canHit(w: World, u: Unit, t: Unit): boolean {
   if (t.hp <= 0 || u.weapon < 0 || !isEnemy(u, t)) return false;
   if (dist(u.x, u.y, t.x, t.y) > WEAPONS[u.weapon].range) return false;
-  return clearLine(w, u, t);
+  return fireClear(w, u, t);
 }
 
 function stopHere(u: Unit): void {
@@ -1138,8 +1269,13 @@ function hostileThink(w: World, u: Unit): void {
     u.lastX = t.x;
     u.lastY = t.y;
     u.alertTick = w.tick;
+    if (u.chasing === 2) {
+      if (!u.moving) u.chasing = 0;
+      return;
+    }
     if (u.moving) stopHere(u);
     u.chasing = 0;
+    if (HOSTILES_SEEK_COVER) seekCover(w, u, t);
     return;
   }
   if (u.moving) return;
@@ -1162,9 +1298,18 @@ function agentThink(w: World, u: Unit): void {
       if (u.chasing) stopHere(u);
       u.chasing = 0;
     } else if (canHit(w, u, f)) {
-      if (u.chasing && u.moving) stopHere(u);
-      u.chasing = 0;
+      if (u.chasing === 2) {
+        if (!u.moving) u.chasing = 0;
+      } else {
+        if (u.chasing && u.moving) stopHere(u);
+        u.chasing = 0;
+        if (!u.moving && STANCES[u.stance].seekCover) seekCover(w, u, f);
+      }
     } else if ((!u.moving || u.chasing) && (w.tick + u.id) % 20 === 0) chase(w, u, f.x, f.y);
+    return;
+  }
+  if (u.chasing === 2) {
+    if (!u.moving) u.chasing = 0;
     return;
   }
   if (u.chasing) {
@@ -1172,6 +1317,10 @@ function agentThink(w: World, u: Unit): void {
     if (t && canHit(w, u, t)) stopHere(u);
     if (!u.moving) u.chasing = 0;
     return;
+  }
+  if (!u.moving && u.target && STANCES[u.stance].seekCover) {
+    const t = unitById(w, u.target);
+    if (t && t.hp > 0 && seekCover(w, u, t)) return;
   }
   if (!STANCES[u.stance].chase || u.moving || (w.tick + u.id) % 10 !== 0) return;
   const cur = u.target ? unitById(w, u.target) : undefined;
@@ -1212,7 +1361,7 @@ function pickTarget(w: World, u: Unit): Unit | null {
   for (const t of w.units) {
     if (t.hp <= 0 || !isEnemy(u, t)) continue;
     const d = dist(u.x, u.y, t.x, t.y);
-    if (d > range || !clearLine(w, u, t)) continue;
+    if (d > range || !fireClear(w, u, t)) continue;
     const s = tactics * threat(t, u) - idiv((100 - tactics) * d, 10);
     if (s > bs) {
       best = t;
@@ -1248,10 +1397,7 @@ function hurt(w: World, t: Unit, src: Unit, dmg: number): void {
 
 function fire(w: World, u: Unit, t: Unit): void {
   const wk = WEAPONS[u.weapon];
-  const d = dist(u.x, u.y, t.x, t.y);
-  let acc = wk.accuracy - idiv(wk.falloff * d, 10000) - (u.moving ? wk.moving : 0) - (t.moving ? 5 : 0);
-  acc = acc < 5 ? 5 : acc > 95 ? 95 : acc;
-  const hit = nextInt(w.rng, 100) < acc;
+  const hit = nextInt(w.rng, 100) < hitChance(w, u, t);
   u.cooldown = wk.cooldown;
   if (!u.moving) [u.fx, u.fy] = normalize(t.x - u.x, t.y - u.y);
   let x1 = t.x;
@@ -1282,6 +1428,7 @@ function combat(w: World): void {
     }
     const t = pickTarget(w, u);
     u.target = t ? t.id : 0;
+    u.cover = t && !u.moving ? coverAgainst(w.map, tileOf(u.x), tileOf(u.y), tileOf(t.x), tileOf(t.y)) : 0;
     if (t) fire(w, u, t);
   }
 }
@@ -1431,6 +1578,7 @@ export function restore(s: Snapshot): World {
       lastY: u.lastY ?? 0,
       alertTick: u.alertTick ?? 0,
       hurtTick: u.hurtTick ?? -1,
+      cover: u.cover ?? 0,
     })),
     nextId: c.nextId,
     incidents: c.incidents,

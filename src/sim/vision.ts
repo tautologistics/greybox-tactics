@@ -2,7 +2,7 @@
 // seen. Tile grid, integer rays from each agent to the edge of its view square,
 // stopping at the first blocked tile (which is itself seen, so walls show).
 
-import { inBounds, type GameMap } from './map.ts';
+import { inBounds, isOpaque, type GameMap } from './map.ts';
 
 export const VIEW_TILES = 28;
 
@@ -35,7 +35,7 @@ function ray(m: GameMap, v: Vision, x0: number, y0: number, x1: number, y1: numb
     const i = y * m.w + x;
     v.vis[i] = 1;
     v.seen[i] = 1;
-    if (m.blocked[i] && (x !== x0 || y !== y0)) return;
+    if ((x !== x0 || y !== y0) && isOpaque(m, i)) return;
     if (x === x1 && y === y1) return;
     const e2 = 2 * err;
     if (e2 >= dy) {
@@ -77,7 +77,7 @@ export function tileLine(m: GameMap, x0: number, y0: number, x1: number, y1: num
   let err = dx + dy;
   for (;;) {
     if (x === x1 && y === y1) return true;
-    if ((x !== x0 || y !== y0) && (!inBounds(m, x, y) || m.blocked[y * m.w + x])) return false;
+    if ((x !== x0 || y !== y0) && (!inBounds(m, x, y) || isOpaque(m, y * m.w + x))) return false;
     const e2 = 2 * err;
     if (e2 >= dy) {
       err += dy;

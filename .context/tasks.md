@@ -23,10 +23,12 @@ slice done). See `roadmap.md`.
 ## M2 done so far (2026-12-12)
 - Skirmish slice: weapons/units/stances as data, health, line of fire, hostile
   patrols, attack orders, threat-based targeting, tracers, flashes, health bars.
+- Cover: half and full, leaning round corners, units seek cover in a fight.
 
 ## M2 left
-0. Chris to play the skirmish: stances, attack orders, readability of the fight.
-1. Cover from the map (half and full) changing hit chance.
+0. Chris to play the skirmish with cover: is cover readable, does stepping into
+   cover feel right or override his positioning too much (could be a stance or
+   a setting).
 2. Ammo and reloads; hit markers; louder muzzle light at night later.
 3. Fallen units drop weapons; pick up.
 4. Police response to sirens and gunfire (also closes M1 item 4).

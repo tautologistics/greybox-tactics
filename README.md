@@ -51,5 +51,7 @@ The in-game `?` button lists every control. Short version:
 - **Keyboard:** WASD pan, Q/E rotate, R/F tilt, 1–9 select, Z X C V B
   formations, K stance, Space tap focus, N test event under the mouse, J jump to alert, Backspace back, P pause.
 - **Combat:** click or tap a visible enemy to attack it. Covert / Ready /
-  Aggressive buttons set the selection's stance. Settings > Hostiles sets how
+  Aggressive buttons set the selection's stance. Warm-tinted low obstacles give
+  half cover, walls and corners full cover; units step into nearby cover in a
+  fight, and a mark by the health bar shows it. Settings > Hostiles sets how
   many enemy squads patrol the city.

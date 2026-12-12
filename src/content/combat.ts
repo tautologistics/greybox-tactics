@@ -56,13 +56,24 @@ export interface Stance {
   fireAtWill: boolean;
   /** Close in on enemies in sight when idle. */
   chase: boolean;
+  /** In a fight, step into nearby cover when standing in the open. */
+  seekCover: boolean;
 }
 
 export const STANCES: Stance[] = [
-  { id: 'covert', label: 'Covert', speed: 70, noticed: 45, fireAtWill: false, chase: false },
-  { id: 'ready', label: 'Ready', speed: 100, noticed: 100, fireAtWill: true, chase: false },
-  { id: 'aggressive', label: 'Aggressive', speed: 100, noticed: 125, fireAtWill: true, chase: true },
+  { id: 'covert', label: 'Covert', speed: 70, noticed: 45, fireAtWill: false, chase: false, seekCover: true },
+  { id: 'ready', label: 'Ready', speed: 100, noticed: 100, fireAtWill: true, chase: false, seekCover: true },
+  { id: 'aggressive', label: 'Aggressive', speed: 100, noticed: 125, fireAtWill: true, chase: true, seekCover: true },
 ];
+
+/** Hit chance lost by a target in cover, by cover level (none, half, full).
+ *  Half cover: a low obstacle (crate, car, low wall) between target and shooter.
+ *  Full cover: a wall or building edge the target is tucked against. */
+export const COVER_PENALTY = [0, 25, 45];
+/** How far (tiles) a unit will step to reach cover in a fight. */
+export const COVER_SEEK_TILES = 4;
+/** Hostiles step into cover too once alerted. */
+export const HOSTILES_SEEK_COVER = true;
 
 /** Stance agents start in. */
 export const DEFAULT_STANCE = 1;

@@ -362,7 +362,9 @@ export class Scene {
       mesh.setMatrixAt(i, this.tmpM);
       const lit = st === 2 || !dim;
       const shade = this.boxShade[i] * (lit ? 1 : 0.5);
-      col.setRGB(shade, shade, shade * (lit ? 1.03 : 1.12));
+      // low obstacles (cover you can shoot over) read slightly warm
+      if (hm < 1.65 && hm > 0.6) col.setRGB(shade * 1.25, shade * 1.08, shade * 0.78);
+      else col.setRGB(shade, shade, shade * (lit ? 1.03 : 1.12));
       mesh.setColorAt(i, col);
     });
     if (dirty) {
@@ -401,7 +403,7 @@ export class Scene {
         this.scene.remove(b);
         b.dispose();
       }
-      this.barCap = fighters + 16;
+      this.barCap = fighters * 2 + 16;
       const g = new THREE.PlaneGeometry(1, 1);
       const mk = (op: number): THREE.InstancedMesh => {
         const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: op, depthTest: false, depthWrite: false });
@@ -460,7 +462,7 @@ export class Scene {
         v.body.rotation.set(0, yaw, dead ? Math.PI / 2 : 0, 'YXZ');
         v.body.material = dead ? this.agentDeadMat : sel ? this.agentSelMat : this.agentMat;
         v.ring.visible = !dead;
-        if (!dead) bi = this.bar(bi, x, z, u.hp / u.maxHp, sel);
+        if (!dead) bi = this.bar(bi, x, z, u.hp / u.maxHp, sel, u.cover);
         v.ring.position.set(x, 0.02, z);
         (v.ring.material as THREE.MeshBasicMaterial).color.setHex(sel ? ACCENT : 0xbfbfbf);
         (v.ring.material as THREE.MeshBasicMaterial).opacity = sel ? 1 : 0.55;
@@ -499,7 +501,7 @@ export class Scene {
         this.hostMesh.setMatrixAt(hi, this.tmpM);
         this.hostMesh.setColorAt(hi, this.tmpC.setHex(dead ? 0x4a2626 : u.alert ? 0xff3b3b : 0xc85050));
         hi++;
-        if (!dead && u.hp < u.maxHp) bi = this.bar(bi, x, z, u.hp / u.maxHp, false);
+        if (!dead && (u.hp < u.maxHp || u.cover)) bi = this.bar(bi, x, z, u.hp / u.maxHp, false, u.cover);
       } else if (u.kind === CIVILIAN) {
         // civilians only where the squad can see now
         if ((this.fogMode === 'explored' || this.fogMode === 'full') && !this.visAt(u.x, u.y)) continue;
@@ -529,8 +531,8 @@ export class Scene {
   }
 
   /** A camera-facing health bar above a unit; returns the next bar index. */
-  private bar(i: number, x: number, z: number, f: number, sel: boolean): number {
-    if (i >= this.barCap) return i;
+  private bar(i: number, x: number, z: number, f: number, sel: boolean, cover = 0): number {
+    if (i + 2 > this.barCap) return i;
     const W = 0.9;
     const H = 0.11;
     const y = AGENT_H + 0.55;
@@ -543,7 +545,18 @@ export class Scene {
     this.tmpM.compose(this.tmpP, this.camQ, this.tmpS.set(fw, H, 1));
     this.barFg.setMatrixAt(i, this.tmpM);
     this.barFg.setColorAt(i, this.tmpC.setHSL(0.33 * f, 0.85, 0.5));
-    return i + 1;
+    if (!cover) return i + 1;
+    // cover mark left of the bar: amber half, bright blue-white full
+    const cx = W / 2 + 0.16;
+    this.tmpP.set(x - this.camRight.x * cx, y - this.camRight.y * cx, z - this.camRight.z * cx);
+    this.tmpM.compose(this.tmpP, this.camQ, this.tmpS.set(0.18, cover === 2 ? 0.26 : 0.16, 1));
+    this.barFg.setMatrixAt(i + 1, this.tmpM);
+    this.barFg.setColorAt(i + 1, this.tmpC.setHex(cover === 2 ? 0xbfe8ff : 0xffb020));
+    this.tmpS.set(0.24, cover === 2 ? 0.32 : 0.22, 1);
+    this.tmpM.compose(this.tmpP, this.camQ, this.tmpS);
+    this.barBg.setMatrixAt(i + 1, this.tmpM);
+    this.barBg.setColorAt(i + 1, this.tmpC.setHex(0x111111));
+    return i + 2;
   }
 
   /** Tracers for recent shots and a muzzle flash for each new one. */
@@ -594,13 +607,32 @@ export class Scene {
     }
     this.ghostPool.forEach((g, i) => {
       g.visible = i < p.slots.length;
-      if (g.visible) g.position.set(mm(p.slots[i][0]), 0.03, mm(p.slots[i][1]));
+      if (!g.visible) return;
+      g.position.set(mm(p.slots[i][0]), 0.03, mm(p.slots[i][1]));
+      // tint slots that sit beside cover: amber for low cover, pale for a wall
+      const c = this.coverNear(Math.floor(p.slots[i][0] / 1000), Math.floor(p.slots[i][1] / 1000));
+      (g.material as THREE.MeshBasicMaterial).color.setHex(c === 2 ? 0xbfe8ff : c === 1 ? 0xffb020 : ACCENT);
     });
     this.arrow.visible = showArrow;
     if (showArrow) {
       this.arrow.position.set(mm(p.cx), 0.04, mm(p.cy));
       this.arrow.rotation.y = Math.atan2(p.fx, p.fy);
     }
+  }
+
+  /** Best cover any neighbouring tile offers: 0 none, 1 low obstacle, 2 wall. */
+  private coverNear(tx: number, ty: number): number {
+    const m = this.world.map;
+    let c = 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const x = tx + dx;
+      const y = ty + dy;
+      if (x < 0 || y < 0 || x >= m.w || y >= m.h) continue;
+      const i = y * m.w + x;
+      if (!m.blocked[i]) continue;
+      c = Math.max(c, m.low && m.low[i] ? 1 : 2);
+    }
+    return c;
   }
 
   flashMarker(x: number, z: number): void {

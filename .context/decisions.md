@@ -115,6 +115,18 @@ distance. Threat is firepower per second, +50% if it is aiming at the shooter,
 overrides the score. Targets are re-picked once a second so fire doesn't flicker.
 Chris wants this to become a per-agent skill (see ideas).
 
+## 2026-12-12 Cover model
+Map tiles 0.7-1.6 m tall are low obstacles (`map.low`): they block walking but
+not sight or fire. Cover is read from the tile beside the target on the
+shooter's side: low obstacle = half (-25 hit), wall = full (-45); diagonal
+shots also count the two side tiles as half. Only a stopped target gets cover.
+Fire lines let either end lean one tile sideways, so a unit tucked against a
+corner can trade shots and keeps full cover; sight and spotting don't lean.
+Penalties and the 4 m seek radius are content data. In probes about a quarter
+of shots now land against a covered target, up from 2% before leaning and the
+extra sidewalk furniture. Map generation changed (sidewalk furniture), so
+replays from before this commit play on a different city.
+
 ## 2026-12-12 Hostiles are intel
 Under any fog style but Off, hostiles (alive or fallen) show in 3D and on the
 minimap only on tiles the squad can see now, matching the "hide what matters to
