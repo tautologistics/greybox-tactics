@@ -71,3 +71,15 @@ and prerequisites should be defined in data files, and so should assets
 (models, animations, sounds, music), so a theme can swap them. Not needed from
 the start. For now: keep theme names and numbers out of sim code, load them from
 data. Don't build a full modding system until there is a second theme.
+
+## 2026-12-12 Fog of war lives in the sim
+Vision (visible now, explored ever) is computed in the deterministic sim at 5 Hz
+from agent tiles, not in the renderer, so replays match and a future server can
+send each player only what they see. Explored and visible bits go into
+snapshots. Heard-only events carry a fuzzed position (hash of the event id, no
+RNG draw) so the true spot is never needed to draw an echo.
+
+## 2026-12-12 Event kinds are content data
+`src/content/events.ts` holds each kind's hearing range, fear range, curiosity,
+watch distance, lifetime and colour. Sim code reads the table and names no kind.
+First step of the theme-neutral content split.

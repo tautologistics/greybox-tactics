@@ -2,7 +2,8 @@
 // metres: sim x -> world x, sim y -> world z.
 
 import * as THREE from 'three';
-import { AGENT, isRoad, type GameMap, type World } from '../sim/index.ts';
+import { AGENT, isRoad, type GameMap, type Incident, type World } from '../sim/index.ts';
+import { EVENT_KINDS } from '../content/events.ts';
 
 export const ACCENT = 0x1fb6ff;
 const AGENT_H = 0.9;
@@ -96,6 +97,18 @@ function ring(inner: number, outer: number, color: number, opacity = 1): THREE.M
   return r;
 }
 
+type Box = { x: number; y: number; w: number; h: number; z: number };
+
+/** How an incident shows: at its true place, as a heard-only echo, or not at all. */
+export function incidentView(w: World, inc: Incident, fog: boolean): 'seen' | 'echo' | null {
+  if (!fog) return 'seen';
+  const m = w.map;
+  const tx = Math.floor(inc.x / 1000);
+  const ty = Math.floor(inc.y / 1000);
+  if (inc.seen || w.vision.vis[ty * m.w + tx]) return 'seen';
+  return inc.heard ? 'echo' : null;
+}
+
 interface AgentView {
   id: number;
   body: THREE.Mesh;
@@ -130,6 +143,15 @@ export class Scene {
   private agentSelMat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x0a3d5c });
   private civMat = new THREE.MeshLambertMaterial({ color: 0x8a8a8a });
   private agentGeo: THREE.BufferGeometry;
+  /** Fog of war shown (the sim always tracks it). */
+  fogOn = true;
+  private fogCanvas = document.createElement('canvas');
+  private fogTex!: THREE.CanvasTexture;
+  private fogShown = -1;
+  private boxes: Box[] = [];
+  private boxShade: number[] = [];
+  private boxState = new Int8Array(0);
+  private buildMesh!: THREE.InstancedMesh;
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -208,20 +230,89 @@ export class Scene {
     const geo = new THREE.BoxGeometry(1, 1, 1);
     geo.translate(0.5, 0.5, 0.5);
     const mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff }), boxes.length);
-    const col = new THREE.Color();
-    boxes.forEach((b, i) => {
+    this.boxes = boxes;
+    this.boxShade = boxes.map((b) => {
       const hm = b.z / 10;
-      this.tmpM.compose(this.tmpP.set(b.x, 0, b.y), this.tmpQ.identity(), this.tmpS.set(b.w, hm, b.h));
-      mesh.setMatrixAt(i, this.tmpM);
-      const shade = hm < 1.6 ? 0.42 : 0.5 + Math.min(0.35, hm / 60);
-      col.setRGB(shade, shade, shade * 1.03);
-      mesh.setColorAt(i, col);
+      return hm < 1.6 ? 0.42 : 0.5 + Math.min(0.35, hm / 60);
     });
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    this.boxState = new Int8Array(boxes.length).fill(-1);
+    this.buildMesh = mesh;
+    // instances appear as fog lifts, so a bounding sphere computed early would cull them
+    mesh.frustumCulled = false;
     this.mapGroup.add(mesh);
 
+    // fog overlay: a map-sized alpha texture just above the ground
+    this.fogCanvas.width = m.w;
+    this.fogCanvas.height = m.h;
+    this.fogTex = new THREE.CanvasTexture(this.fogCanvas);
+    this.fogTex.magFilter = THREE.LinearFilter;
+    this.fogTex.minFilter = THREE.LinearFilter;
+    const fog = new THREE.Mesh(
+      new THREE.PlaneGeometry(m.w, m.h),
+      new THREE.MeshBasicMaterial({ map: this.fogTex, transparent: true, depthWrite: false }),
+    );
+    fog.rotation.x = -Math.PI / 2;
+    fog.position.set(m.w / 2, 0.015, m.h / 2);
+    fog.renderOrder = 2;
+    this.mapGroup.add(fog);
+    this.fogShown = -1;
+    this.updateFog();
+
     this.rebuildUnits();
+  }
+
+  /** Redraw the fog and building visibility when the sim's vision changes. */
+  updateFog(): void {
+    const w = this.world;
+    const v = w.vision;
+    const key = this.fogOn ? v.version : -2;
+    if (key === this.fogShown) return;
+    this.fogShown = key;
+    const m = w.map;
+    const g = this.fogCanvas.getContext('2d')!;
+    const img = g.createImageData(m.w, m.h);
+    for (let i = 0; i < m.w * m.h; i++) {
+      const a = !this.fogOn || v.vis[i] ? 0 : v.seen[i] ? 135 : 236;
+      img.data[i * 4] = 6;
+      img.data[i * 4 + 1] = 7;
+      img.data[i * 4 + 2] = 10;
+      img.data[i * 4 + 3] = a;
+    }
+    g.putImageData(img, 0, 0);
+    this.fogTex.needsUpdate = true;
+    // buildings: hidden until seen, dimmed when out of sight
+    const mesh = this.buildMesh;
+    const col = new THREE.Color();
+    let dirty = false;
+    this.boxes.forEach((b, i) => {
+      let st = 2;
+      if (this.fogOn) {
+        st = 0;
+        for (let y = b.y; y < b.y + b.h && st < 2; y++) {
+          for (let x = b.x; x < b.x + b.w; x++) {
+            const k = y * m.w + x;
+            if (v.vis[k]) {
+              st = 2;
+              break;
+            }
+            if (v.seen[k]) st = 1;
+          }
+        }
+      }
+      if (st === this.boxState[i]) return;
+      this.boxState[i] = st;
+      dirty = true;
+      const hm = b.z / 10;
+      this.tmpM.compose(this.tmpP.set(b.x, 0, b.y), this.tmpQ.identity(), st ? this.tmpS.set(b.w, hm, b.h) : this.tmpS.set(0, 0, 0));
+      mesh.setMatrixAt(i, this.tmpM);
+      const shade = this.boxShade[i] * (st === 2 ? 1 : 0.5);
+      col.setRGB(shade, shade, shade * (st === 2 ? 1.03 : 1.12));
+      mesh.setColorAt(i, col);
+    });
+    if (dirty) {
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
   }
 
   rebuildUnits(): void {
@@ -306,6 +397,8 @@ export class Scene {
           }
         }
       } else {
+        // civilians only where the squad can see now
+        if (this.fogOn && !w.vision.vis[Math.floor(u.y / 1000) * w.map.w + Math.floor(u.x / 1000)]) continue;
         this.tmpQ.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
         this.tmpM.compose(this.tmpP.set(x, 0, z), this.tmpQ, this.tmpS.set(1, 1, 1));
         this.civMesh.setMatrixAt(ci++, this.tmpM);
@@ -353,8 +446,12 @@ export class Scene {
   }
 
   updateIncidents(): void {
-    const list = this.world.incidents;
-    while (this.incidentPool.length < list.length) {
+    const shown: { inc: Incident; echo: boolean }[] = [];
+    for (const inc of this.world.incidents) {
+      const v = incidentView(this.world, inc, this.fogOn);
+      if (v) shown.push({ inc, echo: v === 'echo' });
+    }
+    while (this.incidentPool.length < shown.length) {
       const g = new THREE.Group();
       const r = ring(1.2, 1.6, 0xff4d4d, 0.9);
       const beam = new THREE.Mesh(
@@ -367,8 +464,17 @@ export class Scene {
       this.incidentGroup.add(g);
     }
     this.incidentPool.forEach((g, i) => {
-      g.visible = i < list.length;
-      if (g.visible) g.position.set(mm(list[i].x), 0, mm(list[i].y));
+      g.visible = i < shown.length;
+      if (!g.visible) return;
+      const { inc, echo } = shown[i];
+      const color = EVENT_KINDS[inc.kind]?.color ?? '#ff4d4d';
+      ((g.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).color.set(color);
+      ((g.children[1] as THREE.Mesh).material as THREE.MeshBasicMaterial).color.set(color);
+      g.children[1].visible = !echo;
+      g.userData.echo = echo;
+      g.userData.phase = (inc.id * 0.37) % 1;
+      if (echo) g.position.set(mm(inc.ex), 0, mm(inc.ey));
+      else g.position.set(mm(inc.x), 0, mm(inc.y));
     });
   }
 
@@ -381,7 +487,20 @@ export class Scene {
       if (this.markerT > 0.5) this.marker.visible = false;
     }
     const pulse = 1 + 0.15 * Math.sin(time * 6);
-    for (const g of this.incidentPool) g.children[0].scale.set(pulse, 1, pulse);
+    for (const g of this.incidentPool) {
+      if (!g.visible) continue;
+      const mat = (g.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial;
+      if (g.userData.echo) {
+        // heard, not seen: a widening ring around the guessed spot
+        const ph = (time * 0.7 + (g.userData.phase as number)) % 1;
+        const sc = 1.5 + ph * 5;
+        g.children[0].scale.set(sc, 1, sc);
+        mat.opacity = 0.55 * (1 - ph);
+      } else {
+        g.children[0].scale.set(pulse, 1, pulse);
+        mat.opacity = 0.9;
+      }
+    }
     this.renderer.render(this.scene, camera);
   }
 

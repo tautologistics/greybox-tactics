@@ -1,17 +1,27 @@
-// North-up minimap: a static base image of the city, plus units, alerts and
-// the camera footprint drawn each frame.
+// North-up minimap: a static base image of the city, a fog layer, units,
+// events and the camera footprint drawn each frame. Events your squad can see
+// show as sharp blips at their real spot; events only heard show as radar
+// echoes around a guessed spot. Unexplored ground looks like static.
 
-import { AGENT, isRoad, type World } from '../sim/index.ts';
+import { AGENT, type World } from '../sim/index.ts';
+import { isRoad } from '../sim/index.ts';
+import { EVENT_KINDS } from '../content/events.ts';
+import { incidentView } from './scene.ts';
 
 export class Minimap {
   private base: HTMLCanvasElement;
+  private fog: HTMLCanvasElement;
+  private noise = new Uint8Array(0);
+  private fogShown = -1;
   private g: CanvasRenderingContext2D;
   private world!: World;
   canvas: HTMLCanvasElement;
+  fogOn = true;
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     this.g = canvas.getContext('2d')!;
     this.base = document.createElement('canvas');
+    this.fog = document.createElement('canvas');
   }
 
   setWorld(w: World): void {
@@ -34,6 +44,41 @@ export class Minimap {
       }
     }
     g.putImageData(img, 0, 0);
+    this.fog.width = m.w;
+    this.fog.height = m.h;
+    this.noise = new Uint8Array(m.w * m.h);
+    let s = (m.seed ^ 0x9e3779b9) >>> 0;
+    for (let i = 0; i < this.noise.length; i++) {
+      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+      this.noise[i] = 8 + (s >>> 28);
+    }
+    this.fogShown = -1;
+  }
+
+  private updateFog(): void {
+    const v = this.world.vision;
+    const key = this.fogOn ? v.version : -2;
+    if (key === this.fogShown) return;
+    this.fogShown = key;
+    const m = this.world.map;
+    const g = this.fog.getContext('2d')!;
+    const img = g.createImageData(m.w, m.h);
+    for (let i = 0; i < m.w * m.h; i++) {
+      let a = 0;
+      let c = 0;
+      if (this.fogOn && !v.vis[i]) {
+        if (v.seen[i]) a = 115;
+        else {
+          a = 245;
+          c = this.noise[i];
+        }
+      }
+      img.data[i * 4] = c;
+      img.data[i * 4 + 1] = c + 2;
+      img.data[i * 4 + 2] = c + 3;
+      img.data[i * 4 + 3] = a;
+    }
+    g.putImageData(img, 0, 0);
   }
 
   /** Map metres from a client point on the minimap. */
@@ -47,9 +92,12 @@ export class Minimap {
     const c = this.canvas;
     const g = this.g;
     const w = this.world;
-    const s = c.width / w.map.w;
+    const m = w.map;
+    const s = c.width / m.w;
+    this.updateFog();
     g.imageSmoothingEnabled = false;
     g.drawImage(this.base, 0, 0, c.width, c.height);
+    g.drawImage(this.fog, 0, 0, c.width, c.height);
     for (const u of w.units) {
       const x = (u.x / 1000) * s;
       const y = (u.y / 1000) * s;
@@ -57,17 +105,52 @@ export class Minimap {
         g.fillStyle = selected.has(u.id) ? '#1fb6ff' : '#f2f2f2';
         g.fillRect(x - 3, y - 3, 6, 6);
       } else {
+        if (this.fogOn && !w.vision.vis[Math.floor(u.y / 1000) * m.w + Math.floor(u.x / 1000)]) continue;
         g.fillStyle = '#7d7f86';
         g.fillRect(x - 1, y - 1, 2, 2);
       }
     }
-    const pulse = 5 + 2 * Math.sin(time * 6);
-    g.strokeStyle = '#ff4d4d';
-    g.lineWidth = 2;
     for (const inc of w.incidents) {
-      g.beginPath();
-      g.arc((inc.x / 1000) * s, (inc.y / 1000) * s, pulse, 0, Math.PI * 2);
-      g.stroke();
+      const view = incidentView(w, inc, this.fogOn);
+      if (!view) continue;
+      const color = EVENT_KINDS[inc.kind]?.color ?? '#ff4d4d';
+      const ph = (time * 0.8 + ((inc.id * 0.37) % 1)) % 1;
+      g.strokeStyle = color;
+      g.fillStyle = color;
+      if (view === 'seen') {
+        // blip at the real spot, with a ping going out from it
+        const x = (inc.x / 1000) * s;
+        const y = (inc.y / 1000) * s;
+        g.globalAlpha = 1;
+        g.beginPath();
+        g.arc(x, y, 3, 0, Math.PI * 2);
+        g.fill();
+        g.globalAlpha = 1 - ph;
+        g.lineWidth = 1.5;
+        g.beginPath();
+        g.arc(x, y, 3 + ph * 10, 0, Math.PI * 2);
+        g.stroke();
+      } else {
+        // heard only: echo rings and a dashed circle around where it might be
+        const x = (inc.ex / 1000) * s;
+        const y = (inc.ey / 1000) * s;
+        const unsure = Math.max(6, 9 * s);
+        g.lineWidth = 1;
+        g.globalAlpha = 0.55;
+        g.setLineDash([2, 3]);
+        g.beginPath();
+        g.arc(x, y, unsure, 0, Math.PI * 2);
+        g.stroke();
+        g.setLineDash([]);
+        for (let k = 0; k < 2; k++) {
+          const p = (ph + k * 0.5) % 1;
+          g.globalAlpha = 0.8 * (1 - p);
+          g.beginPath();
+          g.arc(x, y, 2 + p * unsure, 0, Math.PI * 2);
+          g.stroke();
+        }
+      }
+      g.globalAlpha = 1;
     }
     if (footprint.length >= 3) {
       g.strokeStyle = 'rgba(255,255,255,0.85)';

@@ -1,0 +1,27 @@
+// Event kinds for the default (cyberpunk) theme. Pure data: the sim reads these
+// numbers and never hard-codes a kind. A theme pack can replace this table.
+// Distances are millimetres, times are ticks (20 per second), chances 0-100.
+
+export interface EventKind {
+  id: string;
+  label: string;
+  /** How far away it can be heard. */
+  hear: number;
+  /** Inside this range people who see it (or are very close) run away. 0 = never frightening. */
+  fear: number;
+  /** Chance that someone who hears it, outside the fear range, comes to look. */
+  curiosity: number;
+  /** How close onlookers come (stays outside the fear range). */
+  watch: number;
+  /** How long it stays active. */
+  life: number;
+  /** Minimap and marker colour. */
+  color: string;
+}
+
+export const EVENT_KINDS: EventKind[] = [
+  { id: 'gunfire', label: 'Gunfire', hear: 70000, fear: 30000, curiosity: 10, watch: 40000, life: 200, color: '#ffb020' },
+  { id: 'explosion', label: 'Explosion', hear: 130000, fear: 25000, curiosity: 60, watch: 32000, life: 320, color: '#ff4d4d' },
+  { id: 'alarm', label: 'Alarm', hear: 55000, fear: 0, curiosity: 45, watch: 9000, life: 600, color: '#ff5ad8' },
+  { id: 'siren', label: 'Police siren', hear: 90000, fear: 12000, curiosity: 40, watch: 18000, life: 500, color: '#4d9dff' },
+];

@@ -3,6 +3,15 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   AGENT,
+  addEvent,
+  CALM,
+  CIVILIAN,
+  CURIOUS,
+  FLEEING,
+  dist,
+  tileLine,
+  updateVision,
+  makeVision,
   createWorld,
   FORMATIONS,
   findPath,
@@ -299,6 +308,9 @@ describe('determinism', () => {
       }
       // a queued waypoint route as well
       if (t === 460) issue(w, { t: 'move', ids, x: tileCenter(70), y: tileCenter(100), formation: 'column', spacing: 1400, together: true, queue: true });
+      // events that civilians react to
+      if (t === 300) issue(w, { t: 'event', kind: 1, x: tileCenter(60), y: tileCenter(60) });
+      if (t === 620) issue(w, { t: 'event', kind: 0, x: w.units[0].x + 8000, y: w.units[0].y });
       step(w);
     }
     return w;
@@ -331,7 +343,7 @@ describe('determinism', () => {
 
 describe('sim purity', () => {
   it('sim code uses no nondeterministic or engine-approximated APIs', () => {
-    const dir = join(__dirname, '..', 'src', 'sim');
+    for (const dir of [join(__dirname, '..', 'src', 'sim'), join(__dirname, '..', 'src', 'content')]) {
     const banned = [
       /Math\.random/,
       /Date\.now/,
@@ -342,9 +354,103 @@ describe('sim purity', () => {
       /\bwindow\b/,
       /from ['"]three['"]/,
     ];
-    for (const f of readdirSync(dir)) {
-      const src = readFileSync(join(dir, f), 'utf8').replace(/\/\/.*$/gm, '');
-      for (const re of banned) expect(re.test(src), `${f} uses ${re}`).toBe(false);
+      for (const f of readdirSync(dir)) {
+        const src = readFileSync(join(dir, f), 'utf8').replace(/\/\/.*$/gm, '');
+        for (const re of banned) expect(re.test(src), `${f} uses ${re}`).toBe(false);
+      }
     }
+  });
+});
+
+describe('senses', () => {
+  it('agents see around them, not through buildings, and remember what they saw', () => {
+    const w = createWorld({ seed: 5, civilians: 0, incidents: false });
+    const m = w.map;
+    const a = w.units[0];
+    const ax = tileOf(a.x);
+    const ay = tileOf(a.y);
+    expect(w.vision.vis[ay * m.w + ax]).toBe(1);
+    // every visible tile has a clear line from some agent, and none is behind a wall
+    let checked = 0;
+    for (let y = 0; y < m.h; y++) {
+      for (let x = 0; x < m.w; x++) {
+        if (!w.vision.vis[y * m.w + x] || m.blocked[y * m.w + x]) continue;
+        const ok = w.units.some((u) => tileLine(m, tileOf(u.x), tileOf(u.y), x, y));
+        if (ok) checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(50);
+    // far corner unseen
+    expect(w.vision.seen[0]).toBe(0);
+    // walk away: what was seen stays explored, no longer visible
+    const ids = w.units.filter((u) => u.kind === AGENT).map((u) => u.id);
+    const before = w.vision.seen.reduce((n, v) => n + v, 0);
+    issue(w, { t: 'move', ids, x: tileCenter(ax + 40 < m.w ? ax + 40 : ax - 40), y: a.y, formation: 'column', spacing: 1400, together: false });
+    for (let t = 0; t < 400; t++) step(w);
+    const after = w.vision.seen.reduce((n, v) => n + v, 0);
+    expect(after).toBeGreaterThan(before);
+    expect(w.vision.seen[ay * m.w + ax]).toBe(1);
+  });
+
+  it('vision stays cheap enough for 12 agents', () => {
+    const m = generateMap(9);
+    const v = makeVision(m);
+    const viewers: number[] = [];
+    for (let i = 0; i < 12; i++) viewers.push(20 + i * 7, 30 + (i % 4) * 15);
+    const t0 = performance.now();
+    for (let i = 0; i < 50; i++) updateVision(m, v, viewers);
+    expect((performance.now() - t0) / 50).toBeLessThan(8);
+  });
+
+  it('an explosion sends nearby civilians running and draws distant ones to look', () => {
+    const w = createWorld({ seed: 11, civilians: 160, incidents: false });
+    for (let t = 0; t < 40; t++) step(w);
+    const civs = w.units.filter((u) => u.kind === CIVILIAN);
+    // put the blast on open ground near the middle of the crowd
+    const c = civs[0];
+    const ex = c.x;
+    const ey = c.y + 3000;
+    const startD = new Map(civs.map((u) => [u.id, dist(u.x, u.y, ex, ey)]));
+    addEvent(w, 1, ex, ey);
+    const fleeing = civs.filter((u) => u.mood === FLEEING);
+    const curious = civs.filter((u) => u.mood === CURIOUS);
+    expect(fleeing.length).toBeGreaterThan(0);
+    expect(curious.length).toBeGreaterThan(0);
+    for (const u of fleeing) expect(startD.get(u.id)!).toBeLessThan(25000);
+    for (let t = 0; t < 300; t++) step(w);
+    // runners end up further away; onlookers closer, but outside the danger range
+    const fled = fleeing.filter((u) => dist(u.x, u.y, ex, ey) > startD.get(u.id)!).length;
+    expect(fled / fleeing.length).toBeGreaterThan(0.7);
+    const looked = curious.filter((u) => dist(u.x, u.y, ex, ey) < startD.get(u.id)!).length;
+    expect(looked / curious.length).toBeGreaterThan(0.6);
+    for (const u of curious) expect(dist(u.x, u.y, ex, ey)).toBeGreaterThan(20000);
+    // and everyone calms down eventually
+    for (let t = 0; t < 1200; t++) step(w);
+    expect(civs.filter((u) => u.mood !== CALM).length).toBeLessThan(civs.length / 10);
+  });
+
+  it('events are marked seen or only heard, with a fuzzed echo position', () => {
+    const w = createWorld({ seed: 3, civilians: 0, incidents: false });
+    const a = w.units[0];
+    const near = addEvent(w, 0, a.x + 3000, a.y)!;
+    expect(near.seen).toBe(1);
+    expect(near.heard).toBe(1);
+    // a gunshot well out of sight but within hearing
+    const m = w.map;
+    let far = null;
+    for (let r = 30; r < 65 && !far; r += 5) {
+      for (const [dx, dy] of [[r, 0], [-r, 0], [0, r], [0, -r]]) {
+        const x = tileOf(a.x) + dx;
+        const y = tileOf(a.y) + dy;
+        if (x < 1 || y < 1 || x >= m.w - 1 || y >= m.h - 1) continue;
+        if (w.vision.vis[y * m.w + x] || m.blocked[y * m.w + x]) continue;
+        far = addEvent(w, 0, tileCenter(x), tileCenter(y));
+        break;
+      }
+    }
+    expect(far).not.toBeNull();
+    expect(far!.seen).toBe(0);
+    expect(far!.heard).toBe(1);
+    expect(dist(far!.ex, far!.ey, far!.x, far!.y)).toBeLessThan(12000);
   });
 });

@@ -21,7 +21,8 @@ import {
 } from '../sim/index.ts';
 import { CameraRig, PITCH_ISO, PITCH_MAX, PITCH_MIN } from './camera.ts';
 import { Minimap } from './minimap.ts';
-import { Scene, mm } from './scene.ts';
+import { Scene, incidentView, mm } from './scene.ts';
+import { EVENT_KINDS } from '../content/events.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
 
@@ -35,6 +36,8 @@ interface Settings {
   wheelPan: boolean;
   /** Mouse wheel tilts the camera (Ctrl/Cmd + wheel zooms); off: wheel zooms. */
   wheelTilt: boolean;
+  /** Show fog of war (the sim always tracks what the squad has seen). */
+  fog: boolean;
   stats: boolean;
   civs: number;
   incidents: boolean;
@@ -47,6 +50,7 @@ const DEFAULTS: Settings = {
   edge: false,
   wheelPan: false,
   wheelTilt: true,
+  fog: true,
   stats: false,
   civs: 30,
   incidents: true,
@@ -478,6 +482,7 @@ function syncSettingsForm(): void {
   ($('sEdge') as HTMLInputElement).checked = settings.edge;
   ($('sWheelPan') as HTMLInputElement).checked = settings.wheelPan;
   ($('sWheelTilt') as HTMLInputElement).checked = settings.wheelTilt;
+  ($('sFog') as HTMLInputElement).checked = settings.fog;
   ($('sStats') as HTMLInputElement).checked = settings.stats;
   ($('sInc') as HTMLInputElement).checked = settings.incidents;
   ($('sCivs') as HTMLSelectElement).value = String(settings.civs);
@@ -496,6 +501,16 @@ bindCheck('sOrtho', 'ortho', () => (rig.useOrtho = settings.ortho));
 bindCheck('sEdge', 'edge');
 bindCheck('sWheelPan', 'wheelPan');
 bindCheck('sWheelTilt', 'wheelTilt');
+bindCheck('sFog', 'fog', () => {
+  scene.fogOn = mini.fogOn = settings.fog;
+  scene.updateFog();
+});
+document.querySelectorAll<HTMLButtonElement>('[data-event]').forEach((b) =>
+  b.addEventListener('click', () => {
+    makeEvent(Number(b.dataset.event), rig.t.x, rig.t.z);
+    closeSheets();
+  }),
+);
 bindCheck('sStats', 'stats');
 bindCheck('sInc', 'incidents');
 $('sCivs').addEventListener('change', (e) => {
@@ -537,10 +552,32 @@ $('replayBtn').addEventListener('click', () => {
   );
 });
 
+/** Incidents the player knows about, where they appear to be (metres). */
+function knownIncidents(): { id: number; kind: number; x: number; z: number; echo: boolean }[] {
+  const out: { id: number; kind: number; x: number; z: number; echo: boolean }[] = [];
+  for (const inc of world.incidents) {
+    const v = incidentView(world, inc, settings.fog);
+    if (!v) continue;
+    const echo = v === 'echo';
+    out.push({ id: inc.id, kind: inc.kind, x: mm(echo ? inc.ex : inc.x), z: mm(echo ? inc.ey : inc.y), echo });
+  }
+  return out;
+}
+
 function jumpToAlert(): void {
-  const inc = world.incidents[world.incidents.length - 1];
+  const list = knownIncidents();
+  const inc = list[list.length - 1];
   if (!inc) return toast('No active alerts');
-  jump(mm(inc.x), mm(inc.y), Math.min(rig.t.dist, 45));
+  jump(inc.x, inc.z, Math.min(rig.t.dist, 45));
+}
+
+let testKind = 0;
+/** Test helper: make an event happen at a map point (metres). Logged like any order. */
+function makeEvent(kind: number, x: number, z: number): void {
+  const k = EVENT_KINDS[kind];
+  if (!k) return;
+  issue(world, { t: 'event', kind, x: Math.round(x * 1000), y: Math.round(z * 1000) });
+  toast(`${k.label} made here`);
 }
 
 // ------------------------------------------------------------ camera puck
@@ -1002,6 +1039,13 @@ window.addEventListener('keydown', (e) => {
     case 'j':
       jumpToAlert();
       break;
+    case 'n': {
+      // test event under the mouse, cycling through the kinds
+      const p = mouseIn ? rig.groundAt(mouseX, mouseY) : null;
+      makeEvent(testKind, p ? p.x : rig.t.x, p ? p.z : rig.t.z);
+      testKind = (testKind + 1) % EVENT_KINDS.length;
+      break;
+    }
     case 'Backspace':
       back();
       e.preventDefault();
@@ -1162,7 +1206,7 @@ function drawOverlays(alpha: number): void {
     const z = mm(prev[i * 2 + 1] + (u.y - prev[i * 2 + 1]) * alpha);
     place(x, z, String(ids.indexOf(u.id) + 1), '', u.id);
   });
-  for (const inc of world.incidents) place(mm(inc.x), mm(inc.y), '!', 'inc', null);
+  for (const inc of knownIncidents()) place(inc.x, inc.z, inc.echo ? '?' : '!', 'inc', null);
   for (let i = bi; i < badgePool.length; i++) badgePool[i].style.display = 'none';
   for (let i = ei; i < edgePool.length; i++) edgePool[i].style.display = 'none';
 }
@@ -1228,14 +1272,18 @@ function frame(now: number): void {
   }
 
   // alerts
-  for (const inc of world.incidents) {
-    if (!seenIncidents.has(inc.id)) {
-      seenIncidents.add(inc.id);
-      toast('New alert. Press J or tap ! to jump there.');
-    }
+  const known = knownIncidents();
+  for (const inc of known) {
+    const key = inc.echo ? -inc.id : inc.id;
+    if (seenIncidents.has(inc.id) || seenIncidents.has(key)) continue;
+    seenIncidents.add(key);
+    if (!inc.echo) seenIncidents.add(inc.id);
+    const label = EVENT_KINDS[inc.kind]?.label ?? 'Alert';
+    toast(`${label} ${inc.echo ? 'heard' : 'spotted'}. Press J or tap ! to jump there.`);
   }
-  $('alertCount').textContent = String(world.incidents.length);
-  $('alertBtn').classList.toggle('hot', world.incidents.length > 0);
+  $('alertCount').textContent = String(known.length);
+  $('alertBtn').classList.toggle('hot', known.length > 0);
+  scene.updateFog();
 
   scene.syncUnits(prev, alpha, selected, settings.paths);
   scene.updateIncidents();
@@ -1255,7 +1303,8 @@ function frame(now: number): void {
       `tick ${world.tick}  fps ${fps.toFixed(0)}\n` +
       `units ${world.units.length}  paths ${world.stats.pathsTotal}\n` +
       `sim ${tickCost.toFixed(3)} ms/tick\n` +
-      `pitch ${((rig.c.pitch * 180) / Math.PI).toFixed(0)}°  dist ${rig.c.dist.toFixed(0)} m`;
+      `pitch ${((rig.c.pitch * 180) / Math.PI).toFixed(0)}°  dist ${rig.c.dist.toFixed(0)} m\n` +
+      `explored ${((world.vision.seen.reduce((a, b) => a + b, 0) * 100) / world.vision.seen.length).toFixed(1)}%`;
   }
   requestAnimationFrame(frame);
 }
@@ -1263,6 +1312,7 @@ function frame(now: number): void {
 // ------------------------------------------------------------ boot
 
 rig.useOrtho = settings.ortho;
+scene.fogOn = mini.fogOn = settings.fog;
 resize();
 newWorld(settings.seed);
 canvas.focus();
@@ -1277,4 +1327,7 @@ void lastPlan;
   },
   rig,
   selected,
+  issueEvent(kind: number, x: number, y: number) {
+    issue(world, { t: 'event', kind, x, y });
+  },
 };

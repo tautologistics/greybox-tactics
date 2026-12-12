@@ -116,6 +116,21 @@ for (const b of w.document.querySelectorAll('button')) { if (b.id === 'replayBtn
 await sleep(300);
 w.document.getElementById('addAgentBtn').click();
 await sleep(2500);
+// test event under the mouse, and one far away that is only heard
+key('n', 'KeyN');
+{
+  const gw = w.graybox.world;
+  const a = gw.units[0];
+  const m = gw.map;
+  let far = null;
+  for (let r = 30; r < 60 && !far; r += 3) for (const [dx, dy] of [[r,0],[-r,0],[0,r],[0,-r]]) {
+    const x = Math.floor(a.x / 1000) + dx, y = Math.floor(a.y / 1000) + dy;
+    if (x < 1 || y < 1 || x >= m.w - 1 || y >= m.h - 1 || m.blocked[y * m.w + x] || gw.vision.vis[y * m.w + x]) continue;
+    far = { x: x * 1000 + 500, y: y * 1000 + 500 }; break;
+  }
+  if (far) w.graybox.issueEvent(0, far.x, far.y);
+}
+await sleep(200);
 const st = {
   clockStart: tick0, clock: w.document.getElementById('clock').textContent,
   renders: w.__renders, chips: w.document.querySelectorAll('#squadRow .chip').length,
@@ -123,7 +138,14 @@ const st = {
   edges: [...w.document.querySelectorAll('.edge')].filter((b) => b.style.display !== 'none').length,
   toast: w.document.getElementById('toast').textContent,
 };
+const gw = w.graybox.world;
+st.events = gw.log.filter((c) => c.t === 'event').length;
+st.echoes = gw.incidents.filter((i) => !i.seen && i.heard).length;
+st.explored = gw.vision.seen.reduce((n, v) => n + v, 0);
 console.log(JSON.stringify(st));
+if (st.events < 5) errors.push('test events were not made (N key and settings buttons)');
+if (st.echoes < 1) errors.push('no heard-only event to draw as an echo');
+if (st.explored < 100) errors.push('fog of war revealed nothing');
 const problems = [...errors];
 if (st.renders < 50) problems.push(`only ${st.renders} frames rendered`);
 if (ordersAfterMouse < 2) problems.push('mouse orders were not issued');

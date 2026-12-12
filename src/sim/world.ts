@@ -9,6 +9,8 @@ import { generateMap, isBlocked, nearestWalkable, tileCenter, tileOf, TILE, type
 import { Hasher, ONE, dist, idiv, isqrt, normalize } from './math.ts';
 import { findPath, pathLength, smoothPath } from './path.ts';
 import { nextInt, seedRng, type RngState } from './rng.ts';
+import { makeVision, packBits, tileLine, unpackBits, updateVision, type Vision } from './vision.ts';
+import { EVENT_KINDS, type EventKind } from '../content/events.ts';
 
 export const TICK_HZ = 20;
 export const TICK_MS = 1000 / TICK_HZ;
@@ -20,6 +22,13 @@ export const AGENT_RADIUS = 350;
 export const CIV_RADIUS = 300;
 export const AGENT_SPEED = 220; // mm per tick = 4.4 m/s
 export const CIV_SPEED = 70; // 1.4 m/s
+export const CIV_RUN = 190; // 3.8 m/s
+
+/** Civilian moods. */
+export const CALM = 0;
+export const CURIOUS = 1;
+export const CAUTIOUS = 2;
+export const FLEEING = 3;
 
 export interface Unit {
   id: number;
@@ -57,6 +66,13 @@ export interface Unit {
    * concatenated, so units flow through waypoints without stopping.
    */
   legs: number[];
+  /** Civilians: CALM, CURIOUS, CAUTIOUS or FLEEING. */
+  mood: number;
+  /** Civilians: 1 = a reaction route is waiting for path budget. */
+  react: number;
+  /** Civilians: where the pending reaction goes. */
+  rx: number;
+  ry: number;
 }
 
 export interface MoveCmd {
@@ -87,13 +103,33 @@ export interface SpawnCmd {
   x: number;
   y: number;
 }
-export type Command = MoveCmd | StopCmd | SpawnCmd;
+/** Make an event (gunfire, explosion, ...) happen. Kind indexes EVENT_KINDS. */
+export interface EventCmd {
+  t: 'event';
+  tick?: number;
+  kind: number;
+  x: number;
+  y: number;
+}
+export type Command = MoveCmd | StopCmd | SpawnCmd | EventCmd;
 
+/** Something that happened in the world that people can hear or see. */
 export interface Incident {
   id: number;
   tick: number;
+  /** Index into EVENT_KINDS. */
+  kind: number;
   x: number;
   y: number;
+  /** Ticks it stays active. */
+  life: number;
+  /** 1 once one of the player's agents has seen it. */
+  seen: number;
+  /** 1 while within hearing of one of the player's agents. */
+  heard: number;
+  /** Where it seems to be when only heard (fuzzed, up to about 8 m off). */
+  ex: number;
+  ey: number;
 }
 
 export interface WorldOptions {
@@ -113,6 +149,8 @@ export interface World {
   incidents: Incident[];
   nextIncident: number;
   nextOrder: number;
+  /** Fog of war for the player's agents. */
+  vision: Vision;
   /** Every command applied, with its tick. */
   log: Command[];
   /** Commands scheduled for future ticks (replay / scenarios). */
@@ -122,8 +160,9 @@ export interface World {
 }
 
 const CIV_PATHS_PER_TICK = 3;
-const INCIDENT_EVERY = 600; // 30 s
-const INCIDENT_LIFETIME = 400; // 20 s
+const REACT_PATHS_PER_TICK = 12;
+const INCIDENT_EVERY = 500; // 25 s
+const VISION_EVERY = 4; // 5 Hz
 
 function makeUnit(id: number, kind: number, x: number, y: number): Unit {
   const agent = kind === AGENT;
@@ -151,6 +190,10 @@ function makeUnit(id: number, kind: number, x: number, y: number): Unit {
     order: 0,
     arriveBy: 0,
     legs: [],
+    mood: CALM,
+    react: 0,
+    rx: 0,
+    ry: 0,
   };
 }
 
@@ -182,6 +225,7 @@ export function createWorld(o: WorldOptions): World {
     incidents: [],
     nextIncident: 1,
     nextOrder: 1,
+    vision: makeVision(map),
     log: [],
     queue: [],
     stats: { pathsThisTick: 0, pathsTotal: 0 },
@@ -198,6 +242,7 @@ export function createWorld(o: WorldOptions): World {
     const t = randomWalkableTile(w, map.spawnX, map.spawnY, 50);
     if (t) addUnit(w, CIVILIAN, tileCenter(t[0]), tileCenter(t[1]));
   }
+  refreshVision(w);
   return w;
 }
 
@@ -455,6 +500,9 @@ function applyCommand(w: World, c: Command): void {
     case 'spawn':
       addUnit(w, c.kind, c.x, c.y);
       break;
+    case 'event':
+      addEvent(w, c.kind, c.x, c.y);
+      break;
   }
 }
 
@@ -646,7 +694,23 @@ function arrive(u: Unit): void {
 }
 
 function civilianThink(w: World, u: Unit): void {
+  if (u.react) {
+    // reactions get a bigger path budget than idle wandering
+    if (w.stats.pathsThisTick >= CIV_PATHS_PER_TICK + REACT_PATHS_PER_TICK) return;
+    u.react = 0;
+    u.repaths = 0;
+    u.idle = 0;
+    if (routeUnit(w, u, u.rx, u.ry)) u.speed = moodSpeed(u.mood);
+    else u.mood = CALM;
+    return;
+  }
   if (u.moving) return;
+  if (u.mood !== CALM) {
+    // got where the reaction was taking them: linger, onlookers longest
+    u.idle = u.mood === CURIOUS ? 160 + nextInt(w.rng, 240) : 60 + nextInt(w.rng, 100);
+    u.mood = CALM;
+    return;
+  }
   if (u.idle > 0) {
     u.idle--;
     return;
@@ -661,13 +725,125 @@ function civilianThink(w: World, u: Unit): void {
   routeUnit(w, u, tileCenter(t[0]), tileCenter(t[1]));
 }
 
+function moodSpeed(mood: number): number {
+  if (mood === FLEEING) return CIV_RUN;
+  if (mood === CURIOUS) return idiv(CIV_SPEED * 13, 10);
+  return CIV_SPEED;
+}
+
+/** Integer hash for choices that must not consume the world RNG. */
+function mix(n: number): number {
+  n = Math.imul(n ^ (n >>> 16), 0x45d9f3b);
+  n = Math.imul(n ^ (n >>> 16), 0x45d9f3b);
+  return (n ^ (n >>> 16)) >>> 0;
+}
+
+function clampToMap(w: World, v: number, max: number): number {
+  return v < TILE ? TILE : v > max - TILE ? max - TILE : v;
+}
+
+/** Make an event happen now: record it and let nearby civilians react. */
+export function addEvent(w: World, kind: number, x: number, y: number): Incident | null {
+  const k = EVENT_KINDS[kind];
+  if (!k) return null;
+  const id = w.nextIncident++;
+  const h = mix(Math.imul(id, 2654435761) ^ w.opts.seed);
+  const inc: Incident = {
+    id,
+    tick: w.tick,
+    kind,
+    x,
+    y,
+    life: k.life,
+    seen: 0,
+    heard: 0,
+    ex: x + ((h & 1023) - 512) * 16,
+    ey: y + (((h >>> 10) & 1023) - 512) * 16,
+  };
+  senseIncident(w, inc);
+  w.incidents.push(inc);
+  reactCrowd(w, inc, k);
+  return inc;
+}
+
+function senseIncident(w: World, inc: Incident): void {
+  const m = w.map;
+  const k = EVENT_KINDS[inc.kind];
+  const tx = tileOf(inc.x);
+  const ty = tileOf(inc.y);
+  if (w.vision.vis[ty * m.w + tx]) inc.seen = 1;
+  inc.heard = 0;
+  for (const u of w.units) {
+    if (u.kind === AGENT && dist(u.x, u.y, inc.x, inc.y) <= k.hear) {
+      inc.heard = 1;
+      break;
+    }
+  }
+}
+
+function reactCrowd(w: World, inc: Incident, k: EventKind): void {
+  const m = w.map;
+  const etx = tileOf(inc.x);
+  const ety = tileOf(inc.y);
+  const maxX = m.w * TILE;
+  const maxY = m.h * TILE;
+  for (const u of w.units) {
+    if (u.kind !== CIVILIAN) continue;
+    const d = dist(u.x, u.y, inc.x, inc.y);
+    if (d > k.hear) continue;
+    const los = d <= VIEW_MM && tileLine(m, tileOf(u.x), tileOf(u.y), etx, ety);
+    const roll = mix(Math.imul(inc.id, 31) + u.id) % 100;
+    let [dx, dy] = normalize(u.x - inc.x, u.y - inc.y);
+    if (d === 0) [dx, dy] = (roll & 1) ? [ONE, 0] : [0, ONE];
+    let mood = CALM;
+    let reach = 0;
+    if (k.fear > 0 && d < k.fear && (los || d * 2 < k.fear)) {
+      // close and seen (or very close): run
+      mood = FLEEING;
+      reach = k.fear + 15000 + (roll % 8) * 1000;
+    } else if (u.mood === FLEEING) {
+      continue;
+    } else if (roll < k.curiosity && d > k.watch + 3000) {
+      // far enough to feel safe: come and look
+      mood = CURIOUS;
+      reach = k.watch + (roll % 6) * 1000;
+    } else if (k.fear > 0 && d < k.fear * 2 && los) {
+      // seen at a distance: back off quietly
+      mood = CAUTIOUS;
+      reach = k.fear * 2 + 5000;
+    } else continue;
+    // onlookers spread out sideways so they don't stack on one tile
+    const side = mood === CURIOUS ? ((roll * 7) % 11) - 5 : 0;
+    const tx = inc.x + idiv(dx * reach, ONE) + idiv(-dy * side * 1500, ONE);
+    const ty = inc.y + idiv(dy * reach, ONE) + idiv(dx * side * 1500, ONE);
+    u.mood = mood;
+    u.react = 1;
+    u.rx = clampToMap(w, tx, maxX);
+    u.ry = clampToMap(w, ty, maxY);
+    // onlookers turn to face what they came to see
+    u.goalFx = mood === CURIOUS ? -dx : 0;
+    u.goalFy = mood === CURIOUS ? -dy : 0;
+  }
+}
+
+/** Civilians notice danger by sight up to this far. */
+const VIEW_MM = 60000;
+
+function refreshVision(w: World): void {
+  const viewers: number[] = [];
+  for (const u of w.units) if (u.kind === AGENT) viewers.push(tileOf(u.x), tileOf(u.y));
+  updateVision(w.map, w.vision, viewers);
+  for (const inc of w.incidents) senseIncident(w, inc);
+}
+
 function updateIncidents(w: World): void {
-  w.incidents = w.incidents.filter((e) => w.tick - e.tick < INCIDENT_LIFETIME);
+  w.incidents = w.incidents.filter((e) => w.tick - e.tick < e.life);
   if (!w.opts.incidents) return;
-  if (w.tick % INCIDENT_EVERY === 200) {
+  if (w.tick % INCIDENT_EVERY === 150) {
     const m = w.map;
+    const kind = nextInt(w.rng, EVENT_KINDS.length);
     const t = randomWalkableTile(w, m.w >> 1, m.h >> 1, (m.w >> 1) - 4);
-    if (t) w.incidents.push({ id: w.nextIncident++, tick: w.tick, x: tileCenter(t[0]), y: tileCenter(t[1]) });
+    if (t) addEvent(w, kind, tileCenter(t[0]), tileCenter(t[1]));
   }
 }
 
@@ -693,6 +869,7 @@ export function step(w: World): void {
   for (const u of w.units) pushOutOfWalls(w.map, u);
   for (const u of w.units) checkProgress(w, u);
   updateIncidents(w);
+  if (w.tick % VISION_EVERY === 0) refreshVision(w);
   w.tick++;
 }
 
@@ -718,12 +895,20 @@ export function hashWorld(w: World): string {
     h.int(u.arriveBy);
     h.int(u.legs.length);
     for (const v of u.legs) h.int(v);
+    h.int(u.mood);
+    h.int(u.react);
   }
   for (const e of w.incidents) {
     h.int(e.id);
+    h.int(e.kind);
     h.int(e.x);
     h.int(e.y);
+    h.int(e.seen);
+    h.int(e.heard);
   }
+  let seen = 0;
+  for (let i = 0; i < w.vision.seen.length; i++) seen += w.vision.seen[i];
+  h.int(seen);
   return h.hex();
 }
 
@@ -736,6 +921,10 @@ export interface Snapshot {
   incidents: Incident[];
   nextIncident: number;
   nextOrder: number;
+  /** Explored tiles, packed 32 per word. */
+  seen?: number[];
+  /** Tiles visible at the last vision update, packed the same way. */
+  vis?: number[];
   log: Command[];
   queue: Command[];
 }
@@ -751,6 +940,8 @@ export function snapshot(w: World): Snapshot {
       incidents: w.incidents,
       nextIncident: w.nextIncident,
       nextOrder: w.nextOrder,
+      seen: packBits(w.vision.seen),
+      vis: packBits(w.vision.vis),
       log: w.log,
       queue: w.queue,
     }),
@@ -759,20 +950,39 @@ export function snapshot(w: World): Snapshot {
 
 export function restore(s: Snapshot): World {
   const c: Snapshot = JSON.parse(JSON.stringify(s));
-  return {
+  const map = generateMap(c.opts.seed);
+  const w: World = {
     opts: c.opts,
-    map: generateMap(c.opts.seed),
+    map,
     tick: c.tick,
     rng: Uint32Array.from(c.rng),
-    units: c.units.map((u) => ({ ...u, legs: u.legs ?? [], bestDist: u.bestDist ?? Infinity })),
+    units: c.units.map((u) => ({
+      ...u,
+      legs: u.legs ?? [],
+      bestDist: u.bestDist ?? Infinity,
+      mood: u.mood ?? CALM,
+      react: u.react ?? 0,
+      rx: u.rx ?? 0,
+      ry: u.ry ?? 0,
+    })),
     nextId: c.nextId,
     incidents: c.incidents,
     nextIncident: c.nextIncident,
     nextOrder: c.nextOrder,
+    vision: makeVision(map),
     log: c.log,
     queue: c.queue,
     stats: { pathsThisTick: 0, pathsTotal: 0 },
   };
+  if (c.seen && c.vis) {
+    unpackBits(c.seen, w.vision.seen);
+    unpackBits(c.vis, w.vision.vis);
+  } else {
+    const viewers: number[] = [];
+    for (const u of w.units) if (u.kind === AGENT) viewers.push(tileOf(u.x), tileOf(u.y));
+    updateVision(map, w.vision, viewers);
+  }
+  return w;
 }
 
 export interface Replay {

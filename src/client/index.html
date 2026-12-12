@@ -194,11 +194,12 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
       <tr><td>G / T / H</td><td>Spacing / arrive together / stop</td></tr>
       <tr><td>Space (tap) / L</td><td>Focus / follow selection. Hold Space and drag to pan.</td></tr>
       <tr><td>J / Backspace</td><td>Jump to newest alert / back to previous view</td></tr>
+      <tr><td>N</td><td>Test: make an event under the mouse (gunfire, explosion, alarm, siren in turn)</td></tr>
       <tr><td>P , .</td><td>Pause, slower, faster. Orders work while paused.</td></tr>
       <tr><td>O</td><td>Toggle orthographic camera</td></tr>
       <tr><td>Esc</td><td>Close panels, turn Route off, deselect</td></tr>
     </table>
-    <p class="hint">Red alerts appear every 30 seconds somewhere in the city. They exist to practise getting the camera and the squad there fast.</p>
+    <p class="hint">Every 25 seconds something happens somewhere in the city: gunfire, an explosion, an alarm or a police siren. Events your squad can see show as solid blips on the map at their real spot (!). Events only heard show as radar echoes around a guessed spot (?). Nearby people run from danger they can see; people further off may come to look. The map stays dark until your agents have seen it; Settings can turn fog of war off.</p>
   </div>
 </div>
 
@@ -212,6 +213,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
     <div class="set"><label for="sEdge">Edge scrolling (mouse)</label><input type="checkbox" id="sEdge"></div>
     <div class="set"><label for="sWheelTilt">Mouse wheel tilts (off: wheel zooms, Alt + wheel tilts)</label><input type="checkbox" id="sWheelTilt"></div>
     <div class="set"><label for="sWheelPan">Trackpad: two-finger scroll pans (pinch zooms)</label><input type="checkbox" id="sWheelPan"></div>
+    <div class="set"><label for="sFog">Fog of war</label><input type="checkbox" id="sFog"></div>
     <div class="set"><label for="sStats">Show sim stats</label><input type="checkbox" id="sStats"></div>
     <div class="set"><label for="sCivs">Civilians</label>
       <select id="sCivs"><option>0</option><option>30</option><option>60</option><option>120</option></select></div>
@@ -222,6 +224,13 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
       <button id="newCityBtn">New random city</button>
       <button id="addAgentBtn">Add agent</button>
       <button id="replayBtn">Copy replay</button>
+    </div>
+    <h2 style="margin-top:14px">Test events at the view centre</h2>
+    <div class="row">
+      <button data-event="0">Gunfire</button>
+      <button data-event="1">Explosion</button>
+      <button data-event="2">Alarm</button>
+      <button data-event="3">Police siren</button>
     </div>
     <p class="hint">A replay is the seed plus every order with its tick. The sim is deterministic, so the same replay plays out identically.</p>
   </div>

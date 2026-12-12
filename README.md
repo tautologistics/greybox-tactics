@@ -6,7 +6,7 @@ dispatch and the camera and control UX for touch, mouse and keyboard.
 
 The direction and the reasoning behind the stack are in
 `feasibility-and-tech-plan.md`. Session-to-session context (tasks, decisions,
-ideas, notes) lives in `.context/`.
+ideas, notes) lives in `.context/`; the milestone plan is `.context/roadmap.md`.
 
 ## Layout
 
@@ -48,4 +48,4 @@ The in-game `?` button lists every control. Short version:
   drag box-selects, right drag moves with facing, middle drag, Space+drag or Ctrl/Cmd+drag pans, Alt+drag orbits,
   wheel tilts (top-down to side view), Ctrl/Cmd+wheel or pinch zooms at cursor, Shift+wheel rotates.
 - **Keyboard:** WASD pan, Q/E rotate, R/F tilt, 1–9 select, Z X C V B
-  formations, Space tap focus, J jump to alert, Backspace back, P pause.
+  formations, Space tap focus, N test event under the mouse, J jump to alert, Backspace back, P pause.
