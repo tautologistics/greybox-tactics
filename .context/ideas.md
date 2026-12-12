@@ -51,3 +51,10 @@
     like strength and endurance.
   - Balance tooling: the deterministic headless sim can run many scripted
     matchups to check that no loadout or build wins everything.
+- Living, destructible map (Chris, 2026-12-12): treat the map as a character
+  that reacts to events and changes over time. Lampposts and street clutter
+  break; explosions blow out windows and set off car alarms; cars can be
+  disabled or explode under fire; doors can be blown in. Notes: destruction is
+  sim state (deterministic, replayable). Anything that opens or blocks a route
+  must update the nav grid and re-plan affected paths. Alarms and explosions
+  should emit the same stimuli the crowd model reacts to.
