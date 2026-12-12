@@ -55,3 +55,6 @@ The in-game `?` button lists every control. Short version:
   half cover, walls and corners full cover; units step into nearby cover in a
   fight, and a mark by the health bar shows it. Settings > Hostiles sets how
   many enemy squads patrol the city.
+- **Loot:** fallen units drop their weapons. Walk over one or tap it to pick it
+  up; agents carry up to four different guns and swap to the best one for the
+  range. The agent chips show the gun in hand.

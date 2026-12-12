@@ -11,7 +11,7 @@ import { findPath, pathLength, smoothPath } from './path.ts';
 import { nextInt, seedRng, type RngState } from './rng.ts';
 import { makeVision, packBits, tileLine, unpackBits, updateVision, type Vision } from './vision.ts';
 import { EVENT_KINDS, type EventKind } from '../content/events.ts';
-import { COVER_PENALTY, COVER_SEEK_TILES, DEFAULT_STANCE, HOSTILES_SEEK_COVER, STANCES, UNIT_TYPES, WEAPONS } from '../content/combat.ts';
+import { CARRY_MAX, COVER_PENALTY, COVER_SEEK_TILES, PICKUP_REACH, SWITCH_TICKS, DEFAULT_STANCE, HOSTILES_SEEK_COVER, STANCES, UNIT_TYPES, WEAPONS } from '../content/combat.ts';
 
 export const TICK_HZ = 20;
 export const TICK_MS = 1000 / TICK_HZ;
@@ -91,6 +91,10 @@ export interface Unit {
   chasing: number;
   /** Cover held against the current target: 0 none, 1 half, 2 full (display only). */
   cover: number;
+  /** Weapons carried (indexes into WEAPONS); `weapon` is the one in hand. */
+  inv: number[];
+  /** Agents: dropped weapon ordered to fetch (0 = none). */
+  pickup: number;
   /** Agents: index into STANCES. */
   stance: number;
   /** Hostiles: 0 patrolling, 1 alerted. */
@@ -149,13 +153,30 @@ export interface StanceCmd {
   stance: number;
 }
 /** Agents close in on and shoot one enemy. */
+/** Send the nearest of these agents to pick up a dropped weapon. */
+export interface PickupCmd {
+  t: 'pickup';
+  ids: number[];
+  drop: number;
+  tick?: number;
+}
+
+/** A weapon lying on the ground. */
+export interface Drop {
+  id: number;
+  weapon: number;
+  x: number;
+  y: number;
+  tick: number;
+}
+
 export interface AttackCmd {
   t: 'attack';
   tick?: number;
   ids: number[];
   target: number;
 }
-export type Command = MoveCmd | StopCmd | SpawnCmd | EventCmd | StanceCmd | AttackCmd;
+export type Command = MoveCmd | StopCmd | SpawnCmd | EventCmd | StanceCmd | AttackCmd | PickupCmd;
 
 /** A shot, kept a few ticks for renderers (not part of the hashed state). */
 export interface Shot {
@@ -216,6 +237,9 @@ export interface World {
   shots: Shot[];
   /** Tick any agent last took a hit (-1 = never). */
   squadHurtTick: number;
+  /** Weapons lying on the ground. */
+  drops: Drop[];
+  nextDrop: number;
   /** Every command applied, with its tick. */
   log: Command[];
   /** Commands scheduled for future ticks (replay / scenarios). */
@@ -274,6 +298,8 @@ function makeUnit(id: number, kind: number, x: number, y: number): Unit {
     alertTick: 0,
     hurtTick: -1,
     cover: 0,
+    inv: [],
+    pickup: 0,
   };
 }
 
@@ -310,6 +336,8 @@ export function createWorld(o: WorldOptions): World {
     vision: makeVision(map),
     shots: [],
     squadHurtTick: -1,
+    drops: [],
+    nextDrop: 1,
     log: [],
     queue: [],
     stats: { pathsThisTick: 0, pathsTotal: 0 },
@@ -355,6 +383,7 @@ function arm(w: World, u: Unit): void {
   for (const v of w.units) if (v.kind === u.kind) n++;
   u.hp = u.maxHp = type.hp;
   u.weapon = type.weapons[n % type.weapons.length];
+  u.inv = [u.weapon];
   if (u.kind === AGENT) setStance(u, DEFAULT_STANCE);
 }
 
@@ -643,6 +672,28 @@ function applyCommand(w: World, c: Command): void {
         if (u && u.kind === AGENT) setStance(u, c.stance);
       }
       break;
+    case 'pickup': {
+      const d = w.drops.find((x) => x.id === c.drop);
+      if (!d) break;
+      let best: Unit | null = null;
+      let bd = Infinity;
+      for (const id of c.ids) {
+        const u = unitById(w, id);
+        if (!u || u.kind !== AGENT || u.hp <= 0 || !canCarry(u, d.weapon)) continue;
+        const dd = dist(u.x, u.y, d.x, d.y);
+        if (dd < bd) {
+          best = u;
+          bd = dd;
+        }
+      }
+      if (!best) break;
+      best.pickup = d.id;
+      best.focus = 0;
+      best.legs = [];
+      chase(w, best, d.x, d.y);
+      best.chasing = 0;
+      break;
+    }
     case 'attack': {
       const t = unitById(w, c.target);
       if (!t || t.hp <= 0 || t.kind !== HOSTILE) break;
@@ -1036,8 +1087,8 @@ export function coverAgainst(m: GameMap, tx: number, ty: number, sx: number, sy:
 }
 
 /** Chance (0-100) that u's next shot at t hits. */
-export function hitChance(w: World, u: Unit, t: Unit): number {
-  const wk = WEAPONS[u.weapon];
+export function hitChance(w: World, u: Unit, t: Unit, weapon = u.weapon): number {
+  const wk = WEAPONS[weapon];
   const d = dist(u.x, u.y, t.x, t.y);
   let acc = wk.accuracy - idiv(wk.falloff * d, 10000) - (u.moving ? wk.moving : 0) - (t.moving ? 5 : 0);
   // cover only helps a unit that has stopped behind it
@@ -1067,7 +1118,7 @@ function seekCover(w: World, u: Unit, t: Unit): boolean {
   const ttx = tileOf(t.x);
   const tty = tileOf(t.y);
   if (coverAgainst(m, ux, uy, ttx, tty) > 0) return false;
-  const range = WEAPONS[u.weapon].range;
+  const range = reach(u);
   const R = COVER_SEEK_TILES;
   let bx = 0;
   let by = 0;
@@ -1103,6 +1154,69 @@ function seekCover(w: World, u: Unit, t: Unit): boolean {
   u.speed = u.maxSpeed;
   u.chasing = 2;
   return true;
+}
+
+/** Furthest any carried weapon reaches. */
+function reach(u: Unit): number {
+  let r = 0;
+  for (const k of u.inv) if (WEAPONS[k].range > r) r = WEAPONS[k].range;
+  return r;
+}
+
+function canCarry(u: Unit, weapon: number): boolean {
+  return u.inv.length < CARRY_MAX && !u.inv.includes(weapon);
+}
+
+/** The carried weapon with the most expected damage per second at t's range. */
+function bestWeapon(w: World, u: Unit, t: Unit): number {
+  const d = dist(u.x, u.y, t.x, t.y);
+  let best = -1;
+  let bs = -1;
+  for (const k of u.inv) {
+    const wk = WEAPONS[k];
+    if (wk.range < d) continue;
+    const s = idiv(hitChance(w, u, t, k) * wk.damage * 100, wk.cooldown);
+    if (s > bs) {
+      best = k;
+      bs = s;
+    }
+  }
+  return best;
+}
+
+function dropWeapons(w: World, u: Unit): void {
+  const offs = [0, 0, 450, 0, 0, 450, -450, 0, 0, -450];
+  u.inv.forEach((k, i) => {
+    const x = u.x + offs[(i % 5) * 2];
+    const y = u.y + offs[(i % 5) * 2 + 1];
+    const [tx, ty] = isBlocked(w.map, tileOf(x), tileOf(y)) ? [tileOf(u.x), tileOf(u.y)] : [tileOf(x), tileOf(y)];
+    const px = tx === tileOf(x) && ty === tileOf(y) ? x : u.x;
+    const py = tx === tileOf(x) && ty === tileOf(y) ? y : u.y;
+    w.drops.push({ id: w.nextDrop++, weapon: k, x: px, y: py, tick: w.tick });
+  });
+  u.inv = [];
+  u.weapon = -1;
+}
+
+/** Agents pick up weapons they walk over (or were sent to fetch). */
+function pickups(w: World): void {
+  if (!w.drops.length) return;
+  for (const u of w.units) {
+    if (u.kind !== AGENT || u.hp <= 0) continue;
+    for (let i = 0; i < w.drops.length; i++) {
+      const d = w.drops[i];
+      if (dist(u.x, u.y, d.x, d.y) > PICKUP_REACH || !canCarry(u, d.weapon)) continue;
+      u.inv.push(d.weapon);
+      if (u.weapon < 0) u.weapon = d.weapon;
+      w.drops.splice(i, 1);
+      i--;
+      if (u.pickup === d.id) {
+        u.pickup = 0;
+        if (u.moving) stopHere(u);
+      }
+    }
+    if (u.pickup && (!u.moving || !w.drops.some((d) => d.id === u.pickup))) u.pickup = 0;
+  }
 }
 
 function isEnemy(a: Unit, b: Unit): boolean {
@@ -1147,7 +1261,7 @@ function fireClear(w: World, a: Unit, b: Unit): boolean {
 /** In weapon range with a clear line of fire. */
 function canHit(w: World, u: Unit, t: Unit): boolean {
   if (t.hp <= 0 || u.weapon < 0 || !isEnemy(u, t)) return false;
-  if (dist(u.x, u.y, t.x, t.y) > WEAPONS[u.weapon].range) return false;
+  if (dist(u.x, u.y, t.x, t.y) > reach(u)) return false;
   return fireClear(w, u, t);
 }
 
@@ -1357,7 +1471,7 @@ function pickTarget(w: World, u: Unit): Unit | null {
   const tactics = UNIT_TYPES[u.kind === AGENT ? 0 : 1].tactics;
   let best: Unit | null = null;
   let bs = -Infinity;
-  const range = WEAPONS[u.weapon].range;
+  const range = reach(u);
   for (const t of w.units) {
     if (t.hp <= 0 || !isEnemy(u, t)) continue;
     const d = dist(u.x, u.y, t.x, t.y);
@@ -1392,6 +1506,8 @@ function hurt(w: World, t: Unit, src: Unit, dmg: number): void {
     t.target = 0;
     t.focus = 0;
     t.chasing = 0;
+    t.pickup = 0;
+    dropWeapons(w, t);
   }
 }
 
@@ -1429,7 +1545,15 @@ function combat(w: World): void {
     const t = pickTarget(w, u);
     u.target = t ? t.id : 0;
     u.cover = t && !u.moving ? coverAgainst(w.map, tileOf(u.x), tileOf(u.y), tileOf(t.x), tileOf(t.y)) : 0;
-    if (t) fire(w, u, t);
+    if (!t) continue;
+    const k = u.inv.length > 1 ? bestWeapon(w, u, t) : u.weapon;
+    if (k >= 0 && k !== u.weapon) {
+      // swapping guns takes a moment
+      u.weapon = k;
+      u.cooldown = SWITCH_TICKS;
+      continue;
+    }
+    if (WEAPONS[u.weapon].range >= dist(u.x, u.y, t.x, t.y)) fire(w, u, t);
   }
 }
 
@@ -1457,6 +1581,7 @@ export function step(w: World): void {
   for (const u of w.units) pushOutOfWalls(w.map, u);
   for (const u of w.units) checkProgress(w, u);
   combat(w);
+  pickups(w);
   updateIncidents(w);
   if (w.tick % VISION_EVERY === 0) refreshVision(w);
   w.tick++;
@@ -1492,8 +1617,18 @@ export function hashWorld(w: World): string {
     h.int(u.focus);
     h.int(u.stance);
     h.int(u.alert);
+    h.int(u.weapon);
+    h.int(u.pickup);
+    h.int(u.inv.length);
+    for (const k of u.inv) h.int(k);
   }
   h.int(w.squadHurtTick);
+  for (const d of w.drops) {
+    h.int(d.id);
+    h.int(d.weapon);
+    h.int(d.x);
+    h.int(d.y);
+  }
   for (const e of w.incidents) {
     h.int(e.id);
     h.int(e.kind);
@@ -1522,6 +1657,8 @@ export interface Snapshot {
   /** Tiles visible at the last vision update, packed the same way. */
   vis?: number[];
   squadHurtTick?: number;
+  drops?: Drop[];
+  nextDrop?: number;
   log: Command[];
   queue: Command[];
 }
@@ -1540,6 +1677,8 @@ export function snapshot(w: World): Snapshot {
       seen: packBits(w.vision.seen),
       vis: packBits(w.vision.vis),
       squadHurtTick: w.squadHurtTick,
+      drops: w.drops,
+      nextDrop: w.nextDrop,
       log: w.log,
       queue: w.queue,
     }),
@@ -1579,6 +1718,8 @@ export function restore(s: Snapshot): World {
       alertTick: u.alertTick ?? 0,
       hurtTick: u.hurtTick ?? -1,
       cover: u.cover ?? 0,
+      inv: u.inv ?? ((u.weapon ?? -1) >= 0 ? [u.weapon] : []),
+      pickup: u.pickup ?? 0,
     })),
     nextId: c.nextId,
     incidents: c.incidents,
@@ -1587,6 +1728,8 @@ export function restore(s: Snapshot): World {
     vision: makeVision(map),
     shots: [],
     squadHurtTick: c.squadHurtTick ?? -1,
+    drops: c.drops ?? [],
+    nextDrop: c.nextDrop ?? 1,
     log: c.log,
     queue: c.queue,
     stats: { pathsThisTick: 0, pathsTotal: 0 },

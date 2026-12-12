@@ -115,6 +115,8 @@ let lastPlan: MovePlan | null = null;
 const seenIncidents = new Set<number>();
 /** Units already reported as down. */
 const downSeen = new Set<number>();
+const carried = new Map<number, number>();
+let pickups = 0;
 let tickCost = 0;
 let fps = 60;
 const history: { x: number; z: number; yaw: number; pitch: number; dist: number }[] = [];
@@ -127,6 +129,7 @@ const mini = new Minimap($<HTMLCanvasElement>('mini'));
 function newWorld(seed: number): void {
   world = createWorld({ seed, agents: 4, civilians: settings.civs, incidents: settings.incidents, size: settings.mapSize, hostiles: settings.hostiles });
   downSeen.clear();
+  carried.clear();
   snapshotPrev();
   acc = 0;
   seenIncidents.clear();
@@ -308,6 +311,30 @@ function hostileNear(x: number, z: number, reach = 1.6): number | null {
   return best;
 }
 
+/** A dropped weapon the squad can see near a ground point (metres), or null. */
+function dropNear(x: number, z: number, reach = 1.2): number | null {
+  let best: number | null = null;
+  let bd = reach * reach;
+  for (const d of world.drops) {
+    if (settings.fogMode !== 'off' && !world.vision.vis[Math.floor(d.y / 1000) * world.map.w + Math.floor(d.x / 1000)]) continue;
+    const dd = (mm(d.x) - x) ** 2 + (mm(d.y) - z) ** 2;
+    if (dd < bd) {
+      bd = dd;
+      best = d.id;
+    }
+  }
+  return best;
+}
+
+function pickup(drop: number): void {
+  if (selected.size === 0) return;
+  const d = world.drops.find((v) => v.id === drop);
+  if (!d) return;
+  issue(world, { t: 'pickup', ids: [...selected].sort((a, b) => a - b), drop });
+  scene.flashMarker(mm(d.x), mm(d.y));
+  toast(`Fetch the ${WEAPONS[d.weapon].label.toLowerCase()}`);
+}
+
 function attack(target: number): void {
   if (selected.size === 0) return;
   issue(world, { t: 'attack', ids: [...selected].sort((a, b) => a - b), target });
@@ -328,6 +355,8 @@ function order(x: number, z: number, facing?: [number, number], queue = false): 
   if (!facing && !queue) {
     const h = hostileNear(x, z);
     if (h !== null) return attack(h);
+    const d = dropNear(x, z);
+    if (d !== null) return pickup(d);
   }
   if (routeArmed) routeFresh = false;
   const plan = previewFor(x, z, facing, queue);
@@ -1379,6 +1408,17 @@ function frame(now: number): void {
     const label = EVENT_KINDS[inc.kind]?.label ?? 'Alert';
     toast(`${label} ${inc.echo ? 'heard' : 'spotted'}. Press J or tap ! to jump there.`);
   }
+  // pickups
+  for (const id of agentList()) {
+    const u = unitById(world, id);
+    if (!u) continue;
+    const had = carried.get(id);
+    if (had !== undefined && u.inv.length > had) {
+      toast(`Agent ${agentList().indexOf(id) + 1} picked up the ${WEAPONS[u.inv[u.inv.length - 1]].label.toLowerCase()}`);
+      pickups++;
+    }
+    carried.set(id, u.inv.length);
+  }
   // casualties
   for (const u of world.units) {
     if (u.hp > 0 || u.kind === CIVILIAN || downSeen.has(u.id)) continue;
@@ -1402,6 +1442,13 @@ function frame(now: number): void {
       b.style.setProperty('--hp', `${(f * 100).toFixed(0)}%`);
       b.style.setProperty('--hpc', `hsl(${(f * 120).toFixed(0)} 80% 50%)`);
       b.classList.toggle('dead', u.hp <= 0);
+      const n = agentList().indexOf(u.id) + 1;
+      const label = u.weapon >= 0 ? WEAPONS[u.weapon].short : '';
+      if (b.dataset.w !== label) {
+        b.dataset.w = label;
+        b.innerHTML = label ? `${n}<small>${label}</small>` : String(n);
+      }
+      b.title = `Agent ${n}: ${u.inv.map((k) => WEAPONS[k].label).join(', ') || 'unarmed'}`;
     });
   }
   $('alertCount').textContent = String(known.length);
@@ -1458,4 +1505,9 @@ void lastPlan;
   attack,
   setStance,
   hostileNear,
+  dropNear,
+  pickup,
+  get pickups() {
+    return pickups;
+  },
 };

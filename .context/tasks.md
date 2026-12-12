@@ -24,13 +24,16 @@ slice done). See `roadmap.md`.
 - Skirmish slice: weapons/units/stances as data, health, line of fire, hostile
   patrols, attack orders, threat-based targeting, tracers, flashes, health bars.
 - Cover: half and full, leaning round corners, units seek cover in a fight.
+- Loot: fallen units drop weapons; walk over or tap to pick up; carry up to
+  four; agents swap to the best gun for the range.
 
 ## M2 left
 0. Chris to play the skirmish with cover: is cover readable, does stepping into
    cover feel right or override his positioning too much (could be a stance or
    a setting).
 2. Ammo and reloads; hit markers; louder muzzle light at night later.
-3. Fallen units drop weapons; pick up.
+3. Loot follow-ups: carry limit by weight or slots (loadout capacity idea),
+   hostiles picking up guns, drops fading after a while.
 4. Police response to sirens and gunfire (also closes M1 item 4).
 5. Subgroups (none / 1 / 2 toggle beside each chip).
 6. Balance harness: headless scripted matchups printing win rates, run in CI.

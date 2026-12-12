@@ -591,10 +591,75 @@ describe('cover', () => {
     const w = duel(17, 12, 32, 12);
     const [a, h] = w.units;
     h.weapon = -1; // unarmed target so the agent survives to be checked
+    h.inv = [];
     h.hp = h.maxHp = 100000;
     for (let i = 0; i < 120 && a.cover === 0; i++) step(w);
     expect(a.cover).toBe(1);
     expect(tileOf(a.x)).toBe(19);
     expect(a.target).toBe(h.id);
+  });
+});
+
+describe('loot', () => {
+  function field(): World {
+    const w = createWorld({ seed: 2, agents: 1, civilians: 0, incidents: false, size: 64 });
+    w.map = openMap(40, 24);
+    w.vision = makeVision(w.map);
+    const a = w.units[0];
+    a.x = tileCenter(5);
+    a.y = tileCenter(5);
+    return w;
+  }
+
+  it('a fallen hostile drops what it carried', () => {
+    const w = field();
+    issue(w, { t: 'spawn', kind: HOSTILE, x: tileCenter(10), y: tileCenter(10) });
+    const h = w.units[1];
+    h.inv = [3, 2];
+    h.weapon = 3;
+    h.hp = 1;
+    const a = w.units[0];
+    a.x = tileCenter(12);
+    a.y = tileCenter(10);
+    for (let i = 0; i < 200 && h.hp > 0; i++) step(w);
+    expect(h.hp).toBe(0);
+    expect(h.inv).toEqual([]);
+    expect(h.weapon).toBe(-1);
+    expect(w.drops.map((d) => d.weapon).sort()).toEqual([2, 3]);
+  });
+
+  it('an agent picks up a weapon by walking over it, or when sent for it', () => {
+    const w = field();
+    const a = w.units[0];
+    a.inv = [1];
+    a.weapon = 1;
+    w.drops.push({ id: w.nextDrop++, weapon: 2, x: tileCenter(10), y: tileCenter(5), tick: 0 });
+    w.drops.push({ id: w.nextDrop++, weapon: 3, x: tileCenter(20), y: tileCenter(15), tick: 0 });
+    issue(w, { t: 'move', ids: [a.id], x: tileCenter(14), y: tileCenter(5), formation: 'line', spacing: 1500, together: false });
+    for (let i = 0; i < 200; i++) step(w);
+    expect(a.inv).toEqual([1, 2]);
+    expect(a.weapon).toBe(1);
+    issue(w, { t: 'pickup', ids: [a.id], drop: 2 });
+    for (let i = 0; i < 300 && w.drops.length; i++) step(w);
+    expect(a.inv).toEqual([1, 2, 3]);
+    expect(w.drops).toEqual([]);
+    expect(a.pickup).toBe(0);
+  });
+
+  it('an agent switches to the gun that suits the range', () => {
+    for (const [hx, want] of [[30, 2], [8, 3]] as const) {
+      const w = field();
+      const a = w.units[0];
+      a.inv = [3, 2];
+      a.weapon = hx === 30 ? 3 : 2;
+      issue(w, { t: 'spawn', kind: HOSTILE, x: tileCenter(hx), y: tileCenter(5) });
+      const h = w.units[1];
+      h.weapon = -1;
+      h.inv = [];
+      h.hp = h.maxHp = 100000;
+      // the unarmed hostile wanders off, so look only at the opening moments
+      for (let i = 0; i < 20 && a.weapon !== want; i++) step(w);
+      expect(a.weapon).toBe(want);
+    }
   });
 });

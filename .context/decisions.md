@@ -131,3 +131,13 @@ replays from before this commit play on a different city.
 Under any fog style but Off, hostiles (alive or fallen) show in 3D and on the
 minimap only on tiles the squad can see now, matching the "hide what matters to
 strategy" direction for fog.
+
+## 2026-12-12 Loot and weapon choice
+Units carry `inv` (up to CARRY_MAX 4, no duplicates) with `weapon` the one in
+hand. On death every carried gun becomes a ground drop. Only agents pick up:
+automatically within PICKUP_REACH 1.2 m, or by a `pickup` order that sends the
+nearest selected agent that can carry it. Before each shot an agent with more
+than one gun picks the one with the highest hitChance x damage / cooldown at the
+target's range; a swap costs SWITCH_TICKS (0.4 s) instead of a shot. Targeting
+and cover seeking use the longest carried range. Shotgun cooldown went from 22
+to 18 so it beats the long rifle inside about 8 m.

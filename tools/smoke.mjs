@@ -143,6 +143,12 @@ key('n', 'KeyN');
   key('k', 'KeyK');
   const foe = gw.units.find((u) => u.kind === 2 && u.hp > 0);
   if (foe) w.graybox.attack(foe.id);
+  // loot: one weapon underfoot, one to fetch
+  const ag = gw.units.find((u) => u.kind === 0 && u.hp > 0);
+  const spare = [0, 1, 2, 3].filter((k) => !ag.inv.includes(k));
+  gw.drops.push({ id: gw.nextDrop++, weapon: spare[0], x: ag.x, y: ag.y, tick: gw.tick });
+  gw.drops.push({ id: gw.nextDrop++, weapon: spare[1], x: ag.x + 3000, y: ag.y, tick: gw.tick });
+  w.graybox.pickup(gw.nextDrop - 1);
 }
 await sleep(200);
 const st = {
@@ -159,6 +165,9 @@ st.explored = gw.vision.seen.reduce((n, v) => n + v, 0);
 st.hostiles = gw.units.filter((u) => u.kind === 2).length;
 st.stances = gw.log.filter((c) => c.t === 'stance').length;
 st.attacks = gw.log.filter((c) => c.t === 'attack').length;
+st.pickupCmds = gw.log.filter((c) => c.t === 'pickup').length;
+st.pickups = w.graybox.pickups;
+st.chipWeapon = !!w.document.querySelector('#squadRow .agentChip small');
 st.stanceRow = w.document.querySelectorAll('[data-stance].on').length;
 console.log(JSON.stringify(st));
 if (st.events < 5) errors.push('test events were not made (N key and settings buttons)');
@@ -167,6 +176,9 @@ if (st.explored < 100) errors.push('fog of war revealed nothing');
 if (st.hostiles < 4) errors.push('no hostile squads were placed');
 if (st.stances < 2) errors.push('stance buttons or K did not set a stance');
 if (st.attacks < 1) errors.push('attack order was not issued');
+if (st.pickupCmds < 1) errors.push('pickup order was not issued');
+if (st.pickups < 1) errors.push('walking over a weapon did not pick it up');
+if (!st.chipWeapon) errors.push('agent chips do not show the weapon in hand');
 if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stance');
 const problems = [...errors];
 if (st.renders < 50) problems.push(`only ${st.renders} frames rendered`);

@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { AGENT, CIVILIAN, HOSTILE, isRoad, type GameMap, type Incident, type World } from '../sim/index.ts';
 import { EVENT_KINDS } from '../content/events.ts';
+import { WEAPONS } from '../content/combat.ts';
 
 export const ACCENT = 0x1fb6ff;
 const AGENT_H = 0.9;
@@ -159,6 +160,8 @@ export class Scene {
   private agentGeo: THREE.BufferGeometry;
   private agentDeadMat = new THREE.MeshLambertMaterial({ color: 0x5a5a5a });
   private hostMesh!: THREE.InstancedMesh;
+  private dropMesh: THREE.InstancedMesh | null = null;
+  private dropCap = 0;
   private hostCap = 0;
   private barBg!: THREE.InstancedMesh;
   private barFg!: THREE.InstancedMesh;
@@ -522,6 +525,7 @@ export class Scene {
       if (b.instanceColor) b.instanceColor.needsUpdate = true;
     }
     this.syncShots(fogged);
+    this.syncDrops(fogged);
     const g = this.pathLines.geometry;
     const attr = g.getAttribute('position') as THREE.BufferAttribute;
     const n = Math.min(pts.length, PATH_FLOATS);
@@ -560,6 +564,38 @@ export class Scene {
   }
 
   /** Tracers for recent shots and a muzzle flash for each new one. */
+  /** Weapons on the ground: small boxes in the weapon's colour, spinning slowly. */
+  private syncDrops(fogged: boolean): void {
+    const drops = this.world.drops;
+    if (!this.dropMesh || drops.length > this.dropCap) {
+      if (this.dropMesh) {
+        this.scene.remove(this.dropMesh);
+        this.dropMesh.dispose();
+      }
+      this.dropCap = Math.max(32, drops.length * 2);
+      this.dropMesh = new THREE.InstancedMesh(
+        new THREE.BoxGeometry(0.7, 0.14, 0.24),
+        new THREE.MeshBasicMaterial({ color: 0xffffff }),
+        this.dropCap,
+      );
+      this.dropMesh.frustumCulled = false;
+      this.scene.add(this.dropMesh);
+    }
+    const t = performance.now() / 1000;
+    let n = 0;
+    for (const d of drops) {
+      if (fogged && !this.visAt(d.x, d.y)) continue;
+      this.tmpQ.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, t * 1.2 + d.id);
+      this.tmpM.compose(this.tmpP.set(mm(d.x), 0.12 + 0.05 * Math.sin(t * 3 + d.id), mm(d.y)), this.tmpQ, this.tmpS.set(1, 1, 1));
+      this.dropMesh.setMatrixAt(n, this.tmpM);
+      this.dropMesh.setColorAt(n, this.tmpC.set(WEAPONS[d.weapon].color));
+      n++;
+    }
+    this.dropMesh.count = n;
+    this.dropMesh.instanceMatrix.needsUpdate = true;
+    if (this.dropMesh.instanceColor) this.dropMesh.instanceColor.needsUpdate = true;
+  }
+
   private syncShots(fogged: boolean): void {
     const w = this.world;
     const pos = this.tracers.geometry.getAttribute('position') as THREE.BufferAttribute;

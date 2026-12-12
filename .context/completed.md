@@ -1,5 +1,8 @@
 # Completed
 
+- 2026-12-12: Loot: weapon drops on death, pickup by walking over or a tap
+  order, carry up to four, best-gun-for-range swapping (8-tick swap); shotgun
+  cooldown 22 to 18 so it wins up close; 41 tests.
 - 2026-12-12: Cover. Low obstacles (crates, cars, plaza walls, new sidewalk
   furniture) block walking but not sight or fire and give half cover; walls and
   building corners give full cover, with a one-tile lean so units can fight

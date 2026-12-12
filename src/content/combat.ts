@@ -5,6 +5,10 @@
 export interface WeaponKind {
   id: string;
   label: string;
+  /** Three-letter tag for the HUD. */
+  short: string;
+  /** Colour of a dropped one on the ground. */
+  color: string;
   /** Furthest it can hit. */
   range: number;
   damage: number;
@@ -21,10 +25,10 @@ export interface WeaponKind {
 }
 
 export const WEAPONS: WeaponKind[] = [
-  { id: 'pistol', label: 'Pistol', range: 20000, damage: 18, cooldown: 12, accuracy: 80, falloff: 12, moving: 15, noise: 0 },
-  { id: 'smg', label: 'SMG', range: 18000, damage: 9, cooldown: 4, accuracy: 70, falloff: 14, moving: 10, noise: 0 },
-  { id: 'rifle', label: 'Long rifle', range: 45000, damage: 45, cooldown: 30, accuracy: 92, falloff: 4, moving: 45, noise: 0 },
-  { id: 'shotgun', label: 'Shotgun', range: 10000, damage: 40, cooldown: 22, accuracy: 88, falloff: 35, moving: 15, noise: 0 },
+  { id: 'pistol', label: 'Pistol', short: 'PST', color: '#d0d0d0', range: 20000, damage: 18, cooldown: 12, accuracy: 80, falloff: 12, moving: 15, noise: 0 },
+  { id: 'smg', label: 'SMG', short: 'SMG', color: '#7fd0ff', range: 18000, damage: 9, cooldown: 4, accuracy: 70, falloff: 14, moving: 10, noise: 0 },
+  { id: 'rifle', label: 'Long rifle', short: 'RFL', color: '#b98cff', range: 45000, damage: 45, cooldown: 30, accuracy: 92, falloff: 4, moving: 45, noise: 0 },
+  { id: 'shotgun', label: 'Shotgun', short: 'SHG', color: '#ffb35a', range: 10000, damage: 40, cooldown: 18, accuracy: 88, falloff: 35, moving: 15, noise: 0 },
 ];
 
 export interface UnitType {
@@ -65,6 +69,13 @@ export const STANCES: Stance[] = [
   { id: 'ready', label: 'Ready', speed: 100, noticed: 100, fireAtWill: true, chase: false, seekCover: true },
   { id: 'aggressive', label: 'Aggressive', speed: 100, noticed: 125, fireAtWill: true, chase: true, seekCover: true },
 ];
+
+/** Weapons an agent can carry (later: set by strength and endurance). */
+export const CARRY_MAX = 4;
+/** How close an agent must come to a dropped weapon to pick it up. */
+export const PICKUP_REACH = 1200;
+/** Ticks lost switching to another carried weapon. */
+export const SWITCH_TICKS = 8;
 
 /** Hit chance lost by a target in cover, by cover level (none, half, full).
  *  Half cover: a low obstacle (crate, car, low wall) between target and shooter.
