@@ -63,3 +63,11 @@ Wheel = tilt (pitch 12° side view to 89° top-down), Ctrl/Cmd+wheel and pinch =
 zoom at cursor, Alt+wheel = the other of tilt/zoom, Shift+wheel = rotate.
 Space+drag and Ctrl/Cmd+drag pan like one finger; a Space tap still focuses.
 A setting puts the wheel back on zoom.
+
+## 2026-12-12 Theme-neutral engine, content as data
+Chris sees this as a general engine for many themes (cyberpunk now, a Western
+another time). Weapons, tech, skills, capabilities and their upgrade ladders
+and prerequisites should be defined in data files, and so should assets
+(models, animations, sounds, music), so a theme can swap them. Not needed from
+the start. For now: keep theme names and numbers out of sim code, load them from
+data. Don't build a full modding system until there is a second theme.

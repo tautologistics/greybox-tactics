@@ -41,3 +41,13 @@
   - Agent progression: stats improve over time (accuracy, reflexes,
     perception, intelligence, damage resistance, stamina, speed) and skills
     (lockpicking, breaking in, hacking, hotwiring).
+- Balance and arsenal (Chris, 2026-12-12):
+  - No agent good at everything: trade-offs across skills and weapons (most
+    things, not necessarily all).
+  - Wide weapon range, not only shooting: knives, swords, riot shields, mines,
+    tripwires, surveillance, drones, sniper rifles, machine guns, grenades,
+    smoke, flashbangs.
+  - Loadout capacity: carried weight slows agents; capacity comes from traits
+    like strength and endurance.
+  - Balance tooling: the deterministic headless sim can run many scripted
+    matchups to check that no loadout or build wins everything.
