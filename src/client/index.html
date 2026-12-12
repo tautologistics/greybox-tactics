@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Graybox squad tactics</title>
+<meta name="claude:search" content="Playable graybox prototype for an original cyberpunk squad-tactics game: gray cubes in a gray city, pathfinding, squad formations, arrive-together dispatch, and camera controls for touch, mouse and keyboard.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<style>
+:root {
+  --bg: rgba(22, 23, 26, 0.82);
+  --bg2: rgba(40, 42, 47, 0.92);
+  --fg: #e8e8ea;
+  --mut: #9a9ca3;
+  --acc: #1fb6ff;
+  --red: #ff4d4d;
+  --line: rgba(255, 255, 255, 0.12);
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #1c1d20; color: var(--fg);
+  font: 13px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; user-select: none; -webkit-user-select: none; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+.hud { position: fixed; z-index: 5; pointer-events: none; }
+.hud > * { pointer-events: auto; }
+button { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
+  min-width: 40px; height: 40px; padding: 0 10px; cursor: pointer; touch-action: manipulation; }
+button:active { background: var(--bg2); }
+button.on { border-color: var(--acc); color: #fff; background: rgba(31, 182, 255, 0.22); }
+button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; }
+#top { top: calc(8px + var(--sat)); left: calc(8px + var(--sal)); right: calc(8px + var(--sar)); display: flex; justify-content: space-between; gap: 8px; }
+#clock { align-self: center; color: var(--mut); font-variant-numeric: tabular-nums; padding: 0 6px; min-width: 52px; }
+#alertBtn.hot { border-color: var(--red); color: #fff; background: rgba(255, 77, 77, 0.25); }
+#mini { position: fixed; z-index: 5; top: calc(56px + var(--sat)); right: calc(8px + var(--sar)); width: 148px; height: 148px;
+  border: 1px solid var(--line); border-radius: 10px; background: #111; touch-action: none; cursor: crosshair; }
+#mini.small { width: 96px; height: 96px; }
+#camPad { left: calc(10px + var(--sal)); bottom: calc(10px + var(--sab)); display: grid; grid-template-columns: auto auto; gap: 6px; align-items: end; }
+#puck { width: 104px; height: 104px; border-radius: 50%; background: var(--bg); border: 1px solid var(--line); position: relative; touch-action: none; cursor: grab; }
+#puck::before { content: ""; position: absolute; inset: 16px; border-radius: 50%; border: 1px dashed var(--line); }
+#puckDot { position: absolute; width: 22px; height: 22px; border-radius: 50%; background: var(--acc); left: 41px; top: 41px; box-shadow: 0 0 0 3px rgba(31,182,255,.25); pointer-events: none; }
+#compass { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
+#compass span { position: absolute; left: -6px; top: -46px; width: 12px; text-align: center; font-weight: 700; color: var(--red); font-size: 11px; }
+#puckLabel { position: absolute; bottom: -2px; left: 0; right: 0; text-align: center; font-size: 10px; color: var(--mut); pointer-events: none; }
+#camBtns { display: flex; flex-direction: column; gap: 6px; }
+#camBtns button { min-width: 44px; padding: 0 6px; }
+#orders { right: calc(10px + var(--sar)); bottom: calc(10px + var(--sab)); display: flex; flex-direction: column; gap: 6px; align-items: flex-end; max-width: calc(100vw - 190px); }
+#orders .row { justify-content: flex-end; }
+.chip { min-width: 44px; font-weight: 600; }
+.fbtn svg { width: 26px; height: 18px; display: block; }
+.fbtn { padding: 0 7px; }
+#badges { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
+.badge { position: absolute; transform: translate(-50%, -100%); font-size: 11px; font-weight: 700; color: #111; background: #cfd0d4; border-radius: 6px; padding: 0 5px; line-height: 16px; }
+.badge.sel { background: var(--acc); }
+.edge { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: var(--bg2); border: 1px solid var(--acc);
+  display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; pointer-events: auto; cursor: pointer; }
+.edge.inc { border-color: var(--red); color: var(--red); }
+.edge i { position: absolute; width: 0; height: 0; border: 6px solid transparent; border-left-color: var(--acc); left: 50%; top: 50%; margin: -6px 0 0 -6px; transform-origin: 6px 6px; }
+.edge.inc i { border-left-color: var(--red); }
+#boxsel { position: fixed; z-index: 4; border: 1px solid var(--acc); background: rgba(31, 182, 255, 0.12); display: none; pointer-events: none; }
+#toast { position: fixed; z-index: 6; left: 50%; top: calc(58px + var(--sat)); transform: translateX(-50%); background: var(--bg2); border: 1px solid var(--line);
+  border-radius: 10px; padding: 8px 12px; opacity: 0; transition: opacity .25s; pointer-events: none; max-width: 80vw; text-align: center; }
+#toast.show { opacity: 1; }
+#modeTag { position: fixed; z-index: 6; left: 50%; bottom: calc(150px + var(--sab)); transform: translateX(-50%); background: rgba(31,182,255,.9); color: #001018;
+  border-radius: 8px; padding: 4px 10px; font-weight: 600; display: none; pointer-events: none; }
+.sheet { position: fixed; z-index: 8; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: center; justify-content: center; padding: 16px; }
+.sheet.open { display: flex; }
+.sheet .card { background: #222327; border: 1px solid var(--line); border-radius: 14px; max-width: 560px; width: 100%; max-height: 86vh; overflow: auto; padding: 16px 18px; user-select: text; -webkit-user-select: text; }
+.sheet h2 { margin: 0 0 8px; font-size: 16px; }
+.sheet h3 { margin: 14px 0 6px; font-size: 13px; color: var(--acc); text-transform: uppercase; letter-spacing: .04em; }
+.sheet table { border-collapse: collapse; width: 100%; }
+.sheet td { padding: 3px 6px 3px 0; vertical-align: top; border-bottom: 1px solid var(--line); }
+.sheet td:first-child { color: var(--mut); white-space: nowrap; width: 42%; }
+.sheet .close { float: right; }
+.set { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.set label { flex: 1; }
+.set input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--acc); }
+.set select, .set input[type=number] { font: inherit; background: #111; color: var(--fg); border: 1px solid var(--line); border-radius: 8px; height: 34px; padding: 0 8px; }
+.set input[type=number] { width: 110px; }
+.hint { color: var(--mut); font-size: 12px; margin-top: 8px; }
+#stats { position: fixed; z-index: 5; left: calc(10px + var(--sal)); top: calc(56px + var(--sat)); color: var(--mut); font: 11px/1.3 ui-monospace, Menlo, monospace; pointer-events: none; white-space: pre; display: none; }
+@media (max-width: 560px) {
+  button { min-width: 38px; height: 38px; padding: 0 8px; }
+  #orders { max-width: calc(100vw - 172px); }
+  #puck { width: 96px; height: 96px; }
+  #puckDot { left: 37px; top: 37px; }
+  .chip { min-width: 38px; }
+  .fbtn { padding: 0 5px; }
+}
+@media (max-width: 480px) {
+  #top button { min-width: 34px; padding: 0 6px; }
+  #clock, [data-speed="0.25"] { display: none; }
+}
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="Game view"></canvas>
+<div id="badges"></div>
+<div id="boxsel"></div>
+
+<div id="top" class="hud">
+  <div class="row" id="speedRow">
+    <button id="pauseBtn" title="Pause (P)" aria-label="Pause">❚❚</button>
+    <button data-speed="0.25" title="Quarter speed">¼×</button>
+    <button data-speed="0.5" title="Half speed">½×</button>
+    <button data-speed="1" class="on" title="Normal speed">1×</button>
+    <button data-speed="2" title="Double speed">2×</button>
+    <span id="clock">0:00</span>
+  </div>
+  <div class="row">
+    <button id="alertBtn" title="Jump to newest alert (J)">! <span id="alertCount">0</span></button>
+    <button id="backBtn" title="Back to previous view (Backspace)" aria-label="Back to previous view">↩</button>
+    <button id="helpBtn" title="Controls (?)" aria-label="Controls">?</button>
+    <button id="setBtn" title="Settings" aria-label="Settings">⚙</button>
+  </div>
+</div>
+
+<canvas id="mini" width="296" height="296" aria-label="Minimap: tap or drag to move the view"></canvas>
+<div id="stats"></div>
+
+<div id="camPad" class="hud">
+  <div id="puck" aria-label="Camera puck: drag sideways to rotate, up and down to tilt">
+    <div id="compass"><span>N</span></div>
+    <div id="puckDot"></div>
+    <div id="puckLabel">rotate · tilt</div>
+  </div>
+  <div id="camBtns">
+    <button id="zoomIn" title="Zoom in (+)" aria-label="Zoom in">+</button>
+    <button id="zoomOut" title="Zoom out (−)" aria-label="Zoom out">−</button>
+    <button id="topBtn" title="Top-down view">Top</button>
+    <button id="isoBtn" title="Isometric view">Iso</button>
+    <button id="northBtn" title="Face north">N</button>
+  </div>
+</div>
+
+<div id="orders" class="hud">
+  <div class="row" id="actRow">
+    <button id="focusBtn" title="Centre on selection (Space)">Focus</button>
+    <button id="followBtn" title="Follow selection (L)">Follow</button>
+    <button id="boxBtn" title="Touch: next drag draws a selection box">Box</button>
+    <button id="stopBtn" title="Stop (H)">Stop</button>
+  </div>
+  <div class="row" id="fmtRow">
+    <button id="spacingBtn" title="Spacing (G)">Normal</button>
+    <button id="togetherBtn" class="on" title="Arrive together (T)">Together</button>
+  </div>
+  <div class="row" id="formRow"></div>
+  <div class="row" id="squadRow"></div>
+</div>
+
+<div id="toast"></div>
+<div id="modeTag">Drag to set facing, release to send</div>
+
+<div class="sheet" id="helpSheet" role="dialog" aria-label="Controls">
+  <div class="card">
+    <button class="close" data-close>Close</button>
+    <h2>Controls</h2>
+    <h3>Touch</h3>
+    <table>
+      <tr><td>Tap agent</td><td>Select it. Tap a squad chip to select; long-press a chip to add or remove.</td></tr>
+      <tr><td>Tap ground</td><td>Move the selection there, in the current formation.</td></tr>
+      <tr><td>Press and hold, then drag</td><td>With a selection: drag the arrow to set the facing, release to send. With none: draw a selection box.</td></tr>
+      <tr><td>One finger drag</td><td>Pan. Flick to glide.</td></tr>
+      <tr><td>Two fingers</td><td>Pan, pinch to zoom and twist to rotate, all at once.</td></tr>
+      <tr><td>Camera puck</td><td>Drag sideways to rotate, up and down to tilt between top-down and low angle.</td></tr>
+      <tr><td>Minimap</td><td>Tap or drag to jump the view.</td></tr>
+      <tr><td>Double-tap agent or chip</td><td>Jump the camera to it.</td></tr>
+      <tr><td>Edge arrows</td><td>Off-screen agents and alerts. Tap to jump.</td></tr>
+    </table>
+    <h3>Mouse</h3>
+    <table>
+      <tr><td>Left click</td><td>Select agent (Shift adds). On ground: move the selection.</td></tr>
+      <tr><td>Left drag</td><td>Selection box (Shift adds).</td></tr>
+      <tr><td>Right click / right drag</td><td>Move / move with facing. Right drag with nothing selected pans.</td></tr>
+      <tr><td>Middle drag</td><td>Pan.</td></tr>
+      <tr><td>Alt + drag, or Shift + middle drag</td><td>Rotate and tilt.</td></tr>
+      <tr><td>Wheel</td><td>Zoom at the cursor. Shift + wheel rotates.</td></tr>
+    </table>
+    <h3>Keyboard</h3>
+    <table>
+      <tr><td>W A S D / arrows</td><td>Pan</td></tr>
+      <tr><td>Q / E</td><td>Rotate</td></tr>
+      <tr><td>R / F</td><td>Tilt up / down</td></tr>
+      <tr><td>+ / −</td><td>Zoom</td></tr>
+      <tr><td>1–9, 0</td><td>Select agent, all. Shift adds. Press twice to jump.</td></tr>
+      <tr><td>Z X C V B</td><td>Line, wedge, column, box, spread</td></tr>
+      <tr><td>G / T / H</td><td>Spacing / arrive together / stop</td></tr>
+      <tr><td>Space / L</td><td>Focus / follow selection</td></tr>
+      <tr><td>J / Backspace</td><td>Jump to newest alert / back to previous view</td></tr>
+      <tr><td>P , .</td><td>Pause, slower, faster. Orders work while paused.</td></tr>
+      <tr><td>O</td><td>Toggle orthographic camera</td></tr>
+      <tr><td>Esc</td><td>Deselect, close panels</td></tr>
+    </table>
+    <p class="hint">Red alerts appear every 30 seconds somewhere in the city. They exist to practise getting the camera and the squad there fast.</p>
+  </div>
+</div>
+
+<div class="sheet" id="setSheet" role="dialog" aria-label="Settings">
+  <div class="card">
+    <button class="close" data-close>Close</button>
+    <h2>Settings</h2>
+    <div class="set"><label for="sLeftMove">Left click or tap on ground moves the selection</label><input type="checkbox" id="sLeftMove"></div>
+    <div class="set"><label for="sPaths">Show paths of selected agents</label><input type="checkbox" id="sPaths"></div>
+    <div class="set"><label for="sOrtho">Orthographic camera</label><input type="checkbox" id="sOrtho"></div>
+    <div class="set"><label for="sEdge">Edge scrolling (mouse)</label><input type="checkbox" id="sEdge"></div>
+    <div class="set"><label for="sWheelPan">Trackpad: two-finger scroll pans (pinch zooms)</label><input type="checkbox" id="sWheelPan"></div>
+    <div class="set"><label for="sStats">Show sim stats</label><input type="checkbox" id="sStats"></div>
+    <div class="set"><label for="sCivs">Civilians</label>
+      <select id="sCivs"><option>0</option><option>30</option><option>60</option><option>120</option></select></div>
+    <div class="set"><label for="sInc">Alerts</label><input type="checkbox" id="sInc"></div>
+    <div class="set"><label for="sSeed">City seed</label><input type="number" id="sSeed" min="1" max="999999"></div>
+    <div class="row" style="margin-top:12px">
+      <button id="restartBtn">Restart with these settings</button>
+      <button id="newCityBtn">New random city</button>
+      <button id="addAgentBtn">Add agent</button>
+      <button id="replayBtn">Copy replay</button>
+    </div>
+    <p class="hint">A replay is the seed plus every order with its tick. The sim is deterministic, so the same replay plays out identically.</p>
+  </div>
+</div>
+
+<!--APP-->
+</body>
+</html>

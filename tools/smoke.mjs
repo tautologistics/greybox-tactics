@@ -1,0 +1,100 @@
+// Headless smoke test of the client: real game code, stubbed WebGL and 2D canvas.
+// Drives mouse, touch, keyboard and every button, and fails on any error.
+// Usage: node tools/smoke.mjs
+import { build } from 'esbuild';
+import { readFileSync } from 'node:fs';
+import { JSDOM, VirtualConsole } from 'jsdom';
+
+const res = await build({
+  entryPoints: ['src/client/main.ts'], bundle: true, format: 'iife', write: false,
+  plugins: [{ name: 'shim', setup(b) { const shim = new URL('./three-shim.js', import.meta.url).pathname; b.onResolve({ filter: /^three$/ }, (a) => (a.importer === shim ? undefined : { path: shim })); } }],
+});
+const js = res.outputFiles[0].text;
+const tpl = readFileSync('src/client/index.html', 'utf8');
+const html = tpl.replace('<!--APP-->', '');
+const errors = [];
+const vc = new VirtualConsole();
+vc.on('error', (e) => errors.push('console.error: ' + e));
+vc.on('jsdomError', (e) => errors.push('jsdomError: ' + (e.stack || e.message)));
+const dom = new JSDOM(html, {
+  url: 'http://localhost/', runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: vc,
+  beforeParse(w) {
+    const fake = new Proxy({}, { get(_, k) {
+      if (k === 'createImageData') return (a, b) => ({ data: new Uint8ClampedArray(a * b * 4), width: a, height: b });
+      if (k === 'canvas') return null;
+      return typeof k === 'string' ? () => {} : undefined;
+    }, set() { return true; } });
+    w.HTMLCanvasElement.prototype.getContext = function () { return fake; };
+    w.Element.prototype.setPointerCapture = () => {};
+    w.Element.prototype.releasePointerCapture = () => {};
+    w.Element.prototype.getBoundingClientRect = function () { return { left: 0, top: 0, width: this.id === 'mini' ? 148 : 1024, height: this.id === 'mini' ? 148 : 768, right: 0, bottom: 0 }; };
+    w.addEventListener('error', (e) => errors.push('window error: ' + (e.error?.stack || e.message)));
+  },
+});
+const w = dom.window;
+try { w.eval(js); } catch (e) { errors.push('eval: ' + e.stack); }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const canvas = w.document.getElementById('view');
+function ptr(type, target, x, y, o = {}) {
+  const e = new w.MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: o.button ?? 0, shiftKey: !!o.shift, altKey: !!o.alt });
+  Object.defineProperty(e, 'pointerId', { value: o.id ?? 1 });
+  Object.defineProperty(e, 'pointerType', { value: o.type ?? 'mouse' });
+  target.dispatchEvent(e);
+}
+function key(k, code, o = {}) {
+  w.dispatchEvent(new w.KeyboardEvent('keydown', { key: k, code, bubbles: true, shiftKey: !!o.shift }));
+  w.dispatchEvent(new w.KeyboardEvent('keyup', { key: k, code, bubbles: true }));
+}
+await sleep(500);
+const tick0 = w.document.getElementById('clock').textContent;
+// mouse: left click on ground (move), right-drag facing, left-drag box, middle-drag pan, alt orbit, wheel
+ptr('pointerdown', canvas, 700, 400); ptr('pointerup', canvas, 700, 400);
+ptr('pointerdown', canvas, 600, 300, { button: 2 }); ptr('pointermove', canvas, 640, 340, { button: 2 }); ptr('pointermove', canvas, 700, 360, { button: 2 }); ptr('pointerup', canvas, 700, 360, { button: 2 });
+ptr('pointerdown', canvas, 200, 200); ptr('pointermove', canvas, 400, 500); ptr('pointerup', canvas, 900, 700);
+ptr('pointerdown', canvas, 500, 400, { button: 1 }); ptr('pointermove', canvas, 560, 420, { button: 1 }); ptr('pointerup', canvas, 560, 420, { button: 1 });
+ptr('pointerdown', canvas, 500, 400, { alt: true }); ptr('pointermove', canvas, 540, 380, { alt: true }); ptr('pointerup', canvas, 540, 380);
+canvas.dispatchEvent(new w.WheelEvent('wheel', { deltaY: -200, clientX: 500, clientY: 300, bubbles: true, cancelable: true }));
+const ordersAfterMouse = w.graybox.world.log.length;
+await sleep(200);
+key('0','Digit0');
+// touch: tap, pan with fling, long-press order with facing, two-finger
+const T = { type: 'touch' };
+ptr('pointerdown', canvas, 512, 300, { ...T, id: 11 }); ptr('pointerup', canvas, 512, 300, { ...T, id: 11 });
+ptr('pointerdown', canvas, 512, 300, { ...T, id: 12 }); for (let i = 1; i < 8; i++) { await sleep(10); ptr('pointermove', canvas, 512 + i * 20, 300 + i * 5, { ...T, id: 12 }); } ptr('pointerup', canvas, 660, 335, { ...T, id: 12 });
+ptr('pointerdown', canvas, 400, 350, { ...T, id: 13 }); await sleep(450); ptr('pointermove', canvas, 470, 330, { ...T, id: 13 }); ptr('pointerup', canvas, 470, 330, { ...T, id: 13 });
+ptr('pointerdown', canvas, 400, 350, { ...T, id: 14 }); ptr('pointerdown', canvas, 600, 350, { ...T, id: 15 });
+ptr('pointermove', canvas, 380, 330, { ...T, id: 14 }); ptr('pointermove', canvas, 640, 400, { ...T, id: 15 });
+ptr('pointerup', canvas, 640, 400, { ...T, id: 15 }); ptr('pointermove', canvas, 360, 320, { ...T, id: 14 }); ptr('pointerup', canvas, 360, 320, { ...T, id: 14 });
+const ordersAfterTouch = w.graybox.world.log.length;
+const yaw0 = w.graybox.rig.t.yaw, pitch0 = w.graybox.rig.t.pitch;
+// puck and minimap
+const puck = w.document.getElementById('puck');
+ptr('pointerdown', puck, 50, 50, T); ptr('pointermove', puck, 80, 20, T); ptr('pointerup', puck, 80, 20, T);
+ptr('pointerdown', puck, 50, 50, T); ptr('pointerup', puck, 50, 50, T);
+const mini = w.document.getElementById('mini');
+ptr('pointerdown', mini, 30, 30, T); ptr('pointermove', mini, 60, 90, T); ptr('pointerup', mini, 60, 90, T);
+const yaw1 = w.graybox.rig.t.yaw, pitch1 = w.graybox.rig.t.pitch;
+console.log(JSON.stringify({ordersAfterMouse, ordersAfterTouch, yaw0, yaw1, pitch0, pitch1, sel:[...w.graybox.selected]}));
+// keys
+for (const [k, c] of [['w','KeyW'],['q','KeyQ'],['r','KeyR'],['1','Digit1'],['2','Digit2'],['0','Digit0'],['z','KeyZ'],['c','KeyC'],['g','KeyG'],['t','KeyT'],[' ','Space'],['l','KeyL'],['j','KeyJ'],['Backspace','Backspace'],['p','KeyP'],['.','Period'],[',','Comma'],['o','KeyO'],['h','KeyH'],['?','Slash'],['Escape','Escape'],['+','Equal'],['-','Minus'],['Escape','Escape']]) key(k, c);
+key('p', 'KeyP');
+// all buttons
+for (const b of w.document.querySelectorAll('button')) { if (b.id === 'replayBtn') continue; b.click(); }
+await sleep(300);
+w.document.getElementById('addAgentBtn').click();
+await sleep(2500);
+const st = {
+  clockStart: tick0, clock: w.document.getElementById('clock').textContent,
+  renders: w.__renders, chips: w.document.querySelectorAll('#squadRow .chip').length,
+  badges: [...w.document.querySelectorAll('.badge')].filter((b) => b.style.display !== 'none').length,
+  edges: [...w.document.querySelectorAll('.edge')].filter((b) => b.style.display !== 'none').length,
+  toast: w.document.getElementById('toast').textContent,
+};
+console.log(JSON.stringify(st));
+const problems = [...errors];
+if (st.renders < 50) problems.push(`only ${st.renders} frames rendered`);
+if (ordersAfterMouse < 2) problems.push('mouse orders were not issued');
+if (ordersAfterTouch < ordersAfterMouse + 2) problems.push('touch orders were not issued');
+console.log(problems.length ? 'FAIL\n' + problems.slice(0, 8).join('\n') : 'OK');
+w.close();
+process.exit(problems.length ? 1 : 0);

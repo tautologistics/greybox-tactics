@@ -1,0 +1,274 @@
+// Graybox city map: a tile grid (1 tile = 1 m = 1000 mm) with blocked tiles and
+// per-tile heights (decimetres, render-only). Generated deterministically from
+// a seed: a street grid, city blocks split into buildings with alleys, some
+// hollow buildings with a door, a plaza, and street clutter.
+
+import { nextInt, seedRng, type RngState } from './rng.ts';
+
+export const TILE = 1000;
+
+export interface GameMap {
+  w: number;
+  h: number;
+  seed: number;
+  /** 1 = blocked. Index = y * w + x. */
+  blocked: Uint8Array;
+  /** Height in decimetres for blocked tiles (render only). */
+  height: Uint8Array;
+  /** Spawn tile (a street intersection). */
+  spawnX: number;
+  spawnY: number;
+}
+
+export function idx(m: GameMap, x: number, y: number): number {
+  return y * m.w + x;
+}
+
+export function inBounds(m: GameMap, x: number, y: number): boolean {
+  return x >= 0 && y >= 0 && x < m.w && y < m.h;
+}
+
+export function isBlocked(m: GameMap, x: number, y: number): boolean {
+  return !inBounds(m, x, y) || m.blocked[y * m.w + x] === 1;
+}
+
+export function tileOf(mm: number): number {
+  return Math.floor(mm / TILE);
+}
+
+export function tileCenter(t: number): number {
+  return t * TILE + TILE / 2;
+}
+
+function fill(m: GameMap, x0: number, y0: number, w: number, h: number, hgt: number): void {
+  for (let y = y0; y < y0 + h; y++) {
+    for (let x = x0; x < x0 + w; x++) {
+      if (!inBounds(m, x, y)) continue;
+      m.blocked[y * m.w + x] = 1;
+      m.height[y * m.w + x] = hgt;
+    }
+  }
+}
+
+function clear(m: GameMap, x0: number, y0: number, w: number, h: number): void {
+  for (let y = y0; y < y0 + h; y++) {
+    for (let x = x0; x < x0 + w; x++) {
+      if (!inBounds(m, x, y)) continue;
+      m.blocked[y * m.w + x] = 0;
+      m.height[y * m.w + x] = 0;
+    }
+  }
+}
+
+const ROAD_PERIOD = 26;
+const ROAD_WIDTH = 6;
+
+export function isRoad(x: number, y: number): boolean {
+  return x % ROAD_PERIOD < ROAD_WIDTH || y % ROAD_PERIOD < ROAD_WIDTH;
+}
+
+function building(m: GameMap, rng: RngState, x: number, y: number, w: number, h: number): void {
+  const hgt = 30 + nextInt(rng, 170); // 3 m .. 20 m
+  fill(m, x, y, w, h, hgt);
+  // Some larger buildings are hollow with one door: interiors to path through.
+  if (w >= 9 && h >= 9 && nextInt(rng, 3) === 0) {
+    clear(m, x + 1, y + 1, w - 2, h - 2);
+    // a pillar or two inside
+    if (w >= 11 && h >= 11) fill(m, x + (w >> 1), y + (h >> 1), 1, 1, hgt);
+    const side = nextInt(rng, 4);
+    if (side === 0) clear(m, x + (w >> 1) - 1, y, 2, 1);
+    else if (side === 1) clear(m, x + (w >> 1) - 1, y + h - 1, 2, 1);
+    else if (side === 2) clear(m, x, y + (h >> 1) - 1, 1, 2);
+    else clear(m, x + w - 1, y + (h >> 1) - 1, 1, 2);
+  }
+}
+
+function splitLot(m: GameMap, rng: RngState, x: number, y: number, w: number, h: number, depth: number): void {
+  const canSplitW = w >= 10;
+  const canSplitH = h >= 10;
+  if (depth >= 3 || (!canSplitW && !canSplitH) || (depth >= 2 && nextInt(rng, 2) === 0)) {
+    building(m, rng, x, y, w, h);
+    return;
+  }
+  const alley = nextInt(rng, 3) === 0 ? 0 : 2;
+  if ((canSplitW && w >= h) || !canSplitH) {
+    const cut = 4 + nextInt(rng, w - 8 - alley + 1);
+    splitLot(m, rng, x, y, cut, h, depth + 1);
+    splitLot(m, rng, x + cut + alley, y, w - cut - alley, h, depth + 1);
+  } else {
+    const cut = 4 + nextInt(rng, h - 8 - alley + 1);
+    splitLot(m, rng, x, y, w, cut, depth + 1);
+    splitLot(m, rng, x, y + cut + alley, w, h - cut - alley, depth + 1);
+  }
+}
+
+function plaza(m: GameMap, rng: RngState, x: number, y: number, w: number, h: number): void {
+  // pillars on a loose grid and a couple of low walls
+  for (let py = y + 3; py < y + h - 2; py += 5) {
+    for (let px = x + 3; px < x + w - 2; px += 5) {
+      if (nextInt(rng, 3) !== 0) fill(m, px, py, 1, 1, 40);
+    }
+  }
+  const walls = 2 + nextInt(rng, 2);
+  for (let i = 0; i < walls; i++) {
+    const horiz = nextInt(rng, 2) === 0;
+    const len = 4 + nextInt(rng, 5);
+    const wx = x + 1 + nextInt(rng, Math.max(1, w - (horiz ? len : 1) - 2));
+    const wy = y + 1 + nextInt(rng, Math.max(1, h - (horiz ? 1 : len) - 2));
+    fill(m, wx, wy, horiz ? len : 1, horiz ? 1 : len, 10);
+  }
+}
+
+function clutter(m: GameMap, rng: RngState): void {
+  const count = Math.floor((m.w * m.h) / 220);
+  for (let i = 0; i < count; i++) {
+    const x = 1 + nextInt(rng, m.w - 2);
+    const y = 1 + nextInt(rng, m.h - 2);
+    if (!isRoad(x, y)) continue;
+    const kind = nextInt(rng, 4);
+    if (kind === 0) {
+      fill(m, x, y, 1, 1, 10); // crate
+    } else {
+      // car, aligned with the road direction it sits on
+      const vertical = x % ROAD_PERIOD < ROAD_WIDTH && !(y % ROAD_PERIOD < ROAD_WIDTH);
+      const w = vertical ? 2 : 4;
+      const h = vertical ? 4 : 2;
+      let ok = true;
+      for (let yy = y; yy < y + h && ok; yy++)
+        for (let xx = x; xx < x + w && ok; xx++) if (!inBounds(m, xx, yy) || !isRoad(xx, yy)) ok = false;
+      if (ok) fill(m, x, y, w, h, 15);
+    }
+  }
+}
+
+/** Make every walkable tile reachable from spawn; unreachable pockets become rubble. */
+function enforceConnectivity(m: GameMap): void {
+  const seen = new Uint8Array(m.w * m.h);
+  const queue = new Int32Array(m.w * m.h);
+  let head = 0;
+  let tail = 0;
+  const s = idx(m, m.spawnX, m.spawnY);
+  seen[s] = 1;
+  queue[tail++] = s;
+  while (head < tail) {
+    const c = queue[head++];
+    const cx = c % m.w;
+    const cy = (c - cx) / m.w;
+    const nb = [cx + 1, cy, cx - 1, cy, cx, cy + 1, cx, cy - 1];
+    for (let k = 0; k < 8; k += 2) {
+      const nx = nb[k];
+      const ny = nb[k + 1];
+      if (isBlocked(m, nx, ny)) continue;
+      const n = ny * m.w + nx;
+      if (seen[n]) continue;
+      seen[n] = 1;
+      queue[tail++] = n;
+    }
+  }
+  for (let i = 0; i < m.w * m.h; i++) {
+    if (!m.blocked[i] && !seen[i]) {
+      m.blocked[i] = 1;
+      m.height[i] = 6;
+    }
+  }
+}
+
+export function generateMap(seed: number, w = 128, h = 128): GameMap {
+  const m: GameMap = {
+    w,
+    h,
+    seed,
+    blocked: new Uint8Array(w * h),
+    height: new Uint8Array(w * h),
+    spawnX: 0,
+    spawnY: 0,
+  };
+  const rng = seedRng((seed ^ 0x5eed_c17e) >>> 0);
+
+  // blocks between roads
+  let plazaPlaced = false;
+  for (let by = 0; by < h; by += ROAD_PERIOD) {
+    for (let bx = 0; bx < w; bx += ROAD_PERIOD) {
+      const x0 = bx + ROAD_WIDTH + 1; // +1 sidewalk
+      const y0 = by + ROAD_WIDTH + 1;
+      const x1 = Math.min(bx + ROAD_PERIOD - 1, w - 2); // -1 sidewalk
+      const y1 = Math.min(by + ROAD_PERIOD - 1, h - 2);
+      const bw = x1 - x0;
+      const bh = y1 - y0;
+      if (bw < 6 || bh < 6) continue;
+      const centre = bx === ROAD_PERIOD * 2 && by === ROAD_PERIOD * 2;
+      if (!plazaPlaced && (centre || nextInt(rng, 9) === 0)) {
+        plaza(m, rng, x0, y0, bw, bh);
+        plazaPlaced = true;
+      } else {
+        splitLot(m, rng, x0, y0, bw, bh, 0);
+      }
+    }
+  }
+
+  clutter(m, rng);
+
+  // outer wall
+  fill(m, 0, 0, w, 1, 40);
+  fill(m, 0, h - 1, w, 1, 40);
+  fill(m, 0, 0, 1, h, 40);
+  fill(m, w - 1, 0, 1, h, 40);
+
+  // spawn at the intersection nearest the centre, kept clear
+  m.spawnX = ROAD_PERIOD * 2 + (ROAD_WIDTH >> 1);
+  m.spawnY = ROAD_PERIOD * 2 + (ROAD_WIDTH >> 1);
+  clear(m, m.spawnX - 2, m.spawnY - 2, 5, 5);
+
+  enforceConnectivity(m);
+  return m;
+}
+
+/**
+ * Nearest walkable tile to (tx, ty) by Chebyshev rings, scanning in a fixed
+ * order so ties resolve deterministically.
+ */
+export function nearestWalkable(m: GameMap, tx: number, ty: number): [number, number] {
+  if (!isBlocked(m, tx, ty)) return [tx, ty];
+  const maxR = Math.max(m.w, m.h);
+  for (let r = 1; r < maxR; r++) {
+    let best = -1;
+    let bestD = Infinity;
+    for (let y = ty - r; y <= ty + r; y++) {
+      for (let x = tx - r; x <= tx + r; x++) {
+        if (Math.max(Math.abs(x - tx), Math.abs(y - ty)) !== r) continue;
+        if (isBlocked(m, x, y)) continue;
+        const d = (x - tx) * (x - tx) + (y - ty) * (y - ty);
+        if (d < bestD) {
+          bestD = d;
+          best = y * m.w + x;
+        }
+      }
+    }
+    if (best >= 0) return [best % m.w, Math.floor(best / m.w)];
+  }
+  return [m.spawnX, m.spawnY];
+}
+
+/** True if a circle of radius r (mm) at (x, y) overlaps no blocked tile (square test). */
+export function circleFree(m: GameMap, x: number, y: number, r: number): boolean {
+  const x0 = tileOf(x - r);
+  const x1 = tileOf(x + r);
+  const y0 = tileOf(y - r);
+  const y1 = tileOf(y + r);
+  for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) if (isBlocked(m, tx, ty)) return false;
+  return true;
+}
+
+/** True if a circle of radius r can sweep from (x0,y0) to (x1,y1) without touching walls. */
+export function segmentClear(m: GameMap, x0: number, y0: number, x1: number, y1: number, r: number): boolean {
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const len = Math.max(Math.abs(dx), Math.abs(dy));
+  const steps = Math.max(1, Math.ceil(len / 200));
+  for (let i = 0; i <= steps; i++) {
+    const px = x0 + Math.trunc((dx * i) / steps);
+    const py = y0 + Math.trunc((dy * i) / steps);
+    if (!circleFree(m, px, py, r)) return false;
+  }
+  return true;
+}

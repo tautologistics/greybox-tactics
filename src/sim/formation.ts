@@ -1,0 +1,150 @@
+// Formation slot layout and legalisation against the map.
+// Offsets are (right, forward) in mm; they are rotated by the order's facing.
+
+import { ONE, idiv } from './math.ts';
+import { isBlocked, nearestWalkable, segmentClear, tileCenter, tileOf, type GameMap } from './map.ts';
+
+export const FORMATIONS = ['line', 'wedge', 'column', 'box', 'spread'] as const;
+export type Formation = (typeof FORMATIONS)[number];
+
+export interface Offset {
+  r: number;
+  f: number;
+}
+
+export function slotOffsets(kind: Formation, n: number, spacing: number): Offset[] {
+  const out: Offset[] = [];
+  if (n <= 0) return out;
+  switch (kind) {
+    case 'line':
+      for (let i = 0; i < n; i++) out.push({ r: idiv((2 * i - (n - 1)) * spacing, 2), f: 0 });
+      break;
+    case 'column':
+      for (let i = 0; i < n; i++) out.push({ r: 0, f: idiv((n - 1 - 2 * i) * spacing, 2) });
+      break;
+    case 'wedge': {
+      for (let i = 0; i < n; i++) {
+        const k = (i + 1) >> 1;
+        const side = i % 2 === 1 ? -1 : 1;
+        out.push({ r: side * k * spacing, f: -idiv(k * spacing * 4, 5) });
+      }
+      break;
+    }
+    case 'box': {
+      let cols = 1;
+      while (cols * cols < n) cols++;
+      const rows = Math.ceil(n / cols);
+      for (let i = 0; i < n; i++) {
+        const row = Math.floor(i / cols);
+        const inRow = row === rows - 1 ? n - row * cols : cols;
+        const c = i - row * cols;
+        out.push({ r: idiv((2 * c - (inRow - 1)) * spacing, 2), f: idiv((rows - 1 - 2 * row) * spacing, 2) });
+      }
+      break;
+    }
+    case 'spread':
+      for (let i = 0; i < n; i++) {
+        out.push({ r: (2 * i - (n - 1)) * spacing, f: i % 2 === 0 ? idiv(spacing, 2) : -idiv(spacing, 2) });
+      }
+      break;
+  }
+  // centre forward offsets on zero so the order point is the formation centre
+  let sum = 0;
+  for (const o of out) sum += o.f;
+  const mean = idiv(sum, n);
+  for (const o of out) o.f -= mean;
+  return out;
+}
+
+/** World positions (mm) of ideal slots. (fx, fy) is a facing of length ONE. */
+export function placeSlots(offs: Offset[], cx: number, cy: number, fx: number, fy: number): [number, number][] {
+  // right vector = (-fy, fx)
+  return offs.map((o) => [cx + idiv(o.r * -fy + o.f * fx, ONE), cy + idiv(o.r * fx + o.f * fy, ONE)]);
+}
+
+/**
+ * Move slots that land in walls, behind walls from the centre, or too close to
+ * another slot, to the nearest free spot that is reachable from the centre.
+ * Valid ideal slots are kept first; the rest are relocated around them, keeping
+ * at least minSep mm between slots where possible. Returns slots in order.
+ */
+export function legalizeSlots(
+  m: GameMap,
+  cx: number,
+  cy: number,
+  slots: [number, number][],
+  r: number,
+  minSep = 900,
+): [number, number][] {
+  const [ctx, cty] = nearestWalkable(m, tileOf(cx), tileOf(cy));
+  // BFS order of tiles around the centre (connected to it)
+  const limit = Math.max(64, slots.length * 40);
+  const order: number[] = [];
+  const seen = new Set<number>();
+  const start = cty * m.w + ctx;
+  seen.add(start);
+  order.push(start);
+  for (let h = 0; h < order.length && order.length < limit; h++) {
+    const c = order[h];
+    const x = c % m.w;
+    const y = (c - x) / m.w;
+    const nb = [x + 1, y, x - 1, y, x, y + 1, x, y - 1];
+    for (let k = 0; k < 8; k += 2) {
+      if (isBlocked(m, nb[k], nb[k + 1])) continue;
+      const n = nb[k + 1] * m.w + nb[k];
+      if (seen.has(n)) continue;
+      seen.add(n);
+      order.push(n);
+    }
+  }
+  const centreBlocked = isBlocked(m, tileOf(cx), tileOf(cy));
+  const anchorX = centreBlocked ? tileCenter(ctx) : cx;
+  const anchorY = centreBlocked ? tileCenter(cty) : cy;
+  const sep2 = minSep * minSep;
+  const placed: [number, number][] = [];
+  const out: ([number, number] | null)[] = slots.map(() => null);
+  const farEnough = (x: number, y: number, sep: number): boolean => {
+    for (const [px, py] of placed) {
+      const dx = px - x;
+      const dy = py - y;
+      if (dx * dx + dy * dy < sep) return false;
+    }
+    return true;
+  };
+  // pass 1: keep ideal slots that are legal
+  slots.forEach(([sx, sy], i) => {
+    const tx = tileOf(sx);
+    const ty = tileOf(sy);
+    if (isBlocked(m, tx, ty) || !seen.has(ty * m.w + tx)) return;
+    if (!segmentClear(m, anchorX, anchorY, sx, sy, r)) return;
+    if (!farEnough(sx, sy, sep2)) return;
+    placed.push([sx, sy]);
+    out[i] = [sx, sy];
+  });
+  // pass 2: relocate the rest to the nearest tile centre that keeps spacing
+  slots.forEach(([sx, sy], i) => {
+    if (out[i]) return;
+    let best = -1;
+    let bestD = Infinity;
+    for (const sep of [sep2, 1]) {
+      for (const c of order) {
+        const x = tileCenter(c % m.w);
+        const y = tileCenter(Math.floor(c / m.w));
+        if (!farEnough(x, y, sep)) continue;
+        const dx = x - sx;
+        const dy = y - sy;
+        const d = dx * dx + dy * dy;
+        if (d < bestD) {
+          bestD = d;
+          best = c;
+        }
+      }
+      if (best >= 0) break;
+    }
+    if (best < 0) best = start;
+    const p: [number, number] = [tileCenter(best % m.w), tileCenter(Math.floor(best / m.w))];
+    placed.push(p);
+    out[i] = p;
+  });
+  return out as [number, number][];
+}

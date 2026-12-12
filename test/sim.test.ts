@@ -1,0 +1,301 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  AGENT,
+  createWorld,
+  FORMATIONS,
+  findPath,
+  generateMap,
+  hashWorld,
+  hungarian,
+  isBlocked,
+  isqrt,
+  issue,
+  legalizeSlots,
+  makeReplay,
+  nextInt,
+  placeSlots,
+  planMove,
+  restore,
+  runReplay,
+  seedRng,
+  segmentClear,
+  slotOffsets,
+  smoothPath,
+  snapshot,
+  step,
+  tileCenter,
+  tileOf,
+  type GameMap,
+  type World,
+} from '../src/sim/index.ts';
+
+function openMap(w: number, h: number): GameMap {
+  return {
+    w,
+    h,
+    seed: 0,
+    blocked: new Uint8Array(w * h),
+    height: new Uint8Array(w * h),
+    spawnX: 1,
+    spawnY: 1,
+  };
+}
+
+function wall(m: GameMap, x: number, y0: number, y1: number): void {
+  for (let y = y0; y <= y1; y++) m.blocked[y * m.w + x] = 1;
+}
+
+function run(w: World, ticks: number): void {
+  for (let i = 0; i < ticks; i++) step(w);
+}
+
+describe('math', () => {
+  it('isqrt is exact', () => {
+    const rng = seedRng(1);
+    for (let i = 0; i < 5000; i++) {
+      const n = nextInt(rng, 2_000_000_000);
+      const r = isqrt(n);
+      expect(r * r <= n && (r + 1) * (r + 1) > n).toBe(true);
+    }
+    expect(isqrt(0)).toBe(0);
+    expect(isqrt(1)).toBe(1);
+    expect(isqrt(16)).toBe(4);
+  });
+});
+
+describe('pathfinding', () => {
+  it('routes around a wall and never cuts corners', () => {
+    const m = openMap(20, 20);
+    wall(m, 10, 0, 15);
+    const p = findPath(m, 2, 2, 18, 2)!;
+    expect(p).not.toBeNull();
+    for (let i = 1; i < p.length; i++) {
+      const a = p[i - 1];
+      const b = p[i];
+      const ax = a % m.w, ay = Math.floor(a / m.w), bx = b % m.w, by = Math.floor(b / m.w);
+      expect(isBlocked(m, bx, by)).toBe(false);
+      if (ax !== bx && ay !== by) {
+        expect(isBlocked(m, bx, ay)).toBe(false);
+        expect(isBlocked(m, ax, by)).toBe(false);
+      }
+    }
+    // must pass below the wall end at y=15
+    expect(p.some((t) => Math.floor(t / m.w) >= 16)).toBe(true);
+  });
+
+  it('returns null when the goal is sealed off', () => {
+    const m = openMap(20, 20);
+    wall(m, 10, 0, 19);
+    expect(findPath(m, 2, 2, 18, 2)).toBeNull();
+  });
+
+  it('smoothed waypoints are all mutually visible in sequence', () => {
+    const m = generateMap(7);
+    const sx = m.spawnX, sy = m.spawnY;
+    const tiles = findPath(m, sx, sy, 110, 110)!;
+    expect(tiles).not.toBeNull();
+    const wp = smoothPath(m, tileCenter(sx), tileCenter(sy), tiles, tileCenter(110), tileCenter(110), 330);
+    let px = tileCenter(sx), py = tileCenter(sy);
+    for (let i = 0; i < wp.length; i += 2) {
+      expect(segmentClear(m, px, py, wp[i], wp[i + 1], 330)).toBe(true);
+      px = wp[i];
+      py = wp[i + 1];
+    }
+    expect(wp.length / 2).toBeLessThan(tiles.length / 2);
+  });
+
+  it('generated maps are fully connected from spawn', () => {
+    for (const seed of [1, 2, 3]) {
+      const m = generateMap(seed);
+      let walk = 0;
+      for (let i = 0; i < m.w * m.h; i++) if (!m.blocked[i]) walk++;
+      expect(walk).toBeGreaterThan(m.w * m.h * 0.35);
+      // a few random walkable tiles must be reachable
+      const rng = seedRng(seed);
+      let checked = 0;
+      while (checked < 5) {
+        const x = nextInt(rng, m.w), y = nextInt(rng, m.h);
+        if (isBlocked(m, x, y)) continue;
+        expect(findPath(m, m.spawnX, m.spawnY, x, y, 100000)).not.toBeNull();
+        checked++;
+      }
+    }
+  });
+});
+
+describe('assignment', () => {
+  function brute(cost: number[][]): number {
+    const n = cost.length;
+    let best = Infinity;
+    const perm = [...Array(n).keys()];
+    const go = (k: number): void => {
+      if (k === n) {
+        best = Math.min(best, perm.reduce((s, j, i) => s + cost[i][j], 0));
+        return;
+      }
+      for (let i = k; i < n; i++) {
+        [perm[k], perm[i]] = [perm[i], perm[k]];
+        go(k + 1);
+        [perm[k], perm[i]] = [perm[i], perm[k]];
+      }
+    };
+    go(0);
+    return best;
+  }
+  it('hungarian matches brute force on random matrices', () => {
+    const rng = seedRng(42);
+    for (let t = 0; t < 200; t++) {
+      const n = 1 + nextInt(rng, 6);
+      const cost = Array.from({ length: n }, () => Array.from({ length: n }, () => nextInt(rng, 10000)));
+      const a = hungarian(cost);
+      expect(new Set(a).size).toBe(n);
+      expect(a.reduce((s, j, i) => s + cost[i][j], 0)).toBe(brute(cost));
+    }
+  });
+});
+
+describe('formations', () => {
+  it('every formation gives n distinct, legal, walkable slots', () => {
+    const m = generateMap(3);
+    const cx = tileCenter(m.spawnX), cy = tileCenter(m.spawnY);
+    for (const f of FORMATIONS) {
+      for (const n of [1, 2, 4, 7, 12]) {
+        const ideal = placeSlots(slotOffsets(f, n, 1500), cx, cy, 0, -1024);
+        const legal = legalizeSlots(m, cx, cy, ideal, 350);
+        expect(legal.length).toBe(n);
+        const tiles = new Set(legal.map(([x, y]) => `${tileOf(x)},${tileOf(y)}`));
+        expect(tiles.size).toBe(n);
+        for (const [x, y] of legal) expect(isBlocked(m, tileOf(x), tileOf(y))).toBe(false);
+      }
+    }
+  });
+
+  it('a line ordered against a wall folds back to the reachable side', () => {
+    const m = openMap(30, 30);
+    wall(m, 15, 0, 29);
+    // centre right next to the wall, facing the wall: half the line would be inside/behind it
+    const cx = tileCenter(14), cy = tileCenter(15);
+    const ideal = placeSlots(slotOffsets('line', 6, 1500), cx, cy, 1024, 0);
+    const legal = legalizeSlots(m, cx, cy, ideal, 350);
+    for (const [x] of legal) expect(tileOf(x)).toBeLessThan(15);
+  });
+});
+
+describe('world', () => {
+  it('a squad reaches its formation slots and takes the ordered facing', () => {
+    const w = createWorld({ seed: 11, civilians: 0, incidents: false });
+    const ids = w.units.filter((u) => u.kind === AGENT).map((u) => u.id);
+    const tx = tileCenter(w.map.spawnX + 14);
+    const ty = tileCenter(w.map.spawnY);
+    const plan = planMove(w, ids, tx, ty, 'line', 1500, 1024, 0)!;
+    issue(w, { t: 'move', ids, x: tx, y: ty, formation: 'line', spacing: 1500, fx: 1024, fy: 0, together: false });
+    run(w, 400);
+    plan.ids.forEach((id, i) => {
+      const u = w.units[id - 1];
+      expect(u.moving).toBe(false);
+      const [sx, sy] = plan.slots[i];
+      expect(Math.hypot(u.x - sx, u.y - sy)).toBeLessThan(800);
+      expect(u.fx).toBe(1024);
+    });
+  });
+
+  it('arrive-together makes the squad arrive within a few ticks of each other', () => {
+    const w = createWorld({ seed: 5, civilians: 0, incidents: false });
+    const ids = w.units.filter((u) => u.kind === AGENT).map((u) => u.id);
+    // spread the squad out first
+    issue(w, { t: 'move', ids, x: tileCenter(w.map.spawnX), y: tileCenter(w.map.spawnY), formation: 'spread', spacing: 3000, together: false });
+    run(w, 200);
+    const tx = tileCenter(w.map.spawnX);
+    const ty = tileCenter(w.map.spawnY + 18);
+    issue(w, { t: 'move', ids, x: tx, y: ty, formation: 'box', spacing: 1500, together: true });
+    const arrivedAt = new Map<number, number>();
+    for (let i = 0; i < 600 && arrivedAt.size < ids.length; i++) {
+      step(w);
+      for (const id of ids) if (!w.units[id - 1].moving && !arrivedAt.has(id)) arrivedAt.set(id, w.tick);
+    }
+    expect(arrivedAt.size).toBe(ids.length);
+    const times = [...arrivedAt.values()];
+    expect(Math.max(...times) - Math.min(...times)).toBeLessThanOrEqual(12);
+  });
+
+  it('no unit ever ends a tick inside a wall', () => {
+    const w = createWorld({ seed: 9, civilians: 60 });
+    const ids = w.units.filter((u) => u.kind === AGENT).map((u) => u.id);
+    const rng = seedRng(99);
+    for (let t = 0; t < 1500; t++) {
+      if (t % 150 === 0) {
+        const x = tileCenter(4 + nextInt(rng, w.map.w - 8));
+        const y = tileCenter(4 + nextInt(rng, w.map.h - 8));
+        issue(w, { t: 'move', ids, x, y, formation: FORMATIONS[t % 5], spacing: 1200, together: t % 300 === 0 });
+      }
+      step(w);
+      for (const u of w.units) expect(isBlocked(w.map, tileOf(u.x), tileOf(u.y))).toBe(false);
+    }
+  });
+});
+
+describe('determinism', () => {
+  function scripted(seed: number): World {
+    const w = createWorld({ seed, civilians: 40 });
+    const ids = w.units.filter((u) => u.kind === AGENT).map((u) => u.id);
+    const orders: [number, number, number][] = [
+      [10, 20, 30],
+      [200, 90, 40],
+      [450, 40, 100],
+      [700, 100, 100],
+    ];
+    for (let t = 0; t < 1000; t++) {
+      for (const [at, x, y] of orders) {
+        if (t === at) issue(w, { t: 'move', ids, x: tileCenter(x), y: tileCenter(y), formation: 'wedge', spacing: 1400, together: true });
+      }
+      step(w);
+    }
+    return w;
+  }
+
+  it('two identical runs produce the same hash', () => {
+    expect(hashWorld(scripted(21))).toBe(hashWorld(scripted(21)));
+    expect(hashWorld(scripted(21))).not.toBe(hashWorld(scripted(22)));
+  });
+
+  it('a replay of the command log reproduces the run exactly', () => {
+    const w = scripted(33);
+    const r = makeReplay(w);
+    const again = runReplay(JSON.parse(JSON.stringify(r)));
+    expect(hashWorld(again)).toBe(r.hash);
+  });
+
+  it('snapshot and restore mid-run continues identically', () => {
+    const a = createWorld({ seed: 4, civilians: 30 });
+    const ids = a.units.filter((u) => u.kind === AGENT).map((u) => u.id);
+    issue(a, { t: 'move', ids, x: tileCenter(100), y: tileCenter(100), formation: 'column', spacing: 1200, together: false });
+    run(a, 300);
+    const b = restore(snapshot(a));
+    expect(hashWorld(b)).toBe(hashWorld(a));
+    run(a, 500);
+    run(b, 500);
+    expect(hashWorld(b)).toBe(hashWorld(a));
+  });
+});
+
+describe('sim purity', () => {
+  it('sim code uses no nondeterministic or engine-approximated APIs', () => {
+    const dir = join(__dirname, '..', 'src', 'sim');
+    const banned = [
+      /Math\.random/,
+      /Date\.now/,
+      /new Date/,
+      /performance\.now/,
+      /Math\.(sin|cos|tan|atan2?|asin|acos|exp|log|pow|cbrt|hypot)\b/,
+      /\bdocument\b/,
+      /\bwindow\b/,
+      /from ['"]three['"]/,
+    ];
+    for (const f of readdirSync(dir)) {
+      const src = readFileSync(join(dir, f), 'utf8').replace(/\/\/.*$/gm, '');
+      for (const re of banned) expect(re.test(src), `${f} uses ${re}`).toBe(false);
+    }
+  });
+});

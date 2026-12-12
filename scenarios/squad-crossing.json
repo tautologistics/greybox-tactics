@@ -1,0 +1,11 @@
+{
+  "name": "Squad crosses three blocks in a wedge, arriving together, through 40 civilians",
+  "seed": 1,
+  "civilians": 40,
+  "ticks": 900,
+  "commands": [
+    { "tick": 0, "t": "move", "ids": [1, 2, 3, 4], "x": 107500, "y": 55500, "formation": "wedge", "spacing": 1500, "together": true },
+    { "tick": 450, "t": "move", "ids": [1, 2, 3, 4], "x": 55500, "y": 107500, "formation": "line", "spacing": 2000, "fx": 0, "fy": 1024, "together": false }
+  ],
+  "expect": { "arrived": [1, 2, 3, 4] }
+}

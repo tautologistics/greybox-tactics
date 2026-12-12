@@ -1,0 +1,53 @@
+// Deterministic integer math. The sim never uses floats for state, never calls
+// Math.sin/cos/atan2/pow/exp (implementation-approximated in JS engines), and
+// never calls Math.random / Date.now. Lengths are integer millimetres.
+
+/** Exact integer square root: floor(sqrt(n)) for n >= 0. */
+export function isqrt(n: number): number {
+  if (n <= 0) return 0;
+  let r = Math.floor(Math.sqrt(n));
+  while (r * r > n) r--;
+  while ((r + 1) * (r + 1) <= n) r++;
+  return r;
+}
+
+/** Integer division truncating toward zero. */
+export function idiv(a: number, b: number): number {
+  return Math.trunc(a / b);
+}
+
+/** Unit-vector scale used for facings and directions. */
+export const ONE = 1024;
+
+/** Normalise (dx, dy) to length ONE. Returns [0, -ONE] for a zero vector. */
+export function normalize(dx: number, dy: number): [number, number] {
+  const len = isqrt(dx * dx + dy * dy);
+  if (len === 0) return [0, -ONE];
+  return [idiv(dx * ONE, len), idiv(dy * ONE, len)];
+}
+
+export function dist(ax: number, ay: number, bx: number, by: number): number {
+  const dx = bx - ax;
+  const dy = by - ay;
+  return isqrt(dx * dx + dy * dy);
+}
+
+export function clamp(v: number, lo: number, hi: number): number {
+  return v < lo ? lo : v > hi ? hi : v;
+}
+
+/** 32-bit FNV-1a over a stream of integers. */
+export class Hasher {
+  h = 0x811c9dc5;
+  int(v: number): void {
+    let x = v | 0;
+    for (let i = 0; i < 4; i++) {
+      this.h ^= x & 0xff;
+      this.h = Math.imul(this.h, 0x01000193) >>> 0;
+      x >>>= 8;
+    }
+  }
+  hex(): string {
+    return (this.h >>> 0).toString(16).padStart(8, '0');
+  }
+}

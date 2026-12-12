@@ -1,0 +1,99 @@
+// Camera rig maths: the ground must stay glued to fingers and cursor.
+import { describe, expect, it } from 'vitest';
+import { CameraRig, PITCH_ISO, PITCH_MAX } from '../src/client/camera.ts';
+
+function rig(): CameraRig {
+  const r = new CameraRig(64, 64);
+  r.resize(800, 600);
+  return r;
+}
+
+function settle(r: CameraRig): void {
+  for (let i = 0; i < 200; i++) r.update(1 / 60);
+}
+
+describe('camera rig', () => {
+  it('projects and unprojects consistently', () => {
+    const r = rig();
+    const g = r.groundAt(300, 380)!;
+    const p = r.project(g.x, 0, g.z);
+    expect(p.x).toBeCloseTo(300, 3);
+    expect(p.y).toBeCloseTo(380, 3);
+  });
+
+  it('pan keeps the grabbed ground point under the finger', () => {
+    const r = rig();
+    const g = r.groundAt(400, 300)!;
+    r.panScreen(400, 300, 520, 360);
+    const p = r.project(g.x, 0, g.z);
+    expect(p.x).toBeCloseTo(520, 1);
+    expect(p.y).toBeCloseTo(360, 1);
+  });
+
+  it('direct zoom keeps the point under the pinch centre', () => {
+    const r = rig();
+    const g = r.groundAt(250, 200)!;
+    r.zoomAt(250, 200, 0.6, true);
+    const p = r.project(g.x, 0, g.z);
+    expect(p.x).toBeCloseTo(250, 1);
+    expect(p.y).toBeCloseTo(200, 1);
+  });
+
+  it('eased zoom ends with the point under the cursor', () => {
+    const r = rig();
+    const g = r.groundAt(600, 420)!;
+    r.zoomAt(600, 420, 0.5);
+    settle(r);
+    const p = r.project(g.x, 0, g.z);
+    expect(p.x).toBeCloseTo(600, 0);
+    expect(p.y).toBeCloseTo(420, 0);
+  });
+
+  it('twist keeps the pivot fixed and turns the map the same way as the fingers', () => {
+    const r = rig();
+    const pivot = r.groundAt(400, 300)!;
+    const other = r.groundAt(600, 300)!; // to the right of the pivot
+    r.rotateAround(400, 300, 0.3); // fingers twist clockwise on screen (y down)
+    const pp = r.project(pivot.x, 0, pivot.z);
+    const po = r.project(other.x, 0, other.z);
+    expect(pp.x).toBeCloseTo(400, 1);
+    expect(pp.y).toBeCloseTo(300, 1);
+    // a point to the right of the pivot moves down when the view turns clockwise
+    expect(po.y).toBeGreaterThan(300);
+  });
+
+  it('pitch is clamped between low angle and top-down', () => {
+    const r = rig();
+    r.tilt(10, true);
+    expect(r.t.pitch).toBeCloseTo(PITCH_MAX);
+    r.tilt(-10, true);
+    expect(r.t.pitch).toBeLessThan(PITCH_ISO);
+  });
+
+  it('jumpTo lands on the target and the footprint contains it', () => {
+    const r = rig();
+    r.jumpTo(20, 100);
+    settle(r);
+    expect(r.c.x).toBeCloseTo(20, 2);
+    expect(r.c.z).toBeCloseTo(100, 2);
+    const fp = r.footprint();
+    expect(fp.length).toBe(4);
+    const xs = fp.map((p) => p[0]);
+    const zs = fp.map((p) => p[1]);
+    expect(Math.min(...xs)).toBeLessThan(20);
+    expect(Math.max(...xs)).toBeGreaterThan(20);
+    expect(Math.min(...zs)).toBeLessThan(100);
+    expect(Math.max(...zs)).toBeGreaterThan(100);
+  });
+
+  it('orthographic mode keeps the same pan behaviour', () => {
+    const r = rig();
+    r.useOrtho = true;
+    r.apply();
+    const g = r.groundAt(400, 300)!;
+    r.panScreen(400, 300, 300, 250);
+    const p = r.project(g.x, 0, g.z);
+    expect(p.x).toBeCloseTo(300, 1);
+    expect(p.y).toBeCloseTo(250, 1);
+  });
+});

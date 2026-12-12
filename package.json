@@ -1,0 +1,27 @@
+{
+  "name": "cyberpunk-tactics",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "description": "Graybox mechanics prototype for an original cyberpunk squad-tactics game",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "build": "node tools/build.mjs",
+    "dev": "node tools/build.mjs --watch",
+    "sim": "node tools/sim-cli.ts",
+    "check": "npm run typecheck && npm test && npm run smoke && npm run build",
+    "smoke": "node tools/smoke.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/three": "^0.170.0",
+    "esbuild": "^0.25.12",
+    "jsdom": "^26.1.0",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  }
+}

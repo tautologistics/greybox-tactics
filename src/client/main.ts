@@ -1,0 +1,1216 @@
+// Client entry: game loop, input (mouse, touch, keyboard) and HUD wiring.
+// All game-state changes go through sim commands (issue), so a replay of the
+// command log reproduces any session exactly.
+
+import {
+  AGENT,
+  FORMATIONS,
+  TICK_MS,
+  agents,
+  createWorld,
+  issue,
+  makeReplay,
+  planMove,
+  slotOffsets,
+  step,
+  unitById,
+  type Formation,
+  type MoveCmd,
+  type MovePlan,
+  type World,
+} from '../sim/index.ts';
+import { CameraRig, PITCH_ISO, PITCH_MAX, PITCH_MIN } from './camera.ts';
+import { Minimap } from './minimap.ts';
+import { Scene, mm } from './scene.ts';
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
+
+// ------------------------------------------------------------ settings
+
+interface Settings {
+  leftMove: boolean;
+  paths: boolean;
+  ortho: boolean;
+  edge: boolean;
+  wheelPan: boolean;
+  stats: boolean;
+  civs: number;
+  incidents: boolean;
+  seed: number;
+}
+const DEFAULTS: Settings = {
+  leftMove: true,
+  paths: true,
+  ortho: false,
+  edge: false,
+  wheelPan: false,
+  stats: false,
+  civs: 30,
+  incidents: true,
+  seed: 1,
+};
+const KEY = 'graybox-tactics.settings.v1';
+function loadSettings(): Settings {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) return { ...DEFAULTS, ...JSON.parse(raw) };
+  } catch {
+    /* storage may be unavailable */
+  }
+  return { ...DEFAULTS };
+}
+function saveSettings(): void {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(settings));
+  } catch {
+    /* ignore */
+  }
+}
+const settings = loadSettings();
+
+// ------------------------------------------------------------ state
+
+const SPACINGS = [1000, 1500, 2200];
+const SPACING_NAMES = ['Tight', 'Normal', 'Loose'];
+const SPEEDS = [0.25, 0.5, 1, 2];
+const MAX_AGENTS = 12;
+
+let world: World;
+let prev = new Float64Array(0);
+const selected = new Set<number>();
+let formation: Formation = 'wedge';
+let spacingIdx = 1;
+let together = true;
+let speed = 1;
+let paused = false;
+let acc = 0;
+let follow = false;
+let boxArmed = false;
+let previewHold = 0;
+let lastPlan: MovePlan | null = null;
+const seenIncidents = new Set<number>();
+let tickCost = 0;
+let fps = 60;
+const history: { x: number; z: number; yaw: number; pitch: number; dist: number }[] = [];
+
+const canvas = $<HTMLCanvasElement>('view');
+const scene = new Scene(canvas);
+const rig = new CameraRig(64, 64);
+const mini = new Minimap($<HTMLCanvasElement>('mini'));
+
+function newWorld(seed: number): void {
+  world = createWorld({ seed, agents: 4, civilians: settings.civs, incidents: settings.incidents });
+  snapshotPrev();
+  acc = 0;
+  seenIncidents.clear();
+  scene.setWorld(world);
+  mini.setWorld(world);
+  const m = world.map;
+  rig.bounds = { minX: 0, maxX: m.w, minZ: 0, maxZ: m.h };
+  const sx = m.spawnX + 0.5;
+  const sz = m.spawnY + 0.5;
+  rig.t.x = rig.c.x = sx;
+  rig.t.z = rig.c.z = sz;
+  history.length = 0;
+  selected.clear();
+  for (const a of agents(world)) selected.add(a.id);
+  follow = false;
+  buildSquadChips();
+  refreshButtons();
+}
+
+function snapshotPrev(): void {
+  const n = world.units.length;
+  if (prev.length !== n * 2) prev = new Float64Array(n * 2);
+  for (let i = 0; i < n; i++) {
+    prev[i * 2] = world.units[i].x;
+    prev[i * 2 + 1] = world.units[i].y;
+  }
+}
+
+// ------------------------------------------------------------ helpers
+
+function toast(msg: string): void {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout((toast as unknown as { h: number }).h);
+  (toast as unknown as { h: number }).h = window.setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+function pushHistory(): void {
+  const t = rig.t;
+  const last = history[history.length - 1];
+  if (last && Math.hypot(last.x - t.x, last.z - t.z) < 2) return;
+  history.push({ x: t.x, z: t.z, yaw: t.yaw, pitch: t.pitch, dist: t.dist });
+  if (history.length > 20) history.shift();
+}
+
+function jump(x: number, z: number, dist?: number): void {
+  pushHistory();
+  follow = false;
+  rig.jumpTo(x, z, dist);
+  refreshButtons();
+}
+
+function back(): void {
+  const h = history.pop();
+  if (!h) return toast('No earlier view');
+  follow = false;
+  rig.vx = rig.vz = 0;
+  Object.assign(rig.t, h);
+  refreshButtons();
+}
+
+function selectionCentre(): [number, number] | null {
+  let x = 0;
+  let z = 0;
+  let n = 0;
+  for (const id of selected) {
+    const u = unitById(world, id);
+    if (!u) continue;
+    x += mm(u.x);
+    z += mm(u.y);
+    n++;
+  }
+  return n ? [x / n, z / n] : null;
+}
+
+function focusSelection(): void {
+  const c = selectionCentre();
+  if (c) jump(c[0], c[1], Math.min(rig.t.dist, 40));
+}
+
+function agentList(): number[] {
+  return agents(world).map((u) => u.id);
+}
+
+/** Nearest agent to a screen point within radius pixels. */
+function pickAgent(sx: number, sy: number, radius: number): number | null {
+  let best: number | null = null;
+  let bd = radius * radius;
+  for (const u of world.units) {
+    if (u.kind !== AGENT) continue;
+    const p = rig.project(mm(u.x), 0.45, mm(u.y));
+    if (p.z > 1) continue;
+    const d = (p.x - sx) ** 2 + (p.y - sy) ** 2;
+    if (d < bd) {
+      bd = d;
+      best = u.id;
+    }
+  }
+  return best;
+}
+
+function selectInRect(x0: number, y0: number, x1: number, y1: number, add: boolean): void {
+  const [ax, bx] = x0 < x1 ? [x0, x1] : [x1, x0];
+  const [ay, by] = y0 < y1 ? [y0, y1] : [y1, y0];
+  if (!add) selected.clear();
+  for (const u of world.units) {
+    if (u.kind !== AGENT) continue;
+    const p = rig.project(mm(u.x), 0.45, mm(u.y));
+    if (p.z <= 1 && p.x >= ax && p.x <= bx && p.y >= ay && p.y <= by) selected.add(u.id);
+  }
+  refreshButtons();
+}
+
+function setSelection(ids: number[], add = false): void {
+  if (!add) selected.clear();
+  for (const id of ids) selected.add(id);
+  refreshButtons();
+}
+
+function toggleSelected(id: number): void {
+  if (selected.has(id)) selected.delete(id);
+  else selected.add(id);
+  refreshButtons();
+}
+
+function inMap(x: number, z: number): boolean {
+  return x >= 0 && z >= 0 && x < world.map.w && z < world.map.h;
+}
+
+function makeCmd(x: number, z: number, facing?: [number, number]): MoveCmd {
+  const cmd: MoveCmd = {
+    t: 'move',
+    ids: [...selected].sort((a, b) => a - b),
+    x: Math.round(x * 1000),
+    y: Math.round(z * 1000),
+    formation,
+    spacing: SPACINGS[spacingIdx],
+    together,
+  };
+  if (facing) {
+    cmd.fx = Math.round(facing[0] * 1024);
+    cmd.fy = Math.round(facing[1] * 1024);
+  }
+  return cmd;
+}
+
+function previewFor(x: number, z: number, facing?: [number, number]): MovePlan | null {
+  const c = makeCmd(x, z, facing);
+  return planMove(world, c.ids, c.x, c.y, c.formation, c.spacing, c.fx, c.fy);
+}
+
+function order(x: number, z: number, facing?: [number, number]): void {
+  if (selected.size === 0 || !inMap(x, z)) return;
+  const plan = previewFor(x, z, facing);
+  issue(world, makeCmd(x, z, facing));
+  scene.flashMarker(x, z);
+  lastPlan = plan;
+  previewHold = 0.9;
+  scene.setPreview(plan, !!facing);
+}
+
+function stopSelected(): void {
+  if (selected.size) issue(world, { t: 'stop', ids: [...selected].sort((a, b) => a - b) });
+}
+
+// ------------------------------------------------------------ HUD build
+
+const formIcons: Record<Formation, string> = {} as Record<Formation, string>;
+for (const f of FORMATIONS) {
+  const offs = slotOffsets(f, 4, 1000);
+  const xs = offs.map((o) => o.r);
+  const ys = offs.map((o) => -o.f);
+  const minx = Math.min(...xs);
+  const maxx = Math.max(...xs);
+  const miny = Math.min(...ys);
+  const maxy = Math.max(...ys);
+  const sx = maxx - minx || 1;
+  const sy = maxy - miny || 1;
+  const dots = offs
+    .map((o, i) => {
+      const cx = 3 + ((xs[i] - minx) / sx) * 20 + (maxx === minx ? 10 : 0);
+      const cy = 3 + ((ys[i] - miny) / sy) * 12 + (maxy === miny ? 6 : 0);
+      return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="2.4" fill="currentColor"/>`;
+    })
+    .join('');
+  formIcons[f] = `<svg viewBox="0 0 26 18" aria-hidden="true">${dots}</svg>`;
+}
+
+const formRow = $('formRow');
+const formKeys: Record<Formation, string> = { line: 'Z', wedge: 'X', column: 'C', box: 'V', spread: 'B' };
+for (const f of FORMATIONS) {
+  const b = document.createElement('button');
+  b.className = 'fbtn';
+  b.dataset.form = f;
+  b.title = `${f[0].toUpperCase() + f.slice(1)} (${formKeys[f]})`;
+  b.setAttribute('aria-label', f);
+  b.innerHTML = formIcons[f];
+  b.addEventListener('click', () => {
+    formation = f;
+    refreshButtons();
+    toast(`Formation: ${f}`);
+  });
+  formRow.appendChild(b);
+}
+
+const chipTaps = new Map<number, number>();
+function buildSquadChips(): void {
+  const row = $('squadRow');
+  row.innerHTML = '';
+  agentList().forEach((id, i) => {
+    const b = document.createElement('button');
+    b.className = 'chip';
+    b.dataset.id = String(id);
+    b.textContent = String(i + 1);
+    b.title = `Agent ${i + 1} (${i + 1 <= 9 ? i + 1 : ''})`;
+    let lp = 0;
+    let longFired = false;
+    b.addEventListener('pointerdown', (e) => {
+      longFired = false;
+      lp = window.setTimeout(() => {
+        longFired = true;
+        toggleSelected(id);
+      }, 420);
+      e.stopPropagation();
+    });
+    const cancel = (): void => clearTimeout(lp);
+    b.addEventListener('pointerleave', cancel);
+    b.addEventListener('pointercancel', cancel);
+    b.addEventListener('pointerup', cancel);
+    b.addEventListener('click', (e) => {
+      if (longFired) return;
+      if (e.shiftKey || e.ctrlKey || e.metaKey) return toggleSelected(id);
+      const now = performance.now();
+      const last = chipTaps.get(id) ?? 0;
+      chipTaps.set(id, now);
+      setSelection([id]);
+      if (now - last < 350) focusSelection();
+    });
+    row.appendChild(b);
+  });
+  const all = document.createElement('button');
+  all.className = 'chip';
+  all.id = 'allChip';
+  all.textContent = 'All';
+  all.title = 'Select all agents (0)';
+  let lastAll = 0;
+  all.addEventListener('click', () => {
+    const now = performance.now();
+    setSelection(agentList());
+    if (now - lastAll < 350) focusSelection();
+    lastAll = now;
+  });
+  row.appendChild(all);
+}
+
+function refreshButtons(): void {
+  document.querySelectorAll<HTMLButtonElement>('#formRow button').forEach((b) =>
+    b.classList.toggle('on', b.dataset.form === formation),
+  );
+  document.querySelectorAll<HTMLButtonElement>('#squadRow .chip').forEach((b) => {
+    if (b.id === 'allChip') b.classList.toggle('on', selected.size > 0 && selected.size === agentList().length);
+    else b.classList.toggle('on', selected.has(Number(b.dataset.id)));
+  });
+  $('spacingBtn').textContent = SPACING_NAMES[spacingIdx];
+  $('togetherBtn').classList.toggle('on', together);
+  $('followBtn').classList.toggle('on', follow);
+  $('boxBtn').classList.toggle('on', boxArmed);
+  $('pauseBtn').classList.toggle('on', paused);
+  $('pauseBtn').textContent = paused ? '▶' : '❚❚';
+  $('pauseBtn').setAttribute('aria-label', paused ? 'Resume' : 'Pause');
+  document.querySelectorAll<HTMLButtonElement>('[data-speed]').forEach((b) =>
+    b.classList.toggle('on', Number(b.dataset.speed) === speed),
+  );
+  $('mini').classList.toggle('small', window.innerWidth < 480);
+}
+
+function setPaused(p: boolean): void {
+  paused = p;
+  refreshButtons();
+  toast(paused ? 'Paused. Orders still work.' : `Running at ${speed}×`);
+}
+function setSpeed(s: number): void {
+  speed = s;
+  if (paused) paused = false;
+  refreshButtons();
+}
+
+$('pauseBtn').addEventListener('click', () => setPaused(!paused));
+document.querySelectorAll<HTMLButtonElement>('[data-speed]').forEach((b) =>
+  b.addEventListener('click', () => setSpeed(Number(b.dataset.speed))),
+);
+$('alertBtn').addEventListener('click', jumpToAlert);
+$('backBtn').addEventListener('click', back);
+$('focusBtn').addEventListener('click', focusSelection);
+$('followBtn').addEventListener('click', () => {
+  follow = !follow && selected.size > 0;
+  rig.vx = rig.vz = 0;
+  refreshButtons();
+});
+$('boxBtn').addEventListener('click', () => {
+  boxArmed = !boxArmed;
+  refreshButtons();
+  if (boxArmed) toast('Drag to draw a selection box');
+});
+$('stopBtn').addEventListener('click', stopSelected);
+$('spacingBtn').addEventListener('click', () => {
+  spacingIdx = (spacingIdx + 1) % SPACINGS.length;
+  refreshButtons();
+});
+$('togetherBtn').addEventListener('click', () => {
+  together = !together;
+  refreshButtons();
+  toast(together ? 'Arrive together: on' : 'Arrive together: off');
+});
+$('zoomIn').addEventListener('click', () => rig.zoomAt(rig.w / 2, rig.h / 2, 0.7));
+$('zoomOut').addEventListener('click', () => rig.zoomAt(rig.w / 2, rig.h / 2, 1 / 0.7));
+$('topBtn').addEventListener('click', () => {
+  rig.t.pitch = PITCH_MAX;
+});
+$('isoBtn').addEventListener('click', () => {
+  rig.t.pitch = PITCH_ISO;
+  const q = Math.PI / 2;
+  rig.t.yaw = Math.round((rig.t.yaw - Math.PI / 4) / q) * q + Math.PI / 4;
+});
+$('northBtn').addEventListener('click', () => {
+  const tau = Math.PI * 2;
+  rig.t.yaw = Math.round(rig.t.yaw / tau) * tau;
+});
+
+// sheets
+function openSheet(id: string): void {
+  if (id === 'setSheet') syncSettingsForm();
+  $(id).classList.add('open');
+}
+function closeSheets(): void {
+  document.querySelectorAll('.sheet').forEach((s) => s.classList.remove('open'));
+  canvas.focus();
+}
+$('helpBtn').addEventListener('click', () => openSheet('helpSheet'));
+$('setBtn').addEventListener('click', () => openSheet('setSheet'));
+document.querySelectorAll('.sheet').forEach((s) =>
+  s.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    if (t === s || t.hasAttribute('data-close')) closeSheets();
+  }),
+);
+
+function syncSettingsForm(): void {
+  ($('sLeftMove') as HTMLInputElement).checked = settings.leftMove;
+  ($('sPaths') as HTMLInputElement).checked = settings.paths;
+  ($('sOrtho') as HTMLInputElement).checked = settings.ortho;
+  ($('sEdge') as HTMLInputElement).checked = settings.edge;
+  ($('sWheelPan') as HTMLInputElement).checked = settings.wheelPan;
+  ($('sStats') as HTMLInputElement).checked = settings.stats;
+  ($('sInc') as HTMLInputElement).checked = settings.incidents;
+  ($('sCivs') as HTMLSelectElement).value = String(settings.civs);
+  ($('sSeed') as HTMLInputElement).value = String(settings.seed);
+}
+const bindCheck = (id: string, key: keyof Settings, after?: () => void): void => {
+  $(id).addEventListener('change', (e) => {
+    (settings as unknown as Record<string, boolean>)[key] = (e.target as HTMLInputElement).checked;
+    saveSettings();
+    after?.();
+  });
+};
+bindCheck('sLeftMove', 'leftMove');
+bindCheck('sPaths', 'paths');
+bindCheck('sOrtho', 'ortho', () => (rig.useOrtho = settings.ortho));
+bindCheck('sEdge', 'edge');
+bindCheck('sWheelPan', 'wheelPan');
+bindCheck('sStats', 'stats');
+bindCheck('sInc', 'incidents');
+$('sCivs').addEventListener('change', (e) => {
+  settings.civs = Number((e.target as HTMLSelectElement).value);
+  saveSettings();
+});
+$('sSeed').addEventListener('change', (e) => {
+  const v = Math.max(1, Math.min(999999, Math.floor(Number((e.target as HTMLInputElement).value) || 1)));
+  settings.seed = v;
+  saveSettings();
+});
+$('restartBtn').addEventListener('click', () => {
+  newWorld(settings.seed);
+  closeSheets();
+  toast(`City ${settings.seed}`);
+});
+$('newCityBtn').addEventListener('click', () => {
+  settings.seed = 1 + Math.floor(Math.random() * 999998);
+  saveSettings();
+  newWorld(settings.seed);
+  closeSheets();
+  toast(`City ${settings.seed}`);
+});
+$('addAgentBtn').addEventListener('click', () => {
+  if (agentList().length >= MAX_AGENTS) return toast(`Up to ${MAX_AGENTS} agents`);
+  const m = world.map;
+  issue(world, { t: 'spawn', kind: AGENT, x: (m.spawnX * 1000) + 500, y: (m.spawnY * 1000) + 500 });
+  snapshotPrev();
+  scene.rebuildUnits();
+  buildSquadChips();
+  refreshButtons();
+  toast(`Agent ${agentList().length} added at the start point`);
+});
+$('replayBtn').addEventListener('click', () => {
+  const text = JSON.stringify(makeReplay(world));
+  navigator.clipboard?.writeText(text).then(
+    () => toast(`Replay copied (${world.log.length} orders)`),
+    () => toast('Copy was blocked by the browser'),
+  );
+});
+
+function jumpToAlert(): void {
+  const inc = world.incidents[world.incidents.length - 1];
+  if (!inc) return toast('No active alerts');
+  jump(mm(inc.x), mm(inc.y), Math.min(rig.t.dist, 45));
+}
+
+// ------------------------------------------------------------ camera puck
+
+{
+  const puck = $('puck');
+  let id = -1;
+  let lx = 0;
+  let ly = 0;
+  let moved = 0;
+  puck.addEventListener('pointerdown', (e) => {
+    id = e.pointerId;
+    lx = e.clientX;
+    ly = e.clientY;
+    moved = 0;
+    puck.setPointerCapture(id);
+    e.preventDefault();
+  });
+  puck.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== id) return;
+    const dx = e.clientX - lx;
+    const dy = e.clientY - ly;
+    lx = e.clientX;
+    ly = e.clientY;
+    moved += Math.abs(dx) + Math.abs(dy);
+    rig.rotate(-dx * 0.014, true);
+    rig.tilt(-dy * 0.012, true);
+  });
+  const end = (e: PointerEvent): void => {
+    if (e.pointerId !== id) return;
+    id = -1;
+    if (moved < 6) {
+      // tap: toggle between top-down and isometric
+      rig.t.pitch = rig.t.pitch > (PITCH_MAX + PITCH_ISO) / 2 ? PITCH_ISO : PITCH_MAX;
+    }
+  };
+  puck.addEventListener('pointerup', end);
+  puck.addEventListener('pointercancel', end);
+}
+
+// ------------------------------------------------------------ minimap input
+
+{
+  const el = $('mini');
+  let down = false;
+  const go = (e: PointerEvent, first: boolean): void => {
+    const [x, z] = mini.toWorld(e.clientX, e.clientY);
+    if (first) pushHistory();
+    follow = false;
+    rig.vx = rig.vz = 0;
+    rig.t.x = x;
+    rig.t.z = z;
+    if (!first) {
+      rig.c.x = rig.t.x;
+      rig.c.z = rig.t.z;
+    }
+  };
+  el.addEventListener('pointerdown', (e) => {
+    down = true;
+    el.setPointerCapture(e.pointerId);
+    go(e, true);
+    refreshButtons();
+    e.preventDefault();
+  });
+  el.addEventListener('pointermove', (e) => down && go(e, false));
+  el.addEventListener('pointerup', () => (down = false));
+  el.addEventListener('pointercancel', () => (down = false));
+}
+
+// ------------------------------------------------------------ canvas input
+
+type Mode = 'none' | 'tap' | 'pan' | 'orbit' | 'box' | 'facing' | 'multi' | 'rightPending';
+interface Ptr {
+  x: number;
+  y: number;
+  x0: number;
+  y0: number;
+  t0: number;
+  type: string;
+}
+const ptrs = new Map<number, Ptr>();
+let mode: Mode = 'none';
+let boxAdd = false;
+let longTimer = 0;
+let orderPoint: [number, number] | null = null;
+let multiBase: { mx: number; my: number; d: number; a: number } | null = null;
+let panSamples: { t: number; dx: number; dz: number }[] = [];
+let lastTap = { t: 0, id: -1 as number | null };
+let mouseIn = false;
+let mouseX = 0;
+let mouseY = 0;
+const boxEl = $('boxsel');
+const modeTag = $('modeTag');
+
+function showBox(x0: number, y0: number, x1: number, y1: number): void {
+  boxEl.style.display = 'block';
+  boxEl.style.left = `${Math.min(x0, x1)}px`;
+  boxEl.style.top = `${Math.min(y0, y1)}px`;
+  boxEl.style.width = `${Math.abs(x1 - x0)}px`;
+  boxEl.style.height = `${Math.abs(y1 - y0)}px`;
+}
+function hideBox(): void {
+  boxEl.style.display = 'none';
+}
+
+function facingFrom(x: number, y: number): [number, number] | undefined {
+  if (!orderPoint) return undefined;
+  const g = rig.groundAt(x, y);
+  if (!g) return undefined;
+  const dx = g.x - orderPoint[0];
+  const dz = g.z - orderPoint[1];
+  const len = Math.hypot(dx, dz);
+  if (len < 1.2) return undefined;
+  return [dx / len, dz / len];
+}
+
+function updateFacingPreview(x: number, y: number): void {
+  if (!orderPoint) return;
+  const f = facingFrom(x, y);
+  const plan = previewFor(orderPoint[0], orderPoint[1], f);
+  scene.setPreview(plan, true);
+  previewHold = 0;
+}
+
+function beginFacing(sx: number, sy: number): boolean {
+  const g = rig.groundAt(sx, sy);
+  if (!g || selected.size === 0 || !inMap(g.x, g.z)) return false;
+  orderPoint = [g.x, g.z];
+  mode = 'facing';
+  modeTag.style.display = 'block';
+  updateFacingPreview(sx, sy);
+  return true;
+}
+
+function endFacing(x: number, y: number, send: boolean): void {
+  modeTag.style.display = 'none';
+  if (send && orderPoint) order(orderPoint[0], orderPoint[1], facingFrom(x, y));
+  else scene.setPreview(null, false);
+  orderPoint = null;
+}
+
+function tapAt(x: number, y: number, add: boolean, radius: number): void {
+  const id = pickAgent(x, y, radius);
+  const now = performance.now();
+  if (id !== null) {
+    if (add) toggleSelected(id);
+    else setSelection([id]);
+    if (lastTap.id === id && now - lastTap.t < 350) focusSelection();
+    lastTap = { t: now, id };
+    return;
+  }
+  lastTap = { t: now, id: null };
+  if (!settings.leftMove || selected.size === 0) return;
+  const g = rig.groundAt(x, y);
+  if (g) order(g.x, g.z);
+}
+
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+canvas.addEventListener('pointerdown', (e) => {
+  canvas.focus({ preventScroll: true });
+  canvas.setPointerCapture(e.pointerId);
+  const p: Ptr = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now(), type: e.pointerType };
+  ptrs.set(e.pointerId, p);
+  rig.vx = rig.vz = 0;
+
+  if (e.pointerType === 'mouse') {
+    boxAdd = e.shiftKey;
+    if (e.button === 0 && e.altKey) mode = 'orbit';
+    else if (e.button === 0) mode = boxArmed ? 'box' : 'tap';
+    else if (e.button === 1) mode = e.shiftKey ? 'orbit' : 'pan';
+    else if (e.button === 2) mode = selected.size ? 'rightPending' : 'pan';
+    if (mode === 'pan') follow = false;
+    return;
+  }
+
+  // touch / pen
+  if (ptrs.size === 1) {
+    if (boxArmed) {
+      mode = 'box';
+      boxAdd = false;
+      return;
+    }
+    mode = 'tap';
+    clearTimeout(longTimer);
+    longTimer = window.setTimeout(() => {
+      if (mode !== 'tap') return;
+      try {
+        navigator.vibrate?.(12);
+      } catch {
+        /* not supported */
+      }
+      if (!beginFacing(p.x0, p.y0)) {
+        mode = 'box';
+        boxAdd = false;
+        showBox(p.x0, p.y0, p.x, p.y);
+      }
+    }, 380);
+  } else if (ptrs.size === 2) {
+    clearTimeout(longTimer);
+    if (mode === 'facing') endFacing(0, 0, false);
+    hideBox();
+    mode = 'multi';
+    follow = false;
+    multiBase = multiState();
+  }
+});
+
+function multiState(): { mx: number; my: number; d: number; a: number } | null {
+  const [a, b] = [...ptrs.values()];
+  if (!a || !b) return null;
+  return {
+    mx: (a.x + b.x) / 2,
+    my: (a.y + b.y) / 2,
+    d: Math.max(10, Math.hypot(b.x - a.x, b.y - a.y)),
+    a: Math.atan2(b.y - a.y, b.x - a.x),
+  };
+}
+
+canvas.addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'mouse') {
+    mouseIn = true;
+    mouseX = e.clientX;
+    mouseY = e.clientY;
+  }
+  const p = ptrs.get(e.pointerId);
+  if (!p) return;
+  const lx = p.x;
+  const ly = p.y;
+  p.x = e.clientX;
+  p.y = e.clientY;
+  const moved = Math.hypot(p.x - p.x0, p.y - p.y0);
+  const touch = p.type !== 'mouse';
+
+  switch (mode) {
+    case 'tap':
+      if (moved > (touch ? 10 : 5)) {
+        clearTimeout(longTimer);
+        if (touch) {
+          mode = 'pan';
+          follow = false;
+          panSamples = [];
+        } else {
+          mode = 'box';
+        }
+      }
+      if (mode === 'box') showBox(p.x0, p.y0, p.x, p.y);
+      if (mode === 'pan') doPan(lx, ly, p.x, p.y);
+      break;
+    case 'pan':
+      doPan(lx, ly, p.x, p.y);
+      break;
+    case 'orbit':
+      rig.rotate(-(p.x - lx) * 0.008, true);
+      rig.tilt((p.y - ly) * 0.006, true);
+      break;
+    case 'box':
+      showBox(p.x0, p.y0, p.x, p.y);
+      break;
+    case 'rightPending':
+      if (moved > 5) beginFacing(p.x0, p.y0);
+      break;
+    case 'facing':
+      updateFacingPreview(p.x, p.y);
+      break;
+    case 'multi': {
+      const s = multiState();
+      if (!s || !multiBase) break;
+      rig.panScreen(multiBase.mx, multiBase.my, s.mx, s.my);
+      rig.zoomAt(s.mx, s.my, multiBase.d / s.d, true);
+      let da = s.a - multiBase.a;
+      if (da > Math.PI) da -= Math.PI * 2;
+      if (da < -Math.PI) da += Math.PI * 2;
+      rig.rotateAround(s.mx, s.my, da);
+      multiBase = s;
+      break;
+    }
+  }
+});
+
+function doPan(lx: number, ly: number, x: number, y: number): void {
+  const [dx, dz] = rig.panScreen(lx, ly, x, y);
+  const now = performance.now();
+  panSamples.push({ t: now, dx, dz });
+  while (panSamples.length && now - panSamples[0].t > 100) panSamples.shift();
+}
+
+function finishPointer(e: PointerEvent, cancelled: boolean): void {
+  const p = ptrs.get(e.pointerId);
+  if (!p) return;
+  ptrs.delete(e.pointerId);
+  const touch = p.type !== 'mouse';
+  clearTimeout(longTimer);
+
+  if (mode === 'multi') {
+    if (ptrs.size === 1) {
+      // continue panning with the remaining finger
+      const rest = [...ptrs.values()][0];
+      rest.x0 = rest.x;
+      rest.y0 = rest.y;
+      mode = 'pan';
+      panSamples = [];
+    } else if (ptrs.size === 0) mode = 'none';
+    return;
+  }
+  if (ptrs.size > 0) return;
+
+  if (!cancelled) {
+    switch (mode) {
+      case 'tap':
+        tapAt(p.x, p.y, e.shiftKey || e.ctrlKey || e.metaKey, touch ? 34 : 18);
+        break;
+      case 'rightPending': {
+        const g = rig.groundAt(p.x, p.y);
+        if (g) order(g.x, g.z);
+        break;
+      }
+      case 'facing':
+        endFacing(p.x, p.y, true);
+        break;
+      case 'box':
+        if (Math.hypot(p.x - p.x0, p.y - p.y0) > 6) selectInRect(p.x0, p.y0, p.x, p.y, boxAdd);
+        boxArmed = false;
+        refreshButtons();
+        break;
+      case 'pan': {
+        const now = performance.now();
+        const recent = panSamples.filter((s) => now - s.t < 80);
+        if (touch && recent.length >= 2) {
+          const span = (now - recent[0].t) / 1000 || 0.016;
+          const sx = recent.reduce((a, s) => a + s.dx, 0);
+          const sz = recent.reduce((a, s) => a + s.dz, 0);
+          rig.vx = sx / span;
+          rig.vz = sz / span;
+          const v = Math.hypot(rig.vx, rig.vz);
+          const cap = rig.t.dist * 4;
+          if (v > cap) {
+            rig.vx *= cap / v;
+            rig.vz *= cap / v;
+          }
+        }
+        break;
+      }
+    }
+  } else if (mode === 'facing') endFacing(0, 0, false);
+  hideBox();
+  modeTag.style.display = 'none';
+  mode = 'none';
+}
+canvas.addEventListener('pointerup', (e) => finishPointer(e, false));
+canvas.addEventListener('pointercancel', (e) => finishPointer(e, true));
+canvas.addEventListener('pointerleave', (e) => {
+  if (e.pointerType === 'mouse') mouseIn = false;
+});
+
+canvas.addEventListener(
+  'wheel',
+  (e) => {
+    e.preventDefault();
+    const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
+    const dy = e.deltaY * unit;
+    const dx = e.deltaX * unit;
+    if (e.ctrlKey) {
+      rig.zoomAt(e.clientX, e.clientY, Math.exp(dy * 0.01), true);
+    } else if (e.shiftKey) {
+      rig.rotate((dy || dx) * 0.003, true);
+    } else if (settings.wheelPan) {
+      follow = false;
+      rig.panScreen(e.clientX, e.clientY, e.clientX - dx, e.clientY - dy);
+    } else {
+      rig.zoomAt(e.clientX, e.clientY, Math.exp(dy * 0.0015));
+    }
+  },
+  { passive: false },
+);
+
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+document.addEventListener('dblclick', (e) => e.preventDefault());
+
+// ------------------------------------------------------------ keyboard
+
+const held = new Set<string>();
+const keyTaps = new Map<string, number>();
+window.addEventListener('keydown', (e) => {
+  const tgt = e.target as HTMLElement;
+  if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'SELECT')) return;
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (e.metaKey || e.ctrlKey) return;
+  held.add(e.code);
+  if (e.repeat) return;
+  const digit = /^Digit(\d)$/.exec(e.code);
+  if (digit) {
+    const n = Number(digit[1]);
+    const ids = agentList();
+    const now = performance.now();
+    const last = keyTaps.get(e.code) ?? 0;
+    keyTaps.set(e.code, now);
+    if (n === 0) setSelection(ids);
+    else if (ids[n - 1] !== undefined) {
+      if (e.shiftKey) toggleSelected(ids[n - 1]);
+      else setSelection([ids[n - 1]]);
+    }
+    if (now - last < 350) focusSelection();
+    e.preventDefault();
+    return;
+  }
+  const forms: Record<string, Formation> = { z: 'line', x: 'wedge', c: 'column', v: 'box', b: 'spread' };
+  if (forms[k]) {
+    formation = forms[k];
+    refreshButtons();
+    toast(`Formation: ${formation}`);
+    return;
+  }
+  switch (k) {
+    case 'g':
+      spacingIdx = (spacingIdx + 1) % SPACINGS.length;
+      refreshButtons();
+      toast(`Spacing: ${SPACING_NAMES[spacingIdx]}`);
+      break;
+    case 't':
+      $('togetherBtn').click();
+      break;
+    case 'h':
+      stopSelected();
+      break;
+    case ' ':
+      focusSelection();
+      e.preventDefault();
+      break;
+    case 'l':
+      $('followBtn').click();
+      break;
+    case 'j':
+      jumpToAlert();
+      break;
+    case 'Backspace':
+      back();
+      e.preventDefault();
+      break;
+    case 'p':
+      setPaused(!paused);
+      break;
+    case ',':
+      setSpeed(SPEEDS[Math.max(0, SPEEDS.indexOf(speed) - 1)]);
+      toast(`Speed ${speed}×`);
+      break;
+    case '.':
+      setSpeed(SPEEDS[Math.min(SPEEDS.length - 1, SPEEDS.indexOf(speed) + 1)]);
+      toast(`Speed ${speed}×`);
+      break;
+    case 'o':
+      settings.ortho = !settings.ortho;
+      rig.useOrtho = settings.ortho;
+      saveSettings();
+      toast(settings.ortho ? 'Orthographic camera' : 'Perspective camera');
+      break;
+    case '?':
+      openSheet('helpSheet');
+      break;
+    case 'Escape':
+      if (document.querySelector('.sheet.open')) closeSheets();
+      else if (mode === 'facing') {
+        endFacing(0, 0, false);
+        mode = 'none';
+      } else {
+        selected.clear();
+        follow = false;
+        refreshButtons();
+      }
+      break;
+    case '+':
+    case '=':
+      rig.zoomAt(rig.w / 2, rig.h / 2, 0.75);
+      break;
+    case '-':
+    case '_':
+      rig.zoomAt(rig.w / 2, rig.h / 2, 1 / 0.75);
+      break;
+  }
+});
+window.addEventListener('keyup', (e) => held.delete(e.code));
+window.addEventListener('blur', () => held.clear());
+
+function keyboardCamera(dt: number): void {
+  const pan = rig.t.dist * 1.1 * dt;
+  let r = 0;
+  let f = 0;
+  if (held.has('KeyW') || held.has('ArrowUp')) f += pan;
+  if (held.has('KeyS') || held.has('ArrowDown')) f -= pan;
+  if (held.has('KeyA') || held.has('ArrowLeft')) r -= pan;
+  if (held.has('KeyD') || held.has('ArrowRight')) r += pan;
+  if (settings.edge && mouseIn && mode === 'none') {
+    const m = 14;
+    if (mouseX < m) r -= pan;
+    if (mouseX > rig.w - m) r += pan;
+    if (mouseY < m) f += pan;
+    if (mouseY > rig.h - m) f -= pan;
+  }
+  if (r || f) {
+    follow = false;
+    rig.vx = rig.vz = 0;
+    rig.panRelative(r, f);
+  }
+  if (held.has('KeyQ')) rig.rotate(1.8 * dt);
+  if (held.has('KeyE')) rig.rotate(-1.8 * dt);
+  if (held.has('KeyR')) rig.tilt(1.2 * dt);
+  if (held.has('KeyF')) rig.tilt(-1.2 * dt);
+}
+
+// ------------------------------------------------------------ overlays
+
+const badgeLayer = $('badges');
+const badgePool: HTMLDivElement[] = [];
+const edgePool: HTMLDivElement[] = [];
+function poolGet(pool: HTMLDivElement[], i: number, cls: string, withArrow: boolean): HTMLDivElement {
+  let el = pool[i];
+  if (!el) {
+    el = document.createElement('div');
+    el.className = cls;
+    if (withArrow) el.innerHTML = '<span></span><i></i>';
+    badgeLayer.appendChild(el);
+    pool[i] = el;
+    if (withArrow) {
+      el.addEventListener('click', () => {
+        const x = Number(el.dataset.x);
+        const z = Number(el.dataset.z);
+        const id = el.dataset.id ? Number(el.dataset.id) : null;
+        if (id !== null && !Number.isNaN(id)) setSelection([id]);
+        jump(x, z, Math.min(rig.t.dist, 40));
+      });
+    }
+  }
+  return el;
+}
+
+function drawOverlays(alpha: number): void {
+  let bi = 0;
+  let ei = 0;
+  const W = rig.w;
+  const H = rig.h;
+  const inset = 30;
+  const topInset = 60;
+  const ids = agentList();
+  const place = (x: number, z: number, label: string, cls: string, id: number | null): void => {
+    const p = rig.project(x, 1.15, z);
+    const behind = p.z > 1;
+    if (!behind && p.x > 0 && p.x < W && p.y > 0 && p.y < H) {
+      if (cls === 'inc') return;
+      const b = poolGet(badgePool, bi++, 'badge', false);
+      b.style.display = 'block';
+      b.style.left = `${p.x}px`;
+      b.style.top = `${p.y}px`;
+      b.textContent = label;
+      b.classList.toggle('sel', id !== null && selected.has(id));
+      return;
+    }
+    let dx = p.x - W / 2;
+    let dy = p.y - H / 2;
+    if (behind) {
+      dx = -dx;
+      dy = -dy;
+    }
+    const sx = (W / 2 - inset) / Math.max(1e-6, Math.abs(dx));
+    const sy = (H / 2 - topInset) / Math.max(1e-6, Math.abs(dy));
+    const s = Math.min(sx, sy);
+    const e = poolGet(edgePool, ei++, 'edge', true);
+    e.style.display = 'flex';
+    e.className = cls === 'inc' ? 'edge inc' : 'edge';
+    e.style.left = `${W / 2 + dx * s}px`;
+    e.style.top = `${H / 2 + dy * s}px`;
+    (e.firstChild as HTMLElement).textContent = label;
+    (e.lastChild as HTMLElement).style.transform = `rotate(${Math.atan2(dy, dx)}rad) translateX(16px)`;
+    e.dataset.x = String(x);
+    e.dataset.z = String(z);
+    e.dataset.id = id === null ? '' : String(id);
+  };
+  world.units.forEach((u, i) => {
+    if (u.kind !== AGENT) return;
+    const x = mm(prev[i * 2] + (u.x - prev[i * 2]) * alpha);
+    const z = mm(prev[i * 2 + 1] + (u.y - prev[i * 2 + 1]) * alpha);
+    place(x, z, String(ids.indexOf(u.id) + 1), '', u.id);
+  });
+  for (const inc of world.incidents) place(mm(inc.x), mm(inc.y), '!', 'inc', null);
+  for (let i = bi; i < badgePool.length; i++) badgePool[i].style.display = 'none';
+  for (let i = ei; i < edgePool.length; i++) edgePool[i].style.display = 'none';
+}
+
+function updatePuck(): void {
+  const dot = $('puckDot');
+  const puck = $('puck');
+  const size = puck.clientWidth;
+  const t = (rig.c.pitch - PITCH_MIN) / (PITCH_MAX - PITCH_MIN); // 0 low .. 1 top-down
+  const r = size / 2 - 22;
+  dot.style.top = `${size / 2 - 11 + (0.5 - t) * 2 * r}px`;
+  dot.style.left = `${size / 2 - 11}px`;
+  $('compass').style.transform = `rotate(${rig.c.yaw}rad)`;
+}
+
+// ------------------------------------------------------------ loop
+
+function resize(): void {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  scene.resize(w, h);
+  rig.resize(w, h);
+  refreshButtons();
+}
+window.addEventListener('resize', resize);
+
+let lastT = performance.now();
+let statT = 0;
+function frame(now: number): void {
+  const dt = Math.min(0.1, (now - lastT) / 1000);
+  lastT = now;
+  fps = fps * 0.95 + (dt > 0 ? 1 / dt : 60) * 0.05;
+
+  if (!paused) {
+    acc += dt * 1000 * speed;
+    let n = 0;
+    while (acc >= TICK_MS && n < 8) {
+      snapshotPrev();
+      const t0 = performance.now();
+      step(world);
+      tickCost = tickCost * 0.9 + (performance.now() - t0) * 0.1;
+      acc -= TICK_MS;
+      n++;
+    }
+    if (n === 8) acc = 0;
+  }
+  if (prev.length !== world.units.length * 2) snapshotPrev();
+  const alpha = Math.min(1, acc / TICK_MS);
+
+  keyboardCamera(dt);
+  if (follow) {
+    const c = selectionCentre();
+    if (c) {
+      rig.t.x = c[0];
+      rig.t.z = c[1];
+    } else follow = false;
+  }
+  rig.update(dt);
+
+  if (previewHold > 0) {
+    previewHold -= dt;
+    if (previewHold <= 0 && mode !== 'facing') scene.setPreview(null, false);
+  }
+
+  // alerts
+  for (const inc of world.incidents) {
+    if (!seenIncidents.has(inc.id)) {
+      seenIncidents.add(inc.id);
+      toast('New alert. Press J or tap ! to jump there.');
+    }
+  }
+  $('alertCount').textContent = String(world.incidents.length);
+  $('alertBtn').classList.toggle('hot', world.incidents.length > 0);
+
+  scene.syncUnits(prev, alpha, selected, settings.paths);
+  scene.updateIncidents();
+  scene.render(rig.camera, dt, now / 1000);
+  drawOverlays(alpha);
+  updatePuck();
+  mini.draw(selected, rig.footprint(), now / 1000);
+
+  const secs = Math.floor(world.tick / 20);
+  $('clock').textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+  statT += dt;
+  const st = $('stats');
+  st.style.display = settings.stats ? 'block' : 'none';
+  if (settings.stats && statT > 0.25) {
+    statT = 0;
+    st.textContent =
+      `tick ${world.tick}  fps ${fps.toFixed(0)}\n` +
+      `units ${world.units.length}  paths ${world.stats.pathsTotal}\n` +
+      `sim ${tickCost.toFixed(3)} ms/tick\n` +
+      `pitch ${((rig.c.pitch * 180) / Math.PI).toFixed(0)}°  dist ${rig.c.dist.toFixed(0)} m`;
+  }
+  requestAnimationFrame(frame);
+}
+
+// ------------------------------------------------------------ boot
+
+rig.useOrtho = settings.ortho;
+resize();
+newWorld(settings.seed);
+canvas.focus();
+requestAnimationFrame(frame);
+setTimeout(() => toast('Tap ? for controls. Your four agents are selected.'), 400);
+void lastPlan;
+
+// debugging hook for the console and for automated smoke tests
+(window as unknown as { graybox: unknown }).graybox = {
+  get world() {
+    return world;
+  },
+  rig,
+  selected,
+};

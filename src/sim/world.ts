@@ -1,0 +1,705 @@
+// The simulation: fixed 20 Hz tick, integer state, commands in, state out.
+// No rendering, DOM or network code lives here. Everything the client does to
+// the game goes through issue(), and every issued command is logged with its
+// tick so a run can be replayed bit-for-bit.
+
+import { hungarian } from './assign.ts';
+import { type Formation, legalizeSlots, placeSlots, slotOffsets } from './formation.ts';
+import { generateMap, isBlocked, nearestWalkable, tileCenter, tileOf, TILE, type GameMap } from './map.ts';
+import { Hasher, ONE, dist, idiv, isqrt, normalize } from './math.ts';
+import { findPath, pathLength, smoothPath } from './path.ts';
+import { nextInt, seedRng, type RngState } from './rng.ts';
+
+export const TICK_HZ = 20;
+export const TICK_MS = 1000 / TICK_HZ;
+
+export const AGENT = 0;
+export const CIVILIAN = 1;
+
+export const AGENT_RADIUS = 350;
+export const CIV_RADIUS = 300;
+export const AGENT_SPEED = 220; // mm per tick = 4.4 m/s
+export const CIV_SPEED = 70; // 1.4 m/s
+
+export interface Unit {
+  id: number;
+  kind: number;
+  x: number;
+  y: number;
+  /** Facing, length ONE. */
+  fx: number;
+  fy: number;
+  radius: number;
+  maxSpeed: number;
+  /** Speed for the current order (arrive-together may lower it). */
+  speed: number;
+  /** Waypoints [x,y,...] in mm. */
+  path: number[];
+  pathIdx: number;
+  goalX: number;
+  goalY: number;
+  /** Facing to take on arrival (0,0 = keep). */
+  goalFx: number;
+  goalFy: number;
+  moving: boolean;
+  bestDist: number;
+  noProgress: number;
+  repaths: number;
+  /** Civilians: ticks to wait before wandering again. */
+  idle: number;
+  /** Order id for arrive-together groups (0 = not synchronised). */
+  order: number;
+  /** Target arrival tick for arrive-together. */
+  arriveBy: number;
+}
+
+export interface MoveCmd {
+  t: 'move';
+  tick?: number;
+  ids: number[];
+  x: number;
+  y: number;
+  formation: Formation;
+  spacing: number;
+  /** Optional explicit facing (any length; normalised). */
+  fx?: number;
+  fy?: number;
+  /** Arrive together: slow the closer units so everyone arrives at once. */
+  together: boolean;
+}
+export interface StopCmd {
+  t: 'stop';
+  tick?: number;
+  ids: number[];
+}
+export interface SpawnCmd {
+  t: 'spawn';
+  tick?: number;
+  kind: number;
+  x: number;
+  y: number;
+}
+export type Command = MoveCmd | StopCmd | SpawnCmd;
+
+export interface Incident {
+  id: number;
+  tick: number;
+  x: number;
+  y: number;
+}
+
+export interface WorldOptions {
+  seed: number;
+  agents?: number;
+  civilians?: number;
+  incidents?: boolean;
+}
+
+export interface World {
+  opts: Required<WorldOptions>;
+  map: GameMap;
+  tick: number;
+  rng: RngState;
+  units: Unit[];
+  nextId: number;
+  incidents: Incident[];
+  nextIncident: number;
+  nextOrder: number;
+  /** Every command applied, with its tick. */
+  log: Command[];
+  /** Commands scheduled for future ticks (replay / scenarios). */
+  queue: Command[];
+  /** Diagnostic counters (not part of the hash). */
+  stats: { pathsThisTick: number; pathsTotal: number };
+}
+
+const CIV_PATHS_PER_TICK = 3;
+const INCIDENT_EVERY = 600; // 30 s
+const INCIDENT_LIFETIME = 400; // 20 s
+
+function makeUnit(id: number, kind: number, x: number, y: number): Unit {
+  const agent = kind === AGENT;
+  return {
+    id,
+    kind,
+    x,
+    y,
+    fx: 0,
+    fy: -ONE,
+    radius: agent ? AGENT_RADIUS : CIV_RADIUS,
+    maxSpeed: agent ? AGENT_SPEED : CIV_SPEED,
+    speed: agent ? AGENT_SPEED : CIV_SPEED,
+    path: [],
+    pathIdx: 0,
+    goalX: x,
+    goalY: y,
+    goalFx: 0,
+    goalFy: 0,
+    moving: false,
+    bestDist: 0,
+    noProgress: 0,
+    repaths: 0,
+    idle: 0,
+    order: 0,
+    arriveBy: 0,
+  };
+}
+
+function randomWalkableTile(w: World, cx: number, cy: number, radiusTiles: number): [number, number] | null {
+  const m = w.map;
+  for (let tries = 0; tries < 12; tries++) {
+    const x = cx - radiusTiles + nextInt(w.rng, radiusTiles * 2 + 1);
+    const y = cy - radiusTiles + nextInt(w.rng, radiusTiles * 2 + 1);
+    if (!isBlocked(m, x, y)) return [x, y];
+  }
+  return null;
+}
+
+export function createWorld(o: WorldOptions): World {
+  const opts: Required<WorldOptions> = {
+    seed: o.seed >>> 0,
+    agents: o.agents ?? 4,
+    civilians: o.civilians ?? 30,
+    incidents: o.incidents ?? true,
+  };
+  const map = generateMap(opts.seed);
+  const w: World = {
+    opts,
+    map,
+    tick: 0,
+    rng: seedRng(opts.seed),
+    units: [],
+    nextId: 1,
+    incidents: [],
+    nextIncident: 1,
+    nextOrder: 1,
+    log: [],
+    queue: [],
+    stats: { pathsThisTick: 0, pathsTotal: 0 },
+  };
+  // agents in a tight block at spawn
+  const sx = tileCenter(map.spawnX);
+  const sy = tileCenter(map.spawnY);
+  for (let i = 0; i < opts.agents; i++) {
+    const col = i % 4;
+    const row = Math.floor(i / 4);
+    addUnit(w, AGENT, sx + (col - 1) * 1000 - 500, sy + row * 1000 - 500);
+  }
+  for (let i = 0; i < opts.civilians; i++) {
+    const t = randomWalkableTile(w, map.spawnX, map.spawnY, 50);
+    if (t) addUnit(w, CIVILIAN, tileCenter(t[0]), tileCenter(t[1]));
+  }
+  return w;
+}
+
+function addUnit(w: World, kind: number, x: number, y: number): Unit {
+  const [tx, ty] = nearestWalkable(w.map, tileOf(x), tileOf(y));
+  const px = isBlocked(w.map, tileOf(x), tileOf(y)) ? tileCenter(tx) : x;
+  const py = isBlocked(w.map, tileOf(x), tileOf(y)) ? tileCenter(ty) : y;
+  const u = makeUnit(w.nextId++, kind, px, py);
+  if (kind === CIVILIAN) u.idle = nextInt(w.rng, 60);
+  w.units.push(u);
+  return u;
+}
+
+export function unitById(w: World, id: number): Unit | undefined {
+  // ids are dense and increasing; units are never removed in this prototype
+  const u = w.units[id - 1];
+  return u && u.id === id ? u : w.units.find((v) => v.id === id);
+}
+
+export function agents(w: World): Unit[] {
+  return w.units.filter((u) => u.kind === AGENT);
+}
+
+// ---------------------------------------------------------------- orders
+
+export interface MovePlan {
+  /** Order centre after snapping out of walls. */
+  cx: number;
+  cy: number;
+  fx: number;
+  fy: number;
+  /** Unit ids in the order they were given. */
+  ids: number[];
+  /** Slot for each id (same order as ids). */
+  slots: [number, number][];
+}
+
+/**
+ * Pure: work out where each unit in a move order would end up. The client uses
+ * this to draw an exact preview before the order is issued.
+ */
+export function planMove(
+  w: World,
+  ids: number[],
+  x: number,
+  y: number,
+  formation: Formation,
+  spacing: number,
+  fxIn?: number,
+  fyIn?: number,
+): MovePlan | null {
+  const units = ids.map((id) => unitById(w, id)).filter((u): u is Unit => !!u);
+  if (units.length === 0) return null;
+  const m = w.map;
+  let cx = x;
+  let cy = y;
+  if (isBlocked(m, tileOf(cx), tileOf(cy))) {
+    const [tx, ty] = nearestWalkable(m, tileOf(cx), tileOf(cy));
+    cx = tileCenter(tx);
+    cy = tileCenter(ty);
+  }
+  let fx: number;
+  let fy: number;
+  if (fxIn !== undefined && fyIn !== undefined && (fxIn !== 0 || fyIn !== 0)) {
+    [fx, fy] = normalize(fxIn, fyIn);
+  } else {
+    let sx = 0;
+    let sy = 0;
+    for (const u of units) {
+      sx += u.x;
+      sy += u.y;
+    }
+    const mx = idiv(sx, units.length);
+    const my = idiv(sy, units.length);
+    if (dist(mx, my, cx, cy) < 500) [fx, fy] = [units[0].fx, units[0].fy];
+    else [fx, fy] = normalize(cx - mx, cy - my);
+  }
+  const n = units.length;
+  const r = units.reduce((a, u) => Math.max(a, u.radius), 0);
+  const ideal = n === 1 ? ([[cx, cy]] as [number, number][]) : placeSlots(slotOffsets(formation, n, spacing), cx, cy, fx, fy);
+  const legal = legalizeSlots(m, cx, cy, ideal, r, Math.max(2 * r + 150, idiv(spacing * 4, 5)));
+  // assign slots to units minimising total straight-line distance
+  const cost = units.map((u) => legal.map(([sx, sy]) => dist(u.x, u.y, sx, sy)));
+  const assign = hungarian(cost);
+  return {
+    cx,
+    cy,
+    fx,
+    fy,
+    ids: units.map((u) => u.id),
+    slots: units.map((_, i) => legal[assign[i]]),
+  };
+}
+
+function routeUnit(w: World, u: Unit, gx: number, gy: number): boolean {
+  const m = w.map;
+  let sx = tileOf(u.x);
+  let sy = tileOf(u.y);
+  if (isBlocked(m, sx, sy)) [sx, sy] = nearestWalkable(m, sx, sy);
+  let gtx = tileOf(gx);
+  let gty = tileOf(gy);
+  if (isBlocked(m, gtx, gty)) {
+    [gtx, gty] = nearestWalkable(m, gtx, gty);
+    gx = tileCenter(gtx);
+    gy = tileCenter(gty);
+  }
+  w.stats.pathsThisTick++;
+  w.stats.pathsTotal++;
+  const tiles = findPath(m, sx, sy, gtx, gty, u.kind === AGENT ? 40000 : 4000);
+  if (!tiles) {
+    u.path = [];
+    u.moving = false;
+    return false;
+  }
+  u.path = smoothPath(m, u.x, u.y, tiles, gx, gy, u.radius - 20);
+  u.pathIdx = 0;
+  u.goalX = gx;
+  u.goalY = gy;
+  u.moving = true;
+  u.bestDist = Infinity;
+  u.noProgress = 0;
+  return true;
+}
+
+function applyMove(w: World, c: MoveCmd): void {
+  const plan = planMove(w, c.ids, c.x, c.y, c.formation, c.spacing, c.fx, c.fy);
+  if (!plan) return;
+  const routed: Unit[] = [];
+  plan.ids.forEach((id, i) => {
+    const u = unitById(w, id)!;
+    const [sx, sy] = plan.slots[i];
+    u.repaths = 0;
+    u.order = 0;
+    u.goalFx = plan.fx;
+    u.goalFy = plan.fy;
+    u.speed = u.maxSpeed;
+    if (routeUnit(w, u, sx, sy)) {
+      routed.push(u);
+    }
+  });
+  if (c.together && routed.length > 1) {
+    // Target arrival = when the longest route finishes at full speed.
+    const ticks = routed.reduce((a, u) => Math.max(a, Math.ceil(remaining(u) / u.maxSpeed)), 1);
+    const order = w.nextOrder++;
+    for (const u of routed) {
+      u.order = order;
+      u.arriveBy = w.tick + ticks;
+    }
+    pace(w);
+  }
+}
+
+function remaining(u: Unit): number {
+  return pathLength(u.x, u.y, u.path, u.pathIdx);
+}
+
+/**
+ * Arrive-together: each member re-paces every tick to hit the group's target
+ * tick, so pushes and detours self-correct. Anyone behind schedule runs flat
+ * out. The target never moves, which avoids slow units holding up fast ones
+ * behind them in a feedback loop.
+ */
+function pace(w: World): void {
+  for (const u of w.units) {
+    if (!u.order || !u.moving) continue;
+    const left = u.arriveBy - w.tick;
+    if (left <= 0) {
+      u.speed = u.maxSpeed;
+      continue;
+    }
+    u.speed = Math.max(40, Math.min(u.maxSpeed, Math.ceil(remaining(u) / left)));
+  }
+}
+
+function applyCommand(w: World, c: Command): void {
+  switch (c.t) {
+    case 'move':
+      applyMove(w, c);
+      break;
+    case 'stop':
+      for (const id of c.ids) {
+        const u = unitById(w, id);
+        if (!u) continue;
+        u.path = [];
+        u.moving = false;
+        u.order = 0;
+        u.goalX = u.x;
+        u.goalY = u.y;
+        u.goalFx = 0;
+        u.goalFy = 0;
+      }
+      break;
+    case 'spawn':
+      addUnit(w, c.kind, c.x, c.y);
+      break;
+  }
+}
+
+/** Apply a command now (between ticks) and log it against the current tick. */
+export function issue(w: World, c: Command): void {
+  const stamped = { ...c, tick: w.tick } as Command;
+  w.log.push(stamped);
+  applyCommand(w, stamped);
+}
+
+// ---------------------------------------------------------------- tick
+
+function moveUnit(u: Unit): void {
+  if (!u.moving || u.pathIdx >= u.path.length) return;
+  let budget = u.speed;
+  let moved = false;
+  let dxTotal = 0;
+  let dyTotal = 0;
+  while (budget > 0 && u.pathIdx < u.path.length) {
+    const tx = u.path[u.pathIdx];
+    const ty = u.path[u.pathIdx + 1];
+    const dx = tx - u.x;
+    const dy = ty - u.y;
+    const d = isqrt(dx * dx + dy * dy);
+    const last = u.pathIdx + 2 >= u.path.length;
+    if (d <= budget) {
+      u.x = tx;
+      u.y = ty;
+      dxTotal += dx;
+      dyTotal += dy;
+      budget -= d;
+      u.pathIdx += 2;
+      u.bestDist = Infinity;
+      u.noProgress = 0;
+      moved = true;
+      if (last) break;
+    } else {
+      const sx = idiv(dx * budget, d);
+      const sy = idiv(dy * budget, d);
+      u.x += sx;
+      u.y += sy;
+      dxTotal += sx;
+      dyTotal += sy;
+      budget = 0;
+      moved = true;
+    }
+  }
+  if (moved && (dxTotal !== 0 || dyTotal !== 0)) {
+    const [fx, fy] = normalize(dxTotal, dyTotal);
+    // turn smoothly: blend towards the new heading
+    const bx = u.fx + fx;
+    const by = u.fy + fy;
+    if (bx !== 0 || by !== 0) [u.fx, u.fy] = normalize(bx, by);
+  }
+}
+
+function separate(w: World): void {
+  const us = w.units;
+  const n = us.length;
+  for (let i = 0; i < n; i++) {
+    const a = us[i];
+    for (let j = i + 1; j < n; j++) {
+      const b = us[j];
+      const minD = a.radius + b.radius;
+      const dx = b.x - a.x;
+      if (dx > minD || dx < -minD) continue;
+      const dy = b.y - a.y;
+      if (dy > minD || dy < -minD) continue;
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= minD * minD) continue;
+      let d = isqrt(d2);
+      let nx = dx;
+      let ny = dy;
+      if (d === 0) {
+        nx = ((a.id * 7 + b.id * 13) % 3) - 1 || 1;
+        ny = 1;
+        d = isqrt(nx * nx + ny * ny);
+      }
+      const overlap = minD - d;
+      // weights: who yields more. Idle units and civilians step aside.
+      const wa = (a.moving ? 1 : 2) * (a.kind === AGENT ? 1 : 3);
+      const wb = (b.moving ? 1 : 2) * (b.kind === AGENT ? 1 : 3);
+      const pushA = idiv(overlap * wa, wa + wb);
+      const pushB = overlap - pushA;
+      a.x -= idiv(nx * pushA, d);
+      a.y -= idiv(ny * pushA, d);
+      b.x += idiv(nx * pushB, d);
+      b.y += idiv(ny * pushB, d);
+    }
+  }
+}
+
+function pushOutOfWalls(m: GameMap, u: Unit): void {
+  const r = u.radius;
+  for (let pass = 0; pass < 2; pass++) {
+    const tx = tileOf(u.x);
+    const ty = tileOf(u.y);
+    for (let yy = ty - 1; yy <= ty + 1; yy++) {
+      for (let xx = tx - 1; xx <= tx + 1; xx++) {
+        if (!isBlocked(m, xx, yy)) continue;
+        const x0 = xx * TILE;
+        const y0 = yy * TILE;
+        const cx = u.x < x0 ? x0 : u.x > x0 + TILE ? x0 + TILE : u.x;
+        const cy = u.y < y0 ? y0 : u.y > y0 + TILE ? y0 + TILE : u.y;
+        const dx = u.x - cx;
+        const dy = u.y - cy;
+        const d2 = dx * dx + dy * dy;
+        if (d2 >= r * r) continue;
+        if (d2 === 0) {
+          // centre inside the tile: leave by the nearest face
+          const left = u.x - x0;
+          const right = x0 + TILE - u.x;
+          const top = u.y - y0;
+          const bottom = y0 + TILE - u.y;
+          const mn = Math.min(left, right, top, bottom);
+          if (mn === left) u.x = x0 - r;
+          else if (mn === right) u.x = x0 + TILE + r;
+          else if (mn === top) u.y = y0 - r;
+          else u.y = y0 + TILE + r;
+        } else {
+          const d = isqrt(d2);
+          const push = r - d;
+          u.x += idiv(dx * push, d) + (dx > 0 ? 1 : dx < 0 ? -1 : 0);
+          u.y += idiv(dy * push, d) + (dy > 0 ? 1 : dy < 0 ? -1 : 0);
+        }
+      }
+    }
+  }
+}
+
+function checkProgress(w: World, u: Unit): void {
+  if (!u.moving) return;
+  if (u.pathIdx >= u.path.length) {
+    arrive(u);
+    return;
+  }
+  const tx = u.path[u.pathIdx];
+  const ty = u.path[u.pathIdx + 1];
+  const d = dist(u.x, u.y, tx, ty);
+  if (d + 30 < u.bestDist) {
+    u.bestDist = d;
+    u.noProgress = 0;
+    return;
+  }
+  u.noProgress++;
+  const goalD = dist(u.x, u.y, u.goalX, u.goalY);
+  // crowded at the destination: close enough counts
+  if (goalD < 700 && u.noProgress > 15) {
+    arrive(u);
+    return;
+  }
+  if (u.noProgress > 30) {
+    if (u.repaths >= 4) {
+      arrive(u);
+      return;
+    }
+    u.repaths++;
+    routeUnit(w, u, u.goalX, u.goalY);
+  }
+}
+
+function arrive(u: Unit): void {
+  u.moving = false;
+  u.path = [];
+  u.pathIdx = 0;
+  u.speed = u.maxSpeed;
+  u.order = 0;
+  if (u.goalFx !== 0 || u.goalFy !== 0) {
+    u.fx = u.goalFx;
+    u.fy = u.goalFy;
+  }
+}
+
+function civilianThink(w: World, u: Unit): void {
+  if (u.moving) return;
+  if (u.idle > 0) {
+    u.idle--;
+    return;
+  }
+  if (w.stats.pathsThisTick >= CIV_PATHS_PER_TICK) return;
+  const t = randomWalkableTile(w, tileOf(u.x), tileOf(u.y), 20);
+  u.idle = 40 + nextInt(w.rng, 160);
+  if (!t) return;
+  u.goalFx = 0;
+  u.goalFy = 0;
+  u.repaths = 0;
+  routeUnit(w, u, tileCenter(t[0]), tileCenter(t[1]));
+}
+
+function updateIncidents(w: World): void {
+  w.incidents = w.incidents.filter((e) => w.tick - e.tick < INCIDENT_LIFETIME);
+  if (!w.opts.incidents) return;
+  if (w.tick % INCIDENT_EVERY === 200) {
+    const m = w.map;
+    const t = randomWalkableTile(w, m.w >> 1, m.h >> 1, (m.w >> 1) - 4);
+    if (t) w.incidents.push({ id: w.nextIncident++, tick: w.tick, x: tileCenter(t[0]), y: tileCenter(t[1]) });
+  }
+}
+
+/** Advance one tick. */
+export function step(w: World): void {
+  // scheduled commands (replays, scenarios)
+  if (w.queue.length) {
+    const due = w.queue.filter((c) => (c.tick ?? 0) <= w.tick);
+    if (due.length) {
+      w.queue = w.queue.filter((c) => (c.tick ?? 0) > w.tick);
+      for (const c of due) {
+        w.log.push({ ...c, tick: w.tick } as Command);
+        applyCommand(w, c);
+      }
+    }
+  }
+  // Reset after commands so live issue() and replayed commands see the same budget.
+  w.stats.pathsThisTick = 0;
+  for (const u of w.units) if (u.kind === CIVILIAN) civilianThink(w, u);
+  pace(w);
+  for (const u of w.units) moveUnit(u);
+  separate(w);
+  for (const u of w.units) pushOutOfWalls(w.map, u);
+  for (const u of w.units) checkProgress(w, u);
+  updateIncidents(w);
+  w.tick++;
+}
+
+// ---------------------------------------------------------------- state
+
+export function hashWorld(w: World): string {
+  const h = new Hasher();
+  h.int(w.tick);
+  for (let i = 0; i < 4; i++) h.int(w.rng[i]);
+  for (const u of w.units) {
+    h.int(u.id);
+    h.int(u.kind);
+    h.int(u.x);
+    h.int(u.y);
+    h.int(u.fx);
+    h.int(u.fy);
+    h.int(u.speed);
+    h.int(u.pathIdx);
+    h.int(u.path.length);
+    h.int(u.moving ? 1 : 0);
+    h.int(u.idle);
+    h.int(u.order);
+    h.int(u.arriveBy);
+  }
+  for (const e of w.incidents) {
+    h.int(e.id);
+    h.int(e.x);
+    h.int(e.y);
+  }
+  return h.hex();
+}
+
+export interface Snapshot {
+  opts: Required<WorldOptions>;
+  tick: number;
+  rng: number[];
+  units: Unit[];
+  nextId: number;
+  incidents: Incident[];
+  nextIncident: number;
+  nextOrder: number;
+  log: Command[];
+  queue: Command[];
+}
+
+export function snapshot(w: World): Snapshot {
+  return JSON.parse(
+    JSON.stringify({
+      opts: w.opts,
+      tick: w.tick,
+      rng: Array.from(w.rng),
+      units: w.units,
+      nextId: w.nextId,
+      incidents: w.incidents,
+      nextIncident: w.nextIncident,
+      nextOrder: w.nextOrder,
+      log: w.log,
+      queue: w.queue,
+    }),
+  );
+}
+
+export function restore(s: Snapshot): World {
+  const c: Snapshot = JSON.parse(JSON.stringify(s));
+  return {
+    opts: c.opts,
+    map: generateMap(c.opts.seed),
+    tick: c.tick,
+    rng: Uint32Array.from(c.rng),
+    units: c.units.map((u) => ({ ...u, bestDist: u.bestDist ?? Infinity })),
+    nextId: c.nextId,
+    incidents: c.incidents,
+    nextIncident: c.nextIncident,
+    nextOrder: c.nextOrder,
+    log: c.log,
+    queue: c.queue,
+    stats: { pathsThisTick: 0, pathsTotal: 0 },
+  };
+}
+
+export interface Replay {
+  opts: Required<WorldOptions>;
+  ticks: number;
+  commands: Command[];
+  hash: string;
+}
+
+export function makeReplay(w: World): Replay {
+  return { opts: w.opts, ticks: w.tick, commands: w.log.slice(), hash: hashWorld(w) };
+}
+
+/** Re-run a replay from scratch and return the final world. */
+export function runReplay(r: Replay): World {
+  const w = createWorld(r.opts);
+  w.queue = r.commands.map((c) => ({ ...c }));
+  while (w.tick < r.ticks) step(w);
+  return w;
+}

@@ -1,0 +1,48 @@
+# Graybox squad tactics
+
+An original cyberpunk squad-tactics game, built mechanics first. Right now it is
+a graybox: gray cubes in a gray city, with pathfinding, formations, squad
+dispatch and the camera and control UX for touch, mouse and keyboard.
+
+The direction and the reasoning behind the stack are in
+`feasibility-and-tech-plan.md`. Session-to-session context (tasks, decisions,
+ideas, notes) lives in `.context/`.
+
+## Layout
+
+- `src/sim/` Deterministic simulation. Integer millimetres, 20 Hz fixed tick,
+  seeded RNG, commands in and state out. No DOM, no Three.js, no `Math.random`,
+  no trig, no clocks. A test enforces this.
+- `src/client/` Three.js renderer, camera rig, HUD and input. Reads sim state and
+  sends sim commands; never writes state directly.
+- `test/` Vitest: sim behaviour, determinism, replays, camera maths.
+- `tools/sim-cli.ts` Run scenarios and replays headless, print ASCII maps.
+- `tools/smoke.mjs` Headless smoke test of the real client with stubbed WebGL:
+  drives mouse, touch, keyboard and every button, fails on any error.
+- `tools/build.mjs` Bundles everything into one self-contained `dist/index.html`.
+- `scenarios/` Scripted scenarios for the CLI.
+
+## Commands
+
+```
+npm install
+npm run check        # typecheck, unit tests, smoke test, build
+npm run build        # dist/index.html, open it in any browser
+npm run dev          # rebuild on change
+node tools/sim-cli.ts run scenarios/squad-crossing.json
+node tools/sim-cli.ts map 1
+```
+
+Node 22.6 or later runs the `.ts` tools directly.
+
+## Controls
+
+The in-game `?` button lists every control. Short version:
+
+- **Touch:** tap agent to select, tap ground to move, press and hold then drag
+  to set facing, one finger pans (flick to glide), two fingers pan, pinch and
+  twist together, the camera puck rotates and tilts, tap the minimap to jump.
+- **Mouse:** left click selects or moves, left drag box-selects, right drag
+  moves with facing, middle drag pans, Alt+drag orbits, wheel zooms at cursor.
+- **Keyboard:** WASD pan, Q/E rotate, R/F tilt, 1–9 select, Z X C V B
+  formations, Space focus, J jump to alert, Backspace back, P pause.
