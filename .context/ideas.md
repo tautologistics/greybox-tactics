@@ -24,3 +24,20 @@
   more varied street layouts than the current grid city.
 - Procedural campaigns and objectives (Chris, 2026-12-12): generated mission
   goals, targets and chains of missions on top of the generated maps.
+- Ideas batch from Chris, 2026-12-12:
+  - Lighting: strong lighting effects for firefights (muzzle flash, explosions).
+  - Loot: pick up weapons from fallen opponents.
+  - Tech from bodies: found tech can't be used or understood until researched.
+    Weapons may be usable at once; enhancements and other tech need research.
+  - Vehicles: drivable, and can be hotwired (ties to skills).
+  - Verticality: fire escapes, bridges and rooftops, so a sniper can take high
+    ground. Needs multi-level navigation (layers and links between them, not
+    one flat grid), so plan this into the map and path data early.
+  - Fog of war: map unknown or vague until seen and walked through. Vision
+    belongs to each player, so in multiplayer the server should send each
+    client only what it can see.
+  - Squad stance modes: covert, ready, aggressive. These change how units move
+    and when they engage threats.
+  - Agent progression: stats improve over time (accuracy, reflexes,
+    perception, intelligence, damage resistance, stamina, speed) and skills
+    (lockpicking, breaking in, hacking, hotwiring).
