@@ -4,6 +4,8 @@
 
 import {
   AGENT,
+  HOSTILE,
+  CIVILIAN,
   FORMATIONS,
   TICK_MS,
   agents,
@@ -23,6 +25,7 @@ import { CameraRig, PITCH_ISO, PITCH_MAX, PITCH_MIN } from './camera.ts';
 import { Minimap } from './minimap.ts';
 import { Scene, incidentView, mm, FOG_MODES, type FogMode } from './scene.ts';
 import { EVENT_KINDS } from '../content/events.ts';
+import { STANCES, WEAPONS } from '../content/combat.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
 
@@ -45,6 +48,8 @@ interface Settings {
   /** Minimap size. */
   miniLarge: boolean;
   incidents: boolean;
+  /** Hostiles on the map, in squads of four. */
+  hostiles: number;
   seed: number;
 }
 const DEFAULTS: Settings = {
@@ -60,6 +65,7 @@ const DEFAULTS: Settings = {
   mapSize: 192,
   miniLarge: true,
   incidents: true,
+  hostiles: 8,
   seed: 1,
 };
 const KEY = 'graybox-tactics.settings.v1';
@@ -94,6 +100,8 @@ const selected = new Set<number>();
 let formation: Formation = 'wedge';
 let spacingIdx = 1;
 let together = true;
+/** Stance shown on the buttons (the selection's, or the last one set). */
+let stance = 1;
 let speed = 1;
 let paused = false;
 let acc = 0;
@@ -105,6 +113,8 @@ let routeFresh = false;
 let previewHold = 0;
 let lastPlan: MovePlan | null = null;
 const seenIncidents = new Set<number>();
+/** Units already reported as down. */
+const downSeen = new Set<number>();
 let tickCost = 0;
 let fps = 60;
 const history: { x: number; z: number; yaw: number; pitch: number; dist: number }[] = [];
@@ -115,7 +125,8 @@ const rig = new CameraRig(64, 64);
 const mini = new Minimap($<HTMLCanvasElement>('mini'));
 
 function newWorld(seed: number): void {
-  world = createWorld({ seed, agents: 4, civilians: settings.civs, incidents: settings.incidents, size: settings.mapSize });
+  world = createWorld({ seed, agents: 4, civilians: settings.civs, incidents: settings.incidents, size: settings.mapSize, hostiles: settings.hostiles });
+  downSeen.clear();
   snapshotPrev();
   acc = 0;
   seenIncidents.clear();
@@ -206,7 +217,7 @@ function pickAgent(sx: number, sy: number, radius: number): number | null {
   let best: number | null = null;
   let bd = radius * radius;
   for (const u of world.units) {
-    if (u.kind !== AGENT) continue;
+    if (u.kind !== AGENT || u.hp <= 0) continue;
     const p = rig.project(mm(u.x), 0.45, mm(u.y));
     if (p.z > 1) continue;
     const d = (p.x - sx) ** 2 + (p.y - sy) ** 2;
@@ -223,22 +234,27 @@ function selectInRect(x0: number, y0: number, x1: number, y1: number, add: boole
   const [ay, by] = y0 < y1 ? [y0, y1] : [y1, y0];
   if (!add) selected.clear();
   for (const u of world.units) {
-    if (u.kind !== AGENT) continue;
+    if (u.kind !== AGENT || u.hp <= 0) continue;
     const p = rig.project(mm(u.x), 0.45, mm(u.y));
     if (p.z <= 1 && p.x >= ax && p.x <= bx && p.y >= ay && p.y <= by) selected.add(u.id);
   }
   refreshButtons();
 }
 
+function alive(id: number): boolean {
+  const u = unitById(world, id);
+  return !!u && u.hp > 0;
+}
+
 function setSelection(ids: number[], add = false): void {
   if (!add) selected.clear();
-  for (const id of ids) selected.add(id);
+  for (const id of ids) if (alive(id)) selected.add(id);
   refreshButtons();
 }
 
 function toggleSelected(id: number): void {
   if (selected.has(id)) selected.delete(id);
-  else selected.add(id);
+  else if (alive(id)) selected.add(id);
   refreshButtons();
 }
 
@@ -276,8 +292,43 @@ function wantQueue(shift: boolean): boolean {
   return false;
 }
 
+/** A living hostile the squad can see near a ground point (metres), or null. */
+function hostileNear(x: number, z: number, reach = 1.6): number | null {
+  let best: number | null = null;
+  let bd = reach * reach;
+  for (const u of world.units) {
+    if (u.kind !== HOSTILE || u.hp <= 0) continue;
+    if (settings.fogMode !== 'off' && !world.vision.vis[Math.floor(u.y / 1000) * world.map.w + Math.floor(u.x / 1000)]) continue;
+    const d = (mm(u.x) - x) ** 2 + (mm(u.y) - z) ** 2;
+    if (d < bd) {
+      bd = d;
+      best = u.id;
+    }
+  }
+  return best;
+}
+
+function attack(target: number): void {
+  if (selected.size === 0) return;
+  issue(world, { t: 'attack', ids: [...selected].sort((a, b) => a - b), target });
+  const t = unitById(world, target)!;
+  scene.flashMarker(mm(t.x), mm(t.y));
+  toast(`Attack: ${WEAPONS[t.weapon]?.label ?? 'armed'} hostile`);
+}
+
+function setStance(s: number): void {
+  stance = s;
+  if (selected.size) issue(world, { t: 'stance', ids: [...selected].sort((a, b) => a - b), stance: s });
+  refreshButtons();
+  toast(`${STANCES[s].label}${selected.size ? '' : ' (select agents to apply)'}`);
+}
+
 function order(x: number, z: number, facing?: [number, number], queue = false): void {
   if (selected.size === 0 || !inMap(x, z)) return;
+  if (!facing && !queue) {
+    const h = hostileNear(x, z);
+    if (h !== null) return attack(h);
+  }
   if (routeArmed) routeFresh = false;
   const plan = previewFor(x, z, facing, queue);
   issue(world, makeCmd(x, z, facing, queue));
@@ -337,7 +388,7 @@ function buildSquadChips(): void {
   row.innerHTML = '';
   agentList().forEach((id, i) => {
     const b = document.createElement('button');
-    b.className = 'chip';
+    b.className = 'chip agentChip';
     b.dataset.id = String(id);
     b.textContent = String(i + 1);
     b.title = `Agent ${i + 1} (${i + 1 <= 9 ? i + 1 : ''})`;
@@ -389,6 +440,11 @@ function refreshButtons(): void {
     if (b.id === 'allChip') b.classList.toggle('on', selected.size > 0 && selected.size === agentList().length);
     else b.classList.toggle('on', selected.has(Number(b.dataset.id)));
   });
+  const sel = [...selected].map((id) => unitById(world, id)).filter((u) => u && u.hp > 0);
+  if (sel.length && sel.every((u) => u!.stance === sel[0]!.stance)) stance = sel[0]!.stance;
+  document.querySelectorAll<HTMLButtonElement>('[data-stance]').forEach((b) =>
+    b.classList.toggle('on', Number(b.dataset.stance) === stance),
+  );
   $('spacingBtn').textContent = SPACING_NAMES[spacingIdx];
   $('togetherBtn').classList.toggle('on', together);
   $('followBtn').classList.toggle('on', follow);
@@ -432,6 +488,9 @@ $('boxBtn').addEventListener('click', () => {
   if (boxArmed) toast('Drag to draw a selection box');
 });
 $('stopBtn').addEventListener('click', stopSelected);
+document.querySelectorAll<HTMLButtonElement>('[data-stance]').forEach((b) =>
+  b.addEventListener('click', () => setStance(Number(b.dataset.stance))),
+);
 function setRoute(on: boolean): void {
   routeArmed = on;
   routeFresh = on;
@@ -492,6 +551,7 @@ function syncSettingsForm(): void {
   ($('sStats') as HTMLInputElement).checked = settings.stats;
   ($('sInc') as HTMLInputElement).checked = settings.incidents;
   ($('sCivs') as HTMLSelectElement).value = String(settings.civs);
+  ($('sHostiles') as HTMLSelectElement).value = String(settings.hostiles);
   ($('sSize') as HTMLSelectElement).value = String(settings.mapSize);
   ($('sMiniLarge') as HTMLInputElement).checked = settings.miniLarge;
   ($('sSeed') as HTMLInputElement).value = String(settings.seed);
@@ -539,6 +599,10 @@ function sizeMinimap(): void {
 }
 $('sCivs').addEventListener('change', (e) => {
   settings.civs = Number((e.target as HTMLSelectElement).value);
+  saveSettings();
+});
+$('sHostiles').addEventListener('change', (e) => {
+  settings.hostiles = Number((e.target as HTMLSelectElement).value);
   saveSettings();
 });
 $('sSeed').addEventListener('change', (e) => {
@@ -1063,6 +1127,9 @@ window.addEventListener('keydown', (e) => {
     case 'j':
       jumpToAlert();
       break;
+    case 'k':
+      setStance((stance + 1) % STANCES.length);
+      break;
     case 'n': {
       // test event under the mouse, cycling through the kinds
       const p = mouseIn ? rig.groundAt(mouseX, mouseY) : null;
@@ -1259,6 +1326,7 @@ window.addEventListener('resize', resize);
 
 let lastT = performance.now();
 let statT = 0;
+let chipT = 0;
 function frame(now: number): void {
   const dt = Math.min(0.1, (now - lastT) / 1000);
   lastT = now;
@@ -1305,6 +1373,31 @@ function frame(now: number): void {
     const label = EVENT_KINDS[inc.kind]?.label ?? 'Alert';
     toast(`${label} ${inc.echo ? 'heard' : 'spotted'}. Press J or tap ! to jump there.`);
   }
+  // casualties
+  for (const u of world.units) {
+    if (u.hp > 0 || u.kind === CIVILIAN || downSeen.has(u.id)) continue;
+    downSeen.add(u.id);
+    if (u.kind === AGENT) {
+      selected.delete(u.id);
+      toast(`Agent ${agentList().indexOf(u.id) + 1} is down`);
+      refreshButtons();
+    } else if (settings.fogMode === 'off' || world.vision.vis[Math.floor(u.y / 1000) * world.map.w + Math.floor(u.x / 1000)]) {
+      const left = world.units.filter((v) => v.kind === HOSTILE && v.hp > 0).length;
+      toast(left ? `Hostile down. ${left} left.` : 'All hostiles down');
+    }
+  }
+  chipT += dt;
+  if (chipT > 0.2) {
+    chipT = 0;
+    document.querySelectorAll<HTMLButtonElement>('#squadRow .agentChip').forEach((b) => {
+      const u = unitById(world, Number(b.dataset.id));
+      if (!u) return;
+      const f = Math.max(0, u.hp) / u.maxHp;
+      b.style.setProperty('--hp', `${(f * 100).toFixed(0)}%`);
+      b.style.setProperty('--hpc', `hsl(${(f * 120).toFixed(0)} 80% 50%)`);
+      b.classList.toggle('dead', u.hp <= 0);
+    });
+  }
   $('alertCount').textContent = String(known.length);
   $('alertBtn').classList.toggle('hot', known.length > 0);
   scene.updateFog();
@@ -1328,6 +1421,7 @@ function frame(now: number): void {
       `units ${world.units.length}  paths ${world.stats.pathsTotal}\n` +
       `sim ${tickCost.toFixed(3)} ms/tick\n` +
       `pitch ${((rig.c.pitch * 180) / Math.PI).toFixed(0)}°  dist ${rig.c.dist.toFixed(0)} m\n` +
+      `hostiles ${world.units.filter((u) => u.kind === HOSTILE && u.hp > 0).length} alive, ${world.units.filter((u) => u.kind === HOSTILE && u.alert && u.hp > 0).length} alert\n` +
       `explored ${((world.vision.seen.reduce((a, b) => a + b, 0) * 100) / world.vision.seen.length).toFixed(1)}%`;
   }
   requestAnimationFrame(frame);
@@ -1355,4 +1449,7 @@ void lastPlan;
   issueEvent(kind: number, x: number, y: number) {
     issue(world, { t: 'event', kind, x, y });
   },
+  attack,
+  setStance,
+  hostileNear,
 };

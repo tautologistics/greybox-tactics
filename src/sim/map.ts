@@ -60,8 +60,8 @@ function clear(m: GameMap, x0: number, y0: number, w: number, h: number): void {
   }
 }
 
-const ROAD_PERIOD = 26;
-const ROAD_WIDTH = 6;
+export const ROAD_PERIOD = 26;
+export const ROAD_WIDTH = 6;
 
 export function isRoad(x: number, y: number): boolean {
   return x % ROAD_PERIOD < ROAD_WIDTH || y % ROAD_PERIOD < ROAD_WIDTH;

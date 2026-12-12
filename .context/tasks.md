@@ -1,6 +1,7 @@
 # Tasks
 
-Current milestone: M1 Senses and awareness (see `roadmap.md`).
+Current milestones: M1 Senses and awareness (finishing), M2 Combat core (first
+slice done). See `roadmap.md`.
 
 ## M1 done so far (2026-12-12)
 - Fog of war and line of sight in the sim; explored tiles kept in snapshots.
@@ -18,6 +19,20 @@ Current milestone: M1 Senses and awareness (see `roadmap.md`).
 3. Crowds: smoother paths (less grid-like wandering), people gathering at a
    scene rather than standing in a line.
 4. Police arriving at sirens and moving people back (needs M2 hostile/police units; may slip to M2).
+
+## M2 done so far (2026-12-12)
+- Skirmish slice: weapons/units/stances as data, health, line of fire, hostile
+  patrols, attack orders, threat-based targeting, tracers, flashes, health bars.
+
+## M2 left
+0. Chris to play the skirmish: stances, attack orders, readability of the fight.
+1. Cover from the map (half and full) changing hit chance.
+2. Ammo and reloads; hit markers; louder muzzle light at night later.
+3. Fallen units drop weapons; pick up.
+4. Police response to sirens and gunfire (also closes M1 item 4).
+5. Subgroups (none / 1 / 2 toggle beside each chip).
+6. Balance harness: headless scripted matchups printing win rates, run in CI.
+7. Balance: agents currently win most 4-v-4s (more health, better tactics).
 
 ## Carried over
 - Decide real-time versus pause or slow motion after playtesting.

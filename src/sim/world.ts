@@ -5,18 +5,20 @@
 
 import { hungarian } from './assign.ts';
 import { type Formation, legalizeSlots, placeSlots, slotOffsets } from './formation.ts';
-import { generateMap, isBlocked, nearestWalkable, tileCenter, tileOf, TILE, type GameMap } from './map.ts';
+import { generateMap, isBlocked, nearestWalkable, ROAD_PERIOD, ROAD_WIDTH, tileCenter, tileOf, TILE, type GameMap } from './map.ts';
 import { Hasher, ONE, dist, idiv, isqrt, normalize } from './math.ts';
 import { findPath, pathLength, smoothPath } from './path.ts';
 import { nextInt, seedRng, type RngState } from './rng.ts';
 import { makeVision, packBits, tileLine, unpackBits, updateVision, type Vision } from './vision.ts';
 import { EVENT_KINDS, type EventKind } from '../content/events.ts';
+import { DEFAULT_STANCE, STANCES, UNIT_TYPES, WEAPONS } from '../content/combat.ts';
 
 export const TICK_HZ = 20;
 export const TICK_MS = 1000 / TICK_HZ;
 
 export const AGENT = 0;
 export const CIVILIAN = 1;
+export const HOSTILE = 2;
 
 export const AGENT_RADIUS = 350;
 export const CIV_RADIUS = 300;
@@ -73,6 +75,31 @@ export interface Unit {
   /** Civilians: where the pending reaction goes. */
   rx: number;
   ry: number;
+  /** Health; 0 = down. */
+  hp: number;
+  maxHp: number;
+  /** Index into WEAPONS, -1 = unarmed. */
+  weapon: number;
+  /** Ticks until the next shot. */
+  cooldown: number;
+  /** Unit currently shot at (0 = none). */
+  target: number;
+  /** Agents: unit named in an attack order (0 = none). */
+  focus: number;
+  /** 1 while moving to close in on an enemy rather than on a player order. */
+  chasing: number;
+  /** Agents: index into STANCES. */
+  stance: number;
+  /** Hostiles: 0 patrolling, 1 alerted. */
+  alert: number;
+  /** Hostiles: squad number. */
+  group: number;
+  /** Last known enemy position and when it was last confirmed. */
+  lastX: number;
+  lastY: number;
+  alertTick: number;
+  /** Tick this unit last took a hit (-1 = never). */
+  hurtTick: number;
 }
 
 export interface MoveCmd {
@@ -111,7 +138,34 @@ export interface EventCmd {
   x: number;
   y: number;
 }
-export type Command = MoveCmd | StopCmd | SpawnCmd | EventCmd;
+/** Set the stance (index into STANCES) of agents. */
+export interface StanceCmd {
+  t: 'stance';
+  tick?: number;
+  ids: number[];
+  stance: number;
+}
+/** Agents close in on and shoot one enemy. */
+export interface AttackCmd {
+  t: 'attack';
+  tick?: number;
+  ids: number[];
+  target: number;
+}
+export type Command = MoveCmd | StopCmd | SpawnCmd | EventCmd | StanceCmd | AttackCmd;
+
+/** A shot, kept a few ticks for renderers (not part of the hashed state). */
+export interface Shot {
+  tick: number;
+  from: number;
+  to: number;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  hit: number;
+  weapon: number;
+}
 
 /** Something that happened in the world that people can hear or see. */
 export interface Incident {
@@ -139,6 +193,8 @@ export interface WorldOptions {
   incidents?: boolean;
   /** City width and height in tiles (metres). */
   size?: number;
+  /** Hostile units, in squads of four. */
+  hostiles?: number;
 }
 
 export interface World {
@@ -153,6 +209,10 @@ export interface World {
   nextOrder: number;
   /** Fog of war for the player's agents. */
   vision: Vision;
+  /** Recent shots, for drawing. */
+  shots: Shot[];
+  /** Tick any agent last took a hit (-1 = never). */
+  squadHurtTick: number;
   /** Every command applied, with its tick. */
   log: Command[];
   /** Commands scheduled for future ticks (replay / scenarios). */
@@ -167,7 +227,7 @@ const INCIDENT_EVERY = 500; // 25 s
 const VISION_EVERY = 4; // 5 Hz
 
 function makeUnit(id: number, kind: number, x: number, y: number): Unit {
-  const agent = kind === AGENT;
+  const agent = kind !== CIVILIAN;
   return {
     id,
     kind,
@@ -196,6 +256,20 @@ function makeUnit(id: number, kind: number, x: number, y: number): Unit {
     react: 0,
     rx: 0,
     ry: 0,
+    hp: 30,
+    maxHp: 30,
+    weapon: -1,
+    cooldown: 0,
+    target: 0,
+    focus: 0,
+    chasing: 0,
+    stance: DEFAULT_STANCE,
+    alert: 0,
+    group: 0,
+    lastX: 0,
+    lastY: 0,
+    alertTick: 0,
+    hurtTick: -1,
   };
 }
 
@@ -216,6 +290,7 @@ export function createWorld(o: WorldOptions): World {
     civilians: o.civilians ?? 30,
     incidents: o.incidents ?? true,
     size: Math.max(64, Math.min(512, o.size ?? 128)),
+    hostiles: Math.max(0, Math.min(32, o.hostiles ?? 0)),
   };
   const map = generateMap(opts.seed, opts.size, opts.size);
   const w: World = {
@@ -229,6 +304,8 @@ export function createWorld(o: WorldOptions): World {
     nextIncident: 1,
     nextOrder: 1,
     vision: makeVision(map),
+    shots: [],
+    squadHurtTick: -1,
     log: [],
     queue: [],
     stats: { pathsThisTick: 0, pathsTotal: 0 },
@@ -245,6 +322,7 @@ export function createWorld(o: WorldOptions): World {
     const t = randomWalkableTile(w, map.spawnX, map.spawnY, opts.size <= 128 ? 50 : (opts.size >> 1) - 4);
     if (t) addUnit(w, CIVILIAN, tileCenter(t[0]), tileCenter(t[1]));
   }
+  spawnHostiles(w);
   refreshVision(w);
   return w;
 }
@@ -255,6 +333,7 @@ function addUnit(w: World, kind: number, x: number, y: number): Unit {
   const py = isBlocked(w.map, tileOf(x), tileOf(y)) ? tileCenter(ty) : y;
   const u = makeUnit(w.nextId++, kind, px, py);
   if (kind === CIVILIAN) u.idle = nextInt(w.rng, 60);
+  else arm(w, u);
   w.units.push(u);
   return u;
 }
@@ -263,6 +342,52 @@ export function unitById(w: World, id: number): Unit | undefined {
   // ids are dense and increasing; units are never removed in this prototype
   const u = w.units[id - 1];
   return u && u.id === id ? u : w.units.find((v) => v.id === id);
+}
+
+/** Give an agent or hostile its health and the next weapon in its type's rotation. */
+function arm(w: World, u: Unit): void {
+  const type = UNIT_TYPES[u.kind === AGENT ? 0 : 1];
+  let n = 0;
+  for (const v of w.units) if (v.kind === u.kind) n++;
+  u.hp = u.maxHp = type.hp;
+  u.weapon = type.weapons[n % type.weapons.length];
+  if (u.kind === AGENT) setStance(u, DEFAULT_STANCE);
+}
+
+function setStance(u: Unit, stance: number): void {
+  const st = STANCES[stance];
+  if (!st) return;
+  u.stance = stance;
+  u.maxSpeed = idiv(AGENT_SPEED * st.speed, 100);
+  if (!u.order) u.speed = u.maxSpeed;
+}
+
+/** Place hostile squads of four at road crossings well away from the agents. */
+function spawnHostiles(w: World): void {
+  const m = w.map;
+  const n = w.opts.hostiles;
+  if (n <= 0) return;
+  const spots: [number, number][] = [];
+  for (let y = ROAD_PERIOD; y < m.h - 8; y += ROAD_PERIOD) {
+    for (let x = ROAD_PERIOD; x < m.w - 8; x += ROAD_PERIOD) {
+      const cx = x + (ROAD_WIDTH >> 1);
+      const cy = y + (ROAD_WIDTH >> 1);
+      if (dist(cx, cy, m.spawnX, m.spawnY) >= 45) spots.push([cx, cy]);
+    }
+  }
+  if (spots.length === 0) return;
+  let group = 1;
+  for (let made = 0; made < n; group++) {
+    const k = nextInt(w.rng, spots.length);
+    const [cx, cy] = spots[k];
+    spots.splice(k, 1);
+    for (let i = 0; i < 4 && made < n; i++, made++) {
+      const u = addUnit(w, HOSTILE, tileCenter(cx) + ((i & 1) * 2 - 1) * 900, tileCenter(cy) + ((i >> 1) * 2 - 1) * 900);
+      u.group = group;
+      u.idle = 40 + nextInt(w.rng, 200);
+    }
+    if (spots.length === 0) break;
+  }
 }
 
 export function agents(w: World): Unit[] {
@@ -298,7 +423,7 @@ export function planMove(
   fyIn?: number,
   fromGoals = false,
 ): MovePlan | null {
-  const units = ids.map((id) => unitById(w, id)).filter((u): u is Unit => !!u);
+  const units = ids.map((id) => unitById(w, id)).filter((u): u is Unit => !!u && u.hp > 0);
   // where each unit starts this leg from: its current goal when appending a waypoint
   const ox = (u: Unit): number => (fromGoals && u.moving ? u.goalX : u.x);
   const oy = (u: Unit): number => (fromGoals && u.moving ? u.goalY : u.y);
@@ -358,7 +483,7 @@ function routeUnit(w: World, u: Unit, gx: number, gy: number): boolean {
   }
   w.stats.pathsThisTick++;
   w.stats.pathsTotal++;
-  const tiles = findPath(m, sx, sy, gtx, gty, u.kind === AGENT ? 40000 : 4000);
+  const tiles = findPath(m, sx, sy, gtx, gty, u.kind !== CIVILIAN ? 40000 : 4000);
   if (!tiles) {
     u.path = [];
     u.moving = false;
@@ -437,6 +562,8 @@ function applyMove(w: World, c: MoveCmd): void {
     u.goalFx = plan.fx;
     u.goalFy = plan.fy;
     u.speed = u.maxSpeed;
+    u.chasing = 0;
+    if (u.kind === AGENT) u.focus = 0;
     if (c.queue && u.moving && u.path.length > 0) {
       if (appendLeg(w, u, sx, sy)) routed.push(u);
       else routed.push(u); // keep going on the existing route
@@ -506,6 +633,26 @@ function applyCommand(w: World, c: Command): void {
     case 'event':
       addEvent(w, c.kind, c.x, c.y);
       break;
+    case 'stance':
+      for (const id of c.ids) {
+        const u = unitById(w, id);
+        if (u && u.kind === AGENT) setStance(u, c.stance);
+      }
+      break;
+    case 'attack': {
+      const t = unitById(w, c.target);
+      if (!t || t.hp <= 0 || t.kind !== HOSTILE) break;
+      for (const id of c.ids) {
+        const u = unitById(w, id);
+        if (!u || u.kind !== AGENT || u.hp <= 0) continue;
+        u.focus = t.id;
+        u.target = t.id;
+        u.legs = [];
+        if (!canHit(w, u, t)) chase(w, u, t.x, t.y);
+        else stopHere(u);
+      }
+      break;
+    }
   }
 }
 
@@ -519,7 +666,7 @@ export function issue(w: World, c: Command): void {
 // ---------------------------------------------------------------- tick
 
 function moveUnit(u: Unit): void {
-  if (!u.moving || u.pathIdx >= u.path.length) return;
+  if (!u.moving || u.pathIdx >= u.path.length || u.hp <= 0) return;
   let budget = u.speed;
   let moved = false;
   let dxTotal = 0;
@@ -567,8 +714,10 @@ function separate(w: World): void {
   const n = us.length;
   for (let i = 0; i < n; i++) {
     const a = us[i];
+    if (a.hp <= 0) continue;
     for (let j = i + 1; j < n; j++) {
       const b = us[j];
+      if (b.hp <= 0) continue;
       const minD = a.radius + b.radius;
       const dx = b.x - a.x;
       if (dx > minD || dx < -minD) continue;
@@ -586,8 +735,8 @@ function separate(w: World): void {
       }
       const overlap = minD - d;
       // weights: who yields more. Idle units and civilians step aside.
-      const wa = (a.moving ? 1 : 2) * (a.kind === AGENT ? 1 : 3);
-      const wb = (b.moving ? 1 : 2) * (b.kind === AGENT ? 1 : 3);
+      const wa = (a.moving ? 1 : 2) * (a.kind === CIVILIAN ? 3 : 1);
+      const wb = (b.moving ? 1 : 2) * (b.kind === CIVILIAN ? 3 : 1);
       const pushA = idiv(overlap * wa, wa + wb);
       const pushB = overlap - pushA;
       a.x -= idiv(nx * pushA, d);
@@ -766,6 +915,7 @@ export function addEvent(w: World, kind: number, x: number, y: number): Incident
   senseIncident(w, inc);
   w.incidents.push(inc);
   reactCrowd(w, inc, k);
+  hostilesHear(w, inc, k);
   return inc;
 }
 
@@ -777,7 +927,7 @@ function senseIncident(w: World, inc: Incident): void {
   if (w.vision.vis[ty * m.w + tx]) inc.seen = 1;
   inc.heard = 0;
   for (const u of w.units) {
-    if (u.kind === AGENT && dist(u.x, u.y, inc.x, inc.y) <= k.hear) {
+    if (u.kind === AGENT && u.hp > 0 && dist(u.x, u.y, inc.x, inc.y) <= k.hear) {
       inc.heard = 1;
       break;
     }
@@ -834,7 +984,7 @@ const VIEW_MM = 60000;
 
 function refreshVision(w: World): void {
   const viewers: number[] = [];
-  for (const u of w.units) if (u.kind === AGENT) viewers.push(tileOf(u.x), tileOf(u.y));
+  for (const u of w.units) if (u.kind === AGENT && u.hp > 0) viewers.push(tileOf(u.x), tileOf(u.y));
   updateVision(w.map, w.vision, viewers);
   for (const inc of w.incidents) senseIncident(w, inc);
 }
@@ -847,6 +997,277 @@ function updateIncidents(w: World): void {
     const kind = nextInt(w.rng, EVENT_KINDS.length);
     const t = randomWalkableTile(w, m.w >> 1, m.h >> 1, (m.w >> 1) - 4);
     if (t) addEvent(w, kind, tileCenter(t[0]), tileCenter(t[1]));
+  }
+}
+
+// ---------------------------------------------------------------- combat
+
+const PATROL_SPEED = 120; // 2.4 m/s
+const CLOSE_NOTICE = 4000; // anyone this close is noticed whichever way they face
+
+function isEnemy(a: Unit, b: Unit): boolean {
+  return (a.kind === AGENT && b.kind === HOSTILE) || (a.kind === HOSTILE && b.kind === AGENT);
+}
+
+function clearLine(w: World, a: Unit, b: Unit): boolean {
+  return tileLine(w.map, tileOf(a.x), tileOf(a.y), tileOf(b.x), tileOf(b.y));
+}
+
+/** In weapon range with a clear line of fire. */
+function canHit(w: World, u: Unit, t: Unit): boolean {
+  if (t.hp <= 0 || u.weapon < 0 || !isEnemy(u, t)) return false;
+  if (dist(u.x, u.y, t.x, t.y) > WEAPONS[u.weapon].range) return false;
+  return clearLine(w, u, t);
+}
+
+function stopHere(u: Unit): void {
+  u.moving = false;
+  u.path = [];
+  u.legs = [];
+  u.pathIdx = 0;
+  u.order = 0;
+  u.speed = u.maxSpeed;
+  u.goalX = u.x;
+  u.goalY = u.y;
+  u.goalFx = 0;
+  u.goalFy = 0;
+}
+
+function chase(w: World, u: Unit, x: number, y: number): void {
+  u.goalFx = 0;
+  u.goalFy = 0;
+  u.repaths = 0;
+  u.order = 0;
+  if (routeUnit(w, u, x, y)) {
+    u.speed = u.maxSpeed;
+    u.chasing = 1;
+  }
+}
+
+function alertGroup(w: World, group: number, x: number, y: number): void {
+  for (const v of w.units) {
+    if (v.kind !== HOSTILE || v.group !== group || v.hp <= 0) continue;
+    if (!v.alert) {
+      v.alert = 1;
+      v.maxSpeed = AGENT_SPEED;
+      v.speed = AGENT_SPEED;
+      v.order = 0;
+    }
+    v.lastX = x;
+    v.lastY = y;
+    v.alertTick = w.tick;
+  }
+}
+
+/** Loud events put idle hostiles on alert and send them to look. */
+function hostilesHear(w: World, inc: Incident, k: EventKind): void {
+  if (k.fear <= 0) return;
+  const reach = idiv(k.hear * 6, 10);
+  for (const u of w.units) {
+    if (u.kind !== HOSTILE || u.hp <= 0 || u.alert) continue;
+    if (dist(u.x, u.y, inc.x, inc.y) <= reach) alertGroup(w, u.group, inc.x, inc.y);
+  }
+}
+
+/** The nearest agent this hostile can see, allowing for each agent's stance. */
+function spotAgent(w: World, u: Unit): Unit | null {
+  const base = UNIT_TYPES[1].spot;
+  let best: Unit | null = null;
+  let bd = Infinity;
+  for (const a of w.units) {
+    if (a.kind !== AGENT || a.hp <= 0) continue;
+    const d = dist(u.x, u.y, a.x, a.y);
+    if (d >= bd || d > idiv(base * STANCES[a.stance].noticed, 100)) continue;
+    // a wide forward view, except at very close range
+    if (d > CLOSE_NOTICE && u.fx * (a.x - u.x) + u.fy * (a.y - u.y) < -idiv(d * ONE, 3)) continue;
+    if (!clearLine(w, u, a)) continue;
+    best = a;
+    bd = d;
+  }
+  return best;
+}
+
+function isLeader(w: World, u: Unit): boolean {
+  for (const v of w.units) if (v.kind === HOSTILE && v.group === u.group && v.hp > 0) return v.id === u.id;
+  return false;
+}
+
+function hostileThink(w: World, u: Unit): void {
+  if ((w.tick + u.id) % 4 === 0) {
+    const a = spotAgent(w, u);
+    if (a) alertGroup(w, u.group, a.x, a.y);
+  }
+  if (!u.alert) {
+    // patrol: the squad's leader picks somewhere new when the squad is idle
+    if (u.moving) return;
+    if (u.idle > 0) {
+      u.idle--;
+      return;
+    }
+    if (!isLeader(w, u)) return;
+    u.idle = 120 + nextInt(w.rng, 220);
+    const t = randomWalkableTile(w, tileOf(u.x), tileOf(u.y), 24);
+    if (!t) return;
+    const ids: number[] = [];
+    for (const v of w.units) {
+      if (v.kind !== HOSTILE || v.group !== u.group || v.hp <= 0) continue;
+      v.maxSpeed = PATROL_SPEED;
+      ids.push(v.id);
+    }
+    applyMove(w, { t: 'move', ids, x: tileCenter(t[0]), y: tileCenter(t[1]), formation: 'wedge', spacing: 1600, together: true });
+    return;
+  }
+  // alerted: hold and shoot while something is in range, else go to where it was last seen
+  const t = u.target ? unitById(w, u.target) : undefined;
+  if (t && canHit(w, u, t)) {
+    u.lastX = t.x;
+    u.lastY = t.y;
+    u.alertTick = w.tick;
+    if (u.moving) stopHere(u);
+    u.chasing = 0;
+    return;
+  }
+  if (u.moving) return;
+  if (w.tick - u.alertTick > 500) {
+    // nothing for 25 s: back to patrolling
+    u.alert = 0;
+    u.maxSpeed = PATROL_SPEED;
+    u.idle = 60 + nextInt(w.rng, 100);
+    return;
+  }
+  if (dist(u.x, u.y, u.lastX, u.lastY) > 2500 && (w.tick + u.id) % 20 === 0) chase(w, u, u.lastX, u.lastY);
+}
+
+function agentThink(w: World, u: Unit): void {
+  if (u.focus) {
+    // attack order: close in until there is a clear shot
+    const f = unitById(w, u.focus);
+    if (!f || f.hp <= 0) {
+      u.focus = 0;
+      if (u.chasing) stopHere(u);
+      u.chasing = 0;
+    } else if (canHit(w, u, f)) {
+      if (u.chasing && u.moving) stopHere(u);
+      u.chasing = 0;
+    } else if ((!u.moving || u.chasing) && (w.tick + u.id) % 20 === 0) chase(w, u, f.x, f.y);
+    return;
+  }
+  if (u.chasing) {
+    const t = u.target ? unitById(w, u.target) : undefined;
+    if (t && canHit(w, u, t)) stopHere(u);
+    if (!u.moving) u.chasing = 0;
+    return;
+  }
+  if (!STANCES[u.stance].chase || u.moving || (w.tick + u.id) % 10 !== 0) return;
+  const cur = u.target ? unitById(w, u.target) : undefined;
+  if (cur && canHit(w, u, cur)) return;
+  // aggressive and idle: close in on the nearest hostile in sight
+  let best: Unit | null = null;
+  let bd = Infinity;
+  for (const h of w.units) {
+    if (h.kind !== HOSTILE || h.hp <= 0) continue;
+    const d = dist(u.x, u.y, h.x, h.y);
+    if (d < bd && d <= UNIT_TYPES[0].spot && clearLine(w, u, h)) {
+      best = h;
+      bd = d;
+    }
+  }
+  if (best) chase(w, u, best.x, best.y);
+}
+
+function pickTarget(w: World, u: Unit): Unit | null {
+  if (u.kind === HOSTILE && !u.alert) return null;
+  if (u.kind === AGENT && !u.focus && !STANCES[u.stance].fireAtWill) {
+    // covert: hold fire unless the squad has been shot at in the last 10 s
+    if (w.squadHurtTick < 0 || w.tick - w.squadHurtTick > 200) return null;
+  }
+  if (u.focus) {
+    const f = unitById(w, u.focus);
+    if (f && canHit(w, u, f)) return f;
+  }
+  // keep shooting the same target between re-evaluations so fire doesn't flicker
+  if (u.target && (w.tick + u.id) % 20 !== 0) {
+    const t = unitById(w, u.target);
+    if (t && canHit(w, u, t)) return t;
+  }
+  const tactics = UNIT_TYPES[u.kind === AGENT ? 0 : 1].tactics;
+  let best: Unit | null = null;
+  let bs = -Infinity;
+  const range = WEAPONS[u.weapon].range;
+  for (const t of w.units) {
+    if (t.hp <= 0 || !isEnemy(u, t)) continue;
+    const d = dist(u.x, u.y, t.x, t.y);
+    if (d > range || !clearLine(w, u, t)) continue;
+    const s = tactics * threat(t, u) - idiv((100 - tactics) * d, 10);
+    if (s > bs) {
+      best = t;
+      bs = s;
+    }
+  }
+  return best;
+}
+
+/** How dangerous t is to u: firepower per second, more if it is shooting at u
+ *  or nearly dead (one more hit removes its gun from the fight). */
+function threat(t: Unit, u: Unit): number {
+  if (t.weapon < 0) return 0;
+  const wk = WEAPONS[t.weapon];
+  let v = idiv(wk.damage * 2000, wk.cooldown); // ~1500-2300
+  if (t.target === u.id) v += idiv(v, 2);
+  if (t.hp * 3 < t.maxHp) v += idiv(v, 3);
+  return v;
+}
+
+function hurt(w: World, t: Unit, src: Unit, dmg: number): void {
+  t.hp = Math.max(0, t.hp - dmg);
+  t.hurtTick = w.tick;
+  if (t.kind === AGENT) w.squadHurtTick = w.tick;
+  if (t.kind === HOSTILE) alertGroup(w, t.group, src.x, src.y);
+  if (t.hp === 0) {
+    stopHere(t);
+    t.target = 0;
+    t.focus = 0;
+    t.chasing = 0;
+  }
+}
+
+function fire(w: World, u: Unit, t: Unit): void {
+  const wk = WEAPONS[u.weapon];
+  const d = dist(u.x, u.y, t.x, t.y);
+  let acc = wk.accuracy - idiv(wk.falloff * d, 10000) - (u.moving ? wk.moving : 0) - (t.moving ? 5 : 0);
+  acc = acc < 5 ? 5 : acc > 95 ? 95 : acc;
+  const hit = nextInt(w.rng, 100) < acc;
+  u.cooldown = wk.cooldown;
+  if (!u.moving) [u.fx, u.fy] = normalize(t.x - u.x, t.y - u.y);
+  let x1 = t.x;
+  let y1 = t.y;
+  if (!hit) {
+    x1 += nextInt(w.rng, 2401) - 1200;
+    y1 += nextInt(w.rng, 2401) - 1200;
+  }
+  w.shots.push({ tick: w.tick, from: u.id, to: t.id, x0: u.x, y0: u.y, x1, y1, hit: hit ? 1 : 0, weapon: u.weapon });
+  if (hit) hurt(w, t, u, wk.damage);
+  else if (t.kind === HOSTILE) alertGroup(w, t.group, u.x, u.y);
+  if (wk.noise >= 0) {
+    // one gunfire event per burst and place, not one per shot
+    for (const inc of w.incidents) {
+      if (inc.kind === wk.noise && w.tick - inc.tick < 30 && dist(inc.x, inc.y, u.x, u.y) < 12000) return;
+    }
+    addEvent(w, wk.noise, u.x, u.y);
+  }
+}
+
+function combat(w: World): void {
+  if (w.shots.length) w.shots = w.shots.filter((s) => w.tick - s.tick < 6);
+  for (const u of w.units) {
+    if (u.hp <= 0 || u.weapon < 0) continue;
+    if (u.cooldown > 0) {
+      u.cooldown--;
+      continue;
+    }
+    const t = pickTarget(w, u);
+    u.target = t ? t.id : 0;
+    if (t) fire(w, u, t);
   }
 }
 
@@ -866,11 +1287,14 @@ export function step(w: World): void {
   // Reset after commands so live issue() and replayed commands see the same budget.
   w.stats.pathsThisTick = 0;
   for (const u of w.units) if (u.kind === CIVILIAN) civilianThink(w, u);
+  for (const u of w.units) if (u.kind === HOSTILE && u.hp > 0) hostileThink(w, u);
+  for (const u of w.units) if (u.kind === AGENT && u.hp > 0) agentThink(w, u);
   pace(w);
   for (const u of w.units) moveUnit(u);
   separate(w);
   for (const u of w.units) pushOutOfWalls(w.map, u);
   for (const u of w.units) checkProgress(w, u);
+  combat(w);
   updateIncidents(w);
   if (w.tick % VISION_EVERY === 0) refreshVision(w);
   w.tick++;
@@ -900,7 +1324,14 @@ export function hashWorld(w: World): string {
     for (const v of u.legs) h.int(v);
     h.int(u.mood);
     h.int(u.react);
+    h.int(u.hp);
+    h.int(u.cooldown);
+    h.int(u.target);
+    h.int(u.focus);
+    h.int(u.stance);
+    h.int(u.alert);
   }
+  h.int(w.squadHurtTick);
   for (const e of w.incidents) {
     h.int(e.id);
     h.int(e.kind);
@@ -928,6 +1359,7 @@ export interface Snapshot {
   seen?: number[];
   /** Tiles visible at the last vision update, packed the same way. */
   vis?: number[];
+  squadHurtTick?: number;
   log: Command[];
   queue: Command[];
 }
@@ -945,6 +1377,7 @@ export function snapshot(w: World): Snapshot {
       nextOrder: w.nextOrder,
       seen: packBits(w.vision.seen),
       vis: packBits(w.vision.vis),
+      squadHurtTick: w.squadHurtTick,
       log: w.log,
       queue: w.queue,
     }),
@@ -969,12 +1402,28 @@ export function restore(s: Snapshot): World {
       react: u.react ?? 0,
       rx: u.rx ?? 0,
       ry: u.ry ?? 0,
+      hp: u.hp ?? (u.kind === CIVILIAN ? 30 : 100),
+      maxHp: u.maxHp ?? (u.kind === CIVILIAN ? 30 : 100),
+      weapon: u.weapon ?? -1,
+      cooldown: u.cooldown ?? 0,
+      target: u.target ?? 0,
+      focus: u.focus ?? 0,
+      chasing: u.chasing ?? 0,
+      stance: u.stance ?? DEFAULT_STANCE,
+      alert: u.alert ?? 0,
+      group: u.group ?? 0,
+      lastX: u.lastX ?? 0,
+      lastY: u.lastY ?? 0,
+      alertTick: u.alertTick ?? 0,
+      hurtTick: u.hurtTick ?? -1,
     })),
     nextId: c.nextId,
     incidents: c.incidents,
     nextIncident: c.nextIncident,
     nextOrder: c.nextOrder,
     vision: makeVision(map),
+    shots: [],
+    squadHurtTick: c.squadHurtTick ?? -1,
     log: c.log,
     queue: c.queue,
     stats: { pathsThisTick: 0, pathsTotal: 0 },

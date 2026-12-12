@@ -50,6 +50,8 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
 #orders { right: calc(10px + var(--sar)); bottom: calc(10px + var(--sab)); display: flex; flex-direction: column; gap: 6px; align-items: flex-end; max-width: calc(100vw - 190px); }
 #orders .row { justify-content: flex-end; }
 .chip { min-width: 44px; font-weight: 600; }
+.agentChip { background-image: linear-gradient(var(--hpc, #3c3), var(--hpc, #3c3)); background-size: var(--hp, 100%) 3px; background-position: left bottom; background-repeat: no-repeat; }
+.agentChip.dead { opacity: 0.35; text-decoration: line-through; }
 .fbtn svg { width: 26px; height: 18px; display: block; }
 .fbtn { padding: 0 7px; }
 #badges { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
@@ -144,6 +146,11 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
     <button id="routeBtn" title="Route: first tap starts a route, each later tap adds a waypoint (mouse: Shift+click)">Route</button>
     <button id="stopBtn" title="Stop (H)">Stop</button>
   </div>
+  <div class="row" id="stanceRow">
+    <button data-stance="0" title="Covert: slower, noticed from half as far, holds fire until shot at (K cycles)">Covert</button>
+    <button data-stance="1" title="Ready: fires at enemies in range (K cycles)">Ready</button>
+    <button data-stance="2" title="Aggressive: fires and closes in on enemies in sight, easier to notice (K cycles)">Aggressive</button>
+  </div>
   <div class="row" id="fmtRow">
     <button id="spacingBtn" title="Spacing (G)">Normal</button>
     <button id="togetherBtn" class="on" title="Arrive together (T)">Together</button>
@@ -163,6 +170,8 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
     <table>
       <tr><td>Tap agent</td><td>Select it. Tap a squad chip to select; long-press a chip to add or remove.</td></tr>
       <tr><td>Tap ground</td><td>Move the selection there, in the current formation. A new tap replaces the target.</td></tr>
+      <tr><td>Tap an enemy</td><td>Attack it: the selection closes in until it has a clear shot and keeps firing until it drops.</td></tr>
+      <tr><td>Covert / Ready / Aggressive</td><td>Stance for the selection. Covert is slower, noticed from about half as far, and holds fire until shot at. Ready fires at enemies in range. Aggressive also closes in on enemies in sight and is easier to notice.</td></tr>
       <tr><td>Route button</td><td>Turn it on, then tap a series of points: the first tap starts a route, each tap after adds a waypoint. Turn it off to go back to plain taps.</td></tr>
       <tr><td>Press and hold, then drag</td><td>With a selection: drag the arrow to set the facing, release to send. With none: draw a selection box.</td></tr>
       <tr><td>One finger drag</td><td>Pan. Flick to glide.</td></tr>
@@ -174,7 +183,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
     </table>
     <h3>Mouse</h3>
     <table>
-      <tr><td>Left click</td><td>Select agent (Shift adds). On ground: move the selection, replacing any route.</td></tr>
+      <tr><td>Left click</td><td>Select agent (Shift adds). On ground: move the selection, replacing any route. On a visible enemy: attack it.</td></tr>
       <tr><td>Shift + click on ground</td><td>Add a waypoint to the end of the route. Works with right click and right drag too.</td></tr>
       <tr><td>Left drag</td><td>Selection box (Shift adds).</td></tr>
       <tr><td>Right click / right drag</td><td>Move / move with facing. Right drag with nothing selected pans.</td></tr>
@@ -193,6 +202,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
       <tr><td>1–9, 0</td><td>Select agent, all. Shift adds. Press twice to jump.</td></tr>
       <tr><td>Z X C V B</td><td>Line, wedge, column, box, spread</td></tr>
       <tr><td>G / T / H</td><td>Spacing / arrive together / stop</td></tr>
+      <tr><td>K</td><td>Cycle stance: covert, ready, aggressive</td></tr>
       <tr><td>Space (tap) / L</td><td>Focus / follow selection. Hold Space and drag to pan.</td></tr>
       <tr><td>J / Backspace</td><td>Jump to newest alert / back to previous view</td></tr>
       <tr><td>N</td><td>Test: make an event under the mouse (gunfire, explosion, alarm, siren in turn)</td></tr>
@@ -224,6 +234,8 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
     <div class="set"><label for="sStats">Show sim stats</label><input type="checkbox" id="sStats"></div>
     <div class="set"><label for="sCivs">Civilians</label>
       <select id="sCivs"><option>0</option><option>30</option><option>60</option><option>120</option><option>200</option></select></div>
+    <div class="set"><label for="sHostiles">Hostiles</label>
+      <select id="sHostiles"><option value="0">None</option><option value="4">1 squad</option><option value="8">2 squads</option><option value="16">4 squads</option></select></div>
     <div class="set"><label for="sSize">City size</label>
       <select id="sSize"><option value="128">128 m</option><option value="192">192 m</option><option value="256">256 m</option></select></div>
     <div class="set"><label for="sMiniLarge">Large minimap</label><input type="checkbox" id="sMiniLarge"></div>

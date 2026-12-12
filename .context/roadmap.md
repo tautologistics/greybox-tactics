@@ -28,7 +28,7 @@ controls on touch and mouse, minimap.
 Done when: exploring reveals the city, events read clearly on the minimap
 whether seen or heard, and crowds visibly react, all replayable bit for bit.
 
-## M2 Combat core
+## M2 Combat core (in progress: skirmish slice done 2026-12-12)
 - Weapons as data (range, accuracy, rate, damage, noise, ammo); health; line of
   fire; cover from the map (half and full).
 - Stances: covert, ready, aggressive, deciding how units move and when they

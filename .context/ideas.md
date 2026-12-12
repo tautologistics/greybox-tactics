@@ -58,3 +58,12 @@
   sim state (deterministic, replayable). Anything that opens or blocks a route
   must update the nav grid and re-plan affected paths. Alarms and explosions
   should emit the same stimuli the crowd model reacts to.
+- Target selection skill (Chris, 2026-12-12): players must be able to point
+  agents at specific targets, otherwise they self-select. An intelligence or
+  tactics skill decides how well they coordinate and whether they pick the
+  highest threat (most firepower) over the nearest one; take out the dangerous
+  opponent before the harmless one. First pass shipped with the skirmish: attack
+  orders, and a `tactics` rating per unit type that weighs threat against
+  distance. Later: per-agent skill that improves with experience, squads
+  spreading fire versus focusing it, intel on enemy loadouts feeding the threat
+  score, threat from tech (drones, launchers) not just guns.

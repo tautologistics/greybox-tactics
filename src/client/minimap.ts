@@ -3,7 +3,7 @@
 // show as sharp blips at their real spot; events only heard show as radar
 // echoes around a guessed spot. Unexplored ground looks like static.
 
-import { AGENT, type World } from '../sim/index.ts';
+import { AGENT, HOSTILE, type World } from '../sim/index.ts';
 import { isRoad } from '../sim/index.ts';
 import { EVENT_KINDS } from '../content/events.ts';
 import { incidentView, FOG_MODES, type FogMode } from './scene.ts';
@@ -103,9 +103,20 @@ export class Minimap {
     for (const u of w.units) {
       const x = (u.x / 1000) * s;
       const y = (u.y / 1000) * s;
+      const vis = !!w.vision.vis[Math.floor(u.y / 1000) * m.w + Math.floor(u.x / 1000)];
       if (u.kind === AGENT) {
-        g.fillStyle = selected.has(u.id) ? '#1fb6ff' : '#f2f2f2';
+        g.fillStyle = u.hp <= 0 ? '#5a5a5a' : selected.has(u.id) ? '#1fb6ff' : '#f2f2f2';
         g.fillRect(x - 3, y - 3, 6, 6);
+      } else if (u.kind === HOSTILE) {
+        // enemies only while in sight, unless fog is off
+        if (this.fogMode !== 'off' && !vis) continue;
+        g.fillStyle = u.hp <= 0 ? '#5a3030' : '#ff3b3b';
+        g.beginPath();
+        g.moveTo(x, y - 4);
+        g.lineTo(x + 4, y + 3);
+        g.lineTo(x - 4, y + 3);
+        g.closePath();
+        g.fill();
       } else {
         if ((this.fogMode === 'explored' || this.fogMode === 'full') && !w.vision.vis[Math.floor(u.y / 1000) * m.w + Math.floor(u.x / 1000)]) continue;
         g.fillStyle = '#7d7f86';

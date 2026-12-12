@@ -1,5 +1,14 @@
 # Completed
 
+- 2026-12-12: M2 first slice, the skirmish: weapons, unit types and stances as
+  content data (`src/content/combat.ts`); health, line of fire, hit chance with
+  distance and movement; hostile squads that patrol, spot (stance-dependent),
+  alert their squad, investigate noise and give up; attack orders; threat-based
+  target choice weighted by a tactics rating; gunfire feeds the event system.
+  Client: red hostiles shown only in sight, health bars, tracers, muzzle-flash
+  lights, fallen units, stance buttons and K, attack by clicking an enemy,
+  health on squad chips, Hostiles setting. 33 tests.
+
 - 2026-12-12: Roadmap of ten milestones (`roadmap.md`). M1 first pass: fog of
   war, event kinds as data, minimap blips and radar echoes, crowd reactions,
   test events. 29 tests.

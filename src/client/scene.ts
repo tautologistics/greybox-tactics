@@ -2,7 +2,7 @@
 // metres: sim x -> world x, sim y -> world z.
 
 import * as THREE from 'three';
-import { AGENT, isRoad, type GameMap, type Incident, type World } from '../sim/index.ts';
+import { AGENT, CIVILIAN, HOSTILE, isRoad, type GameMap, type Incident, type World } from '../sim/index.ts';
 import { EVENT_KINDS } from '../content/events.ts';
 
 export const ACCENT = 0x1fb6ff;
@@ -126,6 +126,9 @@ interface AgentView {
   ring: THREE.Mesh;
 }
 
+const TRACER_MAX = 96;
+const FLASHES = 4;
+
 export class Scene {
   scene = new THREE.Scene();
   renderer: THREE.WebGLRenderer;
@@ -154,6 +157,20 @@ export class Scene {
   private agentSelMat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x0a3d5c });
   private civMat = new THREE.MeshLambertMaterial({ color: 0x8a8a8a });
   private agentGeo: THREE.BufferGeometry;
+  private agentDeadMat = new THREE.MeshLambertMaterial({ color: 0x5a5a5a });
+  private hostMesh!: THREE.InstancedMesh;
+  private hostCap = 0;
+  private barBg!: THREE.InstancedMesh;
+  private barFg!: THREE.InstancedMesh;
+  private barCap = 0;
+  private camQ = new THREE.Quaternion();
+  private camRight = new THREE.Vector3(1, 0, 0);
+  private tracers: THREE.LineSegments;
+  private flashes: THREE.PointLight[] = [];
+  private flashT: number[] = [];
+  private lastShotTick = -1;
+  private tmpC = new THREE.Color();
+  private tmpE = new THREE.Euler();
   fogMode: FogMode = 'intel';
   private fogCanvas = document.createElement('canvas');
   private fogTex!: THREE.CanvasTexture;
@@ -213,6 +230,31 @@ export class Scene {
     this.marker = ring(0.2, 0.55, ACCENT);
     this.marker.visible = false;
     this.scene.add(this.marker);
+
+    // tracers for shots fired in the last few ticks
+    const tg = new THREE.BufferGeometry();
+    tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRACER_MAX * 6), 3).setUsage(THREE.DynamicDrawUsage));
+    tg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(TRACER_MAX * 6), 3).setUsage(THREE.DynamicDrawUsage));
+    tg.setDrawRange(0, 0);
+    this.tracers = new THREE.LineSegments(
+      tg,
+      new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }),
+    );
+    this.tracers.frustumCulled = false;
+    this.tracers.renderOrder = 8;
+    this.scene.add(this.tracers);
+    // muzzle flashes: a fixed pool of lights so shaders never recompile mid-fight
+    for (let i = 0; i < FLASHES; i++) {
+      const l = new THREE.PointLight(0xffc870, 0, 9, 1.6);
+      this.flashes.push(l);
+      this.flashT.push(0);
+      this.scene.add(l);
+    }
+  }
+
+  private visAt(x: number, y: number): boolean {
+    const w = this.world;
+    return !!w.vision.vis[Math.floor(y / 1000) * w.map.w + Math.floor(x / 1000)];
   }
 
   setWorld(w: World): void {
@@ -341,7 +383,40 @@ export class Scene {
       this.scene.add(body, r);
       this.agentViews.push({ id: u.id, body, ring: r });
     }
-    const civs = this.world.units.length - this.agentViews.length;
+    const hosts = this.world.units.filter((u) => u.kind === HOSTILE).length;
+    if (!this.hostMesh || hosts > this.hostCap) {
+      if (this.hostMesh) {
+        this.scene.remove(this.hostMesh);
+        this.hostMesh.dispose();
+      }
+      this.hostCap = Math.max(16, hosts + 8);
+      this.hostMesh = new THREE.InstancedMesh(this.agentGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), this.hostCap);
+      this.hostMesh.frustumCulled = false;
+      this.scene.add(this.hostMesh);
+    }
+    const fighters = this.agentViews.length + hosts;
+    if (!this.barBg || fighters > this.barCap) {
+      for (const b of [this.barBg, this.barFg]) {
+        if (!b) continue;
+        this.scene.remove(b);
+        b.dispose();
+      }
+      this.barCap = fighters + 16;
+      const g = new THREE.PlaneGeometry(1, 1);
+      const mk = (op: number): THREE.InstancedMesh => {
+        const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: op, depthTest: false, depthWrite: false });
+        const im = new THREE.InstancedMesh(g, mat, this.barCap);
+        im.frustumCulled = false;
+        im.count = 0;
+        this.scene.add(im);
+        return im;
+      };
+      this.barBg = mk(0.55);
+      this.barBg.renderOrder = 12;
+      this.barFg = mk(0.95);
+      this.barFg.renderOrder = 13;
+    }
+    const civs = this.world.units.length - this.agentViews.length - hosts;
     if (!this.civMesh || civs > this.civCap) {
       if (this.civMesh) {
         this.scene.remove(this.civMesh);
@@ -363,7 +438,10 @@ export class Scene {
   syncUnits(prev: Float64Array, alpha: number, selected: Set<number>, showPaths: boolean): void {
     const w = this.world;
     if (this.agentViews.length + 0 !== w.units.filter((u) => u.kind === AGENT).length) this.rebuildUnits();
+    const fogged = this.fogMode !== 'off';
     let ci = 0;
+    let hi = 0;
+    let bi = 0;
     let ai = 0;
     let wi = 0;
     const pts: number[] = [];
@@ -374,12 +452,15 @@ export class Scene {
       const x = mm(px + (u.x - px) * alpha);
       const z = mm(py + (u.y - py) * alpha);
       const yaw = Math.atan2(u.fx, u.fy);
+      const dead = u.hp <= 0;
       if (u.kind === AGENT) {
         const v = this.agentViews[ai++];
         const sel = selected.has(u.id);
-        v.body.position.set(x, 0, z);
-        v.body.rotation.y = yaw;
-        v.body.material = sel ? this.agentSelMat : this.agentMat;
+        v.body.position.set(x, dead ? 0.36 : 0, z);
+        v.body.rotation.set(0, yaw, dead ? Math.PI / 2 : 0, 'YXZ');
+        v.body.material = dead ? this.agentDeadMat : sel ? this.agentSelMat : this.agentMat;
+        v.ring.visible = !dead;
+        if (!dead) bi = this.bar(bi, x, z, u.hp / u.maxHp, sel);
         v.ring.position.set(x, 0.02, z);
         (v.ring.material as THREE.MeshBasicMaterial).color.setHex(sel ? ACCENT : 0xbfbfbf);
         (v.ring.material as THREE.MeshBasicMaterial).opacity = sel ? 1 : 0.55;
@@ -410,9 +491,18 @@ export class Scene {
             lz = nz;
           }
         }
-      } else {
+      } else if (u.kind === HOSTILE) {
+        // hostiles are intel: shown only while the squad can see them
+        if (fogged && !this.visAt(u.x, u.y)) continue;
+        this.tmpQ.setFromEuler(this.tmpE.set(0, yaw, dead ? Math.PI / 2 : 0, "YXZ"));
+        this.tmpM.compose(this.tmpP.set(x, dead ? 0.36 : 0, z), this.tmpQ, this.tmpS.set(1, 1, 1));
+        this.hostMesh.setMatrixAt(hi, this.tmpM);
+        this.hostMesh.setColorAt(hi, this.tmpC.setHex(dead ? 0x4a2626 : u.alert ? 0xff3b3b : 0xc85050));
+        hi++;
+        if (!dead && u.hp < u.maxHp) bi = this.bar(bi, x, z, u.hp / u.maxHp, false);
+      } else if (u.kind === CIVILIAN) {
         // civilians only where the squad can see now
-        if ((this.fogMode === 'explored' || this.fogMode === 'full') && !w.vision.vis[Math.floor(u.y / 1000) * w.map.w + Math.floor(u.x / 1000)]) continue;
+        if ((this.fogMode === 'explored' || this.fogMode === 'full') && !this.visAt(u.x, u.y)) continue;
         this.tmpQ.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
         this.tmpM.compose(this.tmpP.set(x, 0, z), this.tmpQ, this.tmpS.set(1, 1, 1));
         this.civMesh.setMatrixAt(ci++, this.tmpM);
@@ -421,6 +511,15 @@ export class Scene {
     for (let k = wi; k < this.wpPool.length; k++) this.wpPool[k].visible = false;
     this.civMesh.count = ci;
     this.civMesh.instanceMatrix.needsUpdate = true;
+    this.hostMesh.count = hi;
+    this.hostMesh.instanceMatrix.needsUpdate = true;
+    if (this.hostMesh.instanceColor) this.hostMesh.instanceColor.needsUpdate = true;
+    this.barBg.count = this.barFg.count = bi;
+    for (const b of [this.barBg, this.barFg]) {
+      b.instanceMatrix.needsUpdate = true;
+      if (b.instanceColor) b.instanceColor.needsUpdate = true;
+    }
+    this.syncShots(fogged);
     const g = this.pathLines.geometry;
     const attr = g.getAttribute('position') as THREE.BufferAttribute;
     const n = Math.min(pts.length, PATH_FLOATS);
@@ -428,6 +527,57 @@ export class Scene {
     attr.needsUpdate = true;
     g.setDrawRange(0, Math.floor(n / 3));
   }
+
+  /** A camera-facing health bar above a unit; returns the next bar index. */
+  private bar(i: number, x: number, z: number, f: number, sel: boolean): number {
+    if (i >= this.barCap) return i;
+    const W = 0.9;
+    const H = 0.11;
+    const y = AGENT_H + 0.55;
+    this.tmpM.compose(this.tmpP.set(x, y, z), this.camQ, this.tmpS.set(W + 0.06, H + 0.06, 1));
+    this.barBg.setMatrixAt(i, this.tmpM);
+    this.barBg.setColorAt(i, this.tmpC.setHex(sel ? 0x0a3d5c : 0x111111));
+    const fw = Math.max(0.001, W * f);
+    const off = (W - fw) / 2;
+    this.tmpP.set(x - this.camRight.x * off, y - this.camRight.y * off, z - this.camRight.z * off);
+    this.tmpM.compose(this.tmpP, this.camQ, this.tmpS.set(fw, H, 1));
+    this.barFg.setMatrixAt(i, this.tmpM);
+    this.barFg.setColorAt(i, this.tmpC.setHSL(0.33 * f, 0.85, 0.5));
+    return i + 1;
+  }
+
+  /** Tracers for recent shots and a muzzle flash for each new one. */
+  private syncShots(fogged: boolean): void {
+    const w = this.world;
+    const pos = this.tracers.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const col = this.tracers.geometry.getAttribute('color') as THREE.BufferAttribute;
+    const pa = pos.array as Float32Array;
+    const ca = col.array as Float32Array;
+    let n = 0;
+    let fl = 0;
+    for (const s of w.shots) {
+      const age = w.tick - s.tick;
+      if (age > 2 || n >= TRACER_MAX) continue;
+      if (fogged && !this.visAt(s.x0, s.y0) && !this.visAt(s.x1, s.y1)) continue;
+      const k = n * 6;
+      pa.set([mm(s.x0), 1.0, mm(s.y0), mm(s.x1), s.hit ? 0.8 : 0.4, mm(s.y1)], k);
+      const b = 1 - age * 0.35;
+      const c = s.hit ? [1 * b, 0.78 * b, 0.35 * b] : [0.75 * b, 0.65 * b, 0.45 * b];
+      ca.set([c[0], c[1], c[2], c[0] * 0.4, c[1] * 0.4, c[2] * 0.4], k);
+      n++;
+      if (s.tick > this.lastShotTick && fl < FLASHES) {
+        const l = this.flashes[(this.flashI++) % FLASHES];
+        l.position.set(mm(s.x0), 1.1, mm(s.y0));
+        l.intensity = 14;
+        fl++;
+      }
+    }
+    for (const s of w.shots) if (s.tick > this.lastShotTick) this.lastShotTick = s.tick;
+    if (this.lastShotTick > w.tick) this.lastShotTick = -1; // a new world or a restore
+    pos.needsUpdate = col.needsUpdate = true;
+    this.tracers.geometry.setDrawRange(0, n * 2);
+  }
+  private flashI = 0;
 
   /** Ghost slots and facing arrow for an order preview; null hides it. */
   setPreview(p: { cx: number; cy: number; fx: number; fy: number; slots: [number, number][] } | null, showArrow: boolean): void {
@@ -493,6 +643,9 @@ export class Scene {
   }
 
   render(camera: THREE.Camera, dt: number, time: number): void {
+    this.camQ.copy(camera.quaternion);
+    this.camRight.set(1, 0, 0).applyQuaternion(this.camQ);
+    for (const l of this.flashes) if (l.intensity > 0) l.intensity = Math.max(0, l.intensity - dt * 140);
     if (this.marker.visible) {
       this.markerT += dt;
       const s = 1 + this.markerT * 3;

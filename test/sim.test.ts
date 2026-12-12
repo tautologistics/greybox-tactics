@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   AGENT,
+  HOSTILE,
   addEvent,
   CALM,
   CIVILIAN,
@@ -294,8 +295,9 @@ describe('world', () => {
 
 describe('determinism', () => {
   function scripted(seed: number): World {
-    const w = createWorld({ seed, civilians: 40 });
+    const w = createWorld({ seed, civilians: 40, hostiles: 8 });
     const ids = w.units.filter((u) => u.kind === AGENT).map((u) => u.id);
+    const foe = w.units.find((u) => u.kind === HOSTILE)!.id;
     const orders: [number, number, number][] = [
       [10, 20, 30],
       [200, 90, 40],
@@ -311,6 +313,10 @@ describe('determinism', () => {
       // events that civilians react to
       if (t === 300) issue(w, { t: 'event', kind: 1, x: tileCenter(60), y: tileCenter(60) });
       if (t === 620) issue(w, { t: 'event', kind: 0, x: w.units[0].x + 8000, y: w.units[0].y });
+      // stances and an attack order
+      if (t === 150) issue(w, { t: 'stance', ids, stance: 0 });
+      if (t === 800) issue(w, { t: 'stance', ids: ids.slice(0, 2), stance: 2 });
+      if (t === 820) issue(w, { t: 'attack', ids: ids.slice(2), target: foe });
       step(w);
     }
     return w;
@@ -452,5 +458,59 @@ describe('senses', () => {
     expect(far!.seen).toBe(0);
     expect(far!.heard).toBe(1);
     expect(dist(far!.ex, far!.ey, far!.x, far!.y)).toBeLessThan(12000);
+  });
+});
+
+describe('combat', () => {
+  function skirmish(stance: number) {
+    const w = createWorld({ seed: 7, agents: 4, civilians: 40, hostiles: 4, size: 128 });
+    const ag = w.units.filter((u) => u.kind === AGENT);
+    const ho = w.units.filter((u) => u.kind === HOSTILE);
+    issue(w, { t: 'stance', ids: ag.map((u) => u.id), stance });
+    let spotted = -1;
+    for (let i = 0; i < 2400; i++) {
+      if (i % 100 === 0) {
+        const h = ho.find((u) => u.hp > 0);
+        const live = ag.filter((u) => u.hp > 0).map((u) => u.id);
+        if (h && live.length) issue(w, { t: 'move', ids: live, x: h.x, y: h.y, formation: 'line', spacing: 1600, together: false });
+      }
+      step(w);
+      if (spotted < 0 && ho.some((u) => u.alert)) spotted = w.tick;
+      if (!ho.some((u) => u.hp > 0) || !ag.some((u) => u.hp > 0)) break;
+    }
+    return { w, ag, ho, spotted };
+  }
+
+  it('a squad that walks into a hostile patrol ends the fight with casualties', () => {
+    const { w, ag, ho } = skirmish(1);
+    const dead = [...ag, ...ho].filter((u) => u.hp <= 0).length;
+    expect(dead).toBeGreaterThanOrEqual(4);
+    expect(ho.every((u) => u.hp <= 0) || ag.every((u) => u.hp <= 0)).toBe(true);
+    // the dead stay put and stop shooting
+    for (const u of [...ag, ...ho]) if (u.hp <= 0) expect(u.moving).toBe(false);
+    expect(w.shots.every((s) => w.units[s.from - 1].hp > 0 || w.tick - s.tick > 0)).toBe(true);
+  });
+
+  it('covert agents get much closer before the patrol notices them', () => {
+    const covert = skirmish(0).spotted;
+    const ready = skirmish(1).spotted;
+    expect(ready).toBeGreaterThan(0);
+    expect(covert).toBeGreaterThan(ready + 100);
+  });
+
+  it('an attack order makes the whole squad close in on and drop that target', () => {
+    const w = createWorld({ seed: 7, agents: 4, civilians: 40, hostiles: 8, size: 128 });
+    const ag = w.units.filter((u) => u.kind === AGENT);
+    const tgt = w.units.filter((u) => u.kind === HOSTILE)[5];
+    issue(w, { t: 'attack', ids: ag.map((u) => u.id), target: tgt.id });
+    for (let i = 0; i < 1500 && tgt.hp > 0; i++) step(w);
+    expect(tgt.hp).toBe(0);
+    step(w);
+    expect(ag.every((u) => u.focus === 0)).toBe(true);
+  });
+
+  it('gunfire is heard: shots make gunfire events', () => {
+    const { w } = skirmish(1);
+    expect(w.incidents.some((i) => i.kind === 0)).toBe(true);
   });
 });

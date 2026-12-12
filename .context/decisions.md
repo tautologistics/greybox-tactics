@@ -95,3 +95,27 @@ shades outside current sight in Intel mode so the sight edge still reads.
 Chris found 128 m claustrophobic. City size is a world option (128/192/256 m,
 default 192 in the client; sim default stays 128 so old replays match). Sight
 radius 22 -> 28 m. Large minimap (220 px) is the default.
+
+## 2026-12-12 Combat numbers are content data
+`src/content/combat.ts` holds weapons (range, damage, cooldown, accuracy,
+falloff, moving penalty, noise event), unit types (health, weapon rotation,
+spotting range, tactics) and stances. The sim names no weapon or stance. Hit
+rolls use the seeded RNG so fights replay exactly.
+
+## 2026-12-12 Stances
+Covert: 70% speed, noticed from 45% of the spotting range, holds fire unless
+the squad was shot in the last 10 s or given an attack order. Ready: full speed,
+fires at will. Aggressive: also closes in on enemies in sight, noticed from 125%.
+Starting numbers, to tune after playtesting.
+
+## 2026-12-12 Target choice: threat versus distance
+Each shooter scores enemies in range as tactics x threat minus (100 - tactics) x
+distance. Threat is firepower per second, +50% if it is aiming at the shooter,
++33% if nearly dead. Agents start at tactics 70, hostiles 25. An attack order
+overrides the score. Targets are re-picked once a second so fire doesn't flicker.
+Chris wants this to become a per-agent skill (see ideas).
+
+## 2026-12-12 Hostiles are intel
+Under any fog style but Off, hostiles (alive or fallen) show in 3D and on the
+minimap only on tiles the squad can see now, matching the "hide what matters to
+strategy" direction for fog.
