@@ -12,3 +12,15 @@
   selects the whole subgroup, so e.g. units 1-2 in subgroup 1 and units 3-4 in
   subgroup 2 can work in tandem on two different things. Open: hotkeys per
   subgroup, more than two, how it interacts with formations and box select.
+- Crowd reactions (Chris, 2026-12-12): civilians follow paths more naturally and
+  react to events. Distant novelty (far-off explosion, sirens, alarm, police
+  arriving and giving orders) draws people in out of curiosity. Close, directly
+  seen danger (violence, drawn weapons, heavy police presence) makes them wary,
+  walk away, or run. Possible model: events emit stimuli (kind, intensity,
+  radius, heard vs seen); each civilian holds curiosity and fear values that decay,
+  with fear winning at short range or line of sight. Keep it in the deterministic
+  sim (integer maths, seeded RNG).
+- Richer procedural maps (Chris, 2026-12-12): districts, landmarks, verticality,
+  more varied street layouts than the current grid city.
+- Procedural campaigns and objectives (Chris, 2026-12-12): generated mission
+  goals, targets and chains of missions on top of the generated maps.
