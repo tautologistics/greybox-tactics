@@ -117,6 +117,7 @@ await sleep(300);
 w.document.getElementById('addAgentBtn').click();
 await sleep(2500);
 // test event under the mouse, and one far away that is only heard
+let echoesAtEvent = 0;
 key('n', 'KeyN');
 {
   const gw = w.graybox.world;
@@ -129,6 +130,8 @@ key('n', 'KeyN');
     far = { x: x * 1000 + 500, y: y * 1000 + 500 }; break;
   }
   if (far) w.graybox.issueEvent(0, far.x, far.y);
+  // count it now: agents moving afterwards may bring the spot into sight
+  echoesAtEvent = gw.incidents.filter((i) => !i.seen && i.heard).length;
 }
 // attack order on the nearest hostile (by id, so fog doesn't matter here)
 {
@@ -151,7 +154,7 @@ const st = {
 };
 const gw = w.graybox.world;
 st.events = gw.log.filter((c) => c.t === 'event').length;
-st.echoes = gw.incidents.filter((i) => !i.seen && i.heard).length;
+st.echoes = echoesAtEvent;
 st.explored = gw.vision.seen.reduce((n, v) => n + v, 0);
 st.hostiles = gw.units.filter((u) => u.kind === 2).length;
 st.stances = gw.log.filter((c) => c.t === 'stance').length;
