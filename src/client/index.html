@@ -37,6 +37,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
 #mini { position: fixed; z-index: 5; top: calc(56px + var(--sat)); right: calc(8px + var(--sar)); width: 148px; height: 148px;
   border: 1px solid var(--line); border-radius: 10px; background: #111; touch-action: none; cursor: crosshair; }
 #mini.small { width: 96px; height: 96px; }
+#mini.large { width: 220px; height: 220px; }
 #camPad { left: calc(10px + var(--sal)); bottom: calc(10px + var(--sab)); display: grid; grid-template-columns: auto auto; gap: 6px; align-items: end; }
 #puck { width: 104px; height: 104px; border-radius: 50%; background: var(--bg); border: 1px solid var(--line); position: relative; touch-action: none; cursor: grab; }
 #puck::before { content: ""; position: absolute; inset: 16px; border-radius: 50%; border: 1px dashed var(--line); }
@@ -199,7 +200,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
       <tr><td>O</td><td>Toggle orthographic camera</td></tr>
       <tr><td>Esc</td><td>Close panels, turn Route off, deselect</td></tr>
     </table>
-    <p class="hint">Every 25 seconds something happens somewhere in the city: gunfire, an explosion, an alarm or a police siren. Events your squad can see show as solid blips on the map at their real spot (!). Events only heard show as radar echoes around a guessed spot (?). Nearby people run from danger they can see; people further off may come to look. The map stays dark until your agents have seen it; Settings can turn fog of war off.</p>
+    <p class="hint">Every 25 seconds something happens somewhere in the city: gunfire, an explosion, an alarm or a police siren. Events your squad can see show as solid blips on the map at their real spot (!). Events only heard show as radar echoes around a guessed spot (?). Nearby people run from danger they can see; people further off may come to look. Settings has fog-of-war styles to compare: Intel only keeps the whole city shown and alive and limits only intel to what your squad sees or hears; Explored hides ground not yet visited; Full also dims what is out of sight.</p>
   </div>
 </div>
 
@@ -213,10 +214,19 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
     <div class="set"><label for="sEdge">Edge scrolling (mouse)</label><input type="checkbox" id="sEdge"></div>
     <div class="set"><label for="sWheelTilt">Mouse wheel tilts (off: wheel zooms, Alt + wheel tilts)</label><input type="checkbox" id="sWheelTilt"></div>
     <div class="set"><label for="sWheelPan">Trackpad: two-finger scroll pans (pinch zooms)</label><input type="checkbox" id="sWheelPan"></div>
-    <div class="set"><label for="sFog">Fog of war</label><input type="checkbox" id="sFog"></div>
+    <div class="set"><label for="sFog">Fog of war</label>
+      <select id="sFog">
+        <option value="intel">Intel only: city shown, events need sight or sound</option>
+        <option value="explored">Explored: unexplored ground hidden</option>
+        <option value="full">Full: hidden, and dimmed out of sight</option>
+        <option value="off">Off</option>
+      </select></div>
     <div class="set"><label for="sStats">Show sim stats</label><input type="checkbox" id="sStats"></div>
     <div class="set"><label for="sCivs">Civilians</label>
-      <select id="sCivs"><option>0</option><option>30</option><option>60</option><option>120</option></select></div>
+      <select id="sCivs"><option>0</option><option>30</option><option>60</option><option>120</option><option>200</option></select></div>
+    <div class="set"><label for="sSize">City size</label>
+      <select id="sSize"><option value="128">128 m</option><option value="192">192 m</option><option value="256">256 m</option></select></div>
+    <div class="set"><label for="sMiniLarge">Large minimap</label><input type="checkbox" id="sMiniLarge"></div>
     <div class="set"><label for="sInc">Alerts</label><input type="checkbox" id="sInc"></div>
     <div class="set"><label for="sSeed">City seed</label><input type="number" id="sSeed" min="1" max="999999"></div>
     <div class="row" style="margin-top:12px">

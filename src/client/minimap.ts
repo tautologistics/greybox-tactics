@@ -6,7 +6,7 @@
 import { AGENT, type World } from '../sim/index.ts';
 import { isRoad } from '../sim/index.ts';
 import { EVENT_KINDS } from '../content/events.ts';
-import { incidentView } from './scene.ts';
+import { incidentView, FOG_MODES, type FogMode } from './scene.ts';
 
 export class Minimap {
   private base: HTMLCanvasElement;
@@ -16,7 +16,7 @@ export class Minimap {
   private g: CanvasRenderingContext2D;
   private world!: World;
   canvas: HTMLCanvasElement;
-  fogOn = true;
+  fogMode: FogMode = 'intel';
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     this.g = canvas.getContext('2d')!;
@@ -57,7 +57,8 @@ export class Minimap {
 
   private updateFog(): void {
     const v = this.world.vision;
-    const key = this.fogOn ? v.version : -2;
+    const mode = this.fogMode;
+    const key = mode === 'off' ? -1 : v.version * 4 + FOG_MODES.indexOf(mode);
     if (key === this.fogShown) return;
     this.fogShown = key;
     const m = this.world.map;
@@ -66,8 +67,9 @@ export class Minimap {
     for (let i = 0; i < m.w * m.h; i++) {
       let a = 0;
       let c = 0;
-      if (this.fogOn && !v.vis[i]) {
-        if (v.seen[i]) a = 115;
+      if (mode !== 'off' && !v.vis[i]) {
+        if (mode === 'intel') a = 70; // shade outside current sight so its edge reads
+        else if (v.seen[i]) a = mode === 'full' ? 115 : 50;
         else {
           a = 245;
           c = this.noise[i];
@@ -105,13 +107,13 @@ export class Minimap {
         g.fillStyle = selected.has(u.id) ? '#1fb6ff' : '#f2f2f2';
         g.fillRect(x - 3, y - 3, 6, 6);
       } else {
-        if (this.fogOn && !w.vision.vis[Math.floor(u.y / 1000) * m.w + Math.floor(u.x / 1000)]) continue;
+        if ((this.fogMode === 'explored' || this.fogMode === 'full') && !w.vision.vis[Math.floor(u.y / 1000) * m.w + Math.floor(u.x / 1000)]) continue;
         g.fillStyle = '#7d7f86';
         g.fillRect(x - 1, y - 1, 2, 2);
       }
     }
     for (const inc of w.incidents) {
-      const view = incidentView(w, inc, this.fogOn);
+      const view = incidentView(w, inc, this.fogMode !== 'off');
       if (!view) continue;
       const color = EVENT_KINDS[inc.kind]?.color ?? '#ff4d4d';
       const ph = (time * 0.8 + ((inc.id * 0.37) % 1)) % 1;

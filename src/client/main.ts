@@ -21,7 +21,7 @@ import {
 } from '../sim/index.ts';
 import { CameraRig, PITCH_ISO, PITCH_MAX, PITCH_MIN } from './camera.ts';
 import { Minimap } from './minimap.ts';
-import { Scene, incidentView, mm } from './scene.ts';
+import { Scene, incidentView, mm, FOG_MODES, type FogMode } from './scene.ts';
 import { EVENT_KINDS } from '../content/events.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -36,10 +36,14 @@ interface Settings {
   wheelPan: boolean;
   /** Mouse wheel tilts the camera (Ctrl/Cmd + wheel zooms); off: wheel zooms. */
   wheelTilt: boolean;
-  /** Show fog of war (the sim always tracks what the squad has seen). */
-  fog: boolean;
+  /** How fog of war is shown (the sim always tracks what the squad has seen). */
+  fogMode: FogMode;
   stats: boolean;
   civs: number;
+  /** City size in metres (square). */
+  mapSize: number;
+  /** Minimap size. */
+  miniLarge: boolean;
   incidents: boolean;
   seed: number;
 }
@@ -50,9 +54,11 @@ const DEFAULTS: Settings = {
   edge: false,
   wheelPan: false,
   wheelTilt: true,
-  fog: true,
+  fogMode: 'intel',
   stats: false,
-  civs: 30,
+  civs: 60,
+  mapSize: 192,
+  miniLarge: true,
   incidents: true,
   seed: 1,
 };
@@ -109,7 +115,7 @@ const rig = new CameraRig(64, 64);
 const mini = new Minimap($<HTMLCanvasElement>('mini'));
 
 function newWorld(seed: number): void {
-  world = createWorld({ seed, agents: 4, civilians: settings.civs, incidents: settings.incidents });
+  world = createWorld({ seed, agents: 4, civilians: settings.civs, incidents: settings.incidents, size: settings.mapSize });
   snapshotPrev();
   acc = 0;
   seenIncidents.clear();
@@ -394,7 +400,7 @@ function refreshButtons(): void {
   document.querySelectorAll<HTMLButtonElement>('[data-speed]').forEach((b) =>
     b.classList.toggle('on', Number(b.dataset.speed) === speed),
   );
-  $('mini').classList.toggle('small', window.innerWidth < 480);
+  sizeMinimap();
 }
 
 function setPaused(p: boolean): void {
@@ -482,10 +488,12 @@ function syncSettingsForm(): void {
   ($('sEdge') as HTMLInputElement).checked = settings.edge;
   ($('sWheelPan') as HTMLInputElement).checked = settings.wheelPan;
   ($('sWheelTilt') as HTMLInputElement).checked = settings.wheelTilt;
-  ($('sFog') as HTMLInputElement).checked = settings.fog;
+  ($('sFog') as HTMLSelectElement).value = settings.fogMode;
   ($('sStats') as HTMLInputElement).checked = settings.stats;
   ($('sInc') as HTMLInputElement).checked = settings.incidents;
   ($('sCivs') as HTMLSelectElement).value = String(settings.civs);
+  ($('sSize') as HTMLSelectElement).value = String(settings.mapSize);
+  ($('sMiniLarge') as HTMLInputElement).checked = settings.miniLarge;
   ($('sSeed') as HTMLInputElement).value = String(settings.seed);
 }
 const bindCheck = (id: string, key: keyof Settings, after?: () => void): void => {
@@ -501,8 +509,11 @@ bindCheck('sOrtho', 'ortho', () => (rig.useOrtho = settings.ortho));
 bindCheck('sEdge', 'edge');
 bindCheck('sWheelPan', 'wheelPan');
 bindCheck('sWheelTilt', 'wheelTilt');
-bindCheck('sFog', 'fog', () => {
-  scene.fogOn = mini.fogOn = settings.fog;
+$('sFog').addEventListener('change', (e) => {
+  const v = (e.target as HTMLSelectElement).value as FogMode;
+  settings.fogMode = FOG_MODES.includes(v) ? v : 'intel';
+  saveSettings();
+  scene.fogMode = mini.fogMode = settings.fogMode;
   scene.updateFog();
 });
 document.querySelectorAll<HTMLButtonElement>('[data-event]').forEach((b) =>
@@ -513,6 +524,19 @@ document.querySelectorAll<HTMLButtonElement>('[data-event]').forEach((b) =>
 );
 bindCheck('sStats', 'stats');
 bindCheck('sInc', 'incidents');
+$('sSize').addEventListener('change', (e) => {
+  settings.mapSize = Number((e.target as HTMLSelectElement).value) || 192;
+  saveSettings();
+});
+bindCheck('sMiniLarge', 'miniLarge', () => sizeMinimap());
+function sizeMinimap(): void {
+  const el = $<HTMLCanvasElement>('mini');
+  const small = window.innerWidth < 480;
+  el.classList.toggle('small', small);
+  el.classList.toggle('large', !small && settings.miniLarge);
+  const px = small ? 192 : settings.miniLarge ? 440 : 296;
+  if (el.width !== px) el.width = el.height = px;
+}
 $('sCivs').addEventListener('change', (e) => {
   settings.civs = Number((e.target as HTMLSelectElement).value);
   saveSettings();
@@ -556,7 +580,7 @@ $('replayBtn').addEventListener('click', () => {
 function knownIncidents(): { id: number; kind: number; x: number; z: number; echo: boolean }[] {
   const out: { id: number; kind: number; x: number; z: number; echo: boolean }[] = [];
   for (const inc of world.incidents) {
-    const v = incidentView(world, inc, settings.fog);
+    const v = incidentView(world, inc, settings.fogMode !== 'off');
     if (!v) continue;
     const echo = v === 'echo';
     out.push({ id: inc.id, kind: inc.kind, x: mm(echo ? inc.ex : inc.x), z: mm(echo ? inc.ey : inc.y), echo });
@@ -1312,7 +1336,8 @@ function frame(now: number): void {
 // ------------------------------------------------------------ boot
 
 rig.useOrtho = settings.ortho;
-scene.fogOn = mini.fogOn = settings.fog;
+if (!FOG_MODES.includes(settings.fogMode)) settings.fogMode = 'intel';
+scene.fogMode = mini.fogMode = settings.fogMode;
 resize();
 newWorld(settings.seed);
 canvas.focus();

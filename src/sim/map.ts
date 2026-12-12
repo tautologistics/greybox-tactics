@@ -185,6 +185,9 @@ export function generateMap(seed: number, w = 128, h = 128): GameMap {
   };
   const rng = seedRng((seed ^ 0x5eed_c17e) >>> 0);
 
+  // the road intersection nearest the centre (spawn, and the plaza block)
+  const mid = ROAD_PERIOD * Math.floor((w >> 1) / ROAD_PERIOD);
+  const midY = ROAD_PERIOD * Math.floor((h >> 1) / ROAD_PERIOD);
   // blocks between roads
   let plazaPlaced = false;
   for (let by = 0; by < h; by += ROAD_PERIOD) {
@@ -196,7 +199,7 @@ export function generateMap(seed: number, w = 128, h = 128): GameMap {
       const bw = x1 - x0;
       const bh = y1 - y0;
       if (bw < 6 || bh < 6) continue;
-      const centre = bx === ROAD_PERIOD * 2 && by === ROAD_PERIOD * 2;
+      const centre = bx === mid && by === midY;
       if (!plazaPlaced && (centre || nextInt(rng, 9) === 0)) {
         plaza(m, rng, x0, y0, bw, bh);
         plazaPlaced = true;
@@ -215,8 +218,8 @@ export function generateMap(seed: number, w = 128, h = 128): GameMap {
   fill(m, w - 1, 0, 1, h, 40);
 
   // spawn at the intersection nearest the centre, kept clear
-  m.spawnX = ROAD_PERIOD * 2 + (ROAD_WIDTH >> 1);
-  m.spawnY = ROAD_PERIOD * 2 + (ROAD_WIDTH >> 1);
+  m.spawnX = mid + (ROAD_WIDTH >> 1);
+  m.spawnY = midY + (ROAD_WIDTH >> 1);
   clear(m, m.spawnX - 2, m.spawnY - 2, 5, 5);
 
   enforceConnectivity(m);

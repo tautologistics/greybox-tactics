@@ -99,6 +99,17 @@ function ring(inner: number, outer: number, color: number, opacity = 1): THREE.M
 
 type Box = { x: number; y: number; w: number; h: number; z: number };
 
+/**
+ * How fog of war is shown (the sim always tracks it):
+ * - off: everything shown, events at their real spot
+ * - intel: the city is fully shown and alive; only intel (events now, enemies
+ *   later) is limited to what the squad has seen or heard
+ * - explored: unexplored ground hidden; explored ground shown fully
+ * - full: unexplored hidden, explored but out of sight dimmed
+ */
+export type FogMode = 'off' | 'intel' | 'explored' | 'full';
+export const FOG_MODES: FogMode[] = ['intel', 'explored', 'full', 'off'];
+
 /** How an incident shows: at its true place, as a heard-only echo, or not at all. */
 export function incidentView(w: World, inc: Incident, fog: boolean): 'seen' | 'echo' | null {
   if (!fog) return 'seen';
@@ -143,8 +154,7 @@ export class Scene {
   private agentSelMat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x0a3d5c });
   private civMat = new THREE.MeshLambertMaterial({ color: 0x8a8a8a });
   private agentGeo: THREE.BufferGeometry;
-  /** Fog of war shown (the sim always tracks it). */
-  fogOn = true;
+  fogMode: FogMode = 'intel';
   private fogCanvas = document.createElement('canvas');
   private fogTex!: THREE.CanvasTexture;
   private fogShown = -1;
@@ -265,14 +275,17 @@ export class Scene {
   updateFog(): void {
     const w = this.world;
     const v = w.vision;
-    const key = this.fogOn ? v.version : -2;
+    const mode = this.fogMode;
+    const hideUnseen = mode === 'explored' || mode === 'full';
+    const dim = mode === 'full';
+    const key = hideUnseen ? v.version * 4 + FOG_MODES.indexOf(mode) : -2 - FOG_MODES.indexOf(mode);
     if (key === this.fogShown) return;
     this.fogShown = key;
     const m = w.map;
     const g = this.fogCanvas.getContext('2d')!;
     const img = g.createImageData(m.w, m.h);
     for (let i = 0; i < m.w * m.h; i++) {
-      const a = !this.fogOn || v.vis[i] ? 0 : v.seen[i] ? 135 : 236;
+      const a = !hideUnseen || v.vis[i] ? 0 : v.seen[i] ? (dim ? 135 : 0) : 236;
       img.data[i * 4] = 6;
       img.data[i * 4 + 1] = 7;
       img.data[i * 4 + 2] = 10;
@@ -286,7 +299,7 @@ export class Scene {
     let dirty = false;
     this.boxes.forEach((b, i) => {
       let st = 2;
-      if (this.fogOn) {
+      if (hideUnseen) {
         st = 0;
         for (let y = b.y; y < b.y + b.h && st < 2; y++) {
           for (let x = b.x; x < b.x + b.w; x++) {
@@ -305,8 +318,9 @@ export class Scene {
       const hm = b.z / 10;
       this.tmpM.compose(this.tmpP.set(b.x, 0, b.y), this.tmpQ.identity(), st ? this.tmpS.set(b.w, hm, b.h) : this.tmpS.set(0, 0, 0));
       mesh.setMatrixAt(i, this.tmpM);
-      const shade = this.boxShade[i] * (st === 2 ? 1 : 0.5);
-      col.setRGB(shade, shade, shade * (st === 2 ? 1.03 : 1.12));
+      const lit = st === 2 || !dim;
+      const shade = this.boxShade[i] * (lit ? 1 : 0.5);
+      col.setRGB(shade, shade, shade * (lit ? 1.03 : 1.12));
       mesh.setColorAt(i, col);
     });
     if (dirty) {
@@ -398,7 +412,7 @@ export class Scene {
         }
       } else {
         // civilians only where the squad can see now
-        if (this.fogOn && !w.vision.vis[Math.floor(u.y / 1000) * w.map.w + Math.floor(u.x / 1000)]) continue;
+        if ((this.fogMode === 'explored' || this.fogMode === 'full') && !w.vision.vis[Math.floor(u.y / 1000) * w.map.w + Math.floor(u.x / 1000)]) continue;
         this.tmpQ.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
         this.tmpM.compose(this.tmpP.set(x, 0, z), this.tmpQ, this.tmpS.set(1, 1, 1));
         this.civMesh.setMatrixAt(ci++, this.tmpM);
@@ -448,7 +462,7 @@ export class Scene {
   updateIncidents(): void {
     const shown: { inc: Incident; echo: boolean }[] = [];
     for (const inc of this.world.incidents) {
-      const v = incidentView(this.world, inc, this.fogOn);
+      const v = incidentView(this.world, inc, this.fogMode !== 'off');
       if (v) shown.push({ inc, echo: v === 'echo' });
     }
     while (this.incidentPool.length < shown.length) {

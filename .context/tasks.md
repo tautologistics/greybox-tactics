@@ -11,6 +11,7 @@ Current milestone: M1 Senses and awareness (see `roadmap.md`).
   look from a safe range; test events by N key or Settings buttons.
 
 ## M1 left
+0. Chris to compare fog styles (Intel only / Explored / Full) and city sizes.
 1. Playtest on phone and desktop: fog readability, echo look, crowd behaviour;
    log what feels wrong in `notes.md`.
 2. Tune event numbers (ranges, curiosity, lifetimes) after playtesting.

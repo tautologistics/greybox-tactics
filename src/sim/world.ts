@@ -137,6 +137,8 @@ export interface WorldOptions {
   agents?: number;
   civilians?: number;
   incidents?: boolean;
+  /** City width and height in tiles (metres). */
+  size?: number;
 }
 
 export interface World {
@@ -213,8 +215,9 @@ export function createWorld(o: WorldOptions): World {
     agents: o.agents ?? 4,
     civilians: o.civilians ?? 30,
     incidents: o.incidents ?? true,
+    size: Math.max(64, Math.min(512, o.size ?? 128)),
   };
-  const map = generateMap(opts.seed);
+  const map = generateMap(opts.seed, opts.size, opts.size);
   const w: World = {
     opts,
     map,
@@ -239,7 +242,7 @@ export function createWorld(o: WorldOptions): World {
     addUnit(w, AGENT, sx + (col - 1) * 1000 - 500, sy + row * 1000 - 500);
   }
   for (let i = 0; i < opts.civilians; i++) {
-    const t = randomWalkableTile(w, map.spawnX, map.spawnY, 50);
+    const t = randomWalkableTile(w, map.spawnX, map.spawnY, opts.size <= 128 ? 50 : (opts.size >> 1) - 4);
     if (t) addUnit(w, CIVILIAN, tileCenter(t[0]), tileCenter(t[1]));
   }
   refreshVision(w);
@@ -950,7 +953,9 @@ export function snapshot(w: World): Snapshot {
 
 export function restore(s: Snapshot): World {
   const c: Snapshot = JSON.parse(JSON.stringify(s));
-  const map = generateMap(c.opts.seed);
+  const size = c.opts.size ?? 128;
+  const map = generateMap(c.opts.seed, size, size);
+  c.opts.size = size;
   const w: World = {
     opts: c.opts,
     map,

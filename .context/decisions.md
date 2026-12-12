@@ -83,3 +83,15 @@ RNG draw) so the true spot is never needed to draw an echo.
 `src/content/events.ts` holds each kind's hearing range, fear range, curiosity,
 watch distance, lifetime and colour. Sim code reads the table and names no kind.
 First step of the theme-neutral content split.
+
+## 2026-12-12 Fog styles to compare; default keeps the city alive
+Chris felt greying out buildings out of sight loses the life of the city; what
+should be hidden is strategic intel (enemies, exact event spots), and this needs
+experimenting. Settings offers Intel only (default: city fully shown, civilians
+everywhere, events need sight or sound), Explored, Full and Off. The minimap
+shades outside current sight in Intel mode so the sight edge still reads.
+
+## 2026-12-12 Bigger default city and sight
+Chris found 128 m claustrophobic. City size is a world option (128/192/256 m,
+default 192 in the client; sim default stays 128 so old replays match). Sight
+radius 22 -> 28 m. Large minimap (220 px) is the default.

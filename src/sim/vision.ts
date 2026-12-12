@@ -4,7 +4,7 @@
 
 import { inBounds, type GameMap } from './map.ts';
 
-export const VIEW_TILES = 22;
+export const VIEW_TILES = 28;
 
 export interface Vision {
   /** 1 = visible now. */
