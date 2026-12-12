@@ -56,3 +56,10 @@ Every camera action has a touch path and a keyboard path.
 ## 2026-12-12 Pause stays open
 Prototype has pause and ¼× to 2× with orders allowed while paused, so
 real-time versus pause can be decided after playtesting.
+
+## 2026-12-12 Mouse: wheel tilts, modifier+drag pans
+Chris asked for a modifier to grab-pan with a mouse and for the wheel to tilt.
+Wheel = tilt (pitch 12° side view to 89° top-down), Ctrl/Cmd+wheel and pinch =
+zoom at cursor, Alt+wheel = the other of tilt/zoom, Shift+wheel = rotate.
+Space+drag and Ctrl/Cmd+drag pan like one finger; a Space tap still focuses.
+A setting puts the wheel back on zoom.

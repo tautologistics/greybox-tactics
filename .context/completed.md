@@ -1,5 +1,8 @@
 # Completed
 
+- 2026-12-12: Mouse grab-pan (Space+drag, Ctrl/Cmd+drag) and wheel tilt down to a
+  12° side view; Ctrl/Cmd+wheel zooms; setting to put the wheel back on zoom.
+
 - 2026-12-12: Waypoint routes. Shift+click (mouse) or the Route toggle (touch)
   adds waypoints; units flow through them without stopping, re-forming at
   each one, and arrive together at the end. Two sim tests and smoke checks.

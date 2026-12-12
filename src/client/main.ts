@@ -33,6 +33,8 @@ interface Settings {
   ortho: boolean;
   edge: boolean;
   wheelPan: boolean;
+  /** Mouse wheel tilts the camera (Ctrl/Cmd + wheel zooms); off: wheel zooms. */
+  wheelTilt: boolean;
   stats: boolean;
   civs: number;
   incidents: boolean;
@@ -44,6 +46,7 @@ const DEFAULTS: Settings = {
   ortho: false,
   edge: false,
   wheelPan: false,
+  wheelTilt: true,
   stats: false,
   civs: 30,
   incidents: true,
@@ -474,6 +477,7 @@ function syncSettingsForm(): void {
   ($('sOrtho') as HTMLInputElement).checked = settings.ortho;
   ($('sEdge') as HTMLInputElement).checked = settings.edge;
   ($('sWheelPan') as HTMLInputElement).checked = settings.wheelPan;
+  ($('sWheelTilt') as HTMLInputElement).checked = settings.wheelTilt;
   ($('sStats') as HTMLInputElement).checked = settings.stats;
   ($('sInc') as HTMLInputElement).checked = settings.incidents;
   ($('sCivs') as HTMLSelectElement).value = String(settings.civs);
@@ -491,6 +495,7 @@ bindCheck('sPaths', 'paths');
 bindCheck('sOrtho', 'ortho', () => (rig.useOrtho = settings.ortho));
 bindCheck('sEdge', 'edge');
 bindCheck('sWheelPan', 'wheelPan');
+bindCheck('sWheelTilt', 'wheelTilt');
 bindCheck('sStats', 'stats');
 bindCheck('sInc', 'incidents');
 $('sCivs').addEventListener('change', (e) => {
@@ -626,6 +631,8 @@ let multiBase: { mx: number; my: number; d: number; a: number } | null = null;
 let panSamples: { t: number; dx: number; dz: number }[] = [];
 let lastTap = { t: 0, id: -1 as number | null };
 let mouseIn = false;
+let spaceHeld = false;
+let spacePanned = false;
 let mouseX = 0;
 let mouseY = 0;
 const boxEl = $('boxsel');
@@ -707,7 +714,12 @@ canvas.addEventListener('pointerdown', (e) => {
 
   if (e.pointerType === 'mouse') {
     boxAdd = e.shiftKey;
-    if (e.button === 0 && e.altKey) mode = 'orbit';
+    if (e.button === 0 && (spaceHeld || e.ctrlKey || e.metaKey)) {
+      // grab-and-drag pan, like one finger on a touch screen
+      mode = 'pan';
+      spacePanned = spaceHeld;
+      canvas.style.cursor = 'grabbing';
+    } else if (e.button === 0 && e.altKey) mode = 'orbit';
     else if (e.button === 0) mode = boxArmed ? 'box' : 'tap';
     else if (e.button === 1) mode = e.shiftKey ? 'orbit' : 'pan';
     else if (e.button === 2) mode = selected.size ? 'rightPending' : 'pan';
@@ -887,6 +899,7 @@ function finishPointer(e: PointerEvent, cancelled: boolean): void {
   hideBox();
   modeTag.style.display = 'none';
   mode = 'none';
+  canvas.style.cursor = spaceHeld ? 'grab' : '';
 }
 canvas.addEventListener('pointerup', (e) => finishPointer(e, false));
 canvas.addEventListener('pointercancel', (e) => finishPointer(e, true));
@@ -901,15 +914,27 @@ canvas.addEventListener(
     const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
     const dy = e.deltaY * unit;
     const dx = e.deltaX * unit;
-    if (e.ctrlKey) {
-      rig.zoomAt(e.clientX, e.clientY, Math.exp(dy * 0.01), true);
+    const zoomBy = (): void => {
+      // trackpad pinch sends small deltas, a mouse notch about 100
+      const k = Math.max(-0.35, Math.min(0.35, dy * (Math.abs(dy) < 40 ? 0.01 : 0.0018)));
+      rig.zoomAt(e.clientX, e.clientY, Math.exp(k), Math.abs(dy) < 40);
+    };
+    if (e.ctrlKey || e.metaKey) {
+      zoomBy();
     } else if (e.shiftKey) {
       rig.rotate((dy || dx) * 0.003, true);
+    } else if (e.altKey) {
+      // the other of zoom and tilt
+      if (settings.wheelTilt) zoomBy();
+      else rig.tilt(-dy * 0.0016);
     } else if (settings.wheelPan) {
       follow = false;
       rig.panScreen(e.clientX, e.clientY, e.clientX - dx, e.clientY - dy);
+    } else if (settings.wheelTilt) {
+      // scroll up looks more from above, scroll down lowers towards a side view
+      rig.tilt(-dy * 0.0016);
     } else {
-      rig.zoomAt(e.clientX, e.clientY, Math.exp(dy * 0.0015));
+      zoomBy();
     }
   },
   { passive: false },
@@ -965,7 +990,10 @@ window.addEventListener('keydown', (e) => {
       stopSelected();
       break;
     case ' ':
-      focusSelection();
+      // tap Space to focus; hold Space and drag to pan (focus happens on release if no drag)
+      spaceHeld = true;
+      spacePanned = false;
+      canvas.style.cursor = 'grab';
       e.preventDefault();
       break;
     case 'l':
@@ -1021,8 +1049,19 @@ window.addEventListener('keydown', (e) => {
       break;
   }
 });
-window.addEventListener('keyup', (e) => held.delete(e.code));
-window.addEventListener('blur', () => held.clear());
+window.addEventListener('keyup', (e) => {
+  held.delete(e.code);
+  if (e.code === 'Space' && spaceHeld) {
+    spaceHeld = false;
+    if (mode !== 'pan') canvas.style.cursor = '';
+    if (!spacePanned) focusSelection();
+  }
+});
+window.addEventListener('blur', () => {
+  held.clear();
+  spaceHeld = false;
+  canvas.style.cursor = '';
+});
 
 function keyboardCamera(dt: number): void {
   const pan = rig.t.dist * 1.1 * dt;

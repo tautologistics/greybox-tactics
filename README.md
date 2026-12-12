@@ -45,6 +45,7 @@ The in-game `?` button lists every control. Short version:
   Turn on Route to tap out a path: the first tap starts it, each later tap adds
   a waypoint.
 - **Mouse:** left click selects or moves, Shift+click adds a waypoint, left
-  drag box-selects, right drag moves with facing, middle drag pans, Alt+drag orbits, wheel zooms at cursor.
+  drag box-selects, right drag moves with facing, middle drag, Space+drag or Ctrl/Cmd+drag pans, Alt+drag orbits,
+  wheel tilts (top-down to side view), Ctrl/Cmd+wheel or pinch zooms at cursor, Shift+wheel rotates.
 - **Keyboard:** WASD pan, Q/E rotate, R/F tilt, 1–9 select, Z X C V B
-  formations, Space focus, J jump to alert, Backspace back, P pause.
+  formations, Space tap focus, J jump to alert, Backspace back, P pause.

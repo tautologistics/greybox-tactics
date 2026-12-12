@@ -85,6 +85,29 @@ const mini = w.document.getElementById('mini');
 ptr('pointerdown', mini, 30, 30, T); ptr('pointermove', mini, 60, 90, T); ptr('pointerup', mini, 60, 90, T);
 const yaw1 = w.graybox.rig.t.yaw, pitch1 = w.graybox.rig.t.pitch;
 console.log(JSON.stringify({ordersAfterMouse, ordersAfterTouch, yaw0, yaw1, pitch0, pitch1, sel:[...w.graybox.selected]}));
+// mouse pan by Space+drag and Ctrl+drag, wheel tilts, Ctrl+wheel zooms
+{
+  const r = w.graybox.rig;
+  const x0 = r.t.x, z0 = r.t.z, p0 = r.t.pitch, d0 = r.t.dist;
+  w.dispatchEvent(new w.KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true }));
+  ptr('pointerdown', canvas, 500, 400); ptr('pointermove', canvas, 600, 450); ptr('pointerup', canvas, 600, 450);
+  w.dispatchEvent(new w.KeyboardEvent('keyup', { key: ' ', code: 'Space', bubbles: true }));
+  const spacePan = Math.hypot(r.t.x - x0, r.t.z - z0);
+  const x1 = r.t.x, z1 = r.t.z;
+  const e1 = new w.MouseEvent('pointerdown', { bubbles: true, clientX: 500, clientY: 400, button: 0, ctrlKey: true });
+  Object.defineProperty(e1, 'pointerId', { value: 31 }); Object.defineProperty(e1, 'pointerType', { value: 'mouse' }); canvas.dispatchEvent(e1);
+  ptr('pointermove', canvas, 420, 360, { id: 31 }); ptr('pointerup', canvas, 420, 360, { id: 31 });
+  const ctrlPan = Math.hypot(r.t.x - x1, r.t.z - z1);
+  canvas.dispatchEvent(new w.WheelEvent('wheel', { deltaY: -100, clientX: 500, clientY: 300, bubbles: true, cancelable: true }));
+  const tilted = r.t.pitch - p0;
+  canvas.dispatchEvent(new w.WheelEvent('wheel', { deltaY: -100, ctrlKey: true, clientX: 500, clientY: 300, bubbles: true, cancelable: true }));
+  const zoomed = r.t.dist < d0;
+  console.log(JSON.stringify({ spacePan, ctrlPan, tilted, zoomed }));
+  if (spacePan < 1) errors.push('Space+drag did not pan');
+  if (ctrlPan < 1) errors.push('Ctrl+drag did not pan');
+  if (!(tilted > 0)) errors.push('wheel did not tilt');
+  if (!zoomed) errors.push('Ctrl+wheel did not zoom');
+}
 // keys
 for (const [k, c] of [['w','KeyW'],['q','KeyQ'],['r','KeyR'],['1','Digit1'],['2','Digit2'],['0','Digit0'],['z','KeyZ'],['c','KeyC'],['g','KeyG'],['t','KeyT'],[' ','Space'],['l','KeyL'],['j','KeyJ'],['Backspace','Backspace'],['p','KeyP'],['.','Period'],[',','Comma'],['o','KeyO'],['h','KeyH'],['?','Slash'],['Escape','Escape'],['+','Equal'],['-','Minus'],['Escape','Escape']]) key(k, c);
 key('p', 'KeyP');

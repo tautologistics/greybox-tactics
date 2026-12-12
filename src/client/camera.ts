@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 
-export const PITCH_MIN = (24 * Math.PI) / 180;
+export const PITCH_MIN = (12 * Math.PI) / 180;
 export const PITCH_MAX = (89 * Math.PI) / 180;
 export const PITCH_ISO = (35.26 * Math.PI) / 180;
 export const DIST_MIN = 6;
