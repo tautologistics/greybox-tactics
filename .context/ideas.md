@@ -67,3 +67,9 @@
   distance. Later: per-agent skill that improves with experience, squads
   spreading fire versus focusing it, intel on enemy loadouts feeding the threat
   score, threat from tech (drones, launchers) not just guns.
+
+- **Overpasses for cars (deferred by Chris 2026-12-13, "not yet").** Elevated
+  roads that cut through the city, with ramps. Needs cars to have a level
+  (vehicle.ts is single-level today): a road layer like the walkway decks,
+  lane graph links for ramps, and cars on the overpass skipped by ground
+  collisions and run-overs.
