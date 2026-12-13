@@ -4,7 +4,7 @@
 // the next tick (entries marked `city` only when the next city is built).
 // Values are shown in everyday units and stored back as the sim's integers.
 import { AWARE, DUTY, GANG, HEIGHT, LOOKOUT, PACE, POLICE_RESPONSE, POLICE_HEAT, GANG_WORD, REACTION, STANCES, SUPPRESS, UNIT_TYPES, WEAPONS, ZONE } from '../content/combat.ts';
-import { VEHICLE } from '../content/vehicles.ts';
+import { GANG_BACKUP, VEHICLE } from '../content/vehicles.ts';
 
 export type Unit = 'm' | 's' | 'm/s' | '%' | 'pts' | 'pts/tick' | 'kg' | 'tiles' | 'dm' | 'hp' | '';
 
@@ -114,6 +114,7 @@ add('Police', 'Escalation', 'HEAT_REINF', POLICE_HEAT.reinforce, '4', 's', 'Extr
 for (const st of STANCES) {
   add('Agents', 'Stances', `stance.${st.id}`, st, 'speed', '%', `${st.label}: speed`, `Movement speed in ${st.label} stance, percent of full.`);
   add('Agents', 'Stances', `stance.${st.id}`, st, 'noticed', '%', `${st.label}: noticed from`, `How far enemies notice an agent in ${st.label} stance, percent of their sight range.`);
+  add('Agents', 'Stances', `stance.${st.id}`, st, 'runOver', '', `${st.label}: runs people over`, `A driver in ${st.label} stance: 0 stops for anyone, 1 runs down gangs and police, 2 runs down anyone in the way.`);
 }
 const agent = UNIT_TYPES[0];
 add('Agents', 'Senses and fighting', 'agent', agent, 'spot', 'm', 'Closes in on enemies within', 'How far off an agent in Aggressive stance goes after an enemy it can see (the eyesight stat adjusts it).');
@@ -149,6 +150,20 @@ add('Traffic', 'Stopping', 'VEHICLE', V, 'pastFor', 's', 'Squeezes past for', 'H
 add('Traffic', 'Fleeing', 'VEHICLE', V, 'flee', 'm/s', 'Fleeing speed', 'Speed of traffic getting away from trouble.');
 add('Traffic', 'Fleeing', 'VEHICLE', V, 'fearExtra', 'm', 'Scared from further by', 'Traffic flees trouble from this much further than people on foot.');
 add('Traffic', 'Fleeing', 'VEHICLE', V, 'fleeFor', 's', 'Flees for', 'How long a scared car keeps fleeing.');
+add('Traffic', 'Damage', 'VEHICLE', V, 'hp', 'hp', 'Car strength', 'How much gunfire, blasts and crashes a car takes (next city for parked cars).');
+add('Traffic', 'Damage', 'VEHICLE', V, 'burnAt', 'hp', 'Catches fire at', 'Strength left at which a car catches fire and everyone gets out.');
+add('Traffic', 'Damage', 'VEHICLE', V, 'burnFor', 's', 'Burns for', 'A burning car blows up after this long unless the fire crew puts it out.');
+add('Traffic', 'Damage', 'VEHICLE', V, 'blast', 'm', 'Blast radius', 'How far an exploding car hurts people and other cars.');
+add('Traffic', 'Damage', 'VEHICLE', V, 'blastDamage', 'hp', 'Blast damage', 'Damage to someone right beside an exploding car (less further out).');
+add('Traffic', 'Damage', 'VEHICLE', V, 'blastCars', 'hp', 'Blast damage to cars', 'Damage an explosion does to cars close by (chain reactions).');
+add('Traffic', 'Damage', 'VEHICLE', V, 'passThrough', '%', 'Shots through to riders', 'Share of a shot at someone inside a car that reaches them; the car takes the rest.');
+add('Traffic', 'From the car', 'VEHICLE', V, 'driveBy', '%', 'Drive-by accuracy', 'Accuracy shooting from a moving car, percent of normal.');
+add('Traffic', 'From the car', 'VEHICLE', V, 'hitSpeed', 'm/s', 'Hurts from', 'Least speed at which a squad car hurts someone it hits.');
+add('Traffic', 'From the car', 'VEHICLE', V, 'hitDamage', '%', 'Hit damage', 'Damage per hit, as a percent of the car speed in mm per tick (at full speed 400, 28% is 112).');
+add('Traffic', 'Arrivals', 'VEHICLE', V, 'arriveFrom', 'm', 'Police and gang cars start', 'How far off a police or gang car starts on its way in.');
+add('Traffic', 'Arrivals', 'GANG_BACKUP', GANG_BACKUP, 'every', 's', 'Gang backup every', 'While a gang hunts you, another car of gang members comes this often (0 = never).');
+add('Traffic', 'Arrivals', 'GANG_BACKUP', GANG_BACKUP, 'max', '', 'Most gang backup cars', 'Gang backup cars in one city.');
+add('Traffic', 'Arrivals', 'GANG_BACKUP', GANG_BACKUP, 'squad', '', 'Gang members per car', 'How many gang members each backup car brings.');
 
 // ---- weapons
 for (const wk of WEAPONS) {

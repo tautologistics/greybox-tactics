@@ -1129,8 +1129,18 @@ export class Scene {
     return c;
   }
 
+  private carCap = 0;
+
   private buildCars(w: World): void {
-    const n = Math.max(1, w.vehicles.length);
+    for (const mesh of [this.carBody, this.carTop]) {
+      if (!mesh) continue;
+      this.mapGroup.remove(mesh);
+      mesh.geometry.dispose();
+      (mesh.material as THREE.Material).dispose();
+    }
+    // room for police and gang cars that drive in later
+    const n = Math.max(1, w.vehicles.length + 16);
+    this.carCap = n;
     const body = new THREE.BoxGeometry(1.9, 0.9, 3.9);
     body.translate(0, 0.55, 0);
     const top = new THREE.BoxGeometry(1.6, 0.55, 2.0);
@@ -1148,6 +1158,9 @@ export class Scene {
   syncVehicles(prev: Float64Array, alpha: number, selected: Set<number>): void {
     const w = this.world;
     if (!this.carBody || !this.carTop) return;
+    if (w.vehicles.length > this.carCap) this.buildCars(w);
+    if (!this.carBody || !this.carTop) return;
+    const flick = Math.floor(performance.now() / 110) & 1;
     const hide = this.fogMode === 'explored' || this.fogMode === 'full';
     const m = w.map;
     let n = 0;
@@ -1158,7 +1171,7 @@ export class Scene {
       const ix = px + (v.x - px) * alpha;
       const iy = py + (v.y - py) * alpha;
       const t = Math.floor(iy / 1000) * m.w + Math.floor(ix / 1000);
-      const ours = v.riders.length > 0;
+      const ours = v.riders.length > 0 && v.role === 0;
       if (!ours) {
         if (v.mode === 0 ? hide && !w.vision.seen[t] : this.fogMode !== 'off' && !w.vision.vis[t]) continue;
       }
@@ -1168,9 +1181,17 @@ export class Scene {
       this.carBody.setMatrixAt(n, this.tmpM);
       this.carTop.setMatrixAt(n, this.tmpM);
       const sel = ours && v.riders.some((id) => selected.has(id));
-      const paint = ours ? (sel ? ACCENT : 0x5aa6c8) : CAR_PAINT[v.paint % CAR_PAINT.length];
+      let paint = ours ? (sel ? ACCENT : 0x5aa6c8) : v.role === 1 ? 0x2a4f9e : v.role === 2 ? 0x5a2a6e : CAR_PAINT[v.paint % CAR_PAINT.length];
+      let roof = v.role === 1 ? 0xe8eef8 : 0x1c1d22;
+      if (v.wreck) {
+        paint = 0x1a1817;
+        roof = 0x0d0d0d;
+      } else if (v.burn) {
+        paint = flick ? 0xff6a00 : 0xc23a00;
+        roof = flick ? 0xffb020 : 0x401808;
+      }
       this.carBody.setColorAt(n, this.tmpC.setHex(paint));
-      this.carTop.setColorAt(n, this.tmpC.setHex(0x1c1d22));
+      this.carTop.setColorAt(n, this.tmpC.setHex(roof));
       n++;
     }
     this.carBody.count = n;

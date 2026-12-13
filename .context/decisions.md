@@ -428,3 +428,25 @@ first wanted agent's position. Gang word is a delayed message queue
 `reach` of the sighting; they get meter `GANG_WORD.meter` (known on sight, then
 cools normally). If the sender is hunting, receivers within `help` are alerted
 too. Police groups (>= 1000) and lone units (group 0) are left out.
+
+## Cars: damage, run-overs, drive-bys, arrivals (2026-12-13)
+- Damage sources: a missed shot whose stray point lands on a car body, Fire
+  here splash, shots at a rider (the car takes 100 - passThrough %), blasts,
+  and the squad car's own collisions. Below `burnAt` it ignites: riders bail
+  out, traffic drivers spawn as fleeing civilians, the car parks (obstacle).
+  After `burnFor` it explodes (explosion event, falloff damage to people and
+  other cars) and stays as a wreck. The fire crew (next item) will reset
+  `burn` to stop the explosion.
+- Run-over rules live on the stance (`runOver` 0/1/2) and are turned into a
+  per-car kind bitmask (`Vehicle.ram`) each tick, so vehicle.ts needs no unit
+  constants. blockedAhead ignores rammable kinds; runOvers() hurts anyone
+  under the body above `hitSpeed`, throws them aside, slows the car, makes
+  the driver wanted and raises a 'crash' event (police come).
+- Drive-by: isEnemy lets an agent fire from a car if a passenger, or the driver
+  once stopped; riders are targetable. Accuracy x driveBy% while moving.
+- Arrivals are a world option (default off headless, on in the client) so old
+  police timings/tests hold. Police cars start ~arriveFrom along the roads,
+  drive to the old arrival tile, unload, and leave with the squad. Gang backup
+  (GANG_BACKUP) sends a car of a new gang group (ids from 900) while a gang
+  hunts the squad. Police/gang/wrecked/burning cars can't be boarded
+  (hotwiring is pushed back).

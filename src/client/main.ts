@@ -89,6 +89,8 @@ interface Settings {
   hideouts: number;
   /** Agents pick up any gun they walk over (off: only what you send them for). */
   autoPickup: boolean;
+  /** Police and gang backup drive in by car. */
+  arrivals: boolean;
   /** The squad for the next city: a build and the weapons it packs (first = in hand). */
   squad: SquadMember[];
   seed: number;
@@ -119,6 +121,7 @@ const DEFAULTS: Settings = {
   traffic: 1,
   hideouts: 2,
   autoPickup: true,
+  arrivals: true,
   squad: defaultSquad(),
   seed: 1,
 };
@@ -211,7 +214,7 @@ const rig = new CameraRig(64, 64);
 const mini = new Minimap($<HTMLCanvasElement>('mini'));
 
 function newWorld(seed: number): void {
-  world = createWorld({ seed, squad: settings.squad, civilians: settings.civs, incidents: settings.incidents, size: settings.mapSize, hostiles: settings.hostiles, police: settings.police, mission: settings.mission, lookouts: settings.lookouts, hideouts: settings.hideouts, autoPickup: settings.autoPickup, traffic: settings.traffic ? trafficFor(settings.mapSize) * settings.traffic : 0 });
+  world = createWorld({ seed, squad: settings.squad, civilians: settings.civs, incidents: settings.incidents, size: settings.mapSize, hostiles: settings.hostiles, police: settings.police, mission: settings.mission, lookouts: settings.lookouts, hideouts: settings.hideouts, autoPickup: settings.autoPickup, arrivals: settings.arrivals, traffic: settings.traffic ? trafficFor(settings.mapSize) * settings.traffic : 0 });
   downSeen.clear();
   lastHurtSeen = -1;
   lastFightTick = -100000;
@@ -863,6 +866,8 @@ function carAt(x: number, z: number): Vehicle | null {
   const pz = z * 1000;
   for (const v of world.vehicles) {
     if (v.mode !== PARKED && v.mode !== TRAFFIC && !v.riders.length) continue;
+    // wrecks, burning cars and police or gang cars can't be taken
+    if (v.wreck || v.burn || v.role) continue;
     if (!carShown(v)) continue;
     const ax = Math.abs(v.fx) > Math.abs(v.fy);
     const hx = (ax ? 2000 : 1000) + 500;
@@ -1417,6 +1422,7 @@ function syncSettingsForm(): void {
   ($('sMission') as HTMLInputElement).checked = settings.mission;
   ($('sLookouts') as HTMLInputElement).checked = settings.lookouts;
   ($('sAutoPickup') as HTMLInputElement).checked = settings.autoPickup;
+  ($('sArrivals') as HTMLInputElement).checked = settings.arrivals;
   ($('sXray') as HTMLInputElement).checked = settings.xray;
   ($('sMiniTurn') as HTMLInputElement).checked = settings.miniTurn;
   ($('sContact') as HTMLSelectElement).value = settings.onContact;
@@ -1460,6 +1466,7 @@ bindCheck('sPolice', 'police');
 bindCheck('sMission', 'mission');
 bindCheck('sLookouts', 'lookouts');
 bindCheck('sAutoPickup', 'autoPickup');
+bindCheck('sArrivals', 'arrivals');
 $('lootTakeBtn').addEventListener('click', takeLoot);
 bindCheck('sXray', 'xray', () => (scene.xray = settings.xray));
 bindCheck('sMiniTurn', 'miniTurn');

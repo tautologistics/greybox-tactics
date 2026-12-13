@@ -174,12 +174,14 @@ export interface Stance {
   chase: boolean;
   /** In a fight, step into nearby cover when standing in the open. */
   seekCover: boolean;
+  /** A driver in this stance runs people over: 0 never (stops for anyone), 1 enemies only (gangs and police), 2 anyone in the way. */
+  runOver: number;
 }
 
 export const STANCES: Stance[] = [
-  { id: 'covert', label: 'Covert', speed: 70, noticed: 45, fireAtWill: false, chase: false, seekCover: true },
-  { id: 'ready', label: 'Ready', speed: 100, noticed: 100, fireAtWill: true, chase: false, seekCover: true },
-  { id: 'aggressive', label: 'Aggressive', speed: 100, noticed: 125, fireAtWill: true, chase: true, seekCover: true },
+  { id: 'covert', label: 'Covert', speed: 70, noticed: 45, fireAtWill: false, chase: false, seekCover: true, runOver: 0 },
+  { id: 'ready', label: 'Ready', speed: 100, noticed: 100, fireAtWill: true, chase: false, seekCover: true, runOver: 1 },
+  { id: 'aggressive', label: 'Aggressive', speed: 100, noticed: 125, fireAtWill: true, chase: true, seekCover: true, runOver: 2 },
 ];
 
 /**

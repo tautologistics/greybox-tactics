@@ -48,6 +48,21 @@ export interface Vehicle {
   fleeY: number;
   /** Paint for renderers. */
   paint: number;
+  /** Body strength (VEHICLE.hp new); 0 once wrecked. */
+  hp: number;
+  /** Ticks it has been burning (0 = not on fire). */
+  burn: number;
+  /** 1 once burnt out or blown up: a dead shell, cover only. */
+  wreck: number;
+  /** Unit id that last damaged it (for blame), 0 if none. */
+  by: number;
+  /** Bit k set: the driver runs over people of unit kind k (set each tick by the world). */
+  ram: number;
+  /** 0 ordinary car, 1 police car, 2 gang car. */
+  role: number;
+  /** Police or gang car: the squad's group, and 1 while still bringing it. */
+  group: number;
+  unload: number;
 }
 
 const P = ROAD_PERIOD * TILE;
@@ -144,7 +159,58 @@ function makeVehicle(id: number, x: number, y: number, h: number, mode: number):
     fleeX: 0,
     fleeY: 0,
     paint: 0,
+    hp: VEHICLE.hp,
+    burn: 0,
+    wreck: 0,
+    by: 0,
+    ram: 0,
+    role: 0,
+    group: 0,
+    unload: 0,
   };
+}
+
+/** A police or gang car bringing a squad: on a lane `from` mm away from (x, y)
+ *  along the road grid, routed to it. Null if there are no roads to use. */
+export function arrivalCar(w: World, x: number, y: number, from: number, role: number, paint: number): Vehicle | null {
+  const [K, L] = roadNodes(w.map);
+  if (K < 2 || L < 2) return null;
+  let best: [number, number, number] | null = null;
+  let bd = Infinity;
+  for (let tries = 0; tries < 24; tries++) {
+    const vert = nextInt(w.rng, 2) === 0;
+    const h = vert ? nextInt(w.rng, 2) * 2 : 1 + nextInt(w.rng, 2) * 2;
+    const rr = nextInt(w.rng, vert ? K : L);
+    const seg = nextInt(w.rng, Math.max(1, (vert ? L : K) - 1));
+    const along = seg * P + 6000 + nextInt(w.rng, P - 10000) + 2000;
+    const cx = vert ? lane(rr, h) : along;
+    const cy = vert ? along : lane(rr, h);
+    const d = Math.abs(dist(cx, cy, x, y) - from);
+    if (d < bd && !w.vehicles.some((o) => dist(o.x, o.y, cx, cy) < 7000)) {
+      bd = d;
+      best = [cx, cy, h];
+    }
+  }
+  if (!best) return null;
+  const v = makeVehicle(w.nextVehicle++, best[0], best[1], best[2], DRIVEN);
+  v.role = role;
+  v.paint = paint;
+  if (!planDrive(w, v, x, y)) {
+    w.nextVehicle--;
+    return null;
+  }
+  v.unload = 1;
+  w.vehicles.push(v);
+  return v;
+}
+
+/** Whether (x, y) lies on the car's body, give or take `pad` mm. */
+export function onCar(v: Vehicle, x: number, y: number, pad = 0): boolean {
+  const rx = x - v.x;
+  const ry = y - v.y;
+  const along = Math.abs(rx * v.fx + ry * v.fy) / ONE;
+  const lat = Math.abs(rx * v.fy - ry * v.fx) / ONE;
+  return along <= (VEHICLE.length >> 1) + pad && lat <= (VEHICLE.width >> 1) + pad;
 }
 
 /** Put n traffic cars on random lanes, away from the squad's spawn and each other. */
@@ -381,7 +447,7 @@ function blockedAhead(w: World, v: Vehicle, fx: number, fy: number): boolean {
     if (lat < 1700) return true;
   }
   for (const u of w.units) {
-    if (u.hp <= 0 || u.ride || u.layer) continue;
+    if (u.hp <= 0 || u.ride || u.layer || (v.ram >> u.kind) & 1) continue;
     const rx = u.x - v.x;
     const ry = u.y - v.y;
     const along = (rx * fx + ry * fy) / ONE;

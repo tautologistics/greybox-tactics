@@ -68,6 +68,12 @@ The in-game `?` button lists every control. Short version:
   three and four add armour. Quiet spells drain the stars.
 - **Gangs talk:** a gang that knows your faces tells gangs nearby, which then
   recognise you on sight; if it is hunting, the closest come to help.
+- **Cars take damage:** stray rounds and Fire here wear a car down; it burns,
+  everyone bails out, then it explodes (hurting people and cars nearby) and
+  leaves a wreck that still gives cover.
+- **Driving:** the driver's stance decides who the car runs over (Covert:
+  nobody; Ready: gangs and police; Aggressive: anyone). Passengers shoot from
+  the car. Police and gang backup drive in by car.
 - **Ammo:** guns hold a magazine and reload when empty (a strip under the
   health bar shows rounds or reload progress); agents draw a loaded spare
   rather than reload mid-fight, and top up between fights. An X marks each hit.

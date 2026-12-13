@@ -26,4 +26,6 @@ export const EVENT_KINDS: EventKind[] = [
   { id: 'explosion', label: 'Explosion', hear: 130000, fear: 25000, curiosity: 60, watch: 32000, life: 320, color: '#ff4d4d', police: true },
   { id: 'alarm', label: 'Alarm', hear: 55000, fear: 0, curiosity: 45, watch: 9000, life: 600, color: '#ff5ad8', police: true },
   { id: 'siren', label: 'Police siren', hear: 90000, fear: 12000, curiosity: 40, watch: 18000, life: 500, color: '#4d9dff', police: false },
+  { id: 'crash', label: 'Hit by a car', hear: 45000, fear: 14000, curiosity: 55, watch: 14000, life: 300, color: '#ff8a3d', police: true },
+  { id: 'fire', label: 'Car fire', hear: 50000, fear: 12000, curiosity: 50, watch: 16000, life: 400, color: '#ff6a00', police: false },
 ];

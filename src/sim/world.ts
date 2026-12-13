@@ -11,8 +11,8 @@ import { findPath, pathLength, smoothPath } from './path.ts';
 import { nextInt, seedRng, type RngState } from './rng.ts';
 import { makeVision, packBits, tileLine, unpackBits, updateVision, type Vision } from './vision.ts';
 import { EVENT_KINDS, type EventKind } from '../content/events.ts';
-import { DRIVEN, PARKED, TRAFFIC, applyCells, exitSpot, parkedFromMap, planDrive, spawnTraffic, stamp, stepVehicles, unstamp, vehicleById, type Vehicle } from './vehicle.ts';
-import { VEHICLE } from '../content/vehicles.ts';
+import { DRIVEN, PARKED, TRAFFIC, applyCells, arrivalCar, exitSpot, onCar, parkedFromMap, planDrive, spawnTraffic, stamp, stepVehicles, unstamp, vehicleById, type Vehicle } from './vehicle.ts';
+import { GANG_BACKUP, PAINT_GANG, PAINT_POLICE, VEHICLE } from '../content/vehicles.ts';
 import { AGENT_BUILDS, STAT_EFFECT, capacity, type AgentBuild } from '../content/agents.ts';
 import { CARRY_MAX, HEIGHT, POLICE_RESPONSE, TOPUP_AFTER, COVER_PENALTY, COVER_SEEK_TILES, PICKUP_REACH, SWITCH_TICKS, DEFAULT_STANCE, HOSTILES_SEEK_COVER, LOOKOUT, STANCES, UNIT_TYPES, WEAPONS, CLOSE_RANGE, SUPPRESS, REACTION, DUTY, AWARE, GANG, PACE, ZONE, POLICE_HEAT, GANG_WORD } from '../content/combat.ts';
 
@@ -343,6 +343,8 @@ export interface WorldOptions {
   squad?: SquadMember[];
   /** Cars driving the streets (0 = none; parked cars are always there). */
   traffic?: number;
+  /** Police squads and gang backup arrive by car along the roads (off: police appear near the scene on foot, and gangs get no backup). */
+  arrivals?: boolean;
   /** Gang squads that hold a guarded hideout instead of walking the streets. */
   hideouts?: number;
   /** Agents pick up any gun they walk over (off: only the ones they are sent for). */
@@ -454,6 +456,10 @@ export interface World {
   /** The last time word reached other gangs, and how many squads it reached (for the HUD). */
   wordAt: number;
   wordN: number;
+  /** Gang backup cars sent this city, when the next may come, and the next gang group id. */
+  backups: number;
+  backupAt: number;
+  nextGang: number;
 }
 
 /** Word on its way to a gang squad: where the agents were seen, and whether to come and help. */
@@ -584,6 +590,7 @@ export function createWorld(o: WorldOptions): World {
     lookouts: o.lookouts ?? false,
     squad: (o.squad ?? []).filter((q) => AGENT_BUILDS[q.build]).slice(0, 12),
     traffic: Math.max(0, Math.min(200, o.traffic ?? 0)),
+    arrivals: o.arrivals ?? false,
     hideouts: Math.max(0, Math.min(8, o.hideouts ?? 0)),
     autoPickup: o.autoPickup ?? true,
   };
@@ -622,6 +629,9 @@ export function createWorld(o: WorldOptions): World {
     warns: [],
     wordAt: -100000,
     wordN: 0,
+    backups: 0,
+    backupAt: 0,
+    nextGang: 900,
   };
   w.vehicles = parkedFromMap(w);
   if (opts.traffic) spawnTraffic(w, opts.traffic);
@@ -2088,13 +2098,21 @@ function pickups(w: World): void {
 
 function isEnemy(w: World, a: Unit, b: Unit): boolean {
   if (a.kind === CIVILIAN || b.kind === CIVILIAN) return false;
-  // inside a car: out of the fight both ways
-  if (a.ride || b.ride) return false;
+  // from a car only agents shoot (passengers, or anyone once it stops); those inside can be shot at, the car taking most of it
+  if (a.ride && !firesFromCar(w, a)) return false;
+  if (b.ride && !vehicleById(w, b.ride)) return false;
   // police go after anyone seen shooting, and those wanted fight back
   if (a.kind === POLICE) return b.kind !== POLICE && b.wanted > w.tick;
   if (b.kind === POLICE) return a.wanted > w.tick;
   if (a.kind === HOSTILE && b.kind === AGENT) return knowsAgent(w, a.group, b);
   return a.kind === AGENT && b.kind === HOSTILE;
+}
+
+/** An agent in a car may shoot: a passenger, or the driver once it has stopped. */
+function firesFromCar(w: World, a: Unit): boolean {
+  if (a.kind !== AGENT) return false;
+  const v = vehicleById(w, a.ride);
+  return !!v && !v.wreck && (v.riders[0] !== a.id || v.speed === 0);
 }
 
 /** A hostile squad takes an agent for one of the squad: any agent not in Covert
@@ -2184,7 +2202,7 @@ function stopHere(u: Unit): void {
 /** Walking to a car: climb in once close, else keep heading for it. */
 function boardThink(w: World, u: Unit): void {
   const v = vehicleById(w, u.board);
-  if (!v || v.riders.length >= VEHICLE.seats) {
+  if (!v || v.riders.length >= VEHICLE.seats || v.burn || v.wreck || v.role || v.unload) {
     u.board = 0;
     return;
   }
@@ -2502,6 +2520,7 @@ function isLeader(w: World, u: Unit): boolean {
 }
 
 function hostileThink(w: World, u: Unit): void {
+  if (u.ride) return; // on the way in a car
   if ((w.tick + u.id) % 4 === 0) {
     hostileWatch(w, u);
   }
@@ -2762,8 +2781,10 @@ function dispatchPolice(w: World): void {
     const lv = wantedLevel(w);
     const H = POLICE_HEAT;
     const size = lv >= 2 ? H.squad[lv] : P.squad;
+    const car = w.opts.arrivals ? arrivalCar(w, cx, cy, VEHICLE.arriveFrom, 1, PAINT_POLICE) : null;
+    const crew = car ? crewCar(w, car, POLICE, size, group) : [];
     for (let k = 0; k < size; k++) {
-      const u = addUnit(w, POLICE, cx + ((k & 1) * 2 - 1) * 700 + (k >> 2) * 900, cy + (((k >> 1) & 1) * 2 - 1) * 700);
+      const u = car ? crew[k] : addUnit(w, POLICE, cx + ((k & 1) * 2 - 1) * 700 + (k >> 2) * 900, cy + (((k >> 1) & 1) * 2 - 1) * 700);
       u.group = group;
       if (lv >= 2) {
         // a hotter call brings heavier guns and body armour
@@ -2773,7 +2794,8 @@ function dispatchPolice(w: World): void {
         u.hp = u.maxHp = u.maxHp + H.armour[lv];
       }
     }
-    w.squads.push({ group, x: d.x, y: d.y, until: w.tick + P.stay + 600, exitX: cx, exitY: cy, leaving: 0 });
+    w.squads.push({ group, x: d.x, y: d.y, until: w.tick + P.stay + 600 + (car ? 400 : 0), exitX: cx, exitY: cy, leaving: 0 });
+    if (car) continue; // the car brings them; they get out at the scene
     const siren = EVENT_KINDS.findIndex((k) => !k.police && k.id === 'siren');
     if (siren >= 0) addEvent(w, siren, cx, cy);
     sendSquad(w, group, d.x, d.y, AGENT_SPEED);
@@ -2839,10 +2861,17 @@ function clearScene(w: World, u: Unit, sq: PoliceSquad): void {
 /** The squad drives off: living officers leave the map; the fallen stay. */
 function despawnSquad(w: World, sq: PoliceSquad): void {
   w.units = w.units.filter((v) => !(v.kind === POLICE && v.group === sq.group && v.hp > 0));
+  // their car drives off with them, unless it's been shot up
+  const car = w.vehicles.find((v) => v.role === 1 && v.group === sq.group && !v.burn && !v.wreck && !v.riders.length);
+  if (car) {
+    if (car.mode === PARKED) unstamp(w, car);
+    w.vehicles = w.vehicles.filter((v) => v !== car);
+  }
   w.squads = w.squads.filter((q) => q !== sq);
 }
 
 function policeThink(w: World, u: Unit): void {
+  if (u.ride) return; // on the way in a car
   if ((w.tick + u.id) % 4 === 0) {
     const a = spotWanted(w, u);
     if (a) alertGroup(w, u.group, a.x, a.y);
@@ -3112,6 +3141,15 @@ function threat(t: Unit, u: Unit): number {
 }
 
 function hurt(w: World, t: Unit, src: Unit, dmg: number): void {
+  if (t.ride) {
+    // the car takes most of it
+    const v = vehicleById(w, t.ride);
+    if (v && !v.wreck) {
+      const pass = idiv(dmg * VEHICLE.passThrough, 100);
+      carDamage(w, v, dmg - pass, src);
+      dmg = pass;
+    }
+  }
   t.hp = Math.max(0, t.hp - dmg);
   t.hurtTick = w.tick;
   if (t.kind === AGENT) w.squadHurtTick = w.tick;
@@ -3129,7 +3167,12 @@ function hurt(w: World, t: Unit, src: Unit, dmg: number): void {
 
 function fire(w: World, u: Unit, t: Unit): void {
   const wk = WEAPONS[u.weapon];
-  const hit = nextInt(w.rng, 100) < hitChance(w, u, t);
+  let chance = hitChance(w, u, t);
+  if (u.ride) {
+    const car = vehicleById(w, u.ride);
+    if (car && car.speed > 0) chance = idiv(chance * VEHICLE.driveBy, 100);
+  }
+  const hit = nextInt(w.rng, 100) < chance;
   u.cooldown = wk.cooldown;
   u.ammo[u.weapon]--;
   u.busyTick = w.tick;
@@ -3144,7 +3187,15 @@ function fire(w: World, u: Unit, t: Unit): void {
   w.shots.push({ tick: w.tick, from: u.id, to: t.id, x0: u.x, y0: u.y, x1, y1, hit: hit ? 1 : 0, weapon: u.weapon });
   t.supp = Math.min(SUPPRESS.max, t.supp + wk.suppress);
   if (hit) hurt(w, t, u, wk.damage);
-  else if (t.kind === HOSTILE) alertGroup(w, t.group, u.x, u.y, u.kind === AGENT);
+  else {
+    if (t.kind === HOSTILE) alertGroup(w, t.group, u.x, u.y, u.kind === AGENT);
+    // a stray round that lands on a car dents it
+    for (const v of w.vehicles) {
+      if (v.wreck || v.id === u.ride || !onCar(v, x1, y1, 200)) continue;
+      carDamage(w, v, wk.damage, u);
+      break;
+    }
+  }
   gunNoise(w, u);
 }
 
@@ -3181,8 +3232,236 @@ function fireAtSpot(w: World, u: Unit): boolean {
     v.supp = Math.min(SUPPRESS.max, v.supp + wk.suppress);
     if (v.kind === HOSTILE) alertGroup(w, v.group, u.x, u.y);
   }
+  // Fire here on a car: rounds that land on it wear it down until it burns
+  for (const v of w.vehicles) {
+    if (v.wreck || v.id === u.ride || !onCar(v, x1, y1, sc >> 1)) continue;
+    carDamage(w, v, wk.damage, u);
+    break;
+  }
   gunNoise(w, u);
   return true;
+}
+
+// ---------------------------------------------------------------- car damage
+
+const EV_FIRE = EVENT_KINDS.findIndex((k) => k.id === 'fire');
+const EV_CRASH = EVENT_KINDS.findIndex((k) => k.id === 'crash');
+const EV_BOOM = EVENT_KINDS.findIndex((k) => k.id === 'explosion');
+
+/** Damage a car directly (scenarios and tests). */
+export function damageCar(w: World, v: Vehicle, dmg: number, by: Unit | null = null): void {
+  carDamage(w, v, dmg, by);
+}
+
+/** Wear a car down; at VEHICLE.burnAt it catches fire. */
+function carDamage(w: World, v: Vehicle, dmg: number, src: Unit | null): void {
+  if (v.wreck || dmg <= 0) return;
+  v.hp = Math.max(0, v.hp - dmg);
+  if (src) v.by = src.id;
+  if (!v.burn && v.hp <= VEHICLE.burnAt) igniteCar(w, v);
+}
+
+/** It stops where it is and becomes an obstacle (cover). */
+function parkCar(w: World, v: Vehicle): void {
+  if (v.mode !== PARKED) {
+    v.mode = PARKED;
+    stamp(w, v);
+  }
+  v.route = [];
+  v.ri = 0;
+  v.speed = 0;
+  v.flee = 0;
+}
+
+function igniteCar(w: World, v: Vehicle): void {
+  v.burn = 1;
+  bailOut(w, v);
+  if (EV_FIRE >= 0) addEvent(w, EV_FIRE, v.x, v.y, false);
+}
+
+/** Everyone gets out of a car that's on fire; a traffic car's driver runs for it. */
+function bailOut(w: World, v: Vehicle): void {
+  if (v.unload) unloadCar(w, v);
+  const riders = v.riders.map((id) => unitById(w, id)).filter((u): u is Unit => !!u);
+  v.riders = [];
+  riders.forEach((u, i) => {
+    u.ride = 0;
+    [u.x, u.y] = exitSpot(w, v, i);
+    u.goalX = u.x;
+    u.goalY = u.y;
+    stopHere(u);
+  });
+  if (v.mode === TRAFFIC) {
+    const [cx, cy] = exitSpot(w, v, 0);
+    const c = addUnit(w, CIVILIAN, cx, cy);
+    const [dx, dy] = normalize(c.x - v.x || 1, c.y - v.y);
+    c.mood = FLEEING;
+    c.react = 1;
+    c.rx = clampToMap(w, c.x + idiv(dx * 25000, ONE), w.map.w * TILE);
+    c.ry = clampToMap(w, c.y + idiv(dy * 25000, ONE), w.map.h * TILE);
+  }
+  parkCar(w, v);
+}
+
+/** Burning cars burn on, then blow up. */
+function carFires(w: World): void {
+  for (const v of w.vehicles) {
+    if (!v.burn || v.wreck) continue;
+    v.burn++;
+    // the fire keeps drawing a crowd (and the fire crew)
+    if (v.burn % 160 === 0 && EV_FIRE >= 0) addEvent(w, EV_FIRE, v.x, v.y, false);
+    if (v.burn >= VEHICLE.burnFor) explodeCar(w, v);
+  }
+}
+
+function explodeCar(w: World, v: Vehicle): void {
+  v.wreck = 1;
+  v.burn = 0;
+  v.hp = 0;
+  const by = v.by ? unitById(w, v.by) : undefined;
+  const blame = by ?? ({ id: 0, kind: CIVILIAN, x: v.x, y: v.y } as Unit);
+  if (EV_BOOM >= 0) addEvent(w, EV_BOOM, v.x, v.y);
+  const R = VEHICLE.blast;
+  for (const u of w.units) {
+    if (u.hp <= 0 || u.ride || u.layer) continue;
+    const d = dist(u.x, u.y, v.x, v.y);
+    if (d >= R) continue;
+    hurt(w, u, blame, idiv(VEHICLE.blastDamage * (R - d), R));
+  }
+  for (const o of w.vehicles) {
+    if (o === v || o.wreck) continue;
+    const d = dist(o.x, o.y, v.x, v.y);
+    if (d < R + (VEHICLE.length >> 1)) carDamage(w, o, idiv(VEHICLE.blastCars * (R + (VEHICLE.length >> 1) - d), R), by ?? null);
+  }
+}
+
+// ---------------------------------------------------------------- running people over
+
+const RAM_ENEMIES = (1 << HOSTILE) | (1 << POLICE);
+const RAM_ANYONE = RAM_ENEMIES | (1 << CIVILIAN);
+
+/** Each driven car learns who its driver's stance lets it run over. */
+function setRams(w: World): void {
+  for (const v of w.vehicles) {
+    v.ram = 0;
+    if (v.mode !== DRIVEN || !v.riders.length) continue;
+    const d = unitById(w, v.riders[0]);
+    if (!d || d.kind !== AGENT) continue;
+    const r = STANCES[d.stance]?.runOver ?? 0;
+    v.ram = r >= 2 ? RAM_ANYONE : r === 1 ? RAM_ENEMIES : 0;
+  }
+}
+
+/** A squad car going fast enough hurts whoever its driver's stance lets it hit. */
+function runOvers(w: World): void {
+  for (const v of w.vehicles) {
+    if (!v.ram || v.mode !== DRIVEN || v.speed < VEHICLE.hitSpeed) continue;
+    const driver = unitById(w, v.riders[0]);
+    if (!driver) continue;
+    for (const u of w.units) {
+      if (u.hp <= 0 || u.ride || u.layer || !((v.ram >> u.kind) & 1) || !onCar(v, u.x, u.y, 400)) continue;
+      hurt(w, u, driver, idiv(v.speed * VEHICLE.hitDamage, 100));
+      // thrown aside, off the car's path
+      const side = (u.x - v.x) * v.fy - (u.y - v.y) * v.fx >= 0 ? 1 : -1;
+      const [tx, ty] = nearestWalkable(w.map, tileOf(u.x + idiv(v.fy * 2200 * side, ONE)), tileOf(u.y - idiv(v.fx * 2200 * side, ONE)));
+      u.x = tileCenter(tx);
+      u.y = tileCenter(ty);
+      stopHere(u);
+      driver.wanted = w.tick + POLICE_RESPONSE.wanted;
+      if (EV_CRASH >= 0) addEvent(w, EV_CRASH, u.x, u.y);
+      v.speed = idiv(v.speed * VEHICLE.hitKeepPct, 100);
+      carDamage(w, v, VEHICLE.hitSelf, null);
+      if (v.mode !== DRIVEN) break;
+    }
+  }
+}
+
+// ---------------------------------------------------------------- arriving by car
+
+/** A car that brought a squad has got there: everyone out, then it parks. */
+function unloadCar(w: World, v: Vehicle): void {
+  v.unload = 0;
+  const riders = v.riders.map((id) => unitById(w, id)).filter((u): u is Unit => !!u);
+  v.riders = [];
+  riders.forEach((u, i) => {
+    u.ride = 0;
+    [u.x, u.y] = exitSpot(w, v, i);
+    u.goalX = u.x;
+    u.goalY = u.y;
+    stopHere(u);
+  });
+  parkCar(w, v);
+  if (v.role === 1) {
+    const sq = w.squads.find((q) => q.group === v.group);
+    if (sq) {
+      sq.exitX = v.x;
+      sq.exitY = v.y;
+      const siren = EVENT_KINDS.findIndex((k) => !k.police && k.id === 'siren');
+      if (siren >= 0) addEvent(w, siren, v.x, v.y);
+      const alerted = riders.find((u) => u.alert && u.hp > 0);
+      if (alerted) alertGroup(w, v.group, alerted.lastX, alerted.lastY);
+      else sendSquad(w, v.group, sq.x, sq.y, AGENT_SPEED);
+    }
+  } else if (v.role === 2) {
+    const u = riders.find((x) => x.hp > 0);
+    if (u) alertGroup(w, v.group, u.lastX, u.lastY);
+  }
+}
+
+/** Cars that have reached the end of their run let their squads out. */
+function arrivals(w: World): void {
+  for (const v of w.vehicles) if (v.unload && v.mode === DRIVEN && v.ri >= v.route.length) unloadCar(w, v);
+}
+
+/** Put a squad into a car bringing it. */
+function crewCar(w: World, v: Vehicle, kind: number, n: number, group: number): Unit[] {
+  v.group = group;
+  const out: Unit[] = [];
+  for (let k = 0; k < n; k++) {
+    const u = addUnit(w, kind, v.x, v.y);
+    u.group = group;
+    u.ride = v.id;
+    u.x = v.x;
+    u.y = v.y;
+    v.riders.push(u.id);
+    out.push(u);
+  }
+  return out;
+}
+
+/** Gangs hunting the squad call backup: a car of gang members now and then. */
+function gangBackup(w: World): void {
+  const B = GANG_BACKUP;
+  if (!w.opts.arrivals || !B.every || w.backups >= B.max || w.tick % 10 !== 0) return;
+  let lead: Unit | null = null;
+  for (const v of w.units) {
+    if (v.kind !== HOSTILE || v.hp <= 0 || !v.alert || v.ride || !v.group || v.group >= 1000) continue;
+    const h = w.heat.find((t) => t.group === v.group);
+    if (h && h.meter >= AWARE.know) {
+      lead = v;
+      break;
+    }
+  }
+  if (!lead) {
+    w.backupAt = 0;
+    return;
+  }
+  if (!w.backupAt) w.backupAt = w.tick + B.every;
+  if (w.tick < w.backupAt) return;
+  w.backupAt = w.tick + B.every;
+  const car = arrivalCar(w, lead.lastX, lead.lastY, VEHICLE.arriveFrom, 2, PAINT_GANG);
+  if (!car) return;
+  w.backups++;
+  const group = w.nextGang++;
+  for (const u of crewCar(w, car, HOSTILE, B.squad, group)) {
+    u.lastX = lead.lastX;
+    u.lastY = lead.lastY;
+  }
+  const h = heatOf(w, group);
+  h.meter = AWARE.max;
+  h.seen = w.tick;
+  h.x = lead.lastX;
+  h.y = lead.lastY;
 }
 
 /** One gunfire event per burst and place, not one per shot. */
@@ -3278,7 +3557,12 @@ export function step(w: World): void {
   for (const u of w.units.filter((v) => v.kind === POLICE && v.hp > 0)) policeThink(w, u);
   for (const u of w.units) if (u.kind === AGENT && u.hp > 0) agentThink(w, u);
   pace(w);
+  setRams(w);
   stepVehicles(w);
+  runOvers(w);
+  arrivals(w);
+  carFires(w);
+  gangBackup(w);
   for (const u of w.units) {
     if (u.ride) continue;
     moveUnit(u);
@@ -3316,6 +3600,9 @@ export function hashWorld(w: World): string {
   h.int(w.reinforceAt);
   h.int(w.wordAt);
   h.int(w.wordN);
+  h.int(w.backups);
+  h.int(w.backupAt);
+  h.int(w.nextGang);
   for (const q of w.warns) {
     h.int(q.group);
     h.int(q.x);
@@ -3345,6 +3632,13 @@ export function hashWorld(w: World): string {
     h.int(v.wait);
     h.int(v.past);
     h.int(v.flee);
+    h.int(v.hp);
+    h.int(v.burn);
+    h.int(v.wreck);
+    h.int(v.by);
+    h.int(v.role);
+    h.int(v.group);
+    h.int(v.unload);
   }
   for (const u of w.units) {
     h.int(u.id);
@@ -3468,6 +3762,9 @@ export interface Snapshot {
   warns?: Warn[];
   wordAt?: number;
   wordN?: number;
+  backups?: number;
+  backupAt?: number;
+  nextGang?: number;
 }
 
 export function snapshot(w: World): Snapshot {
@@ -3503,6 +3800,9 @@ export function snapshot(w: World): Snapshot {
       warns: w.warns,
       wordAt: w.wordAt,
       wordN: w.wordN,
+      backups: w.backups,
+      backupAt: w.backupAt,
+      nextGang: w.nextGang,
     }),
   );
 }
@@ -3593,8 +3893,12 @@ export function restore(s: Snapshot): World {
     warns: c.warns ?? [],
     wordAt: c.wordAt ?? -100000,
     wordN: c.wordN ?? 0,
+    backups: c.backups ?? 0,
+    backupAt: c.backupAt ?? 0,
+    nextGang: c.nextGang ?? 900,
   };
   c.opts.traffic ??= 0;
+  c.opts.arrivals ??= false;
   c.opts.hideouts ??= 0;
   c.opts.autoPickup ??= true;
   w.vehicles = parkedFromMap(w);
@@ -3602,6 +3906,16 @@ export function restore(s: Snapshot): World {
     // the fresh map has its generated cars stamped in; put back where they are now
     for (const v of w.vehicles) unstamp(w, v);
     w.vehicles = c.vehicles;
+    for (const v of w.vehicles) {
+      v.hp ??= VEHICLE.hp;
+      v.burn ??= 0;
+      v.wreck ??= 0;
+      v.by ??= 0;
+      v.ram ??= 0;
+      v.role ??= 0;
+      v.group ??= 0;
+      v.unload ??= 0;
+    }
     w.nextVehicle = c.nextVehicle ?? w.vehicles.length + 1;
     for (const v of w.vehicles) if (v.mode === PARKED) applyCells(map, v.cells);
   }

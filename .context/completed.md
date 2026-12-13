@@ -1,5 +1,10 @@
 # Completed
 
+- 2026-12-13: Cars: damage (strays, Fire here, blasts, crashes), burning,
+  bail-out, explosions with chain damage, wrecks; run-overs by stance
+  (`Stance.runOver`); drive-by from passengers; riders shielded by the car;
+  police and gang backup arrive by car (`arrivals` option, GANG_BACKUP); car
+  colours for police/gang/burning/wreck; tuning entries. 10 tests.
 - 2026-12-13: Wanted level (0-4 stars, POLICE_HEAT): points for hits and kills,
   bigger/armed/armoured squads and timed reinforcements from 2 stars, drain
   when quiet; HUD stars and toasts. Gangs pass word (GANG_WORD): nearby squads

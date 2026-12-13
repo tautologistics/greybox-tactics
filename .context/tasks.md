@@ -104,9 +104,9 @@ order (dependencies first):
 4. ~~Pick-up list: tap a body, choose what to take.~~ Done 2026-12-13.
 5. ~~Police escalation while wanted (more squads, heavier guns); gangs warn each
    other (shared awareness).~~ Done 2026-12-13.
-6. Cars: destructible cars (burn, then wreck); running people over, governed by
+6. ~~Cars: destructible cars (burn, then wreck); running people over, governed by
    stance (never in Covert, since it draws attention; Ready and Aggressive
-   may); drive-by shooting from inside; enemies and police arriving by car.
+   may); drive-by shooting from inside; enemies and police arriving by car.~~ Done 2026-12-13.
 7. Emergency services (Chris's new idea): fire crews come to put out burning
    cars; ambulances and paramedics tend to the injured and dead.
 8. Crowds: smoother, more natural movement; gathering at a scene; gawking at
