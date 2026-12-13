@@ -30,11 +30,18 @@ function makeRoadTexture(m: GameMap): THREE.CanvasTexture {
   for (let y = 0; y < m.h; y++) {
     for (let x = 0; x < m.w; x++) {
       const i = (y * m.w + x) * 4;
-      const road = isRoad(x, y);
+      const road = isRoad(x, y, m);
       const v = road ? 58 : 84;
-      img.data[i] = v;
-      img.data[i + 1] = v;
-      img.data[i + 2] = v + 4;
+      if (m.park && m.park[y * m.w + x]) {
+        // grass, with the two paths across it paved
+        img.data[i] = 52;
+        img.data[i + 1] = 86;
+        img.data[i + 2] = 50;
+      } else {
+        img.data[i] = v;
+        img.data[i + 1] = v;
+        img.data[i + 2] = v + 4;
+      }
       img.data[i + 3] = 255;
     }
   }
@@ -213,6 +220,8 @@ export class Scene {
   private fogShown = -1;
   private boxes: Box[] = [];
   private boxShade: number[] = [];
+  /** In a park: trees, hedges and the pond. */
+  private boxPark: boolean[] = [];
   private boxState = new Int8Array(0);
   private buildMesh!: THREE.InstancedMesh;
   /** Faint copies of buildings that stand between the camera and the squad. */
@@ -358,6 +367,7 @@ export class Scene {
     });
     this.boxState = new Int8Array(boxes.length).fill(-1);
     this.boxRoof = boxes.map((b) => !!(m.roof && m.roof[b.y * m.w + b.x]));
+    this.boxPark = boxes.map((b) => !!(m.park && m.park[b.y * m.w + b.x]));
     this.buildStairs(m);
     this.buildMesh = mesh;
     // instances appear as fog lifts, so a bounding sphere computed early would cull them
@@ -511,8 +521,11 @@ export class Scene {
       this.placeBox(i);
       const lit = st === 2 || !dim;
       const shade = this.boxShade[i] * (lit ? 1 : 0.5);
-      // low obstacles (cover you can shoot over) read slightly warm
-      if (hm < 1.65 && hm > 0.6) col.setRGB(shade * 1.25, shade * 1.08, shade * 0.78);
+      // park: water blue, hedges and trees green; low obstacles (cover you can shoot over) read slightly warm
+      if (this.boxPark[i]) {
+        if (hm < 0.75) col.setRGB(shade * 0.55, shade * 0.8, shade * 1.4);
+        else col.setRGB(shade * 0.62, shade * (hm < 1.65 ? 1.15 : 1.05), shade * 0.55);
+      } else if (hm < 1.65 && hm > 0.6) col.setRGB(shade * 1.25, shade * 1.08, shade * 0.78);
       else if (this.boxRoof[i]) col.setRGB(shade * 0.86, shade * 1.0, shade * 1.14);
       else col.setRGB(shade, shade, shade * (lit ? 1.03 : 1.12));
       mesh.setColorAt(i, col);

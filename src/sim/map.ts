@@ -32,6 +32,11 @@ export interface GameMap {
   roofs?: RoofInfo[];
   /** Parked cars from generation: x, y, w, h in tiles, four numbers each. */
   cars?: number[];
+  /** 1 = a stretch of the street grid taken into a merged block or a park: no
+   *  longer road (no traffic, no lanes). Missing = every grid street is open. */
+  closed?: Uint8Array;
+  /** 1 = park ground (grass and paths), for drawing. */
+  park?: Uint8Array;
 }
 
 /** Height of a car in decimetres (a low obstacle: half cover, shot over). */
@@ -106,8 +111,116 @@ function clear(m: GameMap, x0: number, y0: number, w: number, h: number): void {
 export const ROAD_PERIOD = 26;
 export const ROAD_WIDTH = 6;
 
-export function isRoad(x: number, y: number): boolean {
-  return x % ROAD_PERIOD < ROAD_WIDTH || y % ROAD_PERIOD < ROAD_WIDTH;
+/** A street tile. Pass the map to leave out streets closed by merged blocks and parks. */
+export function isRoad(x: number, y: number, m?: GameMap): boolean {
+  if (!(x % ROAD_PERIOD < ROAD_WIDTH || y % ROAD_PERIOD < ROAD_WIDTH)) return false;
+  if (m && m.closed && x >= 0 && y >= 0 && x < m.w && y < m.h && m.closed[y * m.w + x]) return false;
+  return true;
+}
+
+/** Merged blocks per 100 blocks, and one 2x2 park per this many blocks (at least one on a city of 16+). */
+export const MERGE_PCT = 12;
+export const PARK_EVERY = 30;
+
+/**
+ * Pick which blocks join up: pairs side by side become one long block, and a
+ * square of four becomes a park, closing the streets between them. Block
+ * (i, j) is the one whose corner crossing is (i * ROAD_PERIOD, j * ROAD_PERIOD).
+ * Returns the cell of each block: -1 its own, else a merge id; and the merges.
+ * Uses its own random stream. The spawn crossing's four blocks stay apart.
+ */
+interface Merge {
+  i: number;
+  j: number;
+  /** Blocks across and down (2x1, 1x2 or 2x2). */
+  bw: number;
+  bh: number;
+  park: boolean;
+}
+function planMerges(seed: number, nx: number, ny: number, si: number, sj: number): Merge[] {
+  const rng = seedRng((seed ^ 0x3e9e_b10c) >>> 0);
+  const used = new Uint8Array(nx * ny);
+  // the spawn crossing's blocks and the edge blocks (the city wall cuts them) stay as they are
+  for (let j = 0; j < ny; j++)
+    for (let i = 0; i < nx; i++) {
+      if ((i === si || i === si - 1) && (j === sj || j === sj - 1)) used[j * nx + i] = 1;
+      if (i === nx - 1 || j === ny - 1) used[j * nx + i] = 1;
+    }
+  const out: Merge[] = [];
+  const free = (i: number, j: number, bw: number, bh: number): boolean => {
+    for (let y = j; y < j + bh; y++) for (let x = i; x < i + bw; x++) if (x >= nx || y >= ny || used[y * nx + x]) return false;
+    return true;
+  };
+  const take = (mg: Merge): void => {
+    // a merge's neighbours stay plain, so two never touch and no street is lost twice over
+    for (let y = mg.j - 1; y <= mg.j + mg.bh; y++)
+      for (let x = mg.i - 1; x <= mg.i + mg.bw; x++) if (x >= 0 && y >= 0 && x < nx && y < ny) used[y * nx + x] = 1;
+    out.push(mg);
+  };
+  const blocks = nx * ny;
+  const parks = blocks >= 16 ? Math.max(1, Math.floor(blocks / PARK_EVERY)) : 0;
+  for (let n = 0, tries = 0; n < parks && tries < 200; tries++) {
+    const i = nextInt(rng, nx);
+    const j = nextInt(rng, ny);
+    if (!free(i, j, 2, 2)) continue;
+    take({ i, j, bw: 2, bh: 2, park: true });
+    n++;
+  }
+  const pairs = Math.max(blocks >= 9 ? 1 : 0, Math.floor((blocks * MERGE_PCT) / 100));
+  for (let n = 0, tries = 0; n < pairs && tries < 400; tries++) {
+    const i = nextInt(rng, nx);
+    const j = nextInt(rng, ny);
+    const across = nextInt(rng, 2) === 0;
+    const bw = across ? 2 : 1;
+    const bh = across ? 1 : 2;
+    if (!free(i, j, bw, bh)) continue;
+    take({ i, j, bw, bh, park: false });
+    n++;
+  }
+  return out;
+}
+
+/** A park: lawns, scattered trees, hedges, a pond, benches, and paths kept open across it. */
+function park(m: GameMap, rng: RngState, x: number, y: number, w: number, h: number): void {
+  for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) if (inBounds(m, xx, yy)) m.park![yy * m.w + xx] = 1;
+  // two paths through the middle (kept clear), so nothing below may sit on them
+  const px = x + (w >> 1) - 1;
+  const py = y + (h >> 1) - 1;
+  const onPath = (tx: number, ty: number): boolean => (tx >= px - 1 && tx <= px + 2) || (ty >= py - 1 && ty <= py + 2);
+  // a pond in one quarter
+  const qx = nextInt(rng, 2) ? x + 3 : px + 5;
+  const qy = nextInt(rng, 2) ? y + 3 : py + 5;
+  const pw = 5 + nextInt(rng, 5);
+  const ph = 4 + nextInt(rng, 4);
+  for (let yy = qy; yy < qy + ph; yy++)
+    for (let xx = qx; xx < qx + pw; xx++) {
+      // round the corners off
+      const cx = Math.min(xx - qx, qx + pw - 1 - xx);
+      const cy = Math.min(yy - qy, qy + ph - 1 - yy);
+      if (cx + cy < 1 || onPath(xx, yy) || xx >= x + w - 1 || yy >= y + h - 1) continue;
+      fill(m, xx, yy, 1, 1, 7);
+    }
+  // trees: tall, block sight, cover
+  const trees = Math.floor((w * h) / 45);
+  for (let i = 0; i < trees; i++) {
+    const tx = x + 1 + nextInt(rng, w - 2);
+    const ty = y + 1 + nextInt(rng, h - 2);
+    if (onPath(tx, ty) || m.blocked[ty * m.w + tx]) continue;
+    fill(m, tx, ty, 1, 1, 45 + nextInt(rng, 30));
+  }
+  // low hedges and benches: half cover
+  const hedges = 3 + nextInt(rng, 3);
+  for (let i = 0; i < hedges; i++) {
+    const horiz = nextInt(rng, 2) === 0;
+    const len = 3 + nextInt(rng, 5);
+    const hx = x + 2 + nextInt(rng, Math.max(1, w - 4 - (horiz ? len : 0)));
+    const hy = y + 2 + nextInt(rng, Math.max(1, h - 4 - (horiz ? 0 : len)));
+    for (let k = 0; k < len; k++) {
+      const tx = hx + (horiz ? k : 0);
+      const ty = hy + (horiz ? 0 : k);
+      if (!onPath(tx, ty) && !m.blocked[ty * m.w + tx]) fill(m, tx, ty, 1, 1, 10);
+    }
+  }
 }
 
 function building(m: GameMap, rng: RngState, x: number, y: number, w: number, h: number): void {
@@ -170,7 +283,7 @@ function clutter(m: GameMap, rng: RngState): void {
   for (let i = 0; i < count; i++) {
     const x = 1 + nextInt(rng, m.w - 2);
     const y = 1 + nextInt(rng, m.h - 2);
-    if (!isRoad(x, y)) continue;
+    if (!isRoad(x, y, m)) continue;
     const kind = nextInt(rng, 4);
     const px = x % ROAD_PERIOD;
     const py = y % ROAD_PERIOD;
@@ -184,7 +297,7 @@ function clutter(m: GameMap, rng: RngState): void {
     let ok = true;
     for (let yy = cy; yy < cy + h && ok; yy++)
       for (let xx = cx; xx < cx + w && ok; xx++) {
-        if (!inBounds(m, xx, yy) || xx < 1 || yy < 1 || !isRoad(xx, yy) || m.blocked[yy * m.w + xx]) ok = false;
+        if (!inBounds(m, xx, yy) || xx < 1 || yy < 1 || !isRoad(xx, yy, m) || m.blocked[yy * m.w + xx]) ok = false;
         else if ((onV && yy % ROAD_PERIOD < ROAD_WIDTH) || (!onV && xx % ROAD_PERIOD < ROAD_WIDTH)) ok = false;
       }
     if (!ok) continue;
@@ -198,7 +311,7 @@ function clutter(m: GameMap, rng: RngState): void {
   for (let i = 0; i < n; i++) {
     const x = 1 + nextInt(rng, m.w - 2);
     const y = 1 + nextInt(rng, m.h - 2);
-    if (isRoad(x, y) || isBlocked(m, x, y)) continue;
+    if (isRoad(x, y, m) || isBlocked(m, x, y)) continue;
     const px = x % ROAD_PERIOD;
     const py = y % ROAD_PERIOD;
     // which side the road is on; the building wall must be on the other side
@@ -267,10 +380,27 @@ export function generateMap(seed: number, w = 128, h = 128): GameMap {
   // the road intersection nearest the centre (spawn, and the plaza block)
   const mid = ROAD_PERIOD * Math.floor((w >> 1) / ROAD_PERIOD);
   const midY = ROAD_PERIOD * Math.floor((h >> 1) / ROAD_PERIOD);
+  // some blocks join up into long blocks and parks, closing the streets between
+  const nx = Math.ceil(w / ROAD_PERIOD);
+  const ny = Math.ceil(h / ROAD_PERIOD);
+  const merges = planMerges(seed, nx, ny, mid / ROAD_PERIOD, midY / ROAD_PERIOD);
+  const merged = new Uint8Array(nx * ny);
+  m.closed = new Uint8Array(w * h);
+  m.park = new Uint8Array(w * h);
+  for (const mg of merges) {
+    for (let j = mg.j; j < mg.j + mg.bh; j++) for (let i = mg.i; i < mg.i + mg.bw; i++) merged[j * nx + i] = 1;
+    const P = ROAD_PERIOD;
+    const mark = (x0: number, y0: number, x1: number, y1: number): void => {
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (inBounds(m, x, y)) m.closed![y * w + x] = 1;
+    };
+    if (mg.bw === 2) mark((mg.i + 1) * P, mg.j * P + ROAD_WIDTH, (mg.i + 1) * P + ROAD_WIDTH, (mg.j + mg.bh) * P);
+    if (mg.bh === 2) mark(mg.i * P + ROAD_WIDTH, (mg.j + 1) * P, (mg.i + mg.bw) * P, (mg.j + 1) * P + ROAD_WIDTH);
+  }
   // blocks between roads
   let plazaPlaced = false;
   for (let by = 0; by < h; by += ROAD_PERIOD) {
     for (let bx = 0; bx < w; bx += ROAD_PERIOD) {
+      if (merged[(by / ROAD_PERIOD) * nx + bx / ROAD_PERIOD]) continue;
       const x0 = bx + ROAD_WIDTH + 1; // +1 sidewalk
       const y0 = by + ROAD_WIDTH + 1;
       const x1 = Math.min(bx + ROAD_PERIOD - 1, w - 2); // -1 sidewalk
@@ -286,6 +416,16 @@ export function generateMap(seed: number, w = 128, h = 128): GameMap {
         splitLot(m, rng, x0, y0, bw, bh, 0);
       }
     }
+  }
+
+  // the merged lots: one long block split into buildings, or a park
+  for (const mg of merges) {
+    const x0 = mg.i * ROAD_PERIOD + ROAD_WIDTH + 1;
+    const y0 = mg.j * ROAD_PERIOD + ROAD_WIDTH + 1;
+    const x1 = Math.min((mg.i + mg.bw) * ROAD_PERIOD - 1, w - 2);
+    const y1 = Math.min((mg.j + mg.bh) * ROAD_PERIOD - 1, h - 2);
+    if (mg.park) park(m, rng, x0, y0, x1 - x0, y1 - y0);
+    else splitLot(m, rng, x0, y0, x1 - x0, y1 - y0, 0);
   }
 
   clutter(m, rng);
@@ -378,7 +518,7 @@ function markRoofs(m: GameMap): void {
       for (let j = 0; j < 8; j += 2) {
         const gx = nb[j];
         const gy = nb[j + 1];
-        if (isBlocked(m, gx, gy) || isRoad(gx, gy)) continue;
+        if (isBlocked(m, gx, gy) || isRoad(gx, gy, m)) continue;
         const g = gy * m.w + gx;
         if (stair[g] || cands.includes(g)) continue;
         let near = false;

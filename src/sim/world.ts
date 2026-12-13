@@ -817,7 +817,7 @@ function spawnHostiles(w: World): void {
     for (let x = ROAD_PERIOD; x < m.w - 8; x += ROAD_PERIOD) {
       const cx = x + (ROAD_WIDTH >> 1);
       const cy = y + (ROAD_WIDTH >> 1);
-      if (dist(cx, cy, m.spawnX, m.spawnY) >= 45) spots.push([cx, cy]);
+      if (isRoad(cx, cy, m) && dist(cx, cy, m.spawnX, m.spawnY) >= 45) spots.push([cx, cy]);
     }
   }
   if (spots.length === 0) return;
@@ -916,7 +916,10 @@ function lookoutThink(w: World, u: Unit): void {
 function crossings(m: GameMap): [number, number][] {
   const out: [number, number][] = [];
   for (let y = ROAD_PERIOD; y < m.h - 8; y += ROAD_PERIOD) {
-    for (let x = ROAD_PERIOD; x < m.w - 8; x += ROAD_PERIOD) out.push([x + (ROAD_WIDTH >> 1), y + (ROAD_WIDTH >> 1)]);
+    for (let x = ROAD_PERIOD; x < m.w - 8; x += ROAD_PERIOD) {
+      // a crossing swallowed by a park is no crossing
+      if (isRoad(x + (ROAD_WIDTH >> 1), y + (ROAD_WIDTH >> 1), m)) out.push([x + (ROAD_WIDTH >> 1), y + (ROAD_WIDTH >> 1)]);
+    }
   }
   return out;
 }
@@ -1814,12 +1817,12 @@ function sidewalkTile(w: World, cx: number, cy: number, lo: number, hi: number):
     let y = side === 2 ? cy + r : side === 3 ? cy - r : cy + k;
     if (x < 1 || y < 1 || x >= m.w - 1 || y >= m.h - 1) continue;
     // slide onto the nearest sidewalk across the street grid
-    for (let s = 0; s < 4 && isRoad(x, y); s++) {
+    for (let s = 0; s < 4 && isRoad(x, y, m); s++) {
       if (x % ROAD_PERIOD < ROAD_WIDTH) x += ROAD_WIDTH - (x % ROAD_PERIOD);
       if (y % ROAD_PERIOD < ROAD_WIDTH) y += ROAD_WIDTH - (y % ROAD_PERIOD);
     }
-    if (x >= m.w - 1 || y >= m.h - 1 || isRoad(x, y) || isBlocked(m, x, y)) continue;
-    if (!isRoad(x - 1, y) && !isRoad(x + 1, y) && !isRoad(x, y - 1) && !isRoad(x, y + 1)) continue;
+    if (x >= m.w - 1 || y >= m.h - 1 || isRoad(x, y, m) || isBlocked(m, x, y)) continue;
+    if (!isRoad(x - 1, y, m) && !isRoad(x + 1, y, m) && !isRoad(x, y - 1, m) && !isRoad(x, y + 1, m)) continue;
     return [x, y];
   }
   return null;
@@ -2626,7 +2629,7 @@ function patrolTile(w: World, cx: number, cy: number): [number, number] | null {
     const x = cx - 60 + nextInt(w.rng, 121);
     const y = cy - 60 + nextInt(w.rng, 121);
     if (x < 2 || y < 2 || x >= m.w - 2 || y >= m.h - 2) continue;
-    if (!isRoad(x, y) || isBlocked(m, x, y)) continue;
+    if (!isRoad(x, y, m) || isBlocked(m, x, y)) continue;
     const d = dist(x, y, cx, cy);
     if (d >= 20 && d <= 60) return [x, y];
   }
@@ -2864,7 +2867,7 @@ function arrivalTile(w: World, x: number, y: number): [number, number] | null {
     const tx = cx - hi + nextInt(w.rng, hi * 2 + 1);
     const ty = cy - hi + nextInt(w.rng, hi * 2 + 1);
     if (tx < 2 || ty < 2 || tx >= m.w - 2 || ty >= m.h - 2) continue;
-    if (!isRoad(tx, ty) || isBlocked(m, tx, ty)) continue;
+    if (!isRoad(tx, ty, m) || isBlocked(m, tx, ty)) continue;
     const d = dist(tx, ty, cx, cy);
     if (d < lo || d > hi) continue;
     if (!w.vision.vis[ty * m.w + tx]) return [tx, ty];
