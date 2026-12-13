@@ -28,6 +28,8 @@ slice done). See `roadmap.md`.
   four; agents swap to the best gun for the range.
 - Ammo: magazines, reloads, draw a loaded spare instead of reloading, top-up
   between fights; hit markers (X on hits, spark on misses).
+- Police: reports from gunfire, explosions and alarms bring squads of three
+  after 18 s; they hunt anyone seen shooting, look round, leave when quiet.
 
 ## M2 left
 0. Chris to play the skirmish with cover: is cover readable, does stepping into
@@ -39,7 +41,9 @@ slice done). See `roadmap.md`.
    attacks on hostiles across the map one by one).
 3. Loot follow-ups: carry limit by weight or slots (loadout capacity idea),
    hostiles picking up guns, drops fading after a while.
-4. Police response to sirens and gunfire (also closes M1 item 4).
+4. Police follow-ups: moving crowds back from a scene (M1 item 4's second
+   half), cars, escalation (more squads, heavier weapons) while the squad
+   stays wanted, a wanted indicator in the HUD.
 5. Subgroups (none / 1 / 2 toggle beside each chip).
 6. Balance harness: headless scripted matchups printing win rates, run in CI.
 7. Balance: agents currently win most 4-v-4s (more health, better tactics).

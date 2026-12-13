@@ -11,6 +11,7 @@ interface Scenario {
   agents: number;
   hostiles: number;
   civilians: number;
+  police?: boolean;
 }
 
 const SCENARIOS: Scenario[] = [
@@ -18,13 +19,15 @@ const SCENARIOS: Scenario[] = [
   { name: '4 agents vs 2 squads', agents: 4, hostiles: 8, civilians: 0 },
   { name: '4 agents vs 2 squads, crowd', agents: 4, hostiles: 8, civilians: 150 },
   { name: '2 agents vs 1 squad', agents: 2, hostiles: 4, civilians: 0 },
+  { name: '4 agents vs 1 squad, police', agents: 4, hostiles: 4, civilians: 0, police: true },
+  { name: '4 agents vs 2 squads, police', agents: 4, hostiles: 8, civilians: 0, police: true },
 ];
 
 const seeds = Number(process.argv[2] ?? 20);
 const LIMIT = 12000; // 10 minutes of game time
 
 function run(sc: Scenario, seed: number) {
-  const w = createWorld({ seed, agents: sc.agents, civilians: sc.civilians, hostiles: sc.hostiles });
+  const w = createWorld({ seed, agents: sc.agents, civilians: sc.civilians, hostiles: sc.hostiles, police: !!sc.police });
   const ag = w.units.filter((u) => u.kind === AGENT);
   const hs = w.units.filter((u) => u.kind === HOSTILE);
   const alive = (l: Unit[]) => l.filter((u) => u.hp > 0);
@@ -34,6 +37,7 @@ function run(sc: Scenario, seed: number) {
   for (; t < LIMIT; t++) {
     const la = alive(ag);
     const lh = alive(hs);
+    // win = every hostile down (police are a complication, not the objective)
     if (!la.length || !lh.length) break;
     if (t % 100 === 0) {
       const c = la[0];

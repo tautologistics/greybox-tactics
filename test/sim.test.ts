@@ -1,10 +1,12 @@
-import { WEAPONS } from '../src/content/combat.ts';
+import { POLICE_RESPONSE, WEAPONS } from '../src/content/combat.ts';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   AGENT,
   HOSTILE,
+  POLICE,
+  unitById,
   coverAgainst,
   fireLine,
   hitChance,
@@ -299,7 +301,7 @@ describe('world', () => {
 
 describe('determinism', () => {
   function scripted(seed: number): World {
-    const w = createWorld({ seed, civilians: 40, hostiles: 8 });
+    const w = createWorld({ seed, civilians: 40, hostiles: 8, police: true });
     const ids = w.units.filter((u) => u.kind === AGENT).map((u) => u.id);
     const foe = w.units.find((u) => u.kind === HOSTILE)!.id;
     const orders: [number, number, number][] = [
@@ -738,5 +740,77 @@ describe('ammo', () => {
     step(w);
     expect(a.inv).toContain(3);
     expect(a.ammo[3]).toBe(2);
+  });
+});
+
+describe('police', () => {
+  const P = POLICE_RESPONSE;
+  function town(): World {
+    return createWorld({ seed: 5, agents: 1, civilians: 0, incidents: false, police: true });
+  }
+  const cops = (w: World) => w.units.filter((u) => u.kind === POLICE && u.hp > 0);
+
+  it('gunfire brings a squad after the delay, out of sight of the agents', () => {
+    const w = town();
+    const a = w.units[0];
+    issue(w, { t: 'event', kind: 0, x: a.x, y: a.y });
+    for (let i = 0; i < P.delay; i++) step(w);
+    expect(cops(w).length).toBe(0);
+    step(w);
+    expect(cops(w).length).toBe(P.squad);
+    for (const c of cops(w)) {
+      expect(dist(c.x, c.y, a.x, a.y)).toBeGreaterThan(P.arriveMin - 3000);
+    }
+    // a second report from the same scene does not send another car
+    issue(w, { t: 'event', kind: 0, x: a.x, y: a.y });
+    for (let i = 0; i < P.delay + 10; i++) step(w);
+    expect(w.squads.length).toBe(1);
+  });
+
+  it('police go after someone seen shooting and leave the others alone', () => {
+    const w = createWorld({ seed: 5, agents: 2, civilians: 0, incidents: false, size: 64, police: true });
+    w.map = openMap(40, 24);
+    w.vision = makeVision(w.map);
+    const [a, b] = w.units;
+    a.x = tileCenter(5);
+    a.y = tileCenter(5);
+    b.x = tileCenter(5);
+    b.y = tileCenter(15);
+    a.hp = a.maxHp = b.hp = b.maxHp = 100000;
+    issue(w, { t: 'spawn', kind: POLICE, x: tileCenter(15), y: tileCenter(10) });
+    const c = w.units[2];
+    w.squads.push({ group: 0, x: c.x, y: c.y, until: 100000, exitX: c.x, exitY: c.y, leaving: 0 });
+    for (let i = 0; i < 40; i++) step(w);
+    expect(c.alert).toBe(0);
+    expect(w.shots.length).toBe(0);
+    a.wanted = w.tick + P.wanted; // as if a had just fired
+    for (let i = 0; i < 40; i++) step(w);
+    expect(c.alert).toBe(1);
+    expect(c.target).toBe(a.id);
+    expect(w.shots.some((s) => s.from === c.id && s.to === a.id)).toBe(true);
+    expect(w.shots.some((s) => s.to === b.id)).toBe(false);
+  });
+
+  it('a quiet scene: the squad looks round, then leaves the map; its fallen stay', () => {
+    const w = town();
+    const a = w.units[0];
+    issue(w, { t: 'event', kind: 2, x: a.x + 20000, y: a.y });
+    for (let i = 0; i <= P.delay; i++) step(w);
+    const squad = cops(w);
+    squad[0].hp = 0; // one officer fell
+    for (let i = 0; i < P.stay + 3000 && w.squads.length; i++) step(w);
+    expect(w.squads.length).toBe(0);
+    expect(cops(w).length).toBe(0);
+    expect(w.units.filter((u) => u.kind === POLICE).length).toBe(1);
+    expect(unitById(w, a.id)).toBe(a);
+  });
+
+  it("police shots don't call more police", () => {
+    const w = town();
+    issue(w, { t: 'event', kind: 0, x: w.units[0].x, y: w.units[0].y });
+    for (let i = 0; i <= P.delay; i++) step(w);
+    const c = cops(w)[0];
+    addEvent(w, 0, c.x + 60000, c.y, false);
+    expect(w.dispatches.length).toBe(0);
   });
 });

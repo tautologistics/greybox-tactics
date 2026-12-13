@@ -2,7 +2,7 @@
 // metres: sim x -> world x, sim y -> world z.
 
 import * as THREE from 'three';
-import { AGENT, CIVILIAN, HOSTILE, isRoad, type GameMap, type Incident, type World } from '../sim/index.ts';
+import { AGENT, CIVILIAN, HOSTILE, POLICE, isRoad, type GameMap, type Incident, type World } from '../sim/index.ts';
 import { EVENT_KINDS } from '../content/events.ts';
 import { WEAPONS } from '../content/combat.ts';
 
@@ -162,6 +162,8 @@ export class Scene {
   private agentDeadMat = new THREE.MeshLambertMaterial({ color: 0x5a5a5a });
   private hostMesh!: THREE.InstancedMesh;
   private dropMesh: THREE.InstancedMesh | null = null;
+  private copMesh: THREE.InstancedMesh | null = null;
+  private copCap = 0;
   private dropCap = 0;
   private hostCap = 0;
   private barBg!: THREE.InstancedMesh;
@@ -420,7 +422,7 @@ export class Scene {
         this.scene.remove(b);
         b.dispose();
       }
-      this.barCap = fighters * 3 + 16;
+      this.barCap = fighters * 3 + 48; // room for police, who arrive later
       const g = new THREE.PlaneGeometry(1, 1);
       const mk = (op: number): THREE.InstancedMesh => {
         const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: op, depthTest: false, depthWrite: false });
@@ -460,6 +462,7 @@ export class Scene {
     const fogged = this.fogMode !== 'off';
     let ci = 0;
     let hi = 0;
+    let pi = 0;
     let bi = 0;
     let ai = 0;
     let wi = 0;
@@ -520,6 +523,17 @@ export class Scene {
         this.hostMesh.setColorAt(hi, this.tmpC.setHex(dead ? 0x4a2626 : u.alert ? 0xff3b3b : 0xc85050));
         hi++;
         if (!dead && (u.hp < u.maxHp || u.cover)) bi = this.bar(bi, x, z, u.hp / u.maxHp, false, u.cover);
+      } else if (u.kind === POLICE) {
+        if (fogged && !this.visAt(u.x, u.y)) continue;
+        if (!this.copMesh || pi >= this.copCap) {
+          this.growCops(pi);
+        }
+        this.tmpQ.setFromEuler(this.tmpE.set(0, yaw, dead ? Math.PI / 2 : 0, "YXZ"));
+        this.tmpM.compose(this.tmpP.set(x, dead ? 0.36 : 0, z), this.tmpQ, this.tmpS.set(1, 1, 1));
+        this.copMesh!.setMatrixAt(pi, this.tmpM);
+        this.copMesh!.setColorAt(pi, this.tmpC.setHex(dead ? 0x1d2a4a : u.alert ? 0x6fb0ff : 0x3d6fd8));
+        pi++;
+        if (!dead && u.hp < u.maxHp) bi = this.bar(bi, x, z, u.hp / u.maxHp, false, u.cover);
       } else if (u.kind === CIVILIAN) {
         // civilians only where the squad can see now
         if ((this.fogMode === 'explored' || this.fogMode === 'full') && !this.visAt(u.x, u.y)) continue;
@@ -532,6 +546,11 @@ export class Scene {
     this.civMesh.count = ci;
     this.civMesh.instanceMatrix.needsUpdate = true;
     this.hostMesh.count = hi;
+    if (this.copMesh) {
+      this.copMesh.count = pi;
+      this.copMesh.instanceMatrix.needsUpdate = true;
+      if (this.copMesh.instanceColor) this.copMesh.instanceColor.needsUpdate = true;
+    }
     this.hostMesh.instanceMatrix.needsUpdate = true;
     if (this.hostMesh.instanceColor) this.hostMesh.instanceColor.needsUpdate = true;
     this.barBg.count = this.barFg.count = bi;
@@ -607,6 +626,28 @@ export class Scene {
   }
 
   /** Tracers for recent shots and a muzzle flash for each new one. */
+  /** Police come and go, so their mesh grows on demand. */
+  private growCops(n: number): void {
+    const old = this.copMesh;
+    this.copCap = Math.max(16, this.copCap * 2);
+    this.copMesh = new THREE.InstancedMesh(this.agentGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), this.copCap);
+    this.copMesh.frustumCulled = false;
+    this.copMesh.count = 0;
+    if (old) {
+      for (let i = 0; i < n; i++) {
+        old.getMatrixAt(i, this.tmpM);
+        this.copMesh.setMatrixAt(i, this.tmpM);
+        if (old.instanceColor) {
+          old.getColorAt(i, this.tmpC);
+          this.copMesh.setColorAt(i, this.tmpC);
+        }
+      }
+      this.scene.remove(old);
+      old.dispose();
+    }
+    this.scene.add(this.copMesh);
+  }
+
   /** Weapons on the ground: small boxes in the weapon's colour, spinning slowly. */
   private syncDrops(fogged: boolean): void {
     const drops = this.world.drops;

@@ -5,6 +5,7 @@
 import {
   AGENT,
   HOSTILE,
+  POLICE,
   CIVILIAN,
   FORMATIONS,
   TICK_MS,
@@ -50,6 +51,7 @@ interface Settings {
   incidents: boolean;
   /** Hostiles on the map, in squads of four. */
   hostiles: number;
+  police: boolean;
   seed: number;
 }
 const DEFAULTS: Settings = {
@@ -66,6 +68,7 @@ const DEFAULTS: Settings = {
   miniLarge: true,
   incidents: true,
   hostiles: 8,
+  police: true,
   seed: 1,
 };
 const KEY = 'graybox-tactics.settings.v1';
@@ -117,6 +120,7 @@ const seenIncidents = new Set<number>();
 const downSeen = new Set<number>();
 const carried = new Map<number, number>();
 let pickups = 0;
+let squadsSeen = 0;
 let tickCost = 0;
 let fps = 60;
 const history: { x: number; z: number; yaw: number; pitch: number; dist: number }[] = [];
@@ -127,9 +131,10 @@ const rig = new CameraRig(64, 64);
 const mini = new Minimap($<HTMLCanvasElement>('mini'));
 
 function newWorld(seed: number): void {
-  world = createWorld({ seed, agents: 4, civilians: settings.civs, incidents: settings.incidents, size: settings.mapSize, hostiles: settings.hostiles });
+  world = createWorld({ seed, agents: 4, civilians: settings.civs, incidents: settings.incidents, size: settings.mapSize, hostiles: settings.hostiles, police: settings.police });
   downSeen.clear();
   carried.clear();
+  squadsSeen = 0;
   snapshotPrev();
   acc = 0;
   seenIncidents.clear();
@@ -300,7 +305,7 @@ function hostileNear(x: number, z: number, reach = 1.6): number | null {
   let best: number | null = null;
   let bd = reach * reach;
   for (const u of world.units) {
-    if (u.kind !== HOSTILE || u.hp <= 0) continue;
+    if ((u.kind !== HOSTILE && u.kind !== POLICE) || u.hp <= 0) continue;
     if (settings.fogMode !== 'off' && !world.vision.vis[Math.floor(u.y / 1000) * world.map.w + Math.floor(u.x / 1000)]) continue;
     const d = (mm(u.x) - x) ** 2 + (mm(u.y) - z) ** 2;
     if (d < bd) {
@@ -340,7 +345,7 @@ function attack(target: number): void {
   issue(world, { t: 'attack', ids: [...selected].sort((a, b) => a - b), target });
   const t = unitById(world, target)!;
   scene.flashMarker(mm(t.x), mm(t.y));
-  toast(`Attack: ${WEAPONS[t.weapon]?.label ?? 'armed'} hostile`);
+  toast(`Attack: ${WEAPONS[t.weapon]?.label ?? 'armed'} ${t.kind === POLICE ? 'officer' : 'hostile'}`);
 }
 
 function setStance(s: number): void {
@@ -579,6 +584,7 @@ function syncSettingsForm(): void {
   ($('sFog') as HTMLSelectElement).value = settings.fogMode;
   ($('sStats') as HTMLInputElement).checked = settings.stats;
   ($('sInc') as HTMLInputElement).checked = settings.incidents;
+  ($('sPolice') as HTMLInputElement).checked = settings.police;
   ($('sCivs') as HTMLSelectElement).value = String(settings.civs);
   ($('sHostiles') as HTMLSelectElement).value = String(settings.hostiles);
   ($('sSize') as HTMLSelectElement).value = String(settings.mapSize);
@@ -613,6 +619,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-event]').forEach((b) =>
 );
 bindCheck('sStats', 'stats');
 bindCheck('sInc', 'incidents');
+bindCheck('sPolice', 'police');
 $('sSize').addEventListener('change', (e) => {
   settings.mapSize = Number((e.target as HTMLSelectElement).value) || 192;
   saveSettings();
@@ -1419,6 +1426,9 @@ function frame(now: number): void {
     }
     carried.set(id, u.inv.length);
   }
+  // police: a new car on its way is heard as sirens
+  if (world.squads.length > squadsSeen) toast('Sirens: police arriving');
+  squadsSeen = world.squads.length;
   // casualties
   for (const u of world.units) {
     if (u.hp > 0 || u.kind === CIVILIAN || downSeen.has(u.id)) continue;
@@ -1427,6 +1437,8 @@ function frame(now: number): void {
       selected.delete(u.id);
       toast(`Agent ${agentList().indexOf(u.id) + 1} is down`);
       refreshButtons();
+    } else if (u.kind === POLICE) {
+      if (settings.fogMode === 'off' || world.vision.vis[Math.floor(u.y / 1000) * world.map.w + Math.floor(u.x / 1000)]) toast('Officer down');
     } else if (settings.fogMode === 'off' || world.vision.vis[Math.floor(u.y / 1000) * world.map.w + Math.floor(u.x / 1000)]) {
       const left = world.units.filter((v) => v.kind === HOSTILE && v.hp > 0).length;
       toast(left ? `Hostile down. ${left} left.` : 'All hostiles down');
@@ -1476,6 +1488,7 @@ function frame(now: number): void {
       `sim ${tickCost.toFixed(3)} ms/tick\n` +
       `pitch ${((rig.c.pitch * 180) / Math.PI).toFixed(0)}°  dist ${rig.c.dist.toFixed(0)} m\n` +
       `hostiles ${world.units.filter((u) => u.kind === HOSTILE && u.hp > 0).length} alive, ${world.units.filter((u) => u.kind === HOSTILE && u.alert && u.hp > 0).length} alert\n` +
+      `police ${world.units.filter((u) => u.kind === POLICE && u.hp > 0).length} on the streets, ${world.dispatches.length} on the way\n` +
       `explored ${((world.vision.seen.reduce((a, b) => a + b, 0) * 100) / world.vision.seen.length).toFixed(1)}%`;
   }
   requestAnimationFrame(frame);

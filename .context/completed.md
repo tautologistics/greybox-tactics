@@ -1,5 +1,9 @@
 # Completed
 
+- 2026-12-13: Police: reported trouble brings squads of three after 18 s from
+  a street out of sight, with a siren; they hunt anyone seen shooting (and
+  the wanted fight back), look round, then leave the map; attack orders work
+  on officers; Settings toggle; balance harness police scenarios; 49 tests.
 - 2026-12-13: Balance harness (`npm run balance`): scripted skirmishes over
   many seeds, prints win rate, survivors, time and hit rates per scenario.
 - 2026-12-12: Ammo and hit markers: per-gun magazines and reload times as

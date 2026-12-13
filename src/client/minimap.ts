@@ -3,7 +3,7 @@
 // show as sharp blips at their real spot; events only heard show as radar
 // echoes around a guessed spot. Unexplored ground looks like static.
 
-import { AGENT, HOSTILE, type World } from '../sim/index.ts';
+import { AGENT, HOSTILE, POLICE, type World } from '../sim/index.ts';
 import { isRoad } from '../sim/index.ts';
 import { EVENT_KINDS } from '../content/events.ts';
 import { incidentView, FOG_MODES, type FogMode } from './scene.ts';
@@ -107,10 +107,11 @@ export class Minimap {
       if (u.kind === AGENT) {
         g.fillStyle = u.hp <= 0 ? '#5a5a5a' : selected.has(u.id) ? '#1fb6ff' : '#f2f2f2';
         g.fillRect(x - 3, y - 3, 6, 6);
-      } else if (u.kind === HOSTILE) {
-        // enemies only while in sight, unless fog is off
+      } else if (u.kind === HOSTILE || u.kind === POLICE) {
+        // enemies and police only while in sight, unless fog is off
         if (this.fogMode !== 'off' && !vis) continue;
-        g.fillStyle = u.hp <= 0 ? '#5a3030' : '#ff3b3b';
+        if (u.kind === POLICE) g.fillStyle = u.hp <= 0 ? '#28324a' : '#4d9dff';
+        else g.fillStyle = u.hp <= 0 ? '#5a3030' : '#ff3b3b';
         g.beginPath();
         g.moveTo(x, y - 4);
         g.lineTo(x + 4, y + 3);

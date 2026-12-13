@@ -62,3 +62,6 @@ The in-game `?` button lists every control. Short version:
 - **Ammo:** guns hold a magazine and reload when empty (a strip under the
   health bar shows rounds or reload progress); agents draw a loaded spare
   rather than reload mid-fight, and top up between fights. An X marks each hit.
+- **Police:** gunfire, explosions and alarms bring a squad of three (blue)
+  after about 18 s. They hunt anyone they see shooting, agents included, then
+  leave a quiet scene. Toggle in Settings.

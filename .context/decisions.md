@@ -151,3 +151,17 @@ a loaded carried gun that reaches the target (an 8-tick swap) before it would
 reload. After TOPUP_AFTER (30) ticks with no target it reloads the hand gun,
 then spares; a spare's top-up is cancelled if a target appears. Drops keep the
 rounds left in the gun.
+
+## 2026-12-13 Police
+Police (unit kind 3) are neutral law: firing any gun makes the shooter
+`wanted` for 400 ticks; police treat wanted units as enemies and wanted units
+treat police as enemies (so agents who have fired will shoot at police, and
+hostiles who fired too). An attack order makes its target fair game regardless.
+Events with `police: true` (gunfire, explosion, alarm) report trouble: a squad
+already on a scene within 40 m stays longer and goes to look; otherwise one
+dispatch per scene, capped at 9 officers. Squads spawn on a road 30-55 m away,
+preferring tiles the agents can't see, make a siren event and walk in; after
+a quiet `stay` they walk back and the living leave the map (units can now be
+removed; unitById binary-searches when ids are no longer dense). Police
+gunfire doesn't report. `police` is a world option, off by default in the sim
+(tests, harness) and on by default in the client.

@@ -11,7 +11,7 @@ import { findPath, pathLength, smoothPath } from './path.ts';
 import { nextInt, seedRng, type RngState } from './rng.ts';
 import { makeVision, packBits, tileLine, unpackBits, updateVision, type Vision } from './vision.ts';
 import { EVENT_KINDS, type EventKind } from '../content/events.ts';
-import { CARRY_MAX, TOPUP_AFTER, COVER_PENALTY, COVER_SEEK_TILES, PICKUP_REACH, SWITCH_TICKS, DEFAULT_STANCE, HOSTILES_SEEK_COVER, STANCES, UNIT_TYPES, WEAPONS } from '../content/combat.ts';
+import { CARRY_MAX, POLICE_RESPONSE, TOPUP_AFTER, COVER_PENALTY, COVER_SEEK_TILES, PICKUP_REACH, SWITCH_TICKS, DEFAULT_STANCE, HOSTILES_SEEK_COVER, STANCES, UNIT_TYPES, WEAPONS } from '../content/combat.ts';
 
 export const TICK_HZ = 20;
 export const TICK_MS = 1000 / TICK_HZ;
@@ -19,6 +19,12 @@ export const TICK_MS = 1000 / TICK_HZ;
 export const AGENT = 0;
 export const CIVILIAN = 1;
 export const HOSTILE = 2;
+export const POLICE = 3;
+
+/** UNIT_TYPES row for a unit kind. */
+function typeOf(kind: number) {
+  return UNIT_TYPES[kind === AGENT ? 0 : kind === POLICE ? 2 : 1];
+}
 
 export const AGENT_RADIUS = 350;
 export const CIV_RADIUS = 300;
@@ -101,6 +107,8 @@ export interface Unit {
   reloading: number;
   /** Tick of this unit's last shot or last target (for topping up). */
   busyTick: number;
+  /** Seen firing: police hunt it until this tick. */
+  wanted: number;
   /** Agents: index into STANCES. */
   stance: number;
   /** Hostiles: 0 patrolling, 1 alerted. */
@@ -227,6 +235,29 @@ export interface WorldOptions {
   size?: number;
   /** Hostile units, in squads of four. */
   hostiles?: number;
+  /** Loud trouble brings police squads. */
+  police?: boolean;
+}
+
+/** A police squad answering a report. */
+export interface PoliceSquad {
+  group: number;
+  /** The scene it was sent to. */
+  x: number;
+  y: number;
+  /** Tick after which a quiet scene is left. */
+  until: number;
+  /** Where the car stopped (and where it leaves from). */
+  exitX: number;
+  exitY: number;
+  leaving: number;
+}
+
+/** A report waiting for a squad. */
+export interface Dispatch {
+  due: number;
+  x: number;
+  y: number;
 }
 
 export interface World {
@@ -248,6 +279,9 @@ export interface World {
   /** Weapons lying on the ground. */
   drops: Drop[];
   nextDrop: number;
+  squads: PoliceSquad[];
+  dispatches: Dispatch[];
+  nextGroup: number;
   /** Every command applied, with its tick. */
   log: Command[];
   /** Commands scheduled for future ticks (replay / scenarios). */
@@ -311,6 +345,7 @@ function makeUnit(id: number, kind: number, x: number, y: number): Unit {
     ammo: fullMags(),
     reloading: 0,
     busyTick: -1000,
+    wanted: -1,
   };
 }
 
@@ -332,6 +367,7 @@ export function createWorld(o: WorldOptions): World {
     incidents: o.incidents ?? true,
     size: Math.max(64, Math.min(512, o.size ?? 128)),
     hostiles: Math.max(0, Math.min(32, o.hostiles ?? 0)),
+    police: o.police ?? false,
   };
   const map = generateMap(opts.seed, opts.size, opts.size);
   const w: World = {
@@ -349,6 +385,9 @@ export function createWorld(o: WorldOptions): World {
     squadHurtTick: -1,
     drops: [],
     nextDrop: 1,
+    squads: [],
+    dispatches: [],
+    nextGroup: 1000,
     log: [],
     queue: [],
     stats: { pathsThisTick: 0, pathsTotal: 0 },
@@ -384,12 +423,23 @@ function addUnit(w: World, kind: number, x: number, y: number): Unit {
 export function unitById(w: World, id: number): Unit | undefined {
   // ids are dense and increasing; units are never removed in this prototype
   const u = w.units[id - 1];
-  return u && u.id === id ? u : w.units.find((v) => v.id === id);
+  if (u && u.id === id) return u;
+  // police squads leave the map, so ids stay sorted but not dense
+  let lo = 0;
+  let hi = w.units.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const v = w.units[mid];
+    if (v.id === id) return v;
+    if (v.id < id) lo = mid + 1;
+    else hi = mid - 1;
+  }
+  return undefined;
 }
 
 /** Give an agent or hostile its health and the next weapon in its type's rotation. */
 function arm(w: World, u: Unit): void {
-  const type = UNIT_TYPES[u.kind === AGENT ? 0 : 1];
+  const type = typeOf(u.kind);
   let n = 0;
   for (const v of w.units) if (v.kind === u.kind) n++;
   u.hp = u.maxHp = type.hp;
@@ -707,7 +757,7 @@ function applyCommand(w: World, c: Command): void {
     }
     case 'attack': {
       const t = unitById(w, c.target);
-      if (!t || t.hp <= 0 || t.kind !== HOSTILE) break;
+      if (!t || t.hp <= 0 || (t.kind !== HOSTILE && t.kind !== POLICE)) break;
       for (const id of c.ids) {
         const u = unitById(w, id);
         if (!u || u.kind !== AGENT || u.hp <= 0) continue;
@@ -960,8 +1010,8 @@ function clampToMap(w: World, v: number, max: number): number {
   return v < TILE ? TILE : v > max - TILE ? max - TILE : v;
 }
 
-/** Make an event happen now: record it and let nearby civilians react. */
-export function addEvent(w: World, kind: number, x: number, y: number): Incident | null {
+/** Make an event happen now. `report` false: nobody calls the police (their own shots). */
+export function addEvent(w: World, kind: number, x: number, y: number, report = true): Incident | null {
   const k = EVENT_KINDS[kind];
   if (!k) return null;
   const id = w.nextIncident++;
@@ -982,6 +1032,7 @@ export function addEvent(w: World, kind: number, x: number, y: number): Incident
   w.incidents.push(inc);
   reactCrowd(w, inc, k);
   hostilesHear(w, inc, k);
+  if (k.police && report && w.opts.police) reportTrouble(w, x, y);
   return inc;
 }
 
@@ -1235,7 +1286,11 @@ function pickups(w: World): void {
   }
 }
 
-function isEnemy(a: Unit, b: Unit): boolean {
+function isEnemy(w: World, a: Unit, b: Unit): boolean {
+  if (a.kind === CIVILIAN || b.kind === CIVILIAN) return false;
+  // police go after anyone seen shooting, and those wanted fight back
+  if (a.kind === POLICE) return b.kind !== POLICE && b.wanted > w.tick;
+  if (b.kind === POLICE) return a.wanted > w.tick;
   return (a.kind === AGENT && b.kind === HOSTILE) || (a.kind === HOSTILE && b.kind === AGENT);
 }
 
@@ -1276,7 +1331,8 @@ function fireClear(w: World, a: Unit, b: Unit): boolean {
 
 /** In weapon range with a clear line of fire. */
 function canHit(w: World, u: Unit, t: Unit): boolean {
-  if (t.hp <= 0 || u.weapon < 0 || !isEnemy(u, t)) return false;
+  // an attack order makes its target an enemy, even an officer who isn't after you yet
+  if (t.hp <= 0 || u.weapon < 0 || (!isEnemy(w, u, t) && u.focus !== t.id)) return false;
   if (dist(u.x, u.y, t.x, t.y) > reach(u)) return false;
   return fireClear(w, u, t);
 }
@@ -1307,7 +1363,7 @@ function chase(w: World, u: Unit, x: number, y: number): void {
 
 function alertGroup(w: World, group: number, x: number, y: number): void {
   for (const v of w.units) {
-    if (v.kind !== HOSTILE || v.group !== group || v.hp <= 0) continue;
+    if ((v.kind !== HOSTILE && v.kind !== POLICE) || v.group !== group || v.hp <= 0) continue;
     if (!v.alert) {
       v.alert = 1;
       v.maxSpeed = AGENT_SPEED;
@@ -1363,7 +1419,7 @@ function patrolTile(w: World, cx: number, cy: number): [number, number] | null {
 }
 
 function isLeader(w: World, u: Unit): boolean {
-  for (const v of w.units) if (v.kind === HOSTILE && v.group === u.group && v.hp > 0) return v.id === u.id;
+  for (const v of w.units) if (v.kind === u.kind && v.group === u.group && v.hp > 0) return v.id === u.id;
   return false;
 }
 
@@ -1419,6 +1475,176 @@ function hostileThink(w: World, u: Unit): void {
   if (dist(u.x, u.y, u.lastX, u.lastY) > 2500 && (w.tick + u.id) % 20 === 0) chase(w, u, u.lastX, u.lastY);
 }
 
+// ---------------------------------------------------------------- police
+
+/** Someone phoned it in: send a squad, or bring the one already nearby. */
+function reportTrouble(w: World, x: number, y: number): void {
+  const P = POLICE_RESPONSE;
+  for (const sq of w.squads) {
+    if (sq.leaving || dist(sq.x, sq.y, x, y) > P.scene) continue;
+    sq.until = Math.max(sq.until, w.tick + P.stay);
+    for (const v of w.units) {
+      if (v.kind === POLICE && v.group === sq.group && v.hp > 0 && !v.alert) {
+        alertGroup(w, sq.group, x, y);
+        break;
+      }
+    }
+    return;
+  }
+  for (const d of w.dispatches) if (dist(d.x, d.y, x, y) <= P.scene) return;
+  let live = 0;
+  for (const v of w.units) if (v.kind === POLICE && v.hp > 0) live++;
+  if (live + P.squad * (w.dispatches.length + 1) > P.max) return;
+  w.dispatches.push({ due: w.tick + P.delay, x, y });
+}
+
+/** Where the car stops: a road tile some way off, out of the squad's sight if it can be. */
+function arrivalTile(w: World, x: number, y: number): [number, number] | null {
+  const m = w.map;
+  const lo = idiv(POLICE_RESPONSE.arriveMin, TILE);
+  const hi = idiv(POLICE_RESPONSE.arriveMax, TILE);
+  const cx = tileOf(x);
+  const cy = tileOf(y);
+  let fallback: [number, number] | null = null;
+  for (let tries = 0; tries < 48; tries++) {
+    const tx = cx - hi + nextInt(w.rng, hi * 2 + 1);
+    const ty = cy - hi + nextInt(w.rng, hi * 2 + 1);
+    if (tx < 2 || ty < 2 || tx >= m.w - 2 || ty >= m.h - 2) continue;
+    if (!isRoad(tx, ty) || isBlocked(m, tx, ty)) continue;
+    const d = dist(tx, ty, cx, cy);
+    if (d < lo || d > hi) continue;
+    if (!w.vision.vis[ty * m.w + tx]) return [tx, ty];
+    fallback ??= [tx, ty];
+  }
+  return fallback ?? randomWalkableTile(w, cx, cy, hi);
+}
+
+function squadIds(w: World, group: number): number[] {
+  const ids: number[] = [];
+  for (const v of w.units) if (v.kind === POLICE && v.group === group && v.hp > 0) ids.push(v.id);
+  return ids;
+}
+
+function sendSquad(w: World, group: number, x: number, y: number, speed: number): void {
+  const ids = squadIds(w, group);
+  for (const id of ids) unitById(w, id)!.maxSpeed = speed;
+  if (ids.length) applyMove(w, { t: 'move', ids, x, y, formation: 'wedge', spacing: 1600, together: true });
+}
+
+function dispatchPolice(w: World): void {
+  if (!w.dispatches.length) return;
+  const P = POLICE_RESPONSE;
+  for (let i = 0; i < w.dispatches.length; i++) {
+    const d = w.dispatches[i];
+    if (d.due > w.tick) continue;
+    w.dispatches.splice(i--, 1);
+    const t = arrivalTile(w, d.x, d.y);
+    if (!t) continue;
+    const group = w.nextGroup++;
+    const cx = tileCenter(t[0]);
+    const cy = tileCenter(t[1]);
+    for (let k = 0; k < P.squad; k++) {
+      const u = addUnit(w, POLICE, cx + ((k & 1) * 2 - 1) * 700, cy + ((k >> 1) * 2 - 1) * 700);
+      u.group = group;
+    }
+    w.squads.push({ group, x: d.x, y: d.y, until: w.tick + P.stay + 600, exitX: cx, exitY: cy, leaving: 0 });
+    const siren = EVENT_KINDS.findIndex((k) => !k.police && k.id === 'siren');
+    if (siren >= 0) addEvent(w, siren, cx, cy);
+    sendSquad(w, group, d.x, d.y, AGENT_SPEED);
+  }
+}
+
+/** The nearest wanted unit this officer can see. */
+function spotWanted(w: World, u: Unit): Unit | null {
+  const base = typeOf(POLICE).spot;
+  let best: Unit | null = null;
+  let bd = Infinity;
+  for (const a of w.units) {
+    if (a.hp <= 0 || a.wanted <= w.tick || a.kind === POLICE || a.kind === CIVILIAN) continue;
+    const d = dist(u.x, u.y, a.x, a.y);
+    const reach = a.kind === AGENT ? idiv(base * STANCES[a.stance].noticed, 100) : base;
+    if (d >= bd || d > reach || !clearLine(w, u, a)) continue;
+    best = a;
+    bd = d;
+  }
+  return best;
+}
+
+/** A walkable tile a few metres from a scene, for officers looking round. */
+function sceneTile(w: World, x: number, y: number): [number, number] | null {
+  const m = w.map;
+  const cx = tileOf(x);
+  const cy = tileOf(y);
+  for (let tries = 0; tries < 16; tries++) {
+    const tx = cx - 18 + nextInt(w.rng, 37);
+    const ty = cy - 18 + nextInt(w.rng, 37);
+    if (tx < 2 || ty < 2 || tx >= m.w - 2 || ty >= m.h - 2 || isBlocked(m, tx, ty)) continue;
+    const d = dist(tx, ty, cx, cy);
+    if (d >= 5 && d <= 18) return [tx, ty];
+  }
+  return null;
+}
+
+/** The squad drives off: living officers leave the map; the fallen stay. */
+function despawnSquad(w: World, sq: PoliceSquad): void {
+  w.units = w.units.filter((v) => !(v.kind === POLICE && v.group === sq.group && v.hp > 0));
+  w.squads = w.squads.filter((q) => q !== sq);
+}
+
+function policeThink(w: World, u: Unit): void {
+  if ((w.tick + u.id) % 4 === 0) {
+    const a = spotWanted(w, u);
+    if (a) alertGroup(w, u.group, a.x, a.y);
+  }
+  const sq = w.squads.find((q) => q.group === u.group);
+  if (u.alert) {
+    const t = u.target ? unitById(w, u.target) : undefined;
+    if (t && canHit(w, u, t)) {
+      u.lastX = t.x;
+      u.lastY = t.y;
+      u.alertTick = w.tick;
+      if (u.chasing === 2) {
+        if (!u.moving) u.chasing = 0;
+        return;
+      }
+      if (u.moving) stopHere(u);
+      u.chasing = 0;
+      seekCover(w, u, t);
+      return;
+    }
+    if (u.moving) return;
+    if (w.tick - u.alertTick > POLICE_RESPONSE.search) {
+      u.alert = 0;
+      u.maxSpeed = PATROL_SPEED;
+      u.idle = 20;
+      if (sq && !sq.leaving) sq.until = Math.max(sq.until, w.tick + (POLICE_RESPONSE.stay >> 1));
+      return;
+    }
+    if (dist(u.x, u.y, u.lastX, u.lastY) > 2500 && (w.tick + u.id) % 20 === 0) chase(w, u, u.lastX, u.lastY);
+    return;
+  }
+  if (!sq || u.moving || !isLeader(w, u)) return;
+  for (const v of w.units) if (v.kind === POLICE && v.group === u.group && v.hp > 0 && v.alert) return;
+  if (sq.leaving) {
+    if (dist(u.x, u.y, sq.exitX, sq.exitY) < 4000 || w.tick > sq.until + 1200) despawnSquad(w, sq);
+    else if ((w.tick + u.id) % 20 === 0) sendSquad(w, sq.group, sq.exitX, sq.exitY, PATROL_SPEED);
+    return;
+  }
+  if (w.tick >= sq.until) {
+    sq.leaving = 1;
+    sendSquad(w, sq.group, sq.exitX, sq.exitY, PATROL_SPEED);
+    return;
+  }
+  if (u.idle > 0) {
+    u.idle--;
+    return;
+  }
+  // look round the scene
+  u.idle = 30 + nextInt(w.rng, 50);
+  const t = sceneTile(w, sq.x, sq.y);
+  if (t) sendSquad(w, sq.group, tileCenter(t[0]), tileCenter(t[1]), PATROL_SPEED);
+}
+
 function agentThink(w: World, u: Unit): void {
   if (u.focus) {
     // attack order: close in until there is a clear shot
@@ -1470,7 +1696,7 @@ function agentThink(w: World, u: Unit): void {
 }
 
 function pickTarget(w: World, u: Unit): Unit | null {
-  if (u.kind === HOSTILE && !u.alert) return null;
+  if ((u.kind === HOSTILE || u.kind === POLICE) && !u.alert) return null;
   if (u.kind === AGENT && !u.focus && !STANCES[u.stance].fireAtWill) {
     // covert: hold fire unless the squad has been shot at in the last 10 s
     if (w.squadHurtTick < 0 || w.tick - w.squadHurtTick > 200) return null;
@@ -1484,12 +1710,12 @@ function pickTarget(w: World, u: Unit): Unit | null {
     const t = unitById(w, u.target);
     if (t && canHit(w, u, t)) return t;
   }
-  const tactics = UNIT_TYPES[u.kind === AGENT ? 0 : 1].tactics;
+  const tactics = typeOf(u.kind).tactics;
   let best: Unit | null = null;
   let bs = -Infinity;
   const range = reach(u);
   for (const t of w.units) {
-    if (t.hp <= 0 || !isEnemy(u, t)) continue;
+    if (t.hp <= 0 || !isEnemy(w, u, t)) continue;
     const d = dist(u.x, u.y, t.x, t.y);
     if (d > range || !fireClear(w, u, t)) continue;
     const s = tactics * threat(t, u) - idiv((100 - tactics) * d, 10);
@@ -1516,7 +1742,7 @@ function hurt(w: World, t: Unit, src: Unit, dmg: number): void {
   t.hp = Math.max(0, t.hp - dmg);
   t.hurtTick = w.tick;
   if (t.kind === AGENT) w.squadHurtTick = w.tick;
-  if (t.kind === HOSTILE) alertGroup(w, t.group, src.x, src.y);
+  if (t.kind === HOSTILE || t.kind === POLICE) alertGroup(w, t.group, src.x, src.y);
   if (t.hp === 0) {
     stopHere(t);
     t.target = 0;
@@ -1533,6 +1759,7 @@ function fire(w: World, u: Unit, t: Unit): void {
   u.cooldown = wk.cooldown;
   u.ammo[u.weapon]--;
   u.busyTick = w.tick;
+  if (u.kind !== POLICE) u.wanted = w.tick + POLICE_RESPONSE.wanted;
   if (!u.moving) [u.fx, u.fy] = normalize(t.x - u.x, t.y - u.y);
   let x1 = t.x;
   let y1 = t.y;
@@ -1548,7 +1775,7 @@ function fire(w: World, u: Unit, t: Unit): void {
     for (const inc of w.incidents) {
       if (inc.kind === wk.noise && w.tick - inc.tick < 30 && dist(inc.x, inc.y, u.x, u.y) < 12000) return;
     }
-    addEvent(w, wk.noise, u.x, u.y);
+    addEvent(w, wk.noise, u.x, u.y, u.kind !== POLICE);
   }
 }
 
@@ -1622,7 +1849,10 @@ export function step(w: World): void {
   // Reset after commands so live issue() and replayed commands see the same budget.
   w.stats.pathsThisTick = 0;
   for (const u of w.units) if (u.kind === CIVILIAN) civilianThink(w, u);
+  dispatchPolice(w);
   for (const u of w.units) if (u.kind === HOSTILE && u.hp > 0) hostileThink(w, u);
+  // a squad can leave the map mid-loop, so walk a copy
+  for (const u of w.units.filter((v) => v.kind === POLICE && v.hp > 0)) policeThink(w, u);
   for (const u of w.units) if (u.kind === AGENT && u.hp > 0) agentThink(w, u);
   pace(w);
   for (const u of w.units) moveUnit(u);
@@ -1674,12 +1904,23 @@ export function hashWorld(w: World): string {
       h.int(u.ammo[k]);
     }
     h.int(u.reloading);
+    h.int(u.wanted);
   }
   h.int(w.squadHurtTick);
   for (const d of w.drops) {
     h.int(d.id);
     h.int(d.weapon);
     h.int(d.ammo);
+    h.int(d.x);
+    h.int(d.y);
+  }
+  for (const q of w.squads) {
+    h.int(q.group);
+    h.int(q.until);
+    h.int(q.leaving);
+  }
+  for (const d of w.dispatches) {
+    h.int(d.due);
     h.int(d.x);
     h.int(d.y);
   }
@@ -1713,6 +1954,9 @@ export interface Snapshot {
   squadHurtTick?: number;
   drops?: Drop[];
   nextDrop?: number;
+  squads?: PoliceSquad[];
+  dispatches?: Dispatch[];
+  nextGroup?: number;
   log: Command[];
   queue: Command[];
 }
@@ -1733,6 +1977,9 @@ export function snapshot(w: World): Snapshot {
       squadHurtTick: w.squadHurtTick,
       drops: w.drops,
       nextDrop: w.nextDrop,
+      squads: w.squads,
+      dispatches: w.dispatches,
+      nextGroup: w.nextGroup,
       log: w.log,
       queue: w.queue,
     }),
@@ -1744,6 +1991,7 @@ export function restore(s: Snapshot): World {
   const size = c.opts.size ?? 128;
   const map = generateMap(c.opts.seed, size, size);
   c.opts.size = size;
+  c.opts.police ??= false;
   const w: World = {
     opts: c.opts,
     map,
@@ -1777,6 +2025,7 @@ export function restore(s: Snapshot): World {
       ammo: u.ammo ?? fullMags(),
       reloading: u.reloading ?? 0,
       busyTick: u.busyTick ?? -1000,
+      wanted: u.wanted ?? -1,
     })),
     nextId: c.nextId,
     incidents: c.incidents,
@@ -1787,6 +2036,9 @@ export function restore(s: Snapshot): World {
     squadHurtTick: c.squadHurtTick ?? -1,
     drops: c.drops ?? [],
     nextDrop: c.nextDrop ?? 1,
+    squads: c.squads ?? [],
+    dispatches: c.dispatches ?? [],
+    nextGroup: c.nextGroup ?? 1000,
     log: c.log,
     queue: c.queue,
     stats: { pathsThisTick: 0, pathsTotal: 0 },
