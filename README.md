@@ -198,11 +198,12 @@ The in-game `?` button lists every control. Short version:
   street, never run along one.
 - **Railway and expressway:** cities of 128 m and up get a raised railway down
   one street and a raised expressway down a street the other way, each on
-  pillars along the pavement. Trains run both ways to a timetable and stop at
-  stations; climb the stairs at either end of a station to stand on its
-  platform. Expressway traffic runs over the city without touching the
-  streets below. Tap a train with agents selected: they make for the station
-  nearest them on that line and board the next train going that way. Aboard,
+  pillars along the pavement. Trains run both ways to a timetable. A station
+  has a platform on each side, one beside each track, and a train stops only
+  beside its own; climb the stairs at either end to stand on a platform. Expressway traffic runs over the city without touching the
+  streets below. Tap a train with agents selected: they make for the nearest
+  platform on that train's side and board the next train going that way (a
+  train at the end of its line takes nobody, so they head back a station). Aboard,
   tap anywhere and they get off at the station nearest it and walk on; Get off
   (or I) leaves at the next station. Riders can't shoot or be shot. The
   expressway can't be driven on yet.
@@ -212,7 +213,7 @@ The in-game `?` button lists every control. Short version:
   drives in with four officers who get out where you tapped and stay. Nobody
   turns up on their own there: no police called by gunfire, no gang backup,
   no fire engines or ambulances. One raised railway crosses it with two
-  stations and their stairs, and trains run on it, to try boarding and riding.
+  stations, each with a platform and stairs on both sides, and trains run on it, to try boarding and riding.
   Set gangs to Hold fire,
   Normal or Hunt and police to Stay out, Normal or Shoot on sight; switch
   Corrupt cops on or off; clear any kind. Step one tick or half a second while

@@ -44,6 +44,7 @@ import {
   type Command,
   POSTURES,
   trainState,
+  servesLane,
   trainsAt,
   type Mover,
 } from '../sim/index.ts';
@@ -1149,9 +1150,10 @@ function trainUnder(sx: number, sy: number): Mover | null {
 }
 
 /**
- * Tap a train with agents selected: they head for the station nearest them on
- * that line, and board the next train going that way. Riders tapping their own
- * train do nothing.
+ * Tap a train with agents selected: they head for the platform on that train's
+ * side nearest them, from which that track still goes somewhere, and board the
+ * next train going that way. When the tapped train stands at that platform and
+ * they're on it, they step straight on. Riders tapping their own train do nothing.
  */
 function boardTap(sx: number, sy: number): boolean {
   const c = trainUnder(sx, sy);
@@ -1164,26 +1166,35 @@ function boardTap(sx: number, sy: number): boolean {
   const cx = us.reduce((a, u) => a + u.x, 0) / us.length;
   const cy = us.reduce((a, u) => a + u.y, 0) / us.length;
   const mid = (k: number): number => r.stations[k].b0 + r.stations[k].b1;
-  const ks = r.stations.map((_, k) => k);
-  // the end of the line that way takes nobody on
-  const last = ks.reduce((a, k) => ((lane === 0 ? mid(k) > mid(a) : mid(k) < mid(a)) ? k : a), 0);
-  let best = -1;
-  let bd = Infinity;
-  for (const k of ks) {
-    if (k === last && ks.length > 1) continue;
-    const d = r.stations[k].door;
-    const dd = Math.hypot((d % m.w) * 1000 + 500 - cx, Math.floor(d / m.w) * 1000 + 500 - cy);
-    if (dd < bd) {
-      bd = dd;
-      best = k;
-    }
+  // only the platforms beside that train's track
+  const ks = r.stations.map((_, k) => k).filter((k) => servesLane(r.stations[k], lane));
+  if (!ks.length) {
+    toast('That train has no platform on its side');
+    return true;
   }
-  if (best < 0) return true;
+  const far = (k: number): number => {
+    const d = r.stations[k].door;
+    return Math.hypot((d % m.w) * 1000 + 500 - cx, Math.floor(d / m.w) * 1000 + 500 - cy);
+  };
+  // the end of the line that way takes nobody on
+  const last = ks.reduce((a, k) => ((lane === 0 ? mid(k) > mid(a) : mid(k) < mid(a)) ? k : a), ks[0]);
+  const near = ks.reduce((a, k) => (far(k) < far(a) ? k : a), ks[0]);
+  let best = -1;
+  for (const k of ks) if ((k !== last || ks.length === 1) && (best < 0 || far(k) < far(best))) best = k;
   issue(world, { t: 'board', ids: us.map((u) => u.id).sort((a, b) => a - b), station: best, lane });
   const d = r.stations[best].door;
   scene.flashMarker((d % m.w) + 0.5, Math.floor(d / m.w) + 0.5);
-  const here = trainState(m, lane, world.tick)?.stop === best && us.every((u) => u.layer === r.stations[best].roof);
-  toast(here ? 'Boarding' : 'Heading for the nearest station on that line to catch the next train that way');
+  const t = trainState(m, lane, world.tick);
+  const onIt = us.every((u) => u.layer === r.stations[best].roof);
+  const msg =
+    t?.stop === best && onIt
+      ? 'Boarding'
+      : near === last && near !== best
+        ? 'That train ends at the station nearest them, so they head back one station to catch the next one going that way'
+        : onIt
+          ? 'Waiting on the platform for the next train that way'
+          : 'Climbing to the platform on that side to catch the next train that way';
+  toast(msg);
   return true;
 }
 

@@ -48,8 +48,10 @@ export interface GameMap {
 
 /** A raised line along a whole street: vert = runs north-south; c = the
  *  street's first road column (or row); h = deck height in decimetres;
- *  stations: platform stretches along it, first and last tile (rail only),
- *  on the east (or south) side or the other. */
+ *  stations: platforms along it, first and last tile (rail only), on the east
+ *  (or south) side or the other. A station has a platform on each side; each
+ *  is its own entry, and only the train on the track beside it stops there
+ *  (east: the second track, the one running against the street). */
 export interface Transit {
   vert: boolean;
   c: number;
@@ -728,8 +730,9 @@ function addWalkways(m: GameMap, blocks: number, forceRail = false): void {
     };
     if (railC >= 0) {
       const t = line(railVert, railC, RAIL_HEIGHT);
-      // stations every other block: a platform on one side over the pavement
-      // and the kerb lane, a stair head at each end and a stair beyond it
+      // stations every other block (every block on the testing ground): a
+      // platform on each side over the pavement and the kerb lane, beside its own
+      // track, a stair head at each end and a stair beyond it
       const segs = Math.floor(((railVert ? m.h : m.w) - 1 - ROAD_WIDTH) / P);
       for (let l = forceRail ? 0 : 1; l < segs; l += forceRail ? 1 : 2) {
         const first = nextInt(trng, 2) === 1;
@@ -746,26 +749,27 @@ function addWalkways(m: GameMap, blocks: number, forceRail = false): void {
             }
           }
         }
-        // the long platform on either side, else a shorter one
-        const tries: [boolean, number][] = [[first, 0], [!first, 0], [first, 3], [!first, 3]];
-        if (forceRail) tries.push([first, 6], [!first, 6]);
-        for (const [east, cut] of tries) {
-          const pave = east ? railC + ROAD_WIDTH : railC - 1;
-          const kerb = east ? railC + ROAD_WIDTH - 1 : railC;
-          // the whole pavement between two crossings, less a tile at each end for the stairs
-          const b0 = l * P + ROAD_WIDTH + 1 + cut;
-          const b1 = (l + 1) * P - 2 - cut;
-          const decks = [...rect(railVert, pave, pave, b0 + 1, b1 - 1), ...rect(railVert, kerb, kerb, b0, b1)];
-          if (decks.some(([x, y]) => !open(x, y) || (!isRoad(x, y, m) && m.blocked[y * m.w + x]) || (m.park && m.park[y * m.w + x]) || roof[y * m.w + x])) continue;
-          const heads = [at(railVert, pave, b0), at(railVert, pave, b1)];
-          const lands = [at(railVert, pave, b0 - 1), at(railVert, pave, b1 + 1)];
-          // the street is marked used, so check the ends here rather than with fits
-          if (!heads.every(clearGround) || !lands.every(clearGround)) continue;
-          build({ decks, heads, landings: lands.map((x) => [x]) }, lands, RAIL_HEIGHT);
-          roofs[roofs.length - 1].station = true;
-          const [dx, dy] = at(railVert, kerb, (b0 + b1) >> 1);
-          t.stations.push({ b0, b1, east, roof: roofs.length, door: dy * m.w + dx });
-          break;
+        // a platform on each side, one for each track, each as long as it fits
+        const cuts = [0, 3, 6];
+        for (const east of [first, !first]) {
+          for (const cut of cuts) {
+            const pave = east ? railC + ROAD_WIDTH : railC - 1;
+            const kerb = east ? railC + ROAD_WIDTH - 1 : railC;
+            // the whole pavement between two crossings, less a tile at each end for the stairs
+            const b0 = l * P + ROAD_WIDTH + 1 + cut;
+            const b1 = (l + 1) * P - 2 - cut;
+            const decks = [...rect(railVert, pave, pave, b0 + 1, b1 - 1), ...rect(railVert, kerb, kerb, b0, b1)];
+            if (decks.some(([x, y]) => !open(x, y) || (!isRoad(x, y, m) && m.blocked[y * m.w + x]) || (m.park && m.park[y * m.w + x]) || roof[y * m.w + x])) continue;
+            const heads = [at(railVert, pave, b0), at(railVert, pave, b1)];
+            const lands = [at(railVert, pave, b0 - 1), at(railVert, pave, b1 + 1)];
+            // the street is marked used, so check the ends here rather than with fits
+            if (!heads.every(clearGround) || !lands.every(clearGround)) continue;
+            build({ decks, heads, landings: lands.map((x) => [x]) }, lands, RAIL_HEIGHT);
+            roofs[roofs.length - 1].station = true;
+            const [dx, dy] = at(railVert, kerb, (b0 + b1) >> 1);
+            t.stations.push({ b0, b1, east, roof: roofs.length, door: dy * m.w + dx });
+            break;
+          }
         }
       }
       pillars(t);

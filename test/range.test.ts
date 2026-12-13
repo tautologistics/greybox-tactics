@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { VEHICLE } from '../src/content/vehicles.ts';
 import { SQUAD_LINK } from '../src/content/combat.ts';
-import { trainState } from '../src/sim/transit.ts';
+import { servesLane, trainState } from '../src/sim/transit.ts';
+import { tileOf } from '../src/sim/map.ts';
 import { AGENT, CIVILIAN, HOSTILE, POLICE, createWorld, enemyRamp, hashWorld, issue, restore, snapshot, step, type World } from '../src/sim/index.ts';
 
 /** A bare testing ground: four agents, nobody else. */
@@ -320,33 +321,66 @@ describe('testing ground: only what is placed', () => {
 });
 
 describe('testing ground railway', () => {
-  it('has one raised line with two stations that agents ride between, and replays the same', () => {
-    const w = createWorld({ seed: 7, size: 80, hostiles: 0, civilians: 0, mission: false, lookouts: false, hideouts: 0, incidents: false, traffic: 0, rail: true });
-    const m = w.map;
+  const railRange = (): World => createWorld({ seed: 7, size: 80, hostiles: 0, civilians: 0, mission: false, lookouts: false, hideouts: 0, incidents: false, traffic: 0, rail: true });
+
+  it('has one raised line with two stations, a platform with stairs beside each track', () => {
+    const m = railRange().map;
     expect(m.rail).toBeDefined();
     expect(m.skyway).toBeUndefined();
-    expect(m.rail!.stations.length).toBe(2);
-    for (const s of m.rail!.stations) expect(m.roofs![s.roof - 1].landings.length).toBe(2);
+    const st = m.rail!.stations;
+    expect(st.length).toBe(4);
+    expect(st.filter((s) => s.east).length).toBe(2);
+    for (const s of st) expect(m.roofs![s.roof - 1].landings.length).toBe(2);
+    // two stations: the platforms pair up along the street
+    expect(new Set(st.map((s) => Math.floor(s.b0 / 26))).size).toBe(2);
     // a city of the same size without the switch has none
     expect(range(7).map.rail).toBeUndefined();
+  });
+
+  for (const lane of [0, 1]) {
+    it(`agents ride the ${lane ? 'second' : 'first'} track from one station to the other`, () => {
+      const w = railRange();
+      const m = w.map;
+      const r = m.rail!;
+      // this track's platforms, in the order its train meets them
+      const ks = r.stations.map((_, k) => k).filter((k) => servesLane(r.stations[k], lane));
+      ks.sort((a, b) => (lane === 0 ? 1 : -1) * (r.stations[a].b0 - r.stations[b].b0));
+      expect(ks.length).toBe(2);
+      const ids = w.units.filter((u) => u.kind === AGENT).map((u) => u.id);
+      const us = ids.map((id) => w.units.find((u) => u.id === id)!);
+      issue(w, { t: 'board', ids, station: ks[0], lane });
+      for (let t = 0; t < 8000 && !us.every((u) => u.ride < 0); t++) step(w);
+      expect(us.every((u) => u.ride === -(lane + 1))).toBe(true);
+      // the train they got on stands beside their platform
+      const t0 = trainState(m, lane, w.tick)!;
+      expect(t0.stop).toBe(ks[0]);
+      expect(t0.ahead).toEqual([ks[1]]);
+      for (let t = 0; t < 2000 && trainState(m, lane, w.tick)!.stop >= 0; t++) step(w);
+      // Get off: at the next station, onto the platform beside the track
+      issue(w, { t: 'exit', ids });
+      for (let t = 0; t < 4000 && us.some((u) => u.ride < 0); t++) step(w);
+      expect(us.every((u) => u.ride === 0 && u.layer === r.stations[ks[1]].roof)).toBe(true);
+      // and down the stairs to the street
+      const [gx, gy] = [tileOf(us[0].x) * 1000 + 500, tileOf(us[0].y) * 1000 + 500];
+      const away = r.vert ? [gx + (r.stations[ks[1]].east ? 6000 : -6000), gy] : [gx, gy + (r.stations[ks[1]].east ? 6000 : -6000)];
+      issue(w, { t: 'move', ids, x: away[0], y: away[1], formation: 'line', spacing: 1500, together: false });
+      for (let t = 0; t < 3000 && us.some((u) => u.moving); t++) step(w);
+      expect(us.every((u) => u.layer === 0)).toBe(true);
+    });
+  }
+
+  it('replays a ride the same after a save', () => {
+    const w = railRange();
+    const r = w.map.rail!;
+    const k = r.stations.findIndex((s) => !s.east && s.b0 < 26);
     const ids = w.units.filter((u) => u.kind === AGENT).map((u) => u.id);
-    const us = ids.map((id) => w.units.find((u) => u.id === id)!);
-    issue(w, { t: 'board', ids, station: 0 });
-    run(w, 1);
-    for (let t = 0; t < 8000 && !us.every((u) => u.ride < 0); t++) step(w);
-    expect(us.every((u) => u.ride < 0 && u.ride === us[0].ride)).toBe(true);
-    // once the train pulls out
-    const lane = -us[0].ride - 1;
-    for (let t = 0; t < 2000 && trainState(m, lane, w.tick)!.stop >= 0; t++) step(w);
-    expect(trainState(m, lane, w.tick)!.ahead).toEqual([1]);
+    issue(w, { t: 'board', ids, station: k, lane: 0 });
+    run(w, 900);
     const copy = restore(snapshot(w));
-    expect(copy.map.rail!.stations.length).toBe(2);
-    // off at the other station
     issue(w, { t: 'exit', ids });
     issue(copy, { t: 'exit', ids });
-    for (let t = 0; t < 4000 && us.some((u) => u.ride < 0); t++) step(w);
-    expect(us.every((u) => u.ride === 0 && u.layer === m.rail!.stations[1].roof)).toBe(true);
-    while (copy.tick < w.tick) step(copy);
+    run(w, 1500);
+    run(copy, 1500);
     expect(hashWorld(copy)).toBe(hashWorld(w));
   });
 });

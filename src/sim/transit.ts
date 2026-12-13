@@ -65,6 +65,12 @@ export function stationMid(s: { b0: number; b1: number }): number {
   return ((s.b0 + s.b1 + 1) * TILE) >> 1;
 }
 
+/** Whether a platform is beside this track (0 runs with the street on the west
+ *  or north side, 1 against it on the east or south side). */
+export function servesLane(s: { east: boolean }, lane: number): boolean {
+  return s.east === (lane === 1);
+}
+
 /** The train on one track (0 runs with the street, 1 against it), or null while it is off the map. */
 export function trainState(m: GameMap, lane: number, tick: number): TrainState | null {
   const t = m.rail;
@@ -75,8 +81,11 @@ export function trainState(m: GameMap, lane: number, tick: number): TrainState |
   const lead = (train >> 1) + 2000;
   const end = len + 2 * lead;
   // stations in the order this train meets them, as distance along its run
+  // only the platforms beside this track: east (or south) for the second
   const order = t.stations
-    .map((s, k) => ({ k, at: (lane === 0 ? stationMid(s) : len - stationMid(s)) + lead }))
+    .map((s, k) => ({ k, s, at: (lane === 0 ? stationMid(s) : len - stationMid(s)) + lead }))
+    .filter((o) => servesLane(o.s, lane))
+    .map(({ k, at }) => ({ k, at }))
     .sort((a, b) => a.at - b.at);
   const stops = order.map((o) => o.at);
   let period = Math.floor((end + T.speed - 1) / T.speed) + T.layover;

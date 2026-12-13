@@ -69,16 +69,19 @@ describe('raised railway and expressway', () => {
         // a train standing still is at a station: the middle of the train at its middle
         if (moved === 0 && c.id % 10 === 0) {
           const front = along(c.x, c.y) - (c.h === 1 || c.h === 2 ? 1 : -1) * ((TRAIN.carLength + TRAIN.gap) >> 1);
-          const k = stations.findIndex((s) => Math.abs(s - front) < 1000);
+          const ln = c.h === 1 || c.h === 2 ? 0 : 1;
+          // only at a platform beside its own track
+          const k = stations.findIndex((s, i) => Math.abs(s - front) < 1000 && r.stations[i].east === (ln === 1));
           expect(k).toBeGreaterThanOrEqual(0);
-          stopped.add(k * 2 + (c.h === 1 || c.h === 2 ? 0 : 1));
+          stopped.add(k * 2 + ln);
         }
       }
       prev = now;
     }
     expect(seen).toBeGreaterThan(1000);
-    // both ways stop at every station
-    expect(stopped.size).toBe(stations.length * 2);
+    // each way stops at every platform on its side, and nowhere else
+    expect([...stopped].sort((a, b) => a - b)).toEqual(r.stations.map((p, k) => k * 2 + (p.east ? 1 : 0)));
+    expect(r.stations.some((p) => p.east) && r.stations.some((p) => !p.east)).toBe(true);
     const s = m.skyway!;
     const cars = skyCarsAt(m, 1234);
     expect(cars.length).toBeGreaterThan(4);
