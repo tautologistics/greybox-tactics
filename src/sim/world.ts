@@ -132,6 +132,9 @@ export interface Unit {
   alertTick: number;
   /** Tick this unit last took a hit (-1 = never). */
   hurtTick: number;
+  /** Gunfire damage taken since `burstT` (the burst guard; see FIGHT_PACE.burst). */
+  burst: number;
+  burstT: number;
   /** Level it stands on: 0 = the ground, otherwise a roof id. */
   layer: number;
   /** Lookouts: 1 = holds a fixed post (postX, postY) and never patrols or chases. */
@@ -627,6 +630,8 @@ function makeUnit(id: number, kind: number, x: number, y: number): Unit {
     lastY: 0,
     alertTick: 0,
     hurtTick: -1,
+    burst: 0,
+    burstT: -1000,
     layer: 0,
     post: 0,
     postX: 0,
@@ -3644,6 +3649,26 @@ function hitDamage(wk: { damage: number }, t: Unit): number {
   return Math.max(1, d);
 }
 
+/**
+ * Burst guard: gunfire landing faster than a fighter can take it (several guns
+ * on one target, a lucky run of hits) loses most of its bite past FIGHT_PACE.burst
+ * percent of their health in one short span, as if they dived for cover. Focus fire
+ * still wins, but a full-health fighter goes down in a couple of seconds only
+ * in rare cases.
+ */
+function burstGuard(w: World, t: Unit, dmg: number): number {
+  if (t.kind !== AGENT && t.kind !== HOSTILE && t.kind !== POLICE) return dmg;
+  if (w.tick - t.burstT >= FIGHT_PACE.span) {
+    t.burstT = w.tick;
+    t.burst = 0;
+  }
+  const cap = idiv(t.maxHp * (t.kind === AGENT ? FIGHT_PACE.burst : FIGHT_PACE.burstOthers), 100);
+  const free = Math.max(0, Math.min(dmg, cap - t.burst));
+  const over = dmg - free;
+  t.burst += dmg;
+  return Math.max(1, free + idiv(over * FIGHT_PACE.burstCut, 100));
+}
+
 function hurt(w: World, t: Unit, src: Unit, dmg: number): void {
   if (t.ride) {
     // the car takes most of it
@@ -3690,7 +3715,7 @@ function fire(w: World, u: Unit, t: Unit): void {
   }
   w.shots.push({ tick: w.tick, from: u.id, to: t.id, x0: u.x, y0: u.y, x1, y1, hit: hit ? 1 : 0, weapon: u.weapon });
   t.supp = Math.min(SUPPRESS.max, t.supp + shotSuppress(wk));
-  if (hit) hurt(w, t, u, hitDamage(wk, t));
+  if (hit) hurt(w, t, u, burstGuard(w, t, hitDamage(wk, t)));
   else {
     if (t.kind === HOSTILE) alertGroup(w, t.group, u.x, u.y, u.kind === AGENT, true);
     // a stray round that lands on a car dents it
@@ -4406,6 +4431,8 @@ export function hashWorld(w: World): string {
     h.int(u.dutyR);
     h.int(u.dutyLeg);
     h.int(u.dutyT);
+    h.int(u.burst);
+    h.int(u.burstT);
     h.int(u.ride);
     h.int(u.board);
     h.int(u.rail);
@@ -4568,6 +4595,8 @@ export function restore(s: Snapshot): World {
       lastY: u.lastY ?? 0,
       alertTick: u.alertTick ?? 0,
       hurtTick: u.hurtTick ?? -1,
+      burst: u.burst ?? 0,
+      burstT: u.burstT ?? -1000,
       cover: u.cover ?? 0,
       inv: u.inv ?? ((u.weapon ?? -1) >= 0 ? [u.weapon] : []),
       pickup: u.pickup ?? 0,

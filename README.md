@@ -117,7 +117,10 @@ The in-game `?` button lists every control. Short version:
   attack order ends it.
 - **Time to think:** fights last longer than the weapon table alone suggests
   (Tune behaviour > Everyone > Fight length: toughness, damage, fire rate, and
-  extra toughness for agents), so there is time to react in real time. The
+  extra toughness for agents), so there is time to react in real time. A
+  quick-kill guard caps how much of a unit's health one short burst of hits
+  can take (a quarter for agents, about a third for others; the rest lands at
+  a third strength), so a lucky volley rarely kills outright. The
   first time an enemy comes into sight, or an agent is hit, two beeps sound; by
   default the game keeps going (it has to over a network), and Settings can
   make it pause or slow to ¼× instead. It doesn't cue again until 20 s pass

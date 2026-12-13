@@ -261,16 +261,22 @@ export const REACTION = { base: 24, spread: 12 };
 
 /**
  * How long fights last, as percentages on top of every weapon and unit type, so
- * the whole game can be slowed or sped up with three numbers. `toughness` makes
+ * the whole game can be slowed or sped up with a few numbers. `toughness` makes
  * agents, gangs and police shrug off more (it divides the damage they take),
  * `damage` scales every hit and `rate` how fast guns fire. Longer fights favour
  * the bigger side (both gang squads get stuck in before either is beaten), so
  * `agents` gives the player's squad extra toughness on top to keep a two-squad
- * fight winnable. The defaults stretch a firefight to about one and a half to
- * two times its old length, leaving time to react in real time (and over a
- * network, where nobody can pause).
+ * fight winnable. Tuned 2026-12-13 (Chris: 4-on-4 went south too fast, lucky
+ * shots too often fatal; early fights should be longer and kinder): a 4-on-4
+ * runs about 23 s instead of 14, and agents lose less to gangs than gangs to
+ * them, leaving time to react in real time (and over a network, where nobody
+ * can pause).
+ *
+ * The burst guard keeps a run of hits from killing outright: within one
+ * `span` (ticks), gunfire past `burst` percent of an agent's health (or
+ * `burstOthers` for gangs and police) does only `burstCut` percent of its damage.
  */
-export const FIGHT_PACE = { toughness: 150, agents: 160, damage: 85, rate: 80 };
+export const FIGHT_PACE = { toughness: 200, agents: 240, damage: 85, rate: 80, span: 20, burst: 25, burstOthers: 35, burstCut: 35 };
 
 export const CARRY_MAX = 4;
 /** How close an agent must come to a dropped weapon to pick it up. */

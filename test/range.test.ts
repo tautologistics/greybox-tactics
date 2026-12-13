@@ -148,3 +148,46 @@ describe('testing ground', () => {
     expect(hashWorld(w3)).toBe(hashWorld(w1));
   });
 });
+
+describe('fight pace in the testing ground', () => {
+  it('a 4-on-4 lasts a while, and nobody at full health dies within 2 s of the first hit', () => {
+    let quick = 0;
+    let deaths = 0;
+    let wins = 0;
+    let long = 0;
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const w = createWorld({ seed, size: 80, squad: [0, 1, 2, 3].map((build) => ({ build })), hostiles: 0, civilians: 0, police: false, mission: false, lookouts: false, hideouts: 0, incidents: false, traffic: 0 });
+      const ag = w.units.filter((u) => u.kind === AGENT);
+      const cx = ag.reduce((a, u) => a + u.x, 0) / 4;
+      const cy = ag.reduce((a, u) => a + u.y, 0) / 4;
+      issue(w, { t: 'place', what: 'gang', x: Math.round(cx + (cx < 50000 ? 16000 : -16000)), y: Math.round(cy) });
+      step(w);
+      const hs = w.units.filter((u) => u.kind === HOSTILE);
+      const all = [...ag, ...hs];
+      const firstHit = new Map<number, number>();
+      let t0 = -1;
+      let t = 0;
+      for (; t < 4000 && ag.some((u) => u.hp > 0) && hs.some((u) => u.hp > 0); t++) {
+        const was = all.map((u) => u.hp);
+        step(w);
+        all.forEach((u, i) => {
+          if (u.hp < was[i]) {
+            if (t0 < 0) t0 = t;
+            if (!firstHit.has(u.id)) firstHit.set(u.id, t);
+          }
+          if (was[i] > 0 && u.hp === 0) {
+            deaths++;
+            if (t - firstHit.get(u.id)! < 40) quick++;
+          }
+        });
+      }
+      if (hs.every((u) => u.hp <= 0)) wins++;
+      // from the first hit to the end: at least 12 s
+      if (t0 >= 0 && t - t0 >= 240) long++;
+    }
+    expect(deaths).toBeGreaterThan(10);
+    expect(quick / deaths).toBeLessThan(0.08);
+    expect(wins).toBeGreaterThanOrEqual(5);
+    expect(long).toBeGreaterThanOrEqual(5);
+  });
+});

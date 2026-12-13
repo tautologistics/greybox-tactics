@@ -132,6 +132,10 @@ add('Everyone', 'Fight length', 'FIGHT_PACE', FIGHT_PACE, 'toughness', '%', 'Tou
 add('Everyone', 'Fight length', 'FIGHT_PACE', FIGHT_PACE, 'agents', '%', 'Agents tougher still', 'Extra toughness for your agents on top, percent. Longer fights favour the bigger side, so this keeps a squad able to take on more than one gang.');
 add('Everyone', 'Fight length', 'FIGHT_PACE', FIGHT_PACE, 'damage', '%', 'Damage', 'Every weapon hit, percent of the weapon’s own damage (civilians too).');
 add('Everyone', 'Fight length', 'FIGHT_PACE', FIGHT_PACE, 'rate', '%', 'Fire rate', 'How fast every gun fires, percent of its own rate. Lower also spreads out suppression.');
+add('Everyone', 'Fight length', 'FIGHT_PACE', FIGHT_PACE, 'burst', '%', 'Agents: quick-kill guard from', 'Gunfire past this much of an agent’s health within one span does only the cut below. Lower makes a sudden death rarer.');
+add('Everyone', 'Fight length', 'FIGHT_PACE', FIGHT_PACE, 'burstOthers', '%', 'Gangs and police: guard from', 'The same guard for gang members and officers.');
+add('Everyone', 'Fight length', 'FIGHT_PACE', FIGHT_PACE, 'burstCut', '%', 'Damage past the guard', 'Percent of its damage a hit still does once the guard is passed. 100 turns the guard off.');
+add('Everyone', 'Fight length', 'FIGHT_PACE', FIGHT_PACE, 'span', 's', 'Guard span', 'How long the guard adds up hits before starting again.');
 add('Everyone', 'Reaction', 'REACTION', REACTION, 'base', 's', 'First-shot delay', 'Gang members and officers wait this long after first going on alert before they can fire.');
 add('Everyone', 'Reaction', 'REACTION', REACTION, 'spread', 's', 'Extra delay, up to', 'Some wait up to this much longer, so a squad doesn’t all open up at once.');
 add('Everyone', 'Suppression', 'SUPPRESS', SUPPRESS, 'decay', 'pts/tick', 'Fades by', 'Suppression lost per tick once the shooting stops (out of 100).');

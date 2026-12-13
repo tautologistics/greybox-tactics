@@ -22,7 +22,8 @@ describe('balance bands', () => {
   it('two gang squads are a real fight: neither side wins every time', () => {
     const r = rate(named('4 agents vs 2 squads'));
     expect(r).toBeGreaterThanOrEqual(0.15);
-    expect(r).toBeLessThanOrEqual(0.85);
+    // kinder to the squad since 2026-12-13 (Chris: early fights went south too fast)
+    expect(r).toBeLessThanOrEqual(0.95);
   });
 
   it('two agents against a full squad usually lose', () => {
