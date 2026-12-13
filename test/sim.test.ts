@@ -805,6 +805,22 @@ describe('police', () => {
     expect(unitById(w, a.id)).toBe(a);
   });
 
+  it('officers on a quiet scene move bystanders back behind the cordon', () => {
+    const w = createWorld({ seed: 6, agents: 1, civilians: 0, incidents: false, size: 64, police: true });
+    w.map = openMap(48, 48);
+    w.vision = makeVision(w.map);
+    const sx = tileCenter(24);
+    const sy = tileCenter(24);
+    for (let i = 0; i < 6; i++) issue(w, { t: 'spawn', kind: CIVILIAN, x: sx + (i - 3) * 1500, y: sy + 2000 });
+    issue(w, { t: 'spawn', kind: POLICE, x: sx + 3000, y: sy });
+    const c = w.units[w.units.length - 1];
+    c.group = 1000;
+    w.squads.push({ group: 1000, x: sx, y: sy, until: 100000, exitX: sx, exitY: sy, leaving: 0 });
+    const civs = w.units.filter((u) => u.kind === CIVILIAN);
+    for (let i = 0; i < 400; i++) step(w);
+    for (const v of civs) expect(dist(v.x, v.y, sx, sy)).toBeGreaterThan(P.cordon - 2500);
+  });
+
   it("police shots don't call more police", () => {
     const w = town();
     issue(w, { t: 'event', kind: 0, x: w.units[0].x, y: w.units[0].y });

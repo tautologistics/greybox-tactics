@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { AGENT, CIVILIAN, HOSTILE, POLICE, isRoad, type GameMap, type Incident, type World } from '../sim/index.ts';
 import { EVENT_KINDS } from '../content/events.ts';
-import { WEAPONS } from '../content/combat.ts';
+import { POLICE_RESPONSE, WEAPONS } from '../content/combat.ts';
 
 export const ACCENT = 0x1fb6ff;
 const AGENT_H = 0.9;
@@ -164,6 +164,7 @@ export class Scene {
   private dropMesh: THREE.InstancedMesh | null = null;
   private copMesh: THREE.InstancedMesh | null = null;
   private copCap = 0;
+  private cordons: THREE.Mesh[] = [];
   private dropCap = 0;
   private hostCap = 0;
   private barBg!: THREE.InstancedMesh;
@@ -560,6 +561,7 @@ export class Scene {
     }
     this.syncShots(fogged);
     this.syncDrops(fogged);
+    this.syncCordons(fogged);
     const g = this.pathLines.geometry;
     const attr = g.getAttribute('position') as THREE.BufferAttribute;
     const n = Math.min(pts.length, PATH_FLOATS);
@@ -626,6 +628,23 @@ export class Scene {
   }
 
   /** Tracers for recent shots and a muzzle flash for each new one. */
+  /** A faint blue police line round each scene a squad is holding. */
+  private syncCordons(fogged: boolean): void {
+    let n = 0;
+    const r = POLICE_RESPONSE.cordon / 1000;
+    for (const q of this.world.squads) {
+      if (q.leaving || (fogged && !this.visAt(q.x, q.y))) continue;
+      if (n >= this.cordons.length) {
+        const m = ring(r - 0.12, r, 0x4d9dff, 0.45);
+        this.scene.add(m);
+        this.cordons.push(m);
+      }
+      this.cordons[n].position.set(mm(q.x), 0.04, mm(q.y));
+      this.cordons[n++].visible = true;
+    }
+    for (let i = n; i < this.cordons.length; i++) this.cordons[i].visible = false;
+  }
+
   /** Police come and go, so their mesh grows on demand. */
   private growCops(n: number): void {
     const old = this.copMesh;

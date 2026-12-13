@@ -73,6 +73,10 @@ export const POLICE_RESPONSE = {
   wanted: 400,
   /** How long an alerted squad hunts a wanted unit it has lost sight of. */
   search: 300,
+  /** Officers on a quiet scene keep bystanders this far back from it... */
+  cordon: 16000,
+  /** ...moving along anyone this close to an officer. */
+  clearReach: 8000,
 };
 
 export interface Stance {

@@ -34,6 +34,8 @@ slice done). See `roadmap.md`.
   nearest officer) and blue outline on wanted agents' chips.
 - Subgroups: none / 1 / 2 toggle beside each chip; selecting any member
   selects the subgroup; U assigns the selection.
+- Police crowd control: officers holding a scene move bystanders back behind
+  a 16 m cordon (blue ring); closes M1 item 4.
 
 ## M2 left
 0. Chris to play the skirmish with cover: is cover readable, does stepping into
@@ -45,8 +47,7 @@ slice done). See `roadmap.md`.
    attacks on hostiles across the map one by one).
 3. Loot follow-ups: carry limit by weight or slots (loadout capacity idea),
    hostiles picking up guns, drops fading after a while.
-4. Police follow-ups: moving crowds back from a scene (M1 item 4's second
-   half), cars, escalation (more squads, heavier weapons) while the squad
+4. Police follow-ups: cars, escalation (more squads, heavier weapons) while the squad
    stays wanted.
 5. Subgroup follow-ups: hotkeys to select a subgroup directly, more than
    two, subgroup markers in 3D, keep subgroups in snapshots/replays.

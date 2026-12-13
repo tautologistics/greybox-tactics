@@ -1585,6 +1585,31 @@ function sceneTile(w: World, x: number, y: number): [number, number] | null {
   return null;
 }
 
+/** An officer near the scene moves bystanders back behind the cordon. */
+function clearScene(w: World, u: Unit, sq: PoliceSquad): void {
+  const P = POLICE_RESPONSE;
+  if (dist(u.x, u.y, sq.x, sq.y) > P.cordon + P.clearReach) return;
+  const maxX = w.map.w * TILE;
+  const maxY = w.map.h * TILE;
+  for (const c of w.units) {
+    if (c.kind !== CIVILIAN || c.mood === FLEEING || c.react) continue;
+    const d = dist(c.x, c.y, sq.x, sq.y);
+    if (d >= P.cordon || dist(c.x, c.y, u.x, u.y) > P.clearReach) continue;
+    // already walking out past the line
+    if (c.moving && dist(c.goalX, c.goalY, sq.x, sq.y) >= P.cordon) continue;
+    const roll = mix(Math.imul(sq.group, 97) + c.id) % 100;
+    let [dx, dy] = normalize(c.x - sq.x, c.y - sq.y);
+    if (d === 0) [dx, dy] = roll & 1 ? [ONE, 0] : [0, ONE];
+    const reach = P.cordon + 3000 + (roll % 6) * 1000;
+    c.mood = CAUTIOUS;
+    c.react = 1;
+    c.rx = clampToMap(w, sq.x + idiv(dx * reach, ONE), maxX);
+    c.ry = clampToMap(w, sq.y + idiv(dy * reach, ONE), maxY);
+    c.goalFx = -dx;
+    c.goalFy = -dy;
+  }
+}
+
 /** The squad drives off: living officers leave the map; the fallen stay. */
 function despawnSquad(w: World, sq: PoliceSquad): void {
   w.units = w.units.filter((v) => !(v.kind === POLICE && v.group === sq.group && v.hp > 0));
@@ -1623,6 +1648,7 @@ function policeThink(w: World, u: Unit): void {
     if (dist(u.x, u.y, u.lastX, u.lastY) > 2500 && (w.tick + u.id) % 20 === 0) chase(w, u, u.lastX, u.lastY);
     return;
   }
+  if (sq && !sq.leaving && (w.tick + u.id) % 10 === 0) clearScene(w, u, sq);
   if (!sq || u.moving || !isLeader(w, u)) return;
   for (const v of w.units) if (v.kind === POLICE && v.group === u.group && v.hp > 0 && v.alert) return;
   if (sq.leaving) {

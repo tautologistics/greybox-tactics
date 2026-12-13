@@ -1,5 +1,7 @@
 # Completed
 
+- 2026-12-13: Police crowd control: officers on a quiet scene move bystanders
+  back behind a 16 m cordon, shown as a faint blue ring; 50 tests.
 - 2026-12-13: WANTED button and chip outline; subgroups (none / 1 / 2 toggle
   beside each chip, selecting one member selects the subgroup, U assigns).
 - 2026-12-13: Police: reported trouble brings squads of three after 18 s from
