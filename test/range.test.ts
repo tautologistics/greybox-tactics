@@ -289,3 +289,31 @@ describe('exploding cars', () => {
     expect(ag[1].hp).toBeLessThan(ag[1].maxHp - 40);
   });
 });
+
+describe('testing ground: only what is placed', () => {
+  it('a firefight brings no police on its own; a placed police car drives in and lets its squad out', () => {
+    const mk = () => createWorld({ seed: 5, size: 80, squad: [0, 1, 2, 3].map((build) => ({ build })), hostiles: 0, civilians: 0, police: true, dispatch: false, mission: false, lookouts: false, hideouts: 0, incidents: false, traffic: 0, arrivals: false, ems: false });
+    const w = mk();
+    const ag = w.units.filter((u) => u.kind === AGENT);
+    issue(w, { t: 'posture', side: 0, level: 2 });
+    issue(w, { t: 'place', what: 'gang', x: ag[0].x + 18000, y: ag[0].y });
+    run(w, 1500);
+    expect(w.units.some((u) => u.kind === POLICE)).toBe(false);
+    expect(w.dispatches.length).toBe(0);
+    expect(w.vehicles.some((v) => v.role !== 0)).toBe(false);
+
+    const w2 = mk();
+    const a = w2.units.find((u) => u.kind === AGENT)!;
+    issue(w2, { t: 'place', what: 'copcar', x: a.x + 10000, y: a.y });
+    const car = w2.vehicles.find((v) => v.role === 1)!;
+    expect(car).toBeDefined();
+    expect(w2.units.filter((u) => u.kind === POLICE && u.ride === car.id).length).toBe(4);
+    run(w2, 1200);
+    // out of the car, and still there
+    expect(w2.units.filter((u) => u.kind === POLICE && !u.ride && u.hp > 0).length).toBe(4);
+    issue(w2, { t: 'clear', what: 'police' });
+    step(w2);
+    expect(w2.units.some((u) => u.kind === POLICE)).toBe(false);
+    expect(w2.vehicles.some((v) => v.role === 1)).toBe(false);
+  });
+});

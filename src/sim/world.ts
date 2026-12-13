@@ -316,7 +316,7 @@ export interface ExitCmd {
 export interface PlaceCmd {
   t: 'place';
   tick?: number;
-  what: 'gang' | 'police' | 'civ' | 'car';
+  what: 'gang' | 'police' | 'civ' | 'car' | 'copcar';
   x: number;
   y: number;
   /** How many (default 4 for squads, 5 civilians). */
@@ -394,6 +394,9 @@ export interface WorldOptions {
   size?: number;
   /** Hostile units, in squads of four. */
   hostiles?: number;
+  /** Police squads are called in by trouble and the wanted level (default on;
+   *  off in the testing ground, where only what's placed by hand takes part). */
+  dispatch?: boolean;
   /** Loud trouble brings police squads. */
   police?: boolean;
   /** Set up an eliminate-and-extract mission. */
@@ -690,6 +693,7 @@ export function createWorld(o: WorldOptions): World {
     size: Math.max(64, Math.min(512, o.size ?? 128)),
     hostiles: Math.max(0, Math.min(32, o.hostiles ?? 0)),
     police: o.police ?? false,
+    dispatch: o.dispatch ?? true,
     mission: o.mission ?? false,
     level: Math.max(0, Math.min(99, Math.floor(o.level ?? 0))),
     lookouts: o.lookouts ?? false,
@@ -1480,6 +1484,9 @@ function applyCommand(w: World, c: Command): void {
   }
 }
 
+/** How far off a police car placed in the testing ground starts driving in (mm). */
+const PLACED_CAR_FROM = 30000;
+
 function applyPlace(w: World, c: PlaceCmd): void {
   const max = w.map.w * TILE - 1;
   const may = w.map.h * TILE - 1;
@@ -1487,6 +1494,16 @@ function applyPlace(w: World, c: PlaceCmd): void {
   const y = Math.max(0, Math.min(may, c.y));
   if (c.what === 'car') {
     placeCar(w, x, y);
+    return;
+  }
+  if (c.what === 'copcar') {
+    // a patrol car with a squad aboard drives in from down the street and
+    // lets them out here; like a placed squad, they stay until cleared
+    const car = arrivalCar(w, x, y, PLACED_CAR_FROM, 1, PAINT_POLICE);
+    if (!car) return;
+    const group = w.nextGroup++;
+    crewCar(w, car, POLICE, Math.max(1, Math.min(VEHICLE.seats, c.n ?? 4)), group);
+    w.squads.push({ group, x, y, until: 0x3fffffff, exitX: car.x, exitY: car.y, leaving: 0 });
     return;
   }
   if (c.what === 'civ') {
@@ -1520,7 +1537,12 @@ function applyClear(w: World, what: string): void {
   }
   const kind = what === 'gang' ? HOSTILE : what === 'police' ? POLICE : what === 'civ' ? CIVILIAN : -1;
   if (kind < 0) return;
-  w.units = w.units.filter((u) => u.kind !== kind || !!u.ride);
+  if (kind === POLICE) {
+    // police cars go too, with anyone still aboard
+    for (const v of w.vehicles) if (v.role === 1 && !v.wreck && !v.burn && v.mode === PARKED) unstamp(w, v);
+    w.vehicles = w.vehicles.filter((v) => v.role !== 1 || !!v.wreck || !!v.burn);
+    w.units = w.units.filter((u) => u.kind !== POLICE);
+  } else w.units = w.units.filter((u) => u.kind !== kind || !!u.ride);
   if (kind === POLICE) {
     w.dispatches = [];
     w.squads = w.squads.filter((q) => w.units.some((u) => u.kind === POLICE && u.group === q.group));
@@ -3104,6 +3126,7 @@ function reportTrouble(w: World, x: number, y: number): void {
 
 /** Phone for a squad to (x, y) if the wanted level's limit allows another. */
 function callSquad(w: World, x: number, y: number): boolean {
+  if (!w.opts.dispatch) return false;
   const lv = wantedLevel(w);
   const H = POLICE_HEAT;
   const squad = lv >= 2 ? H.squad[lv] : POLICE_RESPONSE.squad;
@@ -4667,6 +4690,7 @@ export function restore(s: Snapshot): World {
   const map = generateMap(c.opts.seed, size, size);
   c.opts.size = size;
   c.opts.police ??= false;
+  c.opts.dispatch ??= true;
   c.opts.mission ??= false;
   c.opts.level ??= 0;
   const w: World = {

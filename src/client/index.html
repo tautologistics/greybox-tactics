@@ -250,10 +250,11 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
 <div id="range" class="hud" aria-label="Testing ground">
   <h3>Testing ground <button id="rangeMin" title="Fold the panel">▾</button></h3>
   <div class="body">
-    <div class="lbl">Place where you tap (tap the button again or Esc to stop)</div>
+    <div class="lbl">Place where you tap (tap the button again or Esc to stop). Nobody else turns up on their own here.</div>
     <div class="row">
       <button data-place="gang" title="A gang squad of four">Gang</button>
       <button data-place="police" title="A police squad of four; it stays until cleared">Police</button>
+      <button data-place="copcar" title="A police car drives in with four officers, who get out where you tap and stay until cleared">Police car</button>
       <button data-place="civ" title="Five passers-by">Civilians</button>
       <button data-place="car" title="A car driving the nearest street">Car</button>
     </div>
@@ -267,7 +268,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
     <div class="lbl">Clear</div>
     <div class="row">
       <button data-clear="gang">Gangs</button>
-      <button data-clear="police">Police</button>
+      <button data-clear="police" title="Officers and police cars">Police</button>
       <button data-clear="civ">Civilians</button>
       <button data-clear="car">Cars</button>
     </div>

@@ -207,8 +207,11 @@ The in-game `?` button lists every control. Short version:
   (or I) leaves at the next station. Riders can't shoot or be shot. The
   expressway can't be driven on yet.
 - **Testing ground:** Settings → Testing ground opens a small empty block with
-  only your squad, paused. Pick Gang, Police, Civilians or Car and tap the map
-  to place them (tap the button again or Esc to stop). Set gangs to Hold fire,
+  only your squad, paused. Pick Gang, Police, Police car, Civilians or Car and
+  tap the map to place them (tap the button again or Esc to stop). A police car
+  drives in with four officers who get out where you tapped and stay. Nobody
+  turns up on their own there: no police called by gunfire, no gang backup,
+  no fire engines or ambulances. Set gangs to Hold fire,
   Normal or Hunt and police to Stay out, Normal or Shoot on sight; switch
   Corrupt cops on or off; clear any kind. Step one tick or half a second while
   paused, Reset back to how you set it up, Empty to start over, Tune for every

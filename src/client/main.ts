@@ -252,7 +252,7 @@ const mini = new Minimap($<HTMLCanvasElement>('mini'));
 /** Testing ground: a small empty block, and what's been placed or set there (replayed on Reset). */
 let rangeMode = false;
 let rangeSetup: Command[] = [];
-let rangeArm: 'gang' | 'police' | 'civ' | 'car' | null = null;
+let rangeArm: 'gang' | 'police' | 'civ' | 'car' | 'copcar' | null = null;
 
 function newWorld(seed: number): void {
   if (rangeMode) newRange(seed);
@@ -290,7 +290,7 @@ function newWorld(seed: number): void {
 }
 
 function newRange(seed: number): void {
-  world = createWorld({ seed, squad: settings.squad, civilians: 0, incidents: false, size: 80, hostiles: 0, police: true, mission: false, level: settings.level, lookouts: false, hideouts: 0, autoPickup: settings.autoPickup, arrivals: settings.arrivals, ems: settings.ems, corrupt: settings.corrupt, traffic: 0 });
+  world = createWorld({ seed, squad: settings.squad, civilians: 0, incidents: false, size: 80, hostiles: 0, police: true, dispatch: false, mission: false, level: settings.level, lookouts: false, hideouts: 0, autoPickup: settings.autoPickup, arrivals: false, ems: false, corrupt: settings.corrupt, traffic: 0 });
   for (const c of rangeSetup) issue(world, { ...c });
   rangeArm = null;
   syncRange();
@@ -318,7 +318,8 @@ function syncRange(): void {
   $('rangePause').classList.toggle('on', paused);
   const n = (k: number): number => world.units.filter((u) => u.kind === k && u.hp > 0).length;
   const cars = world.vehicles.filter((v) => v.mode === TRAFFIC && v.role === 0).length;
-  $('rangeCount').textContent = `Agents ${n(AGENT)} · gang ${n(HOSTILE)} · police ${n(POLICE)} · civilians ${n(CIVILIAN)} · cars ${cars}`;
+  const copCars = world.vehicles.filter((v) => v.role === 1 && !v.wreck).length;
+  $('rangeCount').textContent = `Agents ${n(AGENT)} · gang ${n(HOSTILE)} · police ${n(POLICE)} · police cars ${copCars} · civilians ${n(CIVILIAN)} · cars ${cars}`;
 }
 
 function enterRange(on: boolean): void {
@@ -348,7 +349,7 @@ for (const [side, id] of [[0, 'gangPosture'], [1, 'policePosture']] as const) {
 }
 document.querySelectorAll<HTMLButtonElement>('[data-place]').forEach((b) =>
   b.addEventListener('click', () => {
-    const what = b.dataset.place as 'gang' | 'police' | 'civ' | 'car';
+    const what = b.dataset.place as 'gang' | 'police' | 'civ' | 'car' | 'copcar';
     rangeArm = rangeArm === what ? null : what;
     syncRange();
     if (rangeArm) toast('Tap the map to place');
@@ -413,6 +414,7 @@ function rangePlace(x: number, y: number): boolean {
   const before = world.vehicles.length;
   rangeDo({ t: 'place', what, x: Math.round(g.x * 1000), y: Math.round(g.z * 1000) });
   if (what === 'car' && world.vehicles.length === before) toast('Cars go on an open street, away from other cars');
+  if (what === 'copcar') toast(world.vehicles.length === before ? 'No street to drive in on near there' : 'A police car is on its way with four officers; they get out there and stay until cleared');
   return true;
 }
 
