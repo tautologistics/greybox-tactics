@@ -88,7 +88,7 @@ The in-game `?` button lists every control. Short version:
   (CROWD table) until shots or the police scatter them.
 - **Ammo:** guns hold a magazine and reload when empty (a strip under the
   health bar shows rounds or reload progress); agents draw a loaded spare
-  rather than reload mid-fight, and top up between fights. An X marks each hit.
+  rather than reload mid-fight, and top up between fights. An X marks each hit, and every round fired shows a brief muzzle flash whose light falls on the ground, walls, cars and people nearby.
 - **Police:** gunfire, explosions and alarms bring a squad of three (blue)
   after about 18 s. They hunt anyone they see shooting, agents included, then
   leave a quiet scene. Toggle in Settings. A WANTED button counts down while any agent is wanted.

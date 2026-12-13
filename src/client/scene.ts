@@ -98,6 +98,29 @@ function buildingBoxes(m: GameMap, skip: Set<number> = new Set()): { x: number; 
   return out;
 }
 
+/** A soft round glow (white centre fading to nothing), for muzzle flashes. */
+function glowTexture(): THREE.Texture {
+  const n = 64;
+  const px = new Uint8Array(n * n * 4);
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const r = Math.min(1, Math.hypot(x + 0.5 - n / 2, y + 0.5 - n / 2) / (n / 2));
+      const a = Math.pow(1 - r, 2.2);
+      const k = (y * n + x) * 4;
+      px[k] = 255;
+      px[k + 1] = Math.round(255 * (0.55 + 0.45 * (1 - r)));
+      px[k + 2] = Math.round(255 * (0.25 + 0.75 * Math.pow(1 - r, 3)));
+      px[k + 3] = Math.round(255 * a);
+    }
+  }
+  const t = new THREE.DataTexture(px, n, n, THREE.RGBAFormat);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
 function ring(inner: number, outer: number, color: number, opacity = 1): THREE.Mesh {
   const geo = new THREE.RingGeometry(inner, outer, 32);
   geo.rotateX(-Math.PI / 2);
@@ -144,7 +167,14 @@ interface AgentView {
 
 const TRACER_MAX = 96;
 const MARKS_MAX = 192;
-const FLASHES = 4;
+const FLASHES = 6;
+/** Muzzle flash sprites alive at once, and how long one shows (seconds). */
+const FLASH_SPRITES = 48;
+const FLASH_LIFE = 0.07;
+/** Peak brightness and reach (m) of a flash's light, which falls on the
+ *  ground, walls, cars and people nearby. */
+const FLASH_LIGHT = 40;
+const FLASH_REACH = 8;
 
 export class Scene {
   scene = new THREE.Scene();
@@ -206,11 +236,18 @@ export class Scene {
   private marks!: THREE.InstancedMesh;
   private tmpQ2 = new THREE.Quaternion();
   private zAxis = new THREE.Vector3(0, 0, 1);
+  private tmpV = new THREE.Vector3();
   private camQ = new THREE.Quaternion();
   private camRight = new THREE.Vector3(1, 0, 0);
   private tracers: THREE.LineSegments;
   private flashes: THREE.PointLight[] = [];
   private flashT: number[] = [];
+  /** Muzzle flash sprites: a glow at the muzzle and a short flare towards the target. */
+  private flashMesh!: THREE.InstancedMesh;
+  private flashFx = new Float32Array(FLASH_SPRITES * 6); // x, y, z, dir x, dir z, size
+  private flashAge = new Float32Array(FLASH_SPRITES).fill(99);
+  private flashK = 0;
+  private camUp = new THREE.Vector3(0, 1, 0);
   private lastShotTick = -1;
   private tmpC = new THREE.Color();
   private tmpE = new THREE.Euler();
@@ -319,10 +356,60 @@ export class Scene {
     this.scene.add(this.marks);
     // muzzle flashes: a fixed pool of lights so shaders never recompile mid-fight
     for (let i = 0; i < FLASHES; i++) {
-      const l = new THREE.PointLight(0xffc870, 0, 9, 1.6);
+      const l = new THREE.PointLight(0xffc870, 0, FLASH_REACH, 1.4);
       this.flashes.push(l);
       this.flashT.push(0);
       this.scene.add(l);
+    }
+    this.flashMesh = new THREE.InstancedMesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),
+      FLASH_SPRITES * 2,
+    );
+    this.flashMesh.frustumCulled = false;
+    this.flashMesh.renderOrder = 9;
+    this.flashMesh.count = 0;
+    this.scene.add(this.flashMesh);
+  }
+
+  /** Start a muzzle flash at (x, y, z) metres, pointing along (dx, dz). */
+  private addFlash(x: number, y: number, z: number, dx: number, dz: number, size: number): void {
+    const i = this.flashK++ % FLASH_SPRITES;
+    this.flashFx.set([x, y, z, dx, dz, size], i * 6);
+    this.flashAge[i] = 0;
+  }
+
+  private syncFlashes(dt: number): void {
+    this.camUp.set(0, 1, 0).applyQuaternion(this.camQ);
+    let m = 0;
+    for (let i = 0; i < FLASH_SPRITES; i++) {
+      const age = this.flashAge[i];
+      if (age >= FLASH_LIFE) continue;
+      this.flashAge[i] = age + dt;
+      const k = i * 6;
+      const f = this.flashFx;
+      const life = 1 - age / FLASH_LIFE;
+      const sz = f[k + 5];
+      // a round glow at the muzzle, flickering a little
+      const flick = 0.85 + 0.3 * ((i * 7919 + Math.floor(age * 240)) % 5) / 4;
+      this.tmpP.set(f[k], f[k + 1], f[k + 2]);
+      this.tmpM.compose(this.tmpP, this.camQ, this.tmpS.set(sz * flick, sz * flick, 1));
+      this.flashMesh.setMatrixAt(m, this.tmpM);
+      this.flashMesh.setColorAt(m++, this.tmpC.setRGB(1 * life, 0.85 * life, 0.55 * life));
+      // a short flare towards the target, turned to match its direction on screen
+      this.tmpV.set(f[k + 3], 0, f[k + 4]);
+      const ang = Math.atan2(this.tmpV.dot(this.camUp), this.tmpV.dot(this.camRight));
+      const len = sz * 2.2;
+      this.tmpP.set(f[k] + f[k + 3] * len * 0.4, f[k + 1], f[k + 2] + f[k + 4] * len * 0.4);
+      this.tmpQ.copy(this.camQ).multiply(this.tmpQ2.setFromAxisAngle(this.zAxis, ang));
+      this.tmpM.compose(this.tmpP, this.tmpQ, this.tmpS.set(len, sz * 0.45, 1));
+      this.flashMesh.setMatrixAt(m, this.tmpM);
+      this.flashMesh.setColorAt(m++, this.tmpC.setRGB(1 * life, 0.7 * life, 0.3 * life));
+    }
+    this.flashMesh.count = m;
+    if (m) {
+      this.flashMesh.instanceMatrix.needsUpdate = true;
+      if (this.flashMesh.instanceColor) this.flashMesh.instanceColor.needsUpdate = true;
     }
   }
 
@@ -1085,11 +1172,24 @@ export class Scene {
       const c = s.hit ? [1 * b, 0.78 * b, 0.35 * b] : [0.75 * b, 0.65 * b, 0.45 * b];
       ca.set([c[0], c[1], c[2], c[0] * 0.4, c[1] * 0.4, c[2] * 0.4], k);
       n++;
-      if (s.tick > this.lastShotTick && fl < FLASHES) {
-        const l = this.flashes[(this.flashI++) % FLASHES];
-        l.position.set(mm(s.x0), h0 + 1.1, mm(s.y0));
-        l.intensity = 14;
-        fl++;
+      if (s.tick > this.lastShotTick) {
+        // muzzle half a metre out from the shooter, towards the target
+        let dx = s.x1 - s.x0;
+        let dz = s.y1 - s.y0;
+        const d = Math.hypot(dx, dz) || 1;
+        dx /= d;
+        dz /= d;
+        const mx = mm(s.x0) + dx * 0.5;
+        const mz = mm(s.y0) + dz * 0.5;
+        const wk = WEAPONS[s.weapon];
+        const size = 0.35 + Math.min(0.45, (wk ? wk.damage : 20) / 90);
+        this.addFlash(mx, h0 + 1.0, mz, dx, dz, size);
+        if (fl < FLASHES) {
+          const l = this.flashes[(this.flashI++) % FLASHES];
+          l.position.set(mx, h0 + 1.1, mz);
+          l.intensity = FLASH_LIGHT;
+          fl++;
+        }
       }
     }
     // markers last the whole life of a shot record (6 ticks)
@@ -1440,7 +1540,8 @@ export class Scene {
   render(camera: THREE.Camera, dt: number, time: number): void {
     this.camQ.copy(camera.quaternion);
     this.camRight.set(1, 0, 0).applyQuaternion(this.camQ);
-    for (const l of this.flashes) if (l.intensity > 0) l.intensity = Math.max(0, l.intensity - dt * 140);
+    for (const l of this.flashes) if (l.intensity > 0) l.intensity = Math.max(0, l.intensity - dt * (FLASH_LIGHT / 0.11));
+    this.syncFlashes(dt);
     if (this.marker.visible) {
       this.markerT += dt;
       const s = 1 + this.markerT * 3;
