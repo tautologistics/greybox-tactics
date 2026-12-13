@@ -178,7 +178,9 @@ The in-game `?` button lists every control. Short version:
 - **Footbridges:** a few short bridges cross a street between two buildings
   that face each other across it. Each end has a stair down to the pavement.
   Tap a bridge to send agents up; cars and people on foot pass underneath.
-  Like a roof, a bridge gives the high ground.
+  Like a roof, a bridge gives the high ground. Bigger cities also get one long
+  straight walkway along a street, over the pavement and the kerb lane for two
+  blocks, with a stair at each end.
 - **Rooftop lookouts:** every other enemy group (the mission's guards count as
   one) posts a lookout (orange) with a machine pistol on a nearby roof. Once alerted a
   lookout sees further from up there and warns its squad; it holds the roof

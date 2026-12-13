@@ -566,12 +566,15 @@ function markRoofs(m: GameMap): void {
 export const WALK_HEIGHT = 50;
 export const WALK_MIN_WALL = 60;
 export const BRIDGE_EVERY = 20;
+/** One long straight walkway along a street on a city of at least this many blocks. */
+export const WALKWAY_MIN = 25;
 
 /**
  * A few footbridges, each straight across one street between two buildings
  * that face each other across it. Each is a layer of its own, like a roof:
  * the deck over the road, a stair head on the pavement at each end against the
- * wall, and a stair beside each head. Own random stream, so nothing else moves.
+ * wall, and a stair beside each head. Bigger cities also get one long
+ * straight walkway along a street. Own random stream, so nothing else moves.
  */
 function addWalkways(m: GameMap, blocks: number): void {
   const n = m.w * m.h;
@@ -689,6 +692,40 @@ function addWalkways(m: GameMap, blocks: number): void {
     if (!picks) continue;
     build(p, picks, hgt);
     made++;
+  }
+  // one long straight walkway along a street, two blocks over a crossing,
+  // its deck over the pavement and the kerb lane, so it ends on the pavement:
+  // a stair head at each end and a stair beyond it
+  if (blocks >= WALKWAY_MIN) {
+    for (let tries = 0; tries < 200; tries++) {
+      const vert = nextInt(rng, 2) === 0;
+      const kMax = vert ? K : L;
+      const lMax = vert ? L : K;
+      if (kMax < 3 || lMax < 3) break;
+      const k = 1 + nextInt(rng, kMax - 2);
+      const l = nextInt(rng, lMax - 2);
+      const c = k * P;
+      // west/north kerb: pavement c - 1 and lane c; east/south: c + 5 and pavement c + 6
+      const east = nextInt(rng, 2) === 1;
+      const pave = east ? c + ROAD_WIDTH : c - 1;
+      const kerb = east ? c + ROAD_WIDTH - 1 : c;
+      const b0 = l * P + ROAD_WIDTH + 2;
+      const b1 = (l + 2) * P - 3;
+      const decks = [...rect(vert, pave, pave, b0 + 1, b1 - 1), ...rect(vert, kerb, kerb, b0, b1)];
+      // the pavement under the deck: open (people walk under it), or street at the crossing
+      if (decks.some(([x, y]) => !open(x, y) || (!isRoad(x, y, m) && m.blocked[y * m.w + x]) || (m.park && m.park[y * m.w + x]) || !free(x, y))) continue;
+      if (decks.some(([x, y]) => !isRoad(x, y, m) && x !== at(vert, pave, 0)[0] && y !== at(vert, pave, 0)[1])) continue;
+      const p: Plan = {
+        decks: [],
+        heads: [at(vert, pave, b0), at(vert, pave, b1)],
+        landings: [[at(vert, pave, b0 - 1)], [at(vert, pave, b1 + 1)]],
+      };
+      const picks = fits(p);
+      if (!picks) continue;
+      p.decks = decks;
+      build(p, picks, WALK_HEIGHT);
+      break;
+    }
   }
   if (deck.some((d) => d)) m.deck = deck;
   if (!roofs.length) {

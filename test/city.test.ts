@@ -71,12 +71,31 @@ describe('city blocks', () => {
 describe('raised walkways', () => {
   const walkIds = (w: World): number[] => (w.map.roofs ?? []).flatMap((r, k) => (r.walk ? [k + 1] : []));
 
-  it('puts a few short straight footbridges between buildings that face each other', () => {
+  it('puts a few short straight footbridges between facing buildings, and one long straight walkway', () => {
     for (const seed of [1, 2, 3, 4]) {
       const w = createWorld({ seed, size: 192 });
       const m = w.map;
-      const ids = walkIds(w);
-      // not many: a handful on a big city
+      const all = walkIds(w);
+      const size = (id: number): number => m.roof!.reduce((n, r) => n + (r === id ? 1 : 0), 0);
+      // one long straight walkway along a street: 2 wide, ends on the pavement
+      const long = all.filter((id) => size(id) > 16);
+      expect(long.length).toBe(1);
+      {
+        const id = long[0];
+        const xs: number[] = [];
+        const ys: number[] = [];
+        for (let i = 0; i < m.w * m.h; i++) if (m.roof![i] === id) {
+          xs.push(i % m.w);
+          ys.push((i / m.w) | 0);
+        }
+        const dims = [Math.max(...xs) - Math.min(...xs) + 1, Math.max(...ys) - Math.min(...ys) + 1].sort((a, b) => a - b);
+        expect(dims[0]).toBe(2);
+        expect(dims[1] * 2).toBe(xs.length);
+        expect(m.roofs![id - 1].landings.length).toBe(2);
+        for (const g of m.roofs![id - 1].landings) expect(isRoad(g % m.w, (g / m.w) | 0, m)).toBe(false);
+      }
+      const ids = all.filter((id) => size(id) <= 16);
+      // not many footbridges: a handful on a big city
       expect(ids.length).toBeGreaterThanOrEqual(1);
       expect(ids.length).toBeLessThanOrEqual(4);
       for (const id of ids) {
