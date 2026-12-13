@@ -206,6 +206,22 @@ The in-game `?` button lists every control. Short version:
 - **A less regular city:** some pairs of blocks join into one long block and
   bigger cities get a park four blocks in size (grass, paths, trees, a pond).
   The streets they swallow are closed, and traffic routes round them.
+- **Districts:** every city has a Downtown around its centre and Housing
+  blocks, a Market and Industrial districts around it, each built its own way.
+  Downtown: big lots, towers up to 25 m, many on a lower podium. Housing:
+  mid-rise blocks, courtyards, L-shaped buildings and most of the parks.
+  Market: small, low buildings packed tight with one-metre alleys, and a street
+  or two closed to traffic and lined with stalls. Industrial: wide sheds with
+  rows of columns inside, open yards fenced with crates, and most of the long
+  blocks. Buildings carry a faint colour by district (cool downtown, warm
+  housing, red market, yellow industry), on the map and the minimap.
+- **Landmarks:** cities of 128 m and up get one of each: the civic square
+  (the central plaza, with a tall monument), the arcology (a 25 m hollow tower
+  filling a downtown block: a columned hall with counters for cover and a door
+  in every wall), a container yard (rows of shipping containers, one or two
+  high, on an industrial block) and a night market (a market lane). They are
+  outlined on the minimap, and the district and landmark at the middle of the
+  view show under it.
 - **Footbridges:** a few short bridges cross a street between two buildings
   that face each other across it. Each end has a stair down to the pavement.
   Tap a bridge to send agents up; cars and people on foot pass underneath.

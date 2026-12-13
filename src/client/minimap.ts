@@ -5,7 +5,15 @@
 // echoes around a guessed spot. Unexplored ground looks like static.
 
 import { AGENT, EXTRACT_RADIUS, HOSTILE, MISSION_EXTRACT, MISSION_RUNNING, POLICE, type World } from '../sim/index.ts';
-import { ROAD_WIDTH, isRoad, type Transit } from '../sim/index.ts';
+import { ROAD_WIDTH, districtAt, isRoad, type Transit } from '../sim/index.ts';
+
+/** Building shade shift by district (Downtown, Housing blocks, Market, Industrial). */
+const DISTRICT_RGB = [
+  [-8, 0, 12],
+  [10, 3, -8],
+  [16, -4, -14],
+  [8, 6, -16],
+];
 import { EVENT_KINDS } from '../content/events.ts';
 import { ZONE } from '../content/combat.ts';
 import { incidentView, FOG_MODES, type FogMode } from './scene.ts';
@@ -50,9 +58,10 @@ export class Minimap {
         // accessible roofs read faintly cool, their stairs a little brighter
         const cool = m.roof && m.roof[i] ? 18 : m.stair && m.stair[i] ? 40 : 0;
         const green = !m.blocked[i] && m.park && m.park[i] ? 14 : 0;
-        img.data[i * 4] = v - (cool >> 1) - green;
-        img.data[i * 4 + 1] = v + green;
-        img.data[i * 4 + 2] = v + 3 + cool - green;
+        const t = m.blocked[i] && m.height[i] >= 30 && !cool ? DISTRICT_RGB[districtAt(m, x, y)] : DISTRICT_RGB[0].map(() => 0);
+        img.data[i * 4] = v - (cool >> 1) - green + t[0];
+        img.data[i * 4 + 1] = v + green + t[1];
+        img.data[i * 4 + 2] = v + 3 + cool - green + t[2];
         img.data[i * 4 + 3] = 255;
       }
     }
@@ -66,6 +75,10 @@ export class Minimap {
     };
     strip(m.skyway, 0, ROAD_WIDTH, 'rgba(150,150,165,0.55)');
     strip(m.rail, 1, ROAD_WIDTH - 1, 'rgba(190,150,90,0.6)');
+    // landmarks: a thin outline, so they can be found at a glance
+    g.strokeStyle = 'rgba(140,220,255,0.75)';
+    g.lineWidth = 1;
+    for (const l of m.landmarks ?? []) g.strokeRect(l.x + 0.5, l.y + 0.5, l.w - 1, l.h - 1);
     this.fog.width = m.w;
     this.fog.height = m.h;
     this.noise = new Uint8Array(m.w * m.h);

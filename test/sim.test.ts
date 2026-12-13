@@ -58,6 +58,17 @@ import {
   tileOf,
   type GameMap,
   type World,
+  districtAt,
+  landmarkAt,
+  isRoad,
+  DOWNTOWN,
+  MARKET,
+  INDUSTRIAL,
+  ARCOLOGY,
+  CIVIC_SQUARE,
+  CONTAINER_YARD,
+  NIGHT_MARKET,
+  ROAD_WIDTH,
 } from '../src/sim/index.ts';
 
 function openMap(w: number, h: number): GameMap {
@@ -758,6 +769,84 @@ describe('ammo', () => {
   });
 });
 
+describe('districts and landmarks', () => {
+  it('a city has a downtown at its centre and every other district around it', () => {
+    let all = 0;
+    for (let seed = 1; seed <= 8; seed++) {
+      const m = generateMap(seed, 192, 192);
+      expect(districtAt(m, m.spawnX + 4, m.spawnY + 4)).toBe(DOWNTOWN);
+      const kinds = new Set(m.districts);
+      if (kinds.size === 4) all++;
+    }
+    expect(all).toBeGreaterThanOrEqual(6);
+  });
+
+  it('districts build differently: downtown taller than the market, which has more, smaller buildings', () => {
+    const stat = [0, 0, 0, 0].map(() => ({ h: 0, n: 0 }));
+    for (let seed = 1; seed <= 6; seed++) {
+      const m = generateMap(seed, 192, 192);
+      for (let i = 0; i < m.w * m.h; i++) {
+        if (!m.blocked[i] || m.height[i] < 30 || landmarkAt(m, i % m.w, Math.floor(i / m.w))) continue;
+        const s = stat[districtAt(m, i % m.w, Math.floor(i / m.w))];
+        s.h += m.height[i];
+        s.n++;
+      }
+    }
+    const mean = stat.map((s) => s.h / Math.max(1, s.n));
+    expect(mean[DOWNTOWN]).toBeGreaterThan(mean[MARKET] * 1.6);
+    expect(mean[INDUSTRIAL]).toBeLessThan(mean[DOWNTOWN]);
+  });
+
+  it('landmarks: a civic square, an arcology you can walk into, a container yard and a market lane closed to traffic', () => {
+    const seen = new Set<number>();
+    for (let seed = 1; seed <= 6; seed++) {
+      const m = generateMap(seed, 192, 192);
+      for (const l of m.landmarks!) {
+        seen.add(l.kind);
+        expect(landmarkAt(m, l.x + (l.w >> 1), l.y + (l.h >> 1))).toBe(l);
+        let open = 0;
+        for (let y = l.y + 2; y < l.y + l.h - 2; y++) for (let x = l.x + 2; x < l.x + l.w - 2; x++) if (!m.blocked[y * m.w + x]) open++;
+        // room to move inside every one (rubble from cut-off pockets would fill it)
+        expect(open).toBeGreaterThan(((l.w - 4) * (l.h - 4)) / 3);
+        if (l.kind === NIGHT_MARKET) {
+          // no traffic down the lane, and its aisle is clear end to end
+          const vert = l.w === ROAD_WIDTH;
+          for (let t = 0; t < (vert ? l.h : l.w); t++) {
+            const x = vert ? l.x + 2 : l.x + t;
+            const y = vert ? l.y + t : l.y + 2;
+            expect(isRoad(x, y, m)).toBe(false);
+            expect(m.blocked[y * m.w + x]).toBe(0);
+          }
+        }
+      }
+      // one of each at most
+      const kinds = m.landmarks!.map((l) => l.kind);
+      expect(new Set(kinds).size).toBe(kinds.length);
+    }
+    expect([...seen].sort()).toEqual([CIVIC_SQUARE, ARCOLOGY, CONTAINER_YARD, NIGHT_MARKET].sort());
+  });
+
+  it('traffic still finds its way with lanes and long blocks closing streets', () => {
+    for (let seed = 1; seed <= 4; seed++) {
+      const w = createWorld({ seed, size: 192, civilians: 0, hostiles: 0, police: false, traffic: 30 });
+      const prev = new Map(w.vehicles.map((v) => [v.id, [v.x, v.y]]));
+      const went = new Map<number, number>();
+      for (let t = 0; t < 400; t++) {
+        step(w);
+        for (const v of w.vehicles) {
+          const p = prev.get(v.id);
+          if (p) went.set(v.id, (went.get(v.id) ?? 0) + Math.abs(v.x - p[0]) + Math.abs(v.y - p[1]));
+          prev.set(v.id, [v.x, v.y]);
+          // ordinary traffic never turns into a lane or a closed street
+          if (!v.wreck && v.role === 0) expect(isRoad(tileOf(v.x), tileOf(v.y), w.map)).toBe(true);
+        }
+      }
+      // about half the cars cover 20 m in 20 s (the rest are parked, queued or waiting at crossings), as before districts
+      expect([...went.values()].filter((d) => d > 20000).length).toBeGreaterThan(w.vehicles.length * 0.4);
+    }
+  });
+});
+
 describe('narrow alleys', () => {
   function alley(n: number, width: number): World {
     const w = createWorld({ seed: 5, agents: n, civilians: 0, incidents: false, size: 64 });
@@ -1163,7 +1252,9 @@ describe('enemies on roofs', () => {
   });
 
   it('a lookout who sees an agent in the street warns its whole squad', () => {
-    const w = createWorld({ seed: 2, size: 192, civilians: 0, hostiles: 4, lookouts: true });
+    // the first city with a lookout posted
+    let w = createWorld({ seed: 2, size: 192, civilians: 0, hostiles: 4, lookouts: true });
+    for (let seed = 3; !w.units.some((u) => u.post) && seed < 20; seed++) w = createWorld({ seed, size: 192, civilians: 0, hostiles: 4, lookouts: true });
     const m = w.map;
     const lk = w.units.find((u) => u.post)!;
     const H = m.roofs![lk.layer - 1].height;

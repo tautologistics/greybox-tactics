@@ -2,13 +2,29 @@
 // metres: sim x -> world x, sim y -> world z.
 
 import * as THREE from 'three';
-import { AGENT, CIVILIAN, EXTRACT_RADIUS, HOSTILE, LEG, MISSION_EXTRACT, MISSION_RUNNING, POLICE, ROAD_WIDTH, isRoad, skyCarsAt, trainsAt, unitById, type Mover, type Transit, type GameMap, type Incident, type World } from '../sim/index.ts';
+import { AGENT, CIVILIAN, EXTRACT_RADIUS, HOSTILE, LEG, MISSION_EXTRACT, MISSION_RUNNING, POLICE, ROAD_WIDTH, CONTAINER_YARD, districtAt, isRoad, landmarkAt, skyCarsAt, trainsAt, unitById, type Mover, type Transit, type GameMap, type Incident, type World } from '../sim/index.ts';
 import { EVENT_KINDS } from '../content/events.ts';
 import { AWARE, POLICE_RESPONSE, SUPPRESS, WEAPONS, ZONE } from '../content/combat.ts';
 import { roofTop, routeRoof, routeY, segHitsBox, standY } from './height.ts';
 import { SUBGROUP_HEX } from './groups.ts';
 /** Car colours: muted, so agents and enemies stand out. */
 const CAR_PAINT = [0x7a3a36, 0x34506e, 0x9c9585, 0x2e2f35, 0x47684a, 0xa88a3a];
+/** Building tint by district (Downtown, Housing blocks, Market, Industrial): a hint, not a paint job. */
+const DISTRICT_TINT = [
+  [0.93, 1.0, 1.12],
+  [1.07, 1.0, 0.92],
+  [1.15, 0.95, 0.84],
+  [1.05, 1.03, 0.8],
+];
+/** Shipping container colours in the container yard. */
+const CONTAINER_PAINT = [
+  [1.5, 0.62, 0.42],
+  [0.55, 0.85, 1.3],
+  [0.6, 1.15, 0.65],
+  [1.35, 1.1, 0.5],
+];
+/** Landmark buildings read a little brighter and cooler. */
+const LANDMARK_TINT = [1.0, 1.12, 1.28];
 /** Suppression at which the pinned-down mark shows. */
 const SUPP_SHOW = 25;
 
@@ -259,6 +275,8 @@ export class Scene {
   private boxShade: number[] = [];
   /** In a park: trees, hedges and the pond. */
   private boxPark: boolean[] = [];
+  /** Colour multipliers per box: district, landmark or container paint. */
+  private boxTint: number[][] = [];
   private boxState = new Int8Array(0);
   private buildMesh!: THREE.InstancedMesh;
   /** Faint copies of buildings that stand between the camera and the squad. */
@@ -456,6 +474,12 @@ export class Scene {
     this.boxState = new Int8Array(boxes.length).fill(-1);
     this.boxRoof = boxes.map((b) => !!(m.roof && m.roof[b.y * m.w + b.x]));
     this.boxPark = boxes.map((b) => !!(m.park && m.park[b.y * m.w + b.x]));
+    this.boxTint = boxes.map((b) => {
+      const lm = landmarkAt(m, b.x, b.y);
+      if (lm && lm.kind === CONTAINER_YARD) return CONTAINER_PAINT[(b.x * 7 + b.y * 13) % CONTAINER_PAINT.length];
+      if (lm && b.z >= 30) return LANDMARK_TINT;
+      return DISTRICT_TINT[districtAt(m, b.x, b.y)] ?? DISTRICT_TINT[0];
+    });
     this.buildStairs(m);
     this.buildMesh = mesh;
     // instances appear as fog lifts, so a bounding sphere computed early would cull them
@@ -615,7 +639,10 @@ export class Scene {
         else col.setRGB(shade * 0.62, shade * (hm < 1.65 ? 1.15 : 1.05), shade * 0.55);
       } else if (hm < 1.65 && hm > 0.6) col.setRGB(shade * 1.25, shade * 1.08, shade * 0.78);
       else if (this.boxRoof[i]) col.setRGB(shade * 0.86, shade * 1.0, shade * 1.14);
-      else col.setRGB(shade, shade, shade * (lit ? 1.03 : 1.12));
+      else {
+        const t = this.boxTint[i];
+        col.setRGB(shade * t[0], shade * t[1], shade * t[2] * (lit ? 1.03 : 1.12));
+      }
       mesh.setColorAt(i, col);
     });
     if (dirty) {

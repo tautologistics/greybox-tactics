@@ -364,7 +364,19 @@ describe('testing ground railway', () => {
       expect(us.every((u) => u.ride === 0 && u.layer === r.stations[ks[1]].roof)).toBe(true);
       // and down the stairs to the street
       const [gx, gy] = [tileOf(us[0].x) * 1000 + 500, tileOf(us[0].y) * 1000 + 500];
-      const away = r.vert ? [gx + (r.stations[ks[1]].east ? 6000 : -6000), gy] : [gx, gy + (r.stations[ks[1]].east ? 6000 : -6000)];
+      // a street-level spot about 6 m off the platform, away from the track (not a roof or a walkway)
+      const off = r.stations[ks[1]].east ? 6 : -6;
+      const tx = tileOf(r.vert ? gx + off * 1000 : gx);
+      const ty = tileOf(r.vert ? gy : gy + off * 1000);
+      let away = [gx, gy];
+      let bestD = Infinity;
+      for (let y = ty - 6; y <= ty + 6; y++)
+        for (let x = tx - 6; x <= tx + 6; x++) {
+          const i = y * m.w + x;
+          if (x < 1 || y < 1 || x >= m.w - 1 || y >= m.h - 1 || m.blocked[i] || (m.deck && m.deck[i])) continue;
+          const d = (x - tx) ** 2 + (y - ty) ** 2;
+          if (d < bestD) [bestD, away] = [d, [x * 1000 + 500, y * 1000 + 500]];
+        }
       issue(w, { t: 'move', ids, x: away[0], y: away[1], formation: 'line', spacing: 1500, together: false });
       for (let t = 0; t < 3000 && us.some((u) => u.moving); t++) step(w);
       expect(us.every((u) => u.layer === 0)).toBe(true);

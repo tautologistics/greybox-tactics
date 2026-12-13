@@ -44,6 +44,48 @@ export interface GameMap {
   rail?: Transit;
   /** A raised expressway along one street the other way. */
   skyway?: Transit;
+  /** District of each city block (see DISTRICTS), blocks across = ceil(w / ROAD_PERIOD). */
+  districts?: Uint8Array;
+  /** One-off places: their kind (LANDMARKS) and the tiles they cover. */
+  landmarks?: Landmark[];
+}
+
+/** City districts. Each block belongs to one; it sets how its lots are cut and built. */
+export const DOWNTOWN = 0;
+export const HOUSING = 1;
+export const MARKET = 2;
+export const INDUSTRIAL = 3;
+export const DISTRICTS = ['Downtown', 'Housing blocks', 'Market', 'Industrial'];
+
+/** Landmarks: at most one of each per city. */
+export const CIVIC_SQUARE = 0;
+export const ARCOLOGY = 1;
+export const CONTAINER_YARD = 2;
+export const NIGHT_MARKET = 3;
+export const LANDMARKS = ['Civic square', 'Arcology', 'Container yard', 'Night market'];
+
+export interface Landmark {
+  kind: number;
+  /** Tiles: corner and size. */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** The district at a tile (Downtown on a map without districts). */
+export function districtAt(m: GameMap, tx: number, ty: number): number {
+  if (!m.districts) return DOWNTOWN;
+  const nx = Math.ceil(m.w / ROAD_PERIOD);
+  const i = Math.min(nx - 1, Math.max(0, Math.floor(tx / ROAD_PERIOD)));
+  const j = Math.min(Math.ceil(m.h / ROAD_PERIOD) - 1, Math.max(0, Math.floor(ty / ROAD_PERIOD)));
+  return m.districts[j * nx + i];
+}
+
+/** The landmark covering a tile, or undefined. */
+export function landmarkAt(m: GameMap, tx: number, ty: number): Landmark | undefined {
+  for (const l of m.landmarks ?? []) if (tx >= l.x && ty >= l.y && tx < l.x + l.w && ty < l.y + l.h) return l;
+  return undefined;
 }
 
 /** A raised line along a whole street: vert = runs north-south; c = the
@@ -152,6 +194,55 @@ export function isRoad(x: number, y: number, m?: GameMap): boolean {
 export const MERGE_PCT = 12;
 export const PARK_EVERY = 30;
 
+/** Blocks per district seed (more seeds on bigger cities), and the most seeds. */
+export const DISTRICT_BLOCKS = 7;
+export const DISTRICT_MAX = 8;
+
+/**
+ * Give every block a district: Downtown around the centre crossing, then
+ * Industrial, Market and Housing seeds scattered over the city; each block
+ * takes the nearest seed, give or take a little, so the edges come out ragged.
+ * Own random stream.
+ */
+function planDistricts(seed: number, nx: number, ny: number, si: number, sj: number): Uint8Array {
+  const rng = seedRng((seed ^ 0x0d15_7c75) >>> 0);
+  const blocks = nx * ny;
+  const n = Math.max(2, Math.min(DISTRICT_MAX, Math.round(blocks / DISTRICT_BLOCKS)));
+  const order = [INDUSTRIAL, MARKET, HOUSING, HOUSING, INDUSTRIAL, MARKET, HOUSING];
+  const sx = [Math.min(nx - 1, si)];
+  const sy = [Math.min(ny - 1, sj)];
+  const kind = [DOWNTOWN];
+  for (let k = 1; k < n; k++) {
+    // away from downtown's middle, so it keeps a core
+    let i = 0;
+    let j = 0;
+    for (let t = 0; t < 20; t++) {
+      i = nextInt(rng, nx);
+      j = nextInt(rng, ny);
+      if (Math.abs(i - sx[0]) + Math.abs(j - sy[0]) >= 2) break;
+    }
+    sx.push(i);
+    sy.push(j);
+    kind.push(order[(k - 1) % order.length]);
+  }
+  const out = new Uint8Array(blocks);
+  for (let j = 0; j < ny; j++)
+    for (let i = 0; i < nx; i++) {
+      let best = 0;
+      let bestD = 1 << 30;
+      for (let k = 0; k < n; k++) {
+        // downtown stays compact: it counts as a little further off
+        const d = ((i - sx[k]) * (i - sx[k]) + (j - sy[k]) * (j - sy[k])) * 4 + nextInt(rng, 4) + (k === 0 ? 3 : 0);
+        if (d < bestD) {
+          bestD = d;
+          best = k;
+        }
+      }
+      out[j * nx + i] = kind[best];
+    }
+  return out;
+}
+
 /**
  * Pick which blocks join up: pairs side by side become one long block, and a
  * square of four becomes a park, closing the streets between them. Block
@@ -167,7 +258,7 @@ interface Merge {
   bh: number;
   park: boolean;
 }
-function planMerges(seed: number, nx: number, ny: number, si: number, sj: number): Merge[] {
+function planMerges(seed: number, nx: number, ny: number, si: number, sj: number, dk: Uint8Array): Merge[] {
   const rng = seedRng((seed ^ 0x3e9e_b10c) >>> 0);
   const used = new Uint8Array(nx * ny);
   // the spawn crossing's blocks and the edge blocks (the city wall cuts them) stay as they are
@@ -189,21 +280,26 @@ function planMerges(seed: number, nx: number, ny: number, si: number, sj: number
   };
   const blocks = nx * ny;
   const parks = blocks >= 16 ? Math.max(1, Math.floor(blocks / PARK_EVERY)) : 0;
-  for (let n = 0, tries = 0; n < parks && tries < 200; tries++) {
+  for (let n = 0, tries = 0; n < parks && tries < 400; tries++) {
     const i = nextInt(rng, nx);
     const j = nextInt(rng, ny);
     if (!free(i, j, 2, 2)) continue;
+    // parks mostly among the housing blocks
+    if (dk[j * nx + i] !== HOUSING && nextInt(rng, 3) !== 0) continue;
     take({ i, j, bw: 2, bh: 2, park: true });
     n++;
   }
   const pairs = Math.max(blocks >= 9 ? 1 : 0, Math.floor((blocks * MERGE_PCT) / 100));
-  for (let n = 0, tries = 0; n < pairs && tries < 400; tries++) {
+  for (let n = 0, tries = 0; n < pairs && tries < 800; tries++) {
     const i = nextInt(rng, nx);
     const j = nextInt(rng, ny);
     const across = nextInt(rng, 2) === 0;
     const bw = across ? 2 : 1;
     const bh = across ? 1 : 2;
     if (!free(i, j, bw, bh)) continue;
+    // long blocks mostly in industry (big sheds and yards), seldom among market stalls
+    const d = dk[j * nx + i];
+    if (d === MARKET ? nextInt(rng, 4) !== 0 : d !== INDUSTRIAL && nextInt(rng, 2) === 0) continue;
     take({ i, j, bw, bh, park: false });
     n++;
   }
@@ -253,38 +349,88 @@ function park(m: GameMap, rng: RngState, x: number, y: number, w: number, h: num
   }
 }
 
-function building(m: GameMap, rng: RngState, x: number, y: number, w: number, h: number): void {
-  const hgt = 30 + nextInt(rng, 170); // 3 m .. 20 m
+/** Per district: deepest lot split, smallest side a lot is split at, alley widths
+ *  (picked at random), building height range (decimetres), and the chance (in 6)
+ *  that a big building is hollow and that a corner is cut out of one. */
+const LOTS = [
+  /* Downtown */ { depth: 2, split: 12, alleys: [2, 2, 3], lo: 80, hi: 250, hollow: 1, notch: 1 },
+  /* Housing */ { depth: 3, split: 10, alleys: [0, 2, 2], lo: 50, hi: 140, hollow: 3, notch: 2 },
+  /* Market */ { depth: 4, split: 8, alleys: [1, 1, 2], lo: 30, hi: 90, hollow: 1, notch: 3 },
+  /* Industrial */ { depth: 2, split: 12, alleys: [3, 3, 4], lo: 40, hi: 100, hollow: 4, notch: 0 },
+];
+
+function building(m: GameMap, rng: RngState, x: number, y: number, w: number, h: number, d: number): void {
+  const L = LOTS[d];
+  // industrial lots are sometimes open yards: a fence of crates and a few stacks inside
+  if (d === INDUSTRIAL && w >= 8 && h >= 8 && nextInt(rng, 3) === 0) return yard(m, rng, x, y, w, h);
+  const hgt = L.lo + nextInt(rng, L.hi - L.lo + 1);
+  // downtown towers often stand on a lower podium, set back from its edge
+  if (d === DOWNTOWN && w >= 8 && h >= 8 && nextInt(rng, 2) === 0) {
+    fill(m, x, y, w, h, 40 + nextInt(rng, 21));
+    fill(m, x + 2, y + 2, w - 4, h - 4, hgt);
+    return;
+  }
   fill(m, x, y, w, h, hgt);
   // Some larger buildings are hollow with one door: interiors to path through.
-  if (w >= 9 && h >= 9 && nextInt(rng, 3) === 0) {
+  if (w >= 9 && h >= 9 && nextInt(rng, 6) < L.hollow) {
     clear(m, x + 1, y + 1, w - 2, h - 2);
-    // a pillar or two inside
-    if (w >= 11 && h >= 11) fill(m, x + (w >> 1), y + (h >> 1), 1, 1, hgt);
+    // a pillar or two inside; warehouses get a row of them
+    if (d === INDUSTRIAL) {
+      for (let py = y + 3; py < y + h - 2; py += 4) for (let px = x + 3; px < x + w - 2; px += 4) fill(m, px, py, 1, 1, hgt);
+    } else if (w >= 11 && h >= 11) fill(m, x + (w >> 1), y + (h >> 1), 1, 1, hgt);
     const side = nextInt(rng, 4);
     if (side === 0) clear(m, x + (w >> 1) - 1, y, 2, 1);
     else if (side === 1) clear(m, x + (w >> 1) - 1, y + h - 1, 2, 1);
     else if (side === 2) clear(m, x, y + (h >> 1) - 1, 1, 2);
     else clear(m, x + w - 1, y + (h >> 1) - 1, 1, 2);
+    return;
+  }
+  // a corner cut out: an L-shaped building, a nook on the street
+  if (w >= 6 && h >= 6 && nextInt(rng, 6) < L.notch) {
+    const cw = 2 + nextInt(rng, Math.max(1, (w >> 1) - 1));
+    const ch = 2 + nextInt(rng, Math.max(1, (h >> 1) - 1));
+    const right = nextInt(rng, 2) === 0;
+    const down = nextInt(rng, 2) === 0;
+    clear(m, right ? x + w - cw : x, down ? y + h - ch : y, cw, ch);
   }
 }
 
-function splitLot(m: GameMap, rng: RngState, x: number, y: number, w: number, h: number, depth: number): void {
-  const canSplitW = w >= 10;
-  const canSplitH = h >= 10;
-  if (depth >= 3 || (!canSplitW && !canSplitH) || (depth >= 2 && nextInt(rng, 2) === 0)) {
-    building(m, rng, x, y, w, h);
+/** An open industrial yard: low crates along the edge with gaps, a few stacks inside. */
+function yard(m: GameMap, rng: RngState, x: number, y: number, w: number, h: number): void {
+  for (let k = 0; k < w; k++) {
+    if (nextInt(rng, 3) !== 0) fill(m, x + k, y, 1, 1, 12);
+    if (nextInt(rng, 3) !== 0) fill(m, x + k, y + h - 1, 1, 1, 12);
+  }
+  for (let k = 1; k < h - 1; k++) {
+    if (nextInt(rng, 3) !== 0) fill(m, x, y + k, 1, 1, 12);
+    if (nextInt(rng, 3) !== 0) fill(m, x + w - 1, y + k, 1, 1, 12);
+  }
+  const stacks = 1 + ((w * h) >> 5);
+  for (let i = 0; i < stacks; i++) {
+    const sw = 1 + nextInt(rng, 2);
+    const sh = 1 + nextInt(rng, 2);
+    fill(m, x + 2 + nextInt(rng, Math.max(1, w - 3 - sw)), y + 2 + nextInt(rng, Math.max(1, h - 3 - sh)), sw, sh, nextInt(rng, 2) ? 12 : 26);
+  }
+}
+
+function splitLot(m: GameMap, rng: RngState, x: number, y: number, w: number, h: number, depth: number, d: number): void {
+  const L = LOTS[d];
+  const canSplitW = w >= L.split;
+  const canSplitH = h >= L.split;
+  const min = L.split >> 1;
+  if (depth >= L.depth || (!canSplitW && !canSplitH) || (depth >= 2 && nextInt(rng, 2) === 0)) {
+    building(m, rng, x, y, w, h, d);
     return;
   }
-  const alley = nextInt(rng, 3) === 0 ? 0 : 2;
+  const alley = L.alleys[nextInt(rng, L.alleys.length)];
   if ((canSplitW && w >= h) || !canSplitH) {
-    const cut = 4 + nextInt(rng, w - 8 - alley + 1);
-    splitLot(m, rng, x, y, cut, h, depth + 1);
-    splitLot(m, rng, x + cut + alley, y, w - cut - alley, h, depth + 1);
+    const cut = min + nextInt(rng, Math.max(1, w - 2 * min - alley + 1));
+    splitLot(m, rng, x, y, cut, h, depth + 1, d);
+    splitLot(m, rng, x + cut + alley, y, w - cut - alley, h, depth + 1, d);
   } else {
-    const cut = 4 + nextInt(rng, h - 8 - alley + 1);
-    splitLot(m, rng, x, y, w, cut, depth + 1);
-    splitLot(m, rng, x, y + cut + alley, w, h - cut - alley, depth + 1);
+    const cut = min + nextInt(rng, Math.max(1, h - 2 * min - alley + 1));
+    splitLot(m, rng, x, y, w, cut, depth + 1, d);
+    splitLot(m, rng, x, y + cut + alley, w, h - cut - alley, depth + 1, d);
   }
 }
 
@@ -302,6 +448,72 @@ function plaza(m: GameMap, rng: RngState, x: number, y: number, w: number, h: nu
     const wx = x + 1 + nextInt(rng, Math.max(1, w - (horiz ? len : 1) - 2));
     const wy = y + 1 + nextInt(rng, Math.max(1, h - (horiz ? 1 : len) - 2));
     fill(m, wx, wy, horiz ? len : 1, horiz ? 1 : len, 10);
+  }
+  // the monument in the middle: tall, blocks sight
+  clear(m, x + (w >> 1) - 2, y + (h >> 1) - 2, 4, 4);
+  fill(m, x + (w >> 1) - 1, y + (h >> 1) - 1, 2, 2, 140);
+}
+
+/** Smallest city (blocks) to get an arcology and a container yard. */
+export const LANDMARK_BLOCKS = 25;
+
+/**
+ * The arcology: one huge hollow tower filling a downtown block, a hall inside
+ * on a grid of columns, low counters for cover and a door in every wall.
+ */
+function arcology(m: GameMap, rng: RngState, x: number, y: number, w: number, h: number): void {
+  const H = 250;
+  fill(m, x, y, w, h, H);
+  clear(m, x + 1, y + 1, w - 2, h - 2);
+  for (let py = y + 4; py < y + h - 3; py += 4) for (let px = x + 4; px < x + w - 3; px += 4) fill(m, px, py, 1, 1, H);
+  // counters and planters: low cover across the hall
+  const n = 3 + nextInt(rng, 3);
+  for (let i = 0; i < n; i++) {
+    const horiz = nextInt(rng, 2) === 0;
+    const len = 2 + nextInt(rng, 3);
+    const cx = x + 2 + nextInt(rng, Math.max(1, w - 4 - (horiz ? len : 1)));
+    const cy = y + 2 + nextInt(rng, Math.max(1, h - 4 - (horiz ? 1 : len)));
+    for (let k = 0; k < len; k++) {
+      const tx = cx + (horiz ? k : 0);
+      const ty = cy + (horiz ? 0 : k);
+      if (!m.blocked[ty * m.w + tx]) fill(m, tx, ty, 1, 1, 11);
+    }
+  }
+  // doors, two wide, in the middle of each wall (and the tiles inside them kept clear)
+  clear(m, x + (w >> 1) - 1, y, 2, 2);
+  clear(m, x + (w >> 1) - 1, y + h - 2, 2, 2);
+  clear(m, x, y + (h >> 1) - 1, 2, 2);
+  clear(m, x + w - 2, y + (h >> 1) - 1, 2, 2);
+}
+
+/** A container yard: rows of shipping containers, one or two high, with lanes between. */
+function containerYard(m: GameMap, rng: RngState, x: number, y: number, w: number, h: number): void {
+  const across = w >= h;
+  const long = across ? w : h;
+  const wide = across ? h : w;
+  // rows two deep, lanes two wide; containers five long with a gap now and then
+  for (let r = 1; r + 2 <= wide - 1; r += 4) {
+    for (let t = 1; t + 5 <= long - 1; ) {
+      const hgt = nextInt(rng, 3) === 0 ? 52 : 26;
+      if (across) fill(m, x + t, y + r, 5, 2, hgt);
+      else fill(m, x + r, y + t, 2, 5, hgt);
+      t += 5 + (nextInt(rng, 3) === 0 ? 3 : 1);
+    }
+  }
+}
+
+/** Market lanes: a street between two market blocks closed to traffic and set with stalls. */
+function marketLane(m: GameMap, rng: RngState, vert: boolean, x: number, y: number, len: number): void {
+  // two rows of stalls along the lane, an aisle two wide down the middle, the ends left open
+  for (const off of [1, ROAD_WIDTH - 2]) {
+    for (let t = 1; t + 2 < len; ) {
+      const sl = 1 + nextInt(rng, 2);
+      if (nextInt(rng, 4) !== 0) {
+        if (vert) fill(m, x + off, y + t, 1, sl, 12);
+        else fill(m, x + t, y + off, sl, 1, 12);
+      }
+      t += sl + 1 + nextInt(rng, 2);
+    }
   }
 }
 
@@ -395,6 +607,102 @@ function enforceConnectivity(m: GameMap): void {
   }
 }
 
+/** Market blocks per lane closed to traffic (at least one where two market blocks meet). */
+export const MARKET_LANE_BLOCKS = 4;
+
+interface Lane {
+  vert: boolean;
+  x: number;
+  y: number;
+  len: number;
+}
+
+/**
+ * Pick street stretches between two market blocks to close to traffic (marking
+ * them in m.closed) as market lanes. A crossing keeps at least two open
+ * streets, the spawn crossing all of its own, and no edge street is taken.
+ * Own random stream.
+ */
+function planLanes(m: GameMap, seed: number, nx: number, ny: number, si: number, sj: number, merged: Uint8Array): Lane[] {
+  const rng = seedRng((seed ^ 0x1a9e_5a11) >>> 0);
+  const P = ROAD_PERIOD;
+  const dk = m.districts!;
+  let K = 0;
+  while (K * P + ROAD_WIDTH <= m.w - 1) K++;
+  let L = 0;
+  while (L * P + ROAD_WIDTH <= m.h - 1) L++;
+  const open = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < m.w && y < m.h && !m.closed![y * m.w + x];
+  // the street from crossing (k, l) to the next one right (or down) is open
+  const linkOpen = (k: number, l: number, vert: boolean): boolean => {
+    const k2 = vert ? k : k + 1;
+    const l2 = vert ? l + 1 : l;
+    if (k < 0 || l < 0 || k2 >= K || l2 >= L) return false;
+    const half = (P + ROAD_WIDTH) >> 1;
+    return vert ? open(k * P + 2, l * P + half) : open(k * P + half, l * P + 2);
+  };
+  const degree = (k: number, l: number): number =>
+    (linkOpen(k, l, true) ? 1 : 0) + (linkOpen(k, l - 1, true) ? 1 : 0) + (linkOpen(k, l, false) ? 1 : 0) + (linkOpen(k - 1, l, false) ? 1 : 0);
+  const market = (i: number, j: number): boolean => i >= 0 && j >= 0 && i < nx && j < ny && dk[j * nx + i] === MARKET && !merged[j * nx + i];
+  let blocks = 0;
+  for (let b = 0; b < nx * ny; b++) if (dk[b] === MARKET) blocks++;
+  // candidates: vertical street k between blocks k-1 and k from crossing l to l+1, and across likewise
+  const cands: [boolean, number, number][] = [];
+  for (let l = 0; l < L; l++)
+    for (let k = 1; k < K; k++) {
+      if (l + 1 < L && market(k - 1, l) && market(k, l)) cands.push([true, k, l]);
+      if (k + 1 < K && l >= 1 && market(k, l - 1) && market(k, l)) cands.push([false, k, l]);
+    }
+  const want = blocks >= 2 ? Math.max(1, Math.floor(blocks / MARKET_LANE_BLOCKS)) : 0;
+  const out: Lane[] = [];
+  while (out.length < want && cands.length) {
+    const [vert, k, l] = cands.splice(nextInt(rng, cands.length), 1)[0];
+    const k2 = vert ? k : k + 1;
+    const l2 = vert ? l + 1 : l;
+    // not the edge, not the spawn crossing, and both ends keep two other ways out
+    if (vert ? k >= K - 1 : l >= L - 1) continue;
+    if ((k === si && l === sj) || (k2 === si && l2 === sj)) continue;
+    if (!linkOpen(k, l, vert) || degree(k, l) < 3 || degree(k2, l2) < 3) continue;
+    const x = vert ? k * P : k * P + ROAD_WIDTH;
+    const y = vert ? l * P + ROAD_WIDTH : l * P;
+    const len = P - ROAD_WIDTH;
+    for (let yy = y; yy < y + (vert ? len : ROAD_WIDTH); yy++) for (let xx = x; xx < x + (vert ? ROAD_WIDTH : len); xx++) if (inBounds(m, xx, yy)) m.closed![yy * m.w + xx] = 1;
+    out.push({ vert, x, y, len });
+  }
+  return out;
+}
+
+/**
+ * Where the arcology and the container yard go: the arcology on a downtown
+ * block next to the centre (not the plaza's), the yard on an industrial long
+ * block if there is one, else an industrial block. -1 = none. Own random stream.
+ */
+function planSpecials(seed: number, nx: number, ny: number, si: number, sj: number, dk: Uint8Array, merged: Uint8Array, merges: Merge[]): { arcology: number; yard: number; yardMerge: number } {
+  const out = { arcology: -1, yard: -1, yardMerge: -1 };
+  if (nx * ny < LANDMARK_BLOCKS) return out;
+  const rng = seedRng((seed ^ 0x7a2c_0b1d) >>> 0);
+  const inner = (i: number, j: number): boolean => i >= 1 && j >= 1 && i < nx - 1 && j < ny - 1;
+  let best = 1 << 30;
+  for (let j = 0; j < ny; j++)
+    for (let i = 0; i < nx; i++) {
+      const b = j * nx + i;
+      if (!inner(i, j) || merged[b] || dk[b] !== DOWNTOWN || (i === si && j === sj)) continue;
+      const d = (i - si) * (i - si) + (j - sj) * (j - sj) + nextInt(rng, 2);
+      if (d < best) {
+        best = d;
+        out.arcology = b;
+      }
+    }
+  const longs: number[] = [];
+  for (let k = 0; k < merges.length; k++) if (!merges[k].park && dk[merges[k].j * nx + merges[k].i] === INDUSTRIAL) longs.push(k);
+  if (longs.length) out.yardMerge = longs[nextInt(rng, longs.length)];
+  else {
+    const singles: number[] = [];
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) if (inner(i, j) && !merged[j * nx + i] && dk[j * nx + i] === INDUSTRIAL && !(i === si && j === sj)) singles.push(j * nx + i);
+    if (singles.length) out.yard = singles[nextInt(rng, singles.length)];
+  }
+  return out;
+}
+
 /** Extras for a map. rail: always lay one raised railway, with a station on
  *  every block it passes and no expressway, even on a map too small for one
  *  (the testing ground). */
@@ -420,7 +728,12 @@ export function generateMap(seed: number, w = 128, h = 128, extras: MapExtras = 
   // some blocks join up into long blocks and parks, closing the streets between
   const nx = Math.ceil(w / ROAD_PERIOD);
   const ny = Math.ceil(h / ROAD_PERIOD);
-  const merges = planMerges(seed, nx, ny, mid / ROAD_PERIOD, midY / ROAD_PERIOD);
+  const si = mid / ROAD_PERIOD;
+  const sj = midY / ROAD_PERIOD;
+  const dk = planDistricts(seed, nx, ny, si, sj);
+  m.districts = dk;
+  m.landmarks = [];
+  const merges = planMerges(seed, nx, ny, si, sj, dk);
   const merged = new Uint8Array(nx * ny);
   m.closed = new Uint8Array(w * h);
   m.park = new Uint8Array(w * h);
@@ -433,6 +746,8 @@ export function generateMap(seed: number, w = 128, h = 128, extras: MapExtras = 
     if (mg.bw === 2) mark((mg.i + 1) * P, mg.j * P + ROAD_WIDTH, (mg.i + 1) * P + ROAD_WIDTH, (mg.j + mg.bh) * P);
     if (mg.bh === 2) mark(mg.i * P + ROAD_WIDTH, (mg.j + 1) * P, (mg.i + mg.bw) * P, (mg.j + 1) * P + ROAD_WIDTH);
   }
+  const lanes = planLanes(m, seed, nx, ny, si, sj, merged);
+  const special = planSpecials(seed, nx, ny, si, sj, dk, merged, merges);
   // blocks between roads
   let plazaPlaced = false;
   for (let by = 0; by < h; by += ROAD_PERIOD) {
@@ -445,24 +760,41 @@ export function generateMap(seed: number, w = 128, h = 128, extras: MapExtras = 
       const bw = x1 - x0;
       const bh = y1 - y0;
       if (bw < 6 || bh < 6) continue;
+      const b = (by / ROAD_PERIOD) * nx + bx / ROAD_PERIOD;
       const centre = bx === mid && by === midY;
-      if (!plazaPlaced && (centre || nextInt(rng, 9) === 0)) {
+      if (b === special.arcology) {
+        arcology(m, rng, x0, y0, bw, bh);
+        m.landmarks.push({ kind: ARCOLOGY, x: x0, y: y0, w: bw, h: bh });
+      } else if (b === special.yard) {
+        containerYard(m, rng, x0, y0, bw, bh);
+        m.landmarks.push({ kind: CONTAINER_YARD, x: x0, y: y0, w: bw, h: bh });
+      } else if (!plazaPlaced && (centre || nextInt(rng, 9) === 0)) {
         plaza(m, rng, x0, y0, bw, bh);
         plazaPlaced = true;
+        m.landmarks.push({ kind: CIVIC_SQUARE, x: x0, y: y0, w: bw, h: bh });
       } else {
-        splitLot(m, rng, x0, y0, bw, bh, 0);
+        splitLot(m, rng, x0, y0, bw, bh, 0, dk[b]);
       }
     }
   }
 
   // the merged lots: one long block split into buildings, or a park
-  for (const mg of merges) {
+  for (let k = 0; k < merges.length; k++) {
+    const mg = merges[k];
     const x0 = mg.i * ROAD_PERIOD + ROAD_WIDTH + 1;
     const y0 = mg.j * ROAD_PERIOD + ROAD_WIDTH + 1;
     const x1 = Math.min((mg.i + mg.bw) * ROAD_PERIOD - 1, w - 2);
     const y1 = Math.min((mg.j + mg.bh) * ROAD_PERIOD - 1, h - 2);
     if (mg.park) park(m, rng, x0, y0, x1 - x0, y1 - y0);
-    else splitLot(m, rng, x0, y0, x1 - x0, y1 - y0, 0);
+    else if (k === special.yardMerge) {
+      containerYard(m, rng, x0, y0, x1 - x0, y1 - y0);
+      m.landmarks.push({ kind: CONTAINER_YARD, x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+    } else splitLot(m, rng, x0, y0, x1 - x0, y1 - y0, 0, dk[mg.j * nx + mg.i]);
+  }
+  for (let k = 0; k < lanes.length; k++) {
+    const l = lanes[k];
+    marketLane(m, rng, l.vert, l.x, l.y, l.len);
+    if (k === 0) m.landmarks.push({ kind: NIGHT_MARKET, x: l.x, y: l.y, w: l.vert ? ROAD_WIDTH : l.len, h: l.vert ? l.len : ROAD_WIDTH });
   }
 
   clutter(m, rng);
@@ -497,7 +829,7 @@ export function generateMap(seed: number, w = 128, h = 128, extras: MapExtras = 
 }
 
 /** Chance (percent) that a building with a solid, square-ish roof gets stairs up. */
-export const ROOF_ACCESS_PCT = 35;
+export const ROOF_ACCESS_PCT = 44;
 
 /**
  * Give some buildings walkable roofs with a stair beside them (two on big

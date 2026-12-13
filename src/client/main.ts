@@ -47,6 +47,10 @@ import {
   servesLane,
   trainsAt,
   type Mover,
+  DISTRICTS,
+  LANDMARKS,
+  districtAt,
+  landmarkAt,
 } from '../sim/index.ts';
 import { CameraRig, PITCH_ISO, PITCH_MAX, PITCH_MIN } from './camera.ts';
 import { ACTORS, PRESETS, TUNABLES, applyChanges, applyPreset, changes, defaultValue, rawValue, resetOne, setShown, shown, stepOf, type Tunable } from './tuning.ts';
@@ -1934,6 +1938,22 @@ $('sSize').addEventListener('change', (e) => {
   saveSettings();
 });
 bindCheck('sMiniLarge', 'miniLarge', () => sizeMinimap());
+/** The district and landmark under the middle of the view, under the minimap. */
+let placeShown = '';
+function showPlace(): void {
+  const m = world.map;
+  const tx = Math.floor(rig.c.x);
+  const tz = Math.floor(rig.c.z);
+  let text = '';
+  if (m.districts && tx >= 0 && tz >= 0 && tx < m.w && tz < m.h) {
+    const lm = landmarkAt(m, tx, tz);
+    text = DISTRICTS[districtAt(m, tx, tz)] + (lm ? ` · ${LANDMARKS[lm.kind]}` : '');
+  }
+  if (text === placeShown) return;
+  placeShown = text;
+  $('place').textContent = text;
+}
+
 function sizeMinimap(): void {
   const el = $<HTMLCanvasElement>('mini');
   const small = window.innerWidth < 480;
@@ -3065,6 +3085,7 @@ function frame(now: number): void {
   if (!miniHeld || !mini.view) mini.view = settings.miniTurn ? { x: rig.c.x, z: rig.c.z, yaw: rig.c.yaw } : null;
   mini.draw(selected, rig.footprint(), now / 1000);
 
+  showPlace();
   const secs = Math.floor(world.tick / 20);
   $('clock').textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
   statT += dt;

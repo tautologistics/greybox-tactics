@@ -67,6 +67,9 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
   border: 1px solid var(--line); border-radius: 10px; background: #111; touch-action: none; cursor: crosshair; }
 #mini.small { width: 96px; height: 96px; }
 #mini.large { width: 220px; height: 220px; }
+#place { position: fixed; z-index: 5; top: calc(208px + var(--sat)); right: calc(8px + var(--sar)); width: 148px; text-align: center; color: var(--mut); font-size: 11px; pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px #000; }
+#mini.small + #place { top: calc(156px + var(--sat)); width: 96px; font-size: 10px; }
+#mini.large + #place { top: calc(280px + var(--sat)); width: 220px; }
 #camPad { left: calc(10px + var(--sal)); bottom: calc(10px + var(--sab)); display: grid; grid-template-columns: auto auto auto; gap: 6px; align-items: end; }
 #viewBtns { display: flex; flex-direction: column; gap: 6px; }
 #viewBtns button { min-width: 36px; padding: 0 4px; font-size: 12px; color: var(--mut); border-style: dashed; }
@@ -205,6 +208,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
 <button id="objective" title="Mission objective: tap to look at it (M)" style="display:none"><span id="objText">Eliminate the target</span> <span id="objCount"></span></button>
 
 <canvas id="mini" width="296" height="296" aria-label="Minimap: tap or drag to move the view"></canvas>
+<div id="place" aria-live="off"></div>
 <div id="stats"></div>
 
 <div id="camPad" class="hud">

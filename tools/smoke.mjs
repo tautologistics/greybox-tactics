@@ -473,6 +473,14 @@ if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stan
   roof.lookoutToggle = !!w.document.getElementById('sLookouts');
   console.log(JSON.stringify(roof));
   if (roof.lookouts < 1) errors.push('no rooftop lookouts in the default city');
+// districts and landmarks: the place under the view shows under the minimap
+{
+  const gm = w.graybox.world.map;
+  const place = w.document.getElementById('place').textContent;
+  console.log(JSON.stringify({ place, districts: gm.districts ? new Set(gm.districts).size : 0, landmarks: (gm.landmarks ?? []).length }));
+  if (!/^(Downtown|Housing blocks|Market|Industrial)/.test(place)) errors.push(`no place name under the minimap: "${place}"`);
+  if (!gm.landmarks || gm.landmarks.length < 1) errors.push('the default city has no landmarks');
+}
   if (!roof.lookoutToggle) errors.push('no lookouts setting');
   if (roof.roofs < 5) errors.push('the city has no accessible roofs');
   else if (!roof.onRoof || Math.abs(roof.hitY - roof.H) > 0.01) errors.push('a tap on a roof did not land on its top');

@@ -129,7 +129,7 @@ follow-ups; more mission types.
   camera bookmarks; preview orders while paused.
 - [x] #9 Movement: squads jamming in narrow alleys; sim in a Web Worker if
   phones lag.
-- [ ] #6 Richer maps: districts, landmarks, less of a grid.
+- [x] #6 Richer maps: districts, landmarks, less of a grid.
 
 ## Behaviour and awareness (Chris, 2026-12-13)
 1. ~~Guarded zones ("hornet nest"): a compound, building, car or object whose

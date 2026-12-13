@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AGENT, RAIL_HEIGHT, ROAD_WIDTH, SKYWAY_HEIGHT, TRAIN, createWorld, generateMap, hashWorld, isRoad, issue, restore, skyCarsAt, snapshot, step, trainState, trainsAt } from '../src/sim/index.ts';
+import { AGENT, RAIL_HEIGHT, ROAD_WIDTH, SKYWAY_HEIGHT, TRAIN, createWorld, generateMap, hashWorld, isRoad, issue, restore, skyCarsAt, snapshot, step, tileCenter, tileOf, trainState, trainsAt } from '../src/sim/index.ts';
 
 const T = (mm: number): number => Math.floor(mm / 1000);
 
@@ -126,8 +126,20 @@ describe('riding trains', () => {
     // sent to beyond the last station ahead: off there, then on foot to the spot
     const last = trainState(m, lane, w.tick)!.ahead.at(-1)!;
     const [lx, ly] = door(m, last);
-    const gx = m.rail!.vert ? lx + 9000 : lx;
-    const gy = m.rail!.vert ? ly : ly + 9000;
+    // a street-level spot about 9 m off the line (not a roof or a walkway)
+    const tx = tileOf(m.rail!.vert ? lx + 9000 : lx);
+    const ty = tileOf(m.rail!.vert ? ly : ly + 9000);
+    let [ox, oy] = [tx, ty];
+    let bestD = Infinity;
+    for (let y = ty - 8; y <= ty + 8; y++)
+      for (let x = tx - 8; x <= tx + 8; x++) {
+        const i = y * m.w + x;
+        if (m.blocked[i] || (m.deck && m.deck[i])) continue;
+        const d = (x - tx) ** 2 + (y - ty) ** 2;
+        if (d < bestD) [bestD, ox, oy] = [d, x, y];
+      }
+    const gx = tileCenter(ox);
+    const gy = tileCenter(oy);
     issue(w, { t: 'move', ids, x: gx, y: gy, formation: 'line', spacing: 1500, together: false });
     for (t = 0; t < 4000 && us.some((u) => u.ride < 0); t++) step(w);
     expect(us.every((u) => u.ride === 0)).toBe(true);
