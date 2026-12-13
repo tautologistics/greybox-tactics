@@ -359,6 +359,48 @@ st.stanceRow = w.document.querySelectorAll('[data-stance].on').length;
     st.afterExit = [car.mode, car.riders.length, car.cells.length];
     if (car.mode !== 0 || car.riders.length) errors.push('Exit car did not empty the car');
   }
+  // trains: tapping one sends the selection to board, and riders get a Get off button
+  if (gw.map.rail) {
+    if (!w.graybox.paused) w.document.getElementById('pauseBtn').click();
+    const ag5 = gw.units.filter((u) => u.kind === 0 && u.hp > 0 && !u.ride);
+    w.graybox.selected.clear();
+    for (const u of ag5) w.graybox.selected.add(u.id);
+    // let a train onto the map, then show the squad around it
+    let tc = null;
+    for (let k = 0; k < 400 && !tc; k++) {
+      if (!w.graybox.paused) w.document.getElementById('pauseBtn').click();
+      const r = gw.map.rail;
+      tc = w.graybox.trains().find((c) => (r.vert ? c.y : c.x) > 20000 && (r.vert ? c.y : c.x) < (r.vert ? gw.map.h : gw.map.w) * 1000 - 20000) ?? null;
+      if (!tc) {
+        w.document.getElementById('pauseBtn').click();
+        await sleep(30);
+      }
+    }
+    if (!tc) errors.push('no train on the map');
+    else {
+      for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) gw.vision.vis[(Math.floor(tc.y / 1000) + dy) * gw.map.w + Math.floor(tc.x / 1000) + dx] = 1;
+      Object.assign(w.graybox.rig.t, { x: tc.x / 1000, z: tc.y / 1000, pitch: 1.5, dist: 40 });
+      Object.assign(w.graybox.rig.c, { x: tc.x / 1000, z: tc.y / 1000, pitch: 1.5, dist: 40 });
+      await sleep(120);
+      let tspot = null;
+      for (let sy = 150; sy < 750 && !tspot; sy += 5)
+        for (let sx = 150; sx < 950 && !tspot; sx += 5) if (w.graybox.trainUnder(sx, sy)) tspot = [sx, sy];
+      if (!tspot) errors.push('could not find the train on screen');
+      else {
+        ptr('pointerdown', canvas, tspot[0], tspot[1], { id: 46 }); ptr('pointerup', canvas, tspot[0], tspot[1], { id: 46 });
+        const bc = gw.log[gw.log.length - 1];
+        st.boardCmd = [bc.t, bc.station, bc.lane, (bc.ids ?? []).length];
+        if (bc.t !== 'board') errors.push('tapping a train did not send the squad to board: ' + bc.t);
+        // put one aboard by hand and check the button
+        ag5[0].ride = -1;
+        await sleep(80);
+        const eb = w.document.getElementById('exitBtn');
+        st.getOff = eb.hidden ? '' : eb.textContent;
+        if (eb.textContent !== 'Get off') errors.push('no Get off button for a train rider');
+        ag5[0].ride = 0;
+      }
+    }
+  }
   st.ghosts = w.graybox.ghosts;
   if (typeof st.ghosts !== 'number') errors.push('see-through buildings are not wired');
 }

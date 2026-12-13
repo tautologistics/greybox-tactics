@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AGENT, RAIL_HEIGHT, ROAD_WIDTH, SKYWAY_HEIGHT, TRAIN, createWorld, generateMap, isRoad, issue, skyCarsAt, step, trainsAt } from '../src/sim/index.ts';
+import { AGENT, RAIL_HEIGHT, ROAD_WIDTH, SKYWAY_HEIGHT, TRAIN, createWorld, generateMap, hashWorld, isRoad, issue, restore, skyCarsAt, snapshot, step, trainState, trainsAt } from '../src/sim/index.ts';
 
 const T = (mm: number): number => Math.floor(mm / 1000);
 
@@ -89,5 +89,68 @@ describe('raised railway and expressway', () => {
     }
     // same tick, same answer
     expect(skyCarsAt(m, 999)).toEqual(skyCarsAt(m, 999));
+  });
+});
+
+describe('riding trains', () => {
+  const setup = () => {
+    const w = createWorld({ seed: 2, size: 192, civilians: 0, traffic: 0, hostiles: 0, police: false });
+    const m = w.map;
+    const ids = w.units.filter((u) => u.kind === AGENT).map((u) => u.id);
+    return { w, m, ids };
+  };
+  const door = (m: ReturnType<typeof generateMap>, k: number): [number, number] => {
+    const d = m.rail!.stations[k].door;
+    return [(d % m.w) * 1000 + 500, Math.floor(d / m.w) * 1000 + 500];
+  };
+
+  it('walks agents to the platform, boards the next train, and gets off near where they are sent', () => {
+    const { w, m, ids } = setup();
+    expect(m.rail!.stations.length).toBeGreaterThanOrEqual(3);
+    issue(w, { t: 'board', ids, station: 0 });
+    let t = 0;
+    for (; t < 6000 && !ids.every((id) => w.units.find((u) => u.id === id)!.ride < 0); t++) step(w);
+    const us = ids.map((id) => w.units.find((u) => u.id === id)!);
+    expect(us.every((u) => u.ride < 0)).toBe(true);
+    // all on the same train, which still has stations ahead
+    const lane = -us[0].ride - 1;
+    expect(us.every((u) => u.ride === us[0].ride)).toBe(true);
+    const st = trainState(m, lane, w.tick)!;
+    expect(st.ahead.length).toBeGreaterThan(0);
+    // riders go with the train
+    for (let i = 0; i < 40; i++) step(w);
+    expect(us.every((u) => Math.abs((m.rail!.vert ? u.x : u.y) - (m.rail!.c * 1000 + (lane === 0 ? 2000 : 4000))) < 10)).toBe(true);
+    // sent to beyond the last station ahead: off there, then on foot to the spot
+    const last = trainState(m, lane, w.tick)!.ahead.at(-1)!;
+    const [lx, ly] = door(m, last);
+    const gx = m.rail!.vert ? lx + 9000 : lx;
+    const gy = m.rail!.vert ? ly : ly + 9000;
+    issue(w, { t: 'move', ids, x: gx, y: gy, formation: 'line', spacing: 1500, together: false });
+    for (t = 0; t < 4000 && us.some((u) => u.ride < 0); t++) step(w);
+    expect(us.every((u) => u.ride === 0)).toBe(true);
+    expect(us.every((u) => u.layer === m.rail!.stations[last].roof)).toBe(true);
+    expect(us.every((u) => Math.abs(u.x - lx) + Math.abs(u.y - ly) < 4000)).toBe(true);
+    for (t = 0; t < 2000 && us.some((u) => u.moving); t++) step(w);
+    expect(us.every((u) => u.layer === 0 && Math.abs(u.x - gx) + Math.abs(u.y - gy) < 6000)).toBe(true);
+  });
+
+  it('gets off at the next station on Exit, and replays the same', () => {
+    const { w, m, ids } = setup();
+    issue(w, { t: 'board', ids: [ids[0]], station: 1, lane: 0 });
+    const u = w.units.find((v) => v.id === ids[0])!;
+    for (let t = 0; t < 6000 && u.ride >= 0; t++) step(w);
+    expect(u.ride).toBe(-1);
+    // a snapshot mid-ride, once the train is moving, carries on the same
+    for (let t = 0; t < 200; t++) step(w);
+    expect(trainState(m, 0, w.tick)!.stop).toBe(-1);
+    const copy = restore(snapshot(w));
+    issue(w, { t: 'exit', ids: [ids[0]] });
+    issue(copy, { t: 'exit', ids: [ids[0]] });
+    const next = trainState(m, 0, w.tick)!.ahead[0];
+    for (let t = 0; t < 3000 && u.ride < 0; t++) step(w);
+    expect(u.ride).toBe(0);
+    expect(u.layer).toBe(m.rail!.stations[next].roof);
+    while (copy.tick < w.tick) step(copy);
+    expect(hashWorld(copy)).toBe(hashWorld(w));
   });
 });

@@ -54,7 +54,9 @@ export interface Transit {
   vert: boolean;
   c: number;
   h: number;
-  stations: { b0: number; b1: number; east: boolean }[];
+  /** b0, b1: first and last tile along the street; east: which side; roof: its layer
+   *  id; door: the platform tile at the middle, beside the track. */
+  stations: { b0: number; b1: number; east: boolean; roof: number; door: number }[];
 }
 
 /** Height of a car in decimetres (a low obstacle: half cover, shot over). */
@@ -738,7 +740,8 @@ function addWalkways(m: GameMap, blocks: number): void {
           if (!heads.every(clearGround) || !lands.every(clearGround)) continue;
           build({ decks, heads, landings: lands.map((x) => [x]) }, lands, RAIL_HEIGHT);
           roofs[roofs.length - 1].station = true;
-          t.stations.push({ b0, b1, east });
+          const [dx, dy] = at(railVert, kerb, (b0 + b1) >> 1);
+          t.stations.push({ b0, b1, east, roof: roofs.length, door: dy * m.w + dx });
           break;
         }
       }

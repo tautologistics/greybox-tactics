@@ -12,6 +12,7 @@ import { nextInt, seedRng, type RngState } from './rng.ts';
 import { makeVision, packBits, tileLine, unpackBits, updateVision, type Vision } from './vision.ts';
 import { EVENT_KINDS, type EventKind } from '../content/events.ts';
 import { CROWD } from '../content/crowd.ts';
+import { carriageAt, trainState, type TrainState } from './transit.ts';
 import { DRIVEN, PARKED, TRAFFIC, applyCells, arrivalCar, exitSpot, onCar, parkedFromMap, placeCar, planDrive, spawnTraffic, stamp, stepVehicles, unstamp, vehicleById, type Vehicle } from './vehicle.ts';
 import { EMS, GANG_BACKUP, PAINT_AMBULANCE, PAINT_FIRE, PAINT_GANG, PAINT_POLICE, VEHICLE } from '../content/vehicles.ts';
 import { AGENT_BUILDS, STAT_EFFECT, capacity, type AgentBuild } from '../content/agents.ts';
@@ -153,6 +154,15 @@ export interface Unit {
   ride: number;
   /** Vehicle id this agent is walking to climb into (0 = none). */
   board: number;
+  /** Agents heading for a train: (station index + 1) * 4 + which way (1 with the
+   *  street, 2 against it, 3 either); 0 = none. They walk to the platform and
+   *  board the first such train that stops there. A train rider has ride =
+   *  -(track + 1). */
+  rail: number;
+  /** Train riders: station index + 1 to get off at (0 = the end of the line). */
+  railOff: number;
+  /** Train riders: tile index + 1 to walk to once off (0 = stay on the platform). */
+  railGoal: number;
   /** Agents: 0 free; 1 held in place by the player (Hold); 2 waiting at a hold
    *  point on its route. A held unit keeps its route and fires at what it can
    *  hit from where it stands, but moves only once released. */
@@ -283,7 +293,17 @@ export interface EnterCmd {
   ids: number[];
   vehicle: number;
 }
-/** Agents riding a car get out; an empty car parks where it stands. */
+/** Agents walk to a station's platform and board the next train that stops
+ *  there going this way (0 with the street, 1 against it; leave out for either). */
+export interface BoardCmd {
+  t: 'board';
+  tick?: number;
+  ids: number[];
+  station: number;
+  lane?: number;
+}
+/** Agents riding a car get out; an empty car parks where it stands. Train
+ *  riders get off at the next station. */
 export interface ExitCmd {
   t: 'exit';
   tick?: number;
@@ -325,6 +345,7 @@ export type Command =
   | PickupCmd
   | DutyCmd
   | EnterCmd
+  | BoardCmd
   | ExitCmd
   | HoldCmd
   | LootCmd;
@@ -628,6 +649,9 @@ function makeUnit(id: number, kind: number, x: number, y: number): Unit {
     dutyT: 0,
     ride: 0,
     board: 0,
+    rail: 0,
+    railOff: 0,
+    railGoal: 0,
     hold: 0,
     loot: [],
     job: 0,
@@ -1322,7 +1346,10 @@ function applyCommand(w: World, c: Command): void {
   if (c.t === 'move' || c.t === 'attack' || c.t === 'pickup' || c.t === 'duty' || c.t === 'loot')
     for (const id of c.ids) {
       const u = unitById(w, id);
-      if (u && !u.ride) u.board = 0;
+      if (u && !u.ride) {
+        u.board = 0;
+        u.rail = 0;
+      }
       // any new order calls off a fetch and the rest of a pick-up list
       if (u) {
         u.loot = [];
@@ -1339,6 +1366,9 @@ function applyCommand(w: World, c: Command): void {
     case 'enter':
       applyEnter(w, c);
       break;
+    case 'board':
+      applyBoard(w, c);
+      break;
     case 'exit':
       applyExit(w, c);
       break;
@@ -1347,6 +1377,7 @@ function applyCommand(w: World, c: Command): void {
         const u = unitById(w, id);
         if (!u) continue;
         u.board = 0;
+        u.rail = 0;
         if (u.ride) {
           const v = vehicleById(w, u.ride);
           if (v) {
@@ -2493,6 +2524,145 @@ function stopHere(u: Unit): void {
   u.goalFy = 0;
 }
 
+// ---------------------------------------------------------------- trains
+
+function applyBoard(w: World, c: BoardCmd): void {
+  const rail = w.map.rail;
+  if (!rail || c.station < 0 || c.station >= rail.stations.length) return;
+  const way = c.lane === 0 ? 1 : c.lane === 1 ? 2 : 3;
+  for (const id of c.ids) {
+    const u = unitById(w, id);
+    if (!u || u.kind !== AGENT || u.hp <= 0 || u.ride) continue;
+    u.rail = (c.station + 1) * 4 + way;
+    u.board = 0;
+    u.duty = 0;
+    u.focus = 0;
+    u.pickup = 0;
+    u.loot = [];
+    u.legs = [];
+    u.pace = 0;
+    walkToPlatform(w, u, rail.stations[c.station].door);
+  }
+}
+
+function walkToPlatform(w: World, u: Unit, door: number): void {
+  const m = w.map;
+  chase(w, u, tileCenter(door % m.w), tileCenter(Math.floor(door / m.w)));
+  u.chasing = 0;
+}
+
+/** Heading for a train: walk to the platform, then board the first train that
+ *  stops there going the chosen way and has further to go. */
+function railThink(w: World, u: Unit): void {
+  const rail = w.map.rail;
+  const k = (u.rail >> 2) - 1;
+  const st = rail?.stations[k];
+  if (!rail || !st) {
+    u.rail = 0;
+    return;
+  }
+  if (u.layer !== st.roof) {
+    if (!u.moving && (w.tick + u.id) % 20 === 0) walkToPlatform(w, u, st.door);
+    return;
+  }
+  const way = u.rail & 3;
+  for (const lane of [0, 1]) {
+    if (!((way >> lane) & 1)) continue;
+    const t = trainState(w.map, lane, w.tick);
+    if (!t || t.stop !== k || !t.ahead.length) continue;
+    u.ride = -(lane + 1);
+    u.rail = 0;
+    u.railOff = 0;
+    u.railGoal = 0;
+    stopHere(u);
+    u.target = 0;
+    u.focus = 0;
+    u.layer = 0;
+    placeRider(w, u, lane, t);
+    return;
+  }
+  // waiting on the platform: stand by the track
+  if (!u.moving && (w.tick + u.id) % 40 === 0 && dist(u.x, u.y, tileCenter(st.door % w.map.w), tileCenter(Math.floor(st.door / w.map.w))) > 4000)
+    walkToPlatform(w, u, st.door);
+}
+
+function placeRider(w: World, u: Unit, lane: number, t: TrainState): void {
+  const c = carriageAt(w.map, lane, t, u.id & 1);
+  u.x = c.x;
+  u.y = c.y;
+  u.goalX = c.x;
+  u.goalY = c.y;
+}
+
+/** A rider told to go somewhere gets off at the station (still ahead) nearest
+ *  it, then walks on. */
+function rideTo(w: World, u: Unit, x: number, y: number): void {
+  const m = w.map;
+  const rail = m.rail;
+  const t = trainState(m, -u.ride - 1, w.tick);
+  if (!rail || !t) return;
+  const cands = t.stop >= 0 ? [t.stop, ...t.ahead] : t.ahead;
+  let best = -1;
+  let bd = Infinity;
+  for (const k of cands) {
+    const d = rail.stations[k].door;
+    const dd = dist(tileCenter(d % m.w), tileCenter(Math.floor(d / m.w)), x, y);
+    if (dd < bd) {
+      bd = dd;
+      best = k;
+    }
+  }
+  u.railOff = best + 1;
+  u.railGoal = tileOf(y) * m.w + tileOf(x) + 1;
+}
+
+/** Riders go where their train goes and get off where they asked, or at the end of the line. */
+function trainRiders(w: World): void {
+  const m = w.map;
+  const rail = m.rail;
+  if (!rail) return;
+  let n = 0;
+  for (const u of w.units) {
+    if (u.ride >= 0) continue;
+    const lane = -u.ride - 1;
+    const t = trainState(m, lane, w.tick);
+    const here = t && t.stop >= 0 && (u.railOff === t.stop + 1 || !t.ahead.length);
+    if (t && !here) {
+      placeRider(w, u, lane, t);
+      continue;
+    }
+    // off at this station (or, should the train be gone, the nearest one)
+    let k = t ? t.stop : -1;
+    if (k < 0) {
+      let bd = Infinity;
+      rail.stations.forEach((s, i) => {
+        const d = dist(tileCenter(s.door % m.w), tileCenter(Math.floor(s.door / m.w)), u.x, u.y);
+        if (d < bd) {
+          bd = d;
+          k = i;
+        }
+      });
+    }
+    const st = rail.stations[k];
+    const dx = st.door % m.w;
+    const dy = Math.floor(st.door / m.w);
+    // spread along the platform
+    const off = ((n++ % 5) - 2) * 1000;
+    u.ride = 0;
+    u.layer = st.roof;
+    u.x = tileCenter(dx) + (rail.vert ? 0 : off);
+    u.y = tileCenter(dy) + (rail.vert ? off : 0);
+    stopHere(u);
+    const g = u.railGoal - 1;
+    u.railOff = 0;
+    u.railGoal = 0;
+    if (g >= 0) {
+      chase(w, u, tileCenter(g % m.w), tileCenter(Math.floor(g / m.w)));
+      u.chasing = 0;
+    }
+  }
+}
+
 // ---------------------------------------------------------------- cars
 
 /** Walking to a car: climb in once close, else keep heading for it. */
@@ -2552,6 +2722,14 @@ function applyExit(w: World, c: ExitCmd): void {
   for (const id of c.ids) {
     const u = unitById(w, id);
     if (!u || !u.ride) continue;
+    if (u.ride < 0) {
+      // off at this station if the train stands at one, else the next
+      const st = trainState(w.map, -u.ride - 1, w.tick);
+      const k = !st ? -1 : st.stop >= 0 ? st.stop : (st.ahead[0] ?? -1);
+      u.railOff = k + 1;
+      u.railGoal = 0;
+      continue;
+    }
     const v = vehicleById(w, u.ride);
     u.ride = 0;
     if (!v) continue;
@@ -2587,6 +2765,10 @@ function driveCars(w: World, ids: number[], x: number, y: number): number[] {
     const u = unitById(w, id);
     if (!u || !u.ride) {
       foot.push(id);
+      continue;
+    }
+    if (u.ride < 0) {
+      rideTo(w, u, x, y);
       continue;
     }
     if (done.has(u.ride)) continue;
@@ -3316,6 +3498,7 @@ function dutyThink(w: World, u: Unit): boolean {
 function agentThink(w: World, u: Unit): void {
   if (u.ride || u.hold) return;
   if (u.board) return boardThink(w, u);
+  if (u.rail) return railThink(w, u);
   if (u.duty && dutyThink(w, u)) return;
   if (u.focus) {
     // attack order: close in until there is a clear shot
@@ -4074,6 +4257,7 @@ export function step(w: World): void {
   pace(w);
   setRams(w);
   stepVehicles(w);
+  trainRiders(w);
   runOvers(w);
   arrivals(w);
   carFires(w);
@@ -4224,6 +4408,9 @@ export function hashWorld(w: World): string {
     h.int(u.dutyT);
     h.int(u.ride);
     h.int(u.board);
+    h.int(u.rail);
+    h.int(u.railOff);
+    h.int(u.railGoal);
   }
   h.int(w.squadHurtTick);
   for (const d of w.drops) {
@@ -4403,6 +4590,9 @@ export function restore(s: Snapshot): World {
       dutyT: u.dutyT ?? 0,
       ride: u.ride ?? 0,
       board: u.board ?? 0,
+      rail: u.rail ?? 0,
+      railOff: u.railOff ?? 0,
+      railGoal: u.railGoal ?? 0,
       hold: u.hold ?? 0,
       loot: u.loot ?? [],
       job: u.job ?? 0,

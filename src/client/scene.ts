@@ -1249,9 +1249,16 @@ export class Scene {
   }
 
   /** Trains and expressway cars, from the timetable, smoothed between ticks; only while in sight. */
-  syncTransit(alpha: number): void {
+  syncTransit(alpha: number, selected: Set<number>): void {
     const w = this.world;
     const m = w.map;
+    // carriages carrying agents: their colour, or the accent while selected
+    const aboard = new Map<string, boolean>();
+    for (const u of w.units) {
+      if (u.ride >= 0 || u.hp <= 0) continue;
+      const key = `${-u.ride - 1}:${u.id & 1}`;
+      aboard.set(key, (aboard.get(key) ?? false) || selected.has(u.id));
+    }
     const fog = this.fogMode !== 'off';
     const put = (list: Mover[], before: Mover[], h: number, meshes: THREE.InstancedMesh[], paint: (v: Mover) => number[]): void => {
       const was = new Map(before.map((v) => [v.id, v]));
@@ -1280,7 +1287,10 @@ export class Scene {
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       }
     };
-    if (this.trainMesh && m.rail) put(trainsAt(m, w.tick), trainsAt(m, w.tick - 1), m.rail.h / 10, [this.trainMesh], (v) => [v.paint ? 0xd0c49a : 0xb8b3a4]);
+    if (this.trainMesh && m.rail) put(trainsAt(m, w.tick), trainsAt(m, w.tick - 1), m.rail.h / 10, [this.trainMesh], (v) => {
+        const key = `${v.id >= 100000 ? 1 : 0}:${v.id % 10}`;
+        return [aboard.has(key) ? (aboard.get(key) ? ACCENT : 0x5aa6c8) : v.paint ? 0xd0c49a : 0xb8b3a4];
+      });
     if (this.skyMesh && this.skyTop && m.skyway)
       put(skyCarsAt(m, w.tick), skyCarsAt(m, w.tick - 1), m.skyway.h / 10, [this.skyMesh, this.skyTop], (v) => [CAR_PAINT[v.paint % CAR_PAINT.length], 0x1c1d22]);
   }

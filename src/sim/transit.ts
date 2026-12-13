@@ -50,33 +50,66 @@ function trainProgress(stops: number[], end: number, t: number): number {
   return t < tt ? pos + t * v : -1;
 }
 
-/** The train carriages on the map at this tick: one train per track, each way. */
-export function trainsAt(m: GameMap, tick: number): Mover[] {
+/** Where one track's train is: which run of the timetable, its middle (mm along
+ *  the street, from the street's start), the station it stands at (index into
+ *  m.rail.stations, -1 while moving) and the stations still ahead on this run. */
+export interface TrainState {
+  run: number;
+  centre: number;
+  stop: number;
+  ahead: number[];
+}
+
+/** Station middles (mm along the street). */
+export function stationMid(s: { b0: number; b1: number }): number {
+  return ((s.b0 + s.b1 + 1) * TILE) >> 1;
+}
+
+/** The train on one track (0 runs with the street, 1 against it), or null while it is off the map. */
+export function trainState(m: GameMap, lane: number, tick: number): TrainState | null {
   const t = m.rail;
-  if (!t) return [];
+  if (!t) return null;
   const len = (t.vert ? m.h : m.w) * TILE;
   const T = TRAIN;
   const train = T.cars * T.carLength + (T.cars - 1) * T.gap;
   const lead = (train >> 1) + 2000;
   const end = len + 2 * lead;
+  // stations in the order this train meets them, as distance along its run
+  const order = t.stations
+    .map((s, k) => ({ k, at: (lane === 0 ? stationMid(s) : len - stationMid(s)) + lead }))
+    .sort((a, b) => a.at - b.at);
+  const stops = order.map((o) => o.at);
+  let period = Math.floor((end + T.speed - 1) / T.speed) + T.layover;
+  for (let i = 0; i < stops.length; i++) period += T.dwell;
+  const phase = lane === 0 ? 0 : period >> 1;
+  const run = Math.floor((tick + phase) / period);
+  const p = trainProgress(stops, end, (tick + phase) % period);
+  if (p < 0) return null;
+  const here = order.find((o) => o.at === p);
+  return {
+    run,
+    centre: lane === 0 ? p - lead : len - (p - lead),
+    stop: here ? here.k : -1,
+    ahead: order.filter((o) => o.at > p).map((o) => o.k),
+  };
+}
+
+/** Where a carriage of a train (k from the front) is. */
+export function carriageAt(m: GameMap, lane: number, s: TrainState, k: number): Mover {
+  const T = TRAIN;
+  const dir = lane === 0 ? 1 : -1;
+  // carriages either side of the train's middle, which stops at each station's middle
+  const along = s.centre + ((dir * (T.cars - 1 - 2 * k) * (T.carLength + T.gap)) >> 1);
+  return place(m.rail!, lane, along, lane * 100000 + s.run * 10 + k, k === 0 ? 1 : 0);
+}
+
+/** The train carriages on the map at this tick: one train per track, each way. */
+export function trainsAt(m: GameMap, tick: number): Mover[] {
   const out: Mover[] = [];
   for (const lane of [0, 1]) {
-    // stations in the order this train meets them, as distance along its run
-    const at = t.stations.map((s) => ((s.b0 + s.b1 + 1) * TILE) >> 1);
-    const stops = at.map((c) => (lane === 0 ? c : len - c) + lead).sort((a, b) => a - b);
-    let period = Math.floor((end + T.speed - 1) / T.speed) + T.layover;
-    for (let i = 0; i < stops.length; i++) period += T.dwell;
-    const phase = lane === 0 ? 0 : period >> 1;
-    const run = Math.floor((tick + phase) / period);
-    const p = trainProgress(stops, end, (tick + phase) % period);
-    if (p < 0) continue;
-    const centre = lane === 0 ? p - lead : len - (p - lead);
-    const dir = lane === 0 ? 1 : -1;
-    for (let k = 0; k < T.cars; k++) {
-      // carriages either side of the train's middle, which stops at each station's middle
-      const along = centre + ((dir * (T.cars - 1 - 2 * k) * (T.carLength + T.gap)) >> 1);
-      out.push(place(t, lane, along, lane * 100000 + run * 10 + k, k === 0 ? 1 : 0));
-    }
+    const s = trainState(m, lane, tick);
+    if (!s) continue;
+    for (let k = 0; k < TRAIN.cars; k++) out.push(carriageAt(m, lane, s, k));
   }
   return out;
 }

@@ -186,7 +186,11 @@ The in-game `?` button lists every control. Short version:
   pillars along the pavement. Trains run both ways to a timetable and stop at
   stations; climb the stairs at either end of a station to stand on its
   platform. Expressway traffic runs over the city without touching the
-  streets below. Neither can be boarded or shot at yet.
+  streets below. Tap a train with agents selected: they make for the station
+  nearest them on that line and board the next train going that way. Aboard,
+  tap anywhere and they get off at the station nearest it and walk on; Get off
+  (or I) leaves at the next station. Riders can't shoot or be shot. The
+  expressway can't be driven on yet.
 - **Testing ground:** Settings → Testing ground opens a small empty block with
   only your squad, paused. Pick Gang, Police, Civilians or Car and tap the map
   to place them (tap the button again or Esc to stop). Set gangs to Hold fire,

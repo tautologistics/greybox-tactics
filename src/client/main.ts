@@ -42,6 +42,9 @@ import {
   type Unit,
   type Command,
   POSTURES,
+  trainState,
+  trainsAt,
+  type Mover,
 } from '../sim/index.ts';
 import { CameraRig, PITCH_ISO, PITCH_MAX, PITCH_MIN } from './camera.ts';
 import { ACTORS, PRESETS, TUNABLES, applyChanges, applyPreset, changes, defaultValue, rawValue, resetOne, setShown, shown, stepOf, type Tunable } from './tuning.ts';
@@ -1034,6 +1037,7 @@ function order(x: number, z: number, facing?: [number, number], queue = false): 
     if (loot.length === 1) return pickup(loot[0].id);
   }
   if (routeArmed) routeFresh = false;
+  if ([...selected].some((id) => (unitById(world, id)?.ride ?? 0) < 0)) toast('Riders get off at the station nearest there, then walk');
   const hold = holdPtArmed || holdMod;
   holdMod = false;
   const plan = previewFor(x, z, facing, queue);
@@ -1099,10 +1103,69 @@ function enterCar(v: Vehicle): void {
 
 function exitSelected(): void {
   const ids = [...selected].filter((id) => unitById(world, id)?.ride).sort((a, b) => a - b);
-  if (!ids.length) return toast('Nobody selected is in a car');
+  if (!ids.length) return toast('Nobody selected is in a car or on a train');
   issue(world, { t: 'exit', ids });
-  toast('Out of the car');
+  const train = ids.some((id) => unitById(world, id)!.ride < 0);
+  const car = ids.some((id) => unitById(world, id)!.ride > 0);
+  toast(train && car ? 'Out of the car, and off the train at the next station' : train ? 'Getting off at the next station' : 'Out of the car');
   refreshButtons();
+}
+
+/** A train carriage under the screen point, if the squad can see it. */
+function trainUnder(sx: number, sy: number): Mover | null {
+  const m = world.map;
+  const r = m.rail;
+  if (!r) return null;
+  const cars = trainsAt(m, world.tick).filter((c) => settings.fogMode === 'off' || visTile(c.x, c.y));
+  if (!cars.length) return null;
+  const top = r.h / 10 + 2.9;
+  const inside = (c: Mover, x: number, z: number): boolean => {
+    const along = Math.abs((r.vert ? z * 1000 - c.y : x * 1000 - c.x));
+    const across = Math.abs((r.vert ? x * 1000 - c.x : z * 1000 - c.y));
+    return along <= 4700 && across <= 1300;
+  };
+  const g = rig.pointAt(sx, sy, (x, z) => (cars.some((c) => inside(c, x, z)) ? top : roofTop(m, x, z)));
+  if (!g || g.y < top - 0.05) return null;
+  return cars.find((c) => inside(c, g.x, g.z)) ?? null;
+}
+
+/**
+ * Tap a train with agents selected: they head for the station nearest them on
+ * that line, and board the next train going that way. Riders tapping their own
+ * train do nothing.
+ */
+function boardTap(sx: number, sy: number): boolean {
+  const c = trainUnder(sx, sy);
+  if (!c) return false;
+  const m = world.map;
+  const r = m.rail!;
+  const lane = c.id >= 100000 ? 1 : 0;
+  const us = [...selected].map((id) => unitById(world, id)).filter((u): u is Unit => !!u && u.hp > 0 && u.kind === AGENT && !u.ride);
+  if (!us.length) return true;
+  const cx = us.reduce((a, u) => a + u.x, 0) / us.length;
+  const cy = us.reduce((a, u) => a + u.y, 0) / us.length;
+  const mid = (k: number): number => r.stations[k].b0 + r.stations[k].b1;
+  const ks = r.stations.map((_, k) => k);
+  // the end of the line that way takes nobody on
+  const last = ks.reduce((a, k) => ((lane === 0 ? mid(k) > mid(a) : mid(k) < mid(a)) ? k : a), 0);
+  let best = -1;
+  let bd = Infinity;
+  for (const k of ks) {
+    if (k === last && ks.length > 1) continue;
+    const d = r.stations[k].door;
+    const dd = Math.hypot((d % m.w) * 1000 + 500 - cx, Math.floor(d / m.w) * 1000 + 500 - cy);
+    if (dd < bd) {
+      bd = dd;
+      best = k;
+    }
+  }
+  if (best < 0) return true;
+  issue(world, { t: 'board', ids: us.map((u) => u.id).sort((a, b) => a - b), station: best, lane });
+  const d = r.stations[best].door;
+  scene.flashMarker((d % m.w) + 0.5, Math.floor(d / m.w) + 0.5);
+  const here = trainState(m, lane, world.tick)?.stop === best && us.every((u) => u.layer === r.stations[best].roof);
+  toast(here ? 'Boarding' : 'Heading for the nearest station on that line to catch the next train that way');
+  return true;
 }
 
 /** Hold or release the selection; with nobody selected, release everyone held. */
@@ -1251,12 +1314,14 @@ function buildSquadChips(): void {
   refreshSubgroups();
 }
 
-let exitShown = false;
+let exitShown = '';
 function syncExitBtn(): void {
-  const riding = [...selected].some((id) => unitById(world, id)?.ride);
-  if (riding !== exitShown) {
-    exitShown = riding;
-    $('exitBtn').hidden = !riding;
+  const rides = [...selected].map((id) => unitById(world, id)?.ride ?? 0).filter((r) => r);
+  const label = !rides.length ? '' : rides.every((r) => r < 0) ? 'Get off' : 'Exit car';
+  if (label !== exitShown) {
+    exitShown = label;
+    $('exitBtn').hidden = !label;
+    if (label) $('exitBtn').textContent = label;
   }
 }
 
@@ -2025,6 +2090,7 @@ function tapAt(x: number, y: number, add: boolean, radius: number): void {
     return;
   }
   if (!settings.leftMove && !add && !routeArmed && !dutyArmed) return;
+  if (!add && !routeArmed && !dutyArmed && boardTap(x, y)) return;
   const g = orderAt(x, y);
   if (g) order(g.x, g.z, undefined, wantQueue(add));
 }
@@ -2231,6 +2297,7 @@ function finishPointer(e: PointerEvent, cancelled: boolean): void {
           tapAt(p.x, p.y, true, 18);
           break;
         }
+        if (!e.shiftKey && !routeArmed && !dutyArmed && boardTap(p.x, p.y)) break;
         const g = orderAt(p.x, p.y);
         if (g) order(g.x, g.z, undefined, wantQueue(e.shiftKey));
         break;
@@ -2812,7 +2879,7 @@ function frame(now: number): void {
 
   scene.syncUnits(prev, alpha, selected, settings.paths);
   scene.syncVehicles(prevCars, alpha, selected);
-  scene.syncTransit(alpha);
+  scene.syncTransit(alpha, selected);
   scene.updateDuties(selected, dutyPreview);
   scene.updateIncidents();
   scene.render(rig.camera, dt, now / 1000);
@@ -2860,6 +2927,8 @@ void lastPlan;
   },
   rig,
   orderAt,
+  trainUnder,
+  trains: () => trainsAt(world.map, world.tick),
   selected,
   get ghosts() {
     return scene.ghostCount;
