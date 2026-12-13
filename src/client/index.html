@@ -67,7 +67,10 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
   border: 1px solid var(--line); border-radius: 10px; background: #111; touch-action: none; cursor: crosshair; }
 #mini.small { width: 96px; height: 96px; }
 #mini.large { width: 220px; height: 220px; }
-#camPad { left: calc(10px + var(--sal)); bottom: calc(10px + var(--sab)); display: grid; grid-template-columns: auto auto; gap: 6px; align-items: end; }
+#camPad { left: calc(10px + var(--sal)); bottom: calc(10px + var(--sab)); display: grid; grid-template-columns: auto auto auto; gap: 6px; align-items: end; }
+#viewBtns { display: flex; flex-direction: column; gap: 6px; }
+#viewBtns button { min-width: 36px; padding: 0 4px; font-size: 12px; color: var(--mut); border-style: dashed; }
+#viewBtns button.set { color: inherit; border-style: solid; }
 #puck { width: 104px; height: 104px; border-radius: 50%; background: var(--bg); border: 1px solid var(--line); position: relative; touch-action: none; cursor: grab; }
 #puck::before { content: ""; position: absolute; inset: 16px; border-radius: 50%; border: 1px dashed var(--line); }
 #puckDot { position: absolute; width: 22px; height: 22px; border-radius: 50%; background: var(--acc); left: 41px; top: 41px; box-shadow: 0 0 0 3px rgba(31,182,255,.25); pointer-events: none; }
@@ -216,6 +219,11 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
     <button id="topBtn" title="Top-down view">Top</button>
     <button id="isoBtn" title="Isometric view">Iso</button>
     <button id="northBtn" title="Face north">N</button>
+  </div>
+  <div id="viewBtns">
+    <button class="viewBtn" data-v="0" title="View 1: tap to save the view here, then tap to come back to it; hold (or Shift+click) to save again (F2, Shift+F2)">V1</button>
+    <button class="viewBtn" data-v="1" title="View 2 (F3, Shift+F3)">V2</button>
+    <button class="viewBtn" data-v="2" title="View 3 (F4, Shift+F4)">V3</button>
   </div>
 </div>
 
@@ -381,6 +389,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
       <tr><td>K</td><td>Cycle stance: covert, ready, aggressive</td></tr>
       <tr><td>Space (tap) / L</td><td>Focus / follow selection. Hold Space and drag to pan.</td></tr>
       <tr><td>J / Backspace</td><td>Jump to newest alert / back to previous view</td></tr>
+      <tr><td>V1 V2 V3 / F2 F3 F4</td><td>Camera bookmarks: tap an empty one to save the view, tap it again later to come back; hold it (or Shift+click, Shift+F2-F4) to save over it. They last for this city.</td></tr>
       <tr><td>N</td><td>Test: make an event under the mouse (gunfire, explosion, alarm, siren in turn)</td></tr>
       <tr><td>P , .</td><td>Pause, slower, faster. Orders work while paused.</td></tr>
       <tr><td>O</td><td>Toggle orthographic camera</td></tr>

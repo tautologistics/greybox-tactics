@@ -237,6 +237,9 @@ let squadsSeen = 0;
 let tickCost = 0;
 let fps = 60;
 const history: { x: number; z: number; yaw: number; pitch: number; dist: number }[] = [];
+/** Camera bookmarks for this city: V1-V3 (F2-F4 jump, Shift+F2-F4 save). */
+type View = { x: number; z: number; yaw: number; pitch: number; dist: number };
+let views: (View | null)[] = [null, null, null];
 
 const canvas = $<HTMLCanvasElement>('view');
 const scene = new Scene(canvas);
@@ -280,6 +283,8 @@ function newWorld(seed: number): void {
   rig.t.x = rig.c.x = sx;
   rig.t.z = rig.c.z = sz;
   history.length = 0;
+  views = [null, null, null];
+  document.querySelectorAll('.viewBtn').forEach((b) => b.classList.remove('set'));
   subgroup.clear();
   selected.clear();
   for (const a of agents(world)) selected.add(a.id);
@@ -652,6 +657,50 @@ function jump(x: number, z: number, dist?: number): void {
   rig.jumpTo(x, z, dist);
   refreshButtons();
 }
+
+function saveView(n: number): void {
+  const t = rig.t;
+  views[n] = { x: t.x, z: t.z, yaw: t.yaw, pitch: t.pitch, dist: t.dist };
+  syncViewBtns();
+  toast(`View ${n + 1} saved: tap V${n + 1} to come back here, hold it to save again`);
+}
+
+function goView(n: number): void {
+  const v = views[n];
+  if (!v) return saveView(n);
+  pushHistory();
+  follow = false;
+  rig.vx = rig.vz = 0;
+  Object.assign(rig.t, v);
+  refreshButtons();
+}
+
+function syncViewBtns(): void {
+  document.querySelectorAll<HTMLButtonElement>('.viewBtn').forEach((b) => b.classList.toggle('set', !!views[Number(b.dataset.v)]));
+}
+
+document.querySelectorAll<HTMLButtonElement>('.viewBtn').forEach((b) => {
+  const n = Number(b.dataset.v);
+  let lp = 0;
+  let long = false;
+  b.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    long = false;
+    lp = window.setTimeout(() => {
+      long = true;
+      saveView(n);
+    }, 450);
+  });
+  const cancel = (): void => clearTimeout(lp);
+  b.addEventListener('pointerup', cancel);
+  b.addEventListener('pointerleave', cancel);
+  b.addEventListener('pointercancel', cancel);
+  b.addEventListener('click', (e) => {
+    if (long) return;
+    if (e.shiftKey) saveView(n);
+    else goView(n);
+  });
+});
 
 function back(): void {
   const h = history.pop();
@@ -2518,6 +2567,13 @@ window.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey) return;
   held.add(e.code);
   if (e.repeat) return;
+  const fv = ['F2', 'F3', 'F4'].indexOf(e.key);
+  if (fv >= 0) {
+    if (e.shiftKey) saveView(fv);
+    else goView(fv);
+    e.preventDefault();
+    return;
+  }
   const digit = /^Digit(\d)$/.exec(e.code);
   if (digit && e.altKey) {
     // Alt+1..4 selects a subgroup (twice: look at it); Alt+Shift+1..4 puts the selection in it, Alt+Shift+0 takes it out

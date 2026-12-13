@@ -49,6 +49,9 @@ The in-game `?` button lists every control. Short version:
   twist together, the camera puck rotates and tilts, tap the minimap to jump.
   Turn on Route to tap out a path: the first tap starts it, each later tap adds
   a waypoint.
+- **Camera bookmarks:** V1 to V3 beside the camera buttons. Tap an empty one
+  to save the view, tap it again to come back (F2 to F4); hold it or
+  Shift+click (Shift+F2 to F4) to save over it. Back (↩) returns from a jump.
 - **Agent buttons:** tap to select, long-press to add or remove; drag one onto
   the map to send just that agent there (mouse or touch), the rest staying
   selected.

@@ -156,6 +156,7 @@ await sleep(2500);
 let echoesAtEvent = 0;
 let sgSelected = -1;
 let chipDragged = [];
+let viewBack = [];
 let sgBar = [];
 key('n', 'KeyN');
 {
@@ -227,6 +228,13 @@ key('n', 'KeyN');
   ptr('pointerup', chips[1], 500, 380, { id: 40 });
   chips[1].click();
   const sent = w.graybox.world.log.slice(before).filter((c) => c.t === 'move' || c.t === 'attack' || c.t === 'enter' || c.t === 'pickup');
+  // camera bookmarks: tap V1 saves, pan away, tap V1 comes back
+  const v1 = w.document.querySelector('.viewBtn');
+  v1.click();
+  const saved = w.graybox.rig.t.x;
+  w.graybox.rig.t.x += 20;
+  v1.click();
+  viewBack = [v1.classList.contains('set'), Math.abs(w.graybox.rig.t.x - saved) < 0.01];
   chipDragged = [sent.length, sent[0]?.ids?.join() === chips[1].dataset.id, w.graybox.selected.size === keep, !w.document.querySelector('.chipGhost')];
 }
 await sleep(200);
@@ -250,6 +258,7 @@ st.wanted = w.document.getElementById('wantedBtn').style.display !== 'none';
 st.subgroupSel = sgSelected;
 st.groupBar = sgBar;
 st.chipDrag = chipDragged;
+st.views = viewBack;
 // awareness: a gang whose meter is up shows on the awareness button, and the button jumps there
 {
   const hx = gw.units.find((u) => u.kind === 2 && u.hp > 0 && !u.alert && !gw.units.some((v) => v.kind === 2 && v.group === u.group && v.alert));
@@ -430,6 +439,7 @@ if (st.police < 3) errors.push('a due police report did not bring a squad');
 if (!st.policeToggle) errors.push('no police setting');
 if (!st.wanted) errors.push('WANTED button did not show for a wanted agent');
 if (st.subgroupSel !== 2) errors.push('tapping an agent in a subgroup did not select the pair');
+if (st.views.join() !== 'true,true') errors.push(`camera bookmark V1 did not save and come back: ${st.views}`);
 if (st.chipDrag.join() !== '1,true,true,true') errors.push(`dragging an agent's button onto the map misbehaved: ${st.chipDrag}`);
 if (st.groupBar.join() !== '1,2,1,2') errors.push(`subgroup bar or Alt keys misbehaved: ${st.groupBar}`);
 if (st.pickupCmds < 1) errors.push('pickup order was not issued');
