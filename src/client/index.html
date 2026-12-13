@@ -79,10 +79,11 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
 #orders { right: calc(10px + var(--sar)); bottom: calc(10px + var(--sab)); display: flex; flex-direction: column; gap: 6px; align-items: flex-end; max-width: calc(100vw - 190px); }
 #orders .row { justify-content: flex-end; }
 .chip { min-width: 44px; font-weight: 600; }
-.agentChip { background-image: linear-gradient(var(--hpc, #3c3), var(--hpc, #3c3)); background-size: var(--hp, 100%) 3px; background-position: left bottom; background-repeat: no-repeat; }
+.agentChip { touch-action: pan-x; background-image: linear-gradient(var(--hpc, #3c3), var(--hpc, #3c3)); background-size: var(--hp, 100%) 3px; background-position: left bottom; background-repeat: no-repeat; }
 .agentChip small { display: block; font-size: 9px; line-height: 1; opacity: 0.75; letter-spacing: 0.04em; }
 .agentChip.reloading small { color: #ffb020; opacity: 1; }
 .agentChip.dead { opacity: 0.35; text-decoration: line-through; }
+.chipGhost { position: fixed; z-index: 50; pointer-events: none; transform: translate(-50%, -120%); padding: 6px 10px; border-radius: 8px; background: #1b2a33; border: 2px solid #3cf; color: #dff; font: 600 14px system-ui, sans-serif; opacity: 0.92; }
 .fbtn svg { width: 26px; height: 18px; display: block; }
 .fbtn { padding: 0 7px; }
 #badges { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
@@ -311,7 +312,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
     <h2>Controls</h2>
     <h3>Touch</h3>
     <table>
-      <tr><td>Tap agent</td><td>Select it. Tap a squad chip to select; long-press a chip to add or remove.</td></tr>
+      <tr><td>Tap agent</td><td>Select it. Tap a squad chip to select; long-press a chip to add or remove. Drag a chip onto the map to send just that agent there (or at an enemy, car or body there), keeping the rest of the selection as it was.</td></tr>
       <tr><td>Tap ground</td><td>Move the selection there, in the current formation. A new tap replaces the target.</td></tr>
       <tr><td>Tap an enemy</td><td>Attack it: the selection closes in until it has a clear shot and keeps firing until it drops.</td></tr>
       <tr><td>Fire here, Guard, Patrol</td><td>With agents selected, press a button (or Y, which steps through the three), then tap a spot. To set the size, press there and keep dragging: the ring follows your finger, and letting go sends the order. A plain tap gives Fire here a 3 m zone and Guard or Patrol a 10 m ring. <b>Fire here</b>: they hold their ground and shoot anything at that spot, even enemies who haven't noticed you, or the spot itself, which pins down whoever is hiding near it (an orange ring marks it). Covert agents open fire too. <b>Guard</b>: they hold the post and fight anything that comes inside the blue ring, then go back. Covert guards still hold fire at enemies outside the ring. <b>Patrol</b>: they keep walking the yellow ring, spread out around it, and stop to fight when something shows up. Any move, Stop or attack order ends it.</td></tr>

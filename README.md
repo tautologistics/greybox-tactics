@@ -49,6 +49,9 @@ The in-game `?` button lists every control. Short version:
   twist together, the camera puck rotates and tilts, tap the minimap to jump.
   Turn on Route to tap out a path: the first tap starts it, each later tap adds
   a waypoint.
+- **Agent buttons:** tap to select, long-press to add or remove; drag one onto
+  the map to send just that agent there (mouse or touch), the rest staying
+  selected.
 - **Mouse:** left click selects or moves, Shift+click adds a waypoint, left
   drag box-selects, right drag or Ctrl+drag moves with facing (further out also sets the width; Ctrl+click moves),
   middle drag, Space+drag or Cmd+drag pans, Alt+drag orbits,

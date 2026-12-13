@@ -1292,6 +1292,71 @@ for (const f of FORMATIONS) {
 }
 
 const chipTaps = new Map<number, number>();
+
+/** Run fn with only this agent selected, then put the selection back. */
+function asOnly<T>(id: number, fn: () => T): T {
+  const was = [...selected];
+  selected.clear();
+  selected.add(id);
+  try {
+    return fn();
+  } finally {
+    selected.clear();
+    for (const k of was) selected.add(k);
+  }
+}
+
+/**
+ * Drag an agent's button onto the map to send just that agent there (or at an
+ * enemy, car or body there, as a tap would), leaving the selection as it was.
+ * A ghost of the button follows the pointer with the route previewed under it.
+ */
+function chipDrag(e: PointerEvent, id: number, b: HTMLElement, started: () => void): void {
+  const x0 = e.clientX;
+  const y0 = e.clientY;
+  let ghost: HTMLDivElement | null = null;
+  const overMap = (x: number, y: number): boolean => document.elementFromPoint(x, y) === canvas;
+  const move = (ev: PointerEvent): void => {
+    if (ev.pointerId !== e.pointerId) return;
+    if (!ghost) {
+      if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 14) return;
+      started();
+      ghost = document.createElement('div');
+      ghost.className = 'chipGhost';
+      ghost.textContent = b.textContent?.replace(/\D.*$/, '') || '?';
+      document.body.appendChild(ghost);
+    }
+    ghost.style.left = `${ev.clientX}px`;
+    ghost.style.top = `${ev.clientY}px`;
+    const g = overMap(ev.clientX, ev.clientY) ? orderAt(ev.clientX, ev.clientY) : null;
+    const u = unitById(world, id);
+    if (g && inMap(g.x, g.z) && u && u.hp > 0) scene.setPreview(asOnly(id, () => previewFor(g.x, g.z)), false);
+    else scene.setPreview(null, false);
+  };
+  const up = (ev: PointerEvent): void => {
+    if (ev.pointerId !== e.pointerId) return;
+    document.removeEventListener('pointermove', move);
+    document.removeEventListener('pointerup', up);
+    document.removeEventListener('pointercancel', up);
+    if (!ghost) return;
+    ghost.remove();
+    scene.setPreview(null, false);
+    // the click that follows the release is the drag's, not a tap
+    const swallow = (c: Event): void => c.stopImmediatePropagation();
+    b.addEventListener('click', swallow, { capture: true, once: true });
+    setTimeout(() => b.removeEventListener('click', swallow, { capture: true }), 60);
+    const u = unitById(world, id);
+    if (ev.type === 'pointercancel' || !overMap(ev.clientX, ev.clientY)) return;
+    if (!u || u.hp <= 0) return toast('That agent is down');
+    const g = orderAt(ev.clientX, ev.clientY);
+    if (!g || !inMap(g.x, g.z)) return;
+    asOnly(id, () => order(g.x, g.z));
+    refreshButtons();
+  };
+  document.addEventListener('pointermove', move);
+  document.addEventListener('pointerup', up);
+  document.addEventListener('pointercancel', up);
+}
 function buildSquadChips(): void {
   const row = $('squadRow');
   row.innerHTML = '';
@@ -1311,6 +1376,10 @@ function buildSquadChips(): void {
         toggleSelected(id);
       }, 420);
       e.stopPropagation();
+      chipDrag(e, id, b, () => {
+        clearTimeout(lp);
+        longFired = true; // a drag is not a tap
+      });
     });
     const cancel = (): void => clearTimeout(lp);
     b.addEventListener('pointerleave', cancel);
