@@ -14,7 +14,7 @@ import { EVENT_KINDS, type EventKind } from '../content/events.ts';
 import { DRIVEN, PARKED, TRAFFIC, applyCells, exitSpot, parkedFromMap, planDrive, spawnTraffic, stamp, stepVehicles, unstamp, vehicleById, type Vehicle } from './vehicle.ts';
 import { VEHICLE } from '../content/vehicles.ts';
 import { AGENT_BUILDS, STAT_EFFECT, capacity, type AgentBuild } from '../content/agents.ts';
-import { CARRY_MAX, HEIGHT, POLICE_RESPONSE, TOPUP_AFTER, COVER_PENALTY, COVER_SEEK_TILES, PICKUP_REACH, SWITCH_TICKS, DEFAULT_STANCE, HOSTILES_SEEK_COVER, LOOKOUT, STANCES, UNIT_TYPES, WEAPONS, CLOSE_RANGE, SUPPRESS, REACTION, DUTY, AWARE, GANG, PACE, ZONE } from '../content/combat.ts';
+import { CARRY_MAX, HEIGHT, POLICE_RESPONSE, TOPUP_AFTER, COVER_PENALTY, COVER_SEEK_TILES, PICKUP_REACH, SWITCH_TICKS, DEFAULT_STANCE, HOSTILES_SEEK_COVER, LOOKOUT, STANCES, UNIT_TYPES, WEAPONS, CLOSE_RANGE, SUPPRESS, REACTION, DUTY, AWARE, GANG, PACE, ZONE, POLICE_HEAT, GANG_WORD } from '../content/combat.ts';
 
 export const TICK_HZ = 20;
 export const TICK_MS = 1000 / TICK_HZ;
@@ -444,6 +444,25 @@ export interface World {
   heat: Heat[];
   /** Guarded zones: the target's compound and gang hideouts. */
   zones: Zone[];
+  /** Wanted points earned by the squad (see POLICE_HEAT), and the last tick any agent was wanted. */
+  wantedPts: number;
+  wantedLast: number;
+  /** When the next extra police squad is sent after the agents (wanted level 2+). */
+  reinforceAt: number;
+  /** Word passing between gangs, not yet arrived. */
+  warns: Warn[];
+  /** The last time word reached other gangs, and how many squads it reached (for the HUD). */
+  wordAt: number;
+  wordN: number;
+}
+
+/** Word on its way to a gang squad: where the agents were seen, and whether to come and help. */
+export interface Warn {
+  group: number;
+  x: number;
+  y: number;
+  due: number;
+  hunt: number;
 }
 
 /** A guarded zone held by one hostile group (see ZONE). */
@@ -462,6 +481,8 @@ export interface Heat {
   x: number;
   y: number;
   fed: number;
+  /** When this squad last passed word to other gangs. */
+  told?: number;
 }
 
 const CIV_PATHS_PER_TICK = 3;
@@ -595,6 +616,12 @@ export function createWorld(o: WorldOptions): World {
     trng: seedRng((opts.seed ^ 0x7a4ff1c) >>> 0),
     heat: [],
     zones: [],
+    wantedPts: 0,
+    wantedLast: -100000,
+    reinforceAt: 0,
+    warns: [],
+    wordAt: -100000,
+    wordN: 0,
   };
   w.vehicles = parkedFromMap(w);
   if (opts.traffic) spawnTraffic(w, opts.traffic);
@@ -2563,10 +2590,128 @@ function reportTrouble(w: World, x: number, y: number): void {
     return;
   }
   for (const d of w.dispatches) if (dist(d.x, d.y, x, y) <= P.scene) return;
+  callSquad(w, x, y);
+}
+
+/** Phone for a squad to (x, y) if the wanted level's limit allows another. */
+function callSquad(w: World, x: number, y: number): boolean {
+  const lv = wantedLevel(w);
+  const H = POLICE_HEAT;
+  const squad = lv >= 2 ? H.squad[lv] : POLICE_RESPONSE.squad;
+  const max = lv >= 2 ? H.max[lv] : POLICE_RESPONSE.max;
   let live = 0;
   for (const v of w.units) if (v.kind === POLICE && v.hp > 0) live++;
-  if (live + P.squad * (w.dispatches.length + 1) > P.max) return;
-  w.dispatches.push({ due: w.tick + P.delay, x, y });
+  if (live + squad * (w.dispatches.length + 1) > max) return false;
+  w.dispatches.push({ due: w.tick + (lv >= 2 ? H.delay[lv] : POLICE_RESPONSE.delay), x, y });
+  return true;
+}
+
+/** The squad's wanted level, 0-4 (always 0 with police off). */
+export function wantedLevel(w: World): number {
+  if (!w.opts.police) return 0;
+  const at = POLICE_HEAT.at;
+  let lv = 0;
+  for (let i = 1; i < at.length; i++) if (w.wantedPts >= at[i]) lv = i;
+  if (lv < 1 && w.units.some((u) => u.kind === AGENT && u.hp > 0 && u.wanted > w.tick)) lv = 1;
+  return Math.min(4, lv);
+}
+
+/** Points for an agent's hit (and kill) on a person. */
+function earnWanted(w: World, t: Unit): void {
+  const H = POLICE_HEAT;
+  let pts = 0;
+  if (t.kind === CIVILIAN) pts = H.hitCivilian + (t.hp === 0 ? H.killCivilian : 0);
+  else if (t.kind === POLICE) pts = H.hitOfficer + (t.hp === 0 ? H.killOfficer : 0);
+  else if (t.kind === HOSTILE) pts = H.hitGang + (t.hp === 0 ? H.killGang : 0);
+  w.wantedPts = Math.min(H.cap, w.wantedPts + pts);
+}
+
+/** Keep the wanted level: note who is wanted, drain points once quiet, send extra squads. */
+function policeHeat(w: World): void {
+  if (!w.opts.police) return;
+  const H = POLICE_HEAT;
+  let hot: Unit | null = null;
+  for (const u of w.units) {
+    if (u.kind !== AGENT || u.hp <= 0 || u.wanted <= w.tick) continue;
+    if (u.wanted > w.wantedLast) w.wantedLast = u.wanted;
+    hot ??= u;
+  }
+  if (w.wantedPts && w.tick - w.wantedLast > H.cool) w.wantedPts = Math.max(0, w.wantedPts - H.drain);
+  const lv = wantedLevel(w);
+  const every = H.reinforce[lv] ?? 0;
+  if (!every || !hot) {
+    w.reinforceAt = 0;
+    return;
+  }
+  if (!w.reinforceAt) w.reinforceAt = w.tick + every;
+  if (w.tick < w.reinforceAt) return;
+  w.reinforceAt = w.tick + every;
+  callSquad(w, hot.x, hot.y);
+}
+
+// ---------------------------------------------------------------- gang word
+
+/** Centre of a hostile squad's living members, or null if none are left. */
+function groupCentre(w: World, group: number): [number, number] | null {
+  let x = 0;
+  let y = 0;
+  let n = 0;
+  for (const v of w.units) {
+    if (v.kind !== HOSTILE || v.group !== group || v.hp <= 0) continue;
+    x += v.x;
+    y += v.y;
+    n++;
+  }
+  return n ? [idiv(x, n), idiv(y, n)] : null;
+}
+
+/** Gangs that know the agents pass word to squads nearby; word arrives after a delay. */
+function gangWord(w: World): void {
+  const G = GANG_WORD;
+  if (w.warns.length) {
+    let n = 0;
+    for (let i = 0; i < w.warns.length; i++) {
+      const q = w.warns[i];
+      if (q.due > w.tick) continue;
+      w.warns.splice(i--, 1);
+      if (!groupCentre(w, q.group)) continue;
+      const h = heatOf(w, q.group);
+      if (h.meter < G.meter) h.meter = G.meter;
+      h.seen = w.tick;
+      h.x = q.x;
+      h.y = q.y;
+      if (q.hunt) alertGroup(w, q.group, q.x, q.y);
+      n++;
+    }
+    if (n) {
+      w.wordAt = w.tick;
+      w.wordN = n;
+    }
+  }
+  if (!G.reach || w.tick % 10 !== 0) return;
+  const groups = new Set<number>();
+  const hunting = new Set<number>();
+  for (const v of w.units) {
+    if (v.kind !== HOSTILE || v.hp <= 0 || !v.group || v.group >= 1000) continue;
+    groups.add(v.group);
+    if (v.alert) hunting.add(v.group);
+  }
+  for (const h of w.heat) {
+    if (!groups.has(h.group) || h.meter < AWARE.know || w.tick - h.seen > AWARE.hold) continue;
+    if (w.tick - (h.told ?? -100000) < G.every) continue;
+    h.told = w.tick;
+    const hunt = hunting.has(h.group);
+    for (const g of groups) {
+      if (g === h.group || w.warns.some((q) => q.group === g)) continue;
+      const other = w.heat.find((t) => t.group === g);
+      const knows = other && other.meter >= G.meter && w.tick - other.seen <= AWARE.hold;
+      if (knows && (!hunt || hunting.has(g))) continue;
+      const c = groupCentre(w, g)!;
+      const d = dist(c[0], c[1], h.x, h.y);
+      if (d > G.reach) continue;
+      w.warns.push({ group: g, x: h.x, y: h.y, due: w.tick + G.delay, hunt: hunt && d <= G.help ? 1 : 0 });
+    }
+  }
 }
 
 /** Where the car stops: a road tile some way off, out of the squad's sight if it can be. */
@@ -2614,9 +2759,19 @@ function dispatchPolice(w: World): void {
     const group = w.nextGroup++;
     const cx = tileCenter(t[0]);
     const cy = tileCenter(t[1]);
-    for (let k = 0; k < P.squad; k++) {
-      const u = addUnit(w, POLICE, cx + ((k & 1) * 2 - 1) * 700, cy + ((k >> 1) * 2 - 1) * 700);
+    const lv = wantedLevel(w);
+    const H = POLICE_HEAT;
+    const size = lv >= 2 ? H.squad[lv] : P.squad;
+    for (let k = 0; k < size; k++) {
+      const u = addUnit(w, POLICE, cx + ((k & 1) * 2 - 1) * 700 + (k >> 2) * 900, cy + (((k >> 1) & 1) * 2 - 1) * 700);
       u.group = group;
+      if (lv >= 2) {
+        // a hotter call brings heavier guns and body armour
+        const kit = H.kit[lv];
+        u.weapon = kit[k % kit.length];
+        u.inv = [u.weapon];
+        u.hp = u.maxHp = u.maxHp + H.armour[lv];
+      }
     }
     w.squads.push({ group, x: d.x, y: d.y, until: w.tick + P.stay + 600, exitX: cx, exitY: cy, leaving: 0 });
     const siren = EVENT_KINDS.findIndex((k) => !k.police && k.id === 'siren');
@@ -2961,6 +3116,7 @@ function hurt(w: World, t: Unit, src: Unit, dmg: number): void {
   t.hurtTick = w.tick;
   if (t.kind === AGENT) w.squadHurtTick = w.tick;
   if (t.kind === HOSTILE || t.kind === POLICE) alertGroup(w, t.group, src.x, src.y, src.kind === AGENT);
+  if (src.kind === AGENT && w.opts.police) earnWanted(w, t);
   if (t.hp === 0) {
     stopHere(t);
     t.target = 0;
@@ -3113,9 +3269,11 @@ export function step(w: World): void {
   // Reset after commands so live issue() and replayed commands see the same budget.
   w.stats.pathsThisTick = 0;
   for (const u of w.units) if (u.kind === CIVILIAN) civilianThink(w, u);
+  policeHeat(w);
   dispatchPolice(w);
   for (const u of w.units) if (u.kind === HOSTILE && u.hp > 0) hostileThink(w, u);
   coolHeat(w);
+  gangWord(w);
   // a squad can leave the map mid-loop, so walk a copy
   for (const u of w.units.filter((v) => v.kind === POLICE && v.hp > 0)) policeThink(w, u);
   for (const u of w.units) if (u.kind === AGENT && u.hp > 0) agentThink(w, u);
@@ -3151,6 +3309,19 @@ export function hashWorld(w: World): string {
     h.int(t.x);
     h.int(t.y);
     h.int(t.fed);
+    h.int(t.told ?? -1);
+  }
+  h.int(w.wantedPts);
+  h.int(w.wantedLast);
+  h.int(w.reinforceAt);
+  h.int(w.wordAt);
+  h.int(w.wordN);
+  for (const q of w.warns) {
+    h.int(q.group);
+    h.int(q.x);
+    h.int(q.y);
+    h.int(q.due);
+    h.int(q.hunt);
   }
   for (const z of w.zones) {
     h.int(z.group);
@@ -3291,6 +3462,12 @@ export interface Snapshot {
   trng?: number[];
   heat?: Heat[];
   zones?: Zone[];
+  wantedPts?: number;
+  wantedLast?: number;
+  reinforceAt?: number;
+  warns?: Warn[];
+  wordAt?: number;
+  wordN?: number;
 }
 
 export function snapshot(w: World): Snapshot {
@@ -3320,6 +3497,12 @@ export function snapshot(w: World): Snapshot {
       trng: Array.from(w.trng),
       heat: w.heat,
       zones: w.zones,
+      wantedPts: w.wantedPts,
+      wantedLast: w.wantedLast,
+      reinforceAt: w.reinforceAt,
+      warns: w.warns,
+      wordAt: w.wordAt,
+      wordN: w.wordN,
     }),
   );
 }
@@ -3404,6 +3587,12 @@ export function restore(s: Snapshot): World {
     trng: c.trng ? Uint32Array.from(c.trng) : seedRng((c.opts.seed ^ 0x7a4ff1c) >>> 0),
     heat: c.heat ?? [],
     zones: c.zones ?? [],
+    wantedPts: c.wantedPts ?? 0,
+    wantedLast: c.wantedLast ?? -100000,
+    reinforceAt: c.reinforceAt ?? 0,
+    warns: c.warns ?? [],
+    wordAt: c.wordAt ?? -100000,
+    wordN: c.wordN ?? 0,
   };
   c.opts.traffic ??= 0;
   c.opts.hideouts ??= 0;

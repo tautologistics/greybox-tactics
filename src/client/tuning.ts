@@ -3,7 +3,7 @@
 // at a field of a content table the sim reads live, so an edit takes effect on
 // the next tick (entries marked `city` only when the next city is built).
 // Values are shown in everyday units and stored back as the sim's integers.
-import { AWARE, DUTY, GANG, HEIGHT, LOOKOUT, PACE, POLICE_RESPONSE, REACTION, STANCES, SUPPRESS, UNIT_TYPES, WEAPONS, ZONE } from '../content/combat.ts';
+import { AWARE, DUTY, GANG, HEIGHT, LOOKOUT, PACE, POLICE_RESPONSE, POLICE_HEAT, GANG_WORD, REACTION, STANCES, SUPPRESS, UNIT_TYPES, WEAPONS, ZONE } from '../content/combat.ts';
 import { VEHICLE } from '../content/vehicles.ts';
 
 export type Unit = 'm' | 's' | 'm/s' | '%' | 'pts' | 'pts/tick' | 'kg' | 'tiles' | 'dm' | 'hp' | '';
@@ -61,6 +61,11 @@ add('Gangs', 'Lookouts', 'LOOKOUT', LOOKOUT, 'reach', 'tiles', 'Roof search radi
 add('Gangs', 'Lookouts', 'LOOKOUT', LOOKOUT, 'minHeight', 'dm', 'Lowest roof used', 'Roofs lower than this get no lookout.', true);
 add('Gangs', 'Lookouts', 'LOOKOUT', LOOKOUT, 'spotPct', '%', 'Height bonus on watch', 'Share of the roof-height sight bonus a lookout gets before it is alerted.');
 add('Gangs', 'Lookouts', 'LOOKOUT', LOOKOUT, 'aimPenalty', 'pts', 'Aim penalty', 'Hit chance taken off a lookout’s shots.');
+add('Gangs', 'Passing word', 'GANG_WORD', GANG_WORD, 'reach', 'm', 'Word reaches', 'Gang squads within this distance of a sighting hear about it (0 turns word off).');
+add('Gangs', 'Passing word', 'GANG_WORD', GANG_WORD, 'help', 'm', 'Come to help within', 'If the first gang is hunting, squads this close join the hunt.');
+add('Gangs', 'Passing word', 'GANG_WORD', GANG_WORD, 'delay', 's', 'Word takes', 'Time for word to get round.');
+add('Gangs', 'Passing word', 'GANG_WORD', GANG_WORD, 'meter', 'pts', 'Word gives awareness', 'Meter (out of 1000) a warned gang gets; 500 or more means it knows you on sight.');
+add('Gangs', 'Passing word', 'GANG_WORD', GANG_WORD, 'every', 's', 'Passes word at most every', 'How often one gang squad can spread the word.');
 
 // ---- police
 const cop = UNIT_TYPES[2];
@@ -79,6 +84,31 @@ add('Police', 'Crowd control', 'POLICE', P, 'cordon', 'm', 'Cordon radius', 'Off
 add('Police', 'Crowd control', 'POLICE', P, 'clearReach', 'm', 'Moves people within', 'Officers move along bystanders this close to them.');
 add('Police', 'Fighting', 'cop', cop, 'hp', 'hp', 'Health', 'Hit points of an officer (next squad).');
 add('Police', 'Fighting', 'cop', cop, 'tactics', '%', 'Target sense', '0 shoots whoever is closest; 100 picks the biggest threat in range.');
+add('Police', 'Wanted level', 'HEAT', POLICE_HEAT, 'hitCivilian', 'pts', 'Points per civilian hit', 'Wanted points an agent earns for each hit on a civilian.');
+add('Police', 'Wanted level', 'HEAT', POLICE_HEAT, 'killCivilian', 'pts', 'Points per civilian killed', 'Extra wanted points when the hit kills.');
+add('Police', 'Wanted level', 'HEAT', POLICE_HEAT, 'hitOfficer', 'pts', 'Points per officer hit', 'Wanted points for each hit on an officer.');
+add('Police', 'Wanted level', 'HEAT', POLICE_HEAT, 'killOfficer', 'pts', 'Points per officer killed', 'Extra wanted points when the hit kills an officer.');
+add('Police', 'Wanted level', 'HEAT', POLICE_HEAT, 'killGang', 'pts', 'Points per gang member killed', 'Extra wanted points for killing a gang member.');
+add('Police', 'Wanted level', 'HEAT_AT', POLICE_HEAT.at, '2', 'pts', '2 stars at', 'Wanted points that reach 2 stars.');
+add('Police', 'Wanted level', 'HEAT_AT', POLICE_HEAT.at, '3', 'pts', '3 stars at', 'Wanted points that reach 3 stars.');
+add('Police', 'Wanted level', 'HEAT_AT', POLICE_HEAT.at, '4', 'pts', '4 stars at', 'Wanted points that reach 4 stars.');
+add('Police', 'Wanted level', 'HEAT', POLICE_HEAT, 'cool', 's', 'Quiet before stars drain', 'With no agent wanted this long, the points start to drain.');
+add('Police', 'Wanted level', 'HEAT', POLICE_HEAT, 'drain', 'pts/tick', 'Drain rate', 'Points lost per tick (20 a second) once quiet.');
+add('Police', 'Escalation', 'HEAT_SQUAD', POLICE_HEAT.squad, '2', '', 'Squad size at 2 stars', 'Officers per car at 2 stars.');
+add('Police', 'Escalation', 'HEAT_MAX', POLICE_HEAT.max, '2', '', 'Most officers at 2 stars', 'Officers on the streets at once at 2 stars.');
+add('Police', 'Escalation', 'HEAT_DELAY', POLICE_HEAT.delay, '2', 's', 'Response time at 2 stars', 'From the call to the squad stepping out of the car.');
+add('Police', 'Escalation', 'HEAT_ARMOUR', POLICE_HEAT.armour, '2', 'hp', 'Armour at 2 stars', 'Extra health per officer.');
+add('Police', 'Escalation', 'HEAT_REINF', POLICE_HEAT.reinforce, '2', 's', 'Extra squad every, at 2 stars', 'While an agent is wanted, another squad is sent after them this often (0 = none).');
+add('Police', 'Escalation', 'HEAT_SQUAD', POLICE_HEAT.squad, '3', '', 'Squad size at 3 stars', 'Officers per car at 3 stars.');
+add('Police', 'Escalation', 'HEAT_MAX', POLICE_HEAT.max, '3', '', 'Most officers at 3 stars', 'Officers on the streets at once at 3 stars.');
+add('Police', 'Escalation', 'HEAT_DELAY', POLICE_HEAT.delay, '3', 's', 'Response time at 3 stars', 'From the call to the squad stepping out of the car.');
+add('Police', 'Escalation', 'HEAT_ARMOUR', POLICE_HEAT.armour, '3', 'hp', 'Armour at 3 stars', 'Extra health per officer.');
+add('Police', 'Escalation', 'HEAT_REINF', POLICE_HEAT.reinforce, '3', 's', 'Extra squad every, at 3 stars', 'While an agent is wanted, another squad is sent after them this often (0 = none).');
+add('Police', 'Escalation', 'HEAT_SQUAD', POLICE_HEAT.squad, '4', '', 'Squad size at 4 stars', 'Officers per car at 4 stars.');
+add('Police', 'Escalation', 'HEAT_MAX', POLICE_HEAT.max, '4', '', 'Most officers at 4 stars', 'Officers on the streets at once at 4 stars.');
+add('Police', 'Escalation', 'HEAT_DELAY', POLICE_HEAT.delay, '4', 's', 'Response time at 4 stars', 'From the call to the squad stepping out of the car.');
+add('Police', 'Escalation', 'HEAT_ARMOUR', POLICE_HEAT.armour, '4', 'hp', 'Armour at 4 stars', 'Extra health per officer.');
+add('Police', 'Escalation', 'HEAT_REINF', POLICE_HEAT.reinforce, '4', 's', 'Extra squad every, at 4 stars', 'While an agent is wanted, another squad is sent after them this often (0 = none).');
 
 // ---- agents
 for (const st of STANCES) {

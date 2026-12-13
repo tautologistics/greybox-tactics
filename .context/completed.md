@@ -1,5 +1,9 @@
 # Completed
 
+- 2026-12-13: Wanted level (0-4 stars, POLICE_HEAT): points for hits and kills,
+  bigger/armed/armoured squads and timed reinforcements from 2 stars, drain
+  when quiet; HUD stars and toasts. Gangs pass word (GANG_WORD): nearby squads
+  recognise the agents, close ones join a hunt. Tuning entries. 8 tests.
 - 2026-12-13: Pick-up list: tap a body to tick which guns to take; the
   nearest agent fetches them in turn (`loot` command, `Unit.loot`, `Drop.from`);
   auto pick-up setting. 6 tests, smoke check.

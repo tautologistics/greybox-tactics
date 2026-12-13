@@ -63,6 +63,11 @@ The in-game `?` button lists every control. Short version:
   not) to list them; tick what to take and the nearest agent fetches each in
   turn, skipping what it can't carry. Settings can turn off picking up by
   walking over guns, so agents take only what you send them for.
+- **Wanted level:** hurting people raises up to four stars. From two stars
+  police come in bigger, better-armed squads and keep sending more after you;
+  three and four add armour. Quiet spells drain the stars.
+- **Gangs talk:** a gang that knows your faces tells gangs nearby, which then
+  recognise you on sight; if it is hunting, the closest come to help.
 - **Ammo:** guns hold a magazine and reload when empty (a strip under the
   health bar shows rounds or reload progress); agents draw a loaded spare
   rather than reload mid-fight, and top up between fights. An X marks each hit.

@@ -99,6 +99,68 @@ export const POLICE_RESPONSE = {
   clearReach: 8000,
 };
 
+/**
+ * Wanted level (0-4 stars) while police are on. Agents earn points by hurting
+ * and killing people; the level comes from the points, and is at least 1 while
+ * any agent is wanted. Each level fields bigger, better-armed, faster squads,
+ * and from level 2 sends extra squads after the agents on a timer. Points
+ * drain once no agent has been wanted for a while. Each per-level list is
+ * indexed by the level, 0 to 4.
+ */
+export const POLICE_HEAT = {
+  /** Points per hit on a person, by who was hit. */
+  hitCivilian: 6,
+  hitOfficer: 8,
+  hitGang: 1,
+  /** Points per kill, on top of the hit. */
+  killCivilian: 25,
+  killOfficer: 40,
+  killGang: 4,
+  /** Points that reach each level (index 0 is always 0). */
+  at: [0, 1, 50, 140, 280],
+  /** Most points (so a level can always be shaken off). */
+  cap: 400,
+  /** With no agent wanted this long, points drain at `drain` per tick. */
+  cool: 300,
+  drain: 1,
+  /** Officers per squad, by level. */
+  squad: [3, 3, 4, 4, 5],
+  /** Most officers on the streets at once, by level. */
+  max: [9, 9, 12, 16, 20],
+  /** From the report to the squad stepping out of the car, by level (ticks). */
+  delay: [360, 360, 300, 240, 180],
+  /** Extra officer health, by level (body armour). */
+  armour: [0, 0, 0, 20, 40],
+  /** Extra squads sent after the agents every this many ticks (0 = none), by level. */
+  reinforce: [0, 0, 900, 600, 400],
+  /** Weapon rotation for new officers, by level. */
+  kit: [
+    [0, 3, 0],
+    [0, 3, 0],
+    [1, 0, 3],
+    [1, 3, 2],
+    [1, 2, 3],
+  ],
+};
+
+/**
+ * Gangs talk: a squad that knows the agents passes word to other gang squads
+ * nearby after a short delay. Those recognise the agents on sight for a while
+ * (Covert or not), and if the first squad is hunting, the closest come to help.
+ */
+export const GANG_WORD = {
+  /** Squads within this distance of the sighting hear about it (mm; 0 = off). */
+  reach: 60000,
+  /** Squads within this distance join the hunt if the sender is hunting (mm). */
+  help: 30000,
+  /** Ticks for the word to get round. */
+  delay: 60,
+  /** Awareness meter the word gives (out of 1000; at or above 500 is "knows you"). */
+  meter: 700,
+  /** A squad passes word at most this often (ticks). */
+  every: 200,
+};
+
 export interface Stance {
   id: string;
   label: string;

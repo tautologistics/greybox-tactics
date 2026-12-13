@@ -414,3 +414,17 @@ Any new order calls off the list. Walk-over pick-up stays on by default
 (world option `autoPickup`) so existing play and tests are unchanged; the client
 setting turns it off for players who want to choose. With nobody selected, a
 tap on a body still opens the list and the nearest living agent goes.
+
+## Wanted level and gang word (2026-12-13)
+Wanted points come only from agents hurting people (hits and kills, weighted
+civilians and officers over gang members), capped so stars can always be shaken
+off; they drain after `cool` ticks with no agent wanted. Level 1 is simply "an
+agent is wanted"; levels 0-1 keep the old police numbers exactly, so existing
+play and tests are unchanged, and only 2+ swaps in bigger squads, a heavier
+weapon rotation, armour, shorter response and timed reinforcement calls to the
+first wanted agent's position. Gang word is a delayed message queue
+(`w.warns`) so it is deterministic and saveable: a squad that knows the agents
+(meter >= know, seen recently) tells gang squads whose centre is within
+`reach` of the sighting; they get meter `GANG_WORD.meter` (known on sight, then
+cools normally). If the sender is hunting, receivers within `help` are alerted
+too. Police groups (>= 1000) and lone units (group 0) are left out.

@@ -34,6 +34,7 @@ import {
   awareness,
   zoneAlarm,
   canCarry,
+  wantedLevel,
   loadOf,
   capacityOf,
   type Drop,
@@ -345,7 +346,13 @@ function pushHistory(): void {
 }
 
 /** The WANTED button: shown while any agent is wanted and police are on. */
+let lastLevel = 0;
+let lastWord = -100000;
 function updateWanted(): void {
+  if (world.wordAt > lastWord && world.wordAt >= world.tick - 20) {
+    toast(`Word is out: ${world.wordN} more gang${world.wordN > 1 ? 's' : ''} know${world.wordN > 1 ? '' : 's'} your faces.`, 3500);
+  }
+  lastWord = world.wordAt;
   const btn = $('wantedBtn');
   let left = 0;
   const live = new Set<number>();
@@ -356,10 +363,14 @@ function updateWanted(): void {
       live.add(u.id);
     }
   }
-  const on = world.opts.police && left > 0;
+  const lv = wantedLevel(world);
+  const on = world.opts.police && (left > 0 || lv > 0);
   btn.style.display = on ? '' : 'none';
+  if (lv > lastLevel && lv >= 2) toast(['', '', 'Wanted level 2: bigger police squads with SMGs, and more on the way.', 'Wanted level 3: armoured squads with rifles keep coming.', 'Wanted level 4: the city is throwing everything at you.'][lv], 4000);
+  lastLevel = lv;
   if (on) {
-    $('wantedTime').textContent = `${Math.ceil(left / 20)}s`;
+    $('wantedStars').textContent = '★'.repeat(lv) + '☆'.repeat(4 - lv);
+    $('wantedTime').textContent = left > 0 ? `${Math.ceil(left / 20)}s` : 'cooling';
     const engaged = world.units.some((v) => v.kind === POLICE && v.hp > 0 && v.target && live.has(v.target));
     btn.classList.toggle('engaged', engaged);
   }
