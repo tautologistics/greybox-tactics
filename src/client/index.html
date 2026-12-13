@@ -335,6 +335,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
       <tr><td>Esc</td><td>Close panels, turn Route off, deselect</td></tr>
     </table>
     <p class="hint">Every 25 seconds something happens somewhere in the city: gunfire, an explosion, an alarm or a police siren. Events your squad can see show as solid blips on the map at their real spot (!). Events only heard show as radar echoes around a guessed spot (?). Nearby people run from danger they can see; people further off may come to look. Settings has fog-of-war styles to compare: Intel only keeps the whole city shown and alive and limits only intel to what your squad sees or hears; Explored hides ground not yet visited; Full also dims what is out of sight.</p>
+    <p class="hint">Sound: you hear what happens near the middle of the view, louder the closer it is and to the left or right as on screen. Anything out of your squad's sight sounds muffled. Two quick beeps mean a fight has started, and a falling tone means an agent is down. Police cars, fire engines and ambulances run sirens while on their way. Settings turns sound off or down.</p>
   </div>
 </div>
 
@@ -384,8 +385,10 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
     <h2>Settings</h2>
     <div class="set"><label for="sLeftMove">Left click or tap on ground moves the selection</label><input type="checkbox" id="sLeftMove"></div>
     <div class="set"><label for="sPaths">Show paths of selected agents</label><input type="checkbox" id="sPaths"></div>
+    <div class="set"><label for="sSound">Sound: gunfire, explosions, sirens, and a cue when a fight starts</label><input type="checkbox" id="sSound"></div>
+    <div class="set"><label for="sVolume">Volume</label><input type="range" id="sVolume" min="0" max="100" step="5"></div>
     <div class="set"><label for="sContact">When a fight starts (a new enemy in sight, or the squad shot at)</label>
-      <select id="sContact"><option value="pause">Pause</option><option value="slow">Slow to ¼×</option><option value="off">Keep going</option></select></div>
+      <select id="sContact"><option value="off">Keep going (sound cue only)</option><option value="slow">Slow to ¼×</option><option value="pause">Pause</option></select></div>
     <div class="set"><label for="sXray">See-through buildings: fade any building hiding your agents or a fight</label><input type="checkbox" id="sXray"></div>
     <div class="set"><label for="sMiniTurn">Minimap turns with the camera (off: north always up)</label><input type="checkbox" id="sMiniTurn"></div>
     <div class="set"><label for="sOrtho">Orthographic camera</label><input type="checkbox" id="sOrtho"></div>

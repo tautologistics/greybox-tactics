@@ -29,6 +29,22 @@ const dom = new JSDOM(html, {
     w.Element.prototype.releasePointerCapture = () => {};
     w.Element.prototype.getBoundingClientRect = function () { return { left: 0, top: 0, width: this.id === 'mini' ? 148 : 1024, height: this.id === 'mini' ? 148 : 768, right: 0, bottom: 0 }; };
     w.addEventListener('error', (e) => errors.push('window error: ' + (e.error?.stack || e.message)));
+    // a stand-in for Web Audio that counts the sounds started
+    const node = () => new Proxy(function () {}, { get(_, k) {
+      if (k === 'value') return 0;
+      return node();
+    }, set() { return true; }, apply() { return node(); } });
+    w.soundsStarted = 0;
+    w.AudioContext = class {
+      constructor() { this.state = 'running'; this.currentTime = 0; this.sampleRate = 8000; this.destination = node(); }
+      resume() { return Promise.resolve(); }
+      createBuffer(c, n) { return { getChannelData: () => new Float32Array(n) }; }
+      createBufferSource() { w.soundsStarted++; return node(); }
+      createOscillator() { w.soundsStarted++; return node(); }
+      createGain() { return node(); }
+      createStereoPanner() { return node(); }
+      createBiquadFilter() { return node(); }
+    };
   },
 });
 const w = dom.window;
@@ -290,6 +306,8 @@ st.stanceRow = w.document.querySelectorAll('[data-stance].on').length;
     for (let i = 0; i < 40 && !w.graybox.paused; i++) await sleep(50);
   }
   st.contactPause = w.graybox.paused;
+  st.sounds = w.soundsStarted;
+  if (!st.sounds) errors.push('no sounds were started during the fight');
   if (!st.contactPause) errors.push('an enemy coming into sight did not pause the game ' + JSON.stringify({ ag: ag && { ride: ag.ride, layer: ag.layer, x: ag.x, y: ag.y }, foe: foe && { ride: foe.ride, alert: foe.alert, hp: foe.hp, layer: foe.layer }, vis: foe && gw.vision.vis[Math.floor(foe.y / 1000) * gw.map.w + Math.floor(foe.x / 1000)], tick: gw.tick }));
   st.pausedBar = w.document.getElementById('pausedBar').classList.contains('show');
   if (!st.pausedBar) errors.push('no Paused bar while paused');

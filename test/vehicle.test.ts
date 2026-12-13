@@ -144,7 +144,7 @@ describe('vehicles', () => {
     expect(spots.size).toBeGreaterThan(1);
   });
 
-  it('keeps riders out of the fight', () => {
+  it('keeps riders aboard, shooting from the car while it soaks up the hits', () => {
     const w = createWorld({ seed: 1, size: 192, civilians: 0 });
     const ids = squad(w);
     const car = nearestParked(w);
@@ -152,11 +152,13 @@ describe('vehicles', () => {
     for (let t = 0; t < 600 && car.riders.length < 4; t++) step(w);
     issue(w, { t: 'spawn', kind: HOSTILE, x: car.x + 6000, y: car.y });
     const h = w.units[w.units.length - 1];
-    for (let t = 0; t < 200; t++) {
-      step(w);
-      expect(ids.includes(h.target)).toBe(false);
+    for (let t = 0; t < 200; t++) step(w);
+    expect(h.hp).toBe(0);
+    for (const id of ids) {
+      const u = w.units.find((x) => x.id === id)!;
+      expect(u.ride).toBe(car.id);
+      expect(u.hp).toBeGreaterThan(u.maxHp * 0.9);
     }
-    for (const id of ids) expect(w.units.find((u) => u.id === id)!.hp).toBe(w.units.find((u) => u.id === id)!.maxHp);
   });
 
   it('round-trips traffic and a driven car through snapshot and restore', () => {

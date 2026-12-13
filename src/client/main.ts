@@ -26,6 +26,7 @@ import {
   unitById,
   PARKED,
   TRAFFIC,
+  DRIVEN,
   type Vehicle,
   type Formation,
   type MoveCmd,
@@ -49,6 +50,7 @@ import { EVENT_KINDS } from '../content/events.ts';
 import { AWARE, CARRY_MAX, STANCES, WEAPONS } from '../content/combat.ts';
 import { trafficFor } from '../content/vehicles.ts';
 import { SUBGROUPS, SUBGROUP_COLORS } from './groups.ts';
+import { Sound, type SirenSrc } from './sound.ts';
 import { AGENT_BUILDS, STAT_KEYS, STAT_LABELS, STAT_EFFECT, capacity } from '../content/agents.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -94,6 +96,9 @@ interface Settings {
   arrivals: boolean;
   /** Fire engines and ambulances come out. */
   ems: boolean;
+  /** Sound cues on, and how loud (0-100). */
+  sound: boolean;
+  volume: number;
   /** The squad for the next city: a build and the weapons it packs (first = in hand). */
   squad: SquadMember[];
   seed: number;
@@ -118,7 +123,7 @@ const DEFAULTS: Settings = {
   police: true,
   mission: true,
   lookouts: true,
-  onContact: 'pause',
+  onContact: 'off',
   xray: true,
   miniTurn: true,
   traffic: 1,
@@ -126,6 +131,8 @@ const DEFAULTS: Settings = {
   autoPickup: true,
   arrivals: true,
   ems: true,
+  sound: true,
+  volume: 70,
   squad: defaultSquad(),
   seed: 1,
 };
@@ -215,11 +222,20 @@ const history: { x: number; z: number; yaw: number; pitch: number; dist: number 
 const canvas = $<HTMLCanvasElement>('view');
 const scene = new Scene(canvas);
 const rig = new CameraRig(64, 64);
+const sound = new Sound();
+let lastShotHeard = -1;
+const incidentsHeard = new Set<number>();
+sound.setVolume(settings.volume / 100);
+sound.setEnabled(settings.sound);
+// browsers allow sound only once the page has been touched
+for (const ev of ['pointerdown', 'keydown'] as const) window.addEventListener(ev, () => sound.unlock(), { capture: true });
 const mini = new Minimap($<HTMLCanvasElement>('mini'));
 
 function newWorld(seed: number): void {
   world = createWorld({ seed, squad: settings.squad, civilians: settings.civs, incidents: settings.incidents, size: settings.mapSize, hostiles: settings.hostiles, police: settings.police, mission: settings.mission, lookouts: settings.lookouts, hideouts: settings.hideouts, autoPickup: settings.autoPickup, arrivals: settings.arrivals, ems: settings.ems, traffic: settings.traffic ? trafficFor(settings.mapSize) * settings.traffic : 0 });
   downSeen.clear();
+  lastShotHeard = -1;
+  incidentsHeard.clear();
   lastHurtSeen = -1;
   lastFightTick = -100000;
   missionSeen = world.mission ? world.mission.state : -1;
@@ -1480,6 +1496,8 @@ function syncSettingsForm(): void {
   ($('sAutoPickup') as HTMLInputElement).checked = settings.autoPickup;
   ($('sArrivals') as HTMLInputElement).checked = settings.arrivals;
   ($('sEms') as HTMLInputElement).checked = settings.ems;
+  ($('sSound') as HTMLInputElement).checked = settings.sound;
+  ($('sVolume') as HTMLInputElement).value = String(settings.volume);
   ($('sXray') as HTMLInputElement).checked = settings.xray;
   ($('sMiniTurn') as HTMLInputElement).checked = settings.miniTurn;
   ($('sContact') as HTMLSelectElement).value = settings.onContact;
@@ -1525,6 +1543,15 @@ bindCheck('sLookouts', 'lookouts');
 bindCheck('sAutoPickup', 'autoPickup');
 bindCheck('sArrivals', 'arrivals');
 bindCheck('sEms', 'ems');
+bindCheck('sSound', 'sound', () => {
+  sound.setEnabled(settings.sound);
+  if (settings.sound) sound.unlock();
+});
+$('sVolume').addEventListener('input', (e) => {
+  settings.volume = Math.max(0, Math.min(100, Number((e.target as HTMLInputElement).value) || 0));
+  sound.setVolume(settings.volume / 100);
+  saveSettings();
+});
 $('lootTakeBtn').addEventListener('click', takeLoot);
 bindCheck('sXray', 'xray', () => (scene.xray = settings.xray));
 bindCheck('sMiniTurn', 'miniTurn');
@@ -2464,6 +2491,7 @@ function checkContact(): boolean {
   // stop once when a fight starts, not again for every newcomer while it goes on
   const ongoing = w.tick - lastFightTick <= FIGHT_OVER;
   lastFightTick = w.tick;
+  if (!ongoing) sound.cue('contact');
   if (ongoing || settings.onContact === 'off') return false;
   const what = !inSight ? 'Squad under fire' : `Contact: ${inSight} ${inSight === 1 ? 'enemy' : 'enemies'} in sight`;
   if (settings.onContact === 'slow') {
@@ -2478,6 +2506,46 @@ function checkContact(): boolean {
   refreshButtons();
   toast(`${what}. Paused: give orders, then press ▶ to carry on.`, 4500);
   return true;
+}
+
+/** Shots, blasts and sirens since the last frame, heard from where the camera looks. */
+function playSounds(): void {
+  sound.listen(rig.c.x, rig.c.z, rig.c.yaw);
+  const m = world.map;
+  const hidden = (x: number, y: number): boolean => {
+    if (settings.fogMode === 'off') return false;
+    const tx = Math.floor(x / 1000);
+    const ty = Math.floor(y / 1000);
+    return tx < 0 || ty < 0 || tx >= m.w || ty >= m.h || !world.vision.vis[ty * m.w + tx];
+  };
+  let top = lastShotHeard;
+  for (const s of world.shots) {
+    if (s.tick <= lastShotHeard) continue;
+    if (s.tick > top) top = s.tick;
+    sound.shot(WEAPONS[s.weapon]?.id ?? 'pistol', mm(s.x0), mm(s.y0), hidden(s.x0, s.y0));
+  }
+  lastShotHeard = top;
+  for (const inc of world.incidents) {
+    if (incidentsHeard.has(inc.id)) continue;
+    incidentsHeard.add(inc.id);
+    if (world.tick - inc.tick > 10) continue; // already going when the city was built or loaded
+    const x = mm(inc.x);
+    const z = mm(inc.y);
+    const muf = hidden(inc.x, inc.y);
+    const id = EVENT_KINDS[inc.kind]?.id;
+    if (id === 'explosion') sound.boom(x, z, muf);
+    else if (id === 'crash') sound.crash(x, z, muf);
+    else if (id === 'alarm') sound.alarm(x, z, muf);
+    else if (id === 'fire') sound.ignite(x, z, muf);
+  }
+  const sirens: SirenSrc[] = [];
+  if (!paused) {
+    for (const v of world.vehicles) {
+      if (!v.unload || v.mode !== DRIVEN || v.wreck || (v.role !== 1 && v.role !== 3 && v.role !== 4)) continue;
+      sirens.push({ id: v.id, kind: v.role, x: mm(v.x), z: mm(v.y), muffled: hidden(v.x, v.y) });
+    }
+  }
+  sound.sirensUpdate(sirens);
 }
 
 function frame(now: number): void {
@@ -2522,6 +2590,8 @@ function frame(now: number): void {
     if (previewHold <= 0 && mode !== 'facing') scene.setPreview(null, false);
   }
 
+  playSounds();
+
   // alerts
   const known = knownIncidents();
   for (const inc of known) {
@@ -2554,6 +2624,7 @@ function frame(now: number): void {
     if (u.kind === AGENT) {
       selected.delete(u.id);
       toast(`Agent ${agentList().indexOf(u.id) + 1} is down`);
+      sound.cue('down');
       refreshButtons();
     } else if (u.kind === POLICE) {
       if (settings.fogMode === 'off' || world.vision.vis[Math.floor(u.y / 1000) * world.map.w + Math.floor(u.x / 1000)]) toast('Officer down');

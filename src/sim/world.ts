@@ -15,7 +15,7 @@ import { CROWD } from '../content/crowd.ts';
 import { DRIVEN, PARKED, TRAFFIC, applyCells, arrivalCar, exitSpot, onCar, parkedFromMap, planDrive, spawnTraffic, stamp, stepVehicles, unstamp, vehicleById, type Vehicle } from './vehicle.ts';
 import { EMS, GANG_BACKUP, PAINT_AMBULANCE, PAINT_FIRE, PAINT_GANG, PAINT_POLICE, VEHICLE } from '../content/vehicles.ts';
 import { AGENT_BUILDS, STAT_EFFECT, capacity, type AgentBuild } from '../content/agents.ts';
-import { CARRY_MAX, HEIGHT, POLICE_RESPONSE, TOPUP_AFTER, COVER_PENALTY, COVER_SEEK_TILES, PICKUP_REACH, SWITCH_TICKS, DEFAULT_STANCE, HOSTILES_SEEK_COVER, LOOKOUT, STANCES, UNIT_TYPES, WEAPONS, CLOSE_RANGE, SUPPRESS, REACTION, DUTY, AWARE, GANG, PACE, ZONE, POLICE_HEAT, GANG_WORD } from '../content/combat.ts';
+import { CARRY_MAX, HEIGHT, POLICE_RESPONSE, TOPUP_AFTER, COVER_PENALTY, COVER_SEEK_TILES, PICKUP_REACH, SWITCH_TICKS, DEFAULT_STANCE, HOSTILES_SEEK_COVER, LOOKOUT, STANCES, UNIT_TYPES, WEAPONS, CLOSE_RANGE, SUPPRESS, REACTION, DUTY, AWARE, GANG, PACE, ZONE, POLICE_HEAT, GANG_WORD, FIGHT_PACE } from '../content/combat.ts';
 
 export const TICK_HZ = 20;
 export const TICK_MS = 1000 / TICK_HZ;
@@ -3260,6 +3260,26 @@ function threat(t: Unit, u: Unit): number {
   return v;
 }
 
+/** Ticks until the next shot, with FIGHT_PACE.rate applied. */
+function gunCooldown(wk: { cooldown: number }): number {
+  return Math.max(1, idiv(wk.cooldown * 100, Math.max(1, FIGHT_PACE.rate)));
+}
+
+/** Suppression a shot adds: slower fire adds more per shot, so a burst still
+ *  pins a target as hard per second whatever FIGHT_PACE.rate is. */
+function shotSuppress(wk: { suppress: number }): number {
+  return idiv(wk.suppress * 100, Math.max(1, FIGHT_PACE.rate));
+}
+
+/** Hit points a weapon hit takes, with FIGHT_PACE applied (toughness only for fighters). */
+function hitDamage(wk: { damage: number }, t: Unit): number {
+  let d = wk.damage * FIGHT_PACE.damage;
+  if (t.kind === AGENT) d = idiv(d, Math.max(1, idiv(FIGHT_PACE.toughness * FIGHT_PACE.agents, 100)));
+  else if (t.kind === HOSTILE || t.kind === POLICE) d = idiv(d, Math.max(1, FIGHT_PACE.toughness));
+  else d = idiv(d, 100);
+  return Math.max(1, d);
+}
+
 function hurt(w: World, t: Unit, src: Unit, dmg: number): void {
   if (t.ride) {
     // the car takes most of it
@@ -3293,7 +3313,7 @@ function fire(w: World, u: Unit, t: Unit): void {
     if (car && car.speed > 0) chance = idiv(chance * VEHICLE.driveBy, 100);
   }
   const hit = nextInt(w.rng, 100) < chance;
-  u.cooldown = wk.cooldown;
+  u.cooldown = gunCooldown(wk);
   u.ammo[u.weapon]--;
   u.busyTick = w.tick;
   if (u.kind !== POLICE) u.wanted = w.tick + POLICE_RESPONSE.wanted;
@@ -3305,8 +3325,8 @@ function fire(w: World, u: Unit, t: Unit): void {
     y1 += nextInt(w.rng, 2401) - 1200;
   }
   w.shots.push({ tick: w.tick, from: u.id, to: t.id, x0: u.x, y0: u.y, x1, y1, hit: hit ? 1 : 0, weapon: u.weapon });
-  t.supp = Math.min(SUPPRESS.max, t.supp + wk.suppress);
-  if (hit) hurt(w, t, u, wk.damage);
+  t.supp = Math.min(SUPPRESS.max, t.supp + shotSuppress(wk));
+  if (hit) hurt(w, t, u, hitDamage(wk, t));
   else {
     if (t.kind === HOSTILE) alertGroup(w, t.group, u.x, u.y, u.kind === AGENT);
     // a stray round that lands on a car dents it
@@ -3338,7 +3358,7 @@ function fireAtSpot(w: World, u: Unit): boolean {
     return true;
   }
   const wk = WEAPONS[u.weapon];
-  u.cooldown = wk.cooldown;
+  u.cooldown = gunCooldown(wk);
   u.ammo[u.weapon]--;
   u.busyTick = w.tick;
   u.wanted = w.tick + POLICE_RESPONSE.wanted;
@@ -3349,7 +3369,7 @@ function fireAtSpot(w: World, u: Unit): boolean {
   w.shots.push({ tick: w.tick, from: u.id, to: 0, x0: u.x, y0: u.y, x1, y1, hit: 0, weapon: u.weapon });
   for (const v of w.units) {
     if (v.hp <= 0 || (v.kind !== HOSTILE && v.kind !== POLICE) || dist(v.x, v.y, x1, y1) > sc) continue;
-    v.supp = Math.min(SUPPRESS.max, v.supp + wk.suppress);
+    v.supp = Math.min(SUPPRESS.max, v.supp + shotSuppress(wk));
     if (v.kind === HOSTILE) alertGroup(w, v.group, u.x, u.y);
   }
   // Fire here on a car: rounds that land on it wear it down until it burns

@@ -115,10 +115,13 @@ The in-game `?` button lists every control. Short version:
   fight anything inside the ring, then go back. Patrol: they walk a ring of
   eight points around the spot, spread out, and stop to fight. Rings show for the selected agents. Any move, Stop or
   attack order ends it.
-- **Time to think:** the first time an enemy comes into sight, or an agent is
-  hit, the game pauses once for that fight (Settings: or slows to ¼×, or
-  carries on), and an amber Paused bar stays up until you carry on. It doesn't
-  pause again until 20 s pass with no enemy in sight and nobody hit. Enemies take 1.2 to 1.8 s to fire after
+- **Time to think:** fights last longer than the weapon table alone suggests
+  (Tune behaviour > Everyone > Fight length: toughness, damage, fire rate, and
+  extra toughness for agents), so there is time to react in real time. The
+  first time an enemy comes into sight, or an agent is hit, two beeps sound; by
+  default the game keeps going (it has to over a network), and Settings can
+  make it pause or slow to ¼× instead. It doesn't cue again until 20 s pass
+  with no enemy in sight and nobody hit. Enemies take 1.2 to 1.8 s to fire after
   they first spot you. Buildings between the camera and your agents, or a
   fight within 30 m of them, fade to see-through (Settings toggle).
 - **Awareness:** each gang has a meter like a wanted level. Covert agents pass
@@ -138,6 +141,11 @@ The in-game `?` button lists every control. Short version:
   play, where the game can't pause.
 - **Formation width:** a longer facing drag also sets the frontage (the arrow
   reaches the end of the line).
+- **Sound:** made on the fly, no sound files: a shot for each kind of gun,
+  explosions, crashes, car alarms, cars catching fire, and sirens on police
+  cars (wail), fire engines (slow wail) and ambulances (hi-lo) on their way.
+  You hear around the middle of the view, panned as on screen, and muffled
+  where your squad can't see. Settings: on or off, and volume.
 - **Minimap:** turns with the camera (forward up, N on the rim); Settings
   switches back to north-up.
 - **Tune behaviour:** Settings > Tune behaviour lists every behaviour number
@@ -157,7 +165,7 @@ The in-game `?` button lists every control. Short version:
   lanes, stops for people on foot, squeezes past after a wait, and flees from
   gunfire. Tap a car with agents selected to get in (four seats, first in
   drives), tap the ground to drive there by road, Exit car (I) to get out and
-  park. Riders can't shoot or be shot. Settings > Traffic: none, some, busy.
+  park. Riders shoot from the car, and the car takes most of what's fired at them. Settings > Traffic: none, some, busy.
 - **Rooftops:** some buildings have walkable roofs (a faint blue tint) with a
   flight of stairs beside them. Tap or click a roof to send agents up; they
   climb the stairs and come back down the same way. From a roof they see

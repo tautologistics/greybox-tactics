@@ -259,6 +259,19 @@ export const TOPUP_AFTER = 30;
  *  the player a beat to react when a fight starts. */
 export const REACTION = { base: 24, spread: 12 };
 
+/**
+ * How long fights last, as percentages on top of every weapon and unit type, so
+ * the whole game can be slowed or sped up with three numbers. `toughness` makes
+ * agents, gangs and police shrug off more (it divides the damage they take),
+ * `damage` scales every hit and `rate` how fast guns fire. Longer fights favour
+ * the bigger side (both gang squads get stuck in before either is beaten), so
+ * `agents` gives the player's squad extra toughness on top to keep a two-squad
+ * fight winnable. The defaults stretch a firefight to about one and a half to
+ * two times its old length, leaving time to react in real time (and over a
+ * network, where nobody can pause).
+ */
+export const FIGHT_PACE = { toughness: 150, agents: 160, damage: 85, rate: 80 };
+
 export const CARRY_MAX = 4;
 /** How close an agent must come to a dropped weapon to pick it up. */
 export const PICKUP_REACH = 1200;

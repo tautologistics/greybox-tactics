@@ -51,4 +51,17 @@ describe('balance bands', () => {
     applyChanges({ 'REACTION.base': 200 });
     expect(rate(sc)).toBeGreaterThan(base);
   });
+
+  it('fight length stretches fights without deciding them', () => {
+    const sc = named('4 agents vs 1 squad');
+    const time = () => {
+      let t = 0;
+      for (let s = 1; s <= 6; s++) t += skirmish(sc, s).t;
+      return t;
+    };
+    const slow = time();
+    applyChanges({ 'FIGHT_PACE.toughness': 100, 'FIGHT_PACE.agents': 100, 'FIGHT_PACE.damage': 100, 'FIGHT_PACE.rate': 100 });
+    const quick = time();
+    expect(slow).toBeGreaterThan(quick * 1.25);
+  });
 });

@@ -3,7 +3,7 @@
 // at a field of a content table the sim reads live, so an edit takes effect on
 // the next tick (entries marked `city` only when the next city is built).
 // Values are shown in everyday units and stored back as the sim's integers.
-import { AWARE, DUTY, GANG, HEIGHT, LOOKOUT, PACE, POLICE_RESPONSE, POLICE_HEAT, GANG_WORD, REACTION, STANCES, SUPPRESS, UNIT_TYPES, WEAPONS, ZONE } from '../content/combat.ts';
+import { AWARE, DUTY, GANG, HEIGHT, LOOKOUT, PACE, POLICE_RESPONSE, POLICE_HEAT, GANG_WORD, REACTION, STANCES, SUPPRESS, UNIT_TYPES, WEAPONS, ZONE, FIGHT_PACE } from '../content/combat.ts';
 import { EMS, GANG_BACKUP, VEHICLE } from '../content/vehicles.ts';
 import { CROWD } from '../content/crowd.ts';
 
@@ -128,6 +128,10 @@ add('Agents', 'Location orders', 'DUTY', DUTY, 'patrolRadius', 'm', 'Patrol: rin
 add('Agents', 'Location orders', 'DUTY', DUTY, 'resume', 's', 'Patrol: walks on after', 'Quiet time after a fight before a patrol walks on.');
 
 // ---- everyone
+add('Everyone', 'Fight length', 'FIGHT_PACE', FIGHT_PACE, 'toughness', '%', 'Toughness', 'Agents, gangs and police take this much punishment, percent of their health. Higher makes fights last longer.');
+add('Everyone', 'Fight length', 'FIGHT_PACE', FIGHT_PACE, 'agents', '%', 'Agents tougher still', 'Extra toughness for your agents on top, percent. Longer fights favour the bigger side, so this keeps a squad able to take on more than one gang.');
+add('Everyone', 'Fight length', 'FIGHT_PACE', FIGHT_PACE, 'damage', '%', 'Damage', 'Every weapon hit, percent of the weapon’s own damage (civilians too).');
+add('Everyone', 'Fight length', 'FIGHT_PACE', FIGHT_PACE, 'rate', '%', 'Fire rate', 'How fast every gun fires, percent of its own rate. Lower also spreads out suppression.');
 add('Everyone', 'Reaction', 'REACTION', REACTION, 'base', 's', 'First-shot delay', 'Gang members and officers wait this long after first going on alert before they can fire.');
 add('Everyone', 'Reaction', 'REACTION', REACTION, 'spread', 's', 'Extra delay, up to', 'Some wait up to this much longer, so a squad doesn’t all open up at once.');
 add('Everyone', 'Suppression', 'SUPPRESS', SUPPRESS, 'decay', 'pts/tick', 'Fades by', 'Suppression lost per tick once the shooting stops (out of 100).');
@@ -250,7 +254,7 @@ export const PRESETS: { id: string; label: string; help: string; pct: Record<str
   {
     id: 'forgiving',
     label: 'Forgiving',
-    help: 'Gangs notice later, open fire slower and calm down sooner; police take more to escalate.',
+    help: 'Gangs notice later, open fire slower and calm down sooner; agents are tougher; police take more to escalate.',
     pct: {
       'gang.spot': 80,
       'AWARE.gainFar': 70,
@@ -259,6 +263,7 @@ export const PRESETS: { id: string; label: string; help: string; pct: Record<str
       'REACTION.base': 175,
       'REACTION.spread': 150,
       'gang.hp': 85,
+      'FIGHT_PACE.agents': 115,
       'gang.tactics': 60,
       'HEAT.hitCivilian': 60,
       'HEAT.killCivilian': 60,
@@ -272,7 +277,7 @@ export const PRESETS: { id: string; label: string; help: string; pct: Record<str
   {
     id: 'hard',
     label: 'Hard',
-    help: 'Gangs notice sooner, fire faster, fight smarter and hold a grudge; police escalate quickly.',
+    help: 'Gangs notice sooner, fire faster, fight smarter and hold a grudge; agents are less tough; police escalate quickly.',
     pct: {
       'gang.spot': 115,
       'AWARE.gainFar': 130,
@@ -281,6 +286,7 @@ export const PRESETS: { id: string; label: string; help: string; pct: Record<str
       'REACTION.base': 50,
       'REACTION.spread': 50,
       'gang.hp': 120,
+      'FIGHT_PACE.agents': 85,
       'gang.tactics': 180,
       'cop.tactics': 130,
       'HEAT.hitCivilian': 150,
