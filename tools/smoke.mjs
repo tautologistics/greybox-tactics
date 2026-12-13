@@ -417,6 +417,34 @@ if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stan
   console.log(JSON.stringify({ held, label, freed }));
   if (!held || label !== 'Release' || !freed) errors.push('Hold button did not hold and release the squad');
 }
+// pick-up list: three guns by a body open a sheet, Take sends the nearest agent
+{
+  const d = w.document;
+  const gw = w.graybox.world;
+  const a = gw.units.find((u) => u.kind === 0 && u.hp > 0 && !u.ride);
+  const body = gw.units.find((u) => u.kind !== 0 && u.hp > 0);
+  body.hp = 0;
+  body.x = a.x + 3000;
+  body.y = a.y;
+  for (const k of [0, 2, 3]) gw.drops.push({ id: gw.nextDrop++, from: body.id, weapon: k, ammo: 5, x: body.x, y: body.y, tick: gw.tick });
+  const list = w.graybox.bodyLoot(body.x / 1000, body.y / 1000);
+  w.graybox.openLoot(list);
+  const open = d.getElementById('lootSheet').classList.contains('open');
+  const rows = d.querySelectorAll('#lootList input').length;
+  const btn = d.getElementById('lootTakeBtn');
+  const ticked = d.querySelectorAll('#lootList input:checked').length;
+  btn.click();
+  const sent = gw.units.filter((u) => u.pickup || u.loot.length).length;
+  const closed = !d.getElementById('lootSheet').classList.contains('open');
+  console.log(JSON.stringify({ loot: { open, rows, ticked, sent, closed } }));
+  if (list.length !== 3 || !open || rows !== 3) errors.push('tapping a body did not open a pick-up list of its three guns');
+  if (ticked < 1 || sent !== 1 || !closed) errors.push('Take did not send one agent for the ticked guns');
+  gw.drops.length = 0;
+  for (const u of gw.units) {
+    u.pickup = 0;
+    u.loot = [];
+  }
+}
 // tuning sheet: opens from Settings, tabs by actor, an edit is saved and takes effect, reset clears it
 {
   const d = w.document;

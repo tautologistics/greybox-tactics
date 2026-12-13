@@ -1,5 +1,8 @@
 # Completed
 
+- 2026-12-13: Pick-up list: tap a body to tick which guns to take; the
+  nearest agent fetches them in turn (`loot` command, `Unit.loot`, `Drop.from`);
+  auto pick-up setting. 6 tests, smoke check.
 - 2026-12-13: Guarded zones: the target's compound and gang hideouts escalate
   in three levels; red rings in the scene and minimap; zone button; escalation
   factors in Tune behaviour; hideouts setting. 5 tests.

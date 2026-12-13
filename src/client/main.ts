@@ -33,6 +33,11 @@ import {
   type World,
   awareness,
   zoneAlarm,
+  canCarry,
+  loadOf,
+  capacityOf,
+  type Drop,
+  type Unit,
 } from '../sim/index.ts';
 import { CameraRig, PITCH_ISO, PITCH_MAX, PITCH_MIN } from './camera.ts';
 import { ACTORS, TUNABLES, applyChanges, changes, defaultValue, rawValue, resetOne, setShown, shown, stepOf, type Tunable } from './tuning.ts';
@@ -81,6 +86,8 @@ interface Settings {
   traffic: 0 | 1 | 2;
   /** Gang squads holding a guarded hideout. */
   hideouts: number;
+  /** Agents pick up any gun they walk over (off: only what you send them for). */
+  autoPickup: boolean;
   /** The squad for the next city: a build and the weapons it packs (first = in hand). */
   squad: SquadMember[];
   seed: number;
@@ -110,6 +117,7 @@ const DEFAULTS: Settings = {
   miniTurn: true,
   traffic: 1,
   hideouts: 2,
+  autoPickup: true,
   squad: defaultSquad(),
   seed: 1,
 };
@@ -202,7 +210,7 @@ const rig = new CameraRig(64, 64);
 const mini = new Minimap($<HTMLCanvasElement>('mini'));
 
 function newWorld(seed: number): void {
-  world = createWorld({ seed, squad: settings.squad, civilians: settings.civs, incidents: settings.incidents, size: settings.mapSize, hostiles: settings.hostiles, police: settings.police, mission: settings.mission, lookouts: settings.lookouts, hideouts: settings.hideouts, traffic: settings.traffic ? trafficFor(settings.mapSize) * settings.traffic : 0 });
+  world = createWorld({ seed, squad: settings.squad, civilians: settings.civs, incidents: settings.incidents, size: settings.mapSize, hostiles: settings.hostiles, police: settings.police, mission: settings.mission, lookouts: settings.lookouts, hideouts: settings.hideouts, autoPickup: settings.autoPickup, traffic: settings.traffic ? trafficFor(settings.mapSize) * settings.traffic : 0 });
   downSeen.clear();
   lastHurtSeen = -1;
   lastFightTick = -100000;
@@ -624,6 +632,115 @@ function dropNear(x: number, z: number, reach = 1.2): number | null {
   return best;
 }
 
+/**
+ * The weapons lying by one body near a ground point (metres): the body nearest
+ * the tap, or the body a tapped drop fell from. Empty when there is none.
+ */
+function bodyLoot(x: number, z: number, reach = 1.6): Drop[] {
+  const seen = (d: Drop) => settings.fogMode === 'off' || world.vision.vis[Math.floor(d.y / 1000) * world.map.w + Math.floor(d.x / 1000)];
+  let from = 0;
+  let bd = reach * reach;
+  for (const u of world.units) {
+    if (u.hp > 0 || !world.drops.some((d) => d.from === u.id)) continue;
+    const dd = (mm(u.x) - x) ** 2 + (mm(u.y) - z) ** 2;
+    if (dd < bd) {
+      bd = dd;
+      from = u.id;
+    }
+  }
+  if (!from) {
+    const id = dropNear(x, z);
+    const d = id !== null ? world.drops.find((v) => v.id === id) : undefined;
+    if (!d) return [];
+    if (!d.from) return [d];
+    from = d.from;
+  }
+  return world.drops.filter((d) => d.from === from && seen(d));
+}
+
+/** Who a pick-up list goes to: the selected agent nearest the body, else the nearest living agent. */
+function looter(d: Drop): Unit | undefined {
+  const pool = agents(world).filter((u) => u.hp > 0 && !u.ride && (selected.size === 0 || selected.has(u.id)));
+  let best: Unit | undefined;
+  let bd = Infinity;
+  for (const u of pool) {
+    const dd = (u.x - d.x) ** 2 + (u.y - d.y) ** 2;
+    if (dd < bd) {
+      bd = dd;
+      best = u;
+    }
+  }
+  return best;
+}
+
+let lootDrops: Drop[] = [];
+let lootAgent = 0;
+
+/** Open the pick-up list for the weapons by one body. */
+function openLoot(drops: Drop[]): void {
+  const a = looter(drops[0]);
+  if (!a) {
+    toast('Nobody free to pick these up');
+    return;
+  }
+  lootDrops = drops;
+  lootAgent = a.id;
+  renderLoot();
+  openSheet('lootSheet');
+}
+
+function renderLoot(): void {
+  const a = unitById(world, lootAgent);
+  const box = $('lootList');
+  box.textContent = '';
+  if (!a) return;
+  const b = a.build >= 0 ? AGENT_BUILDS[a.build] : undefined;
+  $('lootWho').textContent = `${b ? b.label : 'Agent'} carries ${loadOf(a)} of ${capacityOf(a)} kg, ${a.inv.length} of ${CARRY_MAX} slots. Pick what to take; each pick is fetched in turn.`;
+  let kg = loadOf(a);
+  let n = a.inv.length;
+  const have = new Set(a.inv);
+  for (const d of lootDrops) {
+    const wk = WEAPONS[d.weapon];
+    const row = document.createElement('label');
+    row.className = 'lootRow';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.dataset.drop = String(d.id);
+    let why = '';
+    if (have.has(d.weapon)) why = 'already has one';
+    else if (n >= CARRY_MAX) why = 'no free slot';
+    else if (kg + wk.kg > capacityOf(a)) why = 'too heavy';
+    cb.disabled = why !== '' || !canCarry(a, d.weapon);
+    // tick what fits, in order, so one press takes the sensible set
+    if (!cb.disabled) {
+      cb.checked = true;
+      kg += wk.kg;
+      n++;
+      have.add(d.weapon);
+    }
+    cb.addEventListener('change', renderLootCount);
+    row.append(cb, ` ${wk.label}: ${d.ammo} rounds, ${wk.kg} kg${why ? ` (${why})` : ''}`);
+    box.append(row);
+  }
+  renderLootCount();
+}
+
+function renderLootCount(): void {
+  const n = document.querySelectorAll('#lootList input:checked').length;
+  ($('lootTakeBtn') as HTMLButtonElement).disabled = n === 0;
+  $('lootTakeBtn').textContent = n ? `Take ${n}` : 'Take';
+}
+
+function takeLoot(): void {
+  const ids = [...document.querySelectorAll<HTMLInputElement>('#lootList input:checked')].map((c) => Number(c.dataset.drop));
+  closeSheets();
+  if (!ids.length || !unitById(world, lootAgent)) return;
+  issue(world, { t: 'loot', ids: [lootAgent], drops: ids });
+  const d = world.drops.find((v) => v.id === ids[0]);
+  if (d) scene.flashMarker(mm(d.x), mm(d.y));
+  toast(`Fetching ${ids.length} weapon${ids.length > 1 ? 's' : ''}`);
+}
+
 function pickup(drop: number): void {
   if (selected.size === 0) return;
   const d = world.drops.find((v) => v.id === drop);
@@ -709,8 +826,9 @@ function order(x: number, z: number, facing?: [number, number], queue = false): 
     if (car) return enterCar(car);
     const h = hostileNear(x, z);
     if (h !== null) return attack(h);
-    const d = dropNear(x, z);
-    if (d !== null) return pickup(d);
+    const loot = bodyLoot(x, z);
+    if (loot.length > 1) return openLoot(loot);
+    if (loot.length === 1) return pickup(loot[0].id);
   }
   if (routeArmed) routeFresh = false;
   const hold = holdPtArmed || holdMod;
@@ -1287,6 +1405,7 @@ function syncSettingsForm(): void {
   ($('sPolice') as HTMLInputElement).checked = settings.police;
   ($('sMission') as HTMLInputElement).checked = settings.mission;
   ($('sLookouts') as HTMLInputElement).checked = settings.lookouts;
+  ($('sAutoPickup') as HTMLInputElement).checked = settings.autoPickup;
   ($('sXray') as HTMLInputElement).checked = settings.xray;
   ($('sMiniTurn') as HTMLInputElement).checked = settings.miniTurn;
   ($('sContact') as HTMLSelectElement).value = settings.onContact;
@@ -1329,6 +1448,8 @@ bindCheck('sInc', 'incidents');
 bindCheck('sPolice', 'police');
 bindCheck('sMission', 'mission');
 bindCheck('sLookouts', 'lookouts');
+bindCheck('sAutoPickup', 'autoPickup');
+$('lootTakeBtn').addEventListener('click', takeLoot);
 bindCheck('sXray', 'xray', () => (scene.xray = settings.xray));
 bindCheck('sMiniTurn', 'miniTurn');
 $('sContact').addEventListener('change', (e) => {
@@ -1643,7 +1764,13 @@ function tapAt(x: number, y: number, add: boolean, radius: number): void {
     return;
   }
   lastTap = { t: now, id: null };
-  if (selected.size === 0) return;
+  if (selected.size === 0) {
+    // with nobody selected, tapping a body still opens its pick-up list
+    const g = orderAt(x, y);
+    const loot = g ? bodyLoot(g.x, g.z) : [];
+    if (loot.length) openLoot(loot);
+    return;
+  }
   if (!settings.leftMove && !add && !routeArmed && !dutyArmed) return;
   const g = orderAt(x, y);
   if (g) order(g.x, g.z, undefined, wantQueue(add));
@@ -2422,6 +2549,8 @@ void lastPlan;
   subgroup,
   setSubgroup,
   dropNear,
+  bodyLoot,
+  openLoot,
   pickup,
   get pickups() {
     return pickups;

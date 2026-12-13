@@ -101,7 +101,7 @@ order (dependencies first):
 2. Minimap turns with the camera; drag sets formation width (line length).
 3. Guarded zones ("hornet nest"): defenders escalate in levels the closer you
    come; escalation factors go in the tuning panel.
-4. Pick-up list: tap a body, choose what to take.
+4. ~~Pick-up list: tap a body, choose what to take.~~ Done 2026-12-13.
 5. Police escalation while wanted (more squads, heavier guns); gangs warn each
    other (shared awareness).
 6. Cars: destructible cars (burn, then wreck); running people over, governed by

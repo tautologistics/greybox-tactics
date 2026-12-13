@@ -405,3 +405,12 @@ chase past radius + leash. The mission group always has a zone; gang hideouts
 are a world option (`hideouts`, default 0 headless, 2 in the client) taken from
 groups without a lookout, so tests and replays without it are unchanged.
 
+
+## Pick-up list (2026-12-13)
+Drops remember the body they fell from (`Drop.from`). A `loot` command gives
+the nearest listed agent the first gun as its fetch and the rest as `Unit.loot`;
+after each fetch it moves on, skipping guns that are gone or it can't carry.
+Any new order calls off the list. Walk-over pick-up stays on by default
+(world option `autoPickup`) so existing play and tests are unchanged; the client
+setting turns it off for players who want to choose. With nobody selected, a
+tap on a body still opens the list and the nearest living agent goes.

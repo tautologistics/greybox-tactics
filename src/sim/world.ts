@@ -156,6 +156,8 @@ export interface Unit {
    *  point on its route. A held unit keeps its route and fires at what it can
    *  hit from where it stands, but moves only once released. */
   hold: number;
+  /** Agents: more dropped weapons to fetch after `pickup`, in order (a pick-up list). */
+  loot: number[];
 }
 
 /** Route legs stride: [x, y, endIdx, hold]. */
@@ -183,6 +185,13 @@ export interface MoveCmd {
   queue?: boolean;
   /** A hold point: the units wait here until released before going on. */
   hold?: boolean;
+}
+/** The nearest of these agents fetches the listed weapons, one after another (a pick-up list). */
+export interface LootCmd {
+  t: 'loot';
+  tick?: number;
+  ids: number[];
+  drops: number[];
 }
 /** Hold the units in place (on) or release them (off), from Hold or a hold point. */
 export interface HoldCmd {
@@ -230,6 +239,8 @@ export interface PickupCmd {
 /** A weapon lying on the ground. */
 export interface Drop {
   id: number;
+  /** The body it fell from (0 = none). */
+  from: number;
   weapon: number;
   /** Rounds left in its magazine. */
   ammo: number;
@@ -278,7 +289,8 @@ export type Command =
   | DutyCmd
   | EnterCmd
   | ExitCmd
-  | HoldCmd;
+  | HoldCmd
+  | LootCmd;
 
 /** A shot, kept a few ticks for renderers (not part of the hashed state). */
 export interface Shot {
@@ -333,6 +345,8 @@ export interface WorldOptions {
   traffic?: number;
   /** Gang squads that hold a guarded hideout instead of walking the streets. */
   hideouts?: number;
+  /** Agents pick up any gun they walk over (off: only the ones they are sent for). */
+  autoPickup?: boolean;
 }
 
 export interface SquadMember {
@@ -522,6 +536,7 @@ function makeUnit(id: number, kind: number, x: number, y: number): Unit {
     ride: 0,
     board: 0,
     hold: 0,
+    loot: [],
   };
 }
 
@@ -549,6 +564,7 @@ export function createWorld(o: WorldOptions): World {
     squad: (o.squad ?? []).filter((q) => AGENT_BUILDS[q.build]).slice(0, 12),
     traffic: Math.max(0, Math.min(200, o.traffic ?? 0)),
     hideouts: Math.max(0, Math.min(8, o.hideouts ?? 0)),
+    autoPickup: o.autoPickup ?? true,
   };
   if (opts.squad.length) opts.agents = opts.squad.length;
   const map = generateMap(opts.seed, opts.size, opts.size);
@@ -1187,10 +1203,15 @@ function pace(w: World): void {
 
 function applyCommand(w: World, c: Command): void {
   // any new order on foot calls off a walk to a car
-  if (c.t === 'move' || c.t === 'attack' || c.t === 'pickup' || c.t === 'duty')
+  if (c.t === 'move' || c.t === 'attack' || c.t === 'pickup' || c.t === 'duty' || c.t === 'loot')
     for (const id of c.ids) {
       const u = unitById(w, id);
       if (u && !u.ride) u.board = 0;
+      // any new order calls off a fetch and the rest of a pick-up list
+      if (u) {
+        u.loot = [];
+        u.pickup = 0;
+      }
     }
   switch (c.t) {
     case 'move': {
@@ -1257,12 +1278,7 @@ function applyCommand(w: World, c: Command): void {
         }
       }
       if (!best) break;
-      best.pickup = d.id;
-      best.focus = 0;
-      best.duty = 0;
-      best.legs = [];
-      chase(w, best, d.x, d.y);
-      best.chasing = 0;
+      fetchDrop(w, best, d);
       break;
     }
     case 'attack': {
@@ -1289,6 +1305,9 @@ function applyCommand(w: World, c: Command): void {
     }
     case 'hold':
       applyHold(w, c);
+      break;
+    case 'loot':
+      applyLoot(w, c);
       break;
     case 'duty':
       applyDuty(w, c);
@@ -1354,6 +1373,51 @@ function applyDuty(w: World, c: DutyCmd): void {
 }
 
 /** Apply a command now (between ticks) and log it against the current tick. */
+/** Send the agent nearest the first listed weapon to fetch them all in turn. */
+function applyLoot(w: World, c: LootCmd): void {
+  const list = c.drops.filter((id) => w.drops.some((d) => d.id === id));
+  if (!list.length) return;
+  const d0 = w.drops.find((d) => d.id === list[0])!;
+  let best: Unit | null = null;
+  let bd = Infinity;
+  for (const id of c.ids) {
+    const u = unitById(w, id);
+    if (!u || u.kind !== AGENT || u.hp <= 0 || u.ride) continue;
+    const dd = dist(u.x, u.y, d0.x, d0.y);
+    if (dd < bd) {
+      best = u;
+      bd = dd;
+    }
+  }
+  if (!best) return;
+  best.loot = list.slice(1);
+  fetchDrop(w, best, d0);
+}
+
+function fetchDrop(w: World, u: Unit, d: Drop): void {
+  u.pickup = d.id;
+  u.focus = 0;
+  u.duty = 0;
+  u.legs = [];
+  chase(w, u, d.x, d.y);
+  u.chasing = 0;
+}
+
+/** After a fetch: on to the next weapon on the list it can still carry. */
+function nextLoot(w: World, u: Unit): void {
+  while (u.loot.length) {
+    const id = u.loot.shift()!;
+    const d = w.drops.find((x) => x.id === id);
+    if (!d || !canCarry(u, d.weapon)) continue;
+    if (dist(u.x, u.y, d.x, d.y) <= PICKUP_REACH) {
+      takeDrop(w, u, d);
+      continue;
+    }
+    fetchDrop(w, u, d);
+    return;
+  }
+}
+
 function applyHold(w: World, c: HoldCmd): void {
   const released: Unit[] = [];
   for (const id of c.ids) {
@@ -1925,7 +1989,8 @@ function reach(u: Unit): number {
   return r;
 }
 
-function canCarry(u: Unit, weapon: number): boolean {
+/** Whether the unit has a free slot, the strength and no copy of this weapon. */
+export function canCarry(u: Unit, weapon: number): boolean {
   return u.inv.length < CARRY_MAX && !u.inv.includes(weapon) && loadOf(u) + WEAPONS[weapon].kg <= capacityOf(u);
 }
 
@@ -1954,13 +2019,21 @@ function dropWeapons(w: World, u: Unit): void {
     const [tx, ty] = isBlocked(w.map, tileOf(x), tileOf(y)) ? [tileOf(u.x), tileOf(u.y)] : [tileOf(x), tileOf(y)];
     const px = tx === tileOf(x) && ty === tileOf(y) ? x : u.x;
     const py = tx === tileOf(x) && ty === tileOf(y) ? y : u.y;
-    w.drops.push({ id: w.nextDrop++, weapon: k, ammo: u.ammo[k], x: px, y: py, tick: w.tick });
+    w.drops.push({ id: w.nextDrop++, from: u.id, weapon: k, ammo: u.ammo[k], x: px, y: py, tick: w.tick });
   });
   u.inv = [];
   u.weapon = -1;
 }
 
-/** Agents pick up weapons they walk over (or were sent to fetch). */
+function takeDrop(w: World, u: Unit, d: Drop): void {
+  u.inv.push(d.weapon);
+  u.ammo[d.weapon] = d.ammo;
+  if (u.weapon < 0) u.weapon = d.weapon;
+  if (u.build >= 0) setStance(u, u.stance); // the extra weight may slow it
+  w.drops.splice(w.drops.indexOf(d), 1);
+}
+
+/** Agents pick up weapons they were sent to fetch, and (with autoPickup) any they walk over. */
 function pickups(w: World): void {
   if (!w.drops.length) return;
   for (const u of w.units) {
@@ -1968,18 +2041,21 @@ function pickups(w: World): void {
     for (let i = 0; i < w.drops.length; i++) {
       const d = w.drops[i];
       if (dist(u.x, u.y, d.x, d.y) > PICKUP_REACH || !canCarry(u, d.weapon)) continue;
-      u.inv.push(d.weapon);
-      u.ammo[d.weapon] = d.ammo;
-      if (u.weapon < 0) u.weapon = d.weapon;
-      if (u.build >= 0) setStance(u, u.stance); // the extra weight may slow it
-      w.drops.splice(i, 1);
+      const wanted = u.pickup === d.id || u.loot.includes(d.id);
+      if (!wanted && !w.opts.autoPickup) continue;
+      takeDrop(w, u, d);
       i--;
+      if (u.loot.includes(d.id)) u.loot.splice(u.loot.indexOf(d.id), 1);
       if (u.pickup === d.id) {
         u.pickup = 0;
         if (u.moving) stopHere(u);
+        nextLoot(w, u);
       }
     }
-    if (u.pickup && (!u.moving || !w.drops.some((d) => d.id === u.pickup))) u.pickup = 0;
+    if (u.pickup && (!u.moving || !w.drops.some((d) => d.id === u.pickup))) {
+      u.pickup = 0;
+      nextLoot(w, u);
+    }
   }
 }
 
@@ -3116,6 +3192,7 @@ export function hashWorld(w: World): string {
     h.int(u.legs.length);
     for (const v of u.legs) h.int(v);
     h.int(u.hold);
+    h.int(u.loot.length);
     h.int(u.mood);
     h.int(u.react);
     h.int(u.hp);
@@ -3304,6 +3381,7 @@ export function restore(s: Snapshot): World {
       ride: u.ride ?? 0,
       board: u.board ?? 0,
       hold: u.hold ?? 0,
+      loot: u.loot ?? [],
     })),
     nextId: c.nextId,
     incidents: c.incidents,
@@ -3329,6 +3407,7 @@ export function restore(s: Snapshot): World {
   };
   c.opts.traffic ??= 0;
   c.opts.hideouts ??= 0;
+  c.opts.autoPickup ??= true;
   w.vehicles = parkedFromMap(w);
   if (c.vehicles) {
     // the fresh map has its generated cars stamped in; put back where they are now

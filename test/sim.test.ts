@@ -648,8 +648,8 @@ describe('loot', () => {
     const a = w.units[0];
     a.inv = [1];
     a.weapon = 1;
-    w.drops.push({ id: w.nextDrop++, weapon: 2, ammo: 5, x: tileCenter(10), y: tileCenter(5), tick: 0 });
-    w.drops.push({ id: w.nextDrop++, weapon: 3, ammo: 6, x: tileCenter(20), y: tileCenter(15), tick: 0 });
+    w.drops.push({ from: 0, id: w.nextDrop++, weapon: 2, ammo: 5, x: tileCenter(10), y: tileCenter(5), tick: 0 });
+    w.drops.push({ from: 0, id: w.nextDrop++, weapon: 3, ammo: 6, x: tileCenter(20), y: tileCenter(15), tick: 0 });
     issue(w, { t: 'move', ids: [a.id], x: tileCenter(14), y: tileCenter(5), formation: 'line', spacing: 1500, together: false });
     for (let i = 0; i < 200; i++) step(w);
     expect(a.inv).toEqual([1, 2]);
@@ -746,7 +746,7 @@ describe('ammo', () => {
     const w = range();
     const [a] = w.units;
     w.units[1].hp = 0;
-    w.drops.push({ id: w.nextDrop++, weapon: 3, ammo: 2, x: a.x, y: a.y, tick: 0 });
+    w.drops.push({ from: 0, id: w.nextDrop++, weapon: 3, ammo: 2, x: a.x, y: a.y, tick: 0 });
     a.inv = [1];
     a.weapon = 1;
     step(w);
@@ -1241,8 +1241,8 @@ describe('agent builds and loadouts', () => {
     expect(s.inv).toEqual([2]);
     expect(loadOf(s)).toBeLessThanOrEqual(capacityOf(s));
     // walking over a shotgun: 6 + 4 kg won't fit, a pistol will
-    w.drops.push({ id: w.nextDrop++, weapon: 3, ammo: 6, x: s.x, y: s.y, tick: 0 });
-    w.drops.push({ id: w.nextDrop++, weapon: 0, ammo: 12, x: s.x, y: s.y, tick: 0 });
+    w.drops.push({ from: 0, id: w.nextDrop++, weapon: 3, ammo: 6, x: s.x, y: s.y, tick: 0 });
+    w.drops.push({ from: 0, id: w.nextDrop++, weapon: 0, ammo: 12, x: s.x, y: s.y, tick: 0 });
     const before = s.maxSpeed;
     step(w);
     expect(s.inv).toEqual([2, 0]);
