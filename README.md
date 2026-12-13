@@ -30,7 +30,7 @@ npm install
 npm run check        # typecheck, unit tests, smoke test, build
 npm run build        # dist/index.html, open it in any browser
 npm run dev          # rebuild on change
-npm run balance      # skirmish win rates over many seeds (tuning numbers)
+npm run balance      # skirmish and mission win rates over many seeds (tuning numbers)
 node tools/sim-cli.ts run scenarios/squad-crossing.json
 node tools/sim-cli.ts map 1
 ```
@@ -50,7 +50,7 @@ The in-game `?` button lists every control. Short version:
   drag box-selects, right drag moves with facing, middle drag, Space+drag or Ctrl/Cmd+drag pans, Alt+drag orbits,
   wheel tilts (top-down to side view), Ctrl/Cmd+wheel or pinch zooms at cursor, Shift+wheel or sideways scroll rotates.
 - **Keyboard:** WASD pan, Q/E rotate, R/F tilt, 1–9 select, Z X C V B
-  formations, K stance, U subgroup, Space tap focus, N test event under the mouse, J jump to alert, Backspace back, P pause.
+  formations, K stance, U subgroup, M objective, Space tap focus, N test event under the mouse, J jump to alert, Backspace back, P pause.
 - **Combat:** click or tap a visible enemy to attack it. Covert / Ready /
   Aggressive buttons set the selection's stance. Warm-tinted low obstacles give
   half cover, walls and corners full cover; units step into nearby cover in a
@@ -65,5 +65,9 @@ The in-game `?` button lists every control. Short version:
 - **Police:** gunfire, explosions and alarms bring a squad of three (blue)
   after about 18 s. They hunt anyone they see shooting, agents included, then
   leave a quiet scene. Toggle in Settings. A WANTED button counts down while any agent is wanted.
+- **Mission:** each city has a target (gold ring, gold diamond on the minimap)
+  held by three guards. Take it down, then get every agent still standing into
+  the green ring at extraction. The objective bar under the speed buttons, or
+  M, jumps the camera there. Turn it off in Settings for free play.
 - **Subgroups:** the small button beside each agent chip cycles none / 1 / 2;
   selecting any member selects the whole subgroup. U assigns the selection.

@@ -3,7 +3,7 @@
 // show as sharp blips at their real spot; events only heard show as radar
 // echoes around a guessed spot. Unexplored ground looks like static.
 
-import { AGENT, HOSTILE, POLICE, type World } from '../sim/index.ts';
+import { AGENT, EXTRACT_RADIUS, HOSTILE, MISSION_EXTRACT, MISSION_RUNNING, POLICE, type World } from '../sim/index.ts';
 import { isRoad } from '../sim/index.ts';
 import { EVENT_KINDS } from '../content/events.ts';
 import { incidentView, FOG_MODES, type FogMode } from './scene.ts';
@@ -90,6 +90,42 @@ export class Minimap {
     return [((clientX - r.left) / r.width) * m.w, ((clientY - r.top) / r.height) * m.h];
   }
 
+  /** Mission marks: a gold diamond on the target (live if in sight, else its post), a green ring at extraction. */
+  private drawMission(s: number, time: number): void {
+    const w = this.world;
+    const ms = w.mission;
+    if (!ms) return;
+    const g = this.g;
+    if (ms.state === MISSION_RUNNING) {
+      const t = w.units.find((u) => u.id === ms.target);
+      const seen = t && (this.fogMode === 'off' || !!w.vision.vis[Math.floor(t.y / 1000) * w.map.w + Math.floor(t.x / 1000)]);
+      const x = ((seen && t ? t.x : ms.postX) / 1000) * s;
+      const y = ((seen && t ? t.y : ms.postY) / 1000) * s;
+      g.fillStyle = '#ffc640';
+      g.strokeStyle = '#111';
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(x, y - 6);
+      g.lineTo(x + 6, y);
+      g.lineTo(x, y + 6);
+      g.lineTo(x - 6, y);
+      g.closePath();
+      g.fill();
+      g.stroke();
+    }
+    const open = ms.state >= MISSION_EXTRACT;
+    const ex = (ms.ex / 1000) * s;
+    const ey = (ms.ey / 1000) * s;
+    const r = Math.max(5, (EXTRACT_RADIUS / 1000) * s);
+    g.strokeStyle = '#40ff9a';
+    g.globalAlpha = open ? 0.6 + 0.4 * Math.abs(Math.sin(time * 3)) : 0.45;
+    g.lineWidth = open ? 2.5 : 1.5;
+    g.beginPath();
+    g.arc(ex, ey, r, 0, Math.PI * 2);
+    g.stroke();
+    g.globalAlpha = 1;
+  }
+
   draw(selected: Set<number>, footprint: [number, number][], time: number): void {
     const c = this.canvas;
     const g = this.g;
@@ -166,6 +202,7 @@ export class Minimap {
       }
       g.globalAlpha = 1;
     }
+    this.drawMission(s, time);
     if (footprint.length >= 3) {
       g.strokeStyle = 'rgba(255,255,255,0.85)';
       g.lineWidth = 1.5;

@@ -18,7 +18,7 @@ slice done). See `roadmap.md`.
 2. Tune event numbers (ranges, curiosity, lifetimes) after playtesting.
 3. Crowds: smoother paths (less grid-like wandering), people gathering at a
    scene rather than standing in a line.
-4. Police arriving at sirens and moving people back (needs M2 hostile/police units; may slip to M2).
+4. ~~Police arriving at sirens and moving people back~~ done 2026-12-13 (M2 police + crowd control).
 
 ## M2 done so far (2026-12-12)
 - Skirmish slice: weapons/units/stances as data, health, line of fire, hostile
@@ -36,6 +36,8 @@ slice done). See `roadmap.md`.
   selects the subgroup; U assigns the selection.
 - Police crowd control: officers holding a scene move bystanders back behind
   a 16 m cordon (blue ring); closes M1 item 4.
+- First mission (ahead of M3, see decisions): eliminate a guarded target, then
+  get every agent to extraction; objective bar, markers, result screen.
 
 ## M2 left
 0. Chris to play the skirmish with cover: is cover readable, does stepping into
@@ -53,6 +55,10 @@ slice done). See `roadmap.md`.
    two, subgroup markers in 3D, keep subgroups in snapshots/replays.
 6. Balance harness: headless scripted matchups printing win rates, run in CI.
 7. Balance: agents currently win most 4-v-4s (more health, better tactics).
+8. Mission follow-ups: does the default (192 m, 2 squads, police) feel hard
+   but fair? The bot wins 40% at 128 m with 2 squads, most losses on the way
+   out. Possible tuning: extraction placement, alarm reach, a covert approach
+   that keeps the guards unaware. Later: more objective kinds (M6).
 
 ## Carried over
 - Decide real-time versus pause or slow motion after playtesting.

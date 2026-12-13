@@ -2,7 +2,7 @@
 // metres: sim x -> world x, sim y -> world z.
 
 import * as THREE from 'three';
-import { AGENT, CIVILIAN, HOSTILE, POLICE, isRoad, type GameMap, type Incident, type World } from '../sim/index.ts';
+import { AGENT, CIVILIAN, EXTRACT_RADIUS, HOSTILE, MISSION_EXTRACT, MISSION_RUNNING, POLICE, isRoad, type GameMap, type Incident, type World } from '../sim/index.ts';
 import { EVENT_KINDS } from '../content/events.ts';
 import { POLICE_RESPONSE, WEAPONS } from '../content/combat.ts';
 
@@ -165,6 +165,13 @@ export class Scene {
   private copMesh: THREE.InstancedMesh | null = null;
   private copCap = 0;
   private cordons: THREE.Mesh[] = [];
+  /** Mission markers: target ring, extraction ring and its beacon. */
+  private targetRing = ring(1.1, 1.4, 0xffc640, 0.95);
+  private extractRing = ring(EXTRACT_RADIUS / 1000 - 0.2, EXTRACT_RADIUS / 1000, 0x40ff9a, 0.35);
+  private beacon = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.12, 0.12, 14, 8, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0x40ff9a, transparent: true, opacity: 0.35, depthWrite: false }),
+  );
   private dropCap = 0;
   private hostCap = 0;
   private barBg!: THREE.InstancedMesh;
@@ -562,6 +569,7 @@ export class Scene {
     this.syncShots(fogged);
     this.syncDrops(fogged);
     this.syncCordons(fogged);
+    this.syncMission(prev, alpha, fogged);
     const g = this.pathLines.geometry;
     const attr = g.getAttribute('position') as THREE.BufferAttribute;
     const n = Math.min(pts.length, PATH_FLOATS);
@@ -643,6 +651,41 @@ export class Scene {
       this.cordons[n++].visible = true;
     }
     for (let i = n; i < this.cordons.length; i++) this.cordons[i].visible = false;
+  }
+
+  /**
+   * The target wears a gold ring where the squad can see it, else at its post
+   * (the briefing says where). Extraction shows dim from the start so a route
+   * can be planned, and lights up once the target is down.
+   */
+  private syncMission(prev: Float64Array, alpha: number, fogged: boolean): void {
+    const ms = this.world.mission;
+    const tr = this.targetRing;
+    const er = this.extractRing;
+    const bc = this.beacon;
+    if (!tr.parent) this.scene.add(tr, er, bc);
+    tr.visible = er.visible = bc.visible = !!ms;
+    if (!ms) return;
+    const i = this.world.units.findIndex((u) => u.id === ms.target);
+    const t = i >= 0 ? this.world.units[i] : undefined;
+    if (ms.state === MISSION_RUNNING && t && t.hp > 0) {
+      let x = ms.postX;
+      let y = ms.postY;
+      if (!fogged || this.visAt(t.x, t.y)) {
+        const px = prev.length > i * 2 + 1 ? prev[i * 2] : t.x;
+        const py = prev.length > i * 2 + 1 ? prev[i * 2 + 1] : t.y;
+        x = px + (t.x - px) * alpha;
+        y = py + (t.y - py) * alpha;
+      }
+      tr.position.set(mm(x), 0.05, mm(y));
+      const pulse = 1 + 0.12 * Math.sin(performance.now() / 180);
+      tr.scale.set(pulse, 1, pulse);
+    } else tr.visible = false;
+    const open = ms.state >= MISSION_EXTRACT;
+    er.position.set(mm(ms.ex), 0.05, mm(ms.ey));
+    bc.position.set(mm(ms.ex), 7, mm(ms.ey));
+    (er.material as THREE.MeshBasicMaterial).opacity = open ? 0.9 : 0.3;
+    (bc.material as THREE.MeshBasicMaterial).opacity = open ? 0.55 : 0.15;
   }
 
   /** Police come and go, so their mesh grows on demand. */

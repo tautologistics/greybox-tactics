@@ -109,7 +109,7 @@ console.log(JSON.stringify({ordersAfterMouse, ordersAfterTouch, yaw0, yaw1, pitc
   if (!zoomed) errors.push('Ctrl+wheel did not zoom');
 }
 // keys
-for (const [k, c] of [['w','KeyW'],['q','KeyQ'],['r','KeyR'],['1','Digit1'],['2','Digit2'],['0','Digit0'],['z','KeyZ'],['c','KeyC'],['g','KeyG'],['t','KeyT'],[' ','Space'],['l','KeyL'],['j','KeyJ'],['Backspace','Backspace'],['p','KeyP'],['.','Period'],[',','Comma'],['o','KeyO'],['h','KeyH'],['k','KeyK'],['?','Slash'],['Escape','Escape'],['+','Equal'],['-','Minus'],['Escape','Escape']]) key(k, c);
+for (const [k, c] of [['w','KeyW'],['q','KeyQ'],['r','KeyR'],['1','Digit1'],['2','Digit2'],['0','Digit0'],['z','KeyZ'],['c','KeyC'],['g','KeyG'],['t','KeyT'],[' ','Space'],['l','KeyL'],['j','KeyJ'],['Backspace','Backspace'],['p','KeyP'],['.','Period'],[',','Comma'],['o','KeyO'],['m','KeyM'],['h','KeyH'],['k','KeyK'],['?','Slash'],['Escape','Escape'],['+','Equal'],['-','Minus'],['Escape','Escape']]) key(k, c);
 key('p', 'KeyP');
 // all buttons
 for (const b of w.document.querySelectorAll('button')) { if (b.id === 'replayBtn') continue; b.click(); }
@@ -198,6 +198,33 @@ if (st.pickupCmds < 1) errors.push('pickup order was not issued');
 if (st.pickups < 1) errors.push('walking over a weapon did not pick it up');
 if (!st.chipWeapon) errors.push('agent chips do not show the weapon in hand');
 if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stance');
+// mission: objective bar, target down opens extraction, all agents there wins
+{
+  const gw = w.graybox.world;
+  const ms = gw.mission;
+  const bar = w.document.getElementById('objective');
+  const mission = { has: !!ms, bar: bar.style.display !== 'none', text0: w.document.getElementById('objText').textContent };
+  if (ms) {
+    w.document.getElementById('objective').click();
+    key('m', 'KeyM');
+    if (w.graybox.paused) key('p', 'KeyP');
+    gw.units.find((u) => u.id === ms.target).hp = 0;
+    await sleep(400);
+    mission.text1 = w.document.getElementById('objText').textContent;
+    for (const u of gw.units) if (u.kind === 0 && u.hp > 0) { u.x = ms.ex; u.y = ms.ey; u.path = []; u.moving = false; u.legs = []; }
+    await sleep(400);
+    mission.state = ms.state;
+    mission.result = w.document.getElementById('resultSheet').classList.contains('open');
+    mission.title = w.document.getElementById('resultTitle').textContent;
+  }
+  console.log(JSON.stringify(mission));
+  if (!mission.has) errors.push('no mission in the default city');
+  else {
+    if (!mission.bar || mission.text0 !== 'Eliminate the target') errors.push('objective bar did not show the target');
+    if (mission.text1 !== 'Get every agent to extraction') errors.push('downing the target did not open extraction');
+    if (mission.state !== 2 || !mission.result || mission.title !== 'Mission complete') errors.push('reaching extraction did not win and show the result');
+  }
+}
 const problems = [...errors];
 if (st.renders < 50) problems.push(`only ${st.renders} frames rendered`);
 if (ordersAfterMouse < 2) problems.push('mouse orders were not issued');

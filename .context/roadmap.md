@@ -28,7 +28,7 @@ controls on touch and mouse, minimap.
 Done when: exploring reveals the city, events read clearly on the minimap
 whether seen or heard, and crowds visibly react, all replayable bit for bit.
 
-## M2 Combat core (in progress: skirmish slice done 2026-12-12)
+## M2 Combat core (built 2026-12-13; waiting on Chris's playtest; no CI yet)
 - Weapons as data (range, accuracy, rate, damage, noise, ammo); health; line of
   fire; cover from the map (half and full).
 - Stances: covert, ready, aggressive, deciding how units move and when they
@@ -73,7 +73,8 @@ squad can steal a car and drive off.
 
 ## M6 Mission loop
 - Objectives (assassinate, extract, steal, escort, hack), win and lose states,
-  extraction.
+  extraction. (First slice built early, 2026-12-13: eliminate a guarded target
+  and extract, with win and lose screens.)
 - Found tech on bodies: weapons usable at once, other tech unknown until
   researched.
 - Between missions: research, agent progression, loadout management.

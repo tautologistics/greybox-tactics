@@ -6,6 +6,11 @@ import {
   AGENT,
   HOSTILE,
   POLICE,
+  MISSION_RUNNING,
+  MISSION_EXTRACT,
+  MISSION_WON,
+  EXTRACT_RADIUS,
+  TICK_HZ,
   CIVILIAN,
   FORMATIONS,
   TICK_MS,
@@ -52,6 +57,8 @@ interface Settings {
   /** Hostiles on the map, in squads of four. */
   hostiles: number;
   police: boolean;
+  /** Eliminate a guarded target, then extract. */
+  mission: boolean;
   seed: number;
 }
 const DEFAULTS: Settings = {
@@ -69,6 +76,7 @@ const DEFAULTS: Settings = {
   incidents: true,
   hostiles: 8,
   police: true,
+  mission: true,
   seed: 1,
 };
 const KEY = 'graybox-tactics.settings.v1';
@@ -131,8 +139,10 @@ const rig = new CameraRig(64, 64);
 const mini = new Minimap($<HTMLCanvasElement>('mini'));
 
 function newWorld(seed: number): void {
-  world = createWorld({ seed, agents: 4, civilians: settings.civs, incidents: settings.incidents, size: settings.mapSize, hostiles: settings.hostiles, police: settings.police });
+  world = createWorld({ seed, agents: 4, civilians: settings.civs, incidents: settings.incidents, size: settings.mapSize, hostiles: settings.hostiles, police: settings.police, mission: settings.mission });
   downSeen.clear();
+  missionSeen = world.mission ? world.mission.state : -1;
+  $('resultSheet').classList.remove('open');
   carried.clear();
   squadsSeen = 0;
   snapshotPrev();
@@ -153,6 +163,78 @@ function newWorld(seed: number): void {
   follow = false;
   buildSquadChips();
   refreshButtons();
+  updateObjective();
+  if (world.mission) toast('Mission: eliminate the target (gold ring), then get every agent to the green beacon. M or the objective bar jumps there.', 6000);
+}
+
+// ------------------------------------------------------------ mission
+
+let missionSeen = -1;
+
+/** Where the current objective is, in metres: the target (if in sight, else its post), then extraction. */
+function objectiveAt(): [number, number] | null {
+  const ms = world.mission;
+  if (!ms) return null;
+  if (ms.state === MISSION_RUNNING) {
+    const t = unitById(world, ms.target);
+    const seen = t && (settings.fogMode === 'off' || world.vision.vis[Math.floor(t.y / 1000) * world.map.w + Math.floor(t.x / 1000)]);
+    return seen && t ? [mm(t.x), mm(t.y)] : [mm(ms.postX), mm(ms.postY)];
+  }
+  return [mm(ms.ex), mm(ms.ey)];
+}
+
+function jumpToObjective(): void {
+  const p = objectiveAt();
+  if (!p) return toast('No mission in this city');
+  jump(p[0], p[1], Math.min(rig.t.dist, 50));
+}
+
+function updateObjective(): void {
+  const el = $('objective');
+  const ms = world.mission;
+  el.style.display = ms ? '' : 'none';
+  if (!ms) return;
+  const text =
+    ms.state === MISSION_RUNNING
+      ? 'Eliminate the target'
+      : ms.state === MISSION_EXTRACT
+        ? 'Get every agent to extraction'
+        : ms.state === MISSION_WON
+          ? 'Mission complete'
+          : 'Mission failed';
+  if (el.dataset.t !== text) {
+    el.dataset.t = text;
+    $('objText').textContent = text;
+  }
+  el.className = `s${ms.state}`;
+  // during extraction, count who is already there
+  if (ms.state === MISSION_EXTRACT) {
+    const live = agents(world).filter((u) => u.hp > 0);
+    const there = live.filter((u) => Math.hypot(u.x - ms.ex, u.y - ms.ey) <= EXTRACT_RADIUS).length;
+    $('objCount').textContent = `${there}/${live.length}`;
+  } else $('objCount').textContent = '';
+}
+
+/** Mission progress toasts and the result screen. */
+function watchMission(): void {
+  const ms = world.mission;
+  if (!ms || ms.state === missionSeen) return;
+  missionSeen = ms.state;
+  updateObjective();
+  if (ms.state === MISSION_EXTRACT) {
+    toast('Target down. Alarm raised. Get every agent to extraction.', 4000);
+    return;
+  }
+  if (ms.state < MISSION_WON) return;
+  const won = ms.state === MISSION_WON;
+  const live = agents(world).filter((u) => u.hp > 0).length;
+  const secs = Math.floor(ms.endTick / TICK_HZ);
+  $('resultTitle').textContent = won ? 'Mission complete' : 'Mission failed';
+  $('resultLine').textContent = won
+    ? `Target eliminated and ${live} of ${agents(world).length} agents extracted in ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}.`
+    : 'Every agent is down.';
+  $('resultSheet').classList.add('open');
+  if (!paused) setPaused(true);
 }
 
 function snapshotPrev(): void {
@@ -166,12 +248,12 @@ function snapshotPrev(): void {
 
 // ------------------------------------------------------------ helpers
 
-function toast(msg: string): void {
+function toast(msg: string, ms = 2200): void {
   const t = $('toast');
   t.textContent = msg;
   t.classList.add('show');
   clearTimeout((toast as unknown as { h: number }).h);
-  (toast as unknown as { h: number }).h = window.setTimeout(() => t.classList.remove('show'), 2200);
+  (toast as unknown as { h: number }).h = window.setTimeout(() => t.classList.remove('show'), ms);
 }
 
 function pushHistory(): void {
@@ -672,6 +754,7 @@ function syncSettingsForm(): void {
   ($('sStats') as HTMLInputElement).checked = settings.stats;
   ($('sInc') as HTMLInputElement).checked = settings.incidents;
   ($('sPolice') as HTMLInputElement).checked = settings.police;
+  ($('sMission') as HTMLInputElement).checked = settings.mission;
   ($('sCivs') as HTMLSelectElement).value = String(settings.civs);
   ($('sHostiles') as HTMLSelectElement).value = String(settings.hostiles);
   ($('sSize') as HTMLSelectElement).value = String(settings.mapSize);
@@ -707,6 +790,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-event]').forEach((b) =>
 bindCheck('sStats', 'stats');
 bindCheck('sInc', 'incidents');
 bindCheck('sPolice', 'police');
+bindCheck('sMission', 'mission');
 $('sSize').addEventListener('change', (e) => {
   settings.mapSize = Number((e.target as HTMLSelectElement).value) || 192;
   saveSettings();
@@ -737,6 +821,17 @@ $('sSeed').addEventListener('change', (e) => {
   const v = Math.max(1, Math.min(999999, Math.floor(Number((e.target as HTMLInputElement).value) || 1)));
   settings.seed = v;
   saveSettings();
+});
+$('objective').addEventListener('click', jumpToObjective);
+$('againBtn').addEventListener('click', () => {
+  closeSheets();
+  newWorld(world.opts.seed);
+  setPaused(false);
+});
+$('nextCityBtn').addEventListener('click', () => {
+  closeSheets();
+  $('newCityBtn').click();
+  setPaused(false);
 });
 $('restartBtn').addEventListener('click', () => {
   newWorld(settings.seed);
@@ -1294,6 +1389,9 @@ window.addEventListener('keydown', (e) => {
       setSpeed(SPEEDS[Math.min(SPEEDS.length - 1, SPEEDS.indexOf(speed) + 1)]);
       toast(`Speed ${speed}×`);
       break;
+    case 'm':
+      jumpToObjective();
+      break;
     case 'o':
       settings.ortho = !settings.ortho;
       rig.useOrtho = settings.ortho;
@@ -1526,6 +1624,7 @@ function frame(now: number): void {
     }
     carried.set(id, u.inv.length);
   }
+  watchMission();
   // police: a new car on its way is heard as sirens
   if (world.squads.length > squadsSeen) toast('Sirens: police arriving');
   squadsSeen = world.squads.length;
@@ -1547,6 +1646,7 @@ function frame(now: number): void {
   chipT += dt;
   if (chipT > 0.2) {
     chipT = 0;
+    updateObjective();
     document.querySelectorAll<HTMLButtonElement>('#squadRow .agentChip').forEach((b) => {
       const u = unitById(world, Number(b.dataset.id));
       if (!u) return;
@@ -1626,5 +1726,8 @@ void lastPlan;
   pickup,
   get pickups() {
     return pickups;
+  },
+  get paused() {
+    return paused;
   },
 };

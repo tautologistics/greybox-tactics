@@ -1,5 +1,10 @@
 # Completed
 
+- 2026-12-13: First mission (eliminate and extract): guarded target posted far
+  from the start, extraction on the start side; gold target ring and minimap diamond,
+  green extraction ring and beacon, objective bar (tap or M jumps there),
+  briefing toast, win/lose result screen with play again / new city. Mission
+  scenarios in `npm run balance`. 5 sim tests and smoke checks (55 tests).
 - 2026-12-13: Police crowd control: officers on a quiet scene move bystanders
   back behind a 16 m cordon, shown as a faint blue ring; 50 tests.
 - 2026-12-13: WANTED button and chip outline; subgroups (none / 1 / 2 toggle

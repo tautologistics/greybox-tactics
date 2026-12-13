@@ -237,6 +237,37 @@ export interface WorldOptions {
   hostiles?: number;
   /** Loud trouble brings police squads. */
   police?: boolean;
+  /** Set up an eliminate-and-extract mission. */
+  mission?: boolean;
+}
+
+/** Mission states. */
+export const MISSION_RUNNING = 0;
+export const MISSION_EXTRACT = 1;
+export const MISSION_WON = 2;
+export const MISSION_LOST = 3;
+/** Living agents must all be this close to the extraction point. */
+export const EXTRACT_RADIUS = 6000;
+/** Guards posted with the target (on top of opts.hostiles). */
+export const MISSION_GUARDS = 3;
+/** The target is tougher than a plain guard (percent of normal health). */
+export const TARGET_HP_PCT = 150;
+
+/** Eliminate a guarded target, then get every living agent to extraction. */
+export interface Mission {
+  /** Unit id of the target. */
+  target: number;
+  /** The target's squad, which holds its post instead of patrolling. */
+  group: number;
+  /** Where the target was posted, in mm. */
+  postX: number;
+  postY: number;
+  /** Extraction point, in mm. */
+  ex: number;
+  ey: number;
+  state: number;
+  /** Tick the mission was won or lost (-1 = not yet). */
+  endTick: number;
 }
 
 /** A police squad answering a report. */
@@ -282,6 +313,7 @@ export interface World {
   squads: PoliceSquad[];
   dispatches: Dispatch[];
   nextGroup: number;
+  mission: Mission | null;
   /** Every command applied, with its tick. */
   log: Command[];
   /** Commands scheduled for future ticks (replay / scenarios). */
@@ -368,6 +400,7 @@ export function createWorld(o: WorldOptions): World {
     size: Math.max(64, Math.min(512, o.size ?? 128)),
     hostiles: Math.max(0, Math.min(32, o.hostiles ?? 0)),
     police: o.police ?? false,
+    mission: o.mission ?? false,
   };
   const map = generateMap(opts.seed, opts.size, opts.size);
   const w: World = {
@@ -388,6 +421,7 @@ export function createWorld(o: WorldOptions): World {
     squads: [],
     dispatches: [],
     nextGroup: 1000,
+    mission: null,
     log: [],
     queue: [],
     stats: { pathsThisTick: 0, pathsTotal: 0 },
@@ -405,6 +439,7 @@ export function createWorld(o: WorldOptions): World {
     if (t) addUnit(w, CIVILIAN, tileCenter(t[0]), tileCenter(t[1]));
   }
   spawnHostiles(w);
+  if (opts.mission) setupMission(w);
   refreshVision(w);
   return w;
 }
@@ -482,6 +517,90 @@ function spawnHostiles(w: World): void {
     }
     if (spots.length === 0) break;
   }
+}
+
+// ---------------------------------------------------------------- mission
+
+/** Road crossings (tile centres) of the map. */
+function crossings(m: GameMap): [number, number][] {
+  const out: [number, number][] = [];
+  for (let y = ROAD_PERIOD; y < m.h - 8; y += ROAD_PERIOD) {
+    for (let x = ROAD_PERIOD; x < m.w - 8; x += ROAD_PERIOD) out.push([x + (ROAD_WIDTH >> 1), y + (ROAD_WIDTH >> 1)]);
+  }
+  return out;
+}
+
+/**
+ * Post the target and its guards at a crossing far from the agents (one of the
+ * farthest few, picked by the seed), and put extraction on a crossing on the
+ * agents' side of the city but clear of where they start.
+ */
+function setupMission(w: World): void {
+  const m = w.map;
+  const all = crossings(m);
+  if (all.length === 0) return;
+  const far = all
+    .map((c) => ({ c, d: dist(c[0], c[1], m.spawnX, m.spawnY) }))
+    .sort((a, b) => b.d - a.d || a.c[1] - b.c[1] || a.c[0] - b.c[0]);
+  const pick = far[nextInt(w.rng, Math.min(4, far.length))].c;
+  const group = 900;
+  const px = tileCenter(pick[0]);
+  const py = tileCenter(pick[1]);
+  const target = addUnit(w, HOSTILE, px, py);
+  target.group = group;
+  target.maxHp = target.hp = idiv(target.hp * TARGET_HP_PCT, 100);
+  for (let i = 0; i < MISSION_GUARDS; i++) {
+    const a = (i + 1) & 3;
+    const g = addUnit(w, HOSTILE, px + ((a & 1) * 2 - 1) * 1400, py + ((a >> 1) * 2 - 1) * 1400);
+    g.group = group;
+  }
+  // extraction: away from the target, as near the start as possible but not on it
+  const span = dist(pick[0], pick[1], m.spawnX, m.spawnY);
+  const near = all
+    .filter((c) => dist(c[0], c[1], m.spawnX, m.spawnY) >= 20 && dist(c[0], c[1], pick[0], pick[1]) * 2 >= span)
+    .map((c) => ({ c, d: dist(c[0], c[1], m.spawnX, m.spawnY) }))
+    .sort((p, q) => p.d - q.d || p.c[1] - q.c[1] || p.c[0] - q.c[0]);
+  const best: [number, number] = near.length ? near[nextInt(w.rng, Math.min(3, near.length))].c : [m.spawnX, m.spawnY];
+  w.mission = { target: target.id, group, postX: px, postY: py, ex: tileCenter(best[0]), ey: tileCenter(best[1]), state: MISSION_RUNNING, endTick: -1 };
+}
+
+/** Advance the mission: target down opens extraction; all agents there wins; all agents down loses. */
+function updateMission(w: World): void {
+  const ms = w.mission;
+  if (!ms || ms.state >= MISSION_WON) return;
+  let alive = 0;
+  let home = 0;
+  for (const u of w.units) {
+    if (u.kind !== AGENT || u.hp <= 0) continue;
+    alive++;
+    if (dist(u.x, u.y, ms.ex, ms.ey) <= EXTRACT_RADIUS) home++;
+  }
+  if (alive === 0) {
+    ms.state = MISSION_LOST;
+    ms.endTick = w.tick;
+    return;
+  }
+  if (ms.state === MISSION_RUNNING) {
+    const t = unitById(w, ms.target);
+    if (t && t.hp > 0) return;
+    ms.state = MISSION_EXTRACT;
+    // the target's people raise the alarm
+    const tx = t ? t.x : ms.postX;
+    const ty = t ? t.y : ms.postY;
+    const alarm = EVENT_KINDS.findIndex((k) => k.id === 'alarm');
+    if (alarm >= 0) addEvent(w, alarm, tx, ty);
+    alertGroup(w, ms.group, tx, ty);
+    return;
+  }
+  if (home === alive) {
+    ms.state = MISSION_WON;
+    ms.endTick = w.tick;
+  }
+}
+
+/** The target's guards hold their post rather than walking the streets. */
+function holdsPost(w: World, u: Unit): boolean {
+  return w.mission !== null && u.group === w.mission.group;
 }
 
 export function agents(w: World): Unit[] {
@@ -1436,6 +1555,16 @@ function hostileThink(w: World, u: Unit): void {
       return;
     }
     if (!isLeader(w, u)) return;
+    if (holdsPost(w, u)) {
+      // drift back to the post if a chase pulled the squad away
+      const ms = w.mission as Mission;
+      u.idle = 60 + nextInt(w.rng, 60);
+      if (dist(u.x, u.y, ms.postX, ms.postY) > 6000) {
+        const ids = w.units.filter((v) => v.kind === HOSTILE && v.group === u.group && v.hp > 0).map((v) => v.id);
+        applyMove(w, { t: 'move', ids, x: ms.postX, y: ms.postY, formation: 'wedge', spacing: 1600, together: true });
+      }
+      return;
+    }
     // keep walking the streets: a short look round, then off to another road
     u.idle = 10 + nextInt(w.rng, 30);
     const t = patrolTile(w, tileOf(u.x), tileOf(u.y));
@@ -1888,6 +2017,7 @@ export function step(w: World): void {
   combat(w);
   pickups(w);
   updateIncidents(w);
+  updateMission(w);
   if (w.tick % VISION_EVERY === 0) refreshVision(w);
   w.tick++;
 }
@@ -1950,6 +2080,14 @@ export function hashWorld(w: World): string {
     h.int(d.x);
     h.int(d.y);
   }
+  const ms = w.mission;
+  if (ms) {
+    h.int(ms.target);
+    h.int(ms.ex);
+    h.int(ms.ey);
+    h.int(ms.state);
+    h.int(ms.endTick);
+  }
   for (const e of w.incidents) {
     h.int(e.id);
     h.int(e.kind);
@@ -1983,6 +2121,7 @@ export interface Snapshot {
   squads?: PoliceSquad[];
   dispatches?: Dispatch[];
   nextGroup?: number;
+  mission?: Mission | null;
   log: Command[];
   queue: Command[];
 }
@@ -2006,6 +2145,7 @@ export function snapshot(w: World): Snapshot {
       squads: w.squads,
       dispatches: w.dispatches,
       nextGroup: w.nextGroup,
+      mission: w.mission,
       log: w.log,
       queue: w.queue,
     }),
@@ -2018,6 +2158,7 @@ export function restore(s: Snapshot): World {
   const map = generateMap(c.opts.seed, size, size);
   c.opts.size = size;
   c.opts.police ??= false;
+  c.opts.mission ??= false;
   const w: World = {
     opts: c.opts,
     map,
@@ -2065,6 +2206,7 @@ export function restore(s: Snapshot): World {
     squads: c.squads ?? [],
     dispatches: c.dispatches ?? [],
     nextGroup: c.nextGroup ?? 1000,
+    mission: c.mission ?? null,
     log: c.log,
     queue: c.queue,
     stats: { pathsThisTick: 0, pathsTotal: 0 },

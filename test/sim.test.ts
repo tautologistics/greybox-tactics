@@ -6,6 +6,12 @@ import {
   AGENT,
   HOSTILE,
   POLICE,
+  MISSION_RUNNING,
+  MISSION_EXTRACT,
+  MISSION_WON,
+  MISSION_LOST,
+  EXTRACT_RADIUS,
+  MISSION_GUARDS,
   unitById,
   coverAgainst,
   fireLine,
@@ -301,7 +307,7 @@ describe('world', () => {
 
 describe('determinism', () => {
   function scripted(seed: number): World {
-    const w = createWorld({ seed, civilians: 40, hostiles: 8, police: true });
+    const w = createWorld({ seed, civilians: 40, hostiles: 8, police: true, mission: true });
     const ids = w.units.filter((u) => u.kind === AGENT).map((u) => u.id);
     const foe = w.units.find((u) => u.kind === HOSTILE)!.id;
     const orders: [number, number, number][] = [
@@ -828,5 +834,77 @@ describe('police', () => {
     const c = cops(w)[0];
     addEvent(w, 0, c.x + 60000, c.y, false);
     expect(w.dispatches.length).toBe(0);
+  });
+});
+
+describe('mission', () => {
+  const make = (seed = 7) => createWorld({ seed, civilians: 0, hostiles: 4, mission: true });
+  const living = (w: World) => w.units.filter((u) => u.kind === AGENT && u.hp > 0);
+
+  it('posts a tougher, guarded target far from the agents and extraction on their side', () => {
+    for (const seed of [1, 2, 3, 9]) {
+      const w = make(seed);
+      const ms = w.mission!;
+      const t = unitById(w, ms.target)!;
+      expect(t.kind).toBe(HOSTILE);
+      expect(t.maxHp).toBeGreaterThan(w.units.find((u) => u.kind === HOSTILE && u.group !== ms.group)!.maxHp);
+      expect(w.units.filter((u) => u.group === ms.group && u.kind === HOSTILE).length).toBe(1 + MISSION_GUARDS);
+      const sx = tileCenter(w.map.spawnX);
+      const sy = tileCenter(w.map.spawnY);
+      expect(dist(ms.postX, ms.postY, sx, sy)).toBeGreaterThan(45000);
+      expect(dist(ms.ex, ms.ey, sx, sy)).toBeGreaterThanOrEqual(19000);
+      expect(dist(ms.ex, ms.ey, ms.postX, ms.postY)).toBeGreaterThan(dist(ms.ex, ms.ey, sx, sy));
+      expect(ms.state).toBe(MISSION_RUNNING);
+    }
+    expect(createWorld({ seed: 7, civilians: 0, hostiles: 4 }).mission).toBeNull();
+  });
+
+  it('the guards hold their post while the other squads patrol', () => {
+    const w = make();
+    const ms = w.mission!;
+    run(w, 2000);
+    for (const u of w.units) if (u.group === ms.group && u.hp > 0) expect(dist(u.x, u.y, ms.postX, ms.postY)).toBeLessThan(8000);
+  });
+
+  it('downing the target opens extraction and alerts its guards', () => {
+    const w = make();
+    const ms = w.mission!;
+    unitById(w, ms.target)!.hp = 0;
+    step(w);
+    expect(ms.state).toBe(MISSION_EXTRACT);
+    for (const u of w.units) if (u.group === ms.group && u.hp > 0) expect(u.alert).toBe(1);
+  });
+
+  it('wins only when every living agent is at extraction after the target is down', () => {
+    const w = make();
+    const ms = w.mission!;
+    const ag = living(w);
+    for (const [i, u] of ag.entries()) {
+      u.x = ms.ex + (i - 1) * 800;
+      u.y = ms.ey;
+      u.path = [];
+      u.moving = false;
+    }
+    step(w);
+    expect(ms.state).toBe(MISSION_RUNNING); // target still up
+    unitById(w, ms.target)!.hp = 0;
+    ag[0].x = ms.ex + EXTRACT_RADIUS + 4000; // one straggler
+    step(w);
+    step(w);
+    expect(ms.state).toBe(MISSION_EXTRACT);
+    ag[0].hp = 0; // a fallen agent doesn't hold the squad back
+    step(w);
+    expect(ms.state).toBe(MISSION_WON);
+    expect(ms.endTick).toBeGreaterThan(0);
+  });
+
+  it('loses when every agent is down, and the state survives snapshot and restore', () => {
+    const w = make();
+    run(w, 100);
+    const b = restore(snapshot(w));
+    expect(hashWorld(b)).toBe(hashWorld(w));
+    for (const u of living(b)) u.hp = 0;
+    step(b);
+    expect(b.mission!.state).toBe(MISSION_LOST);
   });
 });

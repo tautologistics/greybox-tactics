@@ -171,3 +171,18 @@ Subgroups only change what a selection gesture picks (chip tap, number key,
 tap on the map, Shift toggles), so the sim and replays don't know about them.
 Box select and All still pick individuals, so a subgroup can be overridden
 without untagging it. Key U assigns (G was already spacing).
+
+## 2026-12-13 First mission comes ahead of M3
+Chris said to keep going and pick the order. A small eliminate-and-extract
+mission (an M6 item) was built before M3 rooftops and levels, so the first
+playtest has a goal and a win or lose state rather than an open sandbox.
+Design: the target is a HOSTILE with 150% health in its own squad (group 900)
+with three guards who hold their post instead of patrolling; it's posted at one
+of the four crossings farthest from the start. Extraction is one of the three
+crossings nearest the start that are at least 20 m from it and no nearer the
+target than half the start-to-target distance. Downing the target raises an
+alarm (police get called) and alerts its guards. Win = every living agent within
+6 m of extraction after the target is down; lose = every agent down. The
+mission is a world option (`mission`), off in the sim by default so existing
+skirmish worlds and the balance baseline are unchanged, on in the client.
+The mission is placed after the hostile squads so it doesn't shift their RNG.

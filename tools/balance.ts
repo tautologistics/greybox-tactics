@@ -78,3 +78,39 @@ for (const sc of SCENARIOS) {
     `${sc.name.padEnd(30)}  ${pct(wins, seeds).padStart(4)}  ${(left / seeds).toFixed(1).padStart(11)}  ${(time / seeds / 20).toFixed(0).padStart(4)}s  ${pct(hits.a, shots.a).padStart(10)}  ${pct(hits.h, shots.h).padStart(12)}`,
   );
 }
+
+// Missions: go straight for the target (attack order every 5 s), then walk
+// everyone to extraction. Win = mission won; the bot takes no detours.
+const MISSIONS = [
+  { name: 'mission, guards only', hostiles: 0 },
+  { name: 'mission, +1 squad, police', hostiles: 4 },
+  { name: 'mission, +2 squads, police', hostiles: 8 },
+];
+console.log('\nmission                         win%  lost before target  lost on way out  win time');
+for (const sc of MISSIONS) {
+  let won = 0;
+  let before = 0;
+  let after = 0;
+  let time = 0;
+  for (let s = 1; s <= seeds; s++) {
+    const w = createWorld({ seed: s, agents: 4, civilians: 60, hostiles: sc.hostiles, police: sc.hostiles > 0, mission: true });
+    const ms = w.mission!;
+    let down = false;
+    for (let t = 0; t < LIMIT && ms.state < 2; t++) {
+      const la = w.units.filter((u) => u.kind === AGENT && u.hp > 0);
+      if (ms.state === 0 && t % 100 === 0) issue(w, { t: 'attack', ids: la.map((u) => u.id), target: ms.target });
+      if (ms.state === 1) down = true;
+      if (ms.state === 1 && t % 200 === 0) issue(w, { t: 'move', ids: la.map((u) => u.id), x: ms.ex, y: ms.ey, formation: 'line', spacing: 1500, together: false });
+      step(w);
+    }
+    if (ms.state === 2) {
+      won++;
+      time += ms.endTick;
+    } else if (down) after++;
+    else before++;
+  }
+  const pct = (n: number) => ((100 * n) / seeds).toFixed(0);
+  console.log(
+    `${sc.name.padEnd(30)}  ${pct(won).padStart(4)}  ${pct(before).padStart(17)}%  ${pct(after).padStart(14)}%  ${(won ? time / won / 20 : 0).toFixed(0).padStart(7)}s`,
+  );
+}
