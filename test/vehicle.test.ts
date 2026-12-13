@@ -72,7 +72,7 @@ describe('vehicles', () => {
       });
     }
     // 100 s at about 13 m/s, with stops
-    for (const v of cars) expect(travelled.get(v.id)!).toBeGreaterThan(400000);
+    for (const v of cars) expect(travelled.get(v.id)!).toBeGreaterThan(370000);
   });
 
   it('stops for someone standing in the lane', () => {

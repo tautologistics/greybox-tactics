@@ -50,20 +50,20 @@ export function routeY(m: GameMap, x: number, y: number, prevRoof: number, nextR
   if (tx < 0 || ty < 0 || tx >= m.w || ty >= m.h) return 0;
   const i = ty * m.w + tx;
   const r = m.roof[i];
-  if (r && m.blocked[i]) return layerHeight(m, r) / 10;
+  if (r && (m.blocked[i] || (m.deck && m.deck[i]))) return layerHeight(m, r) / 10;
   const s = m.stair[i];
   if (s && (s === prevRoof || s === nextRoof)) return layerHeight(m, s) / 20;
   return 0;
 }
 
-/** The roof id a route point stands on (blocked roof tile), or 0. */
+/** The roof id a route point stands on (blocked roof tile or walkway deck), or 0. */
 export function routeRoof(m: GameMap, x: number, y: number): number {
   if (!m.roof) return 0;
   const tx = Math.floor(x / 1000);
   const ty = Math.floor(y / 1000);
   if (tx < 0 || ty < 0 || tx >= m.w || ty >= m.h) return 0;
   const i = ty * m.w + tx;
-  return m.blocked[i] ? m.roof[i] : 0;
+  return m.blocked[i] || (m.deck && m.deck[i]) ? m.roof[i] : 0;
 }
 
 /** Does the segment from (ax,ay,az) to just short of (bx,by,bz) pass through the box? */

@@ -37,6 +37,9 @@ export interface GameMap {
   closed?: Uint8Array;
   /** 1 = park ground (grass and paths), for drawing. */
   park?: Uint8Array;
+  /** 1 = a raised walkway (its layer id in `roof`) passes over this open tile:
+   *  walkable underneath on the ground and on top on the walkway. */
+  deck?: Uint8Array;
 }
 
 /** Height of a car in decimetres (a low obstacle: half cover, shot over). */
@@ -45,6 +48,8 @@ export const CAR_HEIGHT = 15;
 export interface RoofInfo {
   height: number;
   landings: number[];
+  /** A raised walkway or footbridge, not a building's roof. */
+  walk?: boolean;
 }
 
 export function idx(m: GameMap, x: number, y: number): number {
@@ -66,13 +71,14 @@ export function isBlocked(m: GameMap, x: number, y: number, layer = 0): boolean 
   return !m.roof || (m.roof[i] !== layer && m.stair![i] !== layer);
 }
 
-/** The layer a goal point is on: the roof id if it's on a walkable roof, else the ground. */
+/** The layer a goal point is on: the roof id if it's on a walkable roof or a
+ *  raised walkway (a point under a walkway counts as on it), else the ground. */
 export function layerAt(m: GameMap, x: number, y: number): number {
   const tx = Math.floor(x / TILE);
   const ty = Math.floor(y / TILE);
   if (!m.roof || !inBounds(m, tx, ty)) return 0;
   const i = ty * m.w + tx;
-  return m.blocked[i] ? m.roof[i] : 0;
+  return m.blocked[i] || (m.deck && m.deck[i]) ? m.roof[i] : 0;
 }
 
 /** Height in decimetres of the floor a unit on `layer` stands on (0 = ground). */
@@ -455,6 +461,7 @@ export function generateMap(seed: number, w = 128, h = 128): GameMap {
   m.cars = kept;
   markLow(m);
   markRoofs(m);
+  addWalkways(m, nx * ny);
   return m;
 }
 
@@ -552,6 +559,145 @@ function markRoofs(m: GameMap): void {
   m.roof = roof;
   m.stair = stair;
   m.roofs = roofs;
+}
+
+/** Raised walkways: height (decimetres), footbridges per this many blocks, and
+ *  one long walkway along a street on a city of at least WALKWAY_MIN blocks. */
+export const WALK_HEIGHT = 50;
+export const BRIDGE_EVERY = 20;
+export const WALKWAY_MIN = 25;
+
+/**
+ * A few raised walkways: footbridges across a street, and one long walkway up
+ * the middle of a street over a crossing, with arms out to the pavement. Each
+ * end stands on a pillar on the pavement with a stair beside it. Every one is a
+ * layer of its own, like a roof. Own random stream, so nothing else moves.
+ */
+function addWalkways(m: GameMap, blocks: number): void {
+  const n = m.w * m.h;
+  const rng = seedRng((m.seed ^ 0x0b71_d6e5) >>> 0);
+  if (!m.roof) {
+    m.roof = new Uint16Array(n);
+    m.stair = new Uint16Array(n);
+    m.roofs = [];
+  }
+  const roof = m.roof;
+  const stair = m.stair!;
+  const roofs = m.roofs!;
+  const deck = new Uint8Array(n);
+  const used = new Uint8Array(n); // walkways keep a few tiles apart
+  const P = ROAD_PERIOD;
+  const K = Math.floor((m.w - 1 - ROAD_WIDTH) / P) + 1;
+  const L = Math.floor((m.h - 1 - ROAD_WIDTH) / P) + 1;
+  type T = [number, number];
+  interface Plan {
+    decks: T[];
+    heads: T[];
+    landings: T[][]; // per head: the stair spots to choose from
+  }
+  const open = (x: number, y: number): boolean => inBounds(m, x, y) && x > 0 && y > 0 && x < m.w - 1 && y < m.h - 1;
+  const free = (x: number, y: number): boolean => {
+    const i = y * m.w + x;
+    return !used[i] && !roof[i] && !stair[i] && !deck[i];
+  };
+  const fits = (p: Plan): T[] | null => {
+    for (const [x, y] of p.decks) if (!open(x, y) || !isRoad(x, y, m) || !free(x, y)) return null;
+    for (const [x, y] of p.heads) if (!open(x, y) || isRoad(x, y, m) || m.blocked[y * m.w + x] || !free(x, y) || (m.park && m.park[y * m.w + x])) return null;
+    const picks: T[] = [];
+    for (const opts of p.landings) {
+      const ok = opts.filter(([x, y]) => open(x, y) && !isRoad(x, y, m) && !m.blocked[y * m.w + x] && free(x, y));
+      if (!ok.length) return null;
+      picks.push(ok[nextInt(rng, ok.length)]);
+    }
+    return picks;
+  };
+  const build = (p: Plan, picks: T[]): void => {
+    const id = roofs.length + 1;
+    for (const [x, y] of p.decks) {
+      roof[y * m.w + x] = id;
+      deck[y * m.w + x] = 1;
+    }
+    for (const [x, y] of p.heads) {
+      const i = y * m.w + x;
+      roof[i] = id;
+      m.blocked[i] = 1;
+      m.height[i] = WALK_HEIGHT;
+      if (m.low) m.low[i] = 0;
+    }
+    for (const [x, y] of picks) stair[y * m.w + x] = id;
+    for (const [x, y] of [...p.decks, ...p.heads, ...picks]) {
+      for (let yy = y - 3; yy <= y + 3; yy++) for (let xx = x - 3; xx <= x + 3; xx++) if (inBounds(m, xx, yy)) used[yy * m.w + xx] = 1;
+    }
+    roofs.push({ height: WALK_HEIGHT, landings: picks.map(([x, y]) => y * m.w + x), walk: true });
+  };
+  // (across, along) to (x, y): a north-south street runs along y
+  const at = (vert: boolean, a: number, b: number): T => (vert ? [a, b] : [b, a]);
+  const rect = (vert: boolean, a0: number, a1: number, b0: number, b1: number): T[] => {
+    const out: T[] = [];
+    for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) out.push(at(vert, a, b));
+    return out;
+  };
+
+  // footbridges: straight across one street, a pillar and a stair each side
+  const bridges = blocks >= 9 ? Math.max(1, Math.floor(blocks / BRIDGE_EVERY)) : 0;
+  let made = 0;
+  for (let tries = 0; tries < 300 && made < bridges; tries++) {
+    const vert = nextInt(rng, 2) === 0;
+    const k = 1 + nextInt(rng, Math.max(1, (vert ? K : L) - 1));
+    const l = nextInt(rng, Math.max(1, (vert ? L : K) - 1));
+    const c = k * P;
+    const b = l * P + ROAD_WIDTH + 4 + nextInt(rng, P - ROAD_WIDTH - 9);
+    const p: Plan = {
+      decks: rect(vert, c, c + ROAD_WIDTH - 1, b, b + 1),
+      heads: [...rect(vert, c - 1, c - 1, b, b + 1), ...rect(vert, c + ROAD_WIDTH, c + ROAD_WIDTH, b, b + 1)],
+      landings: [
+        [at(vert, c - 1, b - 1), at(vert, c - 1, b + 2)],
+        [at(vert, c + ROAD_WIDTH, b - 1), at(vert, c + ROAD_WIDTH, b + 2)],
+      ],
+    };
+    const picks = fits(p);
+    if (!picks) continue;
+    build(p, picks);
+    made++;
+  }
+
+  // one long walkway up the middle of a street, over the crossing halfway,
+  // with an arm out to the pavement at each end (east at one, west at the other)
+  if (blocks >= WALKWAY_MIN) {
+    for (let tries = 0; tries < 200; tries++) {
+      const vert = nextInt(rng, 2) === 0;
+      const kMax = vert ? K : L;
+      const lMax = vert ? L : K;
+      if (kMax < 3 || lMax < 3) break;
+      const k = 1 + nextInt(rng, kMax - 2);
+      const l = nextInt(rng, lMax - 2);
+      const c = k * P;
+      const b0 = l * P + ROAD_WIDTH + 3;
+      const b1 = (l + 2) * P - 4;
+      const p: Plan = {
+        decks: [
+          ...rect(vert, c + 2, c + 3, b0, b1),
+          ...rect(vert, c + 4, c + ROAD_WIDTH - 1, b0, b0 + 1),
+          ...rect(vert, c, c + 1, b1 - 1, b1),
+        ],
+        heads: [...rect(vert, c + ROAD_WIDTH, c + ROAD_WIDTH, b0, b0 + 1), ...rect(vert, c - 1, c - 1, b1 - 1, b1)],
+        landings: [
+          [at(vert, c + ROAD_WIDTH, b0 - 1), at(vert, c + ROAD_WIDTH, b0 + 2)],
+          [at(vert, c - 1, b1 - 2), at(vert, c - 1, b1 + 1)],
+        ],
+      };
+      const picks = fits(p);
+      if (!picks) continue;
+      build(p, picks);
+      break;
+    }
+  }
+  if (deck.some((d) => d)) m.deck = deck;
+  if (!roofs.length) {
+    m.roof = undefined;
+    m.stair = undefined;
+    m.roofs = undefined;
+  }
 }
 
 /** Obstacles up to this tall (decimetres) can be seen and shot over. */

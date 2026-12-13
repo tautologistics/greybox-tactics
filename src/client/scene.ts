@@ -549,7 +549,8 @@ export class Scene {
     }
   }
 
-  /** One slanted flight per stair landing, from the street up to the roof edge. */
+  /** One slanted flight per stair landing, from the street up to the roof edge,
+   *  and the decks and rails of raised walkways. */
   private buildStairs(m: GameMap): void {
     if (this.stairMesh) {
       this.scene.remove(this.stairMesh);
@@ -584,6 +585,33 @@ export class Scene {
         this.stairMats.push(mt);
       }
     });
+    // raised walkways: a slab over each open tile, with a rail along open edges
+    const deck = m.deck;
+    if (deck) {
+      for (let t = 0; t < deck.length; t++) {
+        if (!deck[t]) continue;
+        const rid = m.roof[t];
+        const H = m.roofs[rid - 1].height / 10;
+        const tx = t % m.w;
+        const ty = (t - tx) / m.w;
+        this.stairTiles.push(t);
+        this.stairMats.push(new THREE.Matrix4().compose(this.tmpP.set(tx + 0.5, H - 0.15, ty + 0.5), this.tmpQ.identity(), this.tmpS.set(1, 0.3, 1)));
+        const sides: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+        for (const [dx, dy] of sides) {
+          const nx = tx + dx;
+          const ny = ty + dy;
+          if (nx >= 0 && ny >= 0 && nx < m.w && ny < m.h && m.roof[ny * m.w + nx] === rid) continue;
+          this.stairTiles.push(t);
+          this.stairMats.push(
+            new THREE.Matrix4().compose(
+              this.tmpP.set(tx + 0.5 + dx * 0.47, H + 0.45, ty + 0.5 + dy * 0.47),
+              this.tmpQ.identity(),
+              this.tmpS.set(dx ? 0.06 : 1, 0.9, dy ? 0.06 : 1),
+            ),
+          );
+        }
+      }
+    }
     if (!this.stairTiles.length) return;
     const mesh = new THREE.InstancedMesh(
       new THREE.BoxGeometry(1, 1, 1),

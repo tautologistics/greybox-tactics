@@ -45,6 +45,8 @@ export class Minimap {
         let v: number;
         if (m.blocked[i]) v = 110 + Math.min(110, m.height[i] / 2);
         else v = isRoad(x, y, m) ? 26 : 44;
+        // raised walkways read as a pale strip over the street
+        if (m.deck && m.deck[i]) v = 92;
         // accessible roofs read faintly cool, their stairs a little brighter
         const cool = m.roof && m.roof[i] ? 18 : m.stair && m.stair[i] ? 40 : 0;
         const green = !m.blocked[i] && m.park && m.park[i] ? 14 : 0;

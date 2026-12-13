@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PARKED, createWorld, isRoad, step, type World } from '../src/sim/index.ts';
+import { AGENT, PARKED, createWorld, dist, isRoad, issue, step, type World } from '../src/sim/index.ts';
 
 const tileOf = (mm: number): number => Math.floor(mm / 1000);
 
@@ -65,5 +65,111 @@ describe('city blocks', () => {
       }
       expect(off, `seed ${seed}`).toBe(0);
     }
+  });
+});
+
+describe('raised walkways', () => {
+  const walkIds = (w: World): number[] => (w.map.roofs ?? []).flatMap((r, k) => (r.walk ? [k + 1] : []));
+
+  it('puts a few footbridges and one long walkway over open streets, each with stairs', () => {
+    for (const seed of [1, 2, 3, 4]) {
+      const w = createWorld({ seed, size: 192 });
+      const m = w.map;
+      const ids = walkIds(w);
+      // not many: a handful on a big city
+      expect(ids.length).toBeGreaterThanOrEqual(2);
+      expect(ids.length).toBeLessThanOrEqual(5);
+      for (const id of ids) {
+        expect(m.roofs![id - 1].landings.length).toBe(2);
+        for (let i = 0; i < m.w * m.h; i++) {
+          if (m.roof![i] !== id) continue;
+          const x = i % m.w;
+          const y = (i / m.w) | 0;
+          // decks span open street; the ends stand on pavement pillars
+          if (m.deck![i]) expect(isRoad(x, y, m)).toBe(true);
+          else expect(m.blocked[i]).toBe(1);
+        }
+      }
+    }
+  });
+
+  it('takes an agent up the stairs, across and down the far side', () => {
+    const w = createWorld({ seed: 1, size: 192, civilians: 0, traffic: 0 });
+    const m = w.map;
+    const id = walkIds(w)[0];
+    const [a, b] = m.roofs![id - 1].landings;
+    const agent = w.units.find((u) => u.kind === AGENT)!;
+    // a deck tile in the middle of the bridge
+    let mid = -1;
+    for (let i = 0; i < m.w * m.h && mid < 0; i++) if (m.deck![i] && m.roof![i] === id) mid = i;
+    issue(w, { t: 'move', ids: [agent.id], x: (mid % m.w) * 1000 + 500, y: Math.floor(mid / m.w) * 1000 + 500, formation: 'line', spacing: 1500, together: false });
+    let up = false;
+    for (let t = 0; t < 1500 && !(up && !agent.moving); t++) {
+      step(w);
+      if (agent.layer === id) up = true;
+    }
+    expect(up).toBe(true);
+    expect(agent.layer).toBe(id);
+    expect(m.deck![Math.floor(agent.y / 1000) * m.w + Math.floor(agent.x / 1000)]).toBe(1);
+    // over and down the far stair
+    const far = dist(agent.x, agent.y, (a % m.w) * 1000, Math.floor(a / m.w) * 1000) > dist(agent.x, agent.y, (b % m.w) * 1000, Math.floor(b / m.w) * 1000) ? a : b;
+    issue(w, { t: 'move', ids: [agent.id], x: (far % m.w) * 1000 + 500, y: Math.floor(far / m.w) * 1000 + 500, formation: 'line', spacing: 1500, together: false });
+    let down = false;
+    for (let t = 0; t < 1500 && agent.moving; t++) {
+      step(w);
+      if (agent.layer === 0) down = true;
+    }
+    expect(dist(agent.x, agent.y, (far % m.w) * 1000 + 500, Math.floor(far / m.w) * 1000 + 500)).toBeLessThan(800);
+    // and on along the pavement, at street level
+    const fx = far % m.w;
+    const fy = Math.floor(far / m.w);
+    let gx = -1;
+    let gy = -1;
+    for (let r = 3; r < 8 && gx < 0; r++) {
+      for (const [ox, oy] of [[r, 0], [-r, 0], [0, r], [0, -r]]) {
+        const i = (fy + oy) * m.w + fx + ox;
+        if (!m.blocked[i] && !m.deck![i] && !m.stair![i]) {
+          gx = fx + ox;
+          gy = fy + oy;
+          break;
+        }
+      }
+    }
+    issue(w, { t: 'move', ids: [agent.id], x: gx * 1000 + 500, y: gy * 1000 + 500, formation: 'line', spacing: 1500, together: false });
+    for (let t = 0; t < 600 && agent.moving; t++) {
+      step(w);
+      if (agent.layer === 0) down = true;
+    }
+    expect(down).toBe(true);
+    expect(agent.layer).toBe(0);
+  });
+
+  it('keeps someone walking along the street underneath on the ground', () => {
+    const w = createWorld({ seed: 1, size: 192, civilians: 0, traffic: 0 });
+    const m = w.map;
+    const id = walkIds(w)[0];
+    // a deck tile and the street tiles either side of it, along the road
+    let mid = -1;
+    for (let i = 0; i < m.w * m.h && mid < 0; i++) if (m.deck![i] && m.roof![i] === id) mid = i;
+    const mx = mid % m.w;
+    const my = Math.floor(mid / m.w);
+    // the deck runs across the street: walk along the street, the other way
+    let ex = 0;
+    while (m.deck![mid + ex + 1]) ex++;
+    let ey = 0;
+    while (m.deck![mid + (ey + 1) * m.w]) ey++;
+    const [dx, dy] = ex > ey ? [0, 1] : [1, 0];
+    const agent = w.units.find((u) => u.kind === AGENT)!;
+    agent.x = (mx - dx * 5) * 1000 + 500;
+    agent.y = (my - dy * 5) * 1000 + 500;
+    agent.layer = 0;
+    let rose = false;
+    issue(w, { t: 'move', ids: [agent.id], x: (mx + dx * 5) * 1000 + 500, y: (my + dy * 5) * 1000 + 500, formation: 'line', spacing: 1500, together: false });
+    for (let t = 0; t < 600 && agent.moving; t++) {
+      step(w);
+      if (agent.layer) rose = true;
+    }
+    expect(rose).toBe(false);
+    expect(agent.moving).toBe(false);
   });
 });

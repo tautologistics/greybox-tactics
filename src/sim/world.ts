@@ -860,7 +860,7 @@ function postLookouts(w: World): void {
       for (let x = Math.max(0, sx - L.reach); x <= Math.min(m.w - 1, sx + L.reach); x++) {
         const i = y * m.w + x;
         const r = m.roof[i];
-        if (!r || used.has(r) || m.roofs[r - 1].height < L.minHeight) continue;
+        if (!r || used.has(r) || m.roofs[r - 1].walk || m.roofs[r - 1].height < L.minHeight) continue;
         const d = (x - sx) * (x - sx) + (y - sy) * (y - sy);
         if (d < bd) {
           bd = d;
@@ -1605,6 +1605,11 @@ function updateLayer(m: GameMap, u: Unit): void {
     if (m.roof[i]) u.layer = m.roof[i];
     return;
   }
+  // under or on a raised walkway: stays at the level it's on
+  if (m.deck && m.deck[i]) {
+    if (u.layer !== m.roof[i]) u.layer = 0;
+    return;
+  }
   const s = m.stair![i];
   if (!s) {
     u.layer = 0;
@@ -1615,7 +1620,7 @@ function updateLayer(m: GameMap, u: Unit): void {
   const ny = tileOf(u.path[u.pathIdx + 1]);
   const ni = ny * m.w + nx;
   if (ni === i) return;
-  u.layer = m.blocked[ni] && m.roof[ni] === s ? s : 0;
+  u.layer = (m.blocked[ni] || (m.deck && m.deck[ni])) && m.roof[ni] === s ? s : 0;
 }
 
 function separate(w: World): void {
