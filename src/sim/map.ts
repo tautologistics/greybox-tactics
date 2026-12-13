@@ -390,7 +390,14 @@ function enforceConnectivity(m: GameMap): void {
   }
 }
 
-export function generateMap(seed: number, w = 128, h = 128): GameMap {
+/** Extras for a map. rail: always lay one raised railway, with a station on
+ *  every block it passes and no expressway, even on a map too small for one
+ *  (the testing ground). */
+export interface MapExtras {
+  rail?: boolean;
+}
+
+export function generateMap(seed: number, w = 128, h = 128, extras: MapExtras = {}): GameMap {
   const m: GameMap = {
     w,
     h,
@@ -480,7 +487,7 @@ export function generateMap(seed: number, w = 128, h = 128): GameMap {
   m.cars = kept;
   markLow(m);
   markRoofs(m);
-  addWalkways(m, nx * ny);
+  addWalkways(m, nx * ny, !!extras.rail);
   return m;
 }
 
@@ -600,7 +607,7 @@ export const PILLAR_EVERY = 12;
  * wall, and a stair beside each head. A walkway always crosses a street,
  * never runs along one. Own random stream, so nothing else moves.
  */
-function addWalkways(m: GameMap, blocks: number): void {
+function addWalkways(m: GameMap, blocks: number, forceRail = false): void {
   const n = m.w * m.h;
   const rng = seedRng((m.seed ^ 0x0b71_d6e5) >>> 0);
   if (!m.roof) {
@@ -668,7 +675,7 @@ function addWalkways(m: GameMap, blocks: number): void {
   // a raised railway along one whole street and an expressway along another the
   // other way, before the walkways so they keep clear of both. Each stands on
   // pillars on the pavement; the railway has stations, platforms reached by stairs.
-  if (blocks >= TRANSIT_MIN) addTransit();
+  if (blocks >= TRANSIT_MIN || forceRail) addTransit();
   function addTransit(): void {
     const trng = seedRng((m.seed ^ 0x7a1_c0de) >>> 0);
     const whole = (vert: boolean, c: number): boolean => {
@@ -683,9 +690,13 @@ function addWalkways(m: GameMap, blocks: number): void {
       for (let k = 1; k < n; k++) if (whole(vert, k * P)) opts.push(k * P);
       return opts.length ? opts[nextInt(trng, opts.length)] : -1;
     };
-    const railVert = nextInt(trng, 2) === 0;
-    const railC = pick(railVert);
-    const skyC = pick(!railVert);
+    let railVert = nextInt(trng, 2) === 0;
+    let railC = pick(railVert);
+    if (forceRail && railC < 0) {
+      railVert = !railVert;
+      railC = pick(railVert);
+    }
+    const skyC = forceRail ? -1 : pick(!railVert);
     const line = (vert: boolean, c: number, h: number): Transit => {
       const len = vert ? m.h : m.w;
       // nothing else raised along this street
@@ -720,10 +731,24 @@ function addWalkways(m: GameMap, blocks: number): void {
       // stations every other block: a platform on one side over the pavement
       // and the kerb lane, a stair head at each end and a stair beyond it
       const segs = Math.floor(((railVert ? m.h : m.w) - 1 - ROAD_WIDTH) / P);
-      for (let l = 1; l < segs; l += 2) {
+      for (let l = forceRail ? 0 : 1; l < segs; l += forceRail ? 1 : 2) {
         const first = nextInt(trng, 2) === 1;
+        if (forceRail) {
+          // the testing ground needs both stations: move pavement furniture out of the way
+          for (const pave of [railC - 1, railC + ROAD_WIDTH]) {
+            for (let b = l * P + ROAD_WIDTH; b < (l + 1) * P; b++) {
+              const [x, y] = at(railVert, pave, b);
+              const i = y * m.w + x;
+              if (open(x, y) && !isRoad(x, y, m) && m.blocked[i] && m.height[i] <= LOW_MAX && !(m.park && m.park[i]) && !roof[i]) {
+                m.blocked[i] = 0;
+                m.height[i] = 0;
+              }
+            }
+          }
+        }
         // the long platform on either side, else a shorter one
         const tries: [boolean, number][] = [[first, 0], [!first, 0], [first, 3], [!first, 3]];
+        if (forceRail) tries.push([first, 6], [!first, 6]);
         for (const [east, cut] of tries) {
           const pave = east ? railC + ROAD_WIDTH : railC - 1;
           const kerb = east ? railC + ROAD_WIDTH - 1 : railC;

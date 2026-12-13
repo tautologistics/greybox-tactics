@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { VEHICLE } from '../src/content/vehicles.ts';
 import { SQUAD_LINK } from '../src/content/combat.ts';
+import { trainState } from '../src/sim/transit.ts';
 import { AGENT, CIVILIAN, HOSTILE, POLICE, createWorld, enemyRamp, hashWorld, issue, restore, snapshot, step, type World } from '../src/sim/index.ts';
 
 /** A bare testing ground: four agents, nobody else. */
@@ -315,5 +316,37 @@ describe('testing ground: only what is placed', () => {
     step(w2);
     expect(w2.units.some((u) => u.kind === POLICE)).toBe(false);
     expect(w2.vehicles.some((v) => v.role === 1)).toBe(false);
+  });
+});
+
+describe('testing ground railway', () => {
+  it('has one raised line with two stations that agents ride between, and replays the same', () => {
+    const w = createWorld({ seed: 7, size: 80, hostiles: 0, civilians: 0, mission: false, lookouts: false, hideouts: 0, incidents: false, traffic: 0, rail: true });
+    const m = w.map;
+    expect(m.rail).toBeDefined();
+    expect(m.skyway).toBeUndefined();
+    expect(m.rail!.stations.length).toBe(2);
+    for (const s of m.rail!.stations) expect(m.roofs![s.roof - 1].landings.length).toBe(2);
+    // a city of the same size without the switch has none
+    expect(range(7).map.rail).toBeUndefined();
+    const ids = w.units.filter((u) => u.kind === AGENT).map((u) => u.id);
+    const us = ids.map((id) => w.units.find((u) => u.id === id)!);
+    issue(w, { t: 'board', ids, station: 0 });
+    run(w, 1);
+    for (let t = 0; t < 8000 && !us.every((u) => u.ride < 0); t++) step(w);
+    expect(us.every((u) => u.ride < 0 && u.ride === us[0].ride)).toBe(true);
+    // once the train pulls out
+    const lane = -us[0].ride - 1;
+    for (let t = 0; t < 2000 && trainState(m, lane, w.tick)!.stop >= 0; t++) step(w);
+    expect(trainState(m, lane, w.tick)!.ahead).toEqual([1]);
+    const copy = restore(snapshot(w));
+    expect(copy.map.rail!.stations.length).toBe(2);
+    // off at the other station
+    issue(w, { t: 'exit', ids });
+    issue(copy, { t: 'exit', ids });
+    for (let t = 0; t < 4000 && us.some((u) => u.ride < 0); t++) step(w);
+    expect(us.every((u) => u.ride === 0 && u.layer === m.rail!.stations[1].roof)).toBe(true);
+    while (copy.tick < w.tick) step(copy);
+    expect(hashWorld(copy)).toBe(hashWorld(w));
   });
 });

@@ -211,7 +211,9 @@ The in-game `?` button lists every control. Short version:
   tap the map to place them (tap the button again or Esc to stop). A police car
   drives in with four officers who get out where you tapped and stay. Nobody
   turns up on their own there: no police called by gunfire, no gang backup,
-  no fire engines or ambulances. Set gangs to Hold fire,
+  no fire engines or ambulances. One raised railway crosses it with two
+  stations and their stairs, and trains run on it, to try boarding and riding.
+  Set gangs to Hold fire,
   Normal or Hunt and police to Stay out, Normal or Shoot on sight; switch
   Corrupt cops on or off; clear any kind. Step one tick or half a second while
   paused, Reset back to how you set it up, Empty to start over, Tune for every

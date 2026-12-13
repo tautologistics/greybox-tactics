@@ -397,6 +397,9 @@ export interface WorldOptions {
   /** Police squads are called in by trouble and the wanted level (default on;
    *  off in the testing ground, where only what's placed by hand takes part). */
   dispatch?: boolean;
+  /** Lay one raised railway with a station on each block it passes, even on a
+   *  small map (the testing ground). */
+  rail?: boolean;
   /** Loud trouble brings police squads. */
   police?: boolean;
   /** Set up an eliminate-and-extract mission. */
@@ -694,6 +697,7 @@ export function createWorld(o: WorldOptions): World {
     hostiles: Math.max(0, Math.min(32, o.hostiles ?? 0)),
     police: o.police ?? false,
     dispatch: o.dispatch ?? true,
+    rail: o.rail ?? false,
     mission: o.mission ?? false,
     level: Math.max(0, Math.min(99, Math.floor(o.level ?? 0))),
     lookouts: o.lookouts ?? false,
@@ -706,7 +710,7 @@ export function createWorld(o: WorldOptions): World {
     autoPickup: o.autoPickup ?? true,
   };
   if (opts.squad.length) opts.agents = opts.squad.length;
-  const map = generateMap(opts.seed, opts.size, opts.size);
+  const map = generateMap(opts.seed, opts.size, opts.size, { rail: opts.rail });
   const w: World = {
     opts,
     map,
@@ -4687,7 +4691,8 @@ export function snapshot(w: World): Snapshot {
 export function restore(s: Snapshot): World {
   const c: Snapshot = JSON.parse(JSON.stringify(s));
   const size = c.opts.size ?? 128;
-  const map = generateMap(c.opts.seed, size, size);
+  c.opts.rail ??= false;
+  const map = generateMap(c.opts.seed, size, size, { rail: c.opts.rail });
   c.opts.size = size;
   c.opts.police ??= false;
   c.opts.dispatch ??= true;
