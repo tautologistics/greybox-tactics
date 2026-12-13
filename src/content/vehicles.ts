@@ -20,9 +20,13 @@ export const VEHICLE = {
   carAhead: 6500,
   /** Someone on foot this far ahead in the lane stops a car. */
   footAhead: 3200,
-  /** After waiting this long behind something, a car squeezes past for a while. */
+  /** After waiting this long behind another car, a car squeezes past it for a
+   *  while (never past people). */
   waitPast: 60,
   pastFor: 30,
+  /** Held up this long by people in the road (or by a car held up by them),
+   *  ordinary traffic turns round and goes another way. */
+  turnAfter: 80,
   /** Traffic flees gunfire and explosions this much further out than people do. */
   fearExtra: 10000,
   /** Ticks a car keeps fleeing after the last frightening event. */

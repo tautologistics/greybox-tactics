@@ -71,8 +71,16 @@
 - **Transit, next steps.** A raised railway and expressway exist (decks,
   pillars, stations, timetable movers, 2026-12-13). Boarding is in (2026-12-13).
   Next: gangs and police ride too, trains and expressway cars as targets and cover, ramps joining the
-  expressway to the streets so ground cars can use it (below), and a small
-  line in the testing ground.
+  expressway to the streets so ground cars can use it (below), and trains
+  turning round at the end of a short line (today a train at its last stop
+  takes nobody). The testing ground has its own line (done 2026-12-13).
+- **Commandeering cars (Chris, 2026-12-13, "at some point").** Pull the
+  driver out and take the car; if it's locked, shooting at it makes the driver
+  either drive off or jump out and run, leaving the car to use. Today agents
+  can already take a car from traffic (Enter on a moving car), but traffic
+  has no driver to pull out: the car just becomes theirs. Needs a driver that
+  gets out as a civilian and runs, a locked chance per car, and a bail-out
+  chance when hit.
 - **Ramps for cars (was "overpasses", deferred by Chris 2026-12-13, "not yet").** Elevated
   roads that cut through the city, with ramps. Needs cars to have a level
   (vehicle.ts is single-level today): a road layer like the walkway decks,

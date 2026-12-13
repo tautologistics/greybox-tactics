@@ -4257,7 +4257,8 @@ function treat(w: World, c: EmsCall, crew: Unit[]): boolean {
 
 /** Cars that have reached the end of their run let their squads out. */
 function arrivals(w: World): void {
-  for (const v of w.vehicles) if (v.unload && v.mode === DRIVEN && v.ri >= v.route.length) unloadCar(w, v);
+  // there, or held up by people in the road a while: everyone out here
+  for (const v of w.vehicles) if (v.unload && v.mode === DRIVEN && (v.ri >= v.route.length || v.foot > VEHICLE.turnAfter)) unloadCar(w, v);
 }
 
 /** Put a squad into a car bringing it. */
@@ -4496,6 +4497,7 @@ export function hashWorld(w: World): string {
     h.int(v.cells.length);
     h.int(v.wait);
     h.int(v.past);
+    h.int(v.foot);
     h.int(v.flee);
     h.int(v.hp);
     h.int(v.burn);
@@ -4811,6 +4813,7 @@ export function restore(s: Snapshot): World {
       v.wreckAt ??= 0;
       v.by ??= 0;
       v.ram ??= 0;
+      v.foot ??= 0;
       v.role ??= 0;
       v.group ??= 0;
       v.unload ??= 0;

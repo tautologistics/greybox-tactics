@@ -178,8 +178,9 @@ The in-game `?` button lists every control. Short version:
   quicker reaction. Defenders hunt longer but stay within 10 m of their zone.
   A KEEP OUT / WARNING / TOO CLOSE button shows while an agent is inside.
 - **Cars:** parked cars sit along the curbs (half cover). Traffic drives the
-  lanes, stops for people on foot, squeezes past after a wait, and flees from
-  gunfire. Tap a car with agents selected to get in (four seats, first in
+  lanes, stops for people on foot and never drives through them (after a few
+  seconds it turns round and goes another way), squeezes past a stuck car
+  after a wait, and flees from gunfire. Tap a car with agents selected to get in (four seats, first in
   drives), tap the ground to drive there by road, Exit car (I) to get out and
   park. Riders shoot from the car, and the car takes most of what's fired at them. Settings > Traffic: none, some, busy.
 - **Rooftops:** some buildings have walkable roofs (a faint blue tint) with a

@@ -42,6 +42,9 @@ export interface Vehicle {
   /** Ticks stuck behind something, and ticks left squeezing past. */
   wait: number;
   past: number;
+  /** Ticks held up by someone on foot in the road (or by a car that is):
+   *  never squeezed past; traffic turns round after a while. */
+  foot: number;
   /** Ticks left fleeing, and what from. */
   flee: number;
   fleeX: number;
@@ -177,6 +180,7 @@ function makeVehicle(id: number, x: number, y: number, h: number, mode: number):
     cells: [],
     wait: 0,
     past: 0,
+    foot: 0,
     flee: 0,
     fleeX: 0,
     fleeY: 0,
@@ -523,8 +527,11 @@ function planTraffic(w: World, v: Vehicle): void {
   setRoute(v, turnPoints(k, l, v.h, out), out);
 }
 
-/** Something in the way ahead: a car in the lane or someone on foot. */
-function blockedAhead(w: World, v: Vehicle, fx: number, fy: number): boolean {
+/** What is in the way ahead: 0 nothing, 1 a car in the lane, 2 someone on foot
+ *  (or a car held up by someone on foot, which counts the same: squeezing
+ *  past it would only lead into them). */
+function blockedAhead(w: World, v: Vehicle, fx: number, fy: number): number {
+  let out = 0;
   for (const o of w.vehicles) {
     if (o === v) continue;
     const rx = o.x - v.x;
@@ -532,7 +539,10 @@ function blockedAhead(w: World, v: Vehicle, fx: number, fy: number): boolean {
     const along = (rx * fx + ry * fy) / ONE;
     if (along <= 0 || along > VEHICLE.carAhead) continue;
     const lat = Math.abs(rx * fy - ry * fx) / ONE;
-    if (lat < 1700) return true;
+    if (lat < 1700) {
+      if (o.foot > 0) return 2;
+      out = 1;
+    }
   }
   for (const u of w.units) {
     if (u.hp <= 0 || u.ride || u.layer || (v.ram >> u.kind) & 1) continue;
@@ -541,9 +551,18 @@ function blockedAhead(w: World, v: Vehicle, fx: number, fy: number): boolean {
     const along = (rx * fx + ry * fy) / ONE;
     if (along <= 0 || along > VEHICLE.footAhead) continue;
     const lat = Math.abs(rx * fy - ry * fx) / ONE;
-    if (lat < 1300) return true;
+    if (lat < 1300) return 2;
   }
-  return false;
+  return out;
+}
+
+/** Turn round in the road and head back the way it came. */
+function turnRound(v: Vehicle): void {
+  const now = Math.abs(v.fy) > Math.abs(v.fx) ? (v.fy < 0 ? 0 : 2) : v.fx > 0 ? 1 : 3;
+  const back = (now + 2) & 3;
+  const vert = (now & 1) === 0;
+  const r = vert ? Math.floor(v.x / P) : Math.floor(v.y / P);
+  setRoute(v, vert ? [lane(r, back), v.y] : [v.x, lane(r, back)], back);
 }
 
 function scare(w: World, v: Vehicle): void {
@@ -559,12 +578,7 @@ function scare(w: World, v: Vehicle): void {
     // the way it is moving now (v.h is where its route ends up, maybe round a corner)
     const now = Math.abs(v.fy) > Math.abs(v.fx) ? (v.fy < 0 ? 0 : 2) : v.fx > 0 ? 1 : 3;
     const toward = (inc.x - v.x) * DX[now] + (inc.y - v.y) * DY[now] > 0;
-    if (fresh && toward) {
-      const back = (now + 2) & 3;
-      const vert = (now & 1) === 0;
-      const r = vert ? Math.floor(v.x / P) : Math.floor(v.y / P);
-      setRoute(v, vert ? [lane(r, back), v.y] : [v.x, lane(r, back)], back);
-    }
+    if (fresh && toward) turnRound(v);
     return;
   }
 }
@@ -584,18 +598,32 @@ export function stepVehicles(w: World): void {
     const tx = v.route[v.ri];
     const ty = v.route[v.ri + 1];
     const [fx, fy] = normalize(tx - v.x, ty - v.y);
-    const stuck = v.past <= 0 && blockedAhead(w, v, fx, fy);
+    const what = blockedAhead(w, v, fx, fy);
+    // a car may squeeze past another car after a wait, never past people
+    const stuck = what === 2 || (what === 1 && v.past <= 0);
     // a held driver keeps the car standing until released
     const held = v.mode === DRIVEN && v.riders.length > 0 && !!w.units.find((x) => x.id === v.riders[0])?.hold;
     const want = stuck || held ? 0 : v.mode === DRIVEN ? VEHICLE.drive : v.flee > 0 ? VEHICLE.flee : VEHICLE.cruise;
     v.speed = v.speed < want ? Math.min(want, v.speed + VEHICLE.accel) : Math.max(want, v.speed - VEHICLE.accel * 2);
-    if (stuck) {
+    if (what === 2) {
       v.speed = 0;
+      v.wait = 0;
+      // ordinary traffic gives up and goes another way; anyone else waits
+      if (++v.foot > VEHICLE.turnAfter && v.mode === TRAFFIC && v.role === 0) {
+        v.foot = 0;
+        turnRound(v);
+      }
+    } else if (stuck) {
+      v.speed = 0;
+      v.foot = 0;
       if (++v.wait > VEHICLE.waitPast) {
         v.past = VEHICLE.pastFor;
         v.wait = 0;
       }
-    } else v.wait = 0;
+    } else {
+      v.wait = 0;
+      v.foot = 0;
+    }
     if (v.past > 0) v.past--;
     let budget = v.speed;
     while (budget > 0 && v.ri < v.route.length) {

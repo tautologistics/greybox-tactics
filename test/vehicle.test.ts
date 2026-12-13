@@ -91,6 +91,57 @@ describe('vehicles', () => {
     }
     expect(stopped).toBe(true);
     expect(dist(v.x, v.y, a.x, a.y)).toBeGreaterThan(2000);
+    // it never drives through them: after a wait it turns round and goes another way
+    const [fx, fy] = [v.fx, v.fy];
+    let closest = Infinity;
+    for (let t = 0; t < 400; t++) {
+      step(w);
+      a.moving = false;
+      closest = Math.min(closest, dist(v.x, v.y, a.x, a.y));
+    }
+    expect(closest).toBeGreaterThan(2000);
+    // heading somewhere else now
+    expect(v.fx * fx + v.fy * fy).toBeLessThan(1024 * 1024);
+  });
+
+  it('never squeezes past a squad standing in the road; a queue behind turns round too', () => {
+    const w = createWorld({ seed: 2, size: 192, civilians: 0, traffic: 0 });
+    const us = w.units.filter((u) => u.kind === AGENT);
+    const a = us[0];
+    // a street through the middle of the squad, and two cars coming down it
+    const r = Math.floor(a.y / (ROAD_PERIOD * 1000));
+    const y = r * ROAD_PERIOD * 1000 + 3500;
+    const x0 = Math.floor(a.x / (ROAD_PERIOD * 1000)) * ROAD_PERIOD * 1000 + 12000;
+    us.forEach((u, i) => {
+      u.x = x0 + i * 600;
+      u.y = y - 1200 + (i & 1) * 2400;
+      u.moving = false;
+      u.path = [];
+    });
+    const cars = [x0 - 20000, x0 - 30000].map((x) => {
+      issue(w, { t: 'place', what: 'car', x, y });
+      return w.vehicles.at(-1)!;
+    });
+    for (const v of cars) {
+      v.mode = TRAFFIC;
+      v.route = [x0 + 60000, v.y];
+      v.ri = 0;
+    }
+    let closest = Infinity;
+    const turned = new Set<number>();
+    for (let t = 0; t < 600; t++) {
+      step(w);
+      for (const u of us) {
+        u.moving = false;
+        for (const v of cars) closest = Math.min(closest, dist(v.x, v.y, u.x, u.y));
+      }
+      for (const v of cars) if (v.fx < 0) turned.add(v.id);
+    }
+    // both came up, waited short of the squad, then turned back
+    expect(closest).toBeGreaterThan(2000);
+    expect(closest).toBeLessThan(6000);
+    expect(turned.size).toBe(2);
+    expect(us.every((u) => u.hp > 0)).toBe(true);
   });
 
   it('sends traffic away from gunfire, faster', () => {

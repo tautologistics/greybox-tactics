@@ -161,7 +161,8 @@ add('Traffic', 'Driving', 'VEHICLE', V, 'drive', 'm/s', 'Squad car speed', 'Spee
 add('Traffic', 'Driving', 'VEHICLE', V, 'board', 'm', 'Get in from', 'Agents get in once this close to the car.');
 add('Traffic', 'Stopping', 'VEHICLE', V, 'carAhead', 'm', 'Stops behind a car within', 'Traffic stops for a car this far ahead in its lane.');
 add('Traffic', 'Stopping', 'VEHICLE', V, 'footAhead', 'm', 'Stops for people within', 'Traffic stops for someone on foot this far ahead in its lane.');
-add('Traffic', 'Stopping', 'VEHICLE', V, 'waitPast', 's', 'Squeezes past after', 'A car stuck this long squeezes past what blocks it.');
+add('Traffic', 'Stopping', 'VEHICLE', V, 'waitPast', 's', 'Squeezes past after', 'A car stuck this long behind another car squeezes past it (never past people).');
+add('Traffic', 'Stopping', 'VEHICLE', V, 'turnAfter', 's', 'Turns round after', 'Held up this long by people in the road, a car turns round and goes another way.');
 add('Traffic', 'Stopping', 'VEHICLE', V, 'pastFor', 's', 'Squeezes past for', 'How long it ignores what is ahead while squeezing past.');
 add('Traffic', 'Fleeing', 'VEHICLE', V, 'flee', 'm/s', 'Fleeing speed', 'Speed of traffic getting away from trouble.');
 add('Traffic', 'Fleeing', 'VEHICLE', V, 'fearExtra', 'm', 'Scared from further by', 'Traffic flees trouble from this much further than people on foot.');
