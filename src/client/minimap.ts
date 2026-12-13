@@ -5,7 +5,7 @@
 // echoes around a guessed spot. Unexplored ground looks like static.
 
 import { AGENT, EXTRACT_RADIUS, HOSTILE, MISSION_EXTRACT, MISSION_RUNNING, POLICE, type World } from '../sim/index.ts';
-import { isRoad } from '../sim/index.ts';
+import { ROAD_WIDTH, isRoad, type Transit } from '../sim/index.ts';
 import { EVENT_KINDS } from '../content/events.ts';
 import { ZONE } from '../content/combat.ts';
 import { incidentView, FOG_MODES, type FogMode } from './scene.ts';
@@ -57,6 +57,15 @@ export class Minimap {
       }
     }
     g.putImageData(img, 0, 0);
+    // the raised railway and expressway: thin strips down their streets
+    const strip = (t: Transit | undefined, a: number, b: number, col: string): void => {
+      if (!t) return;
+      g.fillStyle = col;
+      if (t.vert) g.fillRect(t.c + a, 0, b - a, m.h);
+      else g.fillRect(0, t.c + a, m.w, b - a);
+    };
+    strip(m.skyway, 0, ROAD_WIDTH, 'rgba(150,150,165,0.55)');
+    strip(m.rail, 1, ROAD_WIDTH - 1, 'rgba(190,150,90,0.6)');
     this.fog.width = m.w;
     this.fog.height = m.h;
     this.noise = new Uint8Array(m.w * m.h);

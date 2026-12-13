@@ -2812,6 +2812,7 @@ function frame(now: number): void {
 
   scene.syncUnits(prev, alpha, selected, settings.paths);
   scene.syncVehicles(prevCars, alpha, selected);
+  scene.syncTransit(alpha);
   scene.updateDuties(selected, dutyPreview);
   scene.updateIncidents();
   scene.render(rig.camera, dt, now / 1000);

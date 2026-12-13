@@ -68,7 +68,13 @@
   spreading fire versus focusing it, intel on enemy loadouts feeding the threat
   score, threat from tech (drones, launchers) not just guns.
 
-- **Overpasses for cars (deferred by Chris 2026-12-13, "not yet").** Elevated
+- **Transit, next steps.** A raised railway and expressway exist (decks,
+  pillars, stations, timetable movers, 2026-12-13). Next: agents board a train
+  at a platform and ride it (riders follow the mover; doors open while it
+  dwells), trains and expressway cars as targets and cover, ramps joining the
+  expressway to the streets so ground cars can use it (below), and a small
+  line in the testing ground.
+- **Ramps for cars (was "overpasses", deferred by Chris 2026-12-13, "not yet").** Elevated
   roads that cut through the city, with ramps. Needs cars to have a level
   (vehicle.ts is single-level today): a road layer like the walkway decks,
   lane graph links for ramps, and cars on the overpass skipped by ground

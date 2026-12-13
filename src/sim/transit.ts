@@ -1,0 +1,105 @@
+// Trains on the raised railway and cars on the raised expressway. Both run to a
+// fixed timetable, so where each one is follows from the map and the tick alone:
+// nothing to save, and replays and network peers agree without sending them.
+
+import { ROAD_WIDTH, TILE, type GameMap, type Transit } from './map.ts';
+
+/** A train carriage or an expressway car: centre (mm), heading (0 N, 1 E, 2 S, 3 W), paint. */
+export interface Mover {
+  x: number;
+  y: number;
+  h: number;
+  /** Which train or car (stable while it runs), for drawing. */
+  id: number;
+  paint: number;
+}
+
+/** Train timetable: speed (mm per tick), wait at each station, pause off the map
+ *  between runs, carriages and their length and gap (mm). */
+export const TRAIN = { speed: 500, dwell: 160, layover: 300, cars: 2, carLength: 8400, gap: 800 };
+/** Expressway traffic: speed (mm per tick), one car per this much road, per lane. */
+export const SKYWAY = { speed: 650, every: 26000 };
+
+/** Lane centres across the deck: the first runs with the street (south or east), the second against it. */
+function laneAt(t: Transit, lane: number): number {
+  return t.c * TILE + (lane === 0 ? 2000 : (ROAD_WIDTH - 2) * TILE);
+}
+
+function heading(t: Transit, lane: number): number {
+  return t.vert ? (lane === 0 ? 2 : 0) : lane === 0 ? 1 : 3;
+}
+
+function place(t: Transit, lane: number, along: number, id: number, paint: number): Mover {
+  const a = laneAt(t, lane);
+  return t.vert ? { x: a, y: along, h: heading(t, lane), id, paint } : { x: along, y: a, h: heading(t, lane), id, paint };
+}
+
+/** How far along its run (mm) a train is at time t of its cycle, or -1 while it is off the map. */
+function trainProgress(stops: number[], end: number, t: number): number {
+  const v = TRAIN.speed;
+  let pos = 0;
+  for (const p of stops) {
+    const tt = Math.floor((p - pos + v - 1) / v);
+    if (t < tt) return pos + t * v;
+    t -= tt;
+    pos = p;
+    if (t < TRAIN.dwell) return pos;
+    t -= TRAIN.dwell;
+  }
+  const tt = Math.floor((end - pos + v - 1) / v);
+  return t < tt ? pos + t * v : -1;
+}
+
+/** The train carriages on the map at this tick: one train per track, each way. */
+export function trainsAt(m: GameMap, tick: number): Mover[] {
+  const t = m.rail;
+  if (!t) return [];
+  const len = (t.vert ? m.h : m.w) * TILE;
+  const T = TRAIN;
+  const train = T.cars * T.carLength + (T.cars - 1) * T.gap;
+  const lead = (train >> 1) + 2000;
+  const end = len + 2 * lead;
+  const out: Mover[] = [];
+  for (const lane of [0, 1]) {
+    // stations in the order this train meets them, as distance along its run
+    const at = t.stations.map((s) => ((s.b0 + s.b1 + 1) * TILE) >> 1);
+    const stops = at.map((c) => (lane === 0 ? c : len - c) + lead).sort((a, b) => a - b);
+    let period = Math.floor((end + T.speed - 1) / T.speed) + T.layover;
+    for (let i = 0; i < stops.length; i++) period += T.dwell;
+    const phase = lane === 0 ? 0 : period >> 1;
+    const run = Math.floor((tick + phase) / period);
+    const p = trainProgress(stops, end, (tick + phase) % period);
+    if (p < 0) continue;
+    const centre = lane === 0 ? p - lead : len - (p - lead);
+    const dir = lane === 0 ? 1 : -1;
+    for (let k = 0; k < T.cars; k++) {
+      // carriages either side of the train's middle, which stops at each station's middle
+      const along = centre + ((dir * (T.cars - 1 - 2 * k) * (T.carLength + T.gap)) >> 1);
+      out.push(place(t, lane, along, lane * 100000 + run * 10 + k, k === 0 ? 1 : 0));
+    }
+  }
+  return out;
+}
+
+/** Cars on the expressway at this tick, both ways. */
+export function skyCarsAt(m: GameMap, tick: number): Mover[] {
+  const t = m.skyway;
+  if (!t) return [];
+  const len = (t.vert ? m.h : m.w) * TILE;
+  const loop = len + 20000;
+  const n = Math.max(1, Math.floor(len / SKYWAY.every));
+  const gap = Math.floor(loop / n);
+  const out: Mover[] = [];
+  for (const lane of [0, 1]) {
+    for (let i = 0; i < n; i++) {
+      const jitter = ((i * 7919 + lane * 104729 + m.seed) >>> 0) % 9000;
+      const run = i * gap + jitter + tick * SKYWAY.speed;
+      const p = (run % loop) - 10000;
+      const along = lane === 0 ? p : len - p;
+      // a new paint each time round, as if it were another car
+      const lap = Math.floor(run / loop);
+      out.push(place(t, lane, along, lane * 1000 + i, (i * 3 + lap * 5 + lane) % 6));
+    }
+  }
+  return out;
+}

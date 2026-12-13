@@ -2,7 +2,7 @@
 // metres: sim x -> world x, sim y -> world z.
 
 import * as THREE from 'three';
-import { AGENT, CIVILIAN, EXTRACT_RADIUS, HOSTILE, LEG, MISSION_EXTRACT, MISSION_RUNNING, POLICE, isRoad, unitById, type GameMap, type Incident, type World } from '../sim/index.ts';
+import { AGENT, CIVILIAN, EXTRACT_RADIUS, HOSTILE, LEG, MISSION_EXTRACT, MISSION_RUNNING, POLICE, ROAD_WIDTH, isRoad, skyCarsAt, trainsAt, unitById, type Mover, type Transit, type GameMap, type Incident, type World } from '../sim/index.ts';
 import { EVENT_KINDS } from '../content/events.ts';
 import { AWARE, POLICE_RESPONSE, SUPPRESS, WEAPONS, ZONE } from '../content/combat.ts';
 import { roofTop, routeRoof, routeY, segHitsBox, standY } from './height.ts';
@@ -357,6 +357,7 @@ export class Scene {
     for (const v of w.vehicles) for (const c of v.cells) carTiles.add(c);
     const boxes = buildingBoxes(m, carTiles);
     this.buildCars(w);
+    this.buildTransit(m);
     const geo = new THREE.BoxGeometry(1, 1, 1);
     geo.translate(0.5, 0.5, 0.5);
     const mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff }), boxes.length);
@@ -1177,6 +1178,111 @@ export class Scene {
       c = Math.max(c, m.low && m.low[i] ? 1 : 2);
     }
     return c;
+  }
+
+  private trainMesh: THREE.InstancedMesh | null = null;
+  private skyMesh: THREE.InstancedMesh | null = null;
+  private skyTop: THREE.InstancedMesh | null = null;
+
+  /**
+   * The raised railway and expressway: a deck down the street on pillars (the
+   * pillars are buildings), and room for the trains and cars that run on them.
+   * The decks are see-through enough that people under them stay in view.
+   */
+  private buildTransit(m: GameMap): void {
+    for (const k of ['trainMesh', 'skyMesh', 'skyTop'] as const) {
+      const o = this[k];
+      if (o) {
+        this.mapGroup.remove(o);
+        o.geometry.dispose();
+        (o.material as THREE.Material).dispose();
+      }
+      this[k] = null;
+    }
+    const geos: THREE.BufferGeometry[] = [];
+    const slab = (t: Transit, a: number, b: number, y: number, thick: number): void => {
+      const len = t.vert ? m.h : m.w;
+      const g = new THREE.BoxGeometry(t.vert ? b - a : len, thick, t.vert ? len : b - a);
+      g.translate(t.vert ? t.c + (a + b) / 2 : len / 2, y, t.vert ? len / 2 : t.c + (a + b) / 2);
+      geos.push(g);
+    };
+    const deck = (t: Transit | undefined, a: number, b: number, rails: boolean): void => {
+      if (!t) return;
+      const H = t.h / 10;
+      slab(t, a, b, H - 0.25, 0.5);
+      // low walls along both edges
+      slab(t, a, a + 0.12, H + 0.45, 0.9);
+      slab(t, b - 0.12, b, H + 0.45, 0.9);
+      if (rails) for (const r of [1.3, 2.7, 3.3, 4.7]) slab(t, r - 0.05, r + 0.05, H + 0.06, 0.12);
+    };
+    deck(m.rail, 1, ROAD_WIDTH - 1, true);
+    deck(m.skyway, 0, ROAD_WIDTH, false);
+    if (geos.length) {
+      const mesh = new THREE.Mesh(
+        mergeGeos(geos),
+        new THREE.MeshLambertMaterial({ color: 0x8a8f98, transparent: true, opacity: 0.62, depthWrite: false }),
+      );
+      mesh.renderOrder = 5;
+      this.mapGroup.add(mesh);
+    }
+    const mk = (geo: THREE.BufferGeometry, n: number): THREE.InstancedMesh => {
+      const im = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff }), n);
+      im.count = 0;
+      im.frustumCulled = false;
+      this.mapGroup.add(im);
+      return im;
+    };
+    if (m.rail) {
+      const g = new THREE.BoxGeometry(1.9, 2.8, 8.4);
+      g.translate(0, 1.45, 0);
+      this.trainMesh = mk(g, 8);
+    }
+    if (m.skyway) {
+      const n = 2 * Math.max(1, Math.floor((m.skyway.vert ? m.h : m.w) / 26)) + 2;
+      const body = new THREE.BoxGeometry(1.9, 0.9, 3.9);
+      body.translate(0, 0.55, 0);
+      const top = new THREE.BoxGeometry(1.6, 0.55, 2.0);
+      top.translate(0, 1.27, -0.25);
+      this.skyMesh = mk(body, n);
+      this.skyTop = mk(top, n);
+    }
+  }
+
+  /** Trains and expressway cars, from the timetable, smoothed between ticks; only while in sight. */
+  syncTransit(alpha: number): void {
+    const w = this.world;
+    const m = w.map;
+    const fog = this.fogMode !== 'off';
+    const put = (list: Mover[], before: Mover[], h: number, meshes: THREE.InstancedMesh[], paint: (v: Mover) => number[]): void => {
+      const was = new Map(before.map((v) => [v.id, v]));
+      let n = 0;
+      for (const v of list) {
+        const p = was.get(v.id) ?? v;
+        const x = p.x + (v.x - p.x) * alpha;
+        const y = p.y + (v.y - p.y) * alpha;
+        const tx = Math.floor(x / 1000);
+        const ty = Math.floor(y / 1000);
+        if (tx < 0 || ty < 0 || tx >= m.w || ty >= m.h) continue;
+        if (fog && !w.vision.vis[ty * m.w + tx]) continue;
+        if (n >= meshes[0].instanceMatrix.count) break;
+        this.tmpQ.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, ((2 - v.h) * Math.PI) / 2);
+        this.tmpM.compose(this.tmpP.set(mm(x), h, mm(y)), this.tmpQ, this.tmpS.set(1, 1, 1));
+        const cols = paint(v);
+        meshes.forEach((mesh, k) => {
+          mesh.setMatrixAt(n, this.tmpM);
+          mesh.setColorAt(n, this.tmpC.setHex(cols[k]));
+        });
+        n++;
+      }
+      for (const mesh of meshes) {
+        mesh.count = n;
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      }
+    };
+    if (this.trainMesh && m.rail) put(trainsAt(m, w.tick), trainsAt(m, w.tick - 1), m.rail.h / 10, [this.trainMesh], (v) => [v.paint ? 0xd0c49a : 0xb8b3a4]);
+    if (this.skyMesh && this.skyTop && m.skyway)
+      put(skyCarsAt(m, w.tick), skyCarsAt(m, w.tick - 1), m.skyway.h / 10, [this.skyMesh, this.skyTop], (v) => [CAR_PAINT[v.paint % CAR_PAINT.length], 0x1c1d22]);
   }
 
   private carCap = 0;

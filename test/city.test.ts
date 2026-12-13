@@ -69,7 +69,7 @@ describe('city blocks', () => {
 });
 
 describe('raised walkways', () => {
-  const walkIds = (w: World): number[] => (w.map.roofs ?? []).flatMap((r, k) => (r.walk ? [k + 1] : []));
+  const walkIds = (w: World): number[] => (w.map.roofs ?? []).flatMap((r, k) => (r.walk && !r.station ? [k + 1] : []));
 
   it('puts a few short straight footbridges between facing buildings, and one long straight walkway', () => {
     for (const seed of [1, 2, 3, 4]) {

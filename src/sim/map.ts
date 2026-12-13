@@ -40,6 +40,21 @@ export interface GameMap {
   /** 1 = a raised walkway (its layer id in `roof`) passes over this open tile:
    *  walkable underneath on the ground and on top on the walkway. */
   deck?: Uint8Array;
+  /** A raised railway along one street (see addWalkways). */
+  rail?: Transit;
+  /** A raised expressway along one street the other way. */
+  skyway?: Transit;
+}
+
+/** A raised line along a whole street: vert = runs north-south; c = the
+ *  street's first road column (or row); h = deck height in decimetres;
+ *  stations: platform stretches along it, first and last tile (rail only),
+ *  on the east (or south) side or the other. */
+export interface Transit {
+  vert: boolean;
+  c: number;
+  h: number;
+  stations: { b0: number; b1: number; east: boolean }[];
 }
 
 /** Height of a car in decimetres (a low obstacle: half cover, shot over). */
@@ -50,6 +65,8 @@ export interface RoofInfo {
   landings: number[];
   /** A raised walkway or footbridge, not a building's roof. */
   walk?: boolean;
+  /** A railway station's platform (also a walkway). */
+  station?: boolean;
 }
 
 export function idx(m: GameMap, x: number, y: number): number {
@@ -569,6 +586,13 @@ export const BRIDGE_EVERY = 20;
 /** One long straight walkway along a street on a city of at least this many blocks. */
 export const WALKWAY_MIN = 25;
 
+/** Raised railway and expressway: deck heights (decimetres), the fewest blocks
+ *  a city needs to get them, and a pillar every this many tiles. */
+export const RAIL_HEIGHT = 60;
+export const SKYWAY_HEIGHT = 90;
+export const TRANSIT_MIN = 20;
+export const PILLAR_EVERY = 12;
+
 /**
  * A few footbridges, each straight across one street between two buildings
  * that face each other across it. Each is a layer of its own, like a roof:
@@ -640,6 +664,93 @@ function addWalkways(m: GameMap, blocks: number): void {
     for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) out.push(at(vert, a, b));
     return out;
   };
+
+  // a raised railway along one whole street and an expressway along another the
+  // other way, before the walkways so they keep clear of both. Each stands on
+  // pillars on the pavement; the railway has stations, platforms reached by stairs.
+  if (blocks >= TRANSIT_MIN) addTransit();
+  function addTransit(): void {
+    const trng = seedRng((m.seed ^ 0x7a1_c0de) >>> 0);
+    const whole = (vert: boolean, c: number): boolean => {
+      const len = vert ? m.h : m.w;
+      if (c + ROAD_WIDTH >= (vert ? m.w : m.h) - 1) return false;
+      for (let b = 1; b < len - 1; b++) for (let a = c; a < c + ROAD_WIDTH; a++) if (!isRoad(...at(vert, a, b), m)) return false;
+      return true;
+    };
+    const pick = (vert: boolean): number => {
+      const n = vert ? K : L;
+      const opts: number[] = [];
+      for (let k = 1; k < n; k++) if (whole(vert, k * P)) opts.push(k * P);
+      return opts.length ? opts[nextInt(trng, opts.length)] : -1;
+    };
+    const railVert = nextInt(trng, 2) === 0;
+    const railC = pick(railVert);
+    const skyC = pick(!railVert);
+    const line = (vert: boolean, c: number, h: number): Transit => {
+      const len = vert ? m.h : m.w;
+      // nothing else raised along this street
+      for (let b = 0; b < len; b++) {
+        for (let a = c - 2; a <= c + ROAD_WIDTH + 1; a++) {
+          const [x, y] = at(vert, a, b);
+          if (inBounds(m, x, y)) used[y * m.w + x] = 1;
+        }
+      }
+      return { vert, c, h, stations: [] };
+    };
+    const pillars = (t: Transit): void => {
+      const len = t.vert ? m.h : m.w;
+      for (let b = PILLAR_EVERY >> 1; b < len - 1; b += PILLAR_EVERY) {
+        for (const a of [t.c - 1, t.c + ROAD_WIDTH]) {
+          const [x, y] = at(t.vert, a, b);
+          if (!open(x, y)) continue;
+          const i = y * m.w + x;
+          if (isRoad(x, y, m) || m.blocked[i] || roof[i] || stair[i] || deck[i] || (m.park && m.park[i])) continue;
+          m.blocked[i] = 1;
+          m.height[i] = t.h;
+          if (m.low) m.low[i] = 0;
+        }
+      }
+    };
+    const clearGround = ([x, y]: T): boolean => {
+      const i = y * m.w + x;
+      return open(x, y) && !isRoad(x, y, m) && !m.blocked[i] && !roof[i] && !stair[i];
+    };
+    if (railC >= 0) {
+      const t = line(railVert, railC, RAIL_HEIGHT);
+      // stations every other block: a platform on one side over the pavement
+      // and the kerb lane, a stair head at each end and a stair beyond it
+      const segs = Math.floor(((railVert ? m.h : m.w) - 1 - ROAD_WIDTH) / P);
+      for (let l = 1; l < segs; l += 2) {
+        const first = nextInt(trng, 2) === 1;
+        // the long platform on either side, else a shorter one
+        const tries: [boolean, number][] = [[first, 0], [!first, 0], [first, 3], [!first, 3]];
+        for (const [east, cut] of tries) {
+          const pave = east ? railC + ROAD_WIDTH : railC - 1;
+          const kerb = east ? railC + ROAD_WIDTH - 1 : railC;
+          // the whole pavement between two crossings, less a tile at each end for the stairs
+          const b0 = l * P + ROAD_WIDTH + 1 + cut;
+          const b1 = (l + 1) * P - 2 - cut;
+          const decks = [...rect(railVert, pave, pave, b0 + 1, b1 - 1), ...rect(railVert, kerb, kerb, b0, b1)];
+          if (decks.some(([x, y]) => !open(x, y) || (!isRoad(x, y, m) && m.blocked[y * m.w + x]) || (m.park && m.park[y * m.w + x]) || roof[y * m.w + x])) continue;
+          const heads = [at(railVert, pave, b0), at(railVert, pave, b1)];
+          const lands = [at(railVert, pave, b0 - 1), at(railVert, pave, b1 + 1)];
+          // the street is marked used, so check the ends here rather than with fits
+          if (!heads.every(clearGround) || !lands.every(clearGround)) continue;
+          build({ decks, heads, landings: lands.map((x) => [x]) }, lands, RAIL_HEIGHT);
+          roofs[roofs.length - 1].station = true;
+          t.stations.push({ b0, b1, east });
+          break;
+        }
+      }
+      pillars(t);
+      m.rail = t;
+    }
+    if (skyC >= 0) {
+      const t = line(!railVert, skyC, SKYWAY_HEIGHT);
+      pillars(t);
+      m.skyway = t;
+    }
+  }
 
   // footbridges: straight across one street between two buildings whose faces
   // sit right at the pavement, directly opposite each other. The deck spans the

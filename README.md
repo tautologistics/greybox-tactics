@@ -181,6 +181,12 @@ The in-game `?` button lists every control. Short version:
   Like a roof, a bridge gives the high ground. Bigger cities also get one long
   straight walkway along a street, over the pavement and the kerb lane for two
   blocks, with a stair at each end.
+- **Railway and expressway:** cities of 128 m and up get a raised railway down
+  one street and a raised expressway down a street the other way, each on
+  pillars along the pavement. Trains run both ways to a timetable and stop at
+  stations; climb the stairs at either end of a station to stand on its
+  platform. Expressway traffic runs over the city without touching the
+  streets below. Neither can be boarded or shot at yet.
 - **Testing ground:** Settings → Testing ground opens a small empty block with
   only your squad, paused. Pick Gang, Police, Civilians or Car and tap the map
   to place them (tap the button again or Esc to stop). Set gangs to Hold fire,
