@@ -33,10 +33,10 @@ slice done). See `roadmap.md`.
 0. Chris to play the skirmish with cover: is cover readable, does stepping into
    cover feel right or override his positioning too much (could be a stance or
    a setting).
-2. Balance: in a probe (4 agents ordered to attack every 10 s against 2
-   squads, seeds 7/11/23) the squad is wiped every time, before and after
-   ammo. Needs the balance harness and likely squad-level focus (agents
-   chase one by one today).
+2. Balance: `npm run balance` baseline (2026-12-13, 20 seeds): 4 agents beat
+   1 squad 95%, 2 squads 55%; 2 agents beat 1 squad 55%. Tune after Chris
+   plays; an earlier "squad always wiped" probe was an artefact (it ordered
+   attacks on hostiles across the map one by one).
 3. Loot follow-ups: carry limit by weight or slots (loadout capacity idea),
    hostiles picking up guns, drops fading after a while.
 4. Police response to sirens and gunfire (also closes M1 item 4).

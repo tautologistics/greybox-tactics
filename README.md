@@ -30,6 +30,7 @@ npm install
 npm run check        # typecheck, unit tests, smoke test, build
 npm run build        # dist/index.html, open it in any browser
 npm run dev          # rebuild on change
+npm run balance      # skirmish win rates over many seeds (tuning numbers)
 node tools/sim-cli.ts run scenarios/squad-crossing.json
 node tools/sim-cli.ts map 1
 ```

@@ -1,5 +1,7 @@
 # Completed
 
+- 2026-12-13: Balance harness (`npm run balance`): scripted skirmishes over
+  many seeds, prints win rate, survivors, time and hit rates per scenario.
 - 2026-12-12: Ammo and hit markers: per-gun magazines and reload times as
   data, reload when empty, draw a loaded spare instead, top up out of a fight,
   rounds kept on drops; ammo strip under agent health, RLD on chips, X hit
