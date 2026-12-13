@@ -26,9 +26,7 @@
   (traffic routing off the lattice), districts deciding who lives where (gang
   turf in the market and industry, more police downtown, crowds by district),
   more landmarks (a canal with bridges, an elevated park, a stadium).
-- Public demo URL (Chris asked 2026-12-13): a GitHub Pages workflow that builds
-  on push, or Cloudflare Pages / Netlify from the private repo. Waiting on his
-  pick.
+- Public demo URL: done 2026-12-13 (GitHub Pages workflow, see decisions).
 - Procedural campaigns and objectives (Chris, 2026-12-12): generated mission
   goals, targets and chains of missions on top of the generated maps.
 - Ideas batch from Chris, 2026-12-12:
