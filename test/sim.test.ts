@@ -1,4 +1,4 @@
-import { POLICE_RESPONSE, WEAPONS } from '../src/content/combat.ts';
+import { LOOKOUT, POLICE_RESPONSE, WEAPONS } from '../src/content/combat.ts';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -1038,8 +1038,8 @@ describe('rooftops', () => {
 });
 
 describe('enemies on roofs', () => {
-  it('each hostile squad posts a rifleman on its own nearby roof, who holds it', () => {
-    const w = createWorld({ seed: 1, size: 192, civilians: 0, hostiles: 8, mission: true, lookouts: true });
+  it('hostile squads post lookouts on their own nearby roofs, who hold them', () => {
+    const w = createWorld({ seed: 1, size: 192, civilians: 0, hostiles: 16, mission: true, lookouts: true });
     const m = w.map;
     const look = w.units.filter((u) => u.post);
     const groups = new Set(w.units.filter((u) => u.kind === HOSTILE).map((u) => u.group));
@@ -1051,7 +1051,7 @@ describe('enemies on roofs', () => {
       expect(u.kind).toBe(HOSTILE);
       expect(u.layer).toBeGreaterThan(0);
       expect(m.roof![tileOf(u.y) * m.w + tileOf(u.x)]).toBe(u.layer);
-      expect(WEAPONS[u.weapon].id).toBe('rifle');
+      expect(u.weapon).toBe(LOOKOUT.weapon);
     }
     // even once alerted, a lookout stays on its roof rather than chasing
     for (const u of look) {

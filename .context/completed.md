@@ -1,5 +1,7 @@
 # Completed
 
+- 2026-12-13: Softened lookouts: every other squad, SMG, -15 aim, no height
+  spotting bonus until alerted. 4v1 75%, 4v2 45%, mission unchanged at 40%.
 - 2026-12-13: Enemies on roofs: rooftop lookouts (a rifleman per hostile group on
   a nearby roof, orange, hold their post, spot further, warn the squad),
   hostiles and police climb after agents on roofs, Settings toggle, balance

@@ -129,14 +129,20 @@ export const HEIGHT = {
   viewMax: 16,
 };
 
-/** Rooftop lookouts: one hostile per squad posted on a roof near where it starts. */
+/** Rooftop lookouts: a hostile posted on a roof near where its squad starts (every other squad). */
 export const LOOKOUT = {
-  /** Weapon carried (index into WEAPONS). */
-  weapon: 2,
+  /** Weapon carried (index into WEAPONS): an SMG, so a lookout watches and warns more than it snipes. */
+  weapon: 1,
   /** Only roofs within this many tiles of the squad's start. */
   reach: 28,
   /** Lowest roof worth posting on (decimetres). */
   minHeight: 40,
+  /** Share of the height view bonus a lookout gets for spotting before it is alerted (percent). */
+  spotPct: 0,
+  /** Accuracy taken off a lookout's shots (points): watchmen, not marksmen. */
+  aimPenalty: 15,
+  /** Post a lookout for every this-many hostile groups (1 = every group). */
+  every: 2,
 };
 
 /** How far (tiles) a unit will step to reach cover in a fight. */

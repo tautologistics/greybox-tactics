@@ -223,3 +223,14 @@ mission with 2 squads and police drops from 40% to 35%. The skirmish bot walks
 straight at the nearest hostile, often the lookout, so this overstates it; tune
 after Chris plays (candidates: a smaller spot bonus for unalerted lookouts, a
 lighter weapon, fewer lookouts).
+
+## 2026-12-13 Lookouts softened
+Chris asked to soften the lookouts and left the mix to me. Now (LOOKOUT in
+content/combat.ts): every other hostile group gets one (`every: 2`), it carries
+an SMG instead of the long rifle, takes 15 points off its accuracy
+(`aimPenalty`), and gets no height bonus to spotting until it's alerted
+(`spotPct: 0`). Balance (20 seeds): 4 agents vs 1 squad with lookout 75% (was
+45%, 95% without lookouts), vs 2 squads 45% (was 5%, 55% without), mission with
+2 squads and police 40% (same as without lookouts). Bot sweeps showed the
+lookout count and weapon matter most; the aim penalty and spotting change on
+their own moved the 1-squad case only 45% -> 60%.

@@ -546,7 +546,9 @@ function postLookouts(w: World): void {
   const used = new Set<number>();
   const groups = [...starts.keys()].sort((a, b) => a - b);
   const L = LOOKOUT;
-  for (const g of groups) {
+  for (let gi = 0; gi < groups.length; gi++) {
+    if (gi % L.every !== 0) continue;
+    const g = groups[gi];
     const s = starts.get(g)!;
     const sx = tileOf(s.x);
     const sy = tileOf(s.y);
@@ -1402,6 +1404,7 @@ export function hitChance(w: World, u: Unit, t: Unit, weapon = u.weapon): number
   let acc = wk.accuracy - idiv(wk.falloff * d, 10000) - (u.moving ? wk.moving : 0) - (t.moving ? 5 : 0);
   const high = above(w, u, t);
   if (high) acc += HEIGHT.aim;
+  if (u.post) acc -= LOOKOUT.aimPenalty;
   // cover only helps a unit that has stopped behind it
   if (!t.moving) acc -= COVER_PENALTY[coverFrom(w, t, u, high)];
   return acc < 5 ? 5 : acc > 95 ? 95 : acc;
@@ -1680,7 +1683,9 @@ function hostilesHear(w: World, inc: Incident, k: EventKind): void {
 
 /** The nearest agent this hostile can see, allowing for each agent's stance. */
 function spotAgent(w: World, u: Unit): Unit | null {
-  const base = UNIT_TYPES[1].spot + viewBonus(floorOf(w, u)) * TILE;
+  // a lookout on watch makes less of its height than one already alerted
+  const bonus = viewBonus(floorOf(w, u));
+  const base = UNIT_TYPES[1].spot + (u.post && !u.alert ? idiv(bonus * LOOKOUT.spotPct, 100) : bonus) * TILE;
   let best: Unit | null = null;
   let bd = Infinity;
   for (const a of w.units) {
