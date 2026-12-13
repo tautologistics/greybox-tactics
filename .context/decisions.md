@@ -366,3 +366,15 @@ paused. The 6/10/16 m ring button is gone: with an order armed, the press is
 the centre and dragging before release sets the radius (2 to 40 m; a plain
 tap gives Fire here 3 m, Guard and Patrol 10 m). On touch, an armed order
 skips the long-press facing path.
+
+## Tuning panel edits the content tables live (2026-12-13)
+The Tune behaviour panel writes straight into the exported content objects
+(AWARE, GANG, POLICE_RESPONSE, WEAPONS and the rest), which the sim reads every
+tick, so there is no second copy of the numbers. Values are stored as the raw
+integers the sim uses; the panel only converts units for display (m, s, m/s).
+Changes are kept in localStorage under `graybox-tactics.tuning.v1` as
+{id: raw value} and applied at load. A replay records them as `tuning`, but the
+sim hash does not include them: replaying with different values diverges.
+Values read only when a city is built (lookout hp and spacing, for example) are
+marked "next city". The registry lives in the client (src/client/tuning.ts) so
+the sim stays free of UI concerns.

@@ -147,6 +147,17 @@ export const AWARE = {
   investigate: 6000,
 };
 
+/** Gangs on the street. Distances mm, speeds mm per tick, times ticks. */
+export const GANG = {
+  /** Hunting without seeing anyone this long sends a squad back to patrolling. */
+  search: 500,
+  /** Anyone this close is noticed whichever way a gang member faces. */
+  closeNotice: 4000,
+};
+
+/** Walking pace of gangs on patrol and police looking round (mm per tick). */
+export const PACE = { patrol: 120 };
+
 /** Weapons an agent can carry (later: set by strength and endurance). */
 /** Ticks without a target before a unit tops up its magazines. */
 export const TOPUP_AFTER = 30;

@@ -1,5 +1,10 @@
 # Completed
 
+- 2026-12-13: Tune behaviour panel (Settings > Tune behaviour): every behaviour
+  number in tabs by actor and groups by behaviour, live edits, per-row and
+  per-tab reset, copy and paste as text, saved in localStorage, recorded in
+  replays. Gang search time, close-notice distance and patrol pace moved into
+  content (GANG, PACE). 3 unit tests and a smoke check.
 - 2026-12-13: Stealth and awareness: per-gang meter (src/content/combat.ts
   AWARE); Covert agents pass unless a gang is watchful or knows them; suspicion,
   investigate, cool-off; noises alert without identifying; HUD button and marks;

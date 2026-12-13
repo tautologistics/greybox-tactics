@@ -104,6 +104,13 @@ The in-game `?` button lists every control. Short version:
   unnoticed at zero. A noise sends a gang to look without telling them who.
   The HUD button shows SUSPICIOUS, KNOWN (seconds left) or HUNTED; an amber or
   orange mark beside a gang member's health bar shows its meter.
+- **Tune behaviour:** Settings > Tune behaviour lists every behaviour number
+  (cooldowns, distances, awareness rates, police timings, stance speeds,
+  weapon stats), in tabs by actor (Gangs, Police, Agents, Everyone, Traffic,
+  Weapons) and grouped by what each controls. Edits apply on the next tick and
+  are saved in this browser; "next city" rows apply to a new city. Copy and
+  Paste move a set of changes as text; replays record them. The numbers live in
+  `src/content/*.ts`; the panel's list is `src/client/tuning.ts`.
 - **Cars:** parked cars sit along the curbs (half cover). Traffic drives the
   lanes, stops for people on foot, squeezes past after a wait, and flees from
   gunfire. Tap a car with agents selected to get in (four seats, first in

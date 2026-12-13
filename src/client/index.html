@@ -93,6 +93,17 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
 .sheet h2 { margin: 0 0 8px; font-size: 16px; }
 .sheet h3 { margin: 14px 0 6px; font-size: 13px; color: var(--acc); text-transform: uppercase; letter-spacing: .04em; }
 .sheet table { border-collapse: collapse; width: 100%; }
+.tuneCard { max-width: 640px; }
+#tuneTabs { position: sticky; top: -16px; background: #222327; padding: 6px 0; z-index: 1; flex-wrap: wrap; }
+#tuneTabs button.on { outline: 2px solid var(--acc); }
+.tuneRow { display: grid; grid-template-columns: 1fr 84px 70px 30px; gap: 4px 8px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.tuneRow label b { font-weight: 500; font-size: 13px; display: block; }
+.tuneRow label small { color: var(--mut); font-size: 11px; display: block; }
+.tuneRow input { width: 100%; }
+.tuneRow .unit { color: var(--mut); font-size: 12px; }
+.tuneRow .tuneReset { visibility: hidden; padding: 2px 6px; }
+.tuneRow.changed .tuneReset { visibility: visible; }
+.tuneRow.changed input { outline: 2px solid #ffb35a; }
 .agentCard { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
 .agentCard .head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
 .agentCard .head b { font-size: 14px; }
@@ -256,6 +267,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
       <tr><td>Cover</td><td>Low, warm-tinted obstacles (crates, cars, planters, low walls) give half cover and can be shot over; standing against a wall or building corner gives full cover, and units lean round it to shoot. In a fight, units in the open step into cover within 4 m. A mark beside the health bar shows cover held (amber half, pale full); ghost rings in a move preview turn amber or pale where a spot has cover beside it.</td></tr>
       <tr><td>Awareness</td><td>Gangs take Covert agents for people on the street and leave them alone, so a Covert squad can walk past. Agents in Ready or Aggressive stance, or who fired in the last 20 seconds, are recognised on sight and set the gang off. Watchful gangs (those with a lookout on a roof, and the target's guards) grow suspicious of a Covert agent they can see: an amber mark grows beside their health bar, faster the closer you are, and the squad stops and comes over to look. Back off out of view and it drains away; let it fill and they know you. A gang that has seen you fight knows your agents on sight, Covert or not, until it has lost sight of you for a while (orange mark). The button at the top shows the most alarmed gang: SUSPICIOUS, KNOWN with the seconds left, or HUNTED. Tap it to look at them. A noise sends a gang to look, but they still need to see who did it.</td></tr>
       <tr><td>Cars</td><td>Cars park along the curbs, never in the crossings, and give half cover. Traffic drives the streets in its lanes, stops for anyone on foot in the way, and scatters away from gunfire and explosions. Tap a car (parked or in traffic) with agents selected: they walk over and get in, up to four, and the first one in drives. With them inside, tap the ground and they drive there by road. People in a car can't shoot or be shot. Exit car (or I) gets them out and parks the car. Settings: Traffic sets how busy the streets are in the next city.</td></tr>
+      <tr><td>Tune behaviour</td><td>Settings > Tune behaviour opens every behaviour number, grouped by who it affects (Gangs, Police, Agents, Everyone, Traffic, Weapons) and then by what it controls: how close gangs notice you, how fast awareness fills and drains, how long they hunt, when police arrive, stance speeds, weapon ranges and more. Change a number and it applies at once; a changed row gets an outline and a ↺ to put it back. Rows marked "next city" apply when you start a new city. Your changes are kept on this device. Copy gives you the changes as text to paste back later or send on.</td></tr>
       <tr><td>Covert / Ready / Aggressive</td><td>Stance for the selection. Covert is slower, noticed from about half as far, holds fire until shot at, and passes for people on the street (see Awareness). Ready fires at enemies in range. Aggressive also closes in on enemies in sight and is easier to notice.</td></tr>
       <tr><td>Route button</td><td>Turn it on, then tap a series of points: the first tap starts a route, each tap after adds a waypoint. Turn it off to go back to plain taps.</td></tr>
       <tr><td>Press and hold, then drag</td><td>With a selection: drag the arrow to set the facing, release to send. With none: draw a selection box.</td></tr>
@@ -312,6 +324,23 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
   </div>
 </div>
 
+<div class="sheet" id="tuneSheet" role="dialog" aria-label="Tune behaviour">
+  <div class="card tuneCard">
+    <button class="close" data-close>Close</button>
+    <h2>Tune behaviour</h2>
+    <p class="hint" style="margin:0 0 6px">Every number behind how gangs, police, agents, traffic and weapons behave. Changes take effect at once (a few only in the next city), stay saved on this device, and ↺ puts one back. <span id="tuneCount"></span>.</p>
+    <div class="row" id="tuneTabs"></div>
+    <div id="tuneBody"></div>
+    <div class="row" style="margin-top:12px">
+      <button id="tuneResetTab">Reset this tab</button>
+      <button id="tuneResetAll">Reset all</button>
+      <button id="tuneCopy">Copy changed values</button>
+      <button id="tunePaste">Apply values from the box</button>
+    </div>
+    <textarea id="tuneText" rows="3" placeholder="Copied values appear here; paste values here and press Apply" style="width:100%;margin-top:8px;font:12px monospace;background:#18191c;color:var(--txt,#ddd);border:1px solid var(--line);border-radius:8px"></textarea>
+  </div>
+</div>
+
 <div class="sheet" id="setSheet" role="dialog" aria-label="Settings">
   <div class="card">
     <button class="close" data-close>Close</button>
@@ -352,6 +381,9 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
       <button id="newCityBtn">New random city</button>
       <button id="addAgentBtn">Add agent</button>
       <button id="replayBtn">Copy replay</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button id="tuneOpenBtn">Tune behaviour</button>
     </div>
     <h2 style="margin-top:14px">Test events at the view centre</h2>
     <div class="row">

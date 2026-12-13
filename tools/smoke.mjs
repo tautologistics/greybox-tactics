@@ -402,6 +402,31 @@ if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stan
     if (mission.state !== 2 || !mission.result || mission.title !== 'Mission complete') errors.push('reaching extraction did not win and show the result');
   }
 }
+// tuning sheet: opens from Settings, tabs by actor, an edit is saved and takes effect, reset clears it
+{
+  const d = w.document;
+  d.getElementById('setBtn').click();
+  d.getElementById('tuneOpenBtn').click();
+  const tune = { open: d.getElementById('tuneSheet').classList.contains('open'), tabs: d.querySelectorAll('#tuneTabs button').length, rows: d.querySelectorAll('#tuneBody .tuneRow').length };
+  const inp = d.getElementById('tune-AWARE.know');
+  if (inp) {
+    inp.value = '0.8' === inp.value ? '0.7' : '700';
+    inp.dispatchEvent(new w.Event('change'));
+    tune.saved = JSON.parse(w.localStorage.getItem('graybox-tactics.tuning.v1') || '{}')['AWARE.know'];
+    tune.changed = inp.closest('.tuneRow').classList.contains('changed');
+    tune.button = d.getElementById('tuneOpenBtn').textContent;
+  }
+  d.querySelectorAll('#tuneTabs button')[5].click();
+  tune.weaponRows = d.querySelectorAll('#tuneBody .tuneRow').length;
+  d.getElementById('tuneResetAll').click();
+  tune.cleared = w.localStorage.getItem('graybox-tactics.tuning.v1') === null;
+  d.getElementById('tuneSheet').querySelector('[data-close]').click();
+  console.log(JSON.stringify(tune));
+  if (!tune.open || tune.tabs !== 6 || tune.rows < 10) errors.push('tuning sheet did not open with its tabs and rows');
+  if (tune.saved !== 700 || !tune.changed) errors.push('a tuning edit was not saved or marked: ' + JSON.stringify(tune));
+  if (tune.weaponRows < 40) errors.push('weapons tab is missing rows');
+  if (!tune.cleared) errors.push('Reset all did not clear the saved tuning');
+}
 const problems = [...errors];
 if (st.renders < 50) problems.push(`only ${st.renders} frames rendered`);
 if (ordersAfterMouse < 2) problems.push('mouse orders were not issued');

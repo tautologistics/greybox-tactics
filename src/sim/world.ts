@@ -14,7 +14,7 @@ import { EVENT_KINDS, type EventKind } from '../content/events.ts';
 import { DRIVEN, PARKED, TRAFFIC, applyCells, exitSpot, parkedFromMap, planDrive, spawnTraffic, stamp, stepVehicles, unstamp, vehicleById, type Vehicle } from './vehicle.ts';
 import { VEHICLE } from '../content/vehicles.ts';
 import { AGENT_BUILDS, STAT_EFFECT, capacity, type AgentBuild } from '../content/agents.ts';
-import { CARRY_MAX, HEIGHT, POLICE_RESPONSE, TOPUP_AFTER, COVER_PENALTY, COVER_SEEK_TILES, PICKUP_REACH, SWITCH_TICKS, DEFAULT_STANCE, HOSTILES_SEEK_COVER, LOOKOUT, STANCES, UNIT_TYPES, WEAPONS, CLOSE_RANGE, SUPPRESS, REACTION, DUTY, AWARE } from '../content/combat.ts';
+import { CARRY_MAX, HEIGHT, POLICE_RESPONSE, TOPUP_AFTER, COVER_PENALTY, COVER_SEEK_TILES, PICKUP_REACH, SWITCH_TICKS, DEFAULT_STANCE, HOSTILES_SEEK_COVER, LOOKOUT, STANCES, UNIT_TYPES, WEAPONS, CLOSE_RANGE, SUPPRESS, REACTION, DUTY, AWARE, GANG, PACE } from '../content/combat.ts';
 
 export const TICK_HZ = 20;
 export const TICK_MS = 1000 / TICK_HZ;
@@ -762,7 +762,7 @@ function postLookouts(w: World): void {
       u.fx = fx;
       u.fy = fy;
     }
-    u.maxSpeed = u.speed = PATROL_SPEED;
+    u.maxSpeed = u.speed = PACE.patrol;
     w.units.push(u);
   }
 }
@@ -778,7 +778,7 @@ function lookoutThink(w: World, u: Unit): void {
       if (u.moving) stopHere(u);
       return;
     }
-    if (w.tick - u.alertTick > 500) u.alert = 0;
+    if (w.tick - u.alertTick > GANG.search) u.alert = 0;
   }
   if (u.moving || (w.tick + u.id) % 20 !== 0) return;
   if (dist(u.x, u.y, u.postX, u.postY) > 1500) {
@@ -1645,8 +1645,6 @@ function updateIncidents(w: World): void {
 
 // ---------------------------------------------------------------- combat
 
-const PATROL_SPEED = 120; // 2.4 m/s
-const CLOSE_NOTICE = 4000; // anyone this close is noticed whichever way they face
 const COVERT = 0; // index of the Covert stance in STANCES
 
 /**
@@ -2180,7 +2178,7 @@ function hostileWatch(w: World, u: Unit): void {
     const knows = h.meter >= AWARE.know || a.stance !== COVERT || a.wanted > w.tick;
     if (!knows && !keen) continue;
     // a wide forward view, except at very close range
-    if (d > CLOSE_NOTICE && u.fx * (a.x - u.x) + u.fy * (a.y - u.y) < -idiv(d * ONE, 3)) continue;
+    if (d > GANG.closeNotice && u.fx * (a.x - u.x) + u.fy * (a.y - u.y) < -idiv(d * ONE, 3)) continue;
     if (!clearLine(w, u, a)) continue;
     if (knows) {
       known = a;
@@ -2215,7 +2213,7 @@ function suspiciousThink(w: World, u: Unit, h: Heat): void {
     const ids: number[] = [];
     for (const v of w.units) {
       if (v.kind !== HOSTILE || v.group !== u.group || v.hp <= 0 || v.post) continue;
-      v.maxSpeed = PATROL_SPEED;
+      v.maxSpeed = PACE.patrol;
       ids.push(v.id);
     }
     applyMove(w, { t: 'move', ids, x: h.x, y: h.y, formation: 'wedge', spacing: 1600, together: true });
@@ -2283,7 +2281,7 @@ function hostileThink(w: World, u: Unit): void {
     const ids: number[] = [];
     for (const v of w.units) {
       if (v.kind !== HOSTILE || v.group !== u.group || v.hp <= 0 || v.post) continue;
-      v.maxSpeed = PATROL_SPEED;
+      v.maxSpeed = PACE.patrol;
       ids.push(v.id);
     }
     applyMove(w, { t: 'move', ids, x: tileCenter(t[0]), y: tileCenter(t[1]), formation: 'wedge', spacing: 1600, together: true });
@@ -2305,10 +2303,10 @@ function hostileThink(w: World, u: Unit): void {
     return;
   }
   if (u.moving) return;
-  if (w.tick - u.alertTick > 500) {
+  if (w.tick - u.alertTick > GANG.search) {
     // nothing for 25 s: back to patrolling
     u.alert = 0;
-    u.maxSpeed = PATROL_SPEED;
+    u.maxSpeed = PACE.patrol;
     u.idle = 60 + nextInt(w.rng, 100);
     return;
   }
@@ -2481,7 +2479,7 @@ function policeThink(w: World, u: Unit): void {
     if (u.moving) return;
     if (w.tick - u.alertTick > POLICE_RESPONSE.search) {
       u.alert = 0;
-      u.maxSpeed = PATROL_SPEED;
+      u.maxSpeed = PACE.patrol;
       u.idle = 20;
       if (sq && !sq.leaving) sq.until = Math.max(sq.until, w.tick + (POLICE_RESPONSE.stay >> 1));
       return;
@@ -2495,12 +2493,12 @@ function policeThink(w: World, u: Unit): void {
   for (const v of w.units) if (v.kind === POLICE && v.group === u.group && v.hp > 0 && v.alert) return;
   if (sq.leaving) {
     if (dist(u.x, u.y, sq.exitX, sq.exitY) < 4000 || w.tick > sq.until + 1200) despawnSquad(w, sq);
-    else if ((w.tick + u.id) % 20 === 0) sendSquad(w, sq.group, sq.exitX, sq.exitY, PATROL_SPEED);
+    else if ((w.tick + u.id) % 20 === 0) sendSquad(w, sq.group, sq.exitX, sq.exitY, PACE.patrol);
     return;
   }
   if (w.tick >= sq.until) {
     sq.leaving = 1;
-    sendSquad(w, sq.group, sq.exitX, sq.exitY, PATROL_SPEED);
+    sendSquad(w, sq.group, sq.exitX, sq.exitY, PACE.patrol);
     return;
   }
   if (u.idle > 0) {
@@ -2510,7 +2508,7 @@ function policeThink(w: World, u: Unit): void {
   // look round the scene
   u.idle = 30 + nextInt(w.rng, 50);
   const t = sceneTile(w, sq.x, sq.y);
-  if (t) sendSquad(w, sq.group, tileCenter(t[0]), tileCenter(t[1]), PATROL_SPEED);
+  if (t) sendSquad(w, sq.group, tileCenter(t[0]), tileCenter(t[1]), PACE.patrol);
 }
 
 /** Can u land a shot on the spot (x, y) from where it stands, with some gun it carries? */
