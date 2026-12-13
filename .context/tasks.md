@@ -93,14 +93,14 @@ slice done), M3 Verticality (rooftops done). See `roadmap.md`.
 Chris's rule: mechanics before looks ("A game that sucks to play can look
 amazing and it'll still suck"). Everything below is to be built now, in this
 order (dependencies first):
-1. Hold: one button freezes the selection in place while you plan paths and
+1. ~~Hold: one button freezes the selection in place while you plan paths and
    orders; releasing it lets each agent carry on. Chosen over pausing because
    online play can't pause. Also a hold point on a route: an agent stops there
    and doesn't go on to the next points until that hold is released, so agents
-   can be put in position and released together.
-2. Minimap turns with the camera; drag sets formation width (line length).
-3. Guarded zones ("hornet nest"): defenders escalate in levels the closer you
-   come; escalation factors go in the tuning panel.
+   can be put in position and released together.~~ Done 2026-12-13.
+2. ~~Minimap turns with the camera; drag sets formation width (line length).~~ Done 2026-12-13.
+3. ~~Guarded zones ("hornet nest"): defenders escalate in levels the closer you
+   come; escalation factors go in the tuning panel.~~ Done 2026-12-13.
 4. ~~Pick-up list: tap a body, choose what to take.~~ Done 2026-12-13.
 5. ~~Police escalation while wanted (more squads, heavier guns); gangs warn each
    other (shared awareness).~~ Done 2026-12-13.
@@ -122,8 +122,8 @@ lockpicking, hacking, hotwiring (need gated areas and buildings first); loot
 follow-ups; more mission types.
 
 ## Behaviour and awareness (Chris, 2026-12-13)
-1. Guarded zones ("hornet nest"): a compound, building, car or object whose
-   defenders get far more aggressive the closer you come; several levels.
+1. ~~Guarded zones ("hornet nest"): a compound, building, car or object whose
+   defenders get far more aggressive the closer you come; several levels.~~ Done 2026-12-13.
 2. ~~Covert agents walk the streets unnoticed; watchful squads grow suspicious~~
    done 2026-12-13 (see decisions: Awareness as a per-gang meter).
 3. ~~Awareness rises while seen and cools off out of sight~~ done 2026-12-13.
