@@ -267,15 +267,18 @@ st.stanceRow = w.document.querySelectorAll('[data-stance].on').length;
   const foe = gw.units.find((u) => u.kind === 2 && u.hp > 0 && !gw.vision.vis[Math.floor(u.y / 1000) * gw.map.w + Math.floor(u.x / 1000)]);
   if (ag && foe) {
     w.graybox.resetContact();
-    foe.x = ag.x + 4000;
+    // right beside the agent, so no wall can hide it (4 m off sometimes landed behind a building)
+    foe.x = ag.x + 1500;
+    // tough enough to outlast a slow frame: the squad can drop it between two frames otherwise
+    foe.hp = foe.maxHp = 100000;
     foe.y = ag.y;
     foe.layer = ag.layer;
     foe.path = [];
     foe.moving = false;
-    for (let i = 0; i < 20 && !w.graybox.paused; i++) await sleep(50);
+    for (let i = 0; i < 40 && !w.graybox.paused; i++) await sleep(50);
   }
   st.contactPause = w.graybox.paused;
-  if (!st.contactPause) errors.push('an enemy coming into sight did not pause the game');
+  if (!st.contactPause) errors.push('an enemy coming into sight did not pause the game ' + JSON.stringify({ ag: ag && { ride: ag.ride, layer: ag.layer, x: ag.x, y: ag.y }, foe: foe && { ride: foe.ride, alert: foe.alert, hp: foe.hp, layer: foe.layer }, vis: foe && gw.vision.vis[Math.floor(foe.y / 1000) * gw.map.w + Math.floor(foe.x / 1000)], tick: gw.tick }));
   st.pausedBar = w.document.getElementById('pausedBar').classList.contains('show');
   if (!st.pausedBar) errors.push('no Paused bar while paused');
   w.document.getElementById('resumeBtn').click();

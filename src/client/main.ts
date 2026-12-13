@@ -1791,6 +1791,12 @@ function spacingForDrag(len: number): number | null {
 function updateFacingPreview(x: number, y: number): void {
   if (!orderPoint) return;
   const f = facingFrom(x, y);
+  // say when the drag has started setting the width, and how far apart they'll stand
+  modeTag.textContent = facingSpacing
+    ? `Width set: ${(facingSpacing / 1000).toFixed(1)} m apart. Release to send`
+    : selected.size > 1
+      ? 'Drag to set facing; drag further out to set the width. Release to send'
+      : 'Drag to set facing, release to send';
   const plan = previewFor(orderPoint[0], orderPoint[1], f, orderQueue);
   scene.setPreview(plan, true);
   previewHold = 0;
@@ -1803,7 +1809,6 @@ function beginFacing(sx: number, sy: number, shift = false): boolean {
   orderQueue = wantQueue(shift);
   facingSpacing = null;
   mode = 'facing';
-  modeTag.textContent = 'Drag to set facing (further out sets the width), release to send';
   modeTag.style.display = 'block';
   updateFacingPreview(sx, sy);
   return true;
