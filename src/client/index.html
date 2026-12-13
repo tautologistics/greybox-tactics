@@ -261,6 +261,8 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
     <div class="row" id="gangPosture"></div>
     <div class="lbl">Police</div>
     <div class="row" id="policePosture"></div>
+    <div class="lbl">Enemy strength</div>
+    <div class="row"><button id="rangeLvDown" title="Weaker enemies, as in earlier missions (restarts the setup)">−</button><span id="rangeLv" style="align-self:center;min-width:72px;text-align:center"></span><button id="rangeLvUp" title="Stronger enemies, as in later missions (restarts the setup)">+</button></div>
     <div class="row"><button id="rangeCorrupt" title="Corrupt police side with the gangs against your agents (restarts the setup)">Corrupt cops</button></div>
     <div class="lbl">Clear</div>
     <div class="row">
@@ -472,6 +474,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
       <select id="sSize"><option value="128">128 m</option><option value="192">192 m</option><option value="256">256 m</option></select></div>
     <div class="set"><label for="sMiniLarge">Large minimap</label><input type="checkbox" id="sMiniLarge"></div>
     <div class="set"><label for="sInc">Alerts</label><input type="checkbox" id="sInc"></div>
+    <div class="set"><label for="sLevel">Mission number: enemies are weaker early and get tougher and hit harder each mission, up to mission 8 (next city)</label><input type="number" id="sLevel" min="1" max="99"></div>
     <div class="set"><label for="sSeed">City seed</label><input type="number" id="sSeed" min="1" max="999999"></div>
     <div class="row" style="margin-top:12px">
       <button id="restartBtn">Restart with these settings</button>

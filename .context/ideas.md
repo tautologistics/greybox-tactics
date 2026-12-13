@@ -78,4 +78,4 @@
   (vehicle.ts is single-level today): a road layer like the walkway decks,
   lane graph links for ramps, and cars on the overpass skipped by ground
   collisions and run-overs.
-- **Difficulty ramp.** Chris asked for gentler fights "at least early on in the game progression". FIGHT_PACE is global today; a campaign could scale enemy toughness and damage by mission tier.
+- **Difficulty ramp (done 2026-12-13, see decisions).** Still open: scale enemy numbers, weapons and lookouts by mission too, and agent upgrades to answer the later missions.

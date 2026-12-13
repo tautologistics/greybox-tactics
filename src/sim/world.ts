@@ -16,7 +16,7 @@ import { carriageAt, trainState, type TrainState } from './transit.ts';
 import { DRIVEN, PARKED, TRAFFIC, applyCells, arrivalCar, exitSpot, onCar, parkedFromMap, placeCar, planDrive, spawnTraffic, stamp, stepVehicles, unstamp, vehicleById, type Vehicle } from './vehicle.ts';
 import { EMS, GANG_BACKUP, PAINT_AMBULANCE, PAINT_FIRE, PAINT_GANG, PAINT_POLICE, VEHICLE } from '../content/vehicles.ts';
 import { AGENT_BUILDS, STAT_EFFECT, capacity, type AgentBuild } from '../content/agents.ts';
-import { CARRY_MAX, HEIGHT, POLICE_RESPONSE, TOPUP_AFTER, COVER_PENALTY, COVER_SEEK_TILES, PICKUP_REACH, SWITCH_TICKS, DEFAULT_STANCE, HOSTILES_SEEK_COVER, LOOKOUT, STANCES, UNIT_TYPES, WEAPONS, CLOSE_RANGE, SUPPRESS, REACTION, DUTY, AWARE, GANG, PACE, ZONE, POLICE_HEAT, GANG_WORD, FIGHT_PACE } from '../content/combat.ts';
+import { CARRY_MAX, HEIGHT, POLICE_RESPONSE, TOPUP_AFTER, COVER_PENALTY, COVER_SEEK_TILES, PICKUP_REACH, SWITCH_TICKS, DEFAULT_STANCE, HOSTILES_SEEK_COVER, LOOKOUT, STANCES, UNIT_TYPES, WEAPONS, CLOSE_RANGE, SUPPRESS, REACTION, DUTY, AWARE, GANG, PACE, ZONE, POLICE_HEAT, GANG_WORD, FIGHT_PACE, ENEMY_RAMP } from '../content/combat.ts';
 
 export const TICK_HZ = 20;
 export const TICK_MS = 1000 / TICK_HZ;
@@ -398,6 +398,9 @@ export interface WorldOptions {
   police?: boolean;
   /** Set up an eliminate-and-extract mission. */
   mission?: boolean;
+  /** Mission number in the campaign (1 = first): enemies get tougher and hit
+   *  harder as it rises (ENEMY_RAMP). 0 = base tuning. */
+  level?: number;
   /** Each hostile squad (and the mission's guards) posts a rifleman on a nearby roof. */
   lookouts?: boolean;
   /** The player's agents: a build and starting kit each. Replaces `agents` when given. */
@@ -688,6 +691,7 @@ export function createWorld(o: WorldOptions): World {
     hostiles: Math.max(0, Math.min(32, o.hostiles ?? 0)),
     police: o.police ?? false,
     mission: o.mission ?? false,
+    level: Math.max(0, Math.min(99, Math.floor(o.level ?? 0))),
     lookouts: o.lookouts ?? false,
     squad: (o.squad ?? []).filter((q) => AGENT_BUILDS[q.build]).slice(0, 12),
     traffic: Math.max(0, Math.min(200, o.traffic ?? 0)),
@@ -3640,12 +3644,29 @@ function shotSuppress(wk: { suppress: number }): number {
   return idiv(wk.suppress * 100, Math.max(1, FIGHT_PACE.rate));
 }
 
-/** Hit points a weapon hit takes, with FIGHT_PACE applied (toughness only for fighters). */
-function hitDamage(wk: { damage: number }, t: Unit): number {
+/** Enemy toughness and damage percent at this world's mission number (ENEMY_RAMP). */
+export function enemyRamp(w: World): { toughness: number; damage: number } {
+  const lv = w.opts.level ?? 0;
+  if (lv <= 0) return { toughness: 100, damage: 100 };
+  const up = (lv - 1) * ENEMY_RAMP.step;
+  return {
+    toughness: Math.max(10, Math.min(ENEMY_RAMP.max, ENEMY_RAMP.toughness + up)),
+    damage: Math.max(10, Math.min(ENEMY_RAMP.max, ENEMY_RAMP.damage + up)),
+  };
+}
+
+/** Hit points a weapon hit takes, with FIGHT_PACE applied (toughness only for
+ *  fighters) and the mission's enemy ramp (enemies' toughness, their hits on agents). */
+function hitDamage(w: World, wk: { damage: number }, t: Unit, src: Unit): number {
   let d = wk.damage * FIGHT_PACE.damage;
-  if (t.kind === AGENT) d = idiv(d, Math.max(1, idiv(FIGHT_PACE.toughness * FIGHT_PACE.agents, 100)));
-  else if (t.kind === HOSTILE || t.kind === POLICE) d = idiv(d, Math.max(1, FIGHT_PACE.toughness));
-  else d = idiv(d, 100);
+  const ramp = enemyRamp(w);
+  if (t.kind === AGENT) {
+    d = idiv(d, Math.max(1, idiv(FIGHT_PACE.toughness * FIGHT_PACE.agents, 100)));
+    if (src.kind === HOSTILE || src.kind === POLICE) d = idiv(d * ramp.damage, 100);
+  } else if (t.kind === HOSTILE || t.kind === POLICE) {
+    d = idiv(d, Math.max(1, FIGHT_PACE.toughness));
+    if (src.kind === AGENT) d = idiv(d * 100, Math.max(1, ramp.toughness));
+  } else d = idiv(d, 100);
   return Math.max(1, d);
 }
 
@@ -3715,7 +3736,7 @@ function fire(w: World, u: Unit, t: Unit): void {
   }
   w.shots.push({ tick: w.tick, from: u.id, to: t.id, x0: u.x, y0: u.y, x1, y1, hit: hit ? 1 : 0, weapon: u.weapon });
   t.supp = Math.min(SUPPRESS.max, t.supp + shotSuppress(wk));
-  if (hit) hurt(w, t, u, burstGuard(w, t, hitDamage(wk, t)));
+  if (hit) hurt(w, t, u, burstGuard(w, t, hitDamage(w, wk, t, u)));
   else {
     if (t.kind === HOSTILE) alertGroup(w, t.group, u.x, u.y, u.kind === AGENT, true);
     // a stray round that lands on a car dents it
@@ -4568,6 +4589,7 @@ export function restore(s: Snapshot): World {
   c.opts.size = size;
   c.opts.police ??= false;
   c.opts.mission ??= false;
+  c.opts.level ??= 0;
   const w: World = {
     opts: c.opts,
     map,

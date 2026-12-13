@@ -120,7 +120,12 @@ The in-game `?` button lists every control. Short version:
   extra toughness for agents), so there is time to react in real time. A
   quick-kill guard caps how much of a unit's health one short burst of hits
   can take (a quarter for agents, about a third for others; the rest lands at
-  a third strength), so a lucky volley rarely kills outright. The
+  a third strength), so a lucky volley rarely kills outright. Enemies grow
+  with the campaign: in mission 1 gangs and police take 70% of their usual
+  punishment and hit agents 70% as hard, and both rise 10% a mission (base
+  strength at mission 4, 140% from mission 8). Winning moves you to the next
+  mission; Settings sets the number, and the testing ground has − and +
+  buttons for it. The
   first time an enemy comes into sight, or an agent is hit, two beeps sound; by
   default the game keeps going (it has to over a network), and Settings can
   make it pause or slow to ¼× instead. It doesn't cue again until 20 s pass

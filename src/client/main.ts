@@ -36,6 +36,7 @@ import {
   zoneAlarm,
   canCarry,
   wantedLevel,
+  enemyRamp,
   loadOf,
   capacityOf,
   type Drop,
@@ -113,6 +114,8 @@ interface Settings {
   /** The squad for the next city: a build and the weapons it packs (first = in hand). */
   squad: SquadMember[];
   seed: number;
+  /** Campaign mission number: sets how strong enemies are (ENEMY_RAMP). */
+  level: number;
 }
 function defaultSquad(): SquadMember[] {
   return AGENT_BUILDS.map((b, i) => ({ build: i, kit: [...b.kit] }));
@@ -149,6 +152,7 @@ const DEFAULTS: Settings = {
   volume: 70,
   squad: defaultSquad(),
   seed: 1,
+  level: 1,
 };
 const KEY = 'graybox-tactics.settings.v1';
 function loadSettings(): Settings {
@@ -252,7 +256,7 @@ let rangeArm: 'gang' | 'police' | 'civ' | 'car' | null = null;
 
 function newWorld(seed: number): void {
   if (rangeMode) newRange(seed);
-  else world = createWorld({ seed, squad: settings.squad, civilians: settings.civs, incidents: settings.incidents, size: settings.mapSize, hostiles: settings.hostiles, police: settings.police, mission: settings.mission, lookouts: settings.lookouts, hideouts: settings.hideouts, autoPickup: settings.autoPickup, arrivals: settings.arrivals, ems: settings.ems, corrupt: settings.corrupt, traffic: settings.traffic ? trafficFor(settings.mapSize) * settings.traffic : 0 });
+  else world = createWorld({ seed, squad: settings.squad, civilians: settings.civs, incidents: settings.incidents, size: settings.mapSize, hostiles: settings.hostiles, police: settings.police, mission: settings.mission, level: settings.level, lookouts: settings.lookouts, hideouts: settings.hideouts, autoPickup: settings.autoPickup, arrivals: settings.arrivals, ems: settings.ems, corrupt: settings.corrupt, traffic: settings.traffic ? trafficFor(settings.mapSize) * settings.traffic : 0 });
   $('range').classList.toggle('show', rangeMode);
   downSeen.clear();
   lastShotHeard = -1;
@@ -282,11 +286,11 @@ function newWorld(seed: number): void {
   buildSquadChips();
   refreshButtons();
   updateObjective();
-  if (world.mission) toast('Mission: eliminate the target (gold ring), then get every agent to the green beacon. M or the objective bar jumps there.', 6000);
+  if (world.mission) toast(`Mission ${world.opts.level}: eliminate the target (gold ring), then get every agent to the green beacon. M or the objective bar jumps there.`, 6000);
 }
 
 function newRange(seed: number): void {
-  world = createWorld({ seed, squad: settings.squad, civilians: 0, incidents: false, size: 80, hostiles: 0, police: true, mission: false, lookouts: false, hideouts: 0, autoPickup: settings.autoPickup, arrivals: settings.arrivals, ems: settings.ems, corrupt: settings.corrupt, traffic: 0 });
+  world = createWorld({ seed, squad: settings.squad, civilians: 0, incidents: false, size: 80, hostiles: 0, police: true, mission: false, level: settings.level, lookouts: false, hideouts: 0, autoPickup: settings.autoPickup, arrivals: settings.arrivals, ems: settings.ems, corrupt: settings.corrupt, traffic: 0 });
   for (const c of rangeSetup) issue(world, { ...c });
   rangeArm = null;
   syncRange();
@@ -309,6 +313,7 @@ function syncRange(): void {
     b.classList.toggle('on', world.posture[side] === lv);
   });
   $('rangeCorrupt').classList.toggle('on', world.opts.corrupt);
+  $('rangeLv').textContent = `Mission ${world.opts.level}`;
   $('rangePause').textContent = paused ? '▶' : '❚❚';
   $('rangePause').classList.toggle('on', paused);
   const n = (k: number): number => world.units.filter((u) => u.kind === k && u.hp > 0).length;
@@ -376,6 +381,15 @@ $('rangeEmpty').addEventListener('click', () => {
   newWorld(world.opts.seed);
   toast('Empty testing ground');
 });
+for (const [id, d] of [['rangeLvDown', -1], ['rangeLvUp', 1]] as const) {
+  $(id).addEventListener('click', () => {
+    settings.level = Math.max(1, Math.min(99, settings.level + d));
+    saveSettings();
+    newWorld(world.opts.seed);
+    const r = enemyRamp(world);
+    toast(`Enemies as in mission ${settings.level}: toughness ${r.toughness}%, damage ${r.damage}%`);
+  });
+}
 $('rangeCorrupt').addEventListener('click', () => {
   settings.corrupt = !settings.corrupt;
   saveSettings();
@@ -465,9 +479,12 @@ function watchMission(): void {
   const live = agents(world).filter((u) => u.hp > 0).length;
   const secs = Math.floor(ms.endTick / TICK_HZ);
   $('resultTitle').textContent = won ? 'Mission complete' : 'Mission failed';
+  const lv = world.opts.level;
   $('resultLine').textContent = won
-    ? `Target eliminated and ${live} of ${agents(world).length} agents extracted in ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}.`
-    : 'Every agent is down.';
+    ? `Mission ${lv}: target eliminated and ${live} of ${agents(world).length} agents extracted in ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}. Enemies get tougher next mission.`
+    : `Mission ${lv}: every agent is down.`;
+  $('nextCityBtn').textContent = won ? `Mission ${lv + 1}` : 'New city';
+  $('nextCityBtn').dataset.won = won ? '1' : '';
   $('resultSheet').classList.add('open');
   if (!paused) setPaused(true);
 }
@@ -1712,6 +1729,7 @@ function syncSettingsForm(): void {
   ($('sSize') as HTMLSelectElement).value = String(settings.mapSize);
   ($('sMiniLarge') as HTMLInputElement).checked = settings.miniLarge;
   ($('sSeed') as HTMLInputElement).value = String(settings.seed);
+  ($('sLevel') as HTMLInputElement).value = String(settings.level);
 }
 const bindCheck = (id: string, key: keyof Settings, after?: () => void): void => {
   $(id).addEventListener('change', (e) => {
@@ -1811,6 +1829,10 @@ $('sTraffic').addEventListener('change', (e) => {
   settings.traffic = v === 0 || v === 2 ? v : 1;
   saveSettings();
 });
+$('sLevel').addEventListener('change', (e) => {
+  settings.level = Math.max(1, Math.min(99, Math.floor(Number((e.target as HTMLInputElement).value) || 1)));
+  saveSettings();
+});
 $('sSeed').addEventListener('change', (e) => {
   const v = Math.max(1, Math.min(999999, Math.floor(Number((e.target as HTMLInputElement).value) || 1)));
   settings.seed = v;
@@ -1823,6 +1845,10 @@ $('againBtn').addEventListener('click', () => {
   setPaused(false);
 });
 $('nextCityBtn').addEventListener('click', () => {
+  if ($('nextCityBtn').dataset.won) {
+    settings.level = Math.min(99, world.opts.level + 1);
+    saveSettings();
+  }
   closeSheets();
   $('newCityBtn').click();
   setPaused(false);

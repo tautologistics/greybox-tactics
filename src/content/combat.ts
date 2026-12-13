@@ -278,6 +278,16 @@ export const REACTION = { base: 24, spread: 12 };
  */
 export const FIGHT_PACE = { toughness: 200, agents: 240, damage: 85, rate: 80, span: 20, burst: 25, burstOthers: 35, burstCut: 35 };
 
+/**
+ * Enemies grow with the campaign (Chris, 2026-12-13: early missions kinder,
+ * tougher later). At mission 1 gang members and officers take `toughness`
+ * percent of their usual punishment and their hits on agents do `damage`
+ * percent; each mission after adds `step` to both, up to `max`. Mission
+ * (100 - toughness) / step + 1 (4 with these numbers) matches the base tuning.
+ * A world with no mission number (tests, headless runs) uses the base tuning.
+ */
+export const ENEMY_RAMP = { toughness: 70, damage: 70, step: 10, max: 140 };
+
 export const CARRY_MAX = 4;
 /** How close an agent must come to a dropped weapon to pick it up. */
 export const PICKUP_REACH = 1200;

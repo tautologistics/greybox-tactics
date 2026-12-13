@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AGENT, CIVILIAN, HOSTILE, POLICE, createWorld, hashWorld, issue, restore, snapshot, step, type World } from '../src/sim/index.ts';
+import { AGENT, CIVILIAN, HOSTILE, POLICE, createWorld, enemyRamp, hashWorld, issue, restore, snapshot, step, type World } from '../src/sim/index.ts';
 
 /** A bare testing ground: four agents, nobody else. */
 function range(seed = 7): World {
@@ -189,5 +189,44 @@ describe('fight pace in the testing ground', () => {
     expect(quick / deaths).toBeLessThan(0.08);
     expect(wins).toBeGreaterThanOrEqual(5);
     expect(long).toBeGreaterThanOrEqual(5);
+  });
+});
+
+describe('enemy strength by mission', () => {
+  it('ramps from weaker than base at mission 1 to stronger by mission 8; no mission number means base', () => {
+    const at = (level: number) => enemyRamp(createWorld({ seed: 1, size: 80, level, hostiles: 0, civilians: 0, incidents: false, traffic: 0 }));
+    expect(at(0)).toEqual({ toughness: 100, damage: 100 });
+    expect(at(1).toughness).toBeLessThan(100);
+    expect(at(1).damage).toBeLessThan(100);
+    expect(at(4)).toEqual({ toughness: 100, damage: 100 });
+    expect(at(8).toughness).toBeGreaterThan(100);
+    expect(at(30)).toEqual(at(8));
+    const w = createWorld({ seed: 2, size: 80, level: 3, hostiles: 0, civilians: 0, incidents: false, traffic: 0 });
+    expect(restore(snapshot(w)).opts.level).toBe(3);
+  });
+
+  it('agents take less punishment and finish sooner in mission 1 than in mission 8', () => {
+    const fight = (level: number) => {
+      let lost = 0;
+      let ticks = 0;
+      for (const seed of [1, 2, 3, 4]) {
+        const w = createWorld({ seed, size: 80, level, squad: [0, 1, 2, 3].map((build) => ({ build })), hostiles: 0, civilians: 0, police: false, mission: false, lookouts: false, hideouts: 0, incidents: false, traffic: 0 });
+        const ag = w.units.filter((u) => u.kind === AGENT);
+        const cx = ag.reduce((a, u) => a + u.x, 0) / 4;
+        const cy = ag.reduce((a, u) => a + u.y, 0) / 4;
+        issue(w, { t: 'place', what: 'gang', x: Math.round(cx + (cx < 50000 ? 16000 : -16000)), y: Math.round(cy) });
+        step(w);
+        const hs = w.units.filter((u) => u.kind === HOSTILE);
+        let t = 0;
+        for (; t < 4000 && ag.some((u) => u.hp > 0) && hs.some((u) => u.hp > 0); t++) step(w);
+        ticks += t;
+        lost += ag.reduce((a, u) => a + u.maxHp - u.hp, 0);
+      }
+      return { lost, ticks };
+    };
+    const easy = fight(1);
+    const hard = fight(8);
+    expect(easy.lost).toBeLessThan(hard.lost);
+    expect(easy.ticks).toBeLessThan(hard.ticks);
   });
 });
