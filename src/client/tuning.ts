@@ -3,7 +3,7 @@
 // at a field of a content table the sim reads live, so an edit takes effect on
 // the next tick (entries marked `city` only when the next city is built).
 // Values are shown in everyday units and stored back as the sim's integers.
-import { AWARE, DUTY, GANG, HEIGHT, LOOKOUT, PACE, POLICE_RESPONSE, POLICE_HEAT, GANG_WORD, REACTION, STANCES, SUPPRESS, UNIT_TYPES, WEAPONS, ZONE, FIGHT_PACE, ENEMY_RAMP } from '../content/combat.ts';
+import { AWARE, DUTY, GANG, HEIGHT, LOOKOUT, PACE, POLICE_RESPONSE, POLICE_HEAT, GANG_WORD, REACTION, STANCES, SUPPRESS, UNIT_TYPES, WEAPONS, ZONE, FIGHT_PACE, ENEMY_RAMP, SQUAD_LINK } from '../content/combat.ts';
 import { EMS, GANG_BACKUP, VEHICLE } from '../content/vehicles.ts';
 import { CROWD } from '../content/crowd.ts';
 
@@ -120,6 +120,9 @@ for (const st of STANCES) {
 const agent = UNIT_TYPES[0];
 add('Agents', 'Senses and fighting', 'agent', agent, 'spot', 'm', 'Closes in on enemies within', 'How far off an agent in Aggressive stance goes after an enemy it can see (the eyesight stat adjusts it).');
 add('Agents', 'Senses and fighting', 'agent', agent, 'tactics', '%', 'Target sense', '0 shoots whoever is closest; 100 picks the biggest threat in range.');
+add('Agents', 'Squad link', 'SQUAD_LINK', SQUAD_LINK, 'radius', 'm', 'Squad link range', 'Agents this close share what they see, and an idle one moves up to help a squadmate who is shooting or being shot. 0 turns it off.');
+add('Agents', 'Squad link', 'SQUAD_LINK', SQUAD_LINK, 'recent', 's', 'Counts as in a fight for', 'How long after a squadmate last fired or was hit the others still come to help.');
+add('Agents', 'Squad link', 'SQUAD_LINK', SQUAD_LINK, 'hear', 'm', 'Hear gunfire within', 'Idle agents turn towards enemy gunfire this close; Aggressive ones go to look.');
 add('Agents', 'Location orders', 'DUTY', DUTY, 'fireRadius', 'm', 'Fire here: zone on a tap', 'Zone size when Fire here is given with a plain tap.');
 add('Agents', 'Location orders', 'DUTY', DUTY, 'splash', 'm', 'Fire here: spread at a bare spot', 'Shots at an empty spot land this far round it and rattle anyone this close.');
 add('Agents', 'Location orders', 'DUTY', DUTY, 'guardRadius', 'm', 'Guard: ring on a tap', 'Guard ring size when given with a plain tap.');
@@ -168,6 +171,7 @@ add('Traffic', 'Damage', 'VEHICLE', V, 'burnAt', 'hp', 'Catches fire at', 'Stren
 add('Traffic', 'Damage', 'VEHICLE', V, 'burnFor', 's', 'Burns for', 'A burning car blows up after this long unless the fire crew puts it out.');
 add('Traffic', 'Damage', 'VEHICLE', V, 'blast', 'm', 'Blast radius', 'How far an exploding car hurts people and other cars.');
 add('Traffic', 'Damage', 'VEHICLE', V, 'blastDamage', 'hp', 'Blast damage', 'Damage to someone right beside an exploding car (less further out).');
+add('Traffic', 'Damage', 'VEHICLE', V, 'blastInside', 'hp', 'Blast damage inside', 'Damage to anyone still inside when the car blows (riders normally bail out once it catches fire).');
 add('Traffic', 'Damage', 'VEHICLE', V, 'blastCars', 'hp', 'Blast damage to cars', 'Damage an explosion does to cars close by (chain reactions).');
 add('Traffic', 'Damage', 'VEHICLE', V, 'passThrough', '%', 'Shots through to riders', 'Share of a shot at someone inside a car that reaches them; the car takes the rest.');
 add('Traffic', 'From the car', 'VEHICLE', V, 'driveBy', '%', 'Drive-by accuracy', 'Accuracy shooting from a moving car, percent of normal.');

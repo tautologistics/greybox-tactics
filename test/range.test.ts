@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { VEHICLE } from '../src/content/vehicles.ts';
+import { SQUAD_LINK } from '../src/content/combat.ts';
 import { AGENT, CIVILIAN, HOSTILE, POLICE, createWorld, enemyRamp, hashWorld, issue, restore, snapshot, step, type World } from '../src/sim/index.ts';
 
 /** A bare testing ground: four agents, nobody else. */
@@ -228,5 +230,62 @@ describe('enemy strength by mission', () => {
     const hard = fight(8);
     expect(easy.lost).toBeLessThan(hard.lost);
     expect(easy.ticks).toBeLessThan(hard.ticks);
+  });
+});
+
+describe('squad link', () => {
+  it('when one agent opens fire, the idle others join in sooner than without the link', () => {
+    const joinTime = (radius: number) => {
+      const was = SQUAD_LINK.radius;
+      SQUAD_LINK.radius = radius;
+      let total = 0;
+      try {
+        for (const seed of [1, 2, 3, 4]) {
+          const w = createWorld({ seed, size: 80, squad: [0, 1, 2, 3].map((build) => ({ build })), hostiles: 0, civilians: 0, police: false, mission: false, lookouts: false, hideouts: 0, incidents: false, traffic: 0 });
+          const ag = w.units.filter((u) => u.kind === AGENT);
+          const cx = ag.reduce((a, u) => a + u.x, 0) / 4;
+          const cy = ag.reduce((a, u) => a + u.y, 0) / 4;
+          issue(w, { t: 'posture', side: 0, level: 0 });
+          issue(w, { t: 'place', what: 'gang', x: Math.round(cx + (cx < 40000 ? 34000 : -34000)), y: Math.round(cy) });
+          step(w);
+          const g = w.units.find((u) => u.kind === HOSTILE)!;
+          issue(w, { t: 'attack', ids: [ag[0].id], target: g.id });
+          for (const a of ag) a.busyTick = -1000;
+          let t = 0;
+          for (; t < 1200 && ag.some((a) => a.busyTick < 0); t++) step(w);
+          total += t;
+        }
+      } finally {
+        SQUAD_LINK.radius = was;
+      }
+      return total;
+    };
+    const linked = joinTime(50000);
+    expect(linked).toBeLessThan(joinTime(0));
+    // all four firing within about 4 s of the order on average
+    expect(linked / 4).toBeLessThan(80);
+  });
+});
+
+describe('exploding cars', () => {
+  it('anyone still inside when a car blows is thrown out badly hurt, and those close by are hurt too', () => {
+    const w = createWorld({ seed: 4, size: 80, hostiles: 0, civilians: 0, police: false, mission: false, lookouts: false, hideouts: 0, incidents: false, traffic: 0 });
+    const ag = w.units.filter((u) => u.kind === AGENT);
+    issue(w, { t: 'place', what: 'car', x: ag[0].x, y: ag[0].y });
+    const v = w.vehicles[w.vehicles.length - 1];
+    v.speed = 0;
+    v.riders.push(ag[0].id);
+    ag[0].ride = v.id;
+    // a bystander just outside the car
+    ag[1].x = v.x + 3000;
+    ag[1].y = v.y;
+    v.hp = 1;
+    v.burn = 1;
+    v.burn = VEHICLE.burnFor - 1;
+    run(w, 3);
+    expect(v.wreck).toBe(1);
+    expect(ag[0].ride).toBe(0);
+    expect(ag[0].hp).toBe(0);
+    expect(ag[1].hp).toBeLessThan(ag[1].maxHp - 40);
   });
 });

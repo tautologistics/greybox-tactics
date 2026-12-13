@@ -16,7 +16,7 @@ import { carriageAt, trainState, type TrainState } from './transit.ts';
 import { DRIVEN, PARKED, TRAFFIC, applyCells, arrivalCar, exitSpot, onCar, parkedFromMap, placeCar, planDrive, spawnTraffic, stamp, stepVehicles, unstamp, vehicleById, type Vehicle } from './vehicle.ts';
 import { EMS, GANG_BACKUP, PAINT_AMBULANCE, PAINT_FIRE, PAINT_GANG, PAINT_POLICE, VEHICLE } from '../content/vehicles.ts';
 import { AGENT_BUILDS, STAT_EFFECT, capacity, type AgentBuild } from '../content/agents.ts';
-import { CARRY_MAX, HEIGHT, POLICE_RESPONSE, TOPUP_AFTER, COVER_PENALTY, COVER_SEEK_TILES, PICKUP_REACH, SWITCH_TICKS, DEFAULT_STANCE, HOSTILES_SEEK_COVER, LOOKOUT, STANCES, UNIT_TYPES, WEAPONS, CLOSE_RANGE, SUPPRESS, REACTION, DUTY, AWARE, GANG, PACE, ZONE, POLICE_HEAT, GANG_WORD, FIGHT_PACE, ENEMY_RAMP } from '../content/combat.ts';
+import { CARRY_MAX, HEIGHT, POLICE_RESPONSE, TOPUP_AFTER, COVER_PENALTY, COVER_SEEK_TILES, PICKUP_REACH, SWITCH_TICKS, DEFAULT_STANCE, HOSTILES_SEEK_COVER, LOOKOUT, STANCES, UNIT_TYPES, WEAPONS, CLOSE_RANGE, SUPPRESS, REACTION, DUTY, AWARE, GANG, PACE, ZONE, POLICE_HEAT, GANG_WORD, FIGHT_PACE, ENEMY_RAMP, SQUAD_LINK } from '../content/combat.ts';
 
 export const TICK_HZ = 20;
 export const TICK_MS = 1000 / TICK_HZ;
@@ -3541,21 +3541,87 @@ function agentThink(w: World, u: Unit): void {
     const t = unitById(w, u.target);
     if (t && t.hp > 0 && seekCover(w, u, t)) return;
   }
-  if (!STANCES[u.stance].chase || u.moving || (w.tick + u.id) % 10 !== 0) return;
+  if (u.moving || (w.tick + u.id) % 10 !== 0) return;
   const cur = u.target ? unitById(w, u.target) : undefined;
-  if (cur && canHit(w, u, cur)) return;
-  // aggressive and idle: close in on the nearest hostile in sight
+  if (cur && cur.hp > 0 && canHit(w, u, cur)) return;
+  if (assistThink(w, u)) return;
+  if (!STANCES[u.stance].chase) return;
+  // aggressive and idle: close in on the nearest hostile the squad can see
   let best: Unit | null = null;
   let bd = Infinity;
   for (const h of w.units) {
     if (h.kind !== HOSTILE || h.hp <= 0) continue;
     const d = dist(u.x, u.y, h.x, h.y);
-    if (d < bd && d <= UNIT_TYPES[0].spot + STAT_EFFECT.sight * statDelta(u, 'sight') * TILE && clearLine(w, u, h)) {
+    if (d < bd && squadSees(w, u, h)) {
       best = h;
       bd = d;
     }
   }
   if (best) chase(w, u, best.x, best.y);
+}
+
+/** How far agent a can pick out an enemy. */
+function agentSight(a: Unit): number {
+  return UNIT_TYPES[0].spot + STAT_EFFECT.sight * statDelta(a, 'sight') * TILE;
+}
+
+/** u sees h, or a squadmate within the squad link does (and tells the others). */
+function squadSees(w: World, u: Unit, h: Unit): boolean {
+  const d = dist(u.x, u.y, h.x, h.y);
+  if (d <= agentSight(u) && clearLine(w, u, h)) return true;
+  const r = SQUAD_LINK.radius;
+  if (r <= 0) return false;
+  for (const a of w.units) {
+    if (a.kind !== AGENT || a === u || a.hp <= 0 || a.ride || dist(a.x, a.y, u.x, u.y) > r) continue;
+    if (dist(a.x, a.y, h.x, h.y) <= agentSight(a) && clearLine(w, a, h)) return true;
+  }
+  return false;
+}
+
+/**
+ * Squad link: an idle agent with no shot of its own moves up on the enemy that
+ * a squadmate nearby is shooting at or being shot by, until it has a shot too.
+ * Ready and Aggressive do it at once; Covert only once the squad is under fire.
+ * Location orders and train trips keep an agent where it was told to be.
+ */
+function assistThink(w: World, u: Unit): boolean {
+  const r = SQUAD_LINK.radius;
+  if (r <= 0 || u.duty || u.weapon < 0) return false;
+  if (!STANCES[u.stance].fireAtWill && (w.squadHurtTick < 0 || w.tick - w.squadHurtTick > 200)) return false;
+  let best: Unit | null = null;
+  let bd = Infinity;
+  const consider = (e: Unit | undefined): void => {
+    if (!e || e.hp <= 0 || e.ride || !isEnemy(w, u, e)) return;
+    const d = dist(u.x, u.y, e.x, e.y);
+    if (d < bd) {
+      best = e;
+      bd = d;
+    }
+  };
+  for (const a of w.units) {
+    if (a.kind !== AGENT || a === u || a.hp <= 0 || dist(a.x, a.y, u.x, u.y) > r) continue;
+    const busy = w.tick - a.busyTick <= SQUAD_LINK.recent;
+    const hit = w.tick - a.hurtTick <= SQUAD_LINK.recent;
+    if (!busy && !hit) continue;
+    if (busy && a.target) consider(unitById(w, a.target));
+    if (hit) for (const e of w.units) if (e.target === a.id && e.kind !== AGENT) consider(e);
+  }
+  if (!best) return false;
+  const e: Unit = best;
+  chase(w, u, e.x, e.y);
+  return u.chasing === 1;
+}
+
+/** Enemy gunfire within hearing turns idle agents towards it; Aggressive ones go to look. */
+function hearShot(w: World, s: Unit): void {
+  if (s.kind === AGENT || SQUAD_LINK.hear <= 0) return;
+  for (const a of w.units) {
+    if (a.kind !== AGENT || a.hp <= 0 || a.ride || a.moving || a.focus || dist(a.x, a.y, s.x, s.y) > SQUAD_LINK.hear) continue;
+    const cur = a.target ? unitById(w, a.target) : undefined;
+    if (cur && cur.hp > 0) continue;
+    [a.fx, a.fy] = normalize(s.x - a.x, s.y - a.y);
+    if (STANCES[a.stance].chase && !a.duty && !a.hold && !a.board && !a.rail && isEnemy(w, a, s)) chase(w, a, s.x, s.y);
+  }
 }
 
 function pickTarget(w: World, u: Unit): Unit | null {
@@ -3747,6 +3813,7 @@ function fire(w: World, u: Unit, t: Unit): void {
     }
   }
   gunNoise(w, u);
+  hearShot(w, u);
 }
 
 /** Fire here with nothing to aim at: put a round into the spot. Rattles and
@@ -3872,9 +3939,21 @@ function explodeCar(w: World, v: Vehicle): void {
   const by = v.by ? unitById(w, v.by) : undefined;
   const blame = by ?? ({ id: 0, kind: CIVILIAN, x: v.x, y: v.y } as Unit);
   if (EV_BOOM >= 0) addEvent(w, EV_BOOM, v.x, v.y);
+  // anyone still inside is thrown out, badly hurt
+  const inside = v.riders.map((id) => unitById(w, id)).filter((u): u is Unit => !!u);
+  v.riders = [];
+  inside.forEach((u, i) => {
+    u.ride = 0;
+    [u.x, u.y] = exitSpot(w, v, i);
+    u.goalX = u.x;
+    u.goalY = u.y;
+    stopHere(u);
+    if (u.hp > 0) hurt(w, u, blame, VEHICLE.blastInside);
+  });
+  parkCar(w, v);
   const R = VEHICLE.blast;
   for (const u of w.units) {
-    if (u.hp <= 0 || u.ride || u.layer) continue;
+    if (u.hp <= 0 || u.ride || u.layer || inside.includes(u)) continue;
     const d = dist(u.x, u.y, v.x, v.y);
     if (d >= R) continue;
     hurt(w, u, blame, idiv(VEHICLE.blastDamage * (R - d), R));

@@ -37,8 +37,12 @@ export const VEHICLE = {
   /** A burning car explodes after this many ticks unless the fire is put out. */
   burnFor: 400,
   /** Blast radius and damage at the centre (falls off to nothing at the edge). */
-  blast: 6000,
-  blastDamage: 90,
+  blast: 8000,
+  blastDamage: 150,
+  /** Damage to anyone still inside when it blows (Chris: a really high damage
+   *  event). Riders bail out once it catches fire, so this is for anyone who
+   *  is still in it when it goes up. */
+  blastInside: 220,
   /** Damage a blast does to other cars it reaches (chain reactions). */
   blastCars: 150,
   /** Percent of a shot at someone inside a car that gets through to them; the car takes the rest. */

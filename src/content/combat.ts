@@ -354,3 +354,16 @@ export const DUTY = {
   /** Quiet ticks after a fight before a patrol walks on. */
   resume: 60,
 };
+
+/**
+ * Squad link (Chris, 2026-12-13: one agent engaged while the others sat until
+ * fired on). Agents within `radius` of each other share what they know: an
+ * enemy one of them sees, all of them know about; when one is shooting or
+ * being shot (within `recent` ticks), the idle others in Ready or Aggressive
+ * stance move up until they have a shot at that enemy too (Covert ones only
+ * once the squad has been shot at). Enemy gunfire within `hear` turns idle
+ * agents to face it, and sends Aggressive ones to look. `radius` stands for
+ * voice and hand signals for now; comms gear could raise it later. 0 turns it off.
+ * Distances in mm, times in ticks.
+ */
+export const SQUAD_LINK = { radius: 50000, recent: 60, hear: 35000 };

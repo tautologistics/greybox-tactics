@@ -73,8 +73,9 @@ The in-game `?` button lists every control. Short version:
 - **Gangs talk:** a gang that knows your faces tells gangs nearby, which then
   recognise you on sight; if it is hunting, the closest come to help.
 - **Cars take damage:** stray rounds and Fire here wear a car down; it burns,
-  everyone bails out, then it explodes (hurting people and cars nearby) and
-  leaves a wreck that still gives cover.
+  everyone bails out, then it explodes and leaves a wreck that still gives
+  cover. The blast is deadly: anyone still inside is thrown out with 220
+  damage, and it hurts people within 8 m (150 right beside it) and other cars.
 - **Driving:** the driver's stance decides who the car runs over (Covert:
   nobody; Ready: gangs and police; Aggressive: anyone). Passengers shoot from
   the car. Police and gang backup drive in by car.
@@ -115,6 +116,13 @@ The in-game `?` button lists every control. Short version:
   fight anything inside the ring, then go back. Patrol: they walk a ring of
   eight points around the spot, spread out, and stop to fight. Rings show for the selected agents. Any move, Stop or
   attack order ends it.
+- **Squad link:** agents within 50 m share what they see, so an Aggressive
+  agent goes after an enemy a squadmate spotted. When one agent is shooting or
+  being shot, the idle others in Ready or Aggressive stance move up until they
+  have a shot too (Covert ones once the squad is under fire). Enemy gunfire
+  within 35 m turns idle agents to face it, and Aggressive ones go to look.
+  Location orders and Hold keep agents where they were put. Tune behaviour >
+  Agents > Squad link sets the ranges (comms gear could raise them later).
 - **Time to think:** fights last longer than the weapon table alone suggests
   (Tune behaviour > Everyone > Fight length: toughness, damage, fire rate, and
   extra toughness for agents), so there is time to react in real time. A
