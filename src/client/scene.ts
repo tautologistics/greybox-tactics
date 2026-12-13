@@ -1353,12 +1353,19 @@ export class Scene {
     const w = this.world;
     const m = w.map;
     // carriages carrying agents: their colour, or the accent while selected
-    const aboard = new Map<string, boolean>();
-    for (const u of w.units) {
-      if (u.ride >= 0 || u.hp <= 0) continue;
-      const key = `${-u.ride - 1}:${u.id & 1}`;
-      aboard.set(key, (aboard.get(key) ?? false) || selected.has(u.id));
-    }
+    // (riders stand at their carriage's middle); gang or police aboard tint it red or blue
+    const riders = w.units.filter((u) => u.ride < 0 && u.hp > 0);
+    const tint = (v: Mover): number => {
+      let col = -1;
+      for (const u of riders) {
+        if (Math.abs(u.x - v.x) > 1500 || Math.abs(u.y - v.y) > 1500) continue;
+        if (u.kind === AGENT) {
+          if (selected.has(u.id)) return ACCENT;
+          col = 0x5aa6c8;
+        } else if (col < 0) col = u.kind === POLICE ? 0x4a6fc0 : 0xb04848;
+      }
+      return col;
+    };
     const fog = this.fogMode !== 'off';
     const put = (list: Mover[], before: Mover[], h: number, meshes: THREE.InstancedMesh[], paint: (v: Mover) => number[]): void => {
       const was = new Map(before.map((v) => [v.id, v]));
@@ -1388,8 +1395,8 @@ export class Scene {
       }
     };
     if (this.trainMesh && m.rail) put(trainsAt(m, w.tick), trainsAt(m, w.tick - 1), m.rail.h / 10, [this.trainMesh], (v) => {
-        const key = `${v.id >= 100000 ? 1 : 0}:${v.id % 10}`;
-        return [aboard.has(key) ? (aboard.get(key) ? ACCENT : 0x5aa6c8) : v.paint ? 0xd0c49a : 0xb8b3a4];
+        const c = tint(v);
+        return [c >= 0 ? c : v.paint ? 0xd0c49a : 0xb8b3a4];
       });
     if (this.skyMesh && this.skyTop && m.skyway)
       put(skyCarsAt(m, w.tick), skyCarsAt(m, w.tick - 1), m.skyway.h / 10, [this.skyMesh, this.skyTop], (v) => [CAR_PAINT[v.paint % CAR_PAINT.length], 0x1c1d22]);

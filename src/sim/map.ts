@@ -59,6 +59,9 @@ export interface Transit {
   /** b0, b1: first and last tile along the street; east: which side; roof: its layer
    *  id; door: the platform tile at the middle, beside the track. */
   stations: { b0: number; b1: number; east: boolean; roof: number; door: number }[];
+  /** A short line (the testing ground's): the trains never leave the map but turn
+   *  round at each end, crossing to the other track. */
+  shuttle?: boolean;
 }
 
 /** Height of a car in decimetres (a low obstacle: half cover, shot over). */
@@ -773,6 +776,7 @@ function addWalkways(m: GameMap, blocks: number, forceRail = false): void {
         }
       }
       pillars(t);
+      if (forceRail) t.shuttle = true;
       m.rail = t;
     }
     if (skyC >= 0) {

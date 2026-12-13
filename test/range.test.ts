@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { VEHICLE } from '../src/content/vehicles.ts';
 import { SQUAD_LINK } from '../src/content/combat.ts';
-import { servesLane, trainState } from '../src/sim/transit.ts';
+import { TRAIN, servesLane, shuttleHalf, trainState, trainsAt } from '../src/sim/transit.ts';
 import { tileOf } from '../src/sim/map.ts';
-import { AGENT, CIVILIAN, HOSTILE, POLICE, createWorld, enemyRamp, hashWorld, issue, restore, snapshot, step, type World } from '../src/sim/index.ts';
+import { AGENT, CIVILIAN, HOSTILE, POLICE, createWorld, enemyRamp, fireClear, hashWorld, issue, restore, snapshot, step, type World } from '../src/sim/index.ts';
 
 /** A bare testing ground: four agents, nobody else. */
 function range(seed = 7): World {
@@ -354,7 +354,9 @@ describe('testing ground railway', () => {
       // the train they got on stands beside their platform
       const t0 = trainState(m, lane, w.tick)!;
       expect(t0.stop).toBe(ks[0]);
-      expect(t0.ahead).toEqual([ks[1]]);
+      // then, turned round at the buffers, back along the other track
+      expect(t0.ahead[0]).toBe(ks[1]);
+      expect(t0.ahead.length).toBe(3);
       for (let t = 0; t < 2000 && trainState(m, lane, w.tick)!.stop >= 0; t++) step(w);
       // Get off: at the next station, onto the platform beside the track
       issue(w, { t: 'exit', ids });
@@ -368,6 +370,119 @@ describe('testing ground railway', () => {
       expect(us.every((u) => u.layer === 0)).toBe(true);
     });
   }
+
+  it('trains turn round at the end of the line and come back on the other track, riders aboard', () => {
+    const w = railRange();
+    const m = w.map;
+    const r = m.rail!;
+    expect(r.shuttle).toBe(true);
+    const half = shuttleHalf(m);
+    // always one train on each track, never off the map
+    for (let t = 0; t < 2 * half; t += 37) {
+      expect(trainState(m, 0, t)).not.toBeNull();
+      expect(trainState(m, 1, t)).not.toBeNull();
+      for (const c of trainsAt(m, t)) {
+        const along = r.vert ? c.y : c.x;
+        expect(along).toBeGreaterThan(0);
+        expect(along).toBeLessThan((r.vert ? m.h : m.w) * 1000);
+      }
+    }
+    // a train ends its run on one track and starts back on the other: same carriages
+    const before = trainsAt(m, half - 1).filter((c) => c.lane === 0);
+    const after = trainsAt(m, half).filter((c) => c.lane === 1);
+    expect(after.map((c) => c.id).sort()).toEqual(before.map((c) => c.id).sort());
+    for (const c of after) {
+      const b = before.find((x) => x.id === c.id)!;
+      expect(Math.hypot(b.x - c.x, b.y - c.y)).toBeLessThan(TRAIN.speed * 2);
+    }
+    // riders who stay aboard past the last stop ride back the other way
+    const ks = r.stations.map((_, k) => k).filter((k) => servesLane(r.stations[k], 0));
+    ks.sort((a, b) => r.stations[a].b0 - r.stations[b].b0);
+    const ids = w.units.filter((u) => u.kind === AGENT).map((u) => u.id);
+    const us = ids.map((id) => w.units.find((u) => u.id === id)!);
+    issue(w, { t: 'board', ids, station: ks[1], lane: 0 });
+    for (let t = 0; t < 8000 && !us.every((u) => u.ride < 0); t++) step(w);
+    expect(us.every((u) => u.ride === -1)).toBe(true);
+    for (let t = 0; t < 3000 && us.every((u) => u.ride === -1); t++) step(w);
+    expect(us.every((u) => u.ride === -2)).toBe(true);
+    // now off at the first platform on the way back
+    issue(w, { t: 'exit', ids });
+    for (let t = 0; t < 4000 && us.some((u) => u.ride < 0); t++) step(w);
+    const back = r.stations.findIndex((s, k) => us[0].layer === s.roof && servesLane(r.stations[k], 1));
+    expect(back).toBeGreaterThanOrEqual(0);
+  });
+
+  it('a gang tapped onto a train gets off at its next stop and stays on that platform', () => {
+    const w = railRange();
+    const t = trainState(w.map, 0, w.tick)!;
+    const k = t.stop >= 0 ? t.stop : t.ahead[0];
+    issue(w, { t: 'place', what: 'gang', x: 0, y: 0, train: 0 });
+    step(w);
+    const gang = w.units.filter((u) => u.kind === HOSTILE);
+    expect(gang.length).toBe(4);
+    expect(gang.every((u) => u.ride === -1)).toBe(true);
+    for (let i = 0; i < 3000 && gang.some((u) => u.ride < 0); i++) step(w);
+    expect(gang.every((u) => u.ride === 0 && u.layer === w.map.rail!.stations[k].roof)).toBe(true);
+  });
+
+  it('a carriage blocks fire across the tracks; riders shoot out and can be shot', () => {
+    const w = railRange();
+    const m = w.map;
+    const r = m.rail!;
+    // the two platforms of one station, face to face across the tracks
+    const west = r.stations.find((s) => !s.east)!;
+    const east = r.stations.find((s) => s.east && Math.abs(s.b0 + s.b1 - west.b0 - west.b1) < 8)!;
+    const a = w.units.find((u) => u.kind === AGENT)!;
+    issue(w, { t: 'place', what: 'gang', x: 0, y: 0, n: 1 });
+    step(w);
+    const g = w.units.find((u) => u.kind === HOSTILE)!;
+    const stand = (u: typeof a, s: typeof west): void => {
+      u.layer = s.roof;
+      u.x = (s.door % m.w) * 1000 + 500;
+      u.y = Math.floor(s.door / m.w) * 1000 + 500;
+    };
+    stand(a, west);
+    stand(g, east);
+    const k = r.stations.indexOf(west);
+    // a tick with track 0's train standing at the west platform, between them
+    let at = -1;
+    for (let t = 0; t < 4 * shuttleHalf(m) && at < 0; t++) if (trainState(m, 0, t)!.stop === k && trainState(m, 1, t)!.stop < 0) at = t;
+    expect(at).toBeGreaterThanOrEqual(0);
+    w.tick = at;
+    expect(fireClear(w, a, g)).toBe(false);
+    // and one with no carriage near
+    let clear = -1;
+    for (let t = 0; t < 4 * shuttleHalf(m) && clear < 0; t++) {
+      const near = trainsAt(m, t).some((c) => Math.abs((r.vert ? c.y : c.x) - (r.vert ? a.y : a.x)) < 8000);
+      if (!near) clear = t;
+    }
+    w.tick = clear;
+    expect(fireClear(w, a, g)).toBe(true);
+    // a rider in that standing train: the agent on its platform has a shot, and so does the rider
+    w.tick = at;
+    g.layer = 0;
+    g.ride = -1;
+    const c = trainsAt(m, at).find((x) => x.lane === 0)!;
+    g.x = c.x;
+    g.y = c.y;
+    expect(fireClear(w, a, g)).toBe(true);
+    expect(fireClear(w, g, a)).toBe(true);
+  });
+
+  it('police called near the line come by train', () => {
+    const w = createWorld({ seed: 7, size: 80, hostiles: 0, civilians: 0, mission: false, lookouts: false, hideouts: 0, incidents: false, traffic: 0, rail: true, police: true, arrivals: true });
+    const r = w.map.rail!;
+    const d = r.stations[0].door;
+    issue(w, { t: 'event', kind: 0, x: (d % w.map.w) * 1000 + 500, y: Math.floor(d / w.map.w) * 1000 + 500 });
+    let rode = false;
+    for (let i = 0; i < 1200 && !rode; i++) {
+      step(w);
+      rode = w.units.some((u) => u.kind === POLICE && u.ride < 0);
+    }
+    expect(rode).toBe(true);
+    for (let i = 0; i < 4000 && w.units.some((u) => u.kind === POLICE && u.ride < 0); i++) step(w);
+    expect(w.units.filter((u) => u.kind === POLICE).every((u) => u.ride === 0)).toBe(true);
+  });
 
   it('replays a ride the same after a save', () => {
     const w = railRange();

@@ -123,7 +123,7 @@ follow-ups; more mission types.
 
 ## Batch picked by Chris (2026-12-13 18:20 ET), from the queue
 - [x] #7 Police awareness: suspicion meter and cooling like gangs.
-- [ ] #2 Trains part two: turn round at a short line's end; gangs and police
+- [x] #2 Trains part two: turn round at a short line's end; gangs and police
   ride; trains give cover and can be shot.
 - [ ] #8 Controls: drag an agent's button onto the map to send just them;
   camera bookmarks; preview orders while paused.

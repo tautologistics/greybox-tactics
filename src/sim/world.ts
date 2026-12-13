@@ -12,9 +12,9 @@ import { nextInt, seedRng, type RngState } from './rng.ts';
 import { makeVision, packBits, tileLine, unpackBits, updateVision, type Vision } from './vision.ts';
 import { EVENT_KINDS, type EventKind } from '../content/events.ts';
 import { CROWD } from '../content/crowd.ts';
-import { carriageAt, trainState, type TrainState } from './transit.ts';
+import { carriageAt, shuttleHalf, trainState, trainsAt, TRAIN, type Mover, type TrainState } from './transit.ts';
 import { DRIVEN, PARKED, TRAFFIC, applyCells, arrivalCar, exitSpot, onCar, parkedFromMap, placeCar, planDrive, spawnTraffic, stamp, stepVehicles, unstamp, vehicleById, type Vehicle } from './vehicle.ts';
-import { EMS, GANG_BACKUP, PAINT_AMBULANCE, PAINT_FIRE, PAINT_GANG, PAINT_POLICE, VEHICLE } from '../content/vehicles.ts';
+import { EMS, GANG_BACKUP, PAINT_AMBULANCE, PAINT_FIRE, PAINT_GANG, PAINT_POLICE, RAIL_RIDE, VEHICLE } from '../content/vehicles.ts';
 import { AGENT_BUILDS, STAT_EFFECT, capacity, type AgentBuild } from '../content/agents.ts';
 import { CARRY_MAX, HEIGHT, POLICE_RESPONSE, TOPUP_AFTER, COVER_PENALTY, COVER_SEEK_TILES, PICKUP_REACH, SWITCH_TICKS, DEFAULT_STANCE, HOSTILES_SEEK_COVER, LOOKOUT, STANCES, UNIT_TYPES, WEAPONS, CLOSE_RANGE, SUPPRESS, REACTION, DUTY, AWARE, GANG, PACE, ZONE, POLICE_HEAT, GANG_WORD, FIGHT_PACE, ENEMY_RAMP, SQUAD_LINK, POLICE_AWARE } from '../content/combat.ts';
 
@@ -321,6 +321,8 @@ export interface PlaceCmd {
   y: number;
   /** How many (default 4 for squads, 5 civilians). */
   n?: number;
+  /** Gang or police: aboard the train on this track (0 or 1), off at its next stop. */
+  train?: number;
 }
 /** Testing ground: how a side behaves. side 0 gangs, 1 police; level 0-2 (see POSTURES). */
 export interface PostureCmd {
@@ -1524,6 +1526,18 @@ function applyPlace(w: World, c: PlaceCmd): void {
     if (group >= 900) return;
   } else group = w.nextGroup++;
   const kind = c.what === 'gang' ? HOSTILE : POLICE;
+  if (c.train === 0 || c.train === 1) {
+    // aboard a train, off at its next stop and staying on that platform
+    const t = trainState(w.map, c.train, w.tick);
+    const k = !t ? -1 : t.stop >= 0 ? t.stop : (t.ahead[0] ?? -1);
+    if (k < 0) return;
+    const d = w.map.rail!.stations[k].door;
+    const sx = tileCenter(d % w.map.w);
+    const sy = tileCenter(Math.floor(d / w.map.w));
+    for (const u of boardSquad(w, kind, n, group, c.train, k, sx, sy, false)) u.idle = 40 + nextInt(w.rng, 200);
+    if (kind === POLICE) w.squads.push({ group, x: sx, y: sy, until: 0x3fffffff, exitX: sx, exitY: sy, leaving: 0 });
+    return;
+  }
   for (let k = 0; k < n; k++) {
     const u = addUnit(w, kind, x + ((k & 1) * 2 - 1) * 900 + (k >> 2) * 1000, y + (((k >> 1) & 1) * 2 - 1) * 900);
     u.group = group;
@@ -1546,7 +1560,7 @@ function applyClear(w: World, what: string): void {
     for (const v of w.vehicles) if (v.role === 1 && !v.wreck && !v.burn && v.mode === PARKED) unstamp(w, v);
     w.vehicles = w.vehicles.filter((v) => v.role !== 1 || !!v.wreck || !!v.burn);
     w.units = w.units.filter((u) => u.kind !== POLICE);
-  } else w.units = w.units.filter((u) => u.kind !== kind || !!u.ride);
+  } else w.units = w.units.filter((u) => u.kind !== kind || u.ride > 0);
   if (kind === POLICE) {
     w.dispatches = [];
     w.squads = w.squads.filter((q) => w.units.some((u) => u.kind === POLICE && u.group === q.group));
@@ -2470,7 +2484,7 @@ function isEnemy(w: World, a: Unit, b: Unit): boolean {
   if (a.kind === CIVILIAN || b.kind === CIVILIAN) return false;
   // from a car only agents shoot (passengers, or anyone once it stops); those inside can be shot at, the car taking most of it
   if (a.ride && !firesFromCar(w, a)) return false;
-  if (b.ride && !vehicleById(w, b.ride)) return false;
+  if (b.ride > 0 && !vehicleById(w, b.ride)) return false;
   // police go after anyone seen shooting, and those wanted fight back
   if (a.kind === POLICE) return b.kind !== POLICE && (policeFoe(w, b) || policeKnows(w, a.group, b));
   if (b.kind === POLICE) return policeFoe(w, a) || policeKnows(w, b.group, a);
@@ -2480,6 +2494,8 @@ function isEnemy(w: World, a: Unit, b: Unit): boolean {
 
 /** An agent in a car may shoot: a passenger, or the driver once it has stopped. */
 function firesFromCar(w: World, a: Unit): boolean {
+  // anyone aboard a train shoots out of its windows
+  if (a.ride < 0) return true;
   if (a.kind !== AGENT) return false;
   const v = vehicleById(w, a.ride);
   return !!v && !v.wreck && (v.riders[0] !== a.id || v.speed === 0);
@@ -2495,6 +2511,7 @@ function knowsAgent(w: World, group: number, a: Unit): boolean {
 
 /** Height (decimetres) of the floor a unit stands on. */
 function floorOf(w: World, u: Unit): number {
+  if (u.ride < 0) return w.map.rail?.h ?? 0;
   return u.layer ? layerHeight(w.map, u.layer) : 0;
 }
 
@@ -2509,8 +2526,57 @@ function above(w: World, a: Unit, b: Unit): boolean {
 }
 
 function clearLine(w: World, a: Unit, b: Unit): boolean {
-  if (!a.layer && !b.layer) return tileLine(w.map, tileOf(a.x), tileOf(a.y), tileOf(b.x), tileOf(b.y));
+  if (!a.layer && !b.layer && a.ride >= 0 && b.ride >= 0) return tileLine(w.map, tileOf(a.x), tileOf(a.y), tileOf(b.x), tileOf(b.y));
   return tileLine(w.map, tileOf(a.x), tileOf(a.y), tileOf(b.x), tileOf(b.y), floorOf(w, a) + HEIGHT.eye, floorOf(w, b) + HEIGHT.eye);
+}
+
+/** Train carriages this tick (worked out once a tick: a pure function of map and tick). */
+let carsMemo: { m: GameMap | null; tick: number; cars: Mover[] } = { m: null, tick: -1, cars: [] };
+function carriages(w: World): Mover[] {
+  if (!w.map.rail) return [];
+  if (carsMemo.m !== w.map || carsMemo.tick !== w.tick) carsMemo = { m: w.map, tick: w.tick, cars: trainsAt(w.map, w.tick) };
+  return carsMemo.cars;
+}
+
+/** A carriage's body (3 m tall on the deck) stands in the line of fire from a to b.
+ *  Those aboard that carriage shoot out of it and are shot through it. */
+function trainBlocks(w: World, a: Unit, b: Unit): boolean {
+  const cars = carriages(w);
+  if (!cars.length) return false;
+  const r = w.map.rail!;
+  const hl = TRAIN.carLength >> 1;
+  const hw = 1300;
+  const ha = floorOf(w, a) + HEIGHT.eye;
+  const hb = floorOf(w, b) + HEIGHT.eye;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  for (const c of cars) {
+    const ex = r.vert ? hw : hl;
+    const ey = r.vert ? hl : hw;
+    const x0 = c.x - ex;
+    const x1 = c.x + ex;
+    const y0 = c.y - ey;
+    const y1 = c.y + ey;
+    const inside = (u: Unit): boolean => u.x >= x0 && u.x <= x1 && u.y >= y0 && u.y <= y1;
+    if (inside(a) || inside(b)) continue;
+    // the part of the line (in thousandths) that crosses the box
+    let t0 = 0;
+    let t1 = 1000;
+    const slab = (p: number, d: number, lo: number, hi: number): boolean => {
+      if (d === 0) return p >= lo && p <= hi;
+      let u0 = idiv((lo - p) * 1000, d);
+      let u1 = idiv((hi - p) * 1000, d);
+      if (u0 > u1) [u0, u1] = [u1, u0];
+      t0 = Math.max(t0, u0);
+      t1 = Math.min(t1, u1);
+      return t0 <= t1;
+    };
+    if (!slab(a.x, dx, x0, x1) || !slab(a.y, dy, y0, y1)) continue;
+    const h0 = ha + idiv((hb - ha) * t0, 1000);
+    const h1 = ha + idiv((hb - ha) * t1, 1000);
+    if (Math.max(h0, h1) >= r.h && Math.min(h0, h1) <= r.h + 30) return true;
+  }
+  return false;
 }
 
 /**
@@ -2540,9 +2606,11 @@ export function fireLine(m: GameMap, ax: number, ay: number, bx: number, by: num
   return false;
 }
 
-function fireClear(w: World, a: Unit, b: Unit): boolean {
+/** A clear line of fire from a to b (walls, levels and train carriages). */
+export function fireClear(w: World, a: Unit, b: Unit): boolean {
+  if (trainBlocks(w, a, b)) return false;
   // across levels there's no leaning round corners: the sloped line decides
-  if (a.layer || b.layer) return clearLine(w, a, b);
+  if (a.layer || b.layer || a.ride < 0 || b.ride < 0) return clearLine(w, a, b);
   return fireLine(w.map, tileOf(a.x), tileOf(a.y), tileOf(b.x), tileOf(b.y));
 }
 
@@ -2630,7 +2698,9 @@ function railThink(w: World, u: Unit): void {
 }
 
 function placeRider(w: World, u: Unit, lane: number, t: TrainState): void {
-  const c = carriageAt(w.map, lane, t, u.id & 1);
+  // the same carriage all the way, though the front one changes when a train turns round
+  const k = t.leg ? TRAIN.cars - 1 - (u.id & 1) : u.id & 1;
+  const c = carriageAt(w.map, lane, t, k);
   u.x = c.x;
   u.y = c.y;
   u.goalX = c.x;
@@ -2664,6 +2734,9 @@ function trainRiders(w: World): void {
   const m = w.map;
   const rail = m.rail;
   if (!rail) return;
+  // a short line's trains turn round at the buffers onto the other track, both at once
+  if (rail.shuttle && w.tick > 0 && w.tick % shuttleHalf(m) === 0)
+    for (const u of w.units) if (u.ride < 0) u.ride = -(2 - (-u.ride - 1));
   let n = 0;
   for (const u of w.units) {
     if (u.ride >= 0) continue;
@@ -2704,6 +2777,52 @@ function trainRiders(w: World): void {
       u.chasing = 0;
     }
   }
+}
+
+/** Put n of a kind aboard the train on one track, to get off at platform k and
+ *  walk on to (x, y) (or stay on the platform with no goal). */
+function boardSquad(w: World, kind: number, n: number, group: number, lane: number, k: number, x: number, y: number, goal: boolean): Unit[] {
+  const m = w.map;
+  const t = trainState(m, lane, w.tick);
+  if (!t) return [];
+  const out: Unit[] = [];
+  for (let i = 0; i < n; i++) {
+    const u = addUnit(w, kind, x, y);
+    u.group = group;
+    u.ride = -(lane + 1);
+    u.layer = 0;
+    u.railOff = k + 1;
+    u.railGoal = goal ? tileOf(y) * m.w + tileOf(x) + 1 : 0;
+    placeRider(w, u, lane, t);
+    out.push(u);
+  }
+  return out;
+}
+
+/** Backup by train: the platform nearest (x, y) that a train on the map has
+ *  still to stop at, if within RAIL_RIDE.arriveNear; its riders get off there
+ *  and head for (x, y). Empty when no train serves the place. */
+function trainArrival(w: World, kind: number, n: number, group: number, x: number, y: number): Unit[] {
+  const m = w.map;
+  const r = m.rail;
+  if (!r) return [];
+  let best = -1;
+  let lane = 0;
+  let bd = RAIL_RIDE.arriveNear;
+  for (const ln of [0, 1]) {
+    const t = trainState(m, ln, w.tick);
+    if (!t) continue;
+    for (const k of t.ahead) {
+      const d = r.stations[k].door;
+      const dd = dist(tileCenter(d % m.w), tileCenter(Math.floor(d / m.w)), x, y);
+      if (dd <= bd) {
+        bd = dd;
+        best = k;
+        lane = ln;
+      }
+    }
+  }
+  return best < 0 ? [] : boardSquad(w, kind, n, group, lane, best, x, y, true);
 }
 
 // ---------------------------------------------------------------- cars
@@ -3309,10 +3428,12 @@ function dispatchPolice(w: World): void {
     const lv = wantedLevel(w);
     const H = POLICE_HEAT;
     const size = lv >= 2 ? H.squad[lv] : P.squad;
-    const car = w.opts.arrivals ? arrivalCar(w, cx, cy, VEHICLE.arriveFrom, 1, PAINT_POLICE) : null;
-    const crew = car ? crewCar(w, car, POLICE, size, group) : [];
+    // by train when one stops near the scene, else by car
+    const byTrain = w.opts.arrivals ? trainArrival(w, POLICE, size, group, d.x, d.y) : [];
+    const car = w.opts.arrivals && !byTrain.length ? arrivalCar(w, cx, cy, VEHICLE.arriveFrom, 1, PAINT_POLICE) : null;
+    const crew = byTrain.length ? byTrain : car ? crewCar(w, car, POLICE, size, group) : [];
     for (let k = 0; k < size; k++) {
-      const u = car ? crew[k] : addUnit(w, POLICE, cx + ((k & 1) * 2 - 1) * 700 + (k >> 2) * 900, cy + (((k >> 1) & 1) * 2 - 1) * 700);
+      const u = crew.length ? crew[k] : addUnit(w, POLICE, cx + ((k & 1) * 2 - 1) * 700 + (k >> 2) * 900, cy + (((k >> 1) & 1) * 2 - 1) * 700);
       u.group = group;
       if (lv >= 2) {
         // a hotter call brings heavier guns and body armour
@@ -3322,8 +3443,8 @@ function dispatchPolice(w: World): void {
         u.hp = u.maxHp = u.maxHp + H.armour[lv];
       }
     }
-    w.squads.push({ group, x: d.x, y: d.y, until: w.tick + P.stay + 600 + (car ? 400 : 0), exitX: cx, exitY: cy, leaving: 0 });
-    if (car) continue; // the car brings them; they get out at the scene
+    w.squads.push({ group, x: d.x, y: d.y, until: w.tick + P.stay + 600 + (car ? 400 : byTrain.length ? 800 : 0), exitX: cx, exitY: cy, leaving: 0 });
+    if (crew.length) continue; // the car or train brings them; they get out and go to the scene
     const siren = EVENT_KINDS.findIndex((k) => !k.police && k.id === 'siren');
     if (siren >= 0) addEvent(w, siren, cx, cy);
     sendSquad(w, group, d.x, d.y, AGENT_SPEED);
@@ -3843,7 +3964,9 @@ function burstGuard(w: World, t: Unit, dmg: number): number {
 }
 
 function hurt(w: World, t: Unit, src: Unit, dmg: number): void {
-  if (t.ride) {
+  // aboard a train: the carriage stops most of it (and takes no harm)
+  if (t.ride < 0) dmg = Math.max(1, idiv(dmg * RAIL_RIDE.passThrough, 100));
+  if (t.ride > 0) {
     // the car takes most of it
     const v = vehicleById(w, t.ride);
     if (v && !v.wreck) {
@@ -3870,9 +3993,12 @@ function hurt(w: World, t: Unit, src: Unit, dmg: number): void {
 function fire(w: World, u: Unit, t: Unit): void {
   const wk = WEAPONS[u.weapon];
   let chance = hitChance(w, u, t);
-  if (u.ride) {
+  if (u.ride > 0) {
     const car = vehicleById(w, u.ride);
     if (car && car.speed > 0) chance = idiv(chance * VEHICLE.driveBy, 100);
+  } else if (u.ride < 0) {
+    const t = trainState(w.map, -u.ride - 1, w.tick);
+    if (t && t.stop < 0) chance = idiv(chance * RAIL_RIDE.rideBy, 100);
   }
   const hit = nextInt(w.rng, 100) < chance;
   u.cooldown = gunCooldown(wk);
@@ -4356,11 +4482,17 @@ function gangBackup(w: World): void {
   if (!w.backupAt) w.backupAt = w.tick + B.every;
   if (w.tick < w.backupAt) return;
   w.backupAt = w.tick + B.every;
-  const car = arrivalCar(w, lead.lastX, lead.lastY, VEHICLE.arriveFrom, 2, PAINT_GANG);
-  if (!car) return;
+  const group = w.nextGang;
+  // by train when one stops near the fight, else by car
+  let crew = trainArrival(w, HOSTILE, B.squad, group, lead.lastX, lead.lastY);
+  if (!crew.length) {
+    const car = arrivalCar(w, lead.lastX, lead.lastY, VEHICLE.arriveFrom, 2, PAINT_GANG);
+    if (!car) return;
+    crew = crewCar(w, car, HOSTILE, B.squad, group);
+  }
   w.backups++;
-  const group = w.nextGang++;
-  for (const u of crewCar(w, car, HOSTILE, B.squad, group)) {
+  w.nextGang++;
+  for (const u of crew) {
     u.lastX = lead.lastX;
     u.lastY = lead.lastY;
   }

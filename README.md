@@ -211,8 +211,11 @@ The in-game `?` button lists every control. Short version:
   platform on that train's side and board the next train going that way (a
   train at the end of its line takes nobody, so they head back a station). Aboard,
   tap anywhere and they get off at the station nearest it and walk on; Get off
-  (or I) leaves at the next station. Riders can't shoot or be shot. The
-  expressway can't be driven on yet.
+  (or I) leaves at the next station. Riders shoot from the windows (less
+  accurately while moving) and can be shot, the carriage stopping most of each
+  hit (RAIL_RIDE); a carriage blocks fire across it, so a train is cover. Police
+  and gang backup come by train when it stops near the fight (red or blue
+  carriages). The expressway can't be driven on yet.
 - **Testing ground:** Settings → Testing ground opens a small empty block with
   only your squad, paused. Pick Gang, Police, Police car, Civilians or Car and
   tap the map to place them (tap the button again or Esc to stop). A police car
@@ -220,6 +223,9 @@ The in-game `?` button lists every control. Short version:
   turns up on their own there: no police called by gunfire, no gang backup,
   no fire engines or ambulances. One raised railway crosses it with two
   stations, each with a platform and stairs on both sides, and trains run on it, to try boarding and riding.
+  Its two trains never leave: each turns round at the end of the line and comes
+  back on the other track, riders aboard. Tap a train with Gang or Police
+  picked to put them aboard; they get off at its next stop.
   Set gangs to Hold fire,
   Normal or Hunt and police to Stay out, Normal or Shoot on sight; switch
   Corrupt cops on or off; clear any kind. Step one tick or half a second while

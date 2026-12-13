@@ -409,6 +409,13 @@ $('rangeOpenBtn').addEventListener('click', () => enterRange(true));
 /** In the testing ground with a kind picked: place it at the tapped point. True if it did. */
 function rangePlace(x: number, y: number): boolean {
   if (!rangeMode || !rangeArm) return false;
+  // gang or police tapped onto a train: aboard it, off at its next stop
+  const tr = rangeArm === 'gang' || rangeArm === 'police' ? trainUnder(x, y) : null;
+  if (tr) {
+    rangeDo({ t: 'place', what: rangeArm, x: Math.round(tr.x), y: Math.round(tr.y), train: tr.lane ?? 0 });
+    toast(`${rangeArm === 'gang' ? 'Gang' : 'Police'} aboard that train: they get off at its next stop`);
+    return true;
+  }
   const g = orderAt(x, y);
   if (!g || !inMap(g.x, g.z)) return true;
   const what = rangeArm;
@@ -1165,7 +1172,7 @@ function boardTap(sx: number, sy: number): boolean {
   if (!c) return false;
   const m = world.map;
   const r = m.rail!;
-  const lane = c.id >= 100000 ? 1 : 0;
+  const lane = c.lane ?? 0;
   const us = [...selected].map((id) => unitById(world, id)).filter((u): u is Unit => !!u && u.hp > 0 && u.kind === AGENT && !u.ride);
   if (!us.length) return true;
   const cx = us.reduce((a, u) => a + u.x, 0) / us.length;
@@ -1182,7 +1189,8 @@ function boardTap(sx: number, sy: number): boolean {
     return Math.hypot((d % m.w) * 1000 + 500 - cx, Math.floor(d / m.w) * 1000 + 500 - cy);
   };
   // the end of the line that way takes nobody on
-  const last = ks.reduce((a, k) => ((lane === 0 ? mid(k) > mid(a) : mid(k) < mid(a)) ? k : a), ks[0]);
+  // (a short line's trains turn round there and come back, so every stop takes riders)
+  const last = r.shuttle ? -1 : ks.reduce((a, k) => ((lane === 0 ? mid(k) > mid(a) : mid(k) < mid(a)) ? k : a), ks[0]);
   const near = ks.reduce((a, k) => (far(k) < far(a) ? k : a), ks[0]);
   let best = -1;
   for (const k of ks) if ((k !== last || ks.length === 1) && (best < 0 || far(k) < far(best))) best = k;

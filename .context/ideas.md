@@ -70,10 +70,11 @@
 
 - **Transit, next steps.** A raised railway and expressway exist (decks,
   pillars, stations, timetable movers, 2026-12-13). Boarding is in (2026-12-13).
-  Next: gangs and police ride too, trains and expressway cars as targets and cover, ramps joining the
-  expressway to the streets so ground cars can use it (below), and trains
-  turning round at the end of a short line (today a train at its last stop
-  takes nobody). The testing ground has its own line (done 2026-12-13).
+  Gangs and police ride, carriages are cover and riders can be shot, and the
+  testing ground's short line turns its trains round (all 2026-12-13). Next:
+  trains taking damage, expressway cars as cover, ramps joining the
+  expressway to the streets so ground cars can use it (below). The testing
+  ground has its own line (done 2026-12-13).
 - **Commandeering cars (Chris, 2026-12-13, "at some point").** Pull the
   driver out and take the car; if it's locked, shooting at it makes the driver
   either drive off or jump out and run, leaving the car to use. Today agents

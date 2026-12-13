@@ -116,6 +116,17 @@ export const GANG_BACKUP = {
   squad: 3,
 };
 
+/** People on the raised railway's trains. */
+export const RAIL_RIDE = {
+  /** Police and gang backup come by train when a platform the next train stops
+   *  at is this close (mm) to where they're going; otherwise by car. */
+  arriveNear: 30000,
+  /** Percent of a hit on someone aboard a train that gets through the carriage. */
+  passThrough: 35,
+  /** Hit chance, percent of the usual, shooting from a moving train. */
+  rideBy: 60,
+};
+
 /** Traffic cars for a city of this many tiles across (0 when traffic is off). */
 export function trafficFor(size: number): number {
   return Math.max(4, Math.floor((size * size) / 2400));
