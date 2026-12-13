@@ -78,6 +78,9 @@ The in-game `?` button lists every control. Short version:
   there in time, its crew puts the fire out. An ambulance comes when people are
   down; paramedics patch up the hurt and cover the dead. Both wait out the
   shooting.
+- **Crowds:** people walk at their own pace and run errands along the
+  sidewalks; bodies, burning cars and fresh wrecks draw a ring of onlookers
+  (CROWD table) until shots or the police scatter them.
 - **Ammo:** guns hold a magazine and reload when empty (a strip under the
   health bar shows rounds or reload progress); agents draw a loaded spare
   rather than reload mid-fight, and top up between fights. An X marks each hit.

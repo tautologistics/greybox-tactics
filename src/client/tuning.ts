@@ -5,6 +5,7 @@
 // Values are shown in everyday units and stored back as the sim's integers.
 import { AWARE, DUTY, GANG, HEIGHT, LOOKOUT, PACE, POLICE_RESPONSE, POLICE_HEAT, GANG_WORD, REACTION, STANCES, SUPPRESS, UNIT_TYPES, WEAPONS, ZONE } from '../content/combat.ts';
 import { EMS, GANG_BACKUP, VEHICLE } from '../content/vehicles.ts';
+import { CROWD } from '../content/crowd.ts';
 
 export type Unit = 'm' | 's' | 'm/s' | '%' | 'pts' | 'pts/tick' | 'kg' | 'tiles' | 'dm' | 'hp' | '';
 
@@ -174,6 +175,17 @@ add('Traffic', 'Emergency services', 'EMS', EMS, 'safeReach', 'm', 'Wait while s
 add('Traffic', 'Emergency services', 'EMS', EMS, 'safeFor', 's', 'Quiet needed', 'How long it must be quiet before crews go in.');
 add('Traffic', 'Emergency services', 'EMS', EMS, 'crew', '', 'Crew per vehicle', 'Firefighters or paramedics in each vehicle.');
 add('Traffic', 'Emergency services', 'EMS', EMS, 'max', '', 'Most out at once', 'Fire engines and ambulances out at the same time.');
+add('Everyone', 'Walking about', 'CROWD', CROWD, 'paceSpread', '%', 'Pace spread', 'People walk this much faster or slower than the usual pace, each their own.');
+add('Everyone', 'Walking about', 'CROWD', CROWD, 'errand', '%', 'Errands', 'Share of walks that go somewhere down the street on the sidewalk (the rest are short strolls).');
+add('Everyone', 'Walking about', 'CROWD', CROWD, 'errandMax', 'tiles', 'Longest errand', 'How far an errand can take someone.');
+add('Everyone', 'Walking about', 'CROWD', CROWD, 'pauseMore', 's', 'Pauses between walks', 'Up to this long standing about between walks.');
+add('Everyone', 'Onlookers', 'CROWD', CROWD, 'see', 'm', 'Seen from', 'Bodies, burning cars and fresh wrecks draw onlookers who see them from this far.');
+add('Everyone', 'Onlookers', 'CROWD', CROWD, 'chance', '%', 'Chance to come and look', 'Each check (every second), the chance someone who sees it walks over to look.');
+add('Everyone', 'Onlookers', 'CROWD', CROWD, 'coveredChance', '%', 'Chance for a covered body', 'The same once a paramedic has covered the body.');
+add('Everyone', 'Onlookers', 'CROWD', CROWD, 'cap', '', 'Most onlookers', 'Most people gathered round one sight.');
+add('Everyone', 'Onlookers', 'CROWD', CROWD, 'near', 'm', 'Keep back at least', 'Onlookers stand at least this far off.');
+add('Everyone', 'Onlookers', 'CROWD', CROWD, 'stay', 's', 'Stay at least', 'How long an onlooker stays, at least.');
+add('Everyone', 'Onlookers', 'CROWD', CROWD, 'again', 's', 'Before looking again', 'After looking, how long before the same person comes to look again.');
 
 // ---- weapons
 for (const wk of WEAPONS) {

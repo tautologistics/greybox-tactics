@@ -109,8 +109,8 @@ order (dependencies first):
    may); drive-by shooting from inside; enemies and police arriving by car.~~ Done 2026-12-13.
 7. ~~Emergency services (Chris's new idea): fire crews come to put out burning
    cars; ambulances and paramedics tend to the injured and dead.~~ Done 2026-12-13.
-8. Crowds: smoother, more natural movement; gathering at a scene; gawking at
-   bodies.
+8. ~~Crowds: smoother, more natural movement; gathering at a scene; gawking at
+   bodies.~~ Done 2026-12-13.
 9. Sub-group follow-ups (not mentioned, so in, lowest priority): hotkeys, more
    than two groups, markers on the map.
 10. Balance tests and tuning: anything that helps (harness in CI, presets).

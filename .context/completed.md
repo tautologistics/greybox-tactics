@@ -1,5 +1,11 @@
 # Completed
 
+- 2026-12-13: Crowds (CROWD table, `src/content/crowd.ts`): each civilian has
+  their own pace (hashed from id, no RNG), errands to sidewalk tiles 15-45
+  tiles off or short strolls, varied pauses; bodies, burning cars and wrecks
+  (`Vehicle.wreckAt`) draw up to 7 onlookers in a ring facing the sight
+  (`Unit.gawk`, `gawkAt`), covered bodies fewer; fear and police cordons clear
+  them. Skirmish stealth test now runs without random events. 4 tests.
 - 2026-12-13: Emergency services (EMS table, `ems` option, `w.calls`): a fire
   engine (role 3) comes for a burning car and its crew sprays it out before it
   blows (wreck, no blast); an ambulance (role 4) comes once people are down and

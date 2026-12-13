@@ -11,6 +11,7 @@ import { findPath, pathLength, smoothPath } from './path.ts';
 import { nextInt, seedRng, type RngState } from './rng.ts';
 import { makeVision, packBits, tileLine, unpackBits, updateVision, type Vision } from './vision.ts';
 import { EVENT_KINDS, type EventKind } from '../content/events.ts';
+import { CROWD } from '../content/crowd.ts';
 import { DRIVEN, PARKED, TRAFFIC, applyCells, arrivalCar, exitSpot, onCar, parkedFromMap, planDrive, spawnTraffic, stamp, stepVehicles, unstamp, vehicleById, type Vehicle } from './vehicle.ts';
 import { EMS, GANG_BACKUP, PAINT_AMBULANCE, PAINT_FIRE, PAINT_GANG, PAINT_POLICE, VEHICLE } from '../content/vehicles.ts';
 import { AGENT_BUILDS, STAT_EFFECT, capacity, type AgentBuild } from '../content/agents.ts';
@@ -165,6 +166,9 @@ export interface Unit {
   /** A paramedic: the casualty they're with, and ticks spent with them. */
   care: number;
   careT: number;
+  /** An onlooker: what they came to see (a body's id, or minus a car's id), and when. */
+  gawk: number;
+  gawkAt: number;
 }
 
 /** Route legs stride: [x, y, endIdx, hold]. */
@@ -594,6 +598,8 @@ function makeUnit(id: number, kind: number, x: number, y: number): Unit {
     tended: 0,
     care: 0,
     careT: 0,
+    gawk: 0,
+    gawkAt: -100000,
   };
 }
 
@@ -1760,14 +1766,17 @@ function civilianThink(w: World, u: Unit): void {
     u.react = 0;
     u.repaths = 0;
     u.idle = 0;
-    if (routeUnit(w, u, u.rx, u.ry)) u.speed = moodSpeed(u.mood);
-    else u.mood = CALM;
+    if (routeUnit(w, u, u.rx, u.ry)) u.speed = u.gawk && u.mood === CURIOUS ? ownPace(u, CIV_SPEED) : ownPace(u, moodSpeed(u.mood));
+    else {
+      u.mood = CALM;
+      u.gawk = 0;
+    }
     return;
   }
   if (u.moving) return;
   if (u.mood !== CALM) {
     // got where the reaction was taking them: linger, onlookers longest
-    u.idle = u.mood === CURIOUS ? 160 + nextInt(w.rng, 240) : 60 + nextInt(w.rng, 100);
+    u.idle = u.gawk ? CROWD.stay + nextInt(w.rng, CROWD.stayMore + 1) : u.mood === CURIOUS ? 160 + nextInt(w.rng, 240) : 60 + nextInt(w.rng, 100);
     u.mood = CALM;
     return;
   }
@@ -1776,13 +1785,89 @@ function civilianThink(w: World, u: Unit): void {
     return;
   }
   if (w.stats.pathsThisTick >= CIV_PATHS_PER_TICK) return;
-  const t = randomWalkableTile(w, tileOf(u.x), tileOf(u.y), 20);
-  u.idle = 40 + nextInt(w.rng, 160);
+  // errands down the street on the sidewalk, or a short stroll; then a pause
+  const errand = mix(Math.imul(u.id, 977) + w.tick) % 100 < CROWD.errand;
+  const t = errand ? sidewalkTile(w, tileOf(u.x), tileOf(u.y), CROWD.errandMin, CROWD.errandMax) : randomWalkableTile(w, tileOf(u.x), tileOf(u.y), CROWD.stroll);
+  u.idle = CROWD.pause + nextInt(w.rng, CROWD.pauseMore + 1);
   if (!t) return;
+  u.gawk = 0;
   u.goalFx = 0;
   u.goalFy = 0;
   u.repaths = 0;
-  routeUnit(w, u, tileCenter(t[0]), tileCenter(t[1]));
+  if (routeUnit(w, u, tileCenter(t[0]), tileCenter(t[1]))) u.speed = ownPace(u, CIV_SPEED);
+}
+
+/** Each person's own walking pace (fixed by who they are, no dice). */
+function ownPace(u: Unit, base: number): number {
+  const s = CROWD.paceSpread;
+  return idiv(base * (100 - s + (mix(Math.imul(u.id, 2654435761)) % (2 * s + 1))), 100);
+}
+
+/** A sidewalk tile (walkable, off the road, next to it) between `lo` and `hi` tiles away. */
+function sidewalkTile(w: World, cx: number, cy: number, lo: number, hi: number): [number, number] | null {
+  const m = w.map;
+  for (let tries = 0; tries < 10; tries++) {
+    const r = lo + nextInt(w.rng, hi - lo + 1);
+    const side = nextInt(w.rng, 4);
+    const k = nextInt(w.rng, 2 * r + 1) - r;
+    let x = side === 0 ? cx + r : side === 1 ? cx - r : cx + k;
+    let y = side === 2 ? cy + r : side === 3 ? cy - r : cy + k;
+    if (x < 1 || y < 1 || x >= m.w - 1 || y >= m.h - 1) continue;
+    // slide onto the nearest sidewalk across the street grid
+    for (let s = 0; s < 4 && isRoad(x, y); s++) {
+      if (x % ROAD_PERIOD < ROAD_WIDTH) x += ROAD_WIDTH - (x % ROAD_PERIOD);
+      if (y % ROAD_PERIOD < ROAD_WIDTH) y += ROAD_WIDTH - (y % ROAD_PERIOD);
+    }
+    if (x >= m.w - 1 || y >= m.h - 1 || isRoad(x, y) || isBlocked(m, x, y)) continue;
+    if (!isRoad(x - 1, y) && !isRoad(x + 1, y) && !isRoad(x, y - 1) && !isRoad(x, y + 1)) continue;
+    return [x, y];
+  }
+  return null;
+}
+
+/** Bodies, burning cars and fresh wrecks draw a ring of onlookers. */
+function gawkers(w: World): void {
+  const C = CROWD;
+  if (!C.every || w.tick % C.every !== 0) return;
+  const m = w.map;
+  const sights: [number, number, number, number][] = []; // key, x, y, chance
+  for (const u of w.units) {
+    if (u.hp > 0 || u.ride) continue;
+    sights.push([u.id, u.x, u.y, u.tended ? C.coveredChance : C.chance]);
+  }
+  for (const v of w.vehicles) {
+    if (v.burn || (v.wreck && w.tick - v.wreckAt < C.wreckFor)) sights.push([-v.id, v.x, v.y, C.chance]);
+  }
+  if (!sights.length) return;
+  const count = new Map<number, number>();
+  for (const u of w.units) if (u.gawk && u.hp > 0) count.set(u.gawk, (count.get(u.gawk) ?? 0) + 1);
+  for (const u of w.units) {
+    if (u.kind !== CIVILIAN || u.job || u.hp <= 0 || u.mood !== CALM || u.react || u.gawk) continue;
+    if (w.tick - u.gawkAt < C.again) continue;
+    for (const [key, x, y, chance] of sights) {
+      if ((count.get(key) ?? 0) >= C.cap) continue;
+      const d = dist(u.x, u.y, x, y);
+      if (d > C.see || d < C.near) continue;
+      if (mix(Math.imul(key, 40503) + Math.imul(u.id, 977) + w.tick) % 100 >= chance) continue;
+      if (!tileLine(m, tileOf(u.x), tileOf(u.y), tileOf(x), tileOf(y))) continue;
+      // a spot on the ring, on their side of it, spread round by who they are
+      let [dx, dy] = normalize(u.x - x, u.y - y);
+      const turn = (mix(u.id) % 9) - 4; // a few steps either way round
+      const [px, py] = [dx - idiv(dy * turn, 8), dy + idiv(dx * turn, 8)];
+      [dx, dy] = normalize(px, py);
+      const r = C.near + (mix(u.id + key) % (C.far - C.near + 1));
+      u.gawk = key;
+      u.gawkAt = w.tick;
+      u.mood = CURIOUS;
+      u.react = 1;
+      u.rx = clampToMap(w, x + idiv(dx * r, ONE), m.w * TILE);
+      u.ry = clampToMap(w, y + idiv(dy * r, ONE), m.h * TILE);
+      u.goalFx = -dx;
+      u.goalFy = -dy;
+      count.set(key, (count.get(key) ?? 0) + 1);
+      break;
+    }
+  }
 }
 
 function moodSpeed(mood: number): number {
@@ -1880,6 +1965,7 @@ function reactCrowd(w: World, inc: Incident, k: EventKind): void {
     const ty = inc.y + idiv(dy * reach, ONE) + idiv(dx * side * 1500, ONE);
     u.mood = mood;
     u.react = 1;
+    u.gawk = 0;
     u.rx = clampToMap(w, tx, maxX);
     u.ry = clampToMap(w, ty, maxY);
     // onlookers turn to face what they came to see
@@ -2884,6 +2970,7 @@ function clearScene(w: World, u: Unit, sq: PoliceSquad): void {
     const reach = P.cordon + 3000 + (roll % 6) * 1000;
     c.mood = CAUTIOUS;
     c.react = 1;
+    c.gawk = 0;
     c.rx = clampToMap(w, sq.x + idiv(dx * reach, ONE), maxX);
     c.ry = clampToMap(w, sq.y + idiv(dy * reach, ONE), maxY);
     c.goalFx = -dx;
@@ -3349,6 +3436,7 @@ function carFires(w: World): void {
 
 function explodeCar(w: World, v: Vehicle): void {
   v.wreck = 1;
+  v.wreckAt = w.tick;
   v.burn = 0;
   v.hp = 0;
   const by = v.by ? unitById(w, v.by) : undefined;
@@ -3583,6 +3671,7 @@ function fightFire(w: World, c: EmsCall, crew: Unit[]): boolean {
   // out in time: a burnt-out shell, no blast
   v.burn = 0;
   v.wreck = 1;
+  v.wreckAt = w.tick;
   v.hp = 0;
   return true;
 }
@@ -3769,6 +3858,7 @@ export function step(w: World): void {
   }
   // Reset after commands so live issue() and replayed commands see the same budget.
   w.stats.pathsThisTick = 0;
+  gawkers(w);
   for (const u of w.units) if (u.kind === CIVILIAN) civilianThink(w, u);
   policeHeat(w);
   dispatchPolice(w);
@@ -3869,6 +3959,7 @@ export function hashWorld(w: World): string {
     h.int(v.hp);
     h.int(v.burn);
     h.int(v.wreck);
+    h.int(v.wreckAt);
     h.int(v.by);
     h.int(v.role);
     h.int(v.group);
@@ -3896,6 +3987,8 @@ export function hashWorld(w: World): string {
     h.int(u.tended);
     h.int(u.care);
     h.int(u.careT);
+    h.int(u.gawk);
+    h.int(u.gawkAt);
     h.int(u.mood);
     h.int(u.react);
     h.int(u.hp);
@@ -4109,6 +4202,8 @@ export function restore(s: Snapshot): World {
       tended: u.tended ?? 0,
       care: u.care ?? 0,
       careT: u.careT ?? 0,
+      gawk: u.gawk ?? 0,
+      gawkAt: u.gawkAt ?? -100000,
     })),
     nextId: c.nextId,
     incidents: c.incidents,
@@ -4156,6 +4251,7 @@ export function restore(s: Snapshot): World {
       v.hp ??= VEHICLE.hp;
       v.burn ??= 0;
       v.wreck ??= 0;
+      v.wreckAt ??= 0;
       v.by ??= 0;
       v.ram ??= 0;
       v.role ??= 0;

@@ -54,6 +54,8 @@ export interface Vehicle {
   burn: number;
   /** 1 once burnt out or blown up: a dead shell, cover only. */
   wreck: number;
+  /** The tick it became a wreck. */
+  wreckAt: number;
   /** Unit id that last damaged it (for blame), 0 if none. */
   by: number;
   /** Bit k set: the driver runs over people of unit kind k (set each tick by the world). */
@@ -162,6 +164,7 @@ function makeVehicle(id: number, x: number, y: number, h: number, mode: number):
     hp: VEHICLE.hp,
     burn: 0,
     wreck: 0,
+    wreckAt: 0,
     by: 0,
     ram: 0,
     role: 0,

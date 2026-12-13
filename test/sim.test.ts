@@ -481,7 +481,8 @@ describe('senses', () => {
 
 describe('combat', () => {
   function skirmish(stance: number) {
-    const w = createWorld({ seed: 7, agents: 4, civilians: 40, hostiles: 4, size: 128 });
+    // no random test events: an alarm going off nearby would wake the patrol whatever the stance
+    const w = createWorld({ seed: 7, agents: 4, civilians: 40, hostiles: 4, size: 128, incidents: false });
     const ag = w.units.filter((u) => u.kind === AGENT);
     const ho = w.units.filter((u) => u.kind === HOSTILE);
     issue(w, { t: 'stance', ids: ag.map((u) => u.id), stance });
@@ -513,7 +514,8 @@ describe('combat', () => {
     const covert = skirmish(0).spotted;
     const ready = skirmish(1).spotted;
     expect(ready).toBeGreaterThan(0);
-    expect(covert).toBeGreaterThan(ready + 100);
+    // never noticed at all counts as closer still
+    expect(covert < 0 || covert > ready + 100).toBe(true);
   });
 
   it('an attack order makes the whole squad close in on and drop that target', () => {
