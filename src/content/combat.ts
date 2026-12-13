@@ -155,6 +155,34 @@ export const GANG = {
   closeNotice: 4000,
 };
 
+/**
+ * Guarded zones ("hornet nests"): the target's compound and a few gang
+ * hideouts. Defenders escalate in three levels as an agent comes closer:
+ * 1 keep out (outer ring): they watch even without a lookout, notice from
+ *   further, and suspicion fills faster; 2 warning (inner ring): faster still;
+ *   3 too close (core): they attack on sight, Covert or not, and react
+ *   quicker. Once set off they hunt longer but never chase far from home.
+ */
+export const ZONE = {
+  /** Outer radius of a zone (mm). */
+  radius: 22000,
+  /** Warning ring, as a share of the radius (percent). */
+  warnPct: 60,
+  /** Core, as a share of the radius (percent). */
+  corePct: 30,
+  /** Suspicion gain in the outer ring, and in the warning ring (percent of normal). */
+  gainOuterPct: 200,
+  gainWarnPct: 500,
+  /** How far defenders notice an agent anywhere in their zone (percent of normal). */
+  reachPct: 200,
+  /** Reaction time when set off by an agent in the core (percent of normal). */
+  reactPct: 40,
+  /** How long defenders hunt before giving up (percent of the gang search time). */
+  huntPct: 200,
+  /** Defenders never chase further than this beyond the zone's edge (mm). */
+  leash: 10000,
+};
+
 /** Walking pace of gangs on patrol and police looking round (mm per tick). */
 export const PACE = { patrol: 120 };
 

@@ -395,3 +395,13 @@ The facing drag's length past 2.5 m sets the spacing so the formation's
 frontage is twice the drag (clamped 0.7 to 6 m spacing); the arrow tip marks
 the end of the line. Short drags keep the Spacing setting. Client only.
 
+## Guarded zones as levels by distance (2026-12-13)
+A zone is {group, x, y} in `w.zones`; ZONE (combat.ts) holds the radius, ring
+shares and escalation factors, all live-tunable. Level by distance: 1 outer
+(watchful without a lookout, sight ×reachPct, gain ×gainOuterPct), 2 warning
+(gain ×gainWarnPct), 3 core (recognised on sight, reaction ×reactPct). Zone
+groups hold their ground (holdsPost = has a zone), hunt ×huntPct and never
+chase past radius + leash. The mission group always has a zone; gang hideouts
+are a world option (`hideouts`, default 0 headless, 2 in the client) taken from
+groups without a lookout, so tests and replays without it are unchanged.
+

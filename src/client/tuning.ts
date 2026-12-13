@@ -3,7 +3,7 @@
 // at a field of a content table the sim reads live, so an edit takes effect on
 // the next tick (entries marked `city` only when the next city is built).
 // Values are shown in everyday units and stored back as the sim's integers.
-import { AWARE, DUTY, GANG, HEIGHT, LOOKOUT, PACE, POLICE_RESPONSE, REACTION, STANCES, SUPPRESS, UNIT_TYPES, WEAPONS } from '../content/combat.ts';
+import { AWARE, DUTY, GANG, HEIGHT, LOOKOUT, PACE, POLICE_RESPONSE, REACTION, STANCES, SUPPRESS, UNIT_TYPES, WEAPONS, ZONE } from '../content/combat.ts';
 import { VEHICLE } from '../content/vehicles.ts';
 
 export type Unit = 'm' | 's' | 'm/s' | '%' | 'pts' | 'pts/tick' | 'kg' | 'tiles' | 'dm' | 'hp' | '';
@@ -47,6 +47,15 @@ add('Gangs', 'Hunting', 'GANG', GANG, 'search', 's', 'Gives up the hunt after', 
 add('Gangs', 'Hunting', 'PACE', PACE, 'patrol', 'm/s', 'Patrol pace', 'Walking speed on patrol (police looking round use it too).');
 add('Gangs', 'Fighting', 'gang', gang, 'hp', 'hp', 'Health', 'Hit points of a gang member (next city).', true);
 add('Gangs', 'Fighting', 'gang', gang, 'tactics', '%', 'Target sense', '0 shoots whoever is closest; 100 picks the biggest threat in range.');
+add('Gangs', 'Guarded zones', 'ZONE', ZONE, 'radius', 'm', 'Zone radius', 'How far out a guarded zone (the target’s compound, gang hideouts) reaches.');
+add('Gangs', 'Guarded zones', 'ZONE', ZONE, 'warnPct', '%', 'Warning ring', 'Inner ring, as a share of the radius. Inside it suspicion fills faster still.');
+add('Gangs', 'Guarded zones', 'ZONE', ZONE, 'corePct', '%', 'Core', 'The heart of the zone, as a share of the radius. Inside it they attack on sight, Covert or not.');
+add('Gangs', 'Guarded zones', 'ZONE', ZONE, 'gainOuterPct', '%', 'Suspicion, outer ring', 'How fast suspicion fills in the outer ring, percent of normal (any defender watches, lookout or not).');
+add('Gangs', 'Guarded zones', 'ZONE', ZONE, 'gainWarnPct', '%', 'Suspicion, warning ring', 'How fast suspicion fills in the warning ring, percent of normal.');
+add('Gangs', 'Guarded zones', 'ZONE', ZONE, 'reachPct', '%', 'Sight inside the zone', 'How far defenders notice agents anywhere in their zone, percent of normal.');
+add('Gangs', 'Guarded zones', 'ZONE', ZONE, 'reactPct', '%', 'Reaction, set off in the core', 'Time to open fire when set off by an agent in the core, percent of normal.');
+add('Gangs', 'Guarded zones', 'ZONE', ZONE, 'huntPct', '%', 'Hunt length', 'How long defenders hunt before giving up, percent of the gang hunt time.');
+add('Gangs', 'Guarded zones', 'ZONE', ZONE, 'leash', 'm', 'Chase beyond the edge', 'Defenders never follow further than this past the zone’s edge.');
 add('Gangs', 'Lookouts', 'LOOKOUT', LOOKOUT, 'every', '', 'One lookout per this many squads', '1 gives every squad a lookout.', true);
 add('Gangs', 'Lookouts', 'LOOKOUT', LOOKOUT, 'reach', 'tiles', 'Roof search radius', 'Only roofs this close to where the squad starts.', true);
 add('Gangs', 'Lookouts', 'LOOKOUT', LOOKOUT, 'minHeight', 'dm', 'Lowest roof used', 'Roofs lower than this get no lookout.', true);

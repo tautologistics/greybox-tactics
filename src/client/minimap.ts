@@ -7,6 +7,7 @@
 import { AGENT, EXTRACT_RADIUS, HOSTILE, MISSION_EXTRACT, MISSION_RUNNING, POLICE, type World } from '../sim/index.ts';
 import { isRoad } from '../sim/index.ts';
 import { EVENT_KINDS } from '../content/events.ts';
+import { ZONE } from '../content/combat.ts';
 import { incidentView, FOG_MODES, type FogMode } from './scene.ts';
 
 export class Minimap {
@@ -222,6 +223,21 @@ export class Minimap {
         }
       }
       g.globalAlpha = 1;
+    }
+    // guarded zones: a red circle once seen (the target's compound always)
+    for (const z of w.zones) {
+      if (!w.units.some((u) => u.kind === HOSTILE && u.group === z.group && u.hp > 0)) continue;
+      const own = w.mission && z.group === w.mission.group;
+      if (this.fogMode !== 'off' && !own && !w.vision.seen[Math.floor(z.y / 1000) * m.w + Math.floor(z.x / 1000)]) continue;
+      g.strokeStyle = 'rgba(255,59,59,0.7)';
+      g.lineWidth = 1.2;
+      g.beginPath();
+      g.arc((z.x / 1000) * s, (z.y / 1000) * s, (ZONE.radius / 1000) * s, 0, Math.PI * 2);
+      g.stroke();
+      g.fillStyle = 'rgba(255,59,59,0.12)';
+      g.beginPath();
+      g.arc((z.x / 1000) * s, (z.y / 1000) * s, ((ZONE.radius * ZONE.corePct) / 100000) * s, 0, Math.PI * 2);
+      g.fill();
     }
     this.drawMission(s, time);
     if (footprint.length >= 3) {

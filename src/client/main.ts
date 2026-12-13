@@ -32,6 +32,7 @@ import {
   type MovePlan,
   type World,
   awareness,
+  zoneAlarm,
 } from '../sim/index.ts';
 import { CameraRig, PITCH_ISO, PITCH_MAX, PITCH_MIN } from './camera.ts';
 import { ACTORS, TUNABLES, applyChanges, changes, defaultValue, rawValue, resetOne, setShown, shown, stepOf, type Tunable } from './tuning.ts';
@@ -78,6 +79,8 @@ interface Settings {
   miniTurn: boolean;
   /** Cars driving the streets: none, some, or busy (twice as many). */
   traffic: 0 | 1 | 2;
+  /** Gang squads holding a guarded hideout. */
+  hideouts: number;
   /** The squad for the next city: a build and the weapons it packs (first = in hand). */
   squad: SquadMember[];
   seed: number;
@@ -106,6 +109,7 @@ const DEFAULTS: Settings = {
   xray: true,
   miniTurn: true,
   traffic: 1,
+  hideouts: 2,
   squad: defaultSquad(),
   seed: 1,
 };
@@ -198,7 +202,7 @@ const rig = new CameraRig(64, 64);
 const mini = new Minimap($<HTMLCanvasElement>('mini'));
 
 function newWorld(seed: number): void {
-  world = createWorld({ seed, squad: settings.squad, civilians: settings.civs, incidents: settings.incidents, size: settings.mapSize, hostiles: settings.hostiles, police: settings.police, mission: settings.mission, lookouts: settings.lookouts, traffic: settings.traffic ? trafficFor(settings.mapSize) * settings.traffic : 0 });
+  world = createWorld({ seed, squad: settings.squad, civilians: settings.civs, incidents: settings.incidents, size: settings.mapSize, hostiles: settings.hostiles, police: settings.police, mission: settings.mission, lookouts: settings.lookouts, hideouts: settings.hideouts, traffic: settings.traffic ? trafficFor(settings.mapSize) * settings.traffic : 0 });
   downSeen.clear();
   lastHurtSeen = -1;
   lastFightTick = -100000;
@@ -378,6 +382,21 @@ function updateAware(): void {
       : a.level === 2
         ? 'A gang would know your agents on sight, Covert or not, until this runs out. Tap to look at them.'
         : 'A watchful gang has noticed a Covert agent and is getting suspicious. Back off out of its view.';
+}
+
+/** The zone button: shown while an agent stands in a guarded zone, saying how deep. */
+let zoneKey = 0;
+function updateZone(): void {
+  const z = zoneAlarm(world);
+  const btn = $('zoneBtn');
+  if (z.level === zoneKey) return;
+  if (z.level === 1 && zoneKey === 0) toast('An agent is inside a guarded zone (red rings). The deeper you go, the faster they notice you; in the core they attack on sight.', 4500);
+  if (z.level === 3 && zoneKey < 3) toast('Too close: the defenders attack on sight, Covert or not.', 3500);
+  zoneKey = z.level;
+  btn.style.display = z.level ? '' : 'none';
+  btn.textContent = z.level === 3 ? 'TOO CLOSE' : z.level === 2 ? 'WARNING' : 'KEEP OUT';
+  btn.className = `lvl${z.level}`;
+  btn.title = 'An agent is inside a guarded zone. Tap to look at it.';
 }
 
 /** The nearest member of the most alarmed gang the squad can see. */
@@ -1274,6 +1293,7 @@ function syncSettingsForm(): void {
   ($('sCivs') as HTMLSelectElement).value = String(settings.civs);
   ($('sHostiles') as HTMLSelectElement).value = String(settings.hostiles);
   ($('sTraffic') as HTMLSelectElement).value = String(settings.traffic);
+  ($('sHideouts') as HTMLSelectElement).value = String(settings.hideouts);
   ($('sSize') as HTMLSelectElement).value = String(settings.mapSize);
   ($('sMiniLarge') as HTMLInputElement).checked = settings.miniLarge;
   ($('sSeed') as HTMLInputElement).value = String(settings.seed);
@@ -1329,6 +1349,10 @@ function sizeMinimap(): void {
   const px = small ? 192 : settings.miniLarge ? 440 : 296;
   if (el.width !== px) el.width = el.height = px;
 }
+$('zoneBtn').addEventListener('click', () => {
+  const z = zoneAlarm(world).zone;
+  if (z) jump(z.x / 1000, z.y / 1000);
+});
 $('awareBtn').addEventListener('click', () => {
   const o = nearestAware();
   if (o) jump(o.x, o.z);
@@ -1345,6 +1369,10 @@ $('sCivs').addEventListener('change', (e) => {
 });
 $('sHostiles').addEventListener('change', (e) => {
   settings.hostiles = Number((e.target as HTMLSelectElement).value);
+  saveSettings();
+});
+$('sHideouts').addEventListener('change', (e) => {
+  settings.hideouts = Math.max(0, Math.min(8, Number((e.target as HTMLSelectElement).value) || 0));
   saveSettings();
 });
 $('sTraffic').addEventListener('change', (e) => {
@@ -2323,6 +2351,7 @@ function frame(now: number): void {
   }
   updateWanted();
   updateAware();
+  updateZone();
   $('alertCount').textContent = String(known.length);
   $('alertBtn').classList.toggle('hot', known.length > 0);
   scene.updateFog();

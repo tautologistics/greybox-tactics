@@ -14,7 +14,7 @@ import { EVENT_KINDS, type EventKind } from '../content/events.ts';
 import { DRIVEN, PARKED, TRAFFIC, applyCells, exitSpot, parkedFromMap, planDrive, spawnTraffic, stamp, stepVehicles, unstamp, vehicleById, type Vehicle } from './vehicle.ts';
 import { VEHICLE } from '../content/vehicles.ts';
 import { AGENT_BUILDS, STAT_EFFECT, capacity, type AgentBuild } from '../content/agents.ts';
-import { CARRY_MAX, HEIGHT, POLICE_RESPONSE, TOPUP_AFTER, COVER_PENALTY, COVER_SEEK_TILES, PICKUP_REACH, SWITCH_TICKS, DEFAULT_STANCE, HOSTILES_SEEK_COVER, LOOKOUT, STANCES, UNIT_TYPES, WEAPONS, CLOSE_RANGE, SUPPRESS, REACTION, DUTY, AWARE, GANG, PACE } from '../content/combat.ts';
+import { CARRY_MAX, HEIGHT, POLICE_RESPONSE, TOPUP_AFTER, COVER_PENALTY, COVER_SEEK_TILES, PICKUP_REACH, SWITCH_TICKS, DEFAULT_STANCE, HOSTILES_SEEK_COVER, LOOKOUT, STANCES, UNIT_TYPES, WEAPONS, CLOSE_RANGE, SUPPRESS, REACTION, DUTY, AWARE, GANG, PACE, ZONE } from '../content/combat.ts';
 
 export const TICK_HZ = 20;
 export const TICK_MS = 1000 / TICK_HZ;
@@ -331,6 +331,8 @@ export interface WorldOptions {
   squad?: SquadMember[];
   /** Cars driving the streets (0 = none; parked cars are always there). */
   traffic?: number;
+  /** Gang squads that hold a guarded hideout instead of walking the streets. */
+  hideouts?: number;
 }
 
 export interface SquadMember {
@@ -426,6 +428,15 @@ export interface World {
   trng: RngState;
   /** Hostile squads' awareness of the player's squad (one record per group, made on first use). */
   heat: Heat[];
+  /** Guarded zones: the target's compound and gang hideouts. */
+  zones: Zone[];
+}
+
+/** A guarded zone held by one hostile group (see ZONE). */
+export interface Zone {
+  group: number;
+  x: number;
+  y: number;
 }
 
 /** A hostile squad's awareness: meter (0..AWARE.max), last tick it saw an agent,
@@ -537,6 +548,7 @@ export function createWorld(o: WorldOptions): World {
     lookouts: o.lookouts ?? false,
     squad: (o.squad ?? []).filter((q) => AGENT_BUILDS[q.build]).slice(0, 12),
     traffic: Math.max(0, Math.min(200, o.traffic ?? 0)),
+    hideouts: Math.max(0, Math.min(8, o.hideouts ?? 0)),
   };
   if (opts.squad.length) opts.agents = opts.squad.length;
   const map = generateMap(opts.seed, opts.size, opts.size);
@@ -566,6 +578,7 @@ export function createWorld(o: WorldOptions): World {
     nextVehicle: 1,
     trng: seedRng((opts.seed ^ 0x7a4ff1c) >>> 0),
     heat: [],
+    zones: [],
   };
   w.vehicles = parkedFromMap(w);
   if (opts.traffic) spawnTraffic(w, opts.traffic);
@@ -584,6 +597,7 @@ export function createWorld(o: WorldOptions): World {
   }
   spawnHostiles(w);
   if (opts.mission) setupMission(w);
+  makeZones(w);
   if (opts.lookouts) postLookouts(w);
   refreshVision(w);
   return w;
@@ -884,9 +898,59 @@ function updateMission(w: World): void {
   }
 }
 
-/** The target's guards hold their post rather than walking the streets. */
+/** The target's guards and hideout gangs hold their ground rather than walking the streets. */
 function holdsPost(w: World, u: Unit): boolean {
-  return w.mission !== null && u.group === w.mission.group;
+  return zoneOf(w, u.group) !== undefined;
+}
+
+// ---------------------------------------------------------------- guarded zones
+
+/** The mission's compound, and the first few gang squads without a lookout hold hideouts. */
+function makeZones(w: World): void {
+  if (w.mission) w.zones.push({ group: w.mission.group, x: w.mission.postX, y: w.mission.postY });
+  const starts = new Map<number, Unit>();
+  for (const u of w.units) if (u.kind === HOSTILE && u.group && u.group < 900 && !starts.has(u.group)) starts.set(u.group, u);
+  const groups = [...starts.keys()].sort((a, b) => a - b);
+  let made = 0;
+  for (let gi = 0; gi < groups.length && made < w.opts.hideouts; gi++) {
+    // lookouts go to every LOOKOUT.every-th group from the first; hideouts take the others
+    if (w.opts.lookouts && gi % LOOKOUT.every === 0) continue;
+    const s = starts.get(groups[gi])!;
+    w.zones.push({ group: groups[gi], x: tileCenter(tileOf(s.x)), y: tileCenter(tileOf(s.y)) });
+    made++;
+  }
+}
+
+export function zoneOf(w: World, group: number): Zone | undefined {
+  for (const z of w.zones) if (z.group === group) return z;
+  return undefined;
+}
+
+/** How deep (x, y) is in zone z: 0 outside, 1 keep out, 2 warning, 3 too close. */
+export function zoneLevelAt(z: Zone, x: number, y: number): number {
+  const d = dist(x, y, z.x, z.y);
+  if (d > ZONE.radius) return 0;
+  if (d > idiv(ZONE.radius * ZONE.warnPct, 100)) return 1;
+  if (d > idiv(ZONE.radius * ZONE.corePct, 100)) return 2;
+  return 3;
+}
+
+/** The deepest zone level any living agent on foot stands at, and which zone. */
+export function zoneAlarm(w: World): { level: number; zone: Zone | null } {
+  let level = 0;
+  let zone: Zone | null = null;
+  for (const z of w.zones) {
+    if (!w.units.some((d) => d.kind === HOSTILE && d.group === z.group && d.hp > 0)) continue;
+    for (const a of w.units) {
+      if (a.kind !== AGENT || a.hp <= 0) continue;
+      const l = zoneLevelAt(z, a.x, a.y);
+      if (l > level) {
+        level = l;
+        zone = z;
+      }
+    }
+  }
+  return { level, zone };
 }
 
 export function agents(w: World): Unit[] {
@@ -2131,6 +2195,9 @@ function chase(w: World, u: Unit, x: number, y: number): void {
  *  the agents, so they know them by sight for a while; a noise alone sends them
  *  to look without knowing who they're after. */
 function alertGroup(w: World, group: number, x: number, y: number, known = true): void {
+  // defenders set off by someone in their core are already braced for it
+  const z = zoneOf(w, group);
+  const react = z && zoneLevelAt(z, x, y) >= 3 ? ZONE.reactPct : 100;
   for (const v of w.units) {
     if ((v.kind !== HOSTILE && v.kind !== POLICE) || v.group !== group || v.hp <= 0) continue;
     if (!v.alert) {
@@ -2139,7 +2206,7 @@ function alertGroup(w: World, group: number, x: number, y: number, known = true)
       v.speed = AGENT_SPEED;
       v.order = 0;
       // a beat to take in what's happening before opening fire
-      if (!v.reloading) v.cooldown = Math.max(v.cooldown, REACTION.base + ((v.id * 7) % (REACTION.spread + 1)));
+      if (!v.reloading) v.cooldown = Math.max(v.cooldown, idiv((REACTION.base + ((v.id * 7) % (REACTION.spread + 1))) * react, 100));
     }
     v.lastX = x;
     v.lastY = y;
@@ -2242,6 +2309,7 @@ function hostileWatch(w: World, u: Unit): void {
   const base = UNIT_TYPES[1].spot + (u.post && !u.alert ? idiv(bonus * LOOKOUT.spotPct, 100) : bonus) * TILE;
   const h = heatOf(w, u.group);
   const keen = watchful(w, u.group);
+  const nest = zoneOf(w, u.group);
   let sus: Unit | null = null;
   let gain = 0;
   let known: Unit | null = null;
@@ -2249,10 +2317,13 @@ function hostileWatch(w: World, u: Unit): void {
   for (const a of w.units) {
     if (a.kind !== AGENT || a.hp <= 0 || a.ride) continue;
     const d = dist(u.x, u.y, a.x, a.y);
-    const reach = idiv(base * STANCES[a.stance].noticed, 100);
+    const lvl = nest ? zoneLevelAt(nest, a.x, a.y) : 0;
+    let reach = idiv(base * STANCES[a.stance].noticed, 100);
+    if (lvl >= 1) reach = idiv(reach * ZONE.reachPct, 100);
     if (d > reach || d >= kd) continue;
-    const knows = h.meter >= AWARE.know || a.stance !== COVERT || a.wanted > w.tick;
-    if (!knows && !keen) continue;
+    // too close to a guarded zone's heart: attacked on sight, Covert or not
+    const knows = lvl >= 3 || h.meter >= AWARE.know || a.stance !== COVERT || a.wanted > w.tick;
+    if (!knows && !keen && lvl === 0) continue;
     // a wide forward view, except at very close range
     if (d > GANG.closeNotice && u.fx * (a.x - u.x) + u.fy * (a.y - u.y) < -idiv(d * ONE, 3)) continue;
     if (!clearLine(w, u, a)) continue;
@@ -2261,7 +2332,9 @@ function hostileWatch(w: World, u: Unit): void {
       kd = d;
       continue;
     }
-    const g = AWARE.gainFar + idiv((AWARE.gainNear - AWARE.gainFar) * (reach - d), Math.max(1, reach));
+    let g = AWARE.gainFar + idiv((AWARE.gainNear - AWARE.gainFar) * (reach - d), Math.max(1, reach));
+    if (lvl === 1) g = idiv(g * ZONE.gainOuterPct, 100);
+    else if (lvl === 2) g = idiv(g * ZONE.gainWarnPct, 100);
     if (g > gain) {
       gain = g;
       sus = a;
@@ -2340,13 +2413,13 @@ function hostileThink(w: World, u: Unit): void {
       return;
     }
     if (!isLeader(w, u)) return;
-    if (holdsPost(w, u)) {
+    const home = zoneOf(w, u.group);
+    if (home) {
       // drift back to the post if a chase pulled the squad away
-      const ms = w.mission as Mission;
       u.idle = 60 + nextInt(w.rng, 60);
-      if (dist(u.x, u.y, ms.postX, ms.postY) > 6000) {
+      if (dist(u.x, u.y, home.x, home.y) > 6000) {
         const ids = w.units.filter((v) => v.kind === HOSTILE && v.group === u.group && v.hp > 0 && !v.post).map((v) => v.id);
-        applyMove(w, { t: 'move', ids, x: ms.postX, y: ms.postY, formation: 'wedge', spacing: 1600, together: true });
+        applyMove(w, { t: 'move', ids, x: home.x, y: home.y, formation: 'wedge', spacing: 1600, together: true });
       }
       return;
     }
@@ -2379,7 +2452,8 @@ function hostileThink(w: World, u: Unit): void {
     return;
   }
   if (u.moving) return;
-  if (w.tick - u.alertTick > GANG.search) {
+  const nest = zoneOf(w, u.group);
+  if (w.tick - u.alertTick > (nest ? idiv(GANG.search * ZONE.huntPct, 100) : GANG.search)) {
     // nothing for 25 s: back to patrolling
     u.alert = 0;
     u.maxSpeed = PACE.patrol;
@@ -2387,7 +2461,13 @@ function hostileThink(w: World, u: Unit): void {
     return;
   }
   if (u.supp >= SUPPRESS.pin) return; // pinned down: hold rather than push on
-  if (dist(u.x, u.y, u.lastX, u.lastY) > 2500 && (w.tick + u.id) % 20 === 0) chase(w, u, u.lastX, u.lastY);
+  if ((w.tick + u.id) % 20 !== 0) return;
+  if (nest && dist(u.lastX, u.lastY, nest.x, nest.y) > ZONE.radius + ZONE.leash) {
+    // defenders don't follow far from home: wait at the edge of the zone
+    if (dist(u.x, u.y, nest.x, nest.y) > ZONE.radius) chase(w, u, nest.x, nest.y);
+    return;
+  }
+  if (dist(u.x, u.y, u.lastX, u.lastY) > 2500) chase(w, u, u.lastX, u.lastY);
 }
 
 // ---------------------------------------------------------------- police
@@ -2996,6 +3076,11 @@ export function hashWorld(w: World): string {
     h.int(t.y);
     h.int(t.fed);
   }
+  for (const z of w.zones) {
+    h.int(z.group);
+    h.int(z.x);
+    h.int(z.y);
+  }
   for (const v of w.vehicles) {
     h.int(v.id);
     h.int(v.x);
@@ -3128,6 +3213,7 @@ export interface Snapshot {
   nextVehicle?: number;
   trng?: number[];
   heat?: Heat[];
+  zones?: Zone[];
 }
 
 export function snapshot(w: World): Snapshot {
@@ -3156,6 +3242,7 @@ export function snapshot(w: World): Snapshot {
       nextVehicle: w.nextVehicle,
       trng: Array.from(w.trng),
       heat: w.heat,
+      zones: w.zones,
     }),
   );
 }
@@ -3238,8 +3325,10 @@ export function restore(s: Snapshot): World {
     nextVehicle: 1,
     trng: c.trng ? Uint32Array.from(c.trng) : seedRng((c.opts.seed ^ 0x7a4ff1c) >>> 0),
     heat: c.heat ?? [],
+    zones: c.zones ?? [],
   };
   c.opts.traffic ??= 0;
+  c.opts.hideouts ??= 0;
   w.vehicles = parkedFromMap(w);
   if (c.vehicles) {
     // the fresh map has its generated cars stamped in; put back where they are now

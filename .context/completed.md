@@ -1,5 +1,8 @@
 # Completed
 
+- 2026-12-13: Guarded zones: the target's compound and gang hideouts escalate
+  in three levels; red rings in the scene and minimap; zone button; escalation
+  factors in Tune behaviour; hideouts setting. 5 tests.
 - 2026-12-13: Hold and hold points (Hold/Release button, Shift+H, ⏸ pt,
   Ctrl/Cmd+Shift+click); minimap turns with the camera (setting); a long
   facing drag sets formation width. 5 hold tests, smoke check.

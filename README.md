@@ -121,6 +121,12 @@ The in-game `?` button lists every control. Short version:
   are saved in this browser; "next city" rows apply to a new city. Copy and
   Paste move a set of changes as text; replays record them. The numbers live in
   `src/content/*.ts`; the panel's list is `src/client/tuning.ts`.
+- **Guarded zones:** the target's compound and gang hideouts (Settings, two by
+  default) are "hornet nests" with three red rings. Outer ring: defenders
+  watch without a lookout and notice from twice as far; inner ring: suspicion
+  fills five times as fast; core: attacked on sight, Covert or not, with a
+  quicker reaction. Defenders hunt longer but stay within 10 m of their zone.
+  A KEEP OUT / WARNING / TOO CLOSE button shows while an agent is inside.
 - **Cars:** parked cars sit along the curbs (half cover). Traffic drives the
   lanes, stops for people on foot, squeezes past after a wait, and flees from
   gunfire. Tap a car with agents selected to get in (four seats, first in

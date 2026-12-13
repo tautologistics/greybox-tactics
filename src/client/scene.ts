@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { AGENT, CIVILIAN, EXTRACT_RADIUS, HOSTILE, LEG, MISSION_EXTRACT, MISSION_RUNNING, POLICE, isRoad, unitById, type GameMap, type Incident, type World } from '../sim/index.ts';
 import { EVENT_KINDS } from '../content/events.ts';
-import { AWARE, POLICE_RESPONSE, SUPPRESS, WEAPONS } from '../content/combat.ts';
+import { AWARE, POLICE_RESPONSE, SUPPRESS, WEAPONS, ZONE } from '../content/combat.ts';
 import { roofTop, routeRoof, routeY, segHitsBox, standY } from './height.ts';
 /** Car colours: muted, so agents and enemies stand out. */
 const CAR_PAINT = [0x7a3a36, 0x34506e, 0x9c9585, 0x2e2f35, 0x47684a, 0xa88a3a];
@@ -179,6 +179,8 @@ export class Scene {
   private copMesh: THREE.InstancedMesh | null = null;
   private copCap = 0;
   private cordons: THREE.Mesh[] = [];
+  /** Guarded zones: three red rings each (edge, warning, core). */
+  private zoneRings: THREE.Mesh[] = [];
   /** Mission markers: target ring, extraction ring and its beacon. */
   private targetRing = ring(1.1, 1.4, 0xffc640, 0.95);
   private extractRing = ring(EXTRACT_RADIUS / 1000 - 0.2, EXTRACT_RADIUS / 1000, 0x40ff9a, 0.35);
@@ -769,7 +771,8 @@ export class Scene {
       if (b.instanceColor) b.instanceColor.needsUpdate = true;
     }
     this.syncShots(fogged);
-    this.syncDrops(fogged);
+    this.syncMission(prev, alpha, fogged);
+    this.syncZones(fogged);
     this.syncCordons(fogged);
     this.syncMission(prev, alpha, fogged);
     const g = this.pathLines.geometry;
@@ -921,6 +924,40 @@ export class Scene {
     bc.position.set(mm(ms.ex), 7, mm(ms.ey));
     (er.material as THREE.MeshBasicMaterial).opacity = open ? 0.9 : 0.3;
     (bc.material as THREE.MeshBasicMaterial).opacity = open ? 0.55 : 0.15;
+  }
+
+  /**
+   * Guarded zones show as three faint red rings (edge, warning, core) once the
+   * squad has seen the spot (the target's compound always), while defenders live.
+   */
+  private syncZones(fogged: boolean): void {
+    const w = this.world;
+    let n = 0;
+    const m = w.map;
+    for (const z of w.zones) {
+      if (!w.units.some((u) => u.kind === HOSTILE && u.group === z.group && u.hp > 0)) continue;
+      const own = w.mission && z.group === w.mission.group;
+      const i = Math.floor(z.y / 1000) * m.w + Math.floor(z.x / 1000);
+      if (fogged && !own && !w.vision.seen[i]) continue;
+      const radii = [ZONE.radius, (ZONE.radius * ZONE.warnPct) / 100, (ZONE.radius * ZONE.corePct) / 100];
+      const alpha = [0.22, 0.32, 0.5];
+      for (let k = 0; k < 3; k++) {
+        if (n >= this.zoneRings.length) {
+          const g = ring(0.985, 1, 0xff3b3b, 0.3);
+          (g.geometry as THREE.RingGeometry).dispose();
+          g.geometry = new THREE.RingGeometry(0.985, 1, 64).rotateX(-Math.PI / 2);
+          this.scene.add(g);
+          this.zoneRings.push(g);
+        }
+        const g = this.zoneRings[n++];
+        g.visible = true;
+        g.position.set(mm(z.x), 0.035, mm(z.y));
+        const r = radii[k] / 1000;
+        g.scale.set(r, 1, r);
+        (g.material as THREE.MeshBasicMaterial).opacity = alpha[k];
+      }
+    }
+    for (let i = n; i < this.zoneRings.length; i++) this.zoneRings[i].visible = false;
   }
 
   /** Police come and go, so their mesh grows on demand. */
