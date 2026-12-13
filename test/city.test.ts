@@ -71,23 +71,42 @@ describe('city blocks', () => {
 describe('raised walkways', () => {
   const walkIds = (w: World): number[] => (w.map.roofs ?? []).flatMap((r, k) => (r.walk ? [k + 1] : []));
 
-  it('puts a few footbridges and one long walkway over open streets, each with stairs', () => {
+  it('puts a few short straight footbridges between buildings that face each other', () => {
     for (const seed of [1, 2, 3, 4]) {
       const w = createWorld({ seed, size: 192 });
       const m = w.map;
       const ids = walkIds(w);
       // not many: a handful on a big city
-      expect(ids.length).toBeGreaterThanOrEqual(2);
-      expect(ids.length).toBeLessThanOrEqual(5);
+      expect(ids.length).toBeGreaterThanOrEqual(1);
+      expect(ids.length).toBeLessThanOrEqual(4);
       for (const id of ids) {
         expect(m.roofs![id - 1].landings.length).toBe(2);
+        const xs: number[] = [];
+        const ys: number[] = [];
         for (let i = 0; i < m.w * m.h; i++) {
           if (m.roof![i] !== id) continue;
           const x = i % m.w;
           const y = (i / m.w) | 0;
-          // decks span open street; the ends stand on pavement pillars
+          xs.push(x);
+          ys.push(y);
+          // the deck spans open street; the ends are stair heads on the pavement
           if (m.deck![i]) expect(isRoad(x, y, m)).toBe(true);
           else expect(m.blocked[i]).toBe(1);
+        }
+        // a straight 2-wide strip, one street across (6 deck + 2 heads)
+        const w0 = Math.max(...xs) - Math.min(...xs) + 1;
+        const h0 = Math.max(...ys) - Math.min(...ys) + 1;
+        expect([w0, h0].sort()).toEqual([2, 8]);
+        expect(xs.length).toBe(16);
+        // a building wall right behind each end, taller than the deck
+        const along = w0 > h0;
+        const ends: [number, number][] = along
+          ? [[Math.min(...xs) - 1, Math.min(...ys)], [Math.max(...xs) + 1, Math.min(...ys)]]
+          : [[Math.min(...xs), Math.min(...ys) - 1], [Math.min(...xs), Math.max(...ys) + 1]];
+        for (const [x, y] of ends) {
+          const i = y * m.w + x;
+          expect(m.blocked[i]).toBe(1);
+          expect(m.height[i]).toBeGreaterThan(m.roofs![id - 1].height);
         }
       }
     }

@@ -175,11 +175,10 @@ The in-game `?` button lists every control. Short version:
 - **A less regular city:** some pairs of blocks join into one long block and
   bigger cities get a park four blocks in size (grass, paths, trees, a pond).
   The streets they swallow are closed, and traffic routes round them.
-- **Raised walkways:** a few footbridges cross the streets, and one long
-  walkway runs up the middle of a street over a crossing. Each end stands on a
-  pillar on the pavement with a stair beside it. Tap a walkway to send agents
-  up; cars and people on foot pass underneath. Like a roof, a walkway gives the
-  high ground.
+- **Footbridges:** a few short bridges cross a street between two buildings
+  that face each other across it. Each end has a stair down to the pavement.
+  Tap a bridge to send agents up; cars and people on foot pass underneath.
+  Like a roof, a bridge gives the high ground.
 - **Rooftop lookouts:** every other enemy group (the mission's guards count as
   one) posts a lookout (orange) with a machine pistol on a nearby roof. Once alerted a
   lookout sees further from up there and warns its squad; it holds the roof
