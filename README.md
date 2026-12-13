@@ -181,6 +181,21 @@ The in-game `?` button lists every control. Short version:
   Like a roof, a bridge gives the high ground. Bigger cities also get one long
   straight walkway along a street, over the pavement and the kerb lane for two
   blocks, with a stair at each end.
+- **Testing ground:** Settings → Testing ground opens a small empty block with
+  only your squad, paused. Pick Gang, Police, Civilians or Car and tap the map
+  to place them (tap the button again or Esc to stop). Set gangs to Hold fire,
+  Normal or Hunt and police to Stay out, Normal or Shoot on sight; switch
+  Corrupt cops on or off; clear any kind. Step one tick or half a second while
+  paused, Reset back to how you set it up, Empty to start over, Tune for every
+  behaviour number, Leave to go back to the city.
+- **Police and gangs:** once a gang has its guns out (alerted or shooting),
+  police treat its members as armed and dangerous and the gang fights them
+  back. With Corrupt police on (Settings or the testing ground) they leave each
+  other alone instead, and either side that comes across the other fighting
+  your agents joins in against you.
+- **Scroll direction:** scroll up and down tilts and scroll left and right
+  rotates, both the other way round from before by default; Settings has an
+  invert switch for each.
 - **Rooftop lookouts:** every other enemy group (the mission's guards count as
   one) posts a lookout (orange) with a machine pistol on a nearby roof. Once alerted a
   lookout sees further from up there and warns its squad; it holds the roof

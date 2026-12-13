@@ -54,6 +54,15 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
 .groupBtn { min-width: 34px; font-size: 12px; font-weight: 700; border-width: 2px; }
 .agentChip.wanted { box-shadow: 0 0 0 2px #4d9dff inset; }
 #alertBtn.hot { border-color: var(--red); color: #fff; background: rgba(255, 77, 77, 0.25); }
+#range { left: calc(8px + var(--sal)); top: calc(56px + var(--sat)); width: 236px; max-height: calc(100vh - 230px); overflow: auto; pointer-events: auto;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px; display: none; flex-direction: column; gap: 6px; font-size: 12px; }
+#range.show { display: flex; }
+#range h3 { margin: 0; font-size: 13px; display: flex; justify-content: space-between; align-items: center; }
+#range .lbl { color: var(--mut); font-size: 11px; margin-top: 2px; }
+#range button { min-width: 0; padding: 0 8px; height: 32px; font-size: 12px; }
+#range.min .body { display: none; }
+#range .body { display: flex; flex-direction: column; gap: 6px; }
+#rangeCount { color: var(--mut); font-size: 11px; }
 #mini { position: fixed; z-index: 5; top: calc(56px + var(--sat)); right: calc(8px + var(--sar)); width: 148px; height: 148px;
   border: 1px solid var(--line); border-radius: 10px; background: #111; touch-action: none; cursor: crosshair; }
 #mini.small { width: 96px; height: 96px; }
@@ -238,6 +247,44 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
   <div class="row" id="squadRow"></div>
 </div>
 
+<div id="range" class="hud" aria-label="Testing ground">
+  <h3>Testing ground <button id="rangeMin" title="Fold the panel">▾</button></h3>
+  <div class="body">
+    <div class="lbl">Place where you tap (tap the button again or Esc to stop)</div>
+    <div class="row">
+      <button data-place="gang" title="A gang squad of four">Gang</button>
+      <button data-place="police" title="A police squad of four; it stays until cleared">Police</button>
+      <button data-place="civ" title="Five passers-by">Civilians</button>
+      <button data-place="car" title="A car driving the nearest street">Car</button>
+    </div>
+    <div class="lbl">Gangs</div>
+    <div class="row" id="gangPosture"></div>
+    <div class="lbl">Police</div>
+    <div class="row" id="policePosture"></div>
+    <div class="row"><button id="rangeCorrupt" title="Corrupt police side with the gangs against your agents (restarts the setup)">Corrupt cops</button></div>
+    <div class="lbl">Clear</div>
+    <div class="row">
+      <button data-clear="gang">Gangs</button>
+      <button data-clear="police">Police</button>
+      <button data-clear="civ">Civilians</button>
+      <button data-clear="car">Cars</button>
+    </div>
+    <div class="lbl">Time</div>
+    <div class="row">
+      <button id="rangePause" title="Pause or carry on (P)">❚❚</button>
+      <button id="rangeStep" title="One step forward (a twentieth of a second; pauses first)">Step</button>
+      <button id="rangeStep10" title="Half a second forward">+½ s</button>
+      <button id="rangeReset" title="Put everything back as you set it up">Reset</button>
+    </div>
+    <div class="row">
+      <button id="rangeTune" title="Every behaviour number, live">Tune</button>
+      <button id="rangeEmpty" title="Start over with only your squad">Empty</button>
+      <button id="rangeLeave" title="Back to the city">Leave</button>
+    </div>
+    <div id="rangeCount"></div>
+  </div>
+</div>
+
 <div id="toast"></div>
 <div id="pausedBar" role="status">Paused <button id="resumeBtn">▶ Carry on</button></div>
 <div id="modeTag">Drag to set facing, release to send</div>
@@ -394,6 +441,8 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
     <div class="set"><label for="sOrtho">Orthographic camera</label><input type="checkbox" id="sOrtho"></div>
     <div class="set"><label for="sEdge">Edge scrolling (mouse)</label><input type="checkbox" id="sEdge"></div>
     <div class="set"><label for="sWheelTilt">Mouse wheel tilts (off: wheel zooms, Alt + wheel tilts)</label><input type="checkbox" id="sWheelTilt"></div>
+    <div class="set"><label for="sInvTilt">Invert scroll tilt (up/down)</label><input type="checkbox" id="sInvTilt"></div>
+    <div class="set"><label for="sInvRot">Invert scroll rotate (left/right)</label><input type="checkbox" id="sInvRot"></div>
     <div class="set"><label for="sWheelPan">Trackpad: two-finger scroll pans (pinch zooms)</label><input type="checkbox" id="sWheelPan"></div>
     <div class="set"><label for="sFog">Fog of war</label>
       <select id="sFog">
@@ -413,6 +462,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
     <div class="set"><label for="sMission">Mission (eliminate and extract)</label><input type="checkbox" id="sMission"></div>
     <div class="set"><label for="sHideouts">Gang hideouts: guarded zones that get angrier the closer you come (next city)</label>
       <select id="sHideouts"><option value="0">None</option><option value="2">Two</option><option value="4">Four</option></select></div>
+    <div class="set"><label for="sCorrupt">Corrupt police: cops side with the gangs against your agents (off: cops and gangs fight once guns are out; next city)</label><input type="checkbox" id="sCorrupt"></div>
     <div class="set"><label for="sArrivals">Police and gang backup drive in by car (next city)</label><input type="checkbox" id="sArrivals"></div>
     <div class="set"><label for="sEms">Fire engines and ambulances come out (next city)</label><input type="checkbox" id="sEms"></div>
     <div class="set"><label for="sAutoPickup">Pick up guns by walking over them (off: only what you send agents for, next city)</label><input type="checkbox" id="sAutoPickup"></div>
@@ -430,6 +480,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
     </div>
     <div class="row" style="margin-top:8px">
       <button id="tuneOpenBtn">Tune behaviour</button>
+      <button id="rangeOpenBtn" title="A small empty block to set up fights: place gangs, police and civilians, set how they behave, pause, step and reset">Testing ground</button>
     </div>
     <h2 style="margin-top:14px">Test events at the view centre</h2>
     <div class="row">

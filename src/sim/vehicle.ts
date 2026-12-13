@@ -260,6 +260,25 @@ export function spawnTraffic(w: World, n: number): void {
   }
 }
 
+/** Testing ground: a traffic car on the lane nearest (x, y), if that's open road and clear of other cars. */
+export function placeCar(w: World, x: number, y: number): Vehicle | null {
+  const [K, L] = roadNodes(w.map);
+  if (K < 2 || L < 2) return null;
+  const rv = Math.max(0, Math.min(K - 1, Math.round((x - MID) / P)));
+  const rh = Math.max(0, Math.min(L - 1, Math.round((y - MID) / P)));
+  const vert = Math.abs(x - (rv * P + MID)) <= Math.abs(y - (rh * P + MID));
+  const hs = vert ? [0, 2] : [1, 3];
+  const r = vert ? rv : rh;
+  const h = Math.abs((vert ? x : y) - lane(r, hs[0])) <= Math.abs((vert ? x : y) - lane(r, hs[1])) ? hs[0] : hs[1];
+  const cx = vert ? lane(r, h) : x;
+  const cy = vert ? y : lane(r, h);
+  if (!onOpenRoad(w, cx, cy) || w.vehicles.some((o) => dist(o.x, o.y, cx, cy) < 6000)) return null;
+  const v = makeVehicle(w.nextVehicle++, cx, cy, h, TRAFFIC);
+  v.paint = nextInt(w.rng, 6);
+  w.vehicles.push(v);
+  return v;
+}
+
 // ---------------------------------------------------------------- map stamp
 
 export function stamp(w: World, v: Vehicle): void {

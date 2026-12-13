@@ -1,0 +1,150 @@
+import { describe, expect, it } from 'vitest';
+import { AGENT, CIVILIAN, HOSTILE, POLICE, createWorld, hashWorld, issue, restore, snapshot, step, type World } from '../src/sim/index.ts';
+
+/** A bare testing ground: four agents, nobody else. */
+function range(seed = 7): World {
+  return createWorld({ seed, size: 80, hostiles: 0, civilians: 0, mission: false, lookouts: false, hideouts: 0, incidents: false, traffic: 0 });
+}
+
+const live = (w: World, kind: number): number => w.units.filter((u) => u.kind === kind && u.hp > 0).length;
+
+function run(w: World, n: number): void {
+  for (let i = 0; i < n; i++) step(w);
+}
+
+describe('testing ground', () => {
+  it('places gangs, police and civilians where asked, and clears them', () => {
+    const w = range();
+    const a = w.units.find((u) => u.kind === AGENT)!;
+    issue(w, { t: 'place', what: 'gang', x: a.x + 30000, y: a.y });
+    issue(w, { t: 'place', what: 'gang', x: a.x, y: a.y + 30000 });
+    issue(w, { t: 'place', what: 'police', x: a.x - 20000, y: a.y });
+    issue(w, { t: 'place', what: 'civ', x: a.x, y: a.y - 10000 });
+    const cars = w.vehicles.length;
+    issue(w, { t: 'place', what: 'car', x: 26000 * 1 + 4000, y: 40000 });
+    expect(w.vehicles.length).toBe(cars + 1);
+    step(w);
+    expect(live(w, HOSTILE)).toBe(8);
+    expect(live(w, POLICE)).toBe(4);
+    expect(live(w, CIVILIAN)).toBe(5);
+    const groups = new Set(w.units.filter((u) => u.kind === HOSTILE).map((u) => u.group));
+    expect(groups.size).toBe(2);
+    // placed police stay put rather than driving off after a while
+    run(w, 3000);
+    expect(w.units.filter((u) => u.kind === POLICE).length).toBe(4);
+    issue(w, { t: 'clear', what: 'gang' });
+    issue(w, { t: 'clear', what: 'police' });
+    step(w);
+    expect(w.units.some((u) => u.kind === HOSTILE || u.kind === POLICE)).toBe(false);
+    expect(w.squads.length).toBe(0);
+    run(w, 100);
+    issue(w, { t: 'clear', what: 'car' });
+    expect(w.vehicles.length).toBe(cars);
+  });
+
+  it('a gang told to hold fire leaves Covert agents alone; one told to hunt comes for them', () => {
+    for (const level of [0, 2]) {
+      const w = range(3);
+      const a = w.units.find((u) => u.kind === AGENT)!;
+      // Covert agents don't open fire themselves
+      issue(w, { t: 'stance', ids: w.units.filter((u) => u.kind === AGENT).map((u) => u.id), stance: 0 });
+      issue(w, { t: 'posture', side: 0, level });
+      issue(w, { t: 'place', what: 'gang', x: a.x + 25000, y: a.y });
+      run(w, 600);
+      const hurt = w.units.filter((u) => u.kind === AGENT && u.hp < u.maxHp).length;
+      const alert = w.units.filter((u) => u.kind === HOSTILE && u.alert).length;
+      if (level === 0) {
+        expect(hurt).toBe(0);
+        expect(alert).toBe(0);
+      } else {
+        expect(alert).toBeGreaterThan(0);
+        expect(hurt).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('a gang holding fire still answers when the agents open up on it', () => {
+    const w = range(3);
+    const a = w.units.find((u) => u.kind === AGENT)!;
+    issue(w, { t: 'posture', side: 0, level: 0 });
+    issue(w, { t: 'place', what: 'gang', x: a.x + 25000, y: a.y });
+    run(w, 300);
+    expect(w.units.filter((u) => u.kind === HOSTILE && u.alert).length).toBeGreaterThan(0);
+  });
+
+  it('police told to stay out send nobody and ignore gunfire; told to shoot on sight they hunt the agents', () => {
+    const w = range(5);
+    const a = w.units.find((u) => u.kind === AGENT)!;
+    issue(w, { t: 'posture', side: 1, level: 0 });
+    issue(w, { t: 'place', what: 'police', x: a.x + 12000, y: a.y });
+    issue(w, { t: 'event', kind: 0, x: a.x, y: a.y });
+    run(w, 600);
+    expect(w.units.filter((u) => u.kind === POLICE && u.alert).length).toBe(0);
+    expect(live(w, POLICE)).toBe(4);
+    expect(w.dispatches.length).toBe(0);
+    issue(w, { t: 'posture', side: 1, level: 2 });
+    run(w, 600);
+    expect(w.units.filter((u) => u.kind === AGENT && u.hp < u.maxHp).length).toBeGreaterThan(0);
+  });
+
+  it('police and gangs fight once the gang has guns out; corrupt police join the gang instead', () => {
+    for (const corrupt of [false, true]) {
+      const w = createWorld({ seed: 4, size: 80, hostiles: 0, civilians: 0, mission: false, lookouts: false, hideouts: 0, incidents: false, traffic: 0, corrupt });
+      const a = w.units.find((u) => u.kind === AGENT)!;
+      issue(w, { t: 'stance', ids: w.units.filter((u) => u.kind === AGENT).map((u) => u.id), stance: 0 });
+      issue(w, { t: 'place', what: 'police', x: a.x + 14000, y: a.y });
+      issue(w, { t: 'place', what: 'gang', x: a.x + 28000, y: a.y });
+      issue(w, { t: 'posture', side: 0, level: 2 });
+      let duel = 0;
+      let copsOnAgents = 0;
+      const seen = new Set<string>();
+      for (let i = 0; i < 600; i++) {
+        step(w);
+        for (const s of w.shots) {
+          const key = `${s.tick}:${s.from}:${s.to}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          const f = w.units.find((u) => u.id === s.from);
+          const t = w.units.find((u) => u.id === s.to);
+          if (f && t && ((f.kind === POLICE && t.kind === HOSTILE) || (f.kind === HOSTILE && t.kind === POLICE))) duel++;
+          if (f && t && f.kind === POLICE && t.kind === AGENT) copsOnAgents++;
+        }
+      }
+      if (corrupt) {
+        // corrupt police side with the gang against the agents
+        expect(duel).toBe(0);
+        expect(copsOnAgents).toBeGreaterThan(0);
+      } else expect(duel).toBeGreaterThan(0);
+    }
+  });
+
+  it('with corrupt police, a gang near police fighting the agents joins in', () => {
+    const w = createWorld({ seed: 4, size: 80, hostiles: 0, civilians: 0, mission: false, lookouts: false, hideouts: 0, incidents: false, traffic: 0, corrupt: true });
+    const a = w.units.find((u) => u.kind === AGENT)!;
+    issue(w, { t: 'stance', ids: w.units.filter((u) => u.kind === AGENT).map((u) => u.id), stance: 0 });
+    issue(w, { t: 'place', what: 'police', x: a.x + 20000, y: a.y });
+    issue(w, { t: 'place', what: 'gang', x: a.x + 30000, y: a.y });
+    issue(w, { t: 'posture', side: 1, level: 2 });
+    run(w, 400);
+    expect(w.units.filter((u) => u.kind === HOSTILE && u.alert).length).toBeGreaterThan(0);
+  });
+
+  it('replays and restores the same', () => {
+    const go = (): World => {
+      const w = range(9);
+      const a = w.units.find((u) => u.kind === AGENT)!;
+      issue(w, { t: 'posture', side: 0, level: 2 });
+      issue(w, { t: 'place', what: 'gang', x: a.x + 20000, y: a.y });
+      run(w, 200);
+      return w;
+    };
+    const w1 = go();
+    const w2 = go();
+    expect(hashWorld(w1)).toBe(hashWorld(w2));
+    const w3 = restore(JSON.parse(JSON.stringify(snapshot(w1))));
+    expect(w3.posture).toEqual([2, 1]);
+    run(w1, 200);
+    run(w3, 200);
+    expect(hashWorld(w3)).toBe(hashWorld(w1));
+  });
+});

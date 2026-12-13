@@ -12,7 +12,7 @@ import { nextInt, seedRng, type RngState } from './rng.ts';
 import { makeVision, packBits, tileLine, unpackBits, updateVision, type Vision } from './vision.ts';
 import { EVENT_KINDS, type EventKind } from '../content/events.ts';
 import { CROWD } from '../content/crowd.ts';
-import { DRIVEN, PARKED, TRAFFIC, applyCells, arrivalCar, exitSpot, onCar, parkedFromMap, planDrive, spawnTraffic, stamp, stepVehicles, unstamp, vehicleById, type Vehicle } from './vehicle.ts';
+import { DRIVEN, PARKED, TRAFFIC, applyCells, arrivalCar, exitSpot, onCar, parkedFromMap, placeCar, planDrive, spawnTraffic, stamp, stepVehicles, unstamp, vehicleById, type Vehicle } from './vehicle.ts';
 import { EMS, GANG_BACKUP, PAINT_AMBULANCE, PAINT_FIRE, PAINT_GANG, PAINT_POLICE, VEHICLE } from '../content/vehicles.ts';
 import { AGENT_BUILDS, STAT_EFFECT, capacity, type AgentBuild } from '../content/agents.ts';
 import { CARRY_MAX, HEIGHT, POLICE_RESPONSE, TOPUP_AFTER, COVER_PENALTY, COVER_SEEK_TILES, PICKUP_REACH, SWITCH_TICKS, DEFAULT_STANCE, HOSTILES_SEEK_COVER, LOOKOUT, STANCES, UNIT_TYPES, WEAPONS, CLOSE_RANGE, SUPPRESS, REACTION, DUTY, AWARE, GANG, PACE, ZONE, POLICE_HEAT, GANG_WORD, FIGHT_PACE } from '../content/combat.ts';
@@ -289,7 +289,33 @@ export interface ExitCmd {
   tick?: number;
   ids: number[];
 }
+/** Testing ground: put a gang squad, a police squad or a few civilians at (x, y). */
+export interface PlaceCmd {
+  t: 'place';
+  tick?: number;
+  what: 'gang' | 'police' | 'civ' | 'car';
+  x: number;
+  y: number;
+  /** How many (default 4 for squads, 5 civilians). */
+  n?: number;
+}
+/** Testing ground: how a side behaves. side 0 gangs, 1 police; level 0-2 (see POSTURES). */
+export interface PostureCmd {
+  t: 'posture';
+  tick?: number;
+  side: number;
+  level: number;
+}
+/** Testing ground: take every unit of a kind off the map (those riding in cars stay). */
+export interface ClearCmd {
+  t: 'clear';
+  tick?: number;
+  what: 'gang' | 'police' | 'civ' | 'car';
+}
 export type Command =
+  | PlaceCmd
+  | PostureCmd
+  | ClearCmd
   | MoveCmd
   | StopCmd
   | SpawnCmd
@@ -358,6 +384,8 @@ export interface WorldOptions {
   arrivals?: boolean;
   /** Fire engines come for burning cars and ambulances for people down. */
   ems?: boolean;
+  /** Corrupt police: cops and gangs leave each other alone (off: they fight once either has guns out). */
+  corrupt?: boolean;
   /** Gang squads that hold a guarded hideout instead of walking the streets. */
   hideouts?: number;
   /** Agents pick up any gun they walk over (off: only the ones they are sent for). */
@@ -475,7 +503,15 @@ export interface World {
   nextGang: number;
   /** Fire engines and ambulances called or on their way (see EMS). */
   calls: EmsCall[];
+  /** How gangs [0] and police [1] behave: 0 hold back, 1 normal, 2 hunt (see POSTURES). */
+  posture: number[];
 }
+
+/** Names for the testing ground's posture levels, per side. */
+export const POSTURES = [
+  ['Hold fire', 'Normal', 'Hunt'],
+  ['Stay out', 'Normal', 'Shoot on sight'],
+];
 
 /** An emergency call: 1 fire (target = the burning car's id) or 2 casualties (at x, y). */
 export interface EmsCall {
@@ -628,6 +664,7 @@ export function createWorld(o: WorldOptions): World {
     traffic: Math.max(0, Math.min(200, o.traffic ?? 0)),
     arrivals: o.arrivals ?? false,
     ems: o.ems ?? false,
+    corrupt: o.corrupt ?? false,
     hideouts: Math.max(0, Math.min(8, o.hideouts ?? 0)),
     autoPickup: o.autoPickup ?? true,
   };
@@ -670,6 +707,7 @@ export function createWorld(o: WorldOptions): World {
     backupAt: 0,
     nextGang: 900,
     calls: [],
+    posture: [1, 1],
   };
   w.vehicles = parkedFromMap(w);
   if (opts.traffic) spawnTraffic(w, opts.traffic);
@@ -1332,6 +1370,15 @@ function applyCommand(w: World, c: Command): void {
     case 'spawn':
       addUnit(w, c.kind, c.x, c.y);
       break;
+    case 'place':
+      applyPlace(w, c);
+      break;
+    case 'posture':
+      if ((c.side === 0 || c.side === 1) && c.level >= 0 && c.level <= 2) w.posture[c.side] = c.level;
+      break;
+    case 'clear':
+      applyClear(w, c.what);
+      break;
     case 'event':
       addEvent(w, c.kind, c.x, c.y);
       break;
@@ -1390,6 +1437,128 @@ function applyCommand(w: World, c: Command): void {
     case 'duty':
       applyDuty(w, c);
       break;
+  }
+}
+
+function applyPlace(w: World, c: PlaceCmd): void {
+  const max = w.map.w * TILE - 1;
+  const may = w.map.h * TILE - 1;
+  const x = Math.max(0, Math.min(max, c.x));
+  const y = Math.max(0, Math.min(may, c.y));
+  if (c.what === 'car') {
+    placeCar(w, x, y);
+    return;
+  }
+  if (c.what === 'civ') {
+    const n = Math.max(1, Math.min(20, c.n ?? 5));
+    for (let i = 0; i < n; i++) addUnit(w, CIVILIAN, x + nextInt(w.rng, 6001) - 3000, y + nextInt(w.rng, 6001) - 3000);
+    return;
+  }
+  const n = Math.max(1, Math.min(8, c.n ?? 4));
+  let group: number;
+  if (c.what === 'gang') {
+    group = 1;
+    for (const u of w.units) if (u.kind === HOSTILE && u.group < 900 && u.group >= group) group = u.group + 1;
+    if (w.mission && w.mission.group >= group) group = w.mission.group + 1;
+    if (group >= 900) return;
+  } else group = w.nextGroup++;
+  const kind = c.what === 'gang' ? HOSTILE : POLICE;
+  for (let k = 0; k < n; k++) {
+    const u = addUnit(w, kind, x + ((k & 1) * 2 - 1) * 900 + (k >> 2) * 1000, y + (((k >> 1) & 1) * 2 - 1) * 900);
+    u.group = group;
+    u.idle = 40 + nextInt(w.rng, 200);
+  }
+  // a squad placed by hand stays until it's cleared
+  if (kind === POLICE) w.squads.push({ group, x, y, until: 0x3fffffff, exitX: x, exitY: y, leaving: 0 });
+}
+
+function applyClear(w: World, what: string): void {
+  if (what === 'car') {
+    // cars driving the streets with nobody aboard; parked and burnt-out cars stay
+    w.vehicles = w.vehicles.filter((v) => v.mode !== TRAFFIC || v.role !== 0 || v.riders.length > 0);
+    return;
+  }
+  const kind = what === 'gang' ? HOSTILE : what === 'police' ? POLICE : what === 'civ' ? CIVILIAN : -1;
+  if (kind < 0) return;
+  w.units = w.units.filter((u) => u.kind !== kind || !!u.ride);
+  if (kind === POLICE) {
+    w.dispatches = [];
+    w.squads = w.squads.filter((q) => w.units.some((u) => u.kind === POLICE && u.group === q.group));
+  }
+  for (const u of w.units) {
+    if (u.target && !unitById(w, u.target)) u.target = 0;
+    if (u.focus && !unitById(w, u.focus)) u.focus = 0;
+  }
+}
+
+/** Who police take for armed and dangerous: anyone wanted, and when told to shoot on sight, every agent and gang member. */
+function wantedBy(w: World, a: Unit): boolean {
+  return a.wanted > w.tick || (w.posture[1] === 2 && (a.kind === AGENT || a.kind === HOSTILE));
+}
+
+/** Who police and that unit fight: anyone wanted, and gang members with guns out
+ *  (alerted or shooting), who fight police back, unless the police are corrupt. */
+function policeFoe(w: World, b: Unit): boolean {
+  if (b.kind === HOSTILE) return !w.opts.corrupt && (b.alert > 0 || wantedBy(w, b));
+  // corrupt police side with a gang against the agents it's fighting
+  return wantedBy(w, b) || (w.opts.corrupt && b.kind === AGENT && gangFighting(w, b));
+}
+
+/** Agents a gang member is shooting at this tick (derived from state, so not saved). */
+const gangTargets = new WeakMap<World, { tick: number; ids: Set<number> }>();
+function gangFighting(w: World, a: Unit): boolean {
+  let c = gangTargets.get(w);
+  if (!c || c.tick !== w.tick) {
+    const ids = new Set<number>();
+    for (const u of w.units) if (u.kind === HOSTILE && u.hp > 0 && u.alert && u.target) ids.add(u.target);
+    c = { tick: w.tick, ids };
+    gangTargets.set(w, c);
+  }
+  return c.ids.has(a.id);
+}
+
+/** Corrupt police: officers and gang members who come across the other side fighting
+ *  the agents join in against them. */
+function allies(w: World): void {
+  if (!w.opts.corrupt || w.tick % 10 !== 0) return;
+  const R = ALLY_REACH;
+  const done = new Set<number>();
+  for (const u of w.units) {
+    if (u.hp <= 0 || !u.alert || !u.target || (u.kind !== POLICE && u.kind !== HOSTILE)) continue;
+    const t = unitById(w, u.target);
+    if (!t || t.kind !== AGENT || t.hp <= 0) continue;
+    const other = u.kind === POLICE ? HOSTILE : POLICE;
+    for (const v of w.units) {
+      if (v.kind !== other || v.hp <= 0 || v.alert || v.ride || done.has(v.group)) continue;
+      if (dist(u.x, u.y, v.x, v.y) > R) continue;
+      done.add(v.group);
+      alertGroup(w, v.group, t.x, t.y);
+    }
+  }
+}
+
+/** How near (mm) a fight must be for the other side to join in, with corrupt police. */
+const ALLY_REACH = 25000;
+
+/** Testing ground: sides told to hunt go after the nearest agent. */
+function hunt(w: World): void {
+  if (w.tick % 20 !== 0 || (w.posture[0] !== 2 && w.posture[1] !== 2)) return;
+  const done = new Set<number>();
+  for (const u of w.units) {
+    if (u.hp <= 0 || u.ride || done.has(u.group)) continue;
+    if (!(u.kind === HOSTILE && w.posture[0] === 2) && !(u.kind === POLICE && w.posture[1] === 2)) continue;
+    done.add(u.group);
+    let best: Unit | null = null;
+    let bd = Infinity;
+    for (const a of w.units) {
+      if (a.kind !== AGENT || a.hp <= 0) continue;
+      const d = dist(u.x, u.y, a.x, a.y);
+      if (d < bd) {
+        bd = d;
+        best = a;
+      }
+    }
+    if (best) alertGroup(w, u.group, best.x, best.y, true, true);
   }
 }
 
@@ -2229,9 +2398,9 @@ function isEnemy(w: World, a: Unit, b: Unit): boolean {
   if (a.ride && !firesFromCar(w, a)) return false;
   if (b.ride && !vehicleById(w, b.ride)) return false;
   // police go after anyone seen shooting, and those wanted fight back
-  if (a.kind === POLICE) return b.kind !== POLICE && b.wanted > w.tick;
-  if (b.kind === POLICE) return a.wanted > w.tick;
-  if (a.kind === HOSTILE && b.kind === AGENT) return knowsAgent(w, a.group, b);
+  if (a.kind === POLICE) return b.kind !== POLICE && policeFoe(w, b);
+  if (b.kind === POLICE) return policeFoe(w, a);
+  if (a.kind === HOSTILE && b.kind === AGENT) return (w.posture[0] !== 0 || a.alert > 0) && knowsAgent(w, a.group, b);
   return a.kind === AGENT && b.kind === HOSTILE;
 }
 
@@ -2442,7 +2611,9 @@ function chase(w: World, u: Unit, x: number, y: number): void {
 /** Put a squad on alert, heading for (x, y). `known`: they saw or were hit by
  *  the agents, so they know them by sight for a while; a noise alone sends them
  *  to look without knowing who they're after. */
-function alertGroup(w: World, group: number, x: number, y: number, known = true): void {
+function alertGroup(w: World, group: number, x: number, y: number, known = true, struck = false): void {
+  // testing ground: a side told to hold back answers only when shot at
+  if (!struck && w.posture[group < 1000 ? 0 : 1] === 0) return;
   // defenders set off by someone in their core are already braced for it
   const z = zoneOf(w, group);
   const react = z && zoneLevelAt(z, x, y) >= 3 ? ZONE.reactPct : 100;
@@ -2723,6 +2894,7 @@ function hostileThink(w: World, u: Unit): void {
 
 /** Someone phoned it in: send a squad, or bring the one already nearby. */
 function reportTrouble(w: World, x: number, y: number): void {
+  if (w.posture[1] === 0) return;
   const P = POLICE_RESPONSE;
   for (const sq of w.squads) {
     if (sq.leaving || dist(sq.x, sq.y, x, y) > P.scene) continue;
@@ -2931,11 +3103,12 @@ function dispatchPolice(w: World): void {
 
 /** The nearest wanted unit this officer can see. */
 function spotWanted(w: World, u: Unit): Unit | null {
+  if (w.posture[1] === 0) return null;
   const base = typeOf(POLICE).spot;
   let best: Unit | null = null;
   let bd = Infinity;
   for (const a of w.units) {
-    if (a.hp <= 0 || a.wanted <= w.tick || a.kind === POLICE || a.kind === CIVILIAN) continue;
+    if (a.hp <= 0 || a.kind === POLICE || a.kind === CIVILIAN || !policeFoe(w, a)) continue;
     const d = dist(u.x, u.y, a.x, a.y);
     const reach = a.kind === AGENT ? idiv(base * STANCES[a.stance].noticed, 100) : base;
     if (d >= bd || d > reach || !clearLine(w, u, a)) continue;
@@ -3301,7 +3474,7 @@ function hurt(w: World, t: Unit, src: Unit, dmg: number): void {
   t.hp = Math.max(0, t.hp - dmg);
   t.hurtTick = w.tick;
   if (t.kind === AGENT) w.squadHurtTick = w.tick;
-  if (t.kind === HOSTILE || t.kind === POLICE) alertGroup(w, t.group, src.x, src.y, src.kind === AGENT);
+  if (t.kind === HOSTILE || t.kind === POLICE) alertGroup(w, t.group, src.x, src.y, src.kind === AGENT, true);
   if (src.kind === AGENT && w.opts.police) earnWanted(w, t);
   if (t.hp === 0) {
     stopHere(t);
@@ -3336,7 +3509,7 @@ function fire(w: World, u: Unit, t: Unit): void {
   t.supp = Math.min(SUPPRESS.max, t.supp + shotSuppress(wk));
   if (hit) hurt(w, t, u, hitDamage(wk, t));
   else {
-    if (t.kind === HOSTILE) alertGroup(w, t.group, u.x, u.y, u.kind === AGENT);
+    if (t.kind === HOSTILE) alertGroup(w, t.group, u.x, u.y, u.kind === AGENT, true);
     // a stray round that lands on a car dents it
     for (const v of w.vehicles) {
       if (v.wreck || v.id === u.ride || !onCar(v, x1, y1, 200)) continue;
@@ -3890,6 +4063,8 @@ export function step(w: World): void {
   for (const u of w.units) if (u.kind === CIVILIAN) civilianThink(w, u);
   policeHeat(w);
   dispatchPolice(w);
+  hunt(w);
+  allies(w);
   for (const u of w.units) if (u.kind === HOSTILE && u.hp > 0) hostileThink(w, u);
   coolHeat(w);
   gangWord(w);
@@ -3936,6 +4111,8 @@ export function hashWorld(w: World): string {
     h.int(t.fed);
     h.int(t.told ?? -1);
   }
+  h.int(w.posture[0]);
+  h.int(w.posture[1]);
   h.int(w.wantedPts);
   h.int(w.wantedLast);
   h.int(w.reinforceAt);
@@ -4124,6 +4301,7 @@ export interface Snapshot {
   backups?: number;
   backupAt?: number;
   nextGang?: number;
+  posture?: number[];
   calls?: EmsCall[];
 }
 
@@ -4163,6 +4341,7 @@ export function snapshot(w: World): Snapshot {
       backups: w.backups,
       backupAt: w.backupAt,
       nextGang: w.nextGang,
+      posture: w.posture,
       calls: w.calls,
     }),
   );
@@ -4263,6 +4442,7 @@ export function restore(s: Snapshot): World {
     backups: c.backups ?? 0,
     backupAt: c.backupAt ?? 0,
     nextGang: c.nextGang ?? 900,
+    posture: c.posture ? [...c.posture] : [1, 1],
     calls: c.calls ?? [],
   };
   c.opts.traffic ??= 0;

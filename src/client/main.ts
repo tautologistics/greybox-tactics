@@ -40,6 +40,8 @@ import {
   capacityOf,
   type Drop,
   type Unit,
+  type Command,
+  POSTURES,
 } from '../sim/index.ts';
 import { CameraRig, PITCH_ISO, PITCH_MAX, PITCH_MIN } from './camera.ts';
 import { ACTORS, PRESETS, TUNABLES, applyChanges, applyPreset, changes, defaultValue, rawValue, resetOne, setShown, shown, stepOf, type Tunable } from './tuning.ts';
@@ -65,6 +67,10 @@ interface Settings {
   wheelPan: boolean;
   /** Mouse wheel tilts the camera (Ctrl/Cmd + wheel zooms); off: wheel zooms. */
   wheelTilt: boolean;
+  /** Scroll up/down tilts the other way round (on by default). */
+  invertTilt: boolean;
+  /** Scroll left/right turns the other way round (on by default). */
+  invertRotate: boolean;
   /** How fog of war is shown (the sim always tracks what the squad has seen). */
   fogMode: FogMode;
   stats: boolean;
@@ -96,6 +102,8 @@ interface Settings {
   arrivals: boolean;
   /** Fire engines and ambulances come out. */
   ems: boolean;
+  /** Corrupt police: cops side with the gangs against the agents. */
+  corrupt: boolean;
   /** Sound cues on, and how loud (0-100). */
   sound: boolean;
   volume: number;
@@ -113,6 +121,8 @@ const DEFAULTS: Settings = {
   edge: false,
   wheelPan: false,
   wheelTilt: true,
+  invertTilt: true,
+  invertRotate: true,
   fogMode: 'intel',
   stats: false,
   civs: 60,
@@ -131,6 +141,7 @@ const DEFAULTS: Settings = {
   autoPickup: true,
   arrivals: true,
   ems: true,
+  corrupt: false,
   sound: true,
   volume: 70,
   squad: defaultSquad(),
@@ -231,8 +242,15 @@ sound.setEnabled(settings.sound);
 for (const ev of ['pointerdown', 'keydown'] as const) window.addEventListener(ev, () => sound.unlock(), { capture: true });
 const mini = new Minimap($<HTMLCanvasElement>('mini'));
 
+/** Testing ground: a small empty block, and what's been placed or set there (replayed on Reset). */
+let rangeMode = false;
+let rangeSetup: Command[] = [];
+let rangeArm: 'gang' | 'police' | 'civ' | 'car' | null = null;
+
 function newWorld(seed: number): void {
-  world = createWorld({ seed, squad: settings.squad, civilians: settings.civs, incidents: settings.incidents, size: settings.mapSize, hostiles: settings.hostiles, police: settings.police, mission: settings.mission, lookouts: settings.lookouts, hideouts: settings.hideouts, autoPickup: settings.autoPickup, arrivals: settings.arrivals, ems: settings.ems, traffic: settings.traffic ? trafficFor(settings.mapSize) * settings.traffic : 0 });
+  if (rangeMode) newRange(seed);
+  else world = createWorld({ seed, squad: settings.squad, civilians: settings.civs, incidents: settings.incidents, size: settings.mapSize, hostiles: settings.hostiles, police: settings.police, mission: settings.mission, lookouts: settings.lookouts, hideouts: settings.hideouts, autoPickup: settings.autoPickup, arrivals: settings.arrivals, ems: settings.ems, corrupt: settings.corrupt, traffic: settings.traffic ? trafficFor(settings.mapSize) * settings.traffic : 0 });
+  $('range').classList.toggle('show', rangeMode);
   downSeen.clear();
   lastShotHeard = -1;
   incidentsHeard.clear();
@@ -262,6 +280,123 @@ function newWorld(seed: number): void {
   refreshButtons();
   updateObjective();
   if (world.mission) toast('Mission: eliminate the target (gold ring), then get every agent to the green beacon. M or the objective bar jumps there.', 6000);
+}
+
+function newRange(seed: number): void {
+  world = createWorld({ seed, squad: settings.squad, civilians: 0, incidents: false, size: 80, hostiles: 0, police: true, mission: false, lookouts: false, hideouts: 0, autoPickup: settings.autoPickup, arrivals: settings.arrivals, ems: settings.ems, corrupt: settings.corrupt, traffic: 0 });
+  for (const c of rangeSetup) issue(world, { ...c });
+  rangeArm = null;
+  syncRange();
+}
+
+/** Do a testing-ground order now, and keep it for Reset. */
+function rangeDo(c: Command): void {
+  rangeSetup.push(c);
+  issue(world, { ...c });
+  snapshotPrev();
+  scene.rebuildUnits();
+  syncRange();
+}
+
+function syncRange(): void {
+  if (!rangeMode) return;
+  document.querySelectorAll<HTMLButtonElement>('[data-place]').forEach((b) => b.classList.toggle('on', b.dataset.place === rangeArm));
+  document.querySelectorAll<HTMLButtonElement>('[data-posture]').forEach((b) => {
+    const [side, lv] = b.dataset.posture!.split(':').map(Number);
+    b.classList.toggle('on', world.posture[side] === lv);
+  });
+  $('rangeCorrupt').classList.toggle('on', world.opts.corrupt);
+  $('rangePause').textContent = paused ? '▶' : '❚❚';
+  $('rangePause').classList.toggle('on', paused);
+  const n = (k: number): number => world.units.filter((u) => u.kind === k && u.hp > 0).length;
+  const cars = world.vehicles.filter((v) => v.mode === TRAFFIC && v.role === 0).length;
+  $('rangeCount').textContent = `Agents ${n(AGENT)} · gang ${n(HOSTILE)} · police ${n(POLICE)} · civilians ${n(CIVILIAN)} · cars ${cars}`;
+}
+
+function enterRange(on: boolean): void {
+  rangeMode = on;
+  rangeArm = null;
+  closeSheets();
+  newWorld(on ? world.opts.seed : settings.seed);
+  if (on) {
+    setPaused(true);
+    toast('Testing ground: pick Gang, Police, Civilians or Car, then tap the map to place them. Set how each side behaves below.', 6000);
+  } else toast(`City ${settings.seed}`);
+}
+
+for (const [side, id] of [[0, 'gangPosture'], [1, 'policePosture']] as const) {
+  const row = $(id);
+  POSTURES[side].forEach((name, lv) => {
+    const b = document.createElement('button');
+    b.textContent = name;
+    b.dataset.posture = `${side}:${lv}`;
+    b.title =
+      side === 0
+        ? ['Gangs never start a fight; they answer only when shot at', 'Gangs behave as in the city', 'Every gang squad goes after the nearest agent'][lv]
+        : ['No squads are called in, and officers act only when shot at', 'Police behave as in the city', 'Officers fire on any agent or gang member they see, and go after the agents'][lv];
+    b.addEventListener('click', () => rangeDo({ t: 'posture', side, level: lv }));
+    row.appendChild(b);
+  });
+}
+document.querySelectorAll<HTMLButtonElement>('[data-place]').forEach((b) =>
+  b.addEventListener('click', () => {
+    const what = b.dataset.place as 'gang' | 'police' | 'civ' | 'car';
+    rangeArm = rangeArm === what ? null : what;
+    syncRange();
+    if (rangeArm) toast('Tap the map to place');
+  }),
+);
+document.querySelectorAll<HTMLButtonElement>('[data-clear]').forEach((b) =>
+  b.addEventListener('click', () => rangeDo({ t: 'clear', what: b.dataset.clear as 'gang' | 'police' | 'civ' | 'car' })),
+);
+function rangeSteps(n: number): void {
+  if (!paused) setPaused(true);
+  for (let i = 0; i < n; i++) {
+    snapshotPrev();
+    step(world);
+  }
+  acc = 0;
+  syncRange();
+}
+$('rangePause').addEventListener('click', () => {
+  setPaused(!paused);
+  syncRange();
+});
+$('rangeStep').addEventListener('click', () => rangeSteps(1));
+$('rangeStep10').addEventListener('click', () => rangeSteps(10));
+$('rangeReset').addEventListener('click', () => {
+  newWorld(world.opts.seed);
+  toast('Reset to how you set it up');
+});
+$('rangeEmpty').addEventListener('click', () => {
+  rangeSetup = [];
+  newWorld(world.opts.seed);
+  toast('Empty testing ground');
+});
+$('rangeCorrupt').addEventListener('click', () => {
+  settings.corrupt = !settings.corrupt;
+  saveSettings();
+  newWorld(world.opts.seed);
+  toast(settings.corrupt ? 'Corrupt police: cops side with the gangs against your agents' : 'Honest police: cops and gangs fight once guns are out');
+});
+$('rangeTune').addEventListener('click', () => openSheet('tuneSheet'));
+$('rangeLeave').addEventListener('click', () => enterRange(false));
+$('rangeMin').addEventListener('click', () => {
+  const min = $('range').classList.toggle('min');
+  $('rangeMin').textContent = min ? '▸' : '▾';
+});
+$('rangeOpenBtn').addEventListener('click', () => enterRange(true));
+
+/** In the testing ground with a kind picked: place it at the tapped point. True if it did. */
+function rangePlace(x: number, y: number): boolean {
+  if (!rangeMode || !rangeArm) return false;
+  const g = orderAt(x, y);
+  if (!g || !inMap(g.x, g.z)) return true;
+  const what = rangeArm;
+  const before = world.vehicles.length;
+  rangeDo({ t: 'place', what, x: Math.round(g.x * 1000), y: Math.round(g.z * 1000) });
+  if (what === 'car' && world.vehicles.length === before) toast('Cars go on an open street, away from other cars');
+  return true;
 }
 
 // ------------------------------------------------------------ mission
@@ -1162,6 +1297,7 @@ function refreshButtons(): void {
 function setPaused(p: boolean): void {
   paused = p;
   refreshButtons();
+  syncRange();
   toast(paused ? 'Paused. Orders still work.' : `Running at ${speed}×`);
 }
 function setSpeed(s: number): void {
@@ -1487,6 +1623,8 @@ function syncSettingsForm(): void {
   ($('sEdge') as HTMLInputElement).checked = settings.edge;
   ($('sWheelPan') as HTMLInputElement).checked = settings.wheelPan;
   ($('sWheelTilt') as HTMLInputElement).checked = settings.wheelTilt;
+  ($('sInvTilt') as HTMLInputElement).checked = settings.invertTilt;
+  ($('sInvRot') as HTMLInputElement).checked = settings.invertRotate;
   ($('sFog') as HTMLSelectElement).value = settings.fogMode;
   ($('sStats') as HTMLInputElement).checked = settings.stats;
   ($('sInc') as HTMLInputElement).checked = settings.incidents;
@@ -1495,6 +1633,7 @@ function syncSettingsForm(): void {
   ($('sLookouts') as HTMLInputElement).checked = settings.lookouts;
   ($('sAutoPickup') as HTMLInputElement).checked = settings.autoPickup;
   ($('sArrivals') as HTMLInputElement).checked = settings.arrivals;
+  ($('sCorrupt') as HTMLInputElement).checked = settings.corrupt;
   ($('sEms') as HTMLInputElement).checked = settings.ems;
   ($('sSound') as HTMLInputElement).checked = settings.sound;
   ($('sVolume') as HTMLInputElement).value = String(settings.volume);
@@ -1522,6 +1661,8 @@ bindCheck('sOrtho', 'ortho', () => (rig.useOrtho = settings.ortho));
 bindCheck('sEdge', 'edge');
 bindCheck('sWheelPan', 'wheelPan');
 bindCheck('sWheelTilt', 'wheelTilt');
+bindCheck('sInvTilt', 'invertTilt');
+bindCheck('sInvRot', 'invertRotate');
 $('sFog').addEventListener('change', (e) => {
   const v = (e.target as HTMLSelectElement).value as FogMode;
   settings.fogMode = FOG_MODES.includes(v) ? v : 'intel';
@@ -1542,6 +1683,7 @@ bindCheck('sMission', 'mission');
 bindCheck('sLookouts', 'lookouts');
 bindCheck('sAutoPickup', 'autoPickup');
 bindCheck('sArrivals', 'arrivals');
+bindCheck('sCorrupt', 'corrupt');
 bindCheck('sEms', 'ems');
 bindCheck('sSound', 'sound', () => {
   sound.setEnabled(settings.sound);
@@ -1864,6 +2006,7 @@ function endDutyDrag(): void {
 }
 
 function tapAt(x: number, y: number, add: boolean, radius: number): void {
+  if (rangePlace(x, y)) return;
   const id = pickAgent(x, y, radius);
   const now = performance.now();
   if (id !== null) {
@@ -2139,6 +2282,8 @@ canvas.addEventListener(
     const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
     const dy = e.deltaY * unit;
     const dx = e.deltaX * unit;
+    const rs = settings.invertRotate ? -1 : 1;
+    const ts = settings.invertTilt ? -1 : 1;
     const zoomBy = (): void => {
       // trackpad pinch sends small deltas, a mouse notch about 100
       const k = Math.max(-0.35, Math.min(0.35, dy * (Math.abs(dy) < 40 ? 0.01 : 0.0018)));
@@ -2147,11 +2292,11 @@ canvas.addEventListener(
     if (e.ctrlKey || e.metaKey) {
       zoomBy();
     } else if (e.shiftKey) {
-      rig.rotate((dy || dx) * 0.003, true);
+      rig.rotate((dy || dx) * 0.003 * rs, true);
     } else if (e.altKey) {
       // the other of zoom and tilt
       if (settings.wheelTilt) zoomBy();
-      else rig.tilt(-dy * 0.0016);
+      else rig.tilt(-dy * 0.0016 * ts);
     } else if (settings.wheelPan) {
       follow = false;
       rig.panScreen(e.clientX, e.clientY, e.clientX - dx, e.clientY - dy);
@@ -2160,10 +2305,10 @@ canvas.addEventListener(
       // (and the reverse) so a plain scroll does one thing
       const ax = Math.abs(dx);
       const ay = Math.abs(dy);
-      if (ax > ay * 0.3) rig.rotate(dx * 0.003, true);
+      if (ax > ay * 0.3) rig.rotate(dx * 0.003 * rs, true);
       if (ay > ax * 0.3) {
-        // scroll up looks more from above, scroll down lowers towards a side view
-        if (settings.wheelTilt) rig.tilt(-dy * 0.0016);
+        // scroll up looks more from above, scroll down lowers towards a side view (inverted: the reverse)
+        if (settings.wheelTilt) rig.tilt(-dy * 0.0016 * ts);
         else zoomBy();
       }
     }
@@ -2299,7 +2444,10 @@ window.addEventListener('keydown', (e) => {
       break;
     case 'Escape':
       if (document.querySelector('.sheet.open')) closeSheets();
-      else if (holdPtArmed) armHoldPoint();
+      else if (rangeArm) {
+        rangeArm = null;
+        syncRange();
+      } else if (holdPtArmed) armHoldPoint();
       else if (dutyArmed) armDuty(dutyArmed);
       else if (mode === 'facing') {
         endFacing(0, 0, false);
@@ -2571,6 +2719,7 @@ function frame(now: number): void {
     if (n === 8) acc = 0;
   }
   if (prev.length !== world.units.length * 2) snapshotPrev();
+  if (rangeMode && world.tick % 10 === 0) syncRange();
   syncExitBtn();
   syncHoldBtn();
   const alpha = Math.min(1, acc / TICK_MS);

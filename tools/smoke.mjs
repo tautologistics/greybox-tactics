@@ -117,6 +117,13 @@ console.log(JSON.stringify({ordersAfterMouse, ordersAfterTouch, yaw0, yaw1, pitc
   const ctrlPan = Math.hypot(r.t.x - x1, r.t.z - z1);
   canvas.dispatchEvent(new w.WheelEvent('wheel', { deltaY: -100, clientX: 500, clientY: 300, bubbles: true, cancelable: true }));
   const tilted = r.t.pitch - p0;
+  // with the invert setting off, the same scroll tilts the other way
+  const inv = w.document.getElementById('sInvTilt');
+  inv.checked = false; inv.dispatchEvent(new w.Event('change'));
+  const p1 = r.t.pitch;
+  canvas.dispatchEvent(new w.WheelEvent('wheel', { deltaY: -100, clientX: 500, clientY: 300, bubbles: true, cancelable: true }));
+  const untilted = r.t.pitch - p1;
+  inv.checked = true; inv.dispatchEvent(new w.Event('change'));
   canvas.dispatchEvent(new w.WheelEvent('wheel', { deltaY: -100, ctrlKey: true, clientX: 500, clientY: 300, bubbles: true, cancelable: true }));
   const zoomed = r.t.dist < d0;
   // Ctrl+drag with agents selected: a move with facing and, dragged far, a set width
@@ -134,14 +141,14 @@ console.log(JSON.stringify({ordersAfterMouse, ordersAfterTouch, yaw0, yaw1, pitc
   if (!ctrlHold) errors.push('Ctrl+Shift+click did not make a hold point: ' + JSON.stringify(ch));
   if (spacePan < 1) errors.push('Space+drag did not pan');
   if (ctrlPan < 1) errors.push('Cmd+drag did not pan');
-  if (!(tilted > 0)) errors.push('wheel did not tilt');
+  if (!(tilted < 0) || !(untilted > 0)) errors.push(`wheel did not tilt the set way round: ${tilted} ${untilted}`);
   if (!zoomed) errors.push('Ctrl+wheel did not zoom');
 }
 // keys
 for (const [k, c] of [['w','KeyW'],['q','KeyQ'],['r','KeyR'],['1','Digit1'],['2','Digit2'],['0','Digit0'],['z','KeyZ'],['c','KeyC'],['g','KeyG'],['t','KeyT'],[' ','Space'],['l','KeyL'],['j','KeyJ'],['Backspace','Backspace'],['p','KeyP'],['.','Period'],[',','Comma'],['o','KeyO'],['m','KeyM'],['h','KeyH'],['k','KeyK'],['?','Slash'],['Escape','Escape'],['+','Equal'],['-','Minus'],['Escape','Escape']]) key(k, c);
 key('p', 'KeyP');
 // all buttons
-for (const b of w.document.querySelectorAll('button')) { if (b.id === 'replayBtn' || b.classList.contains('presetBtn')) continue; b.click(); }
+for (const b of w.document.querySelectorAll('button')) { if (b.id === 'replayBtn' || b.id === 'rangeOpenBtn' || b.classList.contains('presetBtn')) continue; b.click(); }
 await sleep(300);
 w.document.getElementById('addAgentBtn').click();
 await sleep(2500);
@@ -524,6 +531,45 @@ if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stan
   if (tune.weaponRows < 40) errors.push('weapons tab is missing rows');
   if (!tune.cleared) errors.push('Reset all did not clear the saved tuning');
   if (!(tune.hard > 5) || tune.builtin !== 0) errors.push('tuning presets did not apply or reset: ' + JSON.stringify(tune));
+}
+// testing ground: place squads by tapping, set postures, step, reset, leave
+{
+  const d = w.document;
+  d.getElementById('rangeOpenBtn').click();
+  const g = w.graybox;
+  const rg = { show: d.getElementById('range').classList.contains('show'), size: g.world.map.w, paused: g.paused };
+  const agent = g.world.units.find((u) => u.kind === 0);
+  Object.assign(g.rig.t, { x: agent.x / 1000 + 20, z: agent.y / 1000, pitch: 1.5, dist: 40 });
+  Object.assign(g.rig.c, { x: agent.x / 1000 + 20, z: agent.y / 1000, pitch: 1.5, dist: 40 });
+  g.rig.update(0.016);
+  await sleep(50);
+  d.querySelector('[data-place="gang"]').click();
+  ptr('pointerdown', canvas, 512, 384); ptr('pointerup', canvas, 512, 384);
+  d.querySelector('[data-place="police"]').click();
+  ptr('pointerdown', canvas, 400, 300); ptr('pointerup', canvas, 400, 300);
+  d.querySelector('[data-posture="0:2"]').click();
+  d.querySelector('[data-posture="1:0"]').click();
+  const kinds = (k) => g.world.units.filter((u) => u.kind === k).length;
+  rg.gang = kinds(2); rg.police = kinds(3); rg.posture = [...g.world.posture];
+  const t0 = g.world.tick;
+  d.getElementById('rangeStep').click();
+  d.getElementById('rangeStep10').click();
+  rg.stepped = g.world.tick - t0;
+  d.getElementById('rangeReset').click();
+  rg.afterReset = [kinds(2), kinds(3), g.world.tick, [...g.world.posture]];
+  d.querySelector('[data-clear="gang"]').click();
+  rg.cleared = kinds(2);
+  rg.count = d.getElementById('rangeCount').textContent;
+  d.getElementById('rangeLeave').click();
+  rg.left = !d.getElementById('range').classList.contains('show') && g.world.map.w >= 128;
+  console.log(JSON.stringify(rg));
+  if (!rg.show || rg.size !== 80 || !rg.paused) errors.push('testing ground did not open: ' + JSON.stringify(rg));
+  if (rg.gang !== 4 || rg.police !== 4) errors.push('tapping did not place a gang and a police squad: ' + JSON.stringify(rg));
+  if (rg.posture[0] !== 2 || rg.posture[1] !== 0) errors.push('posture buttons did nothing');
+  if (rg.stepped !== 11) errors.push('step did not advance 1 and 10 ticks: ' + rg.stepped);
+  if (rg.afterReset[0] !== 4 || rg.afterReset[1] !== 4 || rg.afterReset[2] !== 0) errors.push('reset did not rebuild the setup: ' + JSON.stringify(rg.afterReset));
+  if (rg.cleared !== 0) errors.push('clear gangs left some');
+  if (!rg.left) errors.push('leave did not go back to the city');
 }
 const problems = [...errors];
 if (st.renders < 50) problems.push(`only ${st.renders} frames rendered`);
