@@ -125,9 +125,9 @@ follow-ups; more mission types.
 - [x] #7 Police awareness: suspicion meter and cooling like gangs.
 - [x] #2 Trains part two: turn round at a short line's end; gangs and police
   ride; trains give cover and can be shot.
-- [ ] #8 Controls: drag an agent's button onto the map to send just them;
+- [x] #8 Controls: drag an agent's button onto the map to send just them;
   camera bookmarks; preview orders while paused.
-- [ ] #9 Movement: squads jamming in narrow alleys; sim in a Web Worker if
+- [x] #9 Movement: squads jamming in narrow alleys; sim in a Web Worker if
   phones lag.
 - [ ] #6 Richer maps: districts, landmarks, less of a grid.
 

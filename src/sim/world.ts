@@ -593,7 +593,7 @@ export interface Heat {
 }
 
 const CIV_PATHS_PER_TICK = 3;
-const REACT_PATHS_PER_TICK = 12;
+const REACT_PATHS_PER_TICK = 6;
 const INCIDENT_EVERY = 500; // 25 s
 const VISION_EVERY = 4; // 5 Hz
 

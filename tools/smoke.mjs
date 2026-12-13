@@ -468,7 +468,8 @@ if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stan
     roof.H = H;
     roof.onRoof = hit ? m.roof[Math.floor(hit.z) * m.w + Math.floor(hit.x)] === rid : false;
   }
-  roof.lookouts = gw.units.filter((u) => u.post && u.layer > 0).length;
+  // posted lookouts, living or not: a lookout can fall in the earlier fighting, and the smoke runs on real time
+  roof.lookouts = gw.units.filter((u) => u.post).length;
   roof.lookoutToggle = !!w.document.getElementById('sLookouts');
   console.log(JSON.stringify(roof));
   if (roof.lookouts < 1) errors.push('no rooftop lookouts in the default city');

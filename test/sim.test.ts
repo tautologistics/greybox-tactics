@@ -758,6 +758,44 @@ describe('ammo', () => {
   });
 });
 
+describe('narrow alleys', () => {
+  function alley(n: number, width: number): World {
+    const w = createWorld({ seed: 5, agents: n, civilians: 0, incidents: false, size: 64 });
+    const m = openMap(48, 24);
+    for (let x = 20; x < 30; x++) for (let y = 0; y < 24; y++) if (y < 11 || y > 10 + width) m.blocked[y * 48 + x] = 1;
+    w.map = m;
+    w.vision = makeVision(m);
+    return w;
+  }
+  for (const width of [1, 2]) {
+    it(`eight agents get through a ${width} m alley in a line, and two halves pass head-on`, () => {
+      const w = alley(8, width);
+      const us = w.units.filter((u) => u.kind === AGENT);
+      us.forEach((u, i) => {
+        u.x = tileCenter(8 + (i % 2));
+        u.y = tileCenter(6 + i * 2);
+      });
+      issue(w, { t: 'move', ids: us.map((u) => u.id), x: tileCenter(40), y: tileCenter(12), formation: 'line', spacing: 1600, together: true });
+      let t = 0;
+      for (; t < 1000 && us.some((u) => u.moving); t++) step(w);
+      expect(t).toBeLessThan(400);
+      expect(us.every((u) => u.x > tileCenter(30))).toBe(true);
+      // now half go back the way they came while the others come through to meet them
+      const a = us.slice(0, 4);
+      const b = us.slice(4);
+      b.forEach((u, i) => {
+        u.x = tileCenter(12);
+        u.y = tileCenter(9 + i * 2);
+      });
+      issue(w, { t: 'move', ids: a.map((u) => u.id), x: tileCenter(10), y: tileCenter(12), formation: 'line', spacing: 1600, together: true });
+      issue(w, { t: 'move', ids: b.map((u) => u.id), x: tileCenter(38), y: tileCenter(12), formation: 'line', spacing: 1600, together: true });
+      for (t = 0; t < 1000 && us.some((u) => u.moving); t++) step(w);
+      expect(t).toBeLessThan(400);
+      expect(a.every((u) => u.x < tileCenter(20)) && b.every((u) => u.x > tileCenter(30))).toBe(true);
+    });
+  }
+});
+
 describe('police', () => {
   const P = POLICE_RESPONSE;
   function town(): World {
