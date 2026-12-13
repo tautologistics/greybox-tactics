@@ -85,6 +85,22 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
 .sheet h2 { margin: 0 0 8px; font-size: 16px; }
 .sheet h3 { margin: 14px 0 6px; font-size: 13px; color: var(--acc); text-transform: uppercase; letter-spacing: .04em; }
 .sheet table { border-collapse: collapse; width: 100%; }
+.agentCard { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+.agentCard .head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.agentCard .head b { font-size: 14px; }
+.agentCard .blurb { color: var(--mut); font-size: 12px; flex: 1 1 160px; }
+.agentCard select { margin-left: auto; }
+.statRow { display: grid; grid-template-columns: 74px 1fr; gap: 2px 8px; margin: 8px 0 6px; font-size: 12px; }
+.statRow span { color: var(--mut); }
+.pips { display: flex; gap: 3px; align-items: center; }
+.pips i { width: 16px; height: 7px; border-radius: 2px; background: #3a3b40; }
+.pips i.on { background: var(--acc); }
+.kitRow { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.kitRow button.on { outline: 2px solid var(--acc); }
+.kitRow button.hand::after { content: ' ✋'; }
+.kitRow button:disabled { opacity: .35; }
+.kitRow .kg { color: var(--mut); font-size: 12px; margin-left: auto; }
+.kitRow .kg.heavy { color: #ffb35a; }
 .sheet td { padding: 3px 6px 3px 0; vertical-align: top; border-bottom: 1px solid var(--line); }
 .sheet td:first-child { color: var(--mut); white-space: nowrap; width: 42%; }
 .sheet .close { float: right; }
@@ -137,6 +153,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
     <button id="wantedBtn" title="Police are after your squad: tap to look at the nearest officer you can see" style="display:none">WANTED <span id="wantedTime"></span></button>
     <button id="alertBtn" title="Jump to newest alert (J)">! <span id="alertCount">0</span></button>
     <button id="backBtn" title="Back to previous view (Backspace)" aria-label="Back to previous view">↩</button>
+    <button id="squadBtn" title="Squad: agents and what they carry">Squad</button>
     <button id="helpBtn" title="Controls (?)" aria-label="Controls">?</button>
     <button id="setBtn" title="Settings" aria-label="Settings">⚙</button>
   </div>
@@ -193,6 +210,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
     <div class="row" style="margin-top:12px">
       <button id="againBtn">Play this city again</button>
       <button id="nextCityBtn">New city</button>
+      <button id="resultSquadBtn">Squad</button>
       <button data-close>Keep looking</button>
     </div>
   </div>
@@ -207,7 +225,8 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
       <tr><td>Tap agent</td><td>Select it. Tap a squad chip to select; long-press a chip to add or remove.</td></tr>
       <tr><td>Tap ground</td><td>Move the selection there, in the current formation. A new tap replaces the target.</td></tr>
       <tr><td>Tap an enemy</td><td>Attack it: the selection closes in until it has a clear shot and keeps firing until it drops.</td></tr>
-      <tr><td>Weapons on the ground</td><td>Fallen units drop what they carried as small coloured boxes (grey pistol, blue SMG, purple long rifle, orange shotgun). Agents pick one up by walking over it, or tap it to send the nearest selected agent. Each agent carries up to four different guns and swaps to whichever works best at the target's range (a swap costs a moment). The chip under each agent number shows the gun in hand.</td></tr>
+      <tr><td>Weapons on the ground</td><td>Fallen units drop what they carried as small coloured boxes (grey pistol, blue SMG, purple long rifle, orange shotgun). Agents pick one up by walking over it, or tap it to send the nearest selected agent. Each agent carries up to four different guns, as long as their strength allows the weight, and swaps to whichever works best at the target's range (a swap costs a moment). The chip under each agent number shows the gun in hand.</td></tr>
+      <tr><td>Squad</td><td>The Squad button shows each agent's build (aim, speed, eyesight, toughness, strength) and lets you choose what they carry. A scout is quick and sees far but is fragile and carries little; a heavy takes hits and carries the most but shoots poorly. A heavy load slows anyone down. Long rifles are clumsy up close; shotguns only work up close.</td></tr>
       <tr><td>Ammo</td><td>Each gun holds a magazine (pistol 12, SMG 30, long rifle 5, shotgun 6). The thin strip under an agent's health bar shows rounds left, turning amber while reloading; the agent chip reads RLD. With the magazine empty, an agent draws another loaded gun that reaches if it carries one, since that is quicker than reloading. Out of a fight, agents top up every gun they carry.</td></tr>
       <tr><td>Hit markers</td><td>A white X marks a hit on an enemy, a red X a hit on your agent, a small spark a miss.</td></tr>
       <tr><td>Police</td><td>Gunfire, explosions and alarms get reported: about 18 seconds later a squad of three (blue) arrives from a street out of your sight, with sirens, and looks round the scene. They go after anyone they see shooting, your agents included, and anyone wanted fights back. Keep shooting out of their sight, or finish fast. While they hold a scene they move bystanders back behind a faint blue ring about 16 m out. A quiet scene is left after about 45 seconds. You can tap an officer to attack, which makes your squad wanted. Turn police off in Settings.</td></tr>
@@ -256,6 +275,19 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
       <tr><td>Esc</td><td>Close panels, turn Route off, deselect</td></tr>
     </table>
     <p class="hint">Every 25 seconds something happens somewhere in the city: gunfire, an explosion, an alarm or a police siren. Events your squad can see show as solid blips on the map at their real spot (!). Events only heard show as radar echoes around a guessed spot (?). Nearby people run from danger they can see; people further off may come to look. Settings has fog-of-war styles to compare: Intel only keeps the whole city shown and alive and limits only intel to what your squad sees or hears; Explored hides ground not yet visited; Full also dims what is out of sight.</p>
+  </div>
+</div>
+
+<div class="sheet" id="squadSheet" role="dialog" aria-label="Squad">
+  <div class="card">
+    <button class="close" data-close>Close</button>
+    <h2>Squad</h2>
+    <p style="color:var(--mut);margin:0 0 4px;font-size:12px">Tap a weapon to pack or drop it; the first one packed is in hand. Each agent can carry up to their strength's limit, and slows down once the load passes half of it. Changes apply to the next city you start.</p>
+    <div id="squadCards"></div>
+    <div class="row" style="margin-top:12px">
+      <button id="squadApplyBtn">Restart this city with this squad</button>
+      <button id="squadResetBtn">Default squad</button>
+    </div>
   </div>
 </div>
 

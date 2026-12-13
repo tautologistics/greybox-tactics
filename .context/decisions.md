@@ -234,3 +234,34 @@ an SMG instead of the long rifle, takes 15 points off its accuracy
 2 squads and police 40% (same as without lookouts). Bot sweeps showed the
 lookout count and weapon matter most; the aim penalty and spotting change on
 their own moved the 1-squad case only 45% -> 60%.
+
+## 2026-12-13 Agent builds and loadouts (M4 first slice)
+Chris left the next item to me ("Keep going, its pick"). Design:
+- Five stats on a 1-5 scale, 3 = ordinary: aim (+5 hit chance per point),
+  speed (+8% per point), eyesight (+2 tiles of sight and noticing per point),
+  toughness (+15 hp per point), strength (carry 4 + 2 kg per point). Numbers in
+  STAT_EFFECT in content/agents.ts.
+- Four builds, 15 points each, so each is good at something and poor at
+  something: scout {aim 2, speed 5, sight 5, tough 1, str 2}, gunner {3,3,2,4,3},
+  marksman {5,2,4,2,2}, heavy {2,2,2,5,4}. Default kits: scout SMG, gunner SMG +
+  pistol, marksman long rifle, heavy SMG + shotgun (SMG first so it can fight
+  at range; with the shotgun in hand it walked in alone and died first).
+- Weapon weight (pistol 1, SMG 3, rifle 6, shotgun 4 kg). `fitKit` trims a kit
+  to capacity, CARRY_MAX and no repeats; pickups that would overload are
+  refused. Past 50% of capacity an agent slows, down to 75% speed at full.
+- Builds apply only when WorldOptions `squad` is given, so the sim default and
+  old replays are unchanged in structure; the client always sends the squad
+  from Settings (edited on the Squad sheet).
+- Group attack orders cap each agent's chase speed at the slowest member's
+  (Unit `pace`). Without it the scout ran ahead and was the first agent down in
+  19 of 30 bot missions.
+- Weapon retune so loadouts trade off (harness, 30 seeds, vs 2 squads with
+  police): long rifle fires every 42 ticks (was 30) and loses up to 50 hit
+  points inside 10 m (`close`, fading with distance); shotgun falloff 25 (was 35)
+  and range 11 m (was 10). Open street: all rifles 57%, all shotguns 3%, default
+  kits 23%. Close quarters: rifles 17%, shotguns 27%, default kits 20%. SMG-only
+  squads win 3% in both, a known gap (tasks, M4 left).
+- Cost: hostiles and police carry shotguns too, and agents without builds lost
+  rifle power, so the old unbuilt baseline got harder (4 vs 2 squads 60% -> 40%,
+  mission with 2 squads, police and lookouts 30% -> 17%). The default built squad
+  on that mission is at 27%, close to where the game was before.

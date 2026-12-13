@@ -11,7 +11,8 @@ import { findPath, pathLength, smoothPath } from './path.ts';
 import { nextInt, seedRng, type RngState } from './rng.ts';
 import { makeVision, packBits, tileLine, unpackBits, updateVision, type Vision } from './vision.ts';
 import { EVENT_KINDS, type EventKind } from '../content/events.ts';
-import { CARRY_MAX, HEIGHT, POLICE_RESPONSE, TOPUP_AFTER, COVER_PENALTY, COVER_SEEK_TILES, PICKUP_REACH, SWITCH_TICKS, DEFAULT_STANCE, HOSTILES_SEEK_COVER, LOOKOUT, STANCES, UNIT_TYPES, WEAPONS } from '../content/combat.ts';
+import { AGENT_BUILDS, STAT_EFFECT, capacity, type AgentBuild } from '../content/agents.ts';
+import { CARRY_MAX, HEIGHT, POLICE_RESPONSE, TOPUP_AFTER, COVER_PENALTY, COVER_SEEK_TILES, PICKUP_REACH, SWITCH_TICKS, DEFAULT_STANCE, HOSTILES_SEEK_COVER, LOOKOUT, STANCES, UNIT_TYPES, WEAPONS, CLOSE_RANGE } from '../content/combat.ts';
 
 export const TICK_HZ = 20;
 export const TICK_MS = 1000 / TICK_HZ;
@@ -95,6 +96,9 @@ export interface Unit {
   /** 1 while moving to close in on an enemy, 2 while stepping into cover
    *  (rather than on a player order). */
   chasing: number;
+  /** Agents in a group attack order: top speed while closing in, the group's
+   *  slowest, so a fast agent doesn't arrive alone (0 = no cap). */
+  pace: number;
   /** Cover held against the current target: 0 none, 1 half, 2 full (display only). */
   cover: number;
   /** Weapons carried (indexes into WEAPONS); `weapon` is the one in hand. */
@@ -127,6 +131,8 @@ export interface Unit {
   post: number;
   postX: number;
   postY: number;
+  /** Agents: index into AGENT_BUILDS (-1 = an ordinary operative, no stats). */
+  build: number;
 }
 
 export interface MoveCmd {
@@ -247,6 +253,15 @@ export interface WorldOptions {
   mission?: boolean;
   /** Each hostile squad (and the mission's guards) posts a rifleman on a nearby roof. */
   lookouts?: boolean;
+  /** The player's agents: a build and starting kit each. Replaces `agents` when given. */
+  squad?: SquadMember[];
+}
+
+export interface SquadMember {
+  /** Index into AGENT_BUILDS. */
+  build: number;
+  /** Weapons carried (indexes into WEAPONS), first in hand; the build's own kit when left out. */
+  kit?: number[];
 }
 
 /** Mission states. */
@@ -383,6 +398,8 @@ function makeUnit(id: number, kind: number, x: number, y: number): Unit {
     post: 0,
     postX: 0,
     postY: 0,
+    build: -1,
+    pace: 0,
     cover: 0,
     inv: [],
     pickup: 0,
@@ -414,7 +431,9 @@ export function createWorld(o: WorldOptions): World {
     police: o.police ?? false,
     mission: o.mission ?? false,
     lookouts: o.lookouts ?? false,
+    squad: (o.squad ?? []).filter((q) => AGENT_BUILDS[q.build]).slice(0, 12),
   };
+  if (opts.squad.length) opts.agents = opts.squad.length;
   const map = generateMap(opts.seed, opts.size, opts.size);
   const w: World = {
     opts,
@@ -445,7 +464,8 @@ export function createWorld(o: WorldOptions): World {
   for (let i = 0; i < opts.agents; i++) {
     const col = i % 4;
     const row = Math.floor(i / 4);
-    addUnit(w, AGENT, sx + (col - 1) * 1000 - 500, sy + row * 1000 - 500);
+    const a = addUnit(w, AGENT, sx + (col - 1) * 1000 - 500, sy + row * 1000 - 500);
+    if (opts.squad[i]) applyBuild(a, opts.squad[i]);
   }
   for (let i = 0; i < opts.civilians; i++) {
     const t = randomWalkableTile(w, map.spawnX, map.spawnY, opts.size <= 128 ? 50 : (opts.size >> 1) - 4);
@@ -501,8 +521,74 @@ function setStance(u: Unit, stance: number): void {
   const st = STANCES[stance];
   if (!st) return;
   u.stance = stance;
-  u.maxSpeed = idiv(AGENT_SPEED * st.speed, 100);
+  u.maxSpeed = idiv(idiv(AGENT_SPEED * st.speed, 100) * speedPct(u), 100);
   if (!u.order) u.speed = u.maxSpeed;
+}
+
+// ---------------------------------------------------------------- agent builds
+
+export function buildOf(u: Unit): AgentBuild | null {
+  return u.build >= 0 ? AGENT_BUILDS[u.build] ?? null : null;
+}
+
+/** A stat's distance from an ordinary operative's 3 (0 for units without a build). */
+function statDelta(u: Unit, key: keyof AgentBuild['stats']): number {
+  const b = buildOf(u);
+  return b ? b.stats[key] - 3 : 0;
+}
+
+/** Kilograms carried. */
+export function loadOf(u: Unit): number {
+  let kg = 0;
+  for (const k of u.inv) kg += WEAPONS[k].kg;
+  return kg;
+}
+
+/** Carrying capacity in kg (no limit but slots for units without a build). */
+export function capacityOf(u: Unit): number {
+  const b = buildOf(u);
+  return b ? capacity(b) : 1 << 20;
+}
+
+/** Running speed as a percent of an ordinary operative's: the speed stat, less any load. */
+export function speedPct(u: Unit): number {
+  const b = buildOf(u);
+  if (!b) return 100;
+  const S = STAT_EFFECT;
+  let pct = 100 + S.speed * (b.stats.speed - 3);
+  const frac = idiv(loadOf(u) * 100, capacity(b));
+  if (frac > S.loadFree) {
+    const slow = idiv((Math.min(frac, 100) - S.loadFree) * (100 - S.loadSlowest), 100 - S.loadFree);
+    pct = idiv(pct * (100 - slow), 100);
+  }
+  return pct;
+}
+
+/** Give an agent its build: health from toughness, and its starting kit if it fits. */
+/**
+ * The weapons a build actually carries from a wished-for kit: in order, no
+ * repeats, at most CARRY_MAX, and no heavier in total than the build can carry.
+ */
+export function fitKit(build: number, wish: readonly number[]): number[] {
+  const b = AGENT_BUILDS[build];
+  const kit: number[] = [];
+  let kg = 0;
+  if (!b) return kit;
+  for (const k of wish) {
+    if (!WEAPONS[k] || kit.includes(k) || kit.length >= CARRY_MAX || kg + WEAPONS[k].kg > capacity(b)) continue;
+    kit.push(k);
+    kg += WEAPONS[k].kg;
+  }
+  return kit;
+}
+
+function applyBuild(u: Unit, q: SquadMember): void {
+  const b = AGENT_BUILDS[q.build];
+  u.build = q.build;
+  u.hp = u.maxHp = typeOf(AGENT).hp + STAT_EFFECT.tough * (b.stats.tough - 3);
+  u.inv = fitKit(q.build, q.kit ?? b.kit);
+  u.weapon = u.inv.length ? u.inv[0] : -1;
+  setStance(u, u.stance);
 }
 
 /** Place hostile squads of four at road crossings well away from the agents. */
@@ -870,6 +956,7 @@ function applyMove(w: World, c: MoveCmd): void {
     u.goalFy = plan.fy;
     u.speed = u.maxSpeed;
     u.chasing = 0;
+    u.pace = 0;
     if (u.kind === AGENT) u.focus = 0;
     if (c.queue && u.moving && u.path.length > 0) {
       if (appendLeg(w, u, sx, sy)) routed.push(u);
@@ -928,6 +1015,7 @@ function applyCommand(w: World, c: Command): void {
         u.legs = [];
         u.moving = false;
         u.order = 0;
+        u.pace = 0;
         u.goalX = u.x;
         u.goalY = u.y;
         u.goalFx = 0;
@@ -971,12 +1059,19 @@ function applyCommand(w: World, c: Command): void {
     case 'attack': {
       const t = unitById(w, c.target);
       if (!t || t.hp <= 0 || (t.kind !== HOSTILE && t.kind !== POLICE)) break;
+      let slowest = 0;
+      if (c.ids.length > 1)
+        for (const id of c.ids) {
+          const u = unitById(w, id);
+          if (u && u.kind === AGENT && u.hp > 0 && (!slowest || u.maxSpeed < slowest)) slowest = u.maxSpeed;
+        }
       for (const id of c.ids) {
         const u = unitById(w, id);
         if (!u || u.kind !== AGENT || u.hp <= 0) continue;
         u.focus = t.id;
         u.target = t.id;
         u.legs = [];
+        u.pace = slowest;
         if (!canHit(w, u, t)) chase(w, u, t.x, t.y);
         else stopHere(u);
       }
@@ -1349,7 +1444,7 @@ function refreshVision(w: World): void {
     viewers.push(tileOf(u.x), tileOf(u.y));
     const f = floorOf(w, u);
     floors.push(f);
-    extra.push(viewBonus(f));
+    extra.push(viewBonus(f) + STAT_EFFECT.sight * statDelta(u, 'sight'));
   }
   updateVision(w.map, w.vision, viewers, undefined, floors, extra);
   for (const inc of w.incidents) senseIncident(w, inc);
@@ -1402,9 +1497,11 @@ export function hitChance(w: World, u: Unit, t: Unit, weapon = u.weapon): number
   const wk = WEAPONS[weapon];
   const d = dist(u.x, u.y, t.x, t.y);
   let acc = wk.accuracy - idiv(wk.falloff * d, 10000) - (u.moving ? wk.moving : 0) - (t.moving ? 5 : 0);
+  if (wk.close && d < CLOSE_RANGE) acc -= idiv(wk.close * (CLOSE_RANGE - d), CLOSE_RANGE);
   const high = above(w, u, t);
   if (high) acc += HEIGHT.aim;
   if (u.post) acc -= LOOKOUT.aimPenalty;
+  acc += STAT_EFFECT.aim * statDelta(u, 'aim');
   // cover only helps a unit that has stopped behind it
   if (!t.moving) acc -= COVER_PENALTY[coverFrom(w, t, u, high)];
   return acc < 5 ? 5 : acc > 95 ? 95 : acc;
@@ -1507,7 +1604,7 @@ function reach(u: Unit): number {
 }
 
 function canCarry(u: Unit, weapon: number): boolean {
-  return u.inv.length < CARRY_MAX && !u.inv.includes(weapon);
+  return u.inv.length < CARRY_MAX && !u.inv.includes(weapon) && loadOf(u) + WEAPONS[weapon].kg <= capacityOf(u);
 }
 
 /** The carried weapon with the most expected damage per second at t's range. */
@@ -1552,6 +1649,7 @@ function pickups(w: World): void {
       u.inv.push(d.weapon);
       u.ammo[d.weapon] = d.ammo;
       if (u.weapon < 0) u.weapon = d.weapon;
+      if (u.build >= 0) setStance(u, u.stance); // the extra weight may slow it
       w.drops.splice(i, 1);
       i--;
       if (u.pickup === d.id) {
@@ -1651,7 +1749,7 @@ function chase(w: World, u: Unit, x: number, y: number): void {
   u.repaths = 0;
   u.order = 0;
   if (routeUnit(w, u, x, y)) {
-    u.speed = u.maxSpeed;
+    u.speed = u.pace ? Math.min(u.maxSpeed, u.pace) : u.maxSpeed;
     u.chasing = 1;
   }
 }
@@ -2021,7 +2119,7 @@ function agentThink(w: World, u: Unit): void {
   for (const h of w.units) {
     if (h.kind !== HOSTILE || h.hp <= 0) continue;
     const d = dist(u.x, u.y, h.x, h.y);
-    if (d < bd && d <= UNIT_TYPES[0].spot && clearLine(w, u, h)) {
+    if (d < bd && d <= UNIT_TYPES[0].spot + STAT_EFFECT.sight * statDelta(u, 'sight') * TILE && clearLine(w, u, h)) {
       best = h;
       bd = d;
     }
@@ -2245,6 +2343,8 @@ export function hashWorld(w: World): string {
     h.int(u.wanted);
     h.int(u.layer);
     h.int(u.post);
+    h.int(u.build);
+    h.int(u.pace);
   }
   h.int(w.squadHurtTick);
   for (const d of w.drops) {
@@ -2381,6 +2481,8 @@ export function restore(s: Snapshot): World {
       post: u.post ?? 0,
       postX: u.postX ?? 0,
       postY: u.postY ?? 0,
+      build: u.build ?? -1,
+      pace: u.pace ?? 0,
     })),
     nextId: c.nextId,
     incidents: c.incidents,

@@ -26,13 +26,21 @@ export interface WeaponKind {
   mag: number;
   /** Ticks to reload. */
   reload: number;
+  /** Weight in kilograms, counted against an agent's carrying strength. */
+  kg: number;
+  /** Hit chance lost at point blank, fading to nothing at CLOSE_RANGE: long
+   *  guns are clumsy up close. */
+  close?: number;
 }
 
+/** Distance inside which a weapon's `close` penalty applies. */
+export const CLOSE_RANGE = 10000;
+
 export const WEAPONS: WeaponKind[] = [
-  { id: 'pistol', label: 'Pistol', short: 'PST', color: '#d0d0d0', range: 20000, damage: 18, cooldown: 12, accuracy: 80, falloff: 12, moving: 15, noise: 0, mag: 12, reload: 30 },
-  { id: 'smg', label: 'SMG', short: 'SMG', color: '#7fd0ff', range: 18000, damage: 9, cooldown: 4, accuracy: 70, falloff: 14, moving: 10, noise: 0, mag: 30, reload: 44 },
-  { id: 'rifle', label: 'Long rifle', short: 'RFL', color: '#b98cff', range: 45000, damage: 45, cooldown: 30, accuracy: 92, falloff: 4, moving: 45, noise: 0, mag: 5, reload: 56 },
-  { id: 'shotgun', label: 'Shotgun', short: 'SHG', color: '#ffb35a', range: 10000, damage: 40, cooldown: 18, accuracy: 88, falloff: 35, moving: 15, noise: 0, mag: 6, reload: 48 },
+  { id: 'pistol', label: 'Pistol', short: 'PST', color: '#d0d0d0', range: 20000, damage: 18, cooldown: 12, accuracy: 80, falloff: 12, moving: 15, noise: 0, mag: 12, reload: 30, kg: 1 },
+  { id: 'smg', label: 'SMG', short: 'SMG', color: '#7fd0ff', range: 18000, damage: 9, cooldown: 4, accuracy: 70, falloff: 14, moving: 10, noise: 0, mag: 30, reload: 44, kg: 3 },
+  { id: 'rifle', label: 'Long rifle', short: 'RFL', color: '#b98cff', range: 45000, damage: 45, cooldown: 42, accuracy: 92, falloff: 4, moving: 45, noise: 0, mag: 5, reload: 56, kg: 6, close: 50 },
+  { id: 'shotgun', label: 'Shotgun', short: 'SHG', color: '#ffb35a', range: 11000, damage: 40, cooldown: 18, accuracy: 88, falloff: 25, moving: 15, noise: 0, mag: 6, reload: 48, kg: 4 },
 ];
 
 export interface UnitType {

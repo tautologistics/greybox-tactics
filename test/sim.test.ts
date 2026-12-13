@@ -1,8 +1,10 @@
 import { LOOKOUT, POLICE_RESPONSE, WEAPONS } from '../src/content/combat.ts';
+import { AGENT_BUILDS, capacity } from '../src/content/agents.ts';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  fitKit,
   AGENT,
   HOSTILE,
   POLICE,
@@ -33,6 +35,8 @@ import {
   hungarian,
   isBlocked,
   nearestWalkable,
+  loadOf,
+  capacityOf,
   layerAt,
   isqrt,
   issue,
@@ -1148,5 +1152,101 @@ describe('enemies on roofs', () => {
     expect(a.hp).toBe(0);
     run(w, 1200); // nothing left to find: back to patrolling the streets
     expect(hs.every((h) => h.layer === 0)).toBe(true);
+  });
+});
+
+describe('agent builds and loadouts', () => {
+  const squad = [{ build: 0 }, { build: 1 }, { build: 2 }, { build: 3 }];
+
+  it('a kit is trimmed to what the build can carry, in order, without repeats', () => {
+    const scout = AGENT_BUILDS.findIndex((b) => b.id === 'scout');
+    const heavy = AGENT_BUILDS.findIndex((b) => b.id === 'heavy');
+    expect(fitKit(scout, [2, 2, 0, 3])).toEqual([2, 0]);
+    expect(fitKit(heavy, [3, 1, 0, 0])).toEqual([3, 1, 0]);
+    expect(fitKit(99, [0])).toEqual([]);
+  });
+
+  it('a group attack closes in at the slowest member\'s pace', () => {
+    const w = createWorld({ seed: 4, civilians: 0, hostiles: 4, squad: [{ build: 0 }, { build: 3 }] });
+    const [scout, heavy] = w.units.filter((u) => u.kind === AGENT);
+    expect(scout.maxSpeed).toBeGreaterThan(heavy.maxSpeed);
+    const far = w.units.filter((u) => u.kind === HOSTILE).sort((a, b) => Math.hypot(b.x - scout.x, b.y - scout.y) - Math.hypot(a.x - scout.x, a.y - scout.y))[0];
+    issue(w, { t: 'attack', ids: [scout.id, heavy.id], target: far.id });
+    step(w);
+    expect(scout.moving).toBe(true);
+    expect(scout.speed).toBeLessThanOrEqual(heavy.maxSpeed);
+    issue(w, { t: 'stop', ids: [scout.id] });
+    expect(scout.pace).toBe(0);
+  });
+
+  it('long rifles lose accuracy up close and shotguns reach a little further', () => {
+    const w = createWorld({ seed: 4, civilians: 0, squad: [{ build: 1, kit: [2] }], hostiles: 4 });
+    const a = w.units.find((u) => u.kind === AGENT)!;
+    const h = w.units.find((u) => u.kind === HOSTILE)!;
+    const at = (d: number, weapon: number): number => {
+      h.x = a.x + d;
+      h.y = a.y;
+      h.layer = a.layer;
+      return hitChance(w, a, h, weapon);
+    };
+    expect(at(1500, 2)).toBeLessThan(at(12000, 2));
+    expect(at(1500, 3)).toBeGreaterThan(at(1500, 2));
+    expect(WEAPONS[3].range).toBeGreaterThan(10000);
+  });
+
+  it('every build spends the same points, and starts with a kit it can carry', () => {
+    for (const b of AGENT_BUILDS) {
+      const s = b.stats;
+      expect(s.aim + s.speed + s.sight + s.tough + s.strength).toBe(15);
+      expect(b.kit.reduce((n, k) => n + WEAPONS[k].kg, 0)).toBeLessThanOrEqual(capacity(b));
+    }
+  });
+
+  it('builds change health, speed, aim and sight', () => {
+    const w = createWorld({ seed: 4, civilians: 0, squad });
+    const [scout, gunner, marks, heavy] = w.units.filter((u) => u.kind === AGENT);
+    expect(scout.maxHp).toBeLessThan(gunner.maxHp);
+    expect(heavy.maxHp).toBeGreaterThan(gunner.maxHp);
+    expect(scout.maxSpeed).toBeGreaterThan(gunner.maxSpeed);
+    expect(heavy.maxSpeed).toBeLessThan(gunner.maxSpeed);
+    expect(marks.inv).toEqual([2]);
+    // same spot, same target: the marksman hits more often than the scout
+    const h = createWorld({ seed: 4, civilians: 0, hostiles: 1 }).units.find((u) => u.kind === HOSTILE)!;
+    for (const a of [scout, marks]) {
+      a.x = h.x - 8000;
+      a.y = h.y;
+      a.moving = false;
+    }
+    h.moving = false;
+    expect(hitChance(w, marks, h, 0)).toBeGreaterThan(hitChance(w, scout, h, 0));
+    // the scout sees further than the heavy from the same tile
+    const seen = (u: typeof scout): number => {
+      for (const v of w.units) if (v.kind === AGENT) v.hp = v === u ? v.maxHp : 0;
+      u.x = tileCenter(w.map.spawnX);
+      u.y = tileCenter(w.map.spawnY);
+      run(w, 10); // vision refreshes every few ticks
+      return w.vision.vis.reduce((n, v) => n + v, 0);
+    };
+    expect(seen(scout)).toBeGreaterThan(seen(heavy));
+  });
+
+  it('weight: a kit too heavy for the build is trimmed, pickups stop at capacity, and load slows', () => {
+    // a scout (8 kg) asked to carry a rifle, shotgun and SMG keeps what fits, in order
+    const w = createWorld({ seed: 4, civilians: 0, squad: [{ build: 0, kit: [2, 3, 1] }] });
+    const s = w.units.find((u) => u.kind === AGENT)!;
+    expect(s.inv).toEqual([2]);
+    expect(loadOf(s)).toBeLessThanOrEqual(capacityOf(s));
+    // walking over a shotgun: 6 + 4 kg won't fit, a pistol will
+    w.drops.push({ id: w.nextDrop++, weapon: 3, ammo: 6, x: s.x, y: s.y, tick: 0 });
+    w.drops.push({ id: w.nextDrop++, weapon: 0, ammo: 12, x: s.x, y: s.y, tick: 0 });
+    const before = s.maxSpeed;
+    step(w);
+    expect(s.inv).toEqual([2, 0]);
+    expect(w.drops.some((d) => d.weapon === 3)).toBe(true);
+    // 7 of 8 kg is past the free half: the scout is slower now
+    expect(s.maxSpeed).toBeLessThan(before);
+    // a squad replays exactly
+    const r = runReplay(makeReplay(w));
+    expect(r.units.find((u) => u.kind === AGENT)!.build).toBe(0);
   });
 });

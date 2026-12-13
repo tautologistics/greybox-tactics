@@ -61,6 +61,8 @@ changes map and path data that later milestones build on.)
   balance harness).
 Done when: two differently built squads play differently, and the harness shows
 no dominant loadout.
+Status 2026-12-13: stats, four builds, weight, squad sheet and a weapon retune
+done; rifles win open streets, shotguns win close quarters, SMGs still weak.
 
 ## M5 Living, destructible map and vehicles
 - Breakable street props (lampposts, windows, doors blown in, cars disabled or

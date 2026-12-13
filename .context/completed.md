@@ -1,5 +1,11 @@
 # Completed
 
+- 2026-12-13: Agent builds and loadouts (M4 first slice): five stats per agent,
+  four 15-point builds (scout, gunner, marksman, heavy), weapon weight against
+  strength with a slowdown past half load, squad sheet to pick builds and kits,
+  rifle close-range penalty and slower fire, shotgun reach 11 m, group attacks
+  paced to the slowest agent, loadout rows in the balance harness. 6 sim tests
+  and a smoke check (68 tests).
 - 2026-12-13: Softened lookouts: every other squad, SMG, -15 aim, no height
   spotting bonus until alerted. 4v1 75%, 4v2 45%, mission unchanged at 40%.
 - 2026-12-13: Enemies on roofs: rooftop lookouts (a rifleman per hostile group on

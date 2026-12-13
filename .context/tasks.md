@@ -73,6 +73,19 @@ slice done), M3 Verticality (rooftops done). See `roadmap.md`.
 3. Camera: optionally fade buildings that hide units on lower levels.
 4. Balance the HEIGHT numbers once Chris has played.
 
+## M4 done so far (2026-12-13)
+- Builds, weight and the squad sheet (see decisions 2026-12-13 Agent builds).
+
+## M4 left
+0. Chris to try the squad sheet and the four builds: do they play differently,
+   is the scout too fragile, is the heavy too slow.
+1. SMGs are weak in every bot fight (SMG-only squads win under 5%). Give the
+   SMG a role (suppression, firing on the move, hip fire) rather than raw buffs,
+   since hostiles carry them too.
+2. Skills (lockpicking, hacking, hotwiring) once there is something to use them on.
+3. Arsenal breadth: grenades, smoke, flashbangs, melee, shields, mines.
+4. Agents beyond four: recruit and lose agents between missions (with M7).
+
 ## Carried over
 - Decide real-time versus pause or slow motion after playtesting.
 - Decide where the long-term repo lives (GitHub or Gitea).

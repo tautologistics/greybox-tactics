@@ -69,6 +69,13 @@ The in-game `?` button lists every control. Short version:
   held by three guards. Take it down, then get every agent still standing into
   the green ring at extraction. The objective bar under the speed buttons, or
   M, jumps the camera there. Turn it off in Settings for free play.
+- **Squad:** the Squad button shows each agent's build (aim, speed, eyesight,
+  toughness, strength on a 1 to 5 scale, 15 points each) and what they carry.
+  Scout: fast, sees far, fragile, carries little. Gunner: steady all-rounder.
+  Marksman: deadly aim, slow. Heavy: tough, carries the most, poor shot. Tap a
+  weapon to pack or drop it; strength caps the weight, and a load past half of
+  it slows the agent. Long rifles are clumsy inside 10 m; shotguns reach 11 m.
+  A group attack order closes in at the slowest member's pace.
 - **Rooftops:** some buildings have walkable roofs (a faint blue tint) with a
   flight of stairs beside them. Tap or click a roof to send agents up; they
   climb the stairs and come back down the same way. From a roof they see

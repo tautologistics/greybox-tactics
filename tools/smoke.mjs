@@ -228,6 +228,30 @@ if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stan
   if (roof.roofs < 5) errors.push('the city has no accessible roofs');
   else if (!roof.onRoof || Math.abs(roof.hitY - roof.H) > 0.01) errors.push('a tap on a roof did not land on its top');
 }
+// squad: the default city fields four built agents, and the squad sheet edits their kit
+{
+  const gw = w.graybox.world;
+  const ag = gw.units.filter((u) => u.kind === 0);
+  const sq = { built: ag.filter((u) => u.build >= 0).length, hpKinds: new Set(ag.map((u) => u.maxHp)).size };
+  w.document.getElementById('squadBtn').click();
+  sq.open = w.document.getElementById('squadSheet').classList.contains('open');
+  sq.cards = w.document.querySelectorAll('#squadCards .agentCard').length;
+  const kitBtns = () => [...w.document.querySelectorAll('#squadCards .agentCard')[0].querySelectorAll('.kitRow button')];
+  const before = kitBtns().filter((b) => b.classList.contains('on')).length;
+  const off = kitBtns().find((b) => !b.classList.contains('on') && !b.disabled);
+  if (off) off.click();
+  sq.packed = kitBtns().filter((b) => b.classList.contains('on')).length - before;
+  sq.disabled = kitBtns().some((b) => b.disabled);
+  w.document.getElementById('squadResetBtn').click();
+  w.document.getElementById('squadApplyBtn').click();
+  sq.closed = !w.document.getElementById('squadSheet').classList.contains('open');
+  console.log(JSON.stringify(sq));
+  if (sq.built < 4) errors.push('default city agents have no builds');
+  if (sq.hpKinds < 2) errors.push('agent builds do not change toughness');
+  if (!sq.open || sq.cards < 4) errors.push('squad sheet did not open with four agents');
+  if (sq.packed !== 1) errors.push('tapping a weapon on the squad sheet did not pack it');
+  if (!sq.closed) errors.push('restarting with the squad did not close the sheet');
+}
 // mission: objective bar, target down opens extraction, all agents there wins
 {
   const gw = w.graybox.world;

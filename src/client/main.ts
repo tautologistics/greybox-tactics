@@ -18,6 +18,8 @@ import {
   createWorld,
   issue,
   makeReplay,
+  fitKit,
+  type SquadMember,
   planMove,
   slotOffsets,
   step,
@@ -32,7 +34,8 @@ import { Minimap } from './minimap.ts';
 import { Scene, incidentView, mm, FOG_MODES, type FogMode } from './scene.ts';
 import { roofTop, standY } from './height.ts';
 import { EVENT_KINDS } from '../content/events.ts';
-import { STANCES, WEAPONS } from '../content/combat.ts';
+import { CARRY_MAX, STANCES, WEAPONS } from '../content/combat.ts';
+import { AGENT_BUILDS, STAT_KEYS, STAT_LABELS, STAT_EFFECT, capacity } from '../content/agents.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
 
@@ -61,7 +64,12 @@ interface Settings {
   /** Eliminate a guarded target, then extract. */
   mission: boolean;
   lookouts: boolean;
+  /** The squad for the next city: a build and the weapons it packs (first = in hand). */
+  squad: SquadMember[];
   seed: number;
+}
+function defaultSquad(): SquadMember[] {
+  return AGENT_BUILDS.map((b, i) => ({ build: i, kit: [...b.kit] }));
 }
 const DEFAULTS: Settings = {
   leftMove: true,
@@ -80,6 +88,7 @@ const DEFAULTS: Settings = {
   police: true,
   mission: true,
   lookouts: true,
+  squad: defaultSquad(),
   seed: 1,
 };
 const KEY = 'graybox-tactics.settings.v1';
@@ -142,7 +151,7 @@ const rig = new CameraRig(64, 64);
 const mini = new Minimap($<HTMLCanvasElement>('mini'));
 
 function newWorld(seed: number): void {
-  world = createWorld({ seed, agents: 4, civilians: settings.civs, incidents: settings.incidents, size: settings.mapSize, hostiles: settings.hostiles, police: settings.police, mission: settings.mission, lookouts: settings.lookouts });
+  world = createWorld({ seed, squad: settings.squad, civilians: settings.civs, incidents: settings.incidents, size: settings.mapSize, hostiles: settings.hostiles, police: settings.police, mission: settings.mission, lookouts: settings.lookouts });
   downSeen.clear();
   missionSeen = world.mission ? world.mission.state : -1;
   $('resultSheet').classList.remove('open');
@@ -590,7 +599,8 @@ function buildSquadChips(): void {
     b.className = 'chip agentChip';
     b.dataset.id = String(id);
     b.textContent = String(i + 1);
-    b.title = `Agent ${i + 1} (${i + 1 <= 9 ? i + 1 : ''})`;
+    const role = AGENT_BUILDS[unitById(world, id)?.build ?? -1]?.label;
+    b.title = `Agent ${i + 1}${role ? `, ${role}` : ''} (${i + 1 <= 9 ? i + 1 : ''})`;
     let lp = 0;
     let longFired = false;
     b.addEventListener('pointerdown', (e) => {
@@ -736,6 +746,7 @@ $('northBtn').addEventListener('click', () => {
 // sheets
 function openSheet(id: string): void {
   if (id === 'setSheet') syncSettingsForm();
+  if (id === 'squadSheet') renderSquadSheet();
   $(id).classList.add('open');
 }
 function closeSheets(): void {
@@ -744,12 +755,98 @@ function closeSheets(): void {
 }
 $('helpBtn').addEventListener('click', () => openSheet('helpSheet'));
 $('setBtn').addEventListener('click', () => openSheet('setSheet'));
+$('squadBtn').addEventListener('click', () => openSheet('squadSheet'));
+$('resultSquadBtn').addEventListener('click', () => openSheet('squadSheet'));
+$('squadApplyBtn').addEventListener('click', () => {
+  closeSheets();
+  newWorld(world.opts.seed);
+  setPaused(false);
+  toast('Squad ready');
+});
+$('squadResetBtn').addEventListener('click', () => {
+  settings.squad = defaultSquad();
+  saveSettings();
+  renderSquadSheet();
+});
 document.querySelectorAll('.sheet').forEach((s) =>
   s.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
     if (t === s || t.hasAttribute('data-close')) closeSheets();
   }),
 );
+
+/** Weight of a kit in kilograms. */
+const kitKg = (kit: readonly number[]): number => kit.reduce((n, k) => n + (WEAPONS[k]?.kg ?? 0), 0);
+
+function renderSquadSheet(): void {
+  const box = $('squadCards');
+  box.innerHTML = '';
+  settings.squad.forEach((q, i) => {
+    const b = AGENT_BUILDS[q.build] ?? AGENT_BUILDS[0];
+    const kit = fitKit(q.build, q.kit ?? b.kit);
+    const cap = capacity(b);
+    const card = document.createElement('div');
+    card.className = 'agentCard';
+    const head = document.createElement('div');
+    head.className = 'head';
+    head.innerHTML = `<b>Agent ${i + 1}: ${b.label}</b><span class="blurb">${b.blurb}</span>`;
+    const pick = document.createElement('select');
+    pick.setAttribute('aria-label', `Agent ${i + 1} build`);
+    AGENT_BUILDS.forEach((ob, j) => pick.add(new Option(ob.label, String(j), false, j === q.build)));
+    pick.addEventListener('change', () => {
+      const nb = Number(pick.value);
+      settings.squad[i] = { build: nb, kit: [...AGENT_BUILDS[nb].kit] };
+      saveSettings();
+      renderSquadSheet();
+    });
+    head.appendChild(pick);
+    card.appendChild(head);
+    const stats = document.createElement('div');
+    stats.className = 'statRow';
+    for (const k of STAT_KEYS) {
+      const v = b.stats[k];
+      const label = document.createElement('span');
+      label.textContent = STAT_LABELS[k];
+      const pips = document.createElement('div');
+      pips.className = 'pips';
+      pips.setAttribute('aria-label', `${STAT_LABELS[k]} ${v} of 5`);
+      for (let p = 1; p <= 5; p++) {
+        const dot = document.createElement('i');
+        if (p <= v) dot.className = 'on';
+        pips.appendChild(dot);
+      }
+      stats.append(label, pips);
+    }
+    card.appendChild(stats);
+    const row = document.createElement('div');
+    row.className = 'kitRow';
+    const kg = kitKg(kit);
+    WEAPONS.forEach((wk, k) => {
+      const on = kit.includes(k);
+      const btn = document.createElement('button');
+      btn.textContent = `${wk.label} ${wk.kg} kg`;
+      btn.style.color = wk.color;
+      if (on) btn.classList.add('on');
+      if (kit[0] === k) btn.classList.add('hand');
+      btn.disabled = !on && (kit.length >= CARRY_MAX || kg + wk.kg > cap);
+      btn.title = on ? (kit[0] === k ? 'In hand: tap to drop' : 'Packed: tap to drop') : btn.disabled ? 'Too heavy for this agent with the rest of the kit' : 'Tap to pack';
+      btn.addEventListener('click', () => {
+        const next = on ? kit.filter((x) => x !== k) : [...kit, k];
+        settings.squad[i] = { build: q.build, kit: next };
+        saveSettings();
+        renderSquadSheet();
+      });
+      row.appendChild(btn);
+    });
+    const load = document.createElement('span');
+    const slow = kg * 100 > cap * STAT_EFFECT.loadFree;
+    load.className = 'kg' + (slow ? ' heavy' : '');
+    load.textContent = `${kg} / ${cap} kg${slow ? ', slowed' : ''}`;
+    row.appendChild(load);
+    card.appendChild(row);
+    box.appendChild(card);
+  });
+}
 
 function syncSettingsForm(): void {
   ($('sLeftMove') as HTMLInputElement).checked = settings.leftMove;
