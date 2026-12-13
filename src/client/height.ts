@@ -65,3 +65,26 @@ export function routeRoof(m: GameMap, x: number, y: number): number {
   const i = ty * m.w + tx;
   return m.blocked[i] ? m.roof[i] : 0;
 }
+
+/** Does the segment from (ax,ay,az) to just short of (bx,by,bz) pass through the box? */
+export function segHitsBox(ax: number, ay: number, az: number, bx: number, by: number, bz: number, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): boolean {
+  let t0 = 0;
+  let t1 = 0.97;
+  const o = [ax, ay, az];
+  const d = [bx - ax, by - ay, bz - az];
+  const lo = [x0, y0, z0];
+  const hi = [x1, y1, z1];
+  for (let k = 0; k < 3; k++) {
+    if (Math.abs(d[k]) < 1e-9) {
+      if (o[k] < lo[k] || o[k] > hi[k]) return false;
+      continue;
+    }
+    let ta = (lo[k] - o[k]) / d[k];
+    let tb = (hi[k] - o[k]) / d[k];
+    if (ta > tb) [ta, tb] = [tb, ta];
+    if (ta > t0) t0 = ta;
+    if (tb < t1) t1 = tb;
+    if (t0 > t1) return false;
+  }
+  return true;
+}

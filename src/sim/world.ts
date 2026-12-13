@@ -12,7 +12,7 @@ import { nextInt, seedRng, type RngState } from './rng.ts';
 import { makeVision, packBits, tileLine, unpackBits, updateVision, type Vision } from './vision.ts';
 import { EVENT_KINDS, type EventKind } from '../content/events.ts';
 import { AGENT_BUILDS, STAT_EFFECT, capacity, type AgentBuild } from '../content/agents.ts';
-import { CARRY_MAX, HEIGHT, POLICE_RESPONSE, TOPUP_AFTER, COVER_PENALTY, COVER_SEEK_TILES, PICKUP_REACH, SWITCH_TICKS, DEFAULT_STANCE, HOSTILES_SEEK_COVER, LOOKOUT, STANCES, UNIT_TYPES, WEAPONS, CLOSE_RANGE, SUPPRESS } from '../content/combat.ts';
+import { CARRY_MAX, HEIGHT, POLICE_RESPONSE, TOPUP_AFTER, COVER_PENALTY, COVER_SEEK_TILES, PICKUP_REACH, SWITCH_TICKS, DEFAULT_STANCE, HOSTILES_SEEK_COVER, LOOKOUT, STANCES, UNIT_TYPES, WEAPONS, CLOSE_RANGE, SUPPRESS, REACTION, DUTY } from '../content/combat.ts';
 
 export const TICK_HZ = 20;
 export const TICK_MS = 1000 / TICK_HZ;
@@ -135,7 +135,22 @@ export interface Unit {
   postY: number;
   /** Agents: index into AGENT_BUILDS (-1 = an ordinary operative, no stats). */
   build: number;
+  /** Agents: location order, DUTY_NONE, DUTY_FIRE, DUTY_GUARD or DUTY_PATROL. */
+  duty: number;
+  /** Where the order points (fire zone, guard post or patrol centre) and its radius. */
+  dutyX: number;
+  dutyY: number;
+  dutyR: number;
+  /** Patrol: which ring point is next. */
+  dutyLeg: number;
+  /** Patrol: tick of the last fight (walks on DUTY.resume ticks later). */
+  dutyT: number;
 }
+
+export const DUTY_NONE = 0;
+export const DUTY_FIRE = 1;
+export const DUTY_GUARD = 2;
+export const DUTY_PATROL = 3;
 
 export interface MoveCmd {
   t: 'move';
@@ -206,7 +221,17 @@ export interface AttackCmd {
   ids: number[];
   target: number;
 }
-export type Command = MoveCmd | StopCmd | SpawnCmd | EventCmd | StanceCmd | AttackCmd | PickupCmd;
+/** Give agents a location order (see DUTY_*); r is the radius in mm (0 = default). */
+export interface DutyCmd {
+  t: 'duty';
+  tick?: number;
+  ids: number[];
+  duty: number;
+  x: number;
+  y: number;
+  r?: number;
+}
+export type Command = MoveCmd | StopCmd | SpawnCmd | EventCmd | StanceCmd | AttackCmd | PickupCmd | DutyCmd;
 
 /** A shot, kept a few ticks for renderers (not part of the hashed state). */
 export interface Shot {
@@ -410,6 +435,12 @@ function makeUnit(id: number, kind: number, x: number, y: number): Unit {
     reloading: 0,
     busyTick: -1000,
     wanted: -1,
+    duty: 0,
+    dutyX: 0,
+    dutyY: 0,
+    dutyR: 0,
+    dutyLeg: 0,
+    dutyT: 0,
   };
 }
 
@@ -960,7 +991,10 @@ function applyMove(w: World, c: MoveCmd): void {
     u.speed = u.maxSpeed;
     u.chasing = 0;
     u.pace = 0;
-    if (u.kind === AGENT) u.focus = 0;
+    if (u.kind === AGENT) {
+      u.focus = 0;
+      u.duty = 0;
+    }
     if (c.queue && u.moving && u.path.length > 0) {
       if (appendLeg(w, u, sx, sy)) routed.push(u);
       else routed.push(u); // keep going on the existing route
@@ -1019,6 +1053,7 @@ function applyCommand(w: World, c: Command): void {
         u.moving = false;
         u.order = 0;
         u.pace = 0;
+        u.duty = 0;
         u.goalX = u.x;
         u.goalY = u.y;
         u.goalFx = 0;
@@ -1054,6 +1089,7 @@ function applyCommand(w: World, c: Command): void {
       if (!best) break;
       best.pickup = d.id;
       best.focus = 0;
+      best.duty = 0;
       best.legs = [];
       chase(w, best, d.x, d.y);
       best.chasing = 0;
@@ -1073,6 +1109,7 @@ function applyCommand(w: World, c: Command): void {
         if (!u || u.kind !== AGENT || u.hp <= 0) continue;
         u.focus = t.id;
         u.target = t.id;
+        u.duty = 0;
         u.legs = [];
         u.pace = slowest;
         if (!canHit(w, u, t)) chase(w, u, t.x, t.y);
@@ -1080,7 +1117,67 @@ function applyCommand(w: World, c: Command): void {
       }
       break;
     }
+    case 'duty':
+      applyDuty(w, c);
+      break;
   }
+}
+
+/** Ring directions, length 1000, a quarter-turn apart in eighths. */
+const RING = [
+  [1000, 0], [707, 707], [0, 1000], [-707, 707],
+  [-1000, 0], [-707, -707], [0, -1000], [707, -707],
+];
+
+/** A walkable street-level point near (x, y) + direction k scaled to r. */
+function ringPoint(w: World, x: number, y: number, k: number, r: number): [number, number] {
+  const [dx, dy] = RING[k & 7];
+  const px = Math.max(0, Math.min(w.map.w * TILE - 1, x + idiv(dx * r, 1000)));
+  const py = Math.max(0, Math.min(w.map.h * TILE - 1, y + idiv(dy * r, 1000)));
+  const [tx, ty] = nearestWalkable(w.map, tileOf(px), tileOf(py));
+  return [tileCenter(tx), tileCenter(ty)];
+}
+
+function applyDuty(w: World, c: DutyCmd): void {
+  const units: Unit[] = [];
+  for (const id of c.ids) {
+    const u = unitById(w, id);
+    if (u && u.kind === AGENT && u.hp > 0) units.push(u);
+  }
+  const n = units.length;
+  units.forEach((u, i) => {
+    u.focus = 0;
+    u.pickup = 0;
+    u.pace = 0;
+    u.legs = [];
+    u.chasing = 0;
+    u.duty = c.duty;
+    u.dutyT = -1000;
+    if (c.duty === DUTY_FIRE) {
+      u.dutyX = c.x;
+      u.dutyY = c.y;
+      u.dutyR = c.r || DUTY.fireRadius;
+      // hold where you stand; dutyThink closes in only if the spot is out of reach
+      stopHere(u);
+    } else if (c.duty === DUTY_GUARD) {
+      // the first holds the spot, the rest stand round it
+      const [px, py] = i === 0 ? ringPoint(w, c.x, c.y, 0, 0) : ringPoint(w, c.x, c.y, i - 1, 1600);
+      u.dutyX = px;
+      u.dutyY = py;
+      u.dutyR = c.r || DUTY.guardRadius;
+      chase(w, u, px, py);
+      u.chasing = 0;
+    } else if (c.duty === DUTY_PATROL) {
+      u.dutyX = c.x;
+      u.dutyY = c.y;
+      u.dutyR = c.r || DUTY.patrolRadius;
+      // spread out round the ring
+      u.dutyLeg = idiv(i * 8, Math.max(1, n));
+      const [px, py] = ringPoint(w, c.x, c.y, u.dutyLeg, u.dutyR);
+      chase(w, u, px, py);
+      u.chasing = 0;
+    } else u.duty = 0;
+  });
 }
 
 /** Apply a command now (between ticks) and log it against the current tick. */
@@ -1766,6 +1863,8 @@ function alertGroup(w: World, group: number, x: number, y: number): void {
       v.maxSpeed = AGENT_SPEED;
       v.speed = AGENT_SPEED;
       v.order = 0;
+      // a beat to take in what's happening before opening fire
+      if (!v.reloading) v.cooldown = Math.max(v.cooldown, REACTION.base + ((v.id * 7) % (REACTION.spread + 1)));
     }
     v.lastX = x;
     v.lastY = y;
@@ -2083,7 +2182,93 @@ function policeThink(w: World, u: Unit): void {
   if (t) sendSquad(w, sq.group, tileCenter(t[0]), tileCenter(t[1]), PATROL_SPEED);
 }
 
+/** Can u land a shot on the spot (x, y) from where it stands, with some gun it carries? */
+function spotClear(w: World, u: Unit, x: number, y: number): boolean {
+  if (dist(u.x, u.y, x, y) > reach(u)) return false;
+  if (u.layer) return tileLine(w.map, tileOf(u.x), tileOf(u.y), tileOf(x), tileOf(y), floorOf(w, u) + HEIGHT.eye, HEIGHT.eye);
+  return fireLine(w.map, tileOf(u.x), tileOf(u.y), tileOf(x), tileOf(y));
+}
+
+/** Is t inside u's fire or guard zone? */
+function inZone(u: Unit, t: Unit): boolean {
+  return dist(t.x, t.y, u.dutyX, u.dutyY) <= u.dutyR;
+}
+
+/** A shot this unit could take at t, whoever t is. */
+function canShoot(w: World, u: Unit, t: Unit): boolean {
+  if (t.hp <= 0 || u.weapon < 0) return false;
+  if (dist(u.x, u.y, t.x, t.y) > rangeAt(w, u, t, reach(u))) return false;
+  return fireClear(w, u, t);
+}
+
+/** Location orders. Returns true when the order has decided what u does this tick. */
+function dutyThink(w: World, u: Unit): boolean {
+  if (u.duty === DUTY_FIRE) {
+    // stay put while the spot (or something in the zone) can be shot at; else close in
+    const t = u.target ? unitById(w, u.target) : undefined;
+    const ok = (t && canShoot(w, u, t)) || spotClear(w, u, u.dutyX, u.dutyY);
+    if (ok) {
+      if (u.moving && u.chasing) stopHere(u);
+      u.chasing = 0;
+    } else if (!u.moving && (w.tick + u.id) % 20 === 0) chase(w, u, u.dutyX, u.dutyY);
+    return true;
+  }
+  if (u.duty === DUTY_GUARD) {
+    const t = u.target ? unitById(w, u.target) : undefined;
+    if (t && t.hp > 0 && canShoot(w, u, t)) {
+      if (u.moving && u.chasing) stopHere(u);
+      u.chasing = 0;
+      return true;
+    }
+    const away = dist(u.x, u.y, u.dutyX, u.dutyY);
+    if ((w.tick + u.id) % 10 !== 0) return true;
+    if (away <= u.dutyR + DUTY.leash) {
+      // go after the nearest enemy in the guarded area that you can see
+      let best: Unit | null = null;
+      let bd = Infinity;
+      for (const h of w.units) {
+        if (h.hp <= 0 || !isEnemy(w, u, h) || !inZone(u, h)) continue;
+        const d = dist(u.x, u.y, h.x, h.y);
+        if (d < bd && clearLine(w, u, h)) {
+          best = h;
+          bd = d;
+        }
+      }
+      if (best) {
+        chase(w, u, best.x, best.y);
+        return true;
+      }
+    }
+    // nothing to fight: back to the post
+    if (away > 1500 && (!u.moving || u.chasing)) {
+      chase(w, u, u.dutyX, u.dutyY);
+      u.chasing = 0;
+    }
+    return true;
+  }
+  if (u.duty === DUTY_PATROL) {
+    if (u.target) {
+      // a fight: stop and have it out, then walk on
+      if (u.moving) stopHere(u);
+      u.dutyT = w.tick;
+      return true;
+    }
+    if (u.moving || w.tick - u.dutyT < DUTY.resume || (w.tick + u.id) % 5 !== 0) return true;
+    const [cx, cy] = ringPoint(w, u.dutyX, u.dutyY, u.dutyLeg, u.dutyR);
+    // at (or stuck short of) the current point: on to the next one
+    if (dist(u.x, u.y, cx, cy) < 2500 || u.dutyT === -1) u.dutyLeg = (u.dutyLeg + 1) & 7;
+    const [px, py] = ringPoint(w, u.dutyX, u.dutyY, u.dutyLeg, u.dutyR);
+    chase(w, u, px, py);
+    u.chasing = 0;
+    // a point it can't reach counts as passed next time round
+    u.dutyT = u.moving ? -1000 : -1;
+    return true;
+  }
+  return false;
+}
+
 function agentThink(w: World, u: Unit): void {
+  if (u.duty && dutyThink(w, u)) return;
   if (u.focus) {
     // attack order: close in until there is a clear shot
     const f = unitById(w, u.focus);
@@ -2135,9 +2320,15 @@ function agentThink(w: World, u: Unit): void {
 
 function pickTarget(w: World, u: Unit): Unit | null {
   if ((u.kind === HOSTILE || u.kind === POLICE) && !u.alert) return null;
+  if (u.kind === AGENT && u.duty === DUTY_FIRE) return zoneTarget(w, u);
+  let zoneOnly = false;
   if (u.kind === AGENT && !u.focus && !STANCES[u.stance].fireAtWill) {
-    // covert: hold fire unless the squad has been shot at in the last 10 s
-    if (w.squadHurtTick < 0 || w.tick - w.squadHurtTick > 200) return null;
+    // covert: hold fire unless the squad has been shot at in the last 10 s,
+    // except at enemies inside an area you were told to guard
+    if (w.squadHurtTick < 0 || w.tick - w.squadHurtTick > 200) {
+      if (u.duty !== DUTY_GUARD) return null;
+      zoneOnly = true;
+    }
   }
   if (u.focus) {
     const f = unitById(w, u.focus);
@@ -2153,13 +2344,39 @@ function pickTarget(w: World, u: Unit): Unit | null {
   let bs = -Infinity;
   const range = reach(u);
   for (const t of w.units) {
-    if (t.hp <= 0 || !isEnemy(w, u, t)) continue;
+    if (t.hp <= 0 || !isEnemy(w, u, t) || (zoneOnly && !inZone(u, t))) continue;
     const d = dist(u.x, u.y, t.x, t.y);
     if (d > rangeAt(w, u, t, range) || !fireClear(w, u, t)) continue;
     const s = tactics * threat(t, u) - idiv((100 - tactics) * d, 10);
     if (s > bs) {
       best = t;
       bs = s;
+    }
+  }
+  return best;
+}
+
+/** Fire here: the nearest hostile or officer in the zone, alerted or not; failing
+ *  that, whoever is shooting at u if its stance fires at will; else none (and
+ *  combat fires at the spot itself). */
+function zoneTarget(w: World, u: Unit): Unit | null {
+  let best: Unit | null = null;
+  let bd = Infinity;
+  for (const t of w.units) {
+    if (t.hp <= 0 || (t.kind !== HOSTILE && t.kind !== POLICE) || !inZone(u, t)) continue;
+    const d = dist(u.x, u.y, t.x, t.y);
+    if (d < bd && canShoot(w, u, t)) {
+      best = t;
+      bd = d;
+    }
+  }
+  if (best || !STANCES[u.stance].fireAtWill) return best;
+  for (const t of w.units) {
+    if (t.target !== u.id || t.hp <= 0 || !isEnemy(w, u, t)) continue;
+    const d = dist(u.x, u.y, t.x, t.y);
+    if (d < bd && canShoot(w, u, t)) {
+      best = t;
+      bd = d;
     }
   }
   return best;
@@ -2209,6 +2426,49 @@ function fire(w: World, u: Unit, t: Unit): void {
   t.supp = Math.min(SUPPRESS.max, t.supp + wk.suppress);
   if (hit) hurt(w, t, u, wk.damage);
   else if (t.kind === HOSTILE) alertGroup(w, t.group, u.x, u.y);
+  gunNoise(w, u);
+}
+
+/** Fire here with nothing to aim at: put a round into the spot. Rattles and
+ *  alerts anyone near where it lands. False if no carried gun can reach it. */
+function fireAtSpot(w: World, u: Unit): boolean {
+  if (!spotClear(w, u, u.dutyX, u.dutyY)) return false;
+  const d = dist(u.x, u.y, u.dutyX, u.dutyY);
+  if (WEAPONS[u.weapon].range < d) {
+    // draw a gun that reaches, the fullest first
+    let k = -1;
+    for (const g of u.inv) if (WEAPONS[g].range >= d && (k < 0 || u.ammo[g] > u.ammo[k])) k = g;
+    if (k < 0) return false;
+    u.weapon = k;
+    u.cooldown = SWITCH_TICKS;
+    return true;
+  }
+  if (u.ammo[u.weapon] <= 0) {
+    startReload(u, u.weapon);
+    return true;
+  }
+  const wk = WEAPONS[u.weapon];
+  u.cooldown = wk.cooldown;
+  u.ammo[u.weapon]--;
+  u.busyTick = w.tick;
+  u.wanted = w.tick + POLICE_RESPONSE.wanted;
+  if (!u.moving) [u.fx, u.fy] = normalize(u.dutyX - u.x, u.dutyY - u.y);
+  const sc = DUTY.splash;
+  const x1 = u.dutyX + nextInt(w.rng, sc + 1) - (sc >> 1);
+  const y1 = u.dutyY + nextInt(w.rng, sc + 1) - (sc >> 1);
+  w.shots.push({ tick: w.tick, from: u.id, to: 0, x0: u.x, y0: u.y, x1, y1, hit: 0, weapon: u.weapon });
+  for (const v of w.units) {
+    if (v.hp <= 0 || (v.kind !== HOSTILE && v.kind !== POLICE) || dist(v.x, v.y, x1, y1) > sc) continue;
+    v.supp = Math.min(SUPPRESS.max, v.supp + wk.suppress);
+    if (v.kind === HOSTILE) alertGroup(w, v.group, u.x, u.y);
+  }
+  gunNoise(w, u);
+  return true;
+}
+
+/** One gunfire event per burst and place, not one per shot. */
+function gunNoise(w: World, u: Unit): void {
+  const wk = WEAPONS[u.weapon];
   if (wk.noise >= 0) {
     // one gunfire event per burst and place, not one per shot
     for (const inc of w.incidents) {
@@ -2253,6 +2513,7 @@ function combat(w: World): void {
     u.target = t ? t.id : 0;
     u.cover = t && !u.moving ? coverAgainst(w.map, tileOf(u.x), tileOf(u.y), tileOf(t.x), tileOf(t.y)) : 0;
     if (!t) {
+      if (u.duty === DUTY_FIRE && u.kind === AGENT && fireAtSpot(w, u)) continue;
       if (w.tick - u.busyTick >= TOPUP_AFTER) topUp(u);
       continue;
     }
@@ -2354,6 +2615,12 @@ export function hashWorld(w: World): string {
     h.int(u.build);
     h.int(u.pace);
     h.int(u.supp);
+    h.int(u.duty);
+    h.int(u.dutyX);
+    h.int(u.dutyY);
+    h.int(u.dutyR);
+    h.int(u.dutyLeg);
+    h.int(u.dutyT);
   }
   h.int(w.squadHurtTick);
   for (const d of w.drops) {
@@ -2493,6 +2760,12 @@ export function restore(s: Snapshot): World {
       build: u.build ?? -1,
       pace: u.pace ?? 0,
       supp: u.supp ?? 0,
+      duty: u.duty ?? 0,
+      dutyX: u.dutyX ?? 0,
+      dutyY: u.dutyY ?? 0,
+      dutyR: u.dutyR ?? 0,
+      dutyLeg: u.dutyLeg ?? 0,
+      dutyT: u.dutyT ?? 0,
     })),
     nextId: c.nextId,
     incidents: c.incidents,

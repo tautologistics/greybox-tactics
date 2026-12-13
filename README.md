@@ -50,7 +50,7 @@ The in-game `?` button lists every control. Short version:
   drag box-selects, right drag moves with facing, middle drag, Space+drag or Ctrl/Cmd+drag pans, Alt+drag orbits,
   wheel tilts (top-down to side view), Ctrl/Cmd+wheel or pinch zooms at cursor, Shift+wheel or sideways scroll rotates.
 - **Keyboard:** WASD pan, Q/E rotate, R/F tilt, 1–9 select, Z X C V B
-  formations, K stance, U subgroup, M objective, Space tap focus, N test event under the mouse, J jump to alert, Backspace back, P pause.
+  formations, K stance, Y location order (Fire here, Guard, Patrol), U subgroup, M objective, Space tap focus, N test event under the mouse, J jump to alert, Backspace back, P pause.
 - **Combat:** click or tap a visible enemy to attack it. Covert / Ready /
   Aggressive buttons set the selection's stance. Warm-tinted low obstacles give
   half cover, walls and corners full cover; units step into nearby cover in a
@@ -80,6 +80,20 @@ The in-game `?` button lists every control. Short version:
   rattled unit shoots worse, and pinned-down enemies stop pushing toward you. A
   violet mark beside the health bar shows it. Gangs carry a cheaper machine
   pistol (green); the SMG is the agents' all-round gun.
+- **Fire here, Guard, Patrol:** with agents selected, press the button (or Y,
+  which steps through them), then tap. Fire here: they hold their ground and
+  shoot anything in a 3 m zone, even enemies who haven't noticed you (covert
+  agents too), or the spot itself, which rattles and alerts whoever hides near
+  it; they close in only if they can't reach it. Guard: they hold a post and
+  fight anything inside the ring, then go back. Patrol: they walk a ring of
+  eight points around the spot, spread out, and stop to fight. The ring button
+  sets 6, 10 or 16 m. Rings show for the selected agents. Any move, Stop or
+  attack order ends it.
+- **Time to think:** the first time an enemy comes into sight, or an agent is
+  hit, the game pauses (Settings: or slows to ¼×, or carries on), with a 15 s
+  quiet spell before the next one. Enemies take 1.2 to 1.8 s to fire after
+  they first spot you. Buildings between the camera and your agents, or a
+  fight within 30 m of them, fade to see-through (Settings toggle).
 - **Rooftops:** some buildings have walkable roofs (a faint blue tint) with a
   flight of stairs beside them. Tap or click a roof to send agents up; they
   climb the stairs and come back down the same way. From a roof they see
@@ -87,7 +101,7 @@ The in-game `?` button lists every control. Short version:
   further, and ignore crates and low walls; the parapet gives them half cover
   against fire from below.
 - **Rooftop lookouts:** every other enemy group (the mission's guards count as
-  one) posts a lookout (orange) with an SMG on a nearby roof. Once alerted a
+  one) posts a lookout (orange) with a machine pistol on a nearby roof. Once alerted a
   lookout sees further from up there and warns its squad; it holds the roof
   instead of chasing, and its aim is poorer than a soldier's. Enemies and
   police climb after agents who go up. Turn lookouts off in Settings.

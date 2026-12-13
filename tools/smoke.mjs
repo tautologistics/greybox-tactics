@@ -137,6 +137,11 @@ key('n', 'KeyN');
 // attack order on the nearest hostile (by id, so fog doesn't matter here)
 {
   const gw = w.graybox.world;
+  // no stopping on first contact here: the loot check needs the clock running
+  const sc = w.document.getElementById('sContact');
+  sc.value = 'off';
+  sc.dispatchEvent(new w.Event('change'));
+  if (w.graybox.paused) w.document.getElementById('pauseBtn').click();
   w.graybox.selected.clear();
   for (const u of gw.units) if (u.kind === 0 && u.hp > 0) w.graybox.selected.add(u.id);
   // stance buttons and K (the button loop above restarted the world)
@@ -183,6 +188,47 @@ st.pickupCmds = gw.log.filter((c) => c.t === 'pickup').length;
 st.pickups = w.graybox.pickups;
 st.chipWeapon = !!w.document.querySelector('#squadRow .agentChip small');
 st.stanceRow = w.document.querySelectorAll('[data-stance].on').length;
+{
+  // location orders: arm a button or key, then tap the ground
+  w.graybox.selected.clear();
+  for (const u of gw.units) if (u.kind === 0 && u.hp > 0) w.graybox.selected.add(u.id);
+  const duties = [];
+  w.document.getElementById('guardBtn').click();
+  w.document.activeElement?.blur?.();
+  ptr('pointerdown', canvas, 250, 620, { id: 41 }); ptr('pointerup', canvas, 250, 620, { id: 41 });
+  await sleep(400);
+  duties.push(gw.log[gw.log.length - 1]);
+ 
+  key('y', 'KeyY');
+  ptr('pointerdown', canvas, 900, 620, { id: 42 }); ptr('pointerup', canvas, 900, 620, { id: 42 });
+  await sleep(400);
+  duties.push(gw.log[gw.log.length - 1]);
+  st.duties = duties.map((c) => (c.t === 'duty' ? c.duty : c.t));
+  st.dutyOff = !w.document.getElementById('fireBtn').classList.contains('on');
+  if (st.duties[0] !== 2 || st.duties[1] !== 1) errors.push('Guard button or Y key did not give a location order: ' + st.duties);
+  if (!st.dutyOff) errors.push('Fire here stayed armed after its tap');
+  w.document.getElementById('stopBtn').click();
+  // first contact pauses: an enemy steps into sight beside an agent
+  const sc = w.document.getElementById('sContact');
+  sc.value = 'pause';
+  sc.dispatchEvent(new w.Event('change'));
+  if (w.graybox.paused) w.document.getElementById('pauseBtn').click();
+  const ag = gw.units.find((u) => u.kind === 0 && u.hp > 0);
+  const foe = gw.units.find((u) => u.kind === 2 && u.hp > 0 && !gw.vision.vis[Math.floor(u.y / 1000) * gw.map.w + Math.floor(u.x / 1000)]);
+  if (ag && foe) {
+    w.graybox.resetContact();
+    foe.x = ag.x + 4000;
+    foe.y = ag.y;
+    foe.layer = ag.layer;
+    foe.path = [];
+    foe.moving = false;
+    for (let i = 0; i < 20 && !w.graybox.paused; i++) await sleep(50);
+  }
+  st.contactPause = w.graybox.paused;
+  if (!st.contactPause) errors.push('an enemy coming into sight did not pause the game');
+  st.ghosts = w.graybox.ghosts;
+  if (typeof st.ghosts !== 'number') errors.push('see-through buildings are not wired');
+}
 console.log(JSON.stringify(st));
 if (st.events < 5) errors.push('test events were not made (N key and settings buttons)');
 if (st.echoes < 1) errors.push('no heard-only event to draw as an echo');

@@ -97,3 +97,17 @@ describe('camera rig', () => {
     expect(p.y).toBeCloseTo(250, 1);
   });
 });
+
+describe('see-through buildings', () => {
+  it('finds a box standing between the camera and a unit, and only then', async () => {
+    const { segHitsBox } = await import('../src/client/height.ts');
+    // camera high in the south, unit on the ground in the north, 3 m box between
+    expect(segHitsBox(5, 20, 0, 5, 1, 20, 4, 0, 14, 6, 10, 16)).toBe(true);
+    // the same box off to the side
+    expect(segHitsBox(5, 20, 0, 5, 1, 20, 10, 0, 14, 12, 10, 16)).toBe(false);
+    // a box behind the unit
+    expect(segHitsBox(5, 20, 0, 5, 1, 20, 4, 0, 22, 6, 10, 24)).toBe(false);
+    // a low box the sight line passes over
+    expect(segHitsBox(5, 20, 0, 5, 1, 20, 4, 0, 14, 6, 0.5, 16)).toBe(false);
+  });
+});

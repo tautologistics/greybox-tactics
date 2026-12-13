@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { AGENT, CIVILIAN, EXTRACT_RADIUS, HOSTILE, MISSION_EXTRACT, MISSION_RUNNING, POLICE, isRoad, unitById, type GameMap, type Incident, type World } from '../sim/index.ts';
 import { EVENT_KINDS } from '../content/events.ts';
 import { POLICE_RESPONSE, SUPPRESS, WEAPONS } from '../content/combat.ts';
-import { roofTop, routeRoof, routeY, standY } from './height.ts';
+import { roofTop, routeRoof, routeY, segHitsBox, standY } from './height.ts';
 /** Suppression at which the pinned-down mark shows. */
 const SUPP_SHOW = 25;
 
@@ -149,6 +149,9 @@ export class Scene {
   private marker: THREE.Mesh;
   private markerT = 0;
   private incidentGroup = new THREE.Group();
+  /** Rings for the location orders of the selected agents. */
+  private dutyGroup = new THREE.Group();
+  private dutyPool: THREE.Mesh[] = [];
   private wpGroup = new THREE.Group();
   private wpPool: THREE.Mesh[] = [];
   private wpGeo = new THREE.CircleGeometry(0.2, 16).rotateX(-Math.PI / 2);
@@ -199,6 +202,17 @@ export class Scene {
   private boxShade: number[] = [];
   private boxState = new Int8Array(0);
   private buildMesh!: THREE.InstancedMesh;
+  /** Faint copies of buildings that stand between the camera and the squad. */
+  private ghostMesh!: THREE.InstancedMesh;
+  /** 1 while a building is drawn as a ghost instead of solid. */
+  private boxGhost = new Uint8Array(0);
+  private xrayFrame = 0;
+  /** Fade buildings that hide the squad or a fight from the camera. */
+  xray = true;
+  /** Buildings drawn as ghosts right now. */
+  get ghostCount(): number {
+    return this.ghostMesh ? this.ghostMesh.count : 0;
+  }
   /** Accessible roofs read faintly cool; their stairs are drawn as slanted flights. */
   private boxRoof: boolean[] = [];
   private stairMesh: THREE.InstancedMesh | null = null;
@@ -216,7 +230,7 @@ export class Scene {
     const sun = new THREE.DirectionalLight(0xffffff, 1.6);
     sun.position.set(0.6, 1, 0.35);
     this.scene.add(sun);
-    this.scene.add(this.mapGroup, this.ghostGroup, this.incidentGroup, this.wpGroup);
+    this.scene.add(this.mapGroup, this.ghostGroup, this.incidentGroup, this.wpGroup, this.dutyGroup);
 
     // agent body with a nose so facing reads at a glance
     const body = new THREE.BoxGeometry(0.7, AGENT_H, 0.7);
@@ -332,6 +346,17 @@ export class Scene {
     // instances appear as fog lifts, so a bounding sphere computed early would cull them
     mesh.frustumCulled = false;
     this.mapGroup.add(mesh);
+    this.boxGhost = new Uint8Array(boxes.length);
+    const ghost = new THREE.InstancedMesh(
+      geo,
+      new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.14, depthWrite: false }),
+      Math.max(1, boxes.length),
+    );
+    ghost.count = 0;
+    ghost.frustumCulled = false;
+    ghost.renderOrder = 6;
+    this.ghostMesh = ghost;
+    this.mapGroup.add(ghost);
 
     // fog overlay: a map-sized alpha texture just above the ground
     this.fogCanvas.width = m.w;
@@ -351,6 +376,74 @@ export class Scene {
     this.updateFog();
 
     this.rebuildUnits();
+  }
+
+  /** Solid matrix for building i: hidden while unseen or drawn as a ghost. */
+  private placeBox(i: number): void {
+    const b = this.boxes[i];
+    const show = this.boxState[i] > 0 && !this.boxGhost[i];
+    this.tmpM.compose(this.tmpP.set(b.x, 0, b.y), this.tmpQ.identity(), show ? this.tmpS.set(b.w, b.z / 10, b.h) : this.tmpS.set(0, 0, 0));
+    this.buildMesh.setMatrixAt(i, this.tmpM);
+  }
+
+  /**
+   * Buildings that cut the line from the camera to a living agent, or to an
+   * enemy in sight within fighting range of one, turn into faint ghosts so the
+   * squad and the fight stay visible. Low cover never fades.
+   */
+  private updateXray(camera: THREE.Camera): void {
+    const w = this.world;
+    if (!w || !this.boxes.length) return;
+    const m = w.map;
+    const pts: number[] = [];
+    if (this.xray) {
+      const ag = w.units.filter((u) => u.kind === AGENT && u.hp > 0);
+      for (const u of w.units) {
+        if (u.hp <= 0) continue;
+        let want = u.kind === AGENT;
+        if (!want && (u.kind === HOSTILE || u.kind === POLICE) && this.visAt(u.x, u.y))
+          want = ag.some((a) => Math.abs(a.x - u.x) < 30000 && Math.abs(a.y - u.y) < 30000);
+        if (!want) continue;
+        const x = u.x / 1000;
+        const z = u.y / 1000;
+        pts.push(x, (u.layer ? standY(m, u.layer, x, z) : 0) + 1.0, z);
+      }
+    }
+    camera.getWorldPosition(this.tmpP);
+    const ox = this.tmpP.x;
+    const oy = this.tmpP.y;
+    const oz = this.tmpP.z;
+    let changed = false;
+    let n = 0;
+    const col = this.tmpC;
+    for (let i = 0; i < this.boxes.length; i++) {
+      const b = this.boxes[i];
+      const top = b.z / 10;
+      let hit = 0;
+      if (pts.length && this.boxState[i] > 0 && top >= 2.2) {
+        for (let p = 0; p < pts.length && !hit; p += 3) {
+          if (segHitsBox(ox, oy, oz, pts[p], pts[p + 1], pts[p + 2], b.x, 0, b.y, b.x + b.w, top, b.y + b.h)) hit = 1;
+        }
+      }
+      if (hit !== this.boxGhost[i]) {
+        this.boxGhost[i] = hit;
+        this.placeBox(i);
+        changed = true;
+      }
+      if (hit) {
+        this.tmpM.compose(this.tmpP.set(b.x, 0, b.y), this.tmpQ.identity(), this.tmpS.set(b.w, top, b.h));
+        this.ghostMesh.setMatrixAt(n, this.tmpM);
+        this.buildMesh.getColorAt(i, col);
+        this.ghostMesh.setColorAt(n, col);
+        n++;
+      }
+    }
+    if (changed) this.buildMesh.instanceMatrix.needsUpdate = true;
+    this.ghostMesh.count = n;
+    if (n) {
+      this.ghostMesh.instanceMatrix.needsUpdate = true;
+      if (this.ghostMesh.instanceColor) this.ghostMesh.instanceColor.needsUpdate = true;
+    }
   }
 
   /** Redraw the fog and building visibility when the sim's vision changes. */
@@ -398,8 +491,7 @@ export class Scene {
       this.boxState[i] = st;
       dirty = true;
       const hm = b.z / 10;
-      this.tmpM.compose(this.tmpP.set(b.x, 0, b.y), this.tmpQ.identity(), st ? this.tmpS.set(b.w, hm, b.h) : this.tmpS.set(0, 0, 0));
-      mesh.setMatrixAt(i, this.tmpM);
+      this.placeBox(i);
       const lit = st === 2 || !dim;
       const shade = this.boxShade[i] * (lit ? 1 : 0.5);
       // low obstacles (cover you can shoot over) read slightly warm
@@ -963,6 +1055,35 @@ export class Scene {
     return c;
   }
 
+  /** Show where the selected agents' location orders point, ringed at their radius. */
+  updateDuties(selected: Set<number>): void {
+    const seen = new Set<string>();
+    const rings: [number, number, number, number][] = [];
+    for (const id of selected) {
+      const u = unitById(this.world, id);
+      if (!u || u.hp <= 0 || !u.duty) continue;
+      // a guard group stands round one spot: ring the radius once, from its first post
+      const key = `${u.duty}:${u.duty === 2 ? '' : `${u.dutyX},${u.dutyY}`}:${u.dutyR}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      rings.push([u.duty, u.dutyX, u.dutyY, u.dutyR]);
+    }
+    while (this.dutyPool.length < rings.length) {
+      const r = ring(0.95, 1, 0xffffff, 0.55);
+      this.dutyPool.push(r);
+      this.dutyGroup.add(r);
+    }
+    this.dutyPool.forEach((r, i) => {
+      r.visible = i < rings.length;
+      if (!r.visible) return;
+      const [d, x, y, rad] = rings[i];
+      const m = rad / 1000;
+      r.scale.set(m, 1, m);
+      r.position.set(x / 1000, 0.05, y / 1000);
+      (r.material as THREE.MeshBasicMaterial).color.setHex(d === 1 ? 0xff6a3d : d === 2 ? 0x4dd2ff : 0xffd84d);
+    });
+  }
+
   flashMarker(x: number, z: number): void {
     this.marker.position.set(x, roofTop(this.world.map, x, z) + 0.03, z);
     this.marker.visible = true;
@@ -1028,6 +1149,7 @@ export class Scene {
         mat.opacity = 0.9;
       }
     }
+    if (this.xrayFrame++ % 3 === 0) this.updateXray(camera);
     this.renderer.render(this.scene, camera);
   }
 

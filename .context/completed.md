@@ -1,5 +1,9 @@
 # Completed
 
+- 2026-12-13: Visibility, pacing and location orders (Chris's play notes):
+  see-through buildings between camera and agents or a nearby fight, pause or
+  slow on first contact, enemy reaction delay, and Fire here / Guard / Patrol
+  orders with rings and a Y key. 6 sim tests, camera test, smoke checks (77).
 - 2026-12-13: SMGs get a job: suppression (shots rattle aim, pin enemies who
   stop pushing, violet mark in the client), gangs and lookouts moved to a new
   machine pistol, SMG buffed (11 dmg, 75 acc, falloff 12). SMG squads 3% -> 47%

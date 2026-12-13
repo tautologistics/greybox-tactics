@@ -796,11 +796,14 @@ describe('police', () => {
     expect(c.alert).toBe(0);
     expect(w.shots.length).toBe(0);
     a.wanted = w.tick + P.wanted; // as if a had just fired
-    for (let i = 0; i < 40; i++) step(w);
+    const seen: typeof w.shots = [];
+    for (let i = 0; i < 80; i++) {
+      step(w);
+      for (const sh of w.shots) if (sh.tick === w.tick - 1) seen.push(sh);
+    }
     expect(c.alert).toBe(1);
-    expect(c.target).toBe(a.id);
-    expect(w.shots.some((s) => s.from === c.id && s.to === a.id)).toBe(true);
-    expect(w.shots.some((s) => s.to === b.id)).toBe(false);
+    expect(seen.some((s) => s.from === c.id && s.to === a.id)).toBe(true);
+    expect(seen.some((s) => s.to === b.id)).toBe(false);
   });
 
   it('a quiet scene: the squad looks round, then leaves the map; its fallen stay', () => {

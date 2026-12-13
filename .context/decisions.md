@@ -291,3 +291,41 @@ Result (open / close quarters): all SMGs 47/30, all rifles 53/17, rifle + pistol
 30/47, 2 SMGs + 2 rifles 50/13. No loadout wins both. Difficulty: 4 agents vs 2
 squads with police 23% -> 57%; mission with 2 squads, police and lookouts:
 default built squad 23% (27% before, within noise).
+
+## 2026-12-13 Time to think, see-through buildings, location orders
+Chris: fights were over before he could react, and tall buildings hid the
+action. Decided:
+- First contact pauses by default (Settings: slow to 1/4x, or keep going). A
+  contact is an enemy or officer seen for the first time, or a hit on the
+  squad. 15 s of game time must pass before the next one, so a running fight
+  doesn't keep stopping. Client-only (not in the sim), so replays and balance
+  are unaffected.
+- Enemies take REACTION.base (24) + up to spread (12) ticks, by unit id, before
+  their first shot when they go alert, unless reloading. A sim rule so the bot
+  harness measures it.
+- See-through buildings: any building taller than 2.2 m that the line from the
+  camera to a living agent, or to a visible enemy within 30 m of an agent,
+  passes through is drawn as a faint ghost. Checked every 3rd frame. Client only.
+- Location orders as a sim duty on the agent (duty, dutyX/Y/R, dutyLeg, dutyT),
+  cleared by any move, stop, attack or pickup order:
+  - Fire here: zone 3 m. Targets any hostile or officer in the zone in line of
+    fire, alerted or not, whatever the stance; with nothing there, shoots the
+    spot itself (shots with to=0 landing within 1.5 m) and adds the weapon's
+    suppression to, and alerts, hostiles and police within 3 m of where it lands.
+    Agents hold position and only close in when no carried gun reaches the spot.
+    Firing makes the agent wanted, like any shot.
+  - Guard: the first agent holds the tapped tile, others stand 1.6 m round it.
+    Fights anything that is an enemy inside the ring (covert guards fire only at
+    enemies inside it), chases visible intruders inside the ring up to 4 m past
+    it, then walks back.
+  - Patrol: eight ring points (integer unit vectors, no trig), snapped to
+    walkable street tiles; agents start spread round the ring and stop for a
+    fight, walking on 3 s after it ends.
+- Keys: X C V were taken by formations, so Y steps Fire here, Guard, Patrol, off.
+Balance after the reaction delay (30 seeds; before -> after): 4v2 47 -> 50;
+4v2 police 57 -> 60; mission +2 squads, police, lookouts 27 -> 30; default
+built squad 23 -> 27. Loadouts open: default 47 -> 43, SMG 47 -> 47, rifles
+53 -> 63, shotguns 3 -> 10. Close: default 30 -> 60, SMG 30 -> 83, rifles
+17 -> 17, shotguns 20 -> 43, heavies 50 -> 80. The delay favours whoever is
+already close, so SMGs now dominate close in. Left as is until Chris plays;
+if it feels too easy, shorten REACTION or scale it with distance.

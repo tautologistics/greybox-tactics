@@ -64,6 +64,10 @@ interface Settings {
   /** Eliminate a guarded target, then extract. */
   mission: boolean;
   lookouts: boolean;
+  /** When a fight starts: pause, drop to quarter speed, or carry on. */
+  onContact: 'pause' | 'slow' | 'off';
+  /** Fade buildings between the camera and the squad. */
+  xray: boolean;
   /** The squad for the next city: a build and the weapons it packs (first = in hand). */
   squad: SquadMember[];
   seed: number;
@@ -88,6 +92,8 @@ const DEFAULTS: Settings = {
   police: true,
   mission: true,
   lookouts: true,
+  onContact: 'pause',
+  xray: true,
   squad: defaultSquad(),
   seed: 1,
 };
@@ -153,6 +159,9 @@ const mini = new Minimap($<HTMLCanvasElement>('mini'));
 function newWorld(seed: number): void {
   world = createWorld({ seed, squad: settings.squad, civilians: settings.civs, incidents: settings.incidents, size: settings.mapSize, hostiles: settings.hostiles, police: settings.police, mission: settings.mission, lookouts: settings.lookouts });
   downSeen.clear();
+  contactSeen.clear();
+  lastHurtSeen = -1;
+  lastContactTick = -100000;
   missionSeen = world.mission ? world.mission.state : -1;
   $('resultSheet').classList.remove('open');
   carried.clear();
@@ -529,8 +538,56 @@ function setStance(s: number): void {
   toast(`${STANCES[s].label}${selected.size ? '' : ' (select agents to apply)'}`);
 }
 
+const DUTY_NAMES = ['', 'Fire here', 'Guard', 'Patrol'];
+const DUTY_RADII = [6000, 10000, 16000];
+/** Location order waiting for its tap (0 = none). */
+let dutyArmed = 0;
+let radiusIdx = 1;
+
+function armDuty(d: number): void {
+  if (!selected.size) {
+    toast('Select agents first');
+    return;
+  }
+  dutyArmed = dutyArmed === d ? 0 : d;
+  if (dutyArmed) {
+    boxArmed = false;
+    if (routeArmed) setRoute(false);
+  }
+  refreshButtons();
+  const hint = [
+    '',
+    'Fire here: tap a spot or a target',
+    `Guard: tap the post to hold (${DUTY_RADII[radiusIdx] / 1000} m ring)`,
+    `Patrol: tap the centre to circle (${DUTY_RADII[radiusIdx] / 1000} m ring)`,
+  ];
+  toast(dutyArmed ? hint[dutyArmed] : `${DUTY_NAMES[d]} cancelled`);
+}
+
+function giveDuty(x: number, z: number): void {
+  const d = dutyArmed;
+  dutyArmed = 0;
+  refreshButtons();
+  // fire here on a target aims at where it stands
+  const h = d === 1 ? hostileNear(x, z) : null;
+  const t = h !== null ? unitById(world, h) : undefined;
+  const px = t ? t.x : Math.round(x * 1000);
+  const py = t ? t.y : Math.round(z * 1000);
+  issue(world, {
+    t: 'duty',
+    ids: [...selected].sort((a, b) => a - b),
+    duty: d,
+    x: px,
+    y: py,
+    r: d === 1 ? 0 : DUTY_RADII[radiusIdx],
+  });
+  scene.flashMarker(mm(px), mm(py));
+  toast(d === 1 ? 'Fire here' : `${DUTY_NAMES[d]}: ${DUTY_RADII[radiusIdx] / 1000} m ring`);
+}
+
 function order(x: number, z: number, facing?: [number, number], queue = false): void {
   if (selected.size === 0 || !inMap(x, z)) return;
+  if (dutyArmed) return giveDuty(x, z);
   if (!facing && !queue) {
     const h = hostileNear(x, z);
     if (h !== null) return attack(h);
@@ -671,6 +728,10 @@ function refreshButtons(): void {
   $('followBtn').classList.toggle('on', follow);
   $('boxBtn').classList.toggle('on', boxArmed);
   $('routeBtn').classList.toggle('on', routeArmed);
+  $('fireBtn').classList.toggle('on', dutyArmed === 1);
+  $('guardBtn').classList.toggle('on', dutyArmed === 2);
+  $('patrolBtn').classList.toggle('on', dutyArmed === 3);
+  $('radiusBtn').textContent = `${DUTY_RADII[radiusIdx] / 1000} m`;
   $('pauseBtn').classList.toggle('on', paused);
   $('pauseBtn').textContent = paused ? '▶' : '❚❚';
   $('pauseBtn').setAttribute('aria-label', paused ? 'Resume' : 'Pause');
@@ -719,6 +780,14 @@ function setRoute(on: boolean): void {
   toast(on ? 'Route: first tap starts a route, each tap after adds a waypoint' : 'Route off');
 }
 $('routeBtn').addEventListener('click', () => setRoute(!routeArmed));
+$('fireBtn').addEventListener('click', () => armDuty(1));
+$('guardBtn').addEventListener('click', () => armDuty(2));
+$('patrolBtn').addEventListener('click', () => armDuty(3));
+$('radiusBtn').addEventListener('click', () => {
+  radiusIdx = (radiusIdx + 1) % DUTY_RADII.length;
+  refreshButtons();
+  toast(`Guard and patrol ring: ${DUTY_RADII[radiusIdx] / 1000} m`);
+});
 $('spacingBtn').addEventListener('click', () => {
   spacingIdx = (spacingIdx + 1) % SPACINGS.length;
   refreshButtons();
@@ -861,6 +930,8 @@ function syncSettingsForm(): void {
   ($('sPolice') as HTMLInputElement).checked = settings.police;
   ($('sMission') as HTMLInputElement).checked = settings.mission;
   ($('sLookouts') as HTMLInputElement).checked = settings.lookouts;
+  ($('sXray') as HTMLInputElement).checked = settings.xray;
+  ($('sContact') as HTMLSelectElement).value = settings.onContact;
   ($('sCivs') as HTMLSelectElement).value = String(settings.civs);
   ($('sHostiles') as HTMLSelectElement).value = String(settings.hostiles);
   ($('sSize') as HTMLSelectElement).value = String(settings.mapSize);
@@ -898,6 +969,12 @@ bindCheck('sInc', 'incidents');
 bindCheck('sPolice', 'police');
 bindCheck('sMission', 'mission');
 bindCheck('sLookouts', 'lookouts');
+bindCheck('sXray', 'xray', () => (scene.xray = settings.xray));
+$('sContact').addEventListener('change', (e) => {
+  const v = (e.target as HTMLSelectElement).value;
+  settings.onContact = v === 'slow' || v === 'off' ? v : 'pause';
+  saveSettings();
+});
 $('sSize').addEventListener('change', (e) => {
   settings.mapSize = Number((e.target as HTMLSelectElement).value) || 192;
   saveSettings();
@@ -1155,7 +1232,7 @@ function tapAt(x: number, y: number, add: boolean, radius: number): void {
   }
   lastTap = { t: now, id: null };
   if (selected.size === 0) return;
-  if (!settings.leftMove && !add && !routeArmed) return;
+  if (!settings.leftMove && !add && !routeArmed && !dutyArmed) return;
   const g = orderAt(x, y);
   if (g) order(g.x, g.z, undefined, wantQueue(add));
 }
@@ -1510,8 +1587,13 @@ window.addEventListener('keydown', (e) => {
     case '?':
       openSheet('helpSheet');
       break;
+    case 'y':
+      // Fire here -> Guard -> Patrol -> off
+      armDuty(dutyArmed === 3 ? 3 : dutyArmed + 1);
+      break;
     case 'Escape':
       if (document.querySelector('.sheet.open')) closeSheets();
+      else if (dutyArmed) armDuty(dutyArmed);
       else if (mode === 'facing') {
         endFacing(0, 0, false);
         mode = 'none';
@@ -1676,6 +1758,43 @@ window.addEventListener('resize', resize);
 let lastT = performance.now();
 let statT = 0;
 let chipT = 0;
+// contact: a new enemy in sight, or the squad taking fire after a quiet spell
+const contactSeen = new Set<number>();
+let lastHurtSeen = -1;
+let lastContactTick = -100000;
+/** Game time after one contact pause before another can happen. */
+const CONTACT_QUIET = 15 * TICK_HZ;
+function checkContact(): boolean {
+  const w = world;
+  const m = w.map;
+  let fresh = 0;
+  for (const u of w.units) {
+    if ((u.kind !== HOSTILE && u.kind !== POLICE) || u.hp <= 0 || contactSeen.has(u.id)) continue;
+    const tx = Math.floor(u.x / 1000);
+    const ty = Math.floor(u.y / 1000);
+    if (tx < 0 || ty < 0 || tx >= m.w || ty >= m.h || !w.vision.vis[ty * m.w + tx]) continue;
+    contactSeen.add(u.id);
+    fresh++;
+  }
+  const hurt = w.squadHurtTick > lastHurtSeen && w.squadHurtTick >= 0;
+  if (hurt) lastHurtSeen = w.squadHurtTick;
+  if ((!fresh && !hurt) || settings.onContact === 'off' || w.tick - lastContactTick < CONTACT_QUIET) return false;
+  lastContactTick = w.tick;
+  const what = hurt && !fresh ? 'Squad under fire' : `Contact: ${fresh} ${fresh === 1 ? 'enemy' : 'enemies'} in sight`;
+  if (settings.onContact === 'slow') {
+    if (speed > 0.25) {
+      speed = 0.25;
+      refreshButtons();
+    }
+    toast(`${what}. Slowed to ¼×.`, 3500);
+    return false;
+  }
+  paused = true;
+  refreshButtons();
+  toast(`${what}. Paused: give orders, then press P or ▶ to carry on.`, 4500);
+  return true;
+}
+
 function frame(now: number): void {
   const dt = Math.min(0.1, (now - lastT) / 1000);
   lastT = now;
@@ -1691,6 +1810,10 @@ function frame(now: number): void {
       tickCost = tickCost * 0.9 + (performance.now() - t0) * 0.1;
       acc -= TICK_MS;
       n++;
+      if (checkContact()) {
+        acc = 0;
+        break;
+      }
     }
     if (n === 8) acc = 0;
   }
@@ -1779,6 +1902,7 @@ function frame(now: number): void {
   scene.updateFog();
 
   scene.syncUnits(prev, alpha, selected, settings.paths);
+  scene.updateDuties(selected);
   scene.updateIncidents();
   scene.render(rig.camera, dt, now / 1000);
   drawOverlays(alpha);
@@ -1807,6 +1931,7 @@ function frame(now: number): void {
 // ------------------------------------------------------------ boot
 
 rig.useOrtho = settings.ortho;
+scene.xray = settings.xray;
 if (!FOG_MODES.includes(settings.fogMode)) settings.fogMode = 'intel';
 scene.fogMode = mini.fogMode = settings.fogMode;
 resize();
@@ -1824,6 +1949,14 @@ void lastPlan;
   rig,
   orderAt,
   selected,
+  get ghosts() {
+    return scene.ghostCount;
+  },
+  /** Forget which enemies were seen and the quiet spell (for tests). */
+  resetContact() {
+    contactSeen.clear();
+    lastContactTick = -100000;
+  },
   issueEvent(kind: number, x: number, y: number) {
     issue(world, { t: 'event', kind, x, y });
   },

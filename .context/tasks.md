@@ -70,7 +70,10 @@ slice done), M3 Verticality (rooftops done). See `roadmap.md`.
 1. ~~Hostiles and police using roofs~~ done 2026-12-13 (lookouts, pursuit).
    Softened 2026-12-13 at Chris's ask (see decisions); revisit after he plays.
 2. Fire escapes and ladders on more buildings; bridges between roofs.
-3. Camera: optionally fade buildings that hide units on lower levels.
+3. ~~Camera: optionally fade buildings that hide units on lower levels.~~ done
+   2026-12-13 (see-through buildings).
+5. Stairs read as dark slabs (Chris asked what they were): draw steps and a
+   rail.
 4. Balance the HEIGHT numbers once Chris has played.
 
 ## M4 done so far (2026-12-13)
@@ -86,10 +89,32 @@ slice done), M3 Verticality (rooftops done). See `roadmap.md`.
 3. Arsenal breadth: grenades, smoke, flashbangs, melee, shields, mines.
 4. Agents beyond four: recruit and lose agents between missions (with M7).
 
+## Behaviour and awareness (Chris, 2026-12-13)
+1. Guarded zones ("hornet nest"): a compound, building, car or object whose
+   defenders get far more aggressive the closer you come; several levels.
+2. Covert or passive agents walk the streets without drawing fire in ordinary
+   scenarios; only scenarios where enemies are on the lookout make them
+   suspicious within some range.
+3. Awareness like a wanted level: enemies' collective awareness of the squad
+   rises while it is seen and cools off out of sight, back to undetected for a
+   covert squad. Today police have a wanted timer; gangs stay alerted for good.
+4. Pick-up list: tap a body to see what it carried and choose what to take
+   (today: each weapon drops as its own box, picked up by walking over it or
+   tapping it).
+5. Location orders follow-ups: Chris to play with Fire here, Guard, Patrol and
+   riff on them (drag to set the ring size? patrol along a drawn route?).
+   Nothing to destroy yet, so Fire here on a car only rattles whoever hides there.
+
 ## Carried over
-- Decide real-time versus pause or slow motion after playtesting.
+- Decide real-time versus pause or slow motion after playtesting (2026-12-13:
+  pause or slow on first contact is in, default pause; see decisions).
 - Decide where the long-term repo lives (GitHub or Gitea).
 - Camera: optional minimap rotation with the camera; saved camera bookmarks.
 - Dispatch: let a drag on touch also draw the formation width (line length).
 - Movement: check squads in 2-wide alleys and doorways; local avoidance if they jam.
 - Run the sim in a Web Worker if phone frame times call for it.
+
+## Balance watch (2026-12-13)
+- With the enemy reaction delay, all-SMG squads win 83% close in (was 30%).
+  Consider scaling the delay with distance (instant inside ~6 m) if fights feel
+  too easy after Chris plays.

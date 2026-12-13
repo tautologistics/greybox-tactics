@@ -124,6 +124,11 @@ export const STANCES: Stance[] = [
 /** Ticks without a target before a unit tops up its magazines. */
 export const TOPUP_AFTER = 30;
 
+/** Ticks a hostile or officer needs, on first going on alert, before it can
+ *  fire (a little more for some, so a squad doesn't all open up at once). Gives
+ *  the player a beat to react when a fight starts. */
+export const REACTION = { base: 24, spread: 12 };
+
 export const CARRY_MAX = 4;
 /** How close an agent must come to a dropped weapon to pick it up. */
 export const PICKUP_REACH = 1200;
@@ -172,3 +177,21 @@ export const HOSTILES_SEEK_COVER = true;
 
 /** Stance agents start in. */
 export const DEFAULT_STANCE = 1;
+
+/**
+ * Location orders. Fire here: agents shoot anything in the zone (even enemies
+ * that haven't noticed you), or the spot itself, which rattles whoever hides
+ * near it. Guard: hold a post and fight what comes within the radius. Patrol:
+ * walk a ring of points around a spot. Distances in mm, times in ticks.
+ */
+export const DUTY = {
+  fireRadius: 3000,
+  /** Shots at a bare spot land this far round it and rattle units this close. */
+  splash: 3000,
+  guardRadius: 12000,
+  /** How far past the radius a guard follows an intruder before going back. */
+  leash: 4000,
+  patrolRadius: 10000,
+  /** Quiet ticks after a fight before a patrol walks on. */
+  resume: 60,
+};
