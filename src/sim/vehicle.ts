@@ -429,7 +429,9 @@ export function stepVehicles(w: World): void {
     const ty = v.route[v.ri + 1];
     const [fx, fy] = normalize(tx - v.x, ty - v.y);
     const stuck = v.past <= 0 && blockedAhead(w, v, fx, fy);
-    const want = stuck ? 0 : v.mode === DRIVEN ? VEHICLE.drive : v.flee > 0 ? VEHICLE.flee : VEHICLE.cruise;
+    // a held driver keeps the car standing until released
+    const held = v.mode === DRIVEN && v.riders.length > 0 && !!w.units.find((x) => x.id === v.riders[0])?.hold;
+    const want = stuck || held ? 0 : v.mode === DRIVEN ? VEHICLE.drive : v.flee > 0 ? VEHICLE.flee : VEHICLE.cruise;
     v.speed = v.speed < want ? Math.min(want, v.speed + VEHICLE.accel) : Math.max(want, v.speed - VEHICLE.accel * 2);
     if (stuck) {
       v.speed = 0;

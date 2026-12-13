@@ -54,6 +54,7 @@ ptr('pointerdown', canvas, 200, 200); ptr('pointermove', canvas, 400, 500); ptr(
 ptr('pointerdown', canvas, 500, 400, { button: 1 }); ptr('pointermove', canvas, 560, 420, { button: 1 }); ptr('pointerup', canvas, 560, 420, { button: 1 });
 ptr('pointerdown', canvas, 500, 400, { alt: true }); ptr('pointermove', canvas, 540, 380, { alt: true }); ptr('pointerup', canvas, 540, 380);
 canvas.dispatchEvent(new w.WheelEvent('wheel', { deltaY: -200, clientX: 500, clientY: 300, bubbles: true, cancelable: true }));
+if (!w.graybox) { console.log(errors.join("\n").slice(0,2000)); process.exit(1); }
 const ordersAfterMouse = w.graybox.world.log.length;
 await sleep(200);
 key('0','Digit0');
@@ -401,6 +402,20 @@ if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stan
     if (mission.text1 !== 'Get every agent to extraction') errors.push('downing the target did not open extraction');
     if (mission.state !== 2 || !mission.result || mission.title !== 'Mission complete') errors.push('reaching extraction did not win and show the result');
   }
+}
+// hold: select all, Hold freezes them, Release lets go
+{
+  const d = w.document;
+  key('0', 'Digit0');
+  d.getElementById('holdBtn').click();
+  const gw = w.graybox.world;
+  const ag = gw.units.filter((u) => u.kind === 0 && u.hp > 0);
+  const held = ag.every((u) => u.hold === 1);
+  const label = d.getElementById('holdBtn').textContent;
+  d.getElementById('holdBtn').click();
+  const freed = ag.every((u) => u.hold === 0);
+  console.log(JSON.stringify({ held, label, freed }));
+  if (!held || label !== 'Release' || !freed) errors.push('Hold button did not hold and release the squad');
 }
 // tuning sheet: opens from Settings, tabs by actor, an edit is saved and takes effect, reset clears it
 {

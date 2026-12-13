@@ -104,6 +104,16 @@ The in-game `?` button lists every control. Short version:
   unnoticed at zero. A noise sends a gang to look without telling them who.
   The HUD button shows SUSPICIOUS, KNOWN (seconds left) or HUNTED; an amber or
   orange mark beside a gang member's health bar shows its meter.
+- **Hold:** Hold (Shift+H) freezes the selection in place; give routes and
+  orders, then Release and they set off together (they still fire from where
+  they stand). ⏸ pt (Ctrl/Cmd+Shift+click) makes the next point a hold point:
+  agents wait there until released, then carry on along the route. Held agents
+  have an amber ring; hold points show as bigger amber dots. Built for online
+  play, where the game can't pause.
+- **Formation width:** a longer facing drag also sets the frontage (the arrow
+  reaches the end of the line).
+- **Minimap:** turns with the camera (forward up, N on the rim); Settings
+  switches back to north-up.
 - **Tune behaviour:** Settings > Tune behaviour lists every behaviour number
   (cooldowns, distances, awareness rates, police timings, stance speeds,
   weapon stats), in tabs by actor (Gangs, Police, Agents, Everyone, Traffic,

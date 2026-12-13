@@ -74,6 +74,8 @@ interface Settings {
   onContact: 'pause' | 'slow' | 'off';
   /** Fade buildings between the camera and the squad. */
   xray: boolean;
+  /** Minimap turns with the camera, centred on the view. */
+  miniTurn: boolean;
   /** Cars driving the streets: none, some, or busy (twice as many). */
   traffic: 0 | 1 | 2;
   /** The squad for the next city: a build and the weapons it packs (first = in hand). */
@@ -102,6 +104,7 @@ const DEFAULTS: Settings = {
   lookouts: true,
   onContact: 'pause',
   xray: true,
+  miniTurn: true,
   traffic: 1,
   squad: defaultSquad(),
   seed: 1,
@@ -169,6 +172,13 @@ let follow = false;
 let boxArmed = false;
 /** Touch route mode: the first tap starts a new route, later taps add waypoints. */
 let routeArmed = false;
+/** The next point sent becomes a hold point (one-shot); holdMod: Ctrl+Shift on the click. */
+let holdPtArmed = false;
+/** Spacing set by the length of a facing drag (null: the Spacing setting). */
+let facingSpacing: number | null = null;
+/** A finger or mouse is down on the minimap. */
+let miniHeld = false;
+let holdMod = false;
 let routeFresh = false;
 let previewHold = 0;
 let lastPlan: MovePlan | null = null;
@@ -533,17 +543,18 @@ function inMap(x: number, z: number): boolean {
   return x >= 0 && z >= 0 && x < world.map.w && z < world.map.h;
 }
 
-function makeCmd(x: number, z: number, facing?: [number, number], queue = false): MoveCmd {
+function makeCmd(x: number, z: number, facing?: [number, number], queue = false, hold = false): MoveCmd {
   const cmd: MoveCmd = {
     t: 'move',
     ids: [...selected].sort((a, b) => a - b),
     x: Math.round(x * 1000),
     y: Math.round(z * 1000),
     formation,
-    spacing: SPACINGS[spacingIdx],
+    spacing: facing && facingSpacing ? facingSpacing : SPACINGS[spacingIdx],
     together,
   };
   if (queue) cmd.queue = true;
+  if (hold) cmd.hold = true;
   if (facing) {
     cmd.fx = Math.round(facing[0] * 1024);
     cmd.fy = Math.round(facing[1] * 1024);
@@ -683,8 +694,15 @@ function order(x: number, z: number, facing?: [number, number], queue = false): 
     if (d !== null) return pickup(d);
   }
   if (routeArmed) routeFresh = false;
+  const hold = holdPtArmed || holdMod;
+  holdMod = false;
   const plan = previewFor(x, z, facing, queue);
-  issue(world, makeCmd(x, z, facing, queue));
+  issue(world, makeCmd(x, z, facing, queue, hold));
+  if (hold) {
+    holdPtArmed = false;
+    refreshButtons();
+    toast(queue ? 'Hold point: they wait there until you release them' : 'Hold point: they stop there and wait for release');
+  }
   scene.flashMarker(x, z);
   lastPlan = plan;
   previewHold = 0.9;
@@ -743,6 +761,42 @@ function exitSelected(): void {
   issue(world, { t: 'exit', ids });
   toast('Out of the car');
   refreshButtons();
+}
+
+/** Hold or release the selection; with nobody selected, release everyone held. */
+function toggleHold(): void {
+  const alive = (id: number) => {
+    const u = unitById(world, id);
+    return !!u && u.hp > 0 && u.kind === AGENT;
+  };
+  let ids = [...selected].filter(alive);
+  if (!ids.length) {
+    ids = agentList().filter((id) => alive(id) && unitById(world, id)!.hold);
+    if (!ids.length) return toast('Select agents to hold them in place');
+  }
+  ids.sort((a, b) => a - b);
+  const anyHeld = ids.some((id) => unitById(world, id)!.hold);
+  issue(world, { t: 'hold', ids, on: !anyHeld });
+  toast(anyHeld ? `Released ${ids.length}` : `Holding ${ids.length}: give orders, they wait until you release them`);
+  refreshButtons();
+}
+
+function armHoldPoint(): void {
+  holdPtArmed = !holdPtArmed;
+  refreshButtons();
+  if (holdPtArmed) toast('Hold point: the next point you send them to, they wait there until released');
+}
+
+function syncHoldBtn(): void {
+  if (!world) return;
+  const ids = [...selected];
+  const held = ids.length
+    ? ids.some((id) => unitById(world, id)?.hold)
+    : agentList().some((id) => unitById(world, id)?.hold);
+  const b = $('holdBtn');
+  const label = held ? 'Release' : 'Hold';
+  if (b.textContent !== label) b.textContent = label;
+  b.classList.toggle('on', held);
 }
 
 function stopSelected(): void {
@@ -879,6 +933,8 @@ function refreshButtons(): void {
   $('followBtn').classList.toggle('on', follow);
   $('boxBtn').classList.toggle('on', boxArmed);
   $('routeBtn').classList.toggle('on', routeArmed);
+  $('holdPtBtn').classList.toggle('on', holdPtArmed);
+  syncHoldBtn();
   $('fireBtn').classList.toggle('on', dutyArmed === 1);
   $('guardBtn').classList.toggle('on', dutyArmed === 2);
   $('patrolBtn').classList.toggle('on', dutyArmed === 3);
@@ -922,6 +978,8 @@ $('boxBtn').addEventListener('click', () => {
   if (boxArmed) toast('Drag to draw a selection box');
 });
 $('stopBtn').addEventListener('click', stopSelected);
+$('holdBtn').addEventListener('click', toggleHold);
+$('holdPtBtn').addEventListener('click', armHoldPoint);
 $('exitBtn').addEventListener('click', exitSelected);
 document.querySelectorAll<HTMLButtonElement>('[data-stance]').forEach((b) =>
   b.addEventListener('click', () => setStance(Number(b.dataset.stance))),
@@ -1211,6 +1269,7 @@ function syncSettingsForm(): void {
   ($('sMission') as HTMLInputElement).checked = settings.mission;
   ($('sLookouts') as HTMLInputElement).checked = settings.lookouts;
   ($('sXray') as HTMLInputElement).checked = settings.xray;
+  ($('sMiniTurn') as HTMLInputElement).checked = settings.miniTurn;
   ($('sContact') as HTMLSelectElement).value = settings.onContact;
   ($('sCivs') as HTMLSelectElement).value = String(settings.civs);
   ($('sHostiles') as HTMLSelectElement).value = String(settings.hostiles);
@@ -1251,6 +1310,7 @@ bindCheck('sPolice', 'police');
 bindCheck('sMission', 'mission');
 bindCheck('sLookouts', 'lookouts');
 bindCheck('sXray', 'xray', () => (scene.xray = settings.xray));
+bindCheck('sMiniTurn', 'miniTurn');
 $('sContact').addEventListener('change', (e) => {
   const v = (e.target as HTMLSelectElement).value;
   settings.onContact = v === 'slow' || v === 'off' ? v : 'pause';
@@ -1430,8 +1490,14 @@ function makeEvent(kind: number, x: number, z: number): void {
     e.preventDefault();
   });
   el.addEventListener('pointermove', (e) => down && go(e, false));
-  el.addEventListener('pointerup', () => (down = false));
-  el.addEventListener('pointercancel', () => (down = false));
+  const up = (): void => {
+    down = false;
+    miniHeld = false;
+  };
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointercancel', up);
+  // a turning minimap stays still while dragged, so the point under the finger holds
+  el.addEventListener('pointerdown', () => (miniHeld = true), { capture: true });
 }
 
 // ------------------------------------------------------------ canvas input
@@ -1482,8 +1548,19 @@ function facingFrom(x: number, y: number): [number, number] | undefined {
   const dx = g.x - orderPoint[0];
   const dz = g.z - orderPoint[1];
   const len = Math.hypot(dx, dz);
+  facingSpacing = spacingForDrag(len);
   if (len < 1.2) return undefined;
   return [dx / len, dz / len];
+}
+
+/** A long facing drag also sets the frontage: the arrow reaches the end of the
+ *  line, so the width is twice the drag. Short drags keep the spacing setting. */
+function spacingForDrag(len: number): number | null {
+  if (len < 2.5 || selected.size < 2) return null;
+  const offs = slotOffsets(formation, selected.size, 1000);
+  const units = (Math.max(...offs.map((o) => o.r)) - Math.min(...offs.map((o) => o.r))) / 1000;
+  if (units <= 0) return null;
+  return Math.max(700, Math.min(6000, Math.round((2 * len * 1000) / units)));
 }
 
 function updateFacingPreview(x: number, y: number): void {
@@ -1499,8 +1576,9 @@ function beginFacing(sx: number, sy: number, shift = false): boolean {
   if (!g || selected.size === 0 || !inMap(g.x, g.z)) return false;
   orderPoint = [g.x, g.z, g.y];
   orderQueue = wantQueue(shift);
+  facingSpacing = null;
   mode = 'facing';
-  modeTag.textContent = 'Drag to set facing, release to send';
+  modeTag.textContent = 'Drag to set facing (further out sets the width), release to send';
   modeTag.style.display = 'block';
   updateFacingPreview(sx, sy);
   return true;
@@ -1511,6 +1589,7 @@ function endFacing(x: number, y: number, send: boolean): void {
   if (send && orderPoint) order(orderPoint[0], orderPoint[1], facingFrom(x, y), orderQueue);
   else scene.setPreview(null, false);
   orderPoint = null;
+  facingSpacing = null;
 }
 
 /** Press with an order armed: the press is the centre; a drag before release sets the ring. */
@@ -1716,6 +1795,8 @@ function finishPointer(e: PointerEvent, cancelled: boolean): void {
   }
   if (ptrs.size > 0) return;
 
+  // Ctrl/Cmd+Shift with a click: the point is a hold point
+  holdMod = (e.ctrlKey || e.metaKey) && e.shiftKey;
   if (!cancelled) {
     switch (mode) {
       case 'tap':
@@ -1867,7 +1948,8 @@ window.addEventListener('keydown', (e) => {
       $('togetherBtn').click();
       break;
     case 'h':
-      stopSelected();
+      if (e.shiftKey) toggleHold();
+      else stopSelected();
       break;
     case 'i':
       exitSelected();
@@ -1928,6 +2010,7 @@ window.addEventListener('keydown', (e) => {
       break;
     case 'Escape':
       if (document.querySelector('.sheet.open')) closeSheets();
+      else if (holdPtArmed) armHoldPoint();
       else if (dutyArmed) armDuty(dutyArmed);
       else if (mode === 'facing') {
         endFacing(0, 0, false);
@@ -2159,6 +2242,7 @@ function frame(now: number): void {
   }
   if (prev.length !== world.units.length * 2) snapshotPrev();
   syncExitBtn();
+  syncHoldBtn();
   const alpha = Math.min(1, acc / TICK_MS);
 
   keyboardCamera(dt);
@@ -2250,6 +2334,7 @@ function frame(now: number): void {
   scene.render(rig.camera, dt, now / 1000);
   drawOverlays(alpha);
   updatePuck();
+  if (!miniHeld || !mini.view) mini.view = settings.miniTurn ? { x: rig.c.x, z: rig.c.z, yaw: rig.c.yaw } : null;
   mini.draw(selected, rig.footprint(), now / 1000);
 
   const secs = Math.floor(world.tick / 20);

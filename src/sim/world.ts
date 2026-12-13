@@ -72,8 +72,9 @@ export interface Unit {
   /** Target arrival tick for arrive-together. */
   arriveBy: number;
   /**
-   * Route legs, flattened [x, y, endIdx, ...]: each leg's target slot and the
-   * path index at which that leg is complete. The path holds every leg
+   * Route legs, flattened [x, y, endIdx, hold, ...] (stride LEG): each leg's
+   * target slot, the path index at which that leg is complete, and 1 if the
+   * unit waits there until released (a hold point). The path holds every leg
    * concatenated, so units flow through waypoints without stopping.
    */
   legs: number[];
@@ -151,7 +152,14 @@ export interface Unit {
   ride: number;
   /** Vehicle id this agent is walking to climb into (0 = none). */
   board: number;
+  /** Agents: 0 free; 1 held in place by the player (Hold); 2 waiting at a hold
+   *  point on its route. A held unit keeps its route and fires at what it can
+   *  hit from where it stands, but moves only once released. */
+  hold: number;
 }
+
+/** Route legs stride: [x, y, endIdx, hold]. */
+export const LEG = 4;
 
 export const DUTY_NONE = 0;
 export const DUTY_FIRE = 1;
@@ -173,6 +181,15 @@ export interface MoveCmd {
   together: boolean;
   /** Add this as a waypoint after the current route instead of replacing it. */
   queue?: boolean;
+  /** A hold point: the units wait here until released before going on. */
+  hold?: boolean;
+}
+/** Hold the units in place (on) or release them (off), from Hold or a hold point. */
+export interface HoldCmd {
+  t: 'hold';
+  tick?: number;
+  ids: number[];
+  on: boolean;
 }
 export interface StopCmd {
   t: 'stop';
@@ -260,7 +277,8 @@ export type Command =
   | PickupCmd
   | DutyCmd
   | EnterCmd
-  | ExitCmd;
+  | ExitCmd
+  | HoldCmd;
 
 /** A shot, kept a few ticks for renderers (not part of the hashed state). */
 export interface Shot {
@@ -492,6 +510,7 @@ function makeUnit(id: number, kind: number, x: number, y: number): Unit {
     dutyT: 0,
     ride: 0,
     board: 0,
+    hold: 0,
   };
 }
 
@@ -976,7 +995,7 @@ function routeUnit(w: World, u: Unit, gx: number, gy: number): boolean {
   u.pathIdx = 0;
   u.goalX = gx;
   u.goalY = gy;
-  u.legs = [gx, gy, u.path.length];
+  u.legs = [gx, gy, u.path.length, 0];
   u.moving = true;
   u.bestDist = Infinity;
   u.noProgress = 0;
@@ -1006,7 +1025,7 @@ function appendLeg(w: World, u: Unit, gx: number, gy: number): boolean {
   for (const v of seg) u.path.push(v);
   u.goalX = gx;
   u.goalY = gy;
-  u.legs.push(gx, gy, u.path.length);
+  u.legs.push(gx, gy, u.path.length, 0);
   return true;
 }
 
@@ -1016,20 +1035,22 @@ function appendLeg(w: World, u: Unit, gx: number, gy: number): boolean {
  */
 function rerouteKeepingLegs(w: World, u: Unit): void {
   let k = 0;
-  while (k < u.legs.length && u.legs[k + 2] <= u.pathIdx) k += 3;
+  while (k < u.legs.length && u.legs[k + 2] <= u.pathIdx) k += LEG;
   if (k >= u.legs.length) {
     routeUnit(w, u, u.goalX, u.goalY);
     return;
   }
   const tail = u.path.slice(u.legs[k + 2]);
-  const later = u.legs.slice(k + 3);
+  const later = u.legs.slice(k + LEG);
   const oldEnd = u.legs[k + 2];
+  const holdHere = u.legs[k + 3];
   const finalX = u.goalX;
   const finalY = u.goalY;
   if (!routeUnit(w, u, u.legs[k], u.legs[k + 1])) return;
+  u.legs[3] = holdHere;
   const base = u.path.length;
   for (const v of tail) u.path.push(v);
-  for (let i = 0; i < later.length; i += 3) u.legs.push(later[i], later[i + 1], later[i + 2] - oldEnd + base);
+  for (let i = 0; i < later.length; i += LEG) u.legs.push(later[i], later[i + 1], later[i + 2] - oldEnd + base, later[i + 3]);
   if (later.length) {
     u.goalX = finalX;
     u.goalY = finalY;
@@ -1054,12 +1075,15 @@ function applyMove(w: World, c: MoveCmd): void {
       u.duty = 0;
     }
     if (c.queue && u.moving && u.path.length > 0) {
-      if (appendLeg(w, u, sx, sy)) routed.push(u);
-      else routed.push(u); // keep going on the existing route
+      if (appendLeg(w, u, sx, sy) && c.hold) u.legs[u.legs.length - 1] = 1;
+      routed.push(u); // (an unreachable leg keeps the existing route)
       return;
     }
+    // a fresh route ends a wait at a hold point (queued after one, it waits on)
+    if (!c.queue && u.hold === 2) u.hold = 0;
     u.repaths = 0;
     if (routeUnit(w, u, sx, sy)) {
+      if (c.hold) u.legs[3] = 1;
       routed.push(u);
     }
   });
@@ -1087,7 +1111,7 @@ function remaining(u: Unit): number {
  */
 function pace(w: World): void {
   for (const u of w.units) {
-    if (!u.order || !u.moving) continue;
+    if (!u.order || !u.moving || u.hold) continue;
     const left = u.arriveBy - w.tick;
     if (left <= 0) {
       u.speed = u.maxSpeed;
@@ -1199,6 +1223,9 @@ function applyCommand(w: World, c: Command): void {
       }
       break;
     }
+    case 'hold':
+      applyHold(w, c);
+      break;
     case 'duty':
       applyDuty(w, c);
       break;
@@ -1263,6 +1290,35 @@ function applyDuty(w: World, c: DutyCmd): void {
 }
 
 /** Apply a command now (between ticks) and log it against the current tick. */
+function applyHold(w: World, c: HoldCmd): void {
+  const released: Unit[] = [];
+  for (const id of c.ids) {
+    const u = unitById(w, id);
+    if (!u || u.kind !== AGENT || u.hp <= 0) continue;
+    if (c.on) {
+      u.hold = 1;
+      continue;
+    }
+    if (!u.hold) continue;
+    u.hold = 0;
+    u.bestDist = Infinity;
+    u.noProgress = 0;
+    released.push(u);
+  }
+  // arrive-together groups released together: re-time from now
+  const orders = new Map<number, Unit[]>();
+  for (const u of released) {
+    if (!u.order || !u.moving) continue;
+    const g = orders.get(u.order);
+    if (g) g.push(u);
+    else orders.set(u.order, [u]);
+  }
+  for (const g of orders.values()) {
+    const ticks = g.reduce((a, u) => Math.max(a, Math.ceil(remaining(u) / u.maxSpeed)), 1);
+    for (const u of g) u.arriveBy = w.tick + ticks;
+  }
+}
+
 export function issue(w: World, c: Command): void {
   const stamped = { ...c, tick: w.tick } as Command;
   w.log.push(stamped);
@@ -1271,8 +1327,14 @@ export function issue(w: World, c: Command): void {
 
 // ---------------------------------------------------------------- tick
 
+/** The leg ending at path index i, if it is a hold point still to be honoured. */
+function holdLegAt(u: Unit, i: number): number {
+  for (let k = 0; k < u.legs.length; k += LEG) if (u.legs[k + 2] === i && u.legs[k + 3]) return k;
+  return -1;
+}
+
 function moveUnit(u: Unit): void {
-  if (!u.moving || u.pathIdx >= u.path.length || u.hp <= 0) return;
+  if (!u.moving || u.pathIdx >= u.path.length || u.hp <= 0 || u.hold) return;
   let budget = u.speed;
   let moved = false;
   let dxTotal = 0;
@@ -1295,6 +1357,13 @@ function moveUnit(u: Unit): void {
       u.noProgress = 0;
       moved = true;
       if (last) break;
+      const hk = holdLegAt(u, u.pathIdx);
+      if (hk >= 0) {
+        // a hold point: wait here until released
+        u.legs[hk + 3] = 0;
+        u.hold = 2;
+        break;
+      }
     } else {
       const sx = idiv(dx * budget, d);
       const sy = idiv(dy * budget, d);
@@ -1420,7 +1489,7 @@ function pushOutOfWalls(m: GameMap, u: Unit): void {
 }
 
 function checkProgress(w: World, u: Unit): void {
-  if (!u.moving) return;
+  if (!u.moving || u.hold) return;
   if (u.pathIdx >= u.path.length) {
     arrive(u);
     return;
@@ -1453,12 +1522,17 @@ function checkProgress(w: World, u: Unit): void {
 }
 
 function skipCrowdedWaypoint(u: Unit): boolean {
-  for (let k = 0; k + 3 < u.legs.length; k += 3) {
+  for (let k = 0; k + LEG < u.legs.length; k += LEG) {
     if (u.legs[k + 2] <= u.pathIdx) continue;
     if (dist(u.x, u.y, u.legs[k], u.legs[k + 1]) < 900) {
       u.pathIdx = u.legs[k + 2];
       u.bestDist = Infinity;
       u.noProgress = 0;
+      if (u.legs[k + 3]) {
+        // close enough to a hold point counts as there
+        u.legs[k + 3] = 0;
+        u.hold = 2;
+      }
       return true;
     }
     return false;
@@ -1467,6 +1541,8 @@ function skipCrowdedWaypoint(u: Unit): boolean {
 }
 
 function arrive(u: Unit): void {
+  // the route's last point was a hold point: wait for release before any order queued next
+  if (u.legs.length >= LEG && u.legs[u.legs.length - 1]) u.hold = 2;
   u.moving = false;
   u.path = [];
   u.legs = [];
@@ -2597,7 +2673,7 @@ function dutyThink(w: World, u: Unit): boolean {
 }
 
 function agentThink(w: World, u: Unit): void {
-  if (u.ride) return;
+  if (u.ride || u.hold) return;
   if (u.board) return boardThink(w, u);
   if (u.duty && dutyThink(w, u)) return;
   if (u.focus) {
@@ -2746,7 +2822,7 @@ function fire(w: World, u: Unit, t: Unit): void {
   u.ammo[u.weapon]--;
   u.busyTick = w.tick;
   if (u.kind !== POLICE) u.wanted = w.tick + POLICE_RESPONSE.wanted;
-  if (!u.moving) [u.fx, u.fy] = normalize(t.x - u.x, t.y - u.y);
+  if (!u.moving || u.hold) [u.fx, u.fy] = normalize(t.x - u.x, t.y - u.y);
   let x1 = t.x;
   let y1 = t.y;
   if (!hit) {
@@ -2954,6 +3030,7 @@ export function hashWorld(w: World): string {
     h.int(u.arriveBy);
     h.int(u.legs.length);
     for (const v of u.legs) h.int(v);
+    h.int(u.hold);
     h.int(u.mood);
     h.int(u.react);
     h.int(u.hp);
@@ -3139,6 +3216,7 @@ export function restore(s: Snapshot): World {
       dutyT: u.dutyT ?? 0,
       ride: u.ride ?? 0,
       board: u.board ?? 0,
+      hold: u.hold ?? 0,
     })),
     nextId: c.nextId,
     incidents: c.incidents,

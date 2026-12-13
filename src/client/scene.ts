@@ -2,7 +2,7 @@
 // metres: sim x -> world x, sim y -> world z.
 
 import * as THREE from 'three';
-import { AGENT, CIVILIAN, EXTRACT_RADIUS, HOSTILE, MISSION_EXTRACT, MISSION_RUNNING, POLICE, isRoad, unitById, type GameMap, type Incident, type World } from '../sim/index.ts';
+import { AGENT, CIVILIAN, EXTRACT_RADIUS, HOSTILE, LEG, MISSION_EXTRACT, MISSION_RUNNING, POLICE, isRoad, unitById, type GameMap, type Incident, type World } from '../sim/index.ts';
 import { EVENT_KINDS } from '../content/events.ts';
 import { AWARE, POLICE_RESPONSE, SUPPRESS, WEAPONS } from '../content/combat.ts';
 import { roofTop, routeRoof, routeY, segHitsBox, standY } from './height.ts';
@@ -12,6 +12,7 @@ const CAR_PAINT = [0x7a3a36, 0x34506e, 0x9c9585, 0x2e2f35, 0x47684a, 0xa88a3a];
 const SUPP_SHOW = 25;
 
 export const ACCENT = 0x1fb6ff;
+export const HOLD = 0xffb020;
 const AGENT_H = 0.9;
 const PATH_FLOATS = 12 * 128 * 6;
 
@@ -161,6 +162,8 @@ export class Scene {
   private wpPool: THREE.Mesh[] = [];
   private wpGeo = new THREE.CircleGeometry(0.2, 16).rotateX(-Math.PI / 2);
   private wpMat = new THREE.MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.9, depthTest: false, depthWrite: false });
+  /** A hold point on a route: agents wait there until released. */
+  private wpHoldMat = new THREE.MeshBasicMaterial({ color: HOLD, transparent: true, opacity: 0.95, depthTest: false, depthWrite: false });
   private incidentPool: THREE.Group[] = [];
   private tmpM = new THREE.Matrix4();
   private tmpQ = new THREE.Quaternion();
@@ -677,11 +680,12 @@ export class Scene {
         if (!dead && out && u.weapon >= 0) bi = this.ammoBar(bi, x, z, u);
         if (!dead && out && u.supp >= SUPP_SHOW) bi = this.suppMark(bi, x, z, u.supp);
         v.ring.position.set(x, ly + 0.02, z);
-        (v.ring.material as THREE.MeshBasicMaterial).color.setHex(sel ? ACCENT : 0xbfbfbf);
-        (v.ring.material as THREE.MeshBasicMaterial).opacity = sel ? 1 : 0.55;
+        // held agents (Hold, or waiting at a hold point) get an amber ring
+        (v.ring.material as THREE.MeshBasicMaterial).color.setHex(u.hold ? HOLD : sel ? ACCENT : 0xbfbfbf);
+        (v.ring.material as THREE.MeshBasicMaterial).opacity = sel || u.hold ? 1 : 0.55;
         if (sel && u.moving) {
           // waypoints still ahead on this unit's route
-          for (let k = 0; k < u.legs.length; k += 3) {
+          for (let k = 0; k < u.legs.length; k += LEG) {
             if (u.legs[k + 2] <= u.pathIdx) continue;
             let m = this.wpPool[wi];
             if (!m) {
@@ -691,6 +695,8 @@ export class Scene {
               this.wpGroup.add(m);
             }
             m.visible = true;
+            m.material = u.legs[k + 3] ? this.wpHoldMat : this.wpMat;
+            m.scale.setScalar(u.legs[k + 3] ? 1.6 : 1);
             m.position.set(mm(u.legs[k]), roofTop(w.map, mm(u.legs[k]), mm(u.legs[k + 1])) + 0.04, mm(u.legs[k + 1]));
             wi++;
           }

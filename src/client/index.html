@@ -205,7 +205,9 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
     <button id="followBtn" title="Follow selection (L)">Follow</button>
     <button id="boxBtn" title="Touch: next drag draws a selection box">Box</button>
     <button id="routeBtn" title="Route: first tap starts a route, each later tap adds a waypoint (mouse: Shift+click)">Route</button>
+    <button id="holdPtBtn" title="Hold point: the next point you send agents to, they wait there until released (mouse: Ctrl+Shift+click)">⏸ pt</button>
     <button id="stopBtn" title="Stop (H)">Stop</button>
+    <button id="holdBtn" title="Hold: agents freeze in place while you give orders, then go when released (Shift+H)">Hold</button>
     <button id="exitBtn" title="Get out of the car (I)" hidden>Exit car</button>
   </div>
   <div class="row" id="stanceRow">
@@ -269,12 +271,15 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
       <tr><td>Cars</td><td>Cars park along the curbs, never in the crossings, and give half cover. Traffic drives the streets in its lanes, stops for anyone on foot in the way, and scatters away from gunfire and explosions. Tap a car (parked or in traffic) with agents selected: they walk over and get in, up to four, and the first one in drives. With them inside, tap the ground and they drive there by road. People in a car can't shoot or be shot. Exit car (or I) gets them out and parks the car. Settings: Traffic sets how busy the streets are in the next city.</td></tr>
       <tr><td>Tune behaviour</td><td>Settings > Tune behaviour opens every behaviour number, grouped by who it affects (Gangs, Police, Agents, Everyone, Traffic, Weapons) and then by what it controls: how close gangs notice you, how fast awareness fills and drains, how long they hunt, when police arrive, stance speeds, weapon ranges and more. Change a number and it applies at once; a changed row gets an outline and a ↺ to put it back. Rows marked "next city" apply when you start a new city. Your changes are kept on this device. Copy gives you the changes as text to paste back later or send on.</td></tr>
       <tr><td>Covert / Ready / Aggressive</td><td>Stance for the selection. Covert is slower, noticed from about half as far, holds fire until shot at, and passes for people on the street (see Awareness). Ready fires at enemies in range. Aggressive also closes in on enemies in sight and is easier to notice.</td></tr>
+      <tr><td>Hold / Release</td><td>Hold freezes the selected agents where they are. Give them routes and orders while they wait (they still fire at what they can hit from there), then press Release and they all set off. With nobody selected, Release lets go of everyone held. Held agents have an amber ring.</td></tr>
+      <tr><td>⏸ pt (hold point)</td><td>The next point you send agents to becomes a hold point (a bigger amber dot on the route): they stop there and wait until you release them, then carry on along the rest of the route. Use it to get agents into position and release them together.</td></tr>
+      <tr><td>Press and hold, drag further out</td><td>A short drag sets the facing; dragging further also sets how wide the formation spreads (the arrow reaches the end of the line).</td></tr>
       <tr><td>Route button</td><td>Turn it on, then tap a series of points: the first tap starts a route, each tap after adds a waypoint. Turn it off to go back to plain taps.</td></tr>
       <tr><td>Press and hold, then drag</td><td>With a selection: drag the arrow to set the facing, release to send. With none: draw a selection box.</td></tr>
       <tr><td>One finger drag</td><td>Pan. Flick to glide.</td></tr>
       <tr><td>Two fingers</td><td>Pan, pinch to zoom and twist to rotate, all at once.</td></tr>
       <tr><td>Camera puck</td><td>Drag sideways to rotate, up and down to tilt between top-down and low angle.</td></tr>
-      <tr><td>Minimap</td><td>Tap or drag to jump the view.</td></tr>
+      <tr><td>Minimap</td><td>Tap or drag to jump the view. It turns with the camera so forward is up, with an N on the rim (Settings: north always up).</td></tr>
       <tr><td>Double-tap agent or chip</td><td>Jump the camera to it.</td></tr>
       <tr><td>Edge arrows</td><td>Off-screen agents and alerts. Tap to jump.</td></tr>
     </table>
@@ -282,8 +287,9 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
     <table>
       <tr><td>Left click</td><td>Select agent (Shift adds). On ground: move the selection, replacing any route. On a visible enemy: attack it.</td></tr>
       <tr><td>Shift + click on ground</td><td>Add a waypoint to the end of the route. Works with right click and right drag too.</td></tr>
+      <tr><td>Ctrl/Cmd + Shift + click</td><td>Add a hold point: they wait there until released.</td></tr>
       <tr><td>Left drag</td><td>Selection box (Shift adds).</td></tr>
-      <tr><td>Right click / right drag</td><td>Move / move with facing. Right drag with nothing selected pans.</td></tr>
+      <tr><td>Right click / right drag</td><td>Move / move with facing; a longer drag also sets the formation's width. Right drag with nothing selected pans.</td></tr>
       <tr><td>Space + drag, Ctrl/Cmd + drag, or middle drag</td><td>Pan: grab the map and drag it.</td></tr>
       <tr><td>Alt + drag, or Shift + middle drag</td><td>Rotate and tilt.</td></tr>
       <tr><td>Wheel</td><td>Tilt: scroll up to look from above, down to lower towards a side view.</td></tr>
@@ -299,6 +305,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
       <tr><td>1–9, 0</td><td>Select agent, all. Shift adds. Press twice to jump.</td></tr>
       <tr><td>Z X C V B</td><td>Line, wedge, column, box, spread</td></tr>
       <tr><td>G / T / H</td><td>Spacing / arrive together / stop</td></tr>
+      <tr><td>Shift + H</td><td>Hold the selection, or release it (nobody selected: release everyone)</td></tr>
       <tr><td>K</td><td>Cycle stance: covert, ready, aggressive</td></tr>
       <tr><td>Space (tap) / L</td><td>Focus / follow selection. Hold Space and drag to pan.</td></tr>
       <tr><td>J / Backspace</td><td>Jump to newest alert / back to previous view</td></tr>
@@ -350,6 +357,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
     <div class="set"><label for="sContact">When a fight starts (a new enemy in sight, or the squad shot at)</label>
       <select id="sContact"><option value="pause">Pause</option><option value="slow">Slow to ¼×</option><option value="off">Keep going</option></select></div>
     <div class="set"><label for="sXray">See-through buildings: fade any building hiding your agents or a fight</label><input type="checkbox" id="sXray"></div>
+    <div class="set"><label for="sMiniTurn">Minimap turns with the camera (off: north always up)</label><input type="checkbox" id="sMiniTurn"></div>
     <div class="set"><label for="sOrtho">Orthographic camera</label><input type="checkbox" id="sOrtho"></div>
     <div class="set"><label for="sEdge">Edge scrolling (mouse)</label><input type="checkbox" id="sEdge"></div>
     <div class="set"><label for="sWheelTilt">Mouse wheel tilts (off: wheel zooms, Alt + wheel tilts)</label><input type="checkbox" id="sWheelTilt"></div>

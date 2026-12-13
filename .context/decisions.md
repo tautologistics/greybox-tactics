@@ -378,3 +378,20 @@ sim hash does not include them: replaying with different values diverges.
 Values read only when a city is built (lookout hp and spacing, for example) are
 marked "next city". The registry lives in the client (src/client/tuning.ts) so
 the sim stays free of UI concerns.
+
+## Hold instead of planning while paused (2026-12-13)
+Chris: with online play in mind, planning happens under a hold, not a pause.
+A unit field `hold` (1 = held by the player, 2 = waiting at a hold point)
+stops movement and autonomous route changes (agentThink returns early) but not
+firing. Route legs grew a fourth field (stride LEG = 4: x, y, endIdx, hold);
+reaching a hold leg's end sets hold = 2 and clears the flag, so one Release
+moves the agent on to the next hold point. A hold point at the end of a route
+holds back legs queued after arrival. Release re-times arrive-together groups
+from the release tick. A held driver keeps the car standing. Commands: `hold`
+{ids, on}; MoveCmd.hold marks the new point as a hold point.
+
+## Formation width from the facing drag (2026-12-13)
+The facing drag's length past 2.5 m sets the spacing so the formation's
+frontage is twice the drag (clamped 0.7 to 6 m spacing); the arrow tip marks
+the end of the line. Short drags keep the Spacing setting. Client only.
+

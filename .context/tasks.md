@@ -89,6 +89,38 @@ slice done), M3 Verticality (rooftops done). See `roadmap.md`.
 3. Arsenal breadth: grenades, smoke, flashbangs, melee, shields, mines.
 4. Agents beyond four: recruit and lose agents between missions (with M7).
 
+## Batch picked by Chris (2026-12-13 00:22 ET)
+Chris's rule: mechanics before looks ("A game that sucks to play can look
+amazing and it'll still suck"). Everything below is to be built now, in this
+order (dependencies first):
+1. Hold: one button freezes the selection in place while you plan paths and
+   orders; releasing it lets each agent carry on. Chosen over pausing because
+   online play can't pause. Also a hold point on a route: an agent stops there
+   and doesn't go on to the next points until that hold is released, so agents
+   can be put in position and released together.
+2. Minimap turns with the camera; drag sets formation width (line length).
+3. Guarded zones ("hornet nest"): defenders escalate in levels the closer you
+   come; escalation factors go in the tuning panel.
+4. Pick-up list: tap a body, choose what to take.
+5. Police escalation while wanted (more squads, heavier guns); gangs warn each
+   other (shared awareness).
+6. Cars: destructible cars (burn, then wreck); running people over, governed by
+   stance (never in Covert, since it draws attention; Ready and Aggressive
+   may); drive-by shooting from inside; enemies and police arriving by car.
+7. Emergency services (Chris's new idea): fire crews come to put out burning
+   cars; ambulances and paramedics tend to the injured and dead.
+8. Crowds: smoother, more natural movement; gathering at a scene; gawking at
+   bodies.
+9. Sub-group follow-ups (not mentioned, so in, lowest priority): hotkeys, more
+   than two groups, markers on the map.
+10. Balance tests and tuning: anything that helps (harness in CI, presets).
+
+Pushed back by Chris: stairs drawn with steps and rail; fire escapes, ladders
+and roof bridges; lampposts, windows and doors (don't exist yet); grenades,
+smoke, flashbangs, melee, shields, mines (partly visual); skills such as
+lockpicking, hacking, hotwiring (need gated areas and buildings first); loot
+follow-ups; more mission types.
+
 ## Behaviour and awareness (Chris, 2026-12-13)
 1. Guarded zones ("hornet nest"): a compound, building, car or object whose
    defenders get far more aggressive the closer you come; several levels.

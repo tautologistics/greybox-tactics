@@ -1,5 +1,8 @@
 # Completed
 
+- 2026-12-13: Hold and hold points (Hold/Release button, Shift+H, ⏸ pt,
+  Ctrl/Cmd+Shift+click); minimap turns with the camera (setting); a long
+  facing drag sets formation width. 5 hold tests, smoke check.
 - 2026-12-13: Tune behaviour panel (Settings > Tune behaviour): every behaviour
   number in tabs by actor and groups by behaviour, live edits, per-row and
   per-tab reset, copy and paste as text, saved in localStorage, recorded in

@@ -260,7 +260,7 @@ describe('world', () => {
     const legA = new Map(ids.map((id) => [id, [w.units[id - 1].legs[0], w.units[id - 1].legs[1]]]));
     const plan = planMove(w, ids, bx, by, 'column', 1500, undefined, undefined, true)!;
     issue(w, { t: 'move', ids, x: bx, y: by, formation: 'column', spacing: 1500, together: true, queue: true });
-    for (const id of ids) expect(w.units[id - 1].legs.length).toBe(6);
+    for (const id of ids) expect(w.units[id - 1].legs.length).toBe(8);
     const nearA = new Set<number>();
     const arrivedAt = new Map<number, number>();
     for (let i = 0; i < 900 && arrivedAt.size < ids.length; i++) {
@@ -292,7 +292,7 @@ describe('world', () => {
     issue(w, { t: 'move', ids, x: tileCenter(80), y: tileCenter(55), formation: 'line', spacing: 1500, together: false });
     issue(w, { t: 'move', ids, x: tileCenter(80), y: tileCenter(80), formation: 'line', spacing: 1500, together: false, queue: true });
     issue(w, { t: 'move', ids, x: tileCenter(55), y: tileCenter(30), formation: 'line', spacing: 1500, together: false });
-    for (const id of ids) expect(w.units[id - 1].legs.length).toBe(3);
+    for (const id of ids) expect(w.units[id - 1].legs.length).toBe(4);
   });
 
   it('no unit ever ends a tick inside a wall (on its own level)', () => {

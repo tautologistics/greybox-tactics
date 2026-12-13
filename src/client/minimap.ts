@@ -1,4 +1,5 @@
-// North-up minimap: a static base image of the city, a fog layer, units,
+// Minimap, north-up or turning with the camera (centred on the view, forward
+// up, an N on the rim): a static base image of the city, a fog layer, units,
 // events and the camera footprint drawn each frame. Events your squad can see
 // show as sharp blips at their real spot; events only heard show as radar
 // echoes around a guessed spot. Unexplored ground looks like static.
@@ -17,6 +18,8 @@ export class Minimap {
   private world!: World;
   canvas: HTMLCanvasElement;
   fogMode: FogMode = 'intel';
+  /** Turning view: centre (metres) and camera yaw, or null for north-up. */
+  view: { x: number; z: number; yaw: number } | null = null;
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     this.g = canvas.getContext('2d')!;
@@ -89,7 +92,14 @@ export class Minimap {
   toWorld(clientX: number, clientY: number): [number, number] {
     const r = this.canvas.getBoundingClientRect();
     const m = this.world.map;
-    return [((clientX - r.left) / r.width) * m.w, ((clientY - r.top) / r.height) * m.h];
+    const v = this.view;
+    if (!v) return [((clientX - r.left) / r.width) * m.w, ((clientY - r.top) / r.height) * m.h];
+    // undo the turn: offset from the centre, rotated back by the yaw
+    const dx = ((clientX - r.left) / r.width - 0.5) * m.w;
+    const dy = ((clientY - r.top) / r.height - 0.5) * m.h;
+    const c = Math.cos(-v.yaw);
+    const sn = Math.sin(-v.yaw);
+    return [v.x + dx * c - dy * sn, v.z + dx * sn + dy * c];
   }
 
   /** Mission marks: a gold diamond on the target (live if in sight, else its post), a green ring at extraction. */
@@ -136,6 +146,15 @@ export class Minimap {
     const s = c.width / m.w;
     this.updateFog();
     g.imageSmoothingEnabled = false;
+    const v = this.view;
+    g.save();
+    if (v) {
+      g.fillStyle = '#08090b';
+      g.fillRect(0, 0, c.width, c.height);
+      g.translate(c.width / 2, c.height / 2);
+      g.rotate(v.yaw);
+      g.translate(-v.x * s, -v.z * s);
+    }
     g.drawImage(this.base, 0, 0, c.width, c.height);
     g.drawImage(this.fog, 0, 0, c.width, c.height);
     for (const u of w.units) {
@@ -212,6 +231,22 @@ export class Minimap {
       footprint.forEach(([x, z], i) => (i ? g.lineTo(x * s, z * s) : g.moveTo(x * s, z * s)));
       g.closePath();
       g.stroke();
+    }
+    g.restore();
+    if (v) {
+      // which way is north, on the rim
+      const rr = c.width / 2 - 8;
+      const nx = c.width / 2 + Math.sin(v.yaw) * rr;
+      const ny = c.height / 2 - Math.cos(v.yaw) * rr;
+      g.fillStyle = 'rgba(0,0,0,0.6)';
+      g.beginPath();
+      g.arc(nx, ny, 7, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#fff';
+      g.font = 'bold 10px system-ui, sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('N', nx, ny + 0.5);
     }
   }
 }
