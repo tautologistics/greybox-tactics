@@ -4,8 +4,10 @@
 import * as THREE from 'three';
 import { AGENT, CIVILIAN, EXTRACT_RADIUS, HOSTILE, MISSION_EXTRACT, MISSION_RUNNING, POLICE, isRoad, unitById, type GameMap, type Incident, type World } from '../sim/index.ts';
 import { EVENT_KINDS } from '../content/events.ts';
-import { POLICE_RESPONSE, WEAPONS } from '../content/combat.ts';
+import { POLICE_RESPONSE, SUPPRESS, WEAPONS } from '../content/combat.ts';
 import { roofTop, routeRoof, routeY, standY } from './height.ts';
+/** Suppression at which the pinned-down mark shows. */
+const SUPP_SHOW = 25;
 
 export const ACCENT = 0x1fb6ff;
 const AGENT_H = 0.9;
@@ -503,7 +505,7 @@ export class Scene {
         this.scene.remove(b);
         b.dispose();
       }
-      this.barCap = fighters * 3 + 48; // room for police, who arrive later
+      this.barCap = fighters * 4 + 64; // room for police, who arrive later
       const g = new THREE.PlaneGeometry(1, 1);
       const mk = (op: number): THREE.InstancedMesh => {
         const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: op, depthTest: false, depthWrite: false });
@@ -569,6 +571,7 @@ export class Scene {
         v.ring.visible = !dead;
         if (!dead) bi = this.bar(bi, x, z, u.hp / u.maxHp, sel, u.cover);
         if (!dead && u.weapon >= 0) bi = this.ammoBar(bi, x, z, u);
+        if (!dead && u.supp >= SUPP_SHOW) bi = this.suppMark(bi, x, z, u.supp);
         v.ring.position.set(x, ly + 0.02, z);
         (v.ring.material as THREE.MeshBasicMaterial).color.setHex(sel ? ACCENT : 0xbfbfbf);
         (v.ring.material as THREE.MeshBasicMaterial).opacity = sel ? 1 : 0.55;
@@ -615,7 +618,8 @@ export class Scene {
         // rooftop lookouts read orange so a sniper on a roof stands out
         this.hostMesh.setColorAt(hi, this.tmpC.setHex(dead ? 0x4a2626 : u.post ? (u.alert ? 0xff8a2a : 0xd2763a) : u.alert ? 0xff3b3b : 0xc85050));
         hi++;
-        if (!dead && (u.hp < u.maxHp || u.cover)) bi = this.bar(bi, x, z, u.hp / u.maxHp, false, u.cover);
+        if (!dead && (u.hp < u.maxHp || u.cover || u.supp >= SUPP_SHOW)) bi = this.bar(bi, x, z, u.hp / u.maxHp, false, u.cover);
+        if (!dead && u.supp >= SUPP_SHOW) bi = this.suppMark(bi, x, z, u.supp);
       } else if (u.kind === POLICE) {
         if (fogged && !this.visAt(u.x, u.y)) continue;
         if (!this.copMesh || pi >= this.copCap) {
@@ -626,7 +630,8 @@ export class Scene {
         this.copMesh!.setMatrixAt(pi, this.tmpM);
         this.copMesh!.setColorAt(pi, this.tmpC.setHex(dead ? 0x1d2a4a : u.alert ? 0x6fb0ff : 0x3d6fd8));
         pi++;
-        if (!dead && u.hp < u.maxHp) bi = this.bar(bi, x, z, u.hp / u.maxHp, false, u.cover);
+        if (!dead && (u.hp < u.maxHp || u.supp >= SUPP_SHOW)) bi = this.bar(bi, x, z, u.hp / u.maxHp, false, u.cover);
+        if (!dead && u.supp >= SUPP_SHOW) bi = this.suppMark(bi, x, z, u.supp);
       } else if (u.kind === CIVILIAN) {
         // civilians only where the squad can see now
         if ((this.fogMode === 'explored' || this.fogMode === 'full') && !this.visAt(u.x, u.y)) continue;
@@ -687,6 +692,22 @@ export class Scene {
     this.barFg.setColorAt(i, this.tmpC.setHex(c));
     this.tmpP.set(x, y, z);
     this.tmpM.compose(this.tmpP, this.camQ, this.tmpS.set(W + 0.04, 0.09, 1));
+    this.barBg.setMatrixAt(i, this.tmpM);
+    this.barBg.setColorAt(i, this.tmpC.setHex(0x111111));
+    return i + 1;
+  }
+
+  /** Pinned-down mark right of the health bar: a violet tick that grows with suppression. */
+  private suppMark(i: number, x: number, z: number, supp: number): number {
+    if (i + 1 > this.barCap) return i;
+    const f = supp / SUPPRESS.max;
+    const cx = 0.9 / 2 + 0.16;
+    const y = this.baseY + AGENT_H + 0.55;
+    this.tmpP.set(x + this.camRight.x * cx, y + this.camRight.y * cx, z + this.camRight.z * cx);
+    this.tmpM.compose(this.tmpP, this.camQ, this.tmpS.set(0.14, 0.1 + 0.26 * f, 1));
+    this.barFg.setMatrixAt(i, this.tmpM);
+    this.barFg.setColorAt(i, this.tmpC.setHex(f > 0.7 ? 0xe080ff : 0xa070d0));
+    this.tmpM.compose(this.tmpP, this.camQ, this.tmpS.set(0.2, 0.16 + 0.26 * f, 1));
     this.barBg.setMatrixAt(i, this.tmpM);
     this.barBg.setColorAt(i, this.tmpC.setHex(0x111111));
     return i + 1;

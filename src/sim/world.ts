@@ -12,7 +12,7 @@ import { nextInt, seedRng, type RngState } from './rng.ts';
 import { makeVision, packBits, tileLine, unpackBits, updateVision, type Vision } from './vision.ts';
 import { EVENT_KINDS, type EventKind } from '../content/events.ts';
 import { AGENT_BUILDS, STAT_EFFECT, capacity, type AgentBuild } from '../content/agents.ts';
-import { CARRY_MAX, HEIGHT, POLICE_RESPONSE, TOPUP_AFTER, COVER_PENALTY, COVER_SEEK_TILES, PICKUP_REACH, SWITCH_TICKS, DEFAULT_STANCE, HOSTILES_SEEK_COVER, LOOKOUT, STANCES, UNIT_TYPES, WEAPONS, CLOSE_RANGE } from '../content/combat.ts';
+import { CARRY_MAX, HEIGHT, POLICE_RESPONSE, TOPUP_AFTER, COVER_PENALTY, COVER_SEEK_TILES, PICKUP_REACH, SWITCH_TICKS, DEFAULT_STANCE, HOSTILES_SEEK_COVER, LOOKOUT, STANCES, UNIT_TYPES, WEAPONS, CLOSE_RANGE, SUPPRESS } from '../content/combat.ts';
 
 export const TICK_HZ = 20;
 export const TICK_MS = 1000 / TICK_HZ;
@@ -99,6 +99,8 @@ export interface Unit {
   /** Agents in a group attack order: top speed while closing in, the group's
    *  slowest, so a fast agent doesn't arrive alone (0 = no cap). */
   pace: number;
+  /** How rattled the unit is by fire aimed at it, 0 to SUPPRESS.max. */
+  supp: number;
   /** Cover held against the current target: 0 none, 1 half, 2 full (display only). */
   cover: number;
   /** Weapons carried (indexes into WEAPONS); `weapon` is the one in hand. */
@@ -400,6 +402,7 @@ function makeUnit(id: number, kind: number, x: number, y: number): Unit {
     postY: 0,
     build: -1,
     pace: 0,
+    supp: 0,
     cover: 0,
     inv: [],
     pickup: 0,
@@ -1502,6 +1505,7 @@ export function hitChance(w: World, u: Unit, t: Unit, weapon = u.weapon): number
   if (high) acc += HEIGHT.aim;
   if (u.post) acc -= LOOKOUT.aimPenalty;
   acc += STAT_EFFECT.aim * statDelta(u, 'aim');
+  if (u.supp) acc -= idiv(SUPPRESS.aim * u.supp, SUPPRESS.max);
   // cover only helps a unit that has stopped behind it
   if (!t.moving) acc -= COVER_PENALTY[coverFrom(w, t, u, high)];
   return acc < 5 ? 5 : acc > 95 ? 95 : acc;
@@ -1878,6 +1882,7 @@ function hostileThink(w: World, u: Unit): void {
     u.idle = 60 + nextInt(w.rng, 100);
     return;
   }
+  if (u.supp >= SUPPRESS.pin) return; // pinned down: hold rather than push on
   if (dist(u.x, u.y, u.lastX, u.lastY) > 2500 && (w.tick + u.id) % 20 === 0) chase(w, u, u.lastX, u.lastY);
 }
 
@@ -2051,6 +2056,7 @@ function policeThink(w: World, u: Unit): void {
       if (sq && !sq.leaving) sq.until = Math.max(sq.until, w.tick + (POLICE_RESPONSE.stay >> 1));
       return;
     }
+    if (u.supp >= SUPPRESS.pin) return; // pinned down: hold rather than push on
     if (dist(u.x, u.y, u.lastX, u.lastY) > 2500 && (w.tick + u.id) % 20 === 0) chase(w, u, u.lastX, u.lastY);
     return;
   }
@@ -2200,6 +2206,7 @@ function fire(w: World, u: Unit, t: Unit): void {
     y1 += nextInt(w.rng, 2401) - 1200;
   }
   w.shots.push({ tick: w.tick, from: u.id, to: t.id, x0: u.x, y0: u.y, x1, y1, hit: hit ? 1 : 0, weapon: u.weapon });
+  t.supp = Math.min(SUPPRESS.max, t.supp + wk.suppress);
   if (hit) hurt(w, t, u, wk.damage);
   else if (t.kind === HOSTILE) alertGroup(w, t.group, u.x, u.y);
   if (wk.noise >= 0) {
@@ -2227,6 +2234,7 @@ function topUp(u: Unit): void {
 function combat(w: World): void {
   if (w.shots.length) w.shots = w.shots.filter((s) => w.tick - s.tick < 6);
   for (const u of w.units) {
+    if (u.supp) u.supp = Math.max(0, u.supp - SUPPRESS.decay);
     if (u.hp <= 0 || u.weapon < 0) continue;
     if (u.cooldown > 0) {
       u.cooldown--;
@@ -2345,6 +2353,7 @@ export function hashWorld(w: World): string {
     h.int(u.post);
     h.int(u.build);
     h.int(u.pace);
+    h.int(u.supp);
   }
   h.int(w.squadHurtTick);
   for (const d of w.drops) {
@@ -2483,6 +2492,7 @@ export function restore(s: Snapshot): World {
       postY: u.postY ?? 0,
       build: u.build ?? -1,
       pace: u.pace ?? 0,
+      supp: u.supp ?? 0,
     })),
     nextId: c.nextId,
     incidents: c.incidents,

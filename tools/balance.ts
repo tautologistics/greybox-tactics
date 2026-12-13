@@ -159,7 +159,7 @@ function closeIn(w: World, ag: Unit[], hs: Unit[]) {
 }
 
 for (const close of [false, true]) {
-  console.log(`\n${`loadout (vs 2 squads, police${close ? ', close' : ''})`.padEnd(32)}win%  agents left  time`);
+  console.log(`\n${`loadout (vs 2 squads, police${close ? ', close' : ''})`.padEnd(36)}win%  agents left  time`);
   for (const lo of LOADOUTS) {
     let won = 0;
     let left = 0;

@@ -79,9 +79,9 @@ slice done), M3 Verticality (rooftops done). See `roadmap.md`.
 ## M4 left
 0. Chris to try the squad sheet and the four builds: do they play differently,
    is the scout too fragile, is the heavy too slow.
-1. SMGs are weak in every bot fight (SMG-only squads win under 5%). Give the
-   SMG a role (suppression, firing on the move, hip fire) rather than raw buffs,
-   since hostiles carry them too.
+1. ~~SMGs weak in every bot fight~~ done 2026-12-13 (suppression, gang machine
+   pistol, SMG buff; see decisions). Chris to judge whether the SMG now feels
+   like the all-rounder and whether the violet mark reads.
 2. Skills (lockpicking, hacking, hotwiring) once there is something to use them on.
 3. Arsenal breadth: grenades, smoke, flashbangs, melee, shields, mines.
 4. Agents beyond four: recruit and lose agents between missions (with M7).

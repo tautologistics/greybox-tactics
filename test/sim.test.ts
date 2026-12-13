@@ -1,4 +1,4 @@
-import { LOOKOUT, POLICE_RESPONSE, WEAPONS } from '../src/content/combat.ts';
+import { LOOKOUT, POLICE_RESPONSE, SUPPRESS, UNIT_TYPES, WEAPONS } from '../src/content/combat.ts';
 import { AGENT_BUILDS, capacity } from '../src/content/agents.ts';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -866,7 +866,8 @@ describe('mission', () => {
   });
 
   it('the guards hold their post while the other squads patrol', () => {
-    const w = make();
+    // practice alerts off: an alert near the post rightly draws the guards to look
+    const w = createWorld({ seed: 7, civilians: 0, hostiles: 4, mission: true, incidents: false });
     const ms = w.mission!;
     run(w, 2000);
     for (const u of w.units) if (u.group === ms.group && u.hp > 0) expect(dist(u.x, u.y, ms.postX, ms.postY)).toBeLessThan(8000);
@@ -1248,5 +1249,38 @@ describe('agent builds and loadouts', () => {
     // a squad replays exactly
     const r = runReplay(makeReplay(w));
     expect(r.units.find((u) => u.kind === AGENT)!.build).toBe(0);
+  });
+});
+
+describe('suppression', () => {
+  it('fire at a unit rattles it, spoils its aim, and fades', () => {
+    const w = createWorld({ seed: 4, civilians: 0, hostiles: 4, squad: [{ build: 1, kit: [1] }] });
+    const a = w.units.find((u) => u.kind === AGENT)!;
+    const h = w.units.find((u) => u.kind === HOSTILE)!;
+    h.x = a.x + 6000;
+    h.y = a.y;
+    h.layer = a.layer;
+    const calm = hitChance(w, h, a);
+    h.supp = SUPPRESS.max;
+    expect(hitChance(w, h, a)).toBeLessThan(calm);
+    expect(calm - hitChance(w, h, a)).toBeLessThanOrEqual(SUPPRESS.aim);
+    h.supp = 0;
+    a.hp = a.maxHp = 100000; // keep the fight going
+    let peak = 0;
+    for (let i = 0; i < 60 && h.hp > 0; i++) {
+      step(w);
+      peak = Math.max(peak, h.supp);
+    }
+    expect(peak).toBeGreaterThan(WEAPONS[1].suppress);
+    h.supp = 50;
+    h.hp = 0; // out of the fight: only the fade acts
+    run(w, 10);
+    expect(h.supp).toBe(50 - 10 * SUPPRESS.decay);
+  });
+
+  it('gangs carry machine pistols, not the agents\' SMG', () => {
+    expect(UNIT_TYPES[1].weapons).not.toContain(1);
+    expect(WEAPONS[LOOKOUT.weapon].id).toBe('mpistol');
+    expect(WEAPONS[1].damage).toBeGreaterThan(WEAPONS[4].damage);
   });
 });

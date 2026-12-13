@@ -76,6 +76,10 @@ The in-game `?` button lists every control. Short version:
   weapon to pack or drop it; strength caps the weight, and a load past half of
   it slows the agent. Long rifles are clumsy inside 10 m; shotguns reach 11 m.
   A group attack order closes in at the slowest member's pace.
+- **Suppression:** shots at a unit rattle it, hit or miss (SMGs most). A
+  rattled unit shoots worse, and pinned-down enemies stop pushing toward you. A
+  violet mark beside the health bar shows it. Gangs carry a cheaper machine
+  pistol (green); the SMG is the agents' all-round gun.
 - **Rooftops:** some buildings have walkable roofs (a faint blue tint) with a
   flight of stairs beside them. Tap or click a roof to send agents up; they
   climb the stairs and come back down the same way. From a roof they see

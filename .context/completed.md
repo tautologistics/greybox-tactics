@@ -1,5 +1,9 @@
 # Completed
 
+- 2026-12-13: SMGs get a job: suppression (shots rattle aim, pin enemies who
+  stop pushing, violet mark in the client), gangs and lookouts moved to a new
+  machine pistol, SMG buffed (11 dmg, 75 acc, falloff 12). SMG squads 3% -> 47%
+  open and 30% close, no loadout wins both. 2 sim tests (70 tests).
 - 2026-12-13: Agent builds and loadouts (M4 first slice): five stats per agent,
   four 15-point builds (scout, gunner, marksman, heavy), weapon weight against
   strength with a slowdown past half load, squad sheet to pick builds and kits,

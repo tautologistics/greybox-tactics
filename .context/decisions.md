@@ -265,3 +265,29 @@ Chris left the next item to me ("Keep going, its pick"). Design:
   rifle power, so the old unbuilt baseline got harder (4 vs 2 squads 60% -> 40%,
   mission with 2 squads, police and lookouts 30% -> 17%). The default built squad
   on that mission is at 27%, close to where the game was before.
+
+## 2026-12-13 SMGs get a job
+Chris: "Fix SMGs next". Why they lost: their low accuracy was flattened by cover
+(about 8% to hit a unit behind a wall at 12 m), and gangs carried the same gun,
+so every SMG buff made the enemy deadlier too and outcomes didn't move.
+Tried in bot fights (30 seeds, vs 2 squads with police) and dropped: cover as a
+percentage of hit chance instead of flat points, rattled units firing slower,
+suppression splashing onto neighbours. None changed SMG squads' results.
+Kept:
+- Suppression (SUPPRESS in content/combat.ts, weapon `suppress` per shot: pistol
+  4, SMG 10, rifle 6, shotgun 8, machine pistol 10). Builds up on the target hit
+  or miss, drains 1 a tick, costs up to 30 hit points of aim at full, and at 60+
+  hostiles and police stop pushing toward the last place they saw you. Client
+  draws a violet tick right of the health bar from 25. On its own it only moved
+  SMG squads from 3% to 7-17%, but it gives the SMG a support role.
+- Gangs now carry a machine pistol (old SMG numbers, 16 m range, 2 kg, green)
+  instead of the SMG; lookouts too. This decouples the agents' SMG from enemy
+  strength.
+- SMG buffed: damage 11 (was 9), accuracy 75 (was 70), falloff 12 (was 14).
+  Picked from four strengths: 12 damage + 78 accuracy + 20 m range made SMG squads
+  win 70/77% (dominant).
+Result (open / close quarters): all SMGs 47/30, all rifles 53/17, rifle + pistol
+50/3, default kits 47/30, all shotguns 3/20; mix probe: 2 rifles + 2 shotguns
+30/47, 2 SMGs + 2 rifles 50/13. No loadout wins both. Difficulty: 4 agents vs 2
+squads with police 23% -> 57%; mission with 2 squads, police and lookouts:
+default built squad 23% (27% before, within noise).

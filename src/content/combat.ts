@@ -31,16 +31,28 @@ export interface WeaponKind {
   /** Hit chance lost at point blank, fading to nothing at CLOSE_RANGE: long
    *  guns are clumsy up close. */
   close?: number;
+  /** Suppression each shot adds to its target, hit or miss (see SUPPRESS). */
+  suppress: number;
 }
+
+/**
+ * Suppression: shots at a unit shake it, hit or miss. A unit's suppression
+ * (0 to `max`) climbs with each shot at it and drains by `decay` a tick; at
+ * full it loses `aim` points of hit chance. Steady fire from an SMG keeps a
+ * target's head down so its friends can close in or line up a shot. At `pin`
+ * or more, hostiles and police stop pushing toward where they last saw you.
+ */
+export const SUPPRESS = { max: 100, decay: 1, aim: 30, pin: 60 };
 
 /** Distance inside which a weapon's `close` penalty applies. */
 export const CLOSE_RANGE = 10000;
 
 export const WEAPONS: WeaponKind[] = [
-  { id: 'pistol', label: 'Pistol', short: 'PST', color: '#d0d0d0', range: 20000, damage: 18, cooldown: 12, accuracy: 80, falloff: 12, moving: 15, noise: 0, mag: 12, reload: 30, kg: 1 },
-  { id: 'smg', label: 'SMG', short: 'SMG', color: '#7fd0ff', range: 18000, damage: 9, cooldown: 4, accuracy: 70, falloff: 14, moving: 10, noise: 0, mag: 30, reload: 44, kg: 3 },
-  { id: 'rifle', label: 'Long rifle', short: 'RFL', color: '#b98cff', range: 45000, damage: 45, cooldown: 42, accuracy: 92, falloff: 4, moving: 45, noise: 0, mag: 5, reload: 56, kg: 6, close: 50 },
-  { id: 'shotgun', label: 'Shotgun', short: 'SHG', color: '#ffb35a', range: 11000, damage: 40, cooldown: 18, accuracy: 88, falloff: 25, moving: 15, noise: 0, mag: 6, reload: 48, kg: 4 },
+  { id: 'pistol', label: 'Pistol', short: 'PST', color: '#d0d0d0', range: 20000, damage: 18, cooldown: 12, accuracy: 80, falloff: 12, moving: 15, noise: 0, mag: 12, reload: 30, kg: 1, suppress: 4 },
+  { id: 'smg', label: 'SMG', short: 'SMG', color: '#7fd0ff', range: 18000, damage: 11, cooldown: 4, accuracy: 75, falloff: 12, moving: 10, noise: 0, mag: 30, reload: 44, kg: 3, suppress: 10 },
+  { id: 'rifle', label: 'Long rifle', short: 'RFL', color: '#b98cff', range: 45000, damage: 45, cooldown: 42, accuracy: 92, falloff: 4, moving: 45, noise: 0, mag: 5, reload: 56, kg: 6, close: 50, suppress: 6 },
+  { id: 'shotgun', label: 'Shotgun', short: 'SHG', color: '#ffb35a', range: 11000, damage: 40, cooldown: 18, accuracy: 88, falloff: 25, moving: 15, noise: 0, mag: 6, reload: 48, kg: 4, suppress: 8 },
+  { id: 'mpistol', label: 'Machine pistol', short: 'MPL', color: '#7fe0b0', range: 16000, damage: 9, cooldown: 4, accuracy: 70, falloff: 14, moving: 10, noise: 0, mag: 30, reload: 44, kg: 2, suppress: 10 },
 ];
 
 export interface UnitType {
@@ -58,7 +70,7 @@ export interface UnitType {
 /** Index 0 = the player's agents, 1 = hostiles, 2 = police. */
 export const UNIT_TYPES: UnitType[] = [
   { id: 'agent', hp: 100, weapons: [1, 2, 1, 0], spot: 28000, tactics: 70 },
-  { id: 'hostile', hp: 80, weapons: [0, 1, 1, 3], spot: 24000, tactics: 25 },
+  { id: 'hostile', hp: 80, weapons: [0, 4, 4, 3], spot: 24000, tactics: 25 },
   { id: 'police', hp: 70, weapons: [0, 3, 0], spot: 26000, tactics: 45 },
 ];
 
@@ -139,8 +151,8 @@ export const HEIGHT = {
 
 /** Rooftop lookouts: a hostile posted on a roof near where its squad starts (every other squad). */
 export const LOOKOUT = {
-  /** Weapon carried (index into WEAPONS): an SMG, so a lookout watches and warns more than it snipes. */
-  weapon: 1,
+  /** Weapon carried (index into WEAPONS): a machine pistol, so a lookout watches and warns more than it snipes. */
+  weapon: 4,
   /** Only roofs within this many tiles of the squad's start. */
   reach: 28,
   /** Lowest roof worth posting on (decimetres). */
