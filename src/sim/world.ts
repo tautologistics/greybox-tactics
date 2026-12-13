@@ -12,7 +12,7 @@ import { nextInt, seedRng, type RngState } from './rng.ts';
 import { makeVision, packBits, tileLine, unpackBits, updateVision, type Vision } from './vision.ts';
 import { EVENT_KINDS, type EventKind } from '../content/events.ts';
 import { DRIVEN, PARKED, TRAFFIC, applyCells, arrivalCar, exitSpot, onCar, parkedFromMap, planDrive, spawnTraffic, stamp, stepVehicles, unstamp, vehicleById, type Vehicle } from './vehicle.ts';
-import { GANG_BACKUP, PAINT_GANG, PAINT_POLICE, VEHICLE } from '../content/vehicles.ts';
+import { EMS, GANG_BACKUP, PAINT_AMBULANCE, PAINT_FIRE, PAINT_GANG, PAINT_POLICE, VEHICLE } from '../content/vehicles.ts';
 import { AGENT_BUILDS, STAT_EFFECT, capacity, type AgentBuild } from '../content/agents.ts';
 import { CARRY_MAX, HEIGHT, POLICE_RESPONSE, TOPUP_AFTER, COVER_PENALTY, COVER_SEEK_TILES, PICKUP_REACH, SWITCH_TICKS, DEFAULT_STANCE, HOSTILES_SEEK_COVER, LOOKOUT, STANCES, UNIT_TYPES, WEAPONS, CLOSE_RANGE, SUPPRESS, REACTION, DUTY, AWARE, GANG, PACE, ZONE, POLICE_HEAT, GANG_WORD } from '../content/combat.ts';
 
@@ -158,6 +158,13 @@ export interface Unit {
   hold: number;
   /** Agents: more dropped weapons to fetch after `pickup`, in order (a pick-up list). */
   loot: number[];
+  /** Civilians at work: 0 none, 1 firefighter, 2 paramedic. */
+  job: number;
+  /** A casualty a paramedic has seen to (treated, or covered if dead). */
+  tended: number;
+  /** A paramedic: the casualty they're with, and ticks spent with them. */
+  care: number;
+  careT: number;
 }
 
 /** Route legs stride: [x, y, endIdx, hold]. */
@@ -345,6 +352,8 @@ export interface WorldOptions {
   traffic?: number;
   /** Police squads and gang backup arrive by car along the roads (off: police appear near the scene on foot, and gangs get no backup). */
   arrivals?: boolean;
+  /** Fire engines come for burning cars and ambulances for people down. */
+  ems?: boolean;
   /** Gang squads that hold a guarded hideout instead of walking the streets. */
   hideouts?: number;
   /** Agents pick up any gun they walk over (off: only the ones they are sent for). */
@@ -460,6 +469,23 @@ export interface World {
   backups: number;
   backupAt: number;
   nextGang: number;
+  /** Fire engines and ambulances called or on their way (see EMS). */
+  calls: EmsCall[];
+}
+
+/** An emergency call: 1 fire (target = the burning car's id) or 2 casualties (at x, y). */
+export interface EmsCall {
+  kind: number;
+  target: number;
+  x: number;
+  y: number;
+  /** 0 waiting to set off (at `due`), 1 driving there, 2 working, 3 leaving. */
+  state: number;
+  due: number;
+  /** The vehicle once sent, crew-ticks of spraying, and when it got there or finished. */
+  car: number;
+  work: number;
+  since: number;
 }
 
 /** Word on its way to a gang squad: where the agents were seen, and whether to come and help. */
@@ -564,6 +590,10 @@ function makeUnit(id: number, kind: number, x: number, y: number): Unit {
     board: 0,
     hold: 0,
     loot: [],
+    job: 0,
+    tended: 0,
+    care: 0,
+    careT: 0,
   };
 }
 
@@ -591,6 +621,7 @@ export function createWorld(o: WorldOptions): World {
     squad: (o.squad ?? []).filter((q) => AGENT_BUILDS[q.build]).slice(0, 12),
     traffic: Math.max(0, Math.min(200, o.traffic ?? 0)),
     arrivals: o.arrivals ?? false,
+    ems: o.ems ?? false,
     hideouts: Math.max(0, Math.min(8, o.hideouts ?? 0)),
     autoPickup: o.autoPickup ?? true,
   };
@@ -632,6 +663,7 @@ export function createWorld(o: WorldOptions): World {
     backups: 0,
     backupAt: 0,
     nextGang: 900,
+    calls: [],
   };
   w.vehicles = parkedFromMap(w);
   if (opts.traffic) spawnTraffic(w, opts.traffic);
@@ -1721,6 +1753,7 @@ function arrive(u: Unit): void {
 }
 
 function civilianThink(w: World, u: Unit): void {
+  if (u.job) return; // fire crews and paramedics answer to their call (see emsStep)
   if (u.react) {
     // reactions get a bigger path budget than idle wandering
     if (w.stats.pathsThisTick >= CIV_PATHS_PER_TICK + REACT_PATHS_PER_TICK) return;
@@ -1817,7 +1850,7 @@ function reactCrowd(w: World, inc: Incident, k: EventKind): void {
   const maxX = m.w * TILE;
   const maxY = m.h * TILE;
   for (const u of w.units) {
-    if (u.kind !== CIVILIAN) continue;
+    if (u.kind !== CIVILIAN || u.job || u.hp <= 0) continue;
     const d = dist(u.x, u.y, inc.x, inc.y);
     if (d > k.hear) continue;
     const los = d <= VIEW_MM && tileLine(m, tileOf(u.x), tileOf(u.y), etx, ety);
@@ -2840,7 +2873,7 @@ function clearScene(w: World, u: Unit, sq: PoliceSquad): void {
   const maxX = w.map.w * TILE;
   const maxY = w.map.h * TILE;
   for (const c of w.units) {
-    if (c.kind !== CIVILIAN || c.mood === FLEEING || c.react) continue;
+    if (c.kind !== CIVILIAN || c.job || c.mood === FLEEING || c.react) continue;
     const d = dist(c.x, c.y, sq.x, sq.y);
     if (d >= P.cordon || dist(c.x, c.y, u.x, u.y) > P.clearReach) continue;
     // already walking out past the line
@@ -3405,7 +3438,196 @@ function unloadCar(w: World, v: Vehicle): void {
   } else if (v.role === 2) {
     const u = riders.find((x) => x.hp > 0);
     if (u) alertGroup(w, v.group, u.lastX, u.lastY);
+  } else {
+    const c = w.calls.find((q) => q.car === v.id);
+    if (c && c.state === 1) {
+      c.state = 2;
+      c.since = w.tick;
+    }
   }
+}
+
+// ---------------------------------------------------------------- emergency services
+
+/** Gunfire close to (x, y) lately: crews hold back. */
+function unsafe(w: World, x: number, y: number): boolean {
+  const gun = 0; // EVENT_KINDS[0] is gunfire
+  for (const inc of w.incidents) {
+    if ((inc.kind === gun || inc.kind === EV_BOOM) && w.tick - inc.tick < EMS.safeFor && dist(inc.x, inc.y, x, y) <= EMS.safeReach) return true;
+  }
+  return false;
+}
+
+/** Someone down who a paramedic should see to: hurt civilians and officers, and the dead (not agents). */
+function casualty(u: Unit): boolean {
+  if (u.kind === AGENT || u.tended || u.ride || u.job) return false;
+  if (u.hp <= 0) return true;
+  return (u.kind === CIVILIAN || u.kind === POLICE) && u.hp < u.maxHp;
+}
+
+function crewOf(w: World, c: EmsCall): Unit[] {
+  const out: Unit[] = [];
+  for (const u of w.units) if (u.job && u.group === -c.car) out.push(u);
+  return out;
+}
+
+/** Calls in, vehicles out, crews at work, and home again. */
+function emsStep(w: World): void {
+  const E = EMS;
+  if (w.opts.ems && w.tick % 10 === 0) {
+    // new calls: a burning car, or people down away from any open call
+    for (const v of w.vehicles) {
+      if (!v.burn || v.wreck || w.calls.some((c) => c.kind === 1 && c.target === v.id)) continue;
+      w.calls.push({ kind: 1, target: v.id, x: v.x, y: v.y, state: 0, due: w.tick + E.fireDelay, car: 0, work: 0, since: 0 });
+    }
+    for (const u of w.units) {
+      if (!casualty(u)) continue;
+      if (w.calls.some((c) => c.kind === 2 && c.state < 3 && dist(c.x, c.y, u.x, u.y) <= E.scene)) continue;
+      w.calls.push({ kind: 2, target: 0, x: u.x, y: u.y, state: 0, due: w.tick + E.ambulanceDelay, car: 0, work: 0, since: 0 });
+    }
+  }
+  for (let i = 0; i < w.calls.length; i++) {
+    const c = w.calls[i];
+    if (c.state === 0) {
+      if (w.tick < c.due) continue;
+      const fireOut = c.kind === 1 && (() => {
+        const v = vehicleById(w, c.target);
+        return !v || !v.burn || v.wreck;
+      })();
+      if (fireOut) {
+        w.calls.splice(i--, 1);
+        continue;
+      }
+      let out = 0;
+      for (const q of w.calls) if (q.state === 1 || q.state === 2) out++;
+      if (out >= E.max || unsafe(w, c.x, c.y)) {
+        c.due = w.tick + 40;
+        continue;
+      }
+      const car = arrivalCar(w, c.x, c.y, VEHICLE.arriveFrom, c.kind === 1 ? 3 : 4, c.kind === 1 ? PAINT_FIRE : PAINT_AMBULANCE);
+      if (!car) {
+        w.calls.splice(i--, 1);
+        continue;
+      }
+      c.car = car.id;
+      c.state = 1;
+      c.since = w.tick;
+      for (const u of crewCar(w, car, CIVILIAN, E.crew, -car.id)) {
+        u.job = c.kind;
+        u.maxSpeed = u.speed = AGENT_SPEED;
+      }
+      continue;
+    }
+    if (c.state === 1) continue; // driving: unloadCar moves it on
+    const crew = crewOf(w, c).filter((u) => u.hp > 0);
+    const car = vehicleById(w, c.car);
+    if (c.state === 2) {
+      let done = !crew.length || w.tick - c.since > E.maxOnScene;
+      if (!done && c.kind === 1) done = fightFire(w, c, crew);
+      else if (!done) done = treat(w, c, crew);
+      if (done) {
+        c.state = 3;
+        c.since = w.tick;
+        for (const u of crew) {
+          u.goalX = u.x;
+          u.goalY = u.y;
+        }
+      }
+      continue;
+    }
+    // leaving: linger, then walk back to the vehicle and drive off together
+    if (w.tick - c.since < E.linger) continue;
+    const home = !car || car.wreck || car.burn;
+    let aboard = true;
+    for (const u of crew) {
+      if (home) break;
+      if (dist(u.x, u.y, car.x, car.y) > VEHICLE.board) {
+        aboard = false;
+        if (!u.moving) {
+          const [tx, ty] = nearestWalkable(w.map, tileOf(car.x), tileOf(car.y));
+          routeUnit(w, u, tileCenter(tx), tileCenter(ty));
+          u.speed = u.maxSpeed;
+        }
+      }
+    }
+    if (!aboard && w.tick - c.since < E.linger + 600) continue;
+    // off they go (the fallen stay, like anyone else)
+    const ids = new Set(crew.map((u) => u.id));
+    w.units = w.units.filter((u) => !ids.has(u.id));
+    if (car && !car.wreck && !car.burn) {
+      if (car.mode === PARKED) unstamp(w, car);
+      w.vehicles = w.vehicles.filter((v) => v !== car);
+    }
+    w.calls.splice(i--, 1);
+  }
+}
+
+/** Firefighters close in and spray; true once the fire is out (or it blew). */
+function fightFire(w: World, c: EmsCall, crew: Unit[]): boolean {
+  const v = vehicleById(w, c.target);
+  if (!v || !v.burn || v.wreck) return true;
+  if (unsafe(w, v.x, v.y)) return false;
+  for (const u of crew) {
+    const d = dist(u.x, u.y, v.x, v.y);
+    if (d <= EMS.sprayReach) {
+      if (u.moving) stopHere(u);
+      [u.fx, u.fy] = normalize(v.x - u.x, v.y - u.y);
+      c.work++;
+    } else if (!u.moving) {
+      const [tx, ty] = nearestWalkable(w.map, tileOf(v.x + idiv((u.x - v.x) * 2, 3)), tileOf(v.y + idiv((u.y - v.y) * 2, 3)));
+      routeUnit(w, u, tileCenter(tx), tileCenter(ty));
+      u.speed = u.maxSpeed;
+    }
+  }
+  if (c.work < EMS.douse) return false;
+  // out in time: a burnt-out shell, no blast
+  v.burn = 0;
+  v.wreck = 1;
+  v.hp = 0;
+  return true;
+}
+
+/** Paramedics go to each casualty in turn; true once all near the call are seen to. */
+function treat(w: World, c: EmsCall, crew: Unit[]): boolean {
+  if (unsafe(w, c.x, c.y)) return false;
+  const left: Unit[] = [];
+  for (const u of w.units) if (casualty(u) && dist(u.x, u.y, c.x, c.y) <= EMS.scene) left.push(u);
+  if (!left.length) return true;
+  for (const m of crew) {
+    let t = m.care ? unitById(w, m.care) : undefined;
+    if (!t || !casualty(t)) {
+      m.care = 0;
+      let bd = Infinity;
+      t = undefined;
+      for (const x of left) {
+        if (crew.some((o) => o !== m && o.care === x.id)) continue;
+        const d = dist(m.x, m.y, x.x, x.y);
+        if (d < bd) {
+          bd = d;
+          t = x;
+        }
+      }
+      if (!t) continue;
+      m.care = t.id;
+      m.careT = 0;
+    }
+    if (dist(m.x, m.y, t.x, t.y) > EMS.tendReach) {
+      if (!m.moving) {
+        const [tx, ty] = nearestWalkable(w.map, tileOf(t.x), tileOf(t.y));
+        routeUnit(w, m, tileCenter(tx), tileCenter(ty));
+        m.speed = m.maxSpeed;
+      }
+      continue;
+    }
+    if (m.moving) stopHere(m);
+    [m.fx, m.fy] = normalize(t.x - m.x, t.y - m.y);
+    if (++m.careT < EMS.tend) continue;
+    // patched up, or covered over
+    t.tended = 1;
+    if (t.hp > 0) t.hp = t.maxHp;
+    m.care = 0;
+  }
+  return false;
 }
 
 /** Cars that have reached the end of their run let their squads out. */
@@ -3563,6 +3785,7 @@ export function step(w: World): void {
   arrivals(w);
   carFires(w);
   gangBackup(w);
+  emsStep(w);
   for (const u of w.units) {
     if (u.ride) continue;
     moveUnit(u);
@@ -3603,6 +3826,17 @@ export function hashWorld(w: World): string {
   h.int(w.backups);
   h.int(w.backupAt);
   h.int(w.nextGang);
+  for (const c of w.calls) {
+    h.int(c.kind);
+    h.int(c.target);
+    h.int(c.x);
+    h.int(c.y);
+    h.int(c.state);
+    h.int(c.due);
+    h.int(c.car);
+    h.int(c.work);
+    h.int(c.since);
+  }
   for (const q of w.warns) {
     h.int(q.group);
     h.int(q.x);
@@ -3658,6 +3892,10 @@ export function hashWorld(w: World): string {
     for (const v of u.legs) h.int(v);
     h.int(u.hold);
     h.int(u.loot.length);
+    h.int(u.job);
+    h.int(u.tended);
+    h.int(u.care);
+    h.int(u.careT);
     h.int(u.mood);
     h.int(u.react);
     h.int(u.hp);
@@ -3765,6 +4003,7 @@ export interface Snapshot {
   backups?: number;
   backupAt?: number;
   nextGang?: number;
+  calls?: EmsCall[];
 }
 
 export function snapshot(w: World): Snapshot {
@@ -3803,6 +4042,7 @@ export function snapshot(w: World): Snapshot {
       backups: w.backups,
       backupAt: w.backupAt,
       nextGang: w.nextGang,
+      calls: w.calls,
     }),
   );
 }
@@ -3865,6 +4105,10 @@ export function restore(s: Snapshot): World {
       board: u.board ?? 0,
       hold: u.hold ?? 0,
       loot: u.loot ?? [],
+      job: u.job ?? 0,
+      tended: u.tended ?? 0,
+      care: u.care ?? 0,
+      careT: u.careT ?? 0,
     })),
     nextId: c.nextId,
     incidents: c.incidents,
@@ -3896,9 +4140,11 @@ export function restore(s: Snapshot): World {
     backups: c.backups ?? 0,
     backupAt: c.backupAt ?? 0,
     nextGang: c.nextGang ?? 900,
+    calls: c.calls ?? [],
   };
   c.opts.traffic ??= 0;
   c.opts.arrivals ??= false;
+  c.opts.ems ??= false;
   c.opts.hideouts ??= 0;
   c.opts.autoPickup ??= true;
   w.vehicles = parkedFromMap(w);

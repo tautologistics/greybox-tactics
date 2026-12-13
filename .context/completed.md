@@ -1,5 +1,11 @@
 # Completed
 
+- 2026-12-13: Emergency services (EMS table, `ems` option, `w.calls`): a fire
+  engine (role 3) comes for a burning car and its crew sprays it out before it
+  blows (wreck, no blast); an ambulance (role 4) comes once people are down and
+  paramedics treat hurt civilians/officers to full and cover the dead
+  (`Unit.tended`). Crews wait while there's gunfire nearby, then drive off.
+  Crew are civilians with `Unit.job`; dead civilians now lie down. 5 tests.
 - 2026-12-13: Cars: damage (strays, Fire here, blasts, crashes), burning,
   bail-out, explosions with chain damage, wrecks; run-overs by stance
   (`Stance.runOver`); drive-by from passengers; riders shielded by the car;

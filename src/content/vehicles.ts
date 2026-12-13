@@ -62,6 +62,41 @@ export const VEHICLE = {
 /** Paint index of a police car, and of a gang car (after the six traffic colours). */
 export const PAINT_POLICE = 6;
 export const PAINT_GANG = 7;
+export const PAINT_FIRE = 8;
+export const PAINT_AMBULANCE = 9;
+
+/**
+ * Emergency services. A fire engine comes for a burning car and its crew puts
+ * the fire out before it blows (leaving a burnt-out shell). An ambulance comes
+ * once people are down; paramedics treat hurt civilians and officers and cover
+ * the dead. Both wait while there's shooting close to the scene. Times in
+ * ticks, distances in mm.
+ */
+export const EMS = {
+  /** From a car catching fire to the fire engine setting off. */
+  fireDelay: 80,
+  /** From someone going down to the ambulance setting off. */
+  ambulanceDelay: 300,
+  /** Crew per vehicle. */
+  crew: 2,
+  /** A firefighter sprays from this close; the fire is out after this many crew-ticks of spraying. */
+  sprayReach: 7000,
+  douse: 120,
+  /** A paramedic works within this close of a casualty, for this long each. */
+  tendReach: 1500,
+  tend: 100,
+  /** Casualties within this distance of the call are treated on the same visit. */
+  scene: 25000,
+  /** No setting off (or working) while there was gunfire this close lately (ticks). */
+  safeReach: 30000,
+  safeFor: 200,
+  /** Most vehicles out at once (fire engines and ambulances together). */
+  max: 3,
+  /** After the job: hang about this long, then drive off. */
+  linger: 200,
+  /** Give up and leave after this long on the scene. */
+  maxOnScene: 2400,
+};
 
 /** Gangs call in backup by car while they hunt the squad. */
 export const GANG_BACKUP = {

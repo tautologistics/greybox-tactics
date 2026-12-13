@@ -171,7 +171,7 @@ export class Scene {
   private tmpP = new THREE.Vector3();
   private agentMat = new THREE.MeshLambertMaterial({ color: 0xd8d8d8 });
   private agentSelMat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x0a3d5c });
-  private civMat = new THREE.MeshLambertMaterial({ color: 0x8a8a8a });
+  private civMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
   private agentGeo: THREE.BufferGeometry;
   private agentDeadMat = new THREE.MeshLambertMaterial({ color: 0x5a5a5a });
   private hostMesh!: THREE.InstancedMesh;
@@ -749,14 +749,18 @@ export class Scene {
       } else if (u.kind === CIVILIAN) {
         // civilians only where the squad can see now
         if ((this.fogMode === 'explored' || this.fogMode === 'full') && !this.visAt(u.x, u.y)) continue;
-        this.tmpQ.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
-        this.tmpM.compose(this.tmpP.set(x, 0, z), this.tmpQ, this.tmpS.set(1, 1, 1));
-        this.civMesh.setMatrixAt(ci++, this.tmpM);
+        // lying down when dead; a paramedic's sheet shows pale. Fire crews red, paramedics white.
+        this.tmpQ.setFromEuler(this.tmpE.set(0, yaw, dead ? Math.PI / 2 : 0, "YXZ"));
+        this.tmpM.compose(this.tmpP.set(x, dead ? 0.25 : 0, z), this.tmpQ, this.tmpS.set(1, 1, 1));
+        this.civMesh.setMatrixAt(ci, this.tmpM);
+        const col = dead ? (u.tended ? 0xd8d6c8 : 0x4a4646) : u.job === 1 ? 0xc8401e : u.job === 2 ? 0xeef4f4 : 0x8a8a8a;
+        this.civMesh.setColorAt(ci++, this.tmpC.setHex(col));
       }
     }
     for (let k = wi; k < this.wpPool.length; k++) this.wpPool[k].visible = false;
     this.civMesh.count = ci;
     this.civMesh.instanceMatrix.needsUpdate = true;
+    if (this.civMesh.instanceColor) this.civMesh.instanceColor.needsUpdate = true;
     this.hostMesh.count = hi;
     if (this.copMesh) {
       this.copMesh.count = pi;
@@ -1181,8 +1185,8 @@ export class Scene {
       this.carBody.setMatrixAt(n, this.tmpM);
       this.carTop.setMatrixAt(n, this.tmpM);
       const sel = ours && v.riders.some((id) => selected.has(id));
-      let paint = ours ? (sel ? ACCENT : 0x5aa6c8) : v.role === 1 ? 0x2a4f9e : v.role === 2 ? 0x5a2a6e : CAR_PAINT[v.paint % CAR_PAINT.length];
-      let roof = v.role === 1 ? 0xe8eef8 : 0x1c1d22;
+      let paint = ours ? (sel ? ACCENT : 0x5aa6c8) : v.role === 1 ? 0x2a4f9e : v.role === 2 ? 0x5a2a6e : v.role === 3 ? 0xb0281c : v.role === 4 ? 0xe8ecec : CAR_PAINT[v.paint % CAR_PAINT.length];
+      let roof = v.role === 1 || v.role === 3 ? 0xe8eef8 : v.role === 4 ? 0xc03030 : 0x1c1d22;
       if (v.wreck) {
         paint = 0x1a1817;
         roof = 0x0d0d0d;

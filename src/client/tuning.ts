@@ -4,7 +4,7 @@
 // the next tick (entries marked `city` only when the next city is built).
 // Values are shown in everyday units and stored back as the sim's integers.
 import { AWARE, DUTY, GANG, HEIGHT, LOOKOUT, PACE, POLICE_RESPONSE, POLICE_HEAT, GANG_WORD, REACTION, STANCES, SUPPRESS, UNIT_TYPES, WEAPONS, ZONE } from '../content/combat.ts';
-import { GANG_BACKUP, VEHICLE } from '../content/vehicles.ts';
+import { EMS, GANG_BACKUP, VEHICLE } from '../content/vehicles.ts';
 
 export type Unit = 'm' | 's' | 'm/s' | '%' | 'pts' | 'pts/tick' | 'kg' | 'tiles' | 'dm' | 'hp' | '';
 
@@ -164,6 +164,16 @@ add('Traffic', 'Arrivals', 'VEHICLE', V, 'arriveFrom', 'm', 'Police and gang car
 add('Traffic', 'Arrivals', 'GANG_BACKUP', GANG_BACKUP, 'every', 's', 'Gang backup every', 'While a gang hunts you, another car of gang members comes this often (0 = never).');
 add('Traffic', 'Arrivals', 'GANG_BACKUP', GANG_BACKUP, 'max', '', 'Most gang backup cars', 'Gang backup cars in one city.');
 add('Traffic', 'Arrivals', 'GANG_BACKUP', GANG_BACKUP, 'squad', '', 'Gang members per car', 'How many gang members each backup car brings.');
+add('Traffic', 'Emergency services', 'EMS', EMS, 'fireDelay', 's', 'Fire engine sets off after', 'From a car catching fire to the fire engine setting off.');
+add('Traffic', 'Emergency services', 'EMS', EMS, 'douse', 's', 'Spraying to put a fire out', 'Seconds of spraying by one firefighter (two share it) to put a burning car out.');
+add('Traffic', 'Emergency services', 'EMS', EMS, 'sprayReach', 'm', 'Spray reach', 'Firefighters spray from this close.');
+add('Traffic', 'Emergency services', 'EMS', EMS, 'ambulanceDelay', 's', 'Ambulance sets off after', 'From someone going down to the ambulance setting off.');
+add('Traffic', 'Emergency services', 'EMS', EMS, 'tend', 's', 'Time with each casualty', 'How long a paramedic spends with each person before moving on.');
+add('Traffic', 'Emergency services', 'EMS', EMS, 'scene', 'm', 'Scene size', 'Casualties within this distance are seen to on one visit.');
+add('Traffic', 'Emergency services', 'EMS', EMS, 'safeReach', 'm', 'Wait while shooting within', 'Crews wait while there has been gunfire or a blast this close lately.');
+add('Traffic', 'Emergency services', 'EMS', EMS, 'safeFor', 's', 'Quiet needed', 'How long it must be quiet before crews go in.');
+add('Traffic', 'Emergency services', 'EMS', EMS, 'crew', '', 'Crew per vehicle', 'Firefighters or paramedics in each vehicle.');
+add('Traffic', 'Emergency services', 'EMS', EMS, 'max', '', 'Most out at once', 'Fire engines and ambulances out at the same time.');
 
 // ---- weapons
 for (const wk of WEAPONS) {

@@ -74,6 +74,10 @@ The in-game `?` button lists every control. Short version:
 - **Driving:** the driver's stance decides who the car runs over (Covert:
   nobody; Ready: gangs and police; Aggressive: anyone). Passengers shoot from
   the car. Police and gang backup drive in by car.
+- **Emergency services:** a fire engine comes for a burning car and, if it gets
+  there in time, its crew puts the fire out. An ambulance comes when people are
+  down; paramedics patch up the hurt and cover the dead. Both wait out the
+  shooting.
 - **Ammo:** guns hold a magazine and reload when empty (a strip under the
   health bar shows rounds or reload progress); agents draw a loaded spare
   rather than reload mid-fight, and top up between fights. An X marks each hit.

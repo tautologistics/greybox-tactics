@@ -91,6 +91,8 @@ interface Settings {
   autoPickup: boolean;
   /** Police and gang backup drive in by car. */
   arrivals: boolean;
+  /** Fire engines and ambulances come out. */
+  ems: boolean;
   /** The squad for the next city: a build and the weapons it packs (first = in hand). */
   squad: SquadMember[];
   seed: number;
@@ -122,6 +124,7 @@ const DEFAULTS: Settings = {
   hideouts: 2,
   autoPickup: true,
   arrivals: true,
+  ems: true,
   squad: defaultSquad(),
   seed: 1,
 };
@@ -214,7 +217,7 @@ const rig = new CameraRig(64, 64);
 const mini = new Minimap($<HTMLCanvasElement>('mini'));
 
 function newWorld(seed: number): void {
-  world = createWorld({ seed, squad: settings.squad, civilians: settings.civs, incidents: settings.incidents, size: settings.mapSize, hostiles: settings.hostiles, police: settings.police, mission: settings.mission, lookouts: settings.lookouts, hideouts: settings.hideouts, autoPickup: settings.autoPickup, arrivals: settings.arrivals, traffic: settings.traffic ? trafficFor(settings.mapSize) * settings.traffic : 0 });
+  world = createWorld({ seed, squad: settings.squad, civilians: settings.civs, incidents: settings.incidents, size: settings.mapSize, hostiles: settings.hostiles, police: settings.police, mission: settings.mission, lookouts: settings.lookouts, hideouts: settings.hideouts, autoPickup: settings.autoPickup, arrivals: settings.arrivals, ems: settings.ems, traffic: settings.traffic ? trafficFor(settings.mapSize) * settings.traffic : 0 });
   downSeen.clear();
   lastHurtSeen = -1;
   lastFightTick = -100000;
@@ -1423,6 +1426,7 @@ function syncSettingsForm(): void {
   ($('sLookouts') as HTMLInputElement).checked = settings.lookouts;
   ($('sAutoPickup') as HTMLInputElement).checked = settings.autoPickup;
   ($('sArrivals') as HTMLInputElement).checked = settings.arrivals;
+  ($('sEms') as HTMLInputElement).checked = settings.ems;
   ($('sXray') as HTMLInputElement).checked = settings.xray;
   ($('sMiniTurn') as HTMLInputElement).checked = settings.miniTurn;
   ($('sContact') as HTMLSelectElement).value = settings.onContact;
@@ -1467,6 +1471,7 @@ bindCheck('sMission', 'mission');
 bindCheck('sLookouts', 'lookouts');
 bindCheck('sAutoPickup', 'autoPickup');
 bindCheck('sArrivals', 'arrivals');
+bindCheck('sEms', 'ems');
 $('lootTakeBtn').addEventListener('click', takeLoot);
 bindCheck('sXray', 'xray', () => (scene.xray = settings.xray));
 bindCheck('sMiniTurn', 'miniTurn');
