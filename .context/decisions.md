@@ -450,3 +450,5 @@ too. Police groups (>= 1000) and lone units (group 0) are left out.
   (GANG_BACKUP) sends a car of a new gang group (ids from 900) while a gang
   hunts the squad. Police/gang/wrecked/burning cars can't be boarded
   (hotwiring is pushed back).
+
+- 2026-12-13: Ctrl is the order modifier, Cmd and Space pan (Chris: no right-click required). With agents selected, Ctrl+click moves, Ctrl+drag sets facing and, further out, width; Shift adds as waypoint; Ctrl+Shift+click (or Cmd+Shift+click) is a hold point; Ctrl+click on an agent still toggles it; with nothing selected Ctrl+drag still pans. Touch keeps press-and-hold then drag. Ctrl over Cmd because Windows and Linux have no Cmd, and on a Mac Ctrl+click is already a right-click.

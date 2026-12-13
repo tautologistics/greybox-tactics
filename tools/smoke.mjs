@@ -36,7 +36,7 @@ try { w.eval(js); } catch (e) { errors.push('eval: ' + e.stack); }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const canvas = w.document.getElementById('view');
 function ptr(type, target, x, y, o = {}) {
-  const e = new w.MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: o.button ?? 0, shiftKey: !!o.shift, altKey: !!o.alt });
+  const e = new w.MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: o.button ?? 0, shiftKey: !!o.shift, altKey: !!o.alt, ctrlKey: !!o.ctrl, metaKey: !!o.meta });
   Object.defineProperty(e, 'pointerId', { value: o.id ?? 1 });
   Object.defineProperty(e, 'pointerType', { value: o.type ?? 'mouse' });
   target.dispatchEvent(e);
@@ -95,7 +95,7 @@ console.log(JSON.stringify({ordersAfterMouse, ordersAfterTouch, yaw0, yaw1, pitc
   w.dispatchEvent(new w.KeyboardEvent('keyup', { key: ' ', code: 'Space', bubbles: true }));
   const spacePan = Math.hypot(r.t.x - x0, r.t.z - z0);
   const x1 = r.t.x, z1 = r.t.z;
-  const e1 = new w.MouseEvent('pointerdown', { bubbles: true, clientX: 500, clientY: 400, button: 0, ctrlKey: true });
+  const e1 = new w.MouseEvent('pointerdown', { bubbles: true, clientX: 500, clientY: 400, button: 0, metaKey: true });
   Object.defineProperty(e1, 'pointerId', { value: 31 }); Object.defineProperty(e1, 'pointerType', { value: 'mouse' }); canvas.dispatchEvent(e1);
   ptr('pointermove', canvas, 420, 360, { id: 31 }); ptr('pointerup', canvas, 420, 360, { id: 31 });
   const ctrlPan = Math.hypot(r.t.x - x1, r.t.z - z1);
@@ -103,9 +103,21 @@ console.log(JSON.stringify({ordersAfterMouse, ordersAfterTouch, yaw0, yaw1, pitc
   const tilted = r.t.pitch - p0;
   canvas.dispatchEvent(new w.WheelEvent('wheel', { deltaY: -100, ctrlKey: true, clientX: 500, clientY: 300, bubbles: true, cancelable: true }));
   const zoomed = r.t.dist < d0;
-  console.log(JSON.stringify({ spacePan, ctrlPan, tilted, zoomed }));
+  // Ctrl+drag with agents selected: a move with facing and, dragged far, a set width
+  key('0', 'Digit0');
+  const nLog = w.graybox.world.log.length;
+  ptr('pointerdown', canvas, 500, 400, { ctrl: true, id: 32 }); ptr('pointermove', canvas, 560, 420, { ctrl: true, id: 32 }); ptr('pointermove', canvas, 760, 470, { ctrl: true, id: 32 }); ptr('pointerup', canvas, 760, 470, { ctrl: true, id: 32 });
+  const cd = w.graybox.world.log[w.graybox.world.log.length - 1];
+  const ctrlDrag = w.graybox.world.log.length > nLog && cd.t === 'move' && cd.fx !== undefined;
+  // Ctrl+Shift+click: a hold point on the route
+  ptr('pointerdown', canvas, 520, 380, { ctrl: true, shift: true, id: 33 }); ptr('pointerup', canvas, 520, 380, { ctrl: true, shift: true, id: 33 });
+  const ch = w.graybox.world.log[w.graybox.world.log.length - 1];
+  const ctrlHold = ch.t === 'move' && !!ch.hold;
+  console.log(JSON.stringify({ spacePan, ctrlPan, tilted, zoomed, ctrlDrag, ctrlHold }));
+  if (!ctrlDrag) errors.push('Ctrl+drag with a selection did not send a move with facing: ' + JSON.stringify(cd));
+  if (!ctrlHold) errors.push('Ctrl+Shift+click did not make a hold point: ' + JSON.stringify(ch));
   if (spacePan < 1) errors.push('Space+drag did not pan');
-  if (ctrlPan < 1) errors.push('Ctrl+drag did not pan');
+  if (ctrlPan < 1) errors.push('Cmd+drag did not pan');
   if (!(tilted > 0)) errors.push('wheel did not tilt');
   if (!zoomed) errors.push('Ctrl+wheel did not zoom');
 }

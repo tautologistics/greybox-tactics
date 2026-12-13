@@ -50,7 +50,8 @@ The in-game `?` button lists every control. Short version:
   Turn on Route to tap out a path: the first tap starts it, each later tap adds
   a waypoint.
 - **Mouse:** left click selects or moves, Shift+click adds a waypoint, left
-  drag box-selects, right drag moves with facing, middle drag, Space+drag or Ctrl/Cmd+drag pans, Alt+drag orbits,
+  drag box-selects, right drag or Ctrl+drag moves with facing (further out also sets the width; Ctrl+click moves),
+  middle drag, Space+drag or Cmd+drag pans, Alt+drag orbits,
   wheel tilts (top-down to side view), Ctrl/Cmd+wheel or pinch zooms at cursor, Shift+wheel or sideways scroll rotates.
 - **Keyboard:** WASD pan, Q/E rotate, R/F tilt, 1–9 select, Z X C V B
   formations, K stance, Y location order (Fire here, Guard, Patrol), U subgroup, M objective, Space tap focus, N test event under the mouse, J jump to alert, Backspace back, P pause.
@@ -131,7 +132,7 @@ The in-game `?` button lists every control. Short version:
   orange mark beside a gang member's health bar shows its meter.
 - **Hold:** Hold (Shift+H) freezes the selection in place; give routes and
   orders, then Release and they set off together (they still fire from where
-  they stand). ⏸ pt (Ctrl/Cmd+Shift+click) makes the next point a hold point:
+  they stand). ⏸ pt (Ctrl+Shift+click) makes the next point a hold point:
   agents wait there until released, then carry on along the route. Held agents
   have an amber ring; hold points show as bigger amber dots. Built for online
   play, where the game can't pause.

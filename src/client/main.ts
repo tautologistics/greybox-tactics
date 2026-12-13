@@ -1748,6 +1748,8 @@ let lastTap = { t: 0, id: -1 as number | null };
 let mouseIn = false;
 let spaceHeld = false;
 let spacePanned = false;
+/** The order press came from Ctrl+click (a plain click on an agent still toggles it). */
+let ctrlOrder = false;
 let mouseX = 0;
 let mouseY = 0;
 const boxEl = $('boxsel');
@@ -1868,7 +1870,14 @@ canvas.addEventListener('pointerdown', (e) => {
 
   if (e.pointerType === 'mouse') {
     boxAdd = e.shiftKey;
-    if (e.button === 0 && (spaceHeld || e.ctrlKey || e.metaKey)) {
+    ctrlOrder = false;
+    // Ctrl (or Cmd+Shift) with agents selected gives orders, like the right button:
+    // click to send, drag to set the facing and, further out, the width
+    const orderMod = e.button === 0 && !spaceHeld && selected.size > 0 && (e.ctrlKey || (e.metaKey && e.shiftKey));
+    if (orderMod) {
+      mode = 'rightPending';
+      ctrlOrder = true;
+    } else if (e.button === 0 && (spaceHeld || e.ctrlKey || e.metaKey)) {
       // grab-and-drag pan, like one finger on a touch screen
       mode = 'pan';
       spacePanned = spaceHeld;
@@ -2031,7 +2040,7 @@ function finishPointer(e: PointerEvent, cancelled: boolean): void {
   }
   if (ptrs.size > 0) return;
 
-  // Ctrl/Cmd+Shift with a click: the point is a hold point
+  // Ctrl+Shift (or Cmd+Shift) with a click: the point is a hold point
   holdMod = (e.ctrlKey || e.metaKey) && e.shiftKey;
   if (!cancelled) {
     switch (mode) {
@@ -2046,6 +2055,12 @@ function finishPointer(e: PointerEvent, cancelled: boolean): void {
         break;
       }
       case 'rightPending': {
+        // Ctrl+click on an agent still adds or removes it from the selection
+        if (ctrlOrder && pickAgent(p.x, p.y, 18) !== null) {
+          holdMod = false;
+          tapAt(p.x, p.y, true, 18);
+          break;
+        }
         const g = orderAt(p.x, p.y);
         if (g) order(g.x, g.z, undefined, wantQueue(e.shiftKey));
         break;
