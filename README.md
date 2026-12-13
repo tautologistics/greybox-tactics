@@ -30,7 +30,10 @@ npm install
 npm run check        # typecheck, unit tests, smoke test, build
 npm run build        # dist/index.html, open it in any browser
 npm run dev          # rebuild on change
-npm run balance      # skirmish and mission win rates over many seeds (tuning numbers)
+npm run balance      # skirmish, busy-city, mission and loadout win rates over many seeds
+npm run balance -- 20 city               # only rows whose name has "city"
+npm run balance -- 20 --preset hard      # with a Tune behaviour preset
+npm run balance -- 20 --tuning t.json    # with values from Tune behaviour > Copy changed values
 node tools/sim-cli.ts run scenarios/squad-crossing.json
 node tools/sim-cli.ts map 1
 ```

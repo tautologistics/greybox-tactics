@@ -1,5 +1,12 @@
 # Completed
 
+- 2026-12-13: Balance tooling: shared harness `tools/balance-lib.ts`; the
+  report gains a busy-city section (arrivals, EMS, traffic: win%, peak stars,
+  officers down, bystanders hurt, EMS calls) and a busy-city mission, plus
+  `--preset`, `--tuning file.json` and a name filter. `test/balance.test.ts`
+  runs on every check: bands for 4v1, 4v2, 2v1, escalation in the busy city,
+  tuning reaching the fights, Forgiving beating Hard. Tune behaviour presets
+  (Built-in, Forgiving, Hard; `PRESETS`, `applyPreset`). Smoke check.
 - 2026-12-13: Subgroups: four (`src/client/groups.ts` colours, none amber so
   holds stay distinct); G buttons by the squad chips (tap selects, double tap
   looks); Alt+1-4 select, Alt+Shift+1-4 assign, Alt+Shift+0 clear; coloured

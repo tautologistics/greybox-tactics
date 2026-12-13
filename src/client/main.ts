@@ -41,7 +41,7 @@ import {
   type Unit,
 } from '../sim/index.ts';
 import { CameraRig, PITCH_ISO, PITCH_MAX, PITCH_MIN } from './camera.ts';
-import { ACTORS, TUNABLES, applyChanges, changes, defaultValue, rawValue, resetOne, setShown, shown, stepOf, type Tunable } from './tuning.ts';
+import { ACTORS, PRESETS, TUNABLES, applyChanges, applyPreset, changes, defaultValue, rawValue, resetOne, setShown, shown, stepOf, type Tunable } from './tuning.ts';
 import { Minimap } from './minimap.ts';
 import { Scene, incidentView, mm, FOG_MODES, type FogMode } from './scene.ts';
 import { roofTop, standY } from './height.ts';
@@ -1329,6 +1329,21 @@ $('tuneResetTab').addEventListener('click', () => {
   saveTuning();
   renderTuning();
 });
+// presets: a starting point; everything else goes back to built-in
+for (const p of PRESETS) {
+  const b = document.createElement('button');
+  b.className = 'presetBtn';
+  b.dataset.preset = p.id;
+  b.textContent = p.label;
+  b.title = p.help;
+  b.addEventListener('click', () => {
+    const n = applyPreset(p.id);
+    saveTuning();
+    renderTuning();
+    toast(n ? `${p.label}: ${n} values changed. ${p.help}` : `${p.label}: every value back to built-in`);
+  });
+  $('tunePresets').appendChild(b);
+}
 $('tuneResetAll').addEventListener('click', () => {
   for (const t of TUNABLES) resetOne(t);
   saveTuning();

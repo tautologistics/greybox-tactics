@@ -113,7 +113,7 @@ console.log(JSON.stringify({ordersAfterMouse, ordersAfterTouch, yaw0, yaw1, pitc
 for (const [k, c] of [['w','KeyW'],['q','KeyQ'],['r','KeyR'],['1','Digit1'],['2','Digit2'],['0','Digit0'],['z','KeyZ'],['c','KeyC'],['g','KeyG'],['t','KeyT'],[' ','Space'],['l','KeyL'],['j','KeyJ'],['Backspace','Backspace'],['p','KeyP'],['.','Period'],[',','Comma'],['o','KeyO'],['m','KeyM'],['h','KeyH'],['k','KeyK'],['?','Slash'],['Escape','Escape'],['+','Equal'],['-','Minus'],['Escape','Escape']]) key(k, c);
 key('p', 'KeyP');
 // all buttons
-for (const b of w.document.querySelectorAll('button')) { if (b.id === 'replayBtn') continue; b.click(); }
+for (const b of w.document.querySelectorAll('button')) { if (b.id === 'replayBtn' || b.classList.contains('presetBtn')) continue; b.click(); }
 await sleep(300);
 w.document.getElementById('addAgentBtn').click();
 await sleep(2500);
@@ -475,6 +475,11 @@ if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stan
     tune.changed = inp.closest('.tuneRow').classList.contains('changed');
     tune.button = d.getElementById('tuneOpenBtn').textContent;
   }
+  // presets: Hard changes values, Built-in puts them all back
+  d.querySelector('.presetBtn[data-preset="hard"]').click();
+  tune.hard = Object.keys(JSON.parse(w.localStorage.getItem('graybox-tactics.tuning.v1') || '{}')).length;
+  d.querySelector('.presetBtn[data-preset="builtin"]').click();
+  tune.builtin = Object.keys(JSON.parse(w.localStorage.getItem('graybox-tactics.tuning.v1') || '{}')).length;
   d.querySelectorAll('#tuneTabs button')[5].click();
   tune.weaponRows = d.querySelectorAll('#tuneBody .tuneRow').length;
   d.getElementById('tuneResetAll').click();
@@ -485,6 +490,7 @@ if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stan
   if (tune.saved !== 700 || !tune.changed) errors.push('a tuning edit was not saved or marked: ' + JSON.stringify(tune));
   if (tune.weaponRows < 40) errors.push('weapons tab is missing rows');
   if (!tune.cleared) errors.push('Reset all did not clear the saved tuning');
+  if (!(tune.hard > 5) || tune.builtin !== 0) errors.push('tuning presets did not apply or reset: ' + JSON.stringify(tune));
 }
 const problems = [...errors];
 if (st.renders < 50) problems.push(`only ${st.renders} frames rendered`);

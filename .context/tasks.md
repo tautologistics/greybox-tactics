@@ -113,7 +113,7 @@ order (dependencies first):
    bodies.~~ Done 2026-12-13.
 9. ~~Sub-group follow-ups (not mentioned, so in, lowest priority): hotkeys, more
    than two groups, markers on the map.~~ Done 2026-12-13.
-10. Balance tests and tuning: anything that helps (harness in CI, presets).
+10. ~~Balance tests and tuning: anything that helps (harness in CI, presets).~~ Done 2026-12-13.
 
 Pushed back by Chris: stairs drawn with steps and rail; fire escapes, ladders
 and roof bridges; lampposts, windows and doors (don't exist yet); grenades,
@@ -152,6 +152,12 @@ follow-ups; more mission types.
 - Run the sim in a Web Worker if phone frame times call for it.
 
 ## Balance watch (2026-12-13)
+- Presets measured (12 seeds, 4 agents vs 2 squads): Forgiving 92%, Built-in
+  50%, Hard 33%. Busy city two squads: 75 / 58 / 25%. Mission +2 squads with
+  police stays at 25-42% for the straight-line bot; the bot takes no detours,
+  so that number is a floor, not the player's experience.
+- Bystanders are never hurt in the bot runs (stray rounds rarely reach them);
+  watch whether that holds in real play.
 - With the enemy reaction delay, all-SMG squads win 83% close in (was 30%).
   Consider scaling the delay with distance (instant inside ~6 m) if fights feel
   too easy after Chris plays.

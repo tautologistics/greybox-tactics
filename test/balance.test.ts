@@ -1,0 +1,54 @@
+// Balance bands, run on every check: broad limits that catch a change which
+// makes fights trivial or hopeless. The full report is `npm run balance`.
+import { afterEach, describe, expect, it } from 'vitest';
+import { applyChanges, applyPreset } from '../src/client/tuning.ts';
+import { CITY, SKIRMISHES, skirmish, won, type Scenario } from '../tools/balance-lib.ts';
+
+const SEEDS = 8;
+const rate = (sc: Scenario) => {
+  let n = 0;
+  for (let s = 1; s <= SEEDS; s++) if (won(skirmish(sc, s))) n++;
+  return n / SEEDS;
+};
+const named = (name: string) => [...SKIRMISHES, ...CITY].find((s) => s.name === name)!;
+
+describe('balance bands', () => {
+  afterEach(() => applyChanges({}));
+
+  it('a full squad beats one gang squad most of the time', () => {
+    expect(rate(named('4 agents vs 1 squad'))).toBeGreaterThanOrEqual(0.6);
+  });
+
+  it('two gang squads are a real fight: neither side wins every time', () => {
+    const r = rate(named('4 agents vs 2 squads'));
+    expect(r).toBeGreaterThanOrEqual(0.15);
+    expect(r).toBeLessThanOrEqual(0.85);
+  });
+
+  it('two agents against a full squad usually lose', () => {
+    expect(rate(named('2 agents vs 1 squad'))).toBeLessThanOrEqual(0.6);
+  });
+
+  it('the busy city escalates: stars climb in a two-squad fight', () => {
+    let peak = 0;
+    for (let s = 1; s <= 4; s++) peak = Math.max(peak, skirmish(named('2 squads, busy city'), s).wanted);
+    expect(peak).toBeGreaterThanOrEqual(2);
+  });
+
+  it('the presets line up: Forgiving wins more than Hard', () => {
+    const sc = named('4 agents vs 2 squads');
+    applyPreset('forgiving');
+    const easy = rate(sc);
+    applyPreset('hard');
+    const hard = rate(sc);
+    expect(easy).toBeGreaterThan(hard + 0.25);
+  });
+
+  it('the tuning panel numbers reach the fights', () => {
+    const sc = named('4 agents vs 2 squads');
+    const base = rate(sc);
+    // gangs that take ages to open fire lose more often
+    applyChanges({ 'REACTION.base': 200 });
+    expect(rate(sc)).toBeGreaterThan(base);
+  });
+});

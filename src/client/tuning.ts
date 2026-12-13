@@ -240,6 +240,74 @@ export function changes(): Record<string, number> {
   return out;
 }
 
+/**
+ * Starting points for the panel: each sets some values to a percentage of
+ * their built-in number and puts everything else back. The balance report
+ * takes them too (`npm run balance -- --preset hard`).
+ */
+export const PRESETS: { id: string; label: string; help: string; pct: Record<string, number> }[] = [
+  { id: 'builtin', label: 'Built-in', help: 'Every value as shipped.', pct: {} },
+  {
+    id: 'forgiving',
+    label: 'Forgiving',
+    help: 'Gangs notice later, open fire slower and calm down sooner; police take more to escalate.',
+    pct: {
+      'gang.spot': 80,
+      'AWARE.gainFar': 70,
+      'AWARE.gainNear': 70,
+      'AWARE.decay': 200,
+      'REACTION.base': 175,
+      'REACTION.spread': 150,
+      'gang.hp': 85,
+      'gang.tactics': 60,
+      'HEAT.hitCivilian': 60,
+      'HEAT.killCivilian': 60,
+      'HEAT.hitOfficer': 60,
+      'HEAT.killOfficer': 60,
+      'HEAT.drain': 200,
+      'GANG_WORD.help': 60,
+      'GANG_BACKUP.every': 150,
+    },
+  },
+  {
+    id: 'hard',
+    label: 'Hard',
+    help: 'Gangs notice sooner, fire faster, fight smarter and hold a grudge; police escalate quickly.',
+    pct: {
+      'gang.spot': 115,
+      'AWARE.gainFar': 130,
+      'AWARE.gainNear': 130,
+      'AWARE.decay': 50,
+      'REACTION.base': 50,
+      'REACTION.spread': 50,
+      'gang.hp': 120,
+      'gang.tactics': 180,
+      'cop.tactics': 130,
+      'HEAT.hitCivilian': 150,
+      'HEAT.killCivilian': 150,
+      'HEAT.hitOfficer': 150,
+      'HEAT.killOfficer': 150,
+      'GANG_WORD.help': 140,
+      'GANG_BACKUP.every': 70,
+    },
+  },
+];
+
+/** Put everything back, then apply a preset. Returns how many values it changed. */
+export function applyPreset(id: string): number {
+  const p = PRESETS.find((q) => q.id === id);
+  for (const t of list) resetOne(t);
+  if (!p) return 0;
+  let n = 0;
+  for (const t of list) {
+    const pc = p.pct[t.id];
+    if (pc === undefined) continue;
+    t.obj[t.key] = Math.max(0, Math.round((defaultValue(t) * pc) / 100));
+    if (rawValue(t) !== defaultValue(t)) n++;
+  }
+  return n;
+}
+
 /** Apply saved changes (unknown ids and bad values are skipped); everything else goes back to default. */
 export function applyChanges(saved: Record<string, unknown>): number {
   let n = 0;
