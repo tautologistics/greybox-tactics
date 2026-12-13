@@ -77,6 +77,10 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
 #toast { position: fixed; z-index: 6; left: 50%; top: calc(58px + var(--sat)); transform: translateX(-50%); background: var(--bg2); border: 1px solid var(--line);
   border-radius: 10px; padding: 8px 12px; opacity: 0; transition: opacity .25s; pointer-events: none; max-width: 80vw; text-align: center; }
 #toast.show { opacity: 1; }
+#pausedBar { position: fixed; z-index: 5; left: 50%; bottom: calc(190px + var(--sab)); transform: translateX(-50%); background: rgba(255,176,32,.95); color: #1a1000;
+  border-radius: 10px; padding: 4px 4px 4px 12px; font-weight: 700; display: none; align-items: center; gap: 10px; }
+#pausedBar.show { display: flex; }
+#pausedBar button { background: #1a1000; color: #ffd27a; border-color: #1a1000; }
 #modeTag { position: fixed; z-index: 6; left: 50%; bottom: calc(150px + var(--sab)); transform: translateX(-50%); background: rgba(31,182,255,.9); color: #001018;
   border-radius: 8px; padding: 4px 10px; font-weight: 600; display: none; pointer-events: none; }
 .sheet { position: fixed; z-index: 8; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: center; justify-content: center; padding: 16px; }
@@ -193,10 +197,9 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
     <button data-stance="2" title="Aggressive: fires and closes in on enemies in sight, easier to notice (K cycles)">Aggressive</button>
   </div>
   <div class="row" id="dutyRow">
-    <button id="fireBtn" title="Fire here: next tap marks a spot. Selected agents shoot anything there, even enemies who haven't noticed you, or the spot itself to pin down whoever hides near it (Y)">Fire here</button>
-    <button id="guardBtn" title="Guard: next tap marks a post. Selected agents hold it and fight anything that comes inside the ring, then go back (Y twice)">Guard</button>
-    <button id="patrolBtn" title="Patrol: next tap marks a centre. Selected agents keep walking a ring round it (Y three times)">Patrol</button>
-    <button id="radiusBtn" title="Ring size for Guard and Patrol">10 m</button>
+    <button id="fireBtn" title="Fire here: next tap marks a spot (press and drag to size the zone). Selected agents shoot anything there, even enemies who haven't noticed you, or the spot itself to pin down whoever hides near it (Y)">Fire here</button>
+    <button id="guardBtn" title="Guard: next tap marks a post (press and drag to size the ring). Selected agents hold it and fight anything that comes inside the ring, then go back (Y twice)">Guard</button>
+    <button id="patrolBtn" title="Patrol: next tap marks a centre (press and drag to size the ring). Selected agents keep walking a ring round it (Y three times)">Patrol</button>
   </div>
   <div class="row" id="fmtRow">
     <button id="spacingBtn" title="Spacing (G)">Normal</button>
@@ -207,6 +210,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
 </div>
 
 <div id="toast"></div>
+<div id="pausedBar" role="status">Paused <button id="resumeBtn">▶ Carry on</button></div>
 <div id="modeTag">Drag to set facing, release to send</div>
 
 <div class="sheet" id="resultSheet" role="dialog" aria-label="Mission result">
@@ -231,8 +235,8 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
       <tr><td>Tap agent</td><td>Select it. Tap a squad chip to select; long-press a chip to add or remove.</td></tr>
       <tr><td>Tap ground</td><td>Move the selection there, in the current formation. A new tap replaces the target.</td></tr>
       <tr><td>Tap an enemy</td><td>Attack it: the selection closes in until it has a clear shot and keeps firing until it drops.</td></tr>
-      <tr><td>Fire here, Guard, Patrol</td><td>With agents selected, press a button (or Y, which steps through the three), then tap. <b>Fire here</b>: they hold their ground and shoot anything at that spot, even enemies who haven't noticed you, or the spot itself, which pins down whoever is hiding near it (an orange ring marks it). Covert agents open fire too. <b>Guard</b>: they hold the post and fight anything that comes inside the blue ring, then go back. Covert guards still hold fire at enemies outside the ring. <b>Patrol</b>: they keep walking the yellow ring, spread out around it, and stop to fight when something shows up. The ring size button sets Guard and Patrol to 6, 10 or 16 m. Any move, Stop or attack order ends it.</td></tr>
-      <tr><td>Time to think</td><td>The first time an enemy comes into sight, or one of your agents is hit, the game pauses (or drops to quarter speed; see Settings), and enemies take about a second to react when they first spot you. Buildings between the camera and your agents, or a fight near them, fade to see-through.</td></tr>
+      <tr><td>Fire here, Guard, Patrol</td><td>With agents selected, press a button (or Y, which steps through the three), then tap a spot. To set the size, press there and keep dragging: the ring follows your finger, and letting go sends the order. A plain tap gives Fire here a 3 m zone and Guard or Patrol a 10 m ring. <b>Fire here</b>: they hold their ground and shoot anything at that spot, even enemies who haven't noticed you, or the spot itself, which pins down whoever is hiding near it (an orange ring marks it). Covert agents open fire too. <b>Guard</b>: they hold the post and fight anything that comes inside the blue ring, then go back. Covert guards still hold fire at enemies outside the ring. <b>Patrol</b>: they keep walking the yellow ring, spread out around it, and stop to fight when something shows up. Any move, Stop or attack order ends it.</td></tr>
+      <tr><td>Time to think</td><td>The first time an enemy comes into sight, or one of your agents is hit, the game pauses once for that fight (or drops to quarter speed; see Settings) and an amber Paused bar stays up until you press ▶ Carry on, and enemies take about a second to react when they first spot you. Buildings between the camera and your agents, or a fight near them, fade to see-through.</td></tr>
       <tr><td>Weapons on the ground</td><td>Fallen units drop what they carried as small coloured boxes (grey pistol, blue SMG, purple long rifle, orange shotgun, green machine pistol, the gangs' cheap SMG). Agents pick one up by walking over it, or tap it to send the nearest selected agent. Each agent carries up to four different guns, as long as their strength allows the weight, and swaps to whichever works best at the target's range (a swap costs a moment). The chip under each agent number shows the gun in hand.</td></tr>
       <tr><td>Suppression</td><td>Shots aimed at someone rattle them, hit or miss, and SMGs rattle the most. A rattled unit shoots worse, and enemies who are pinned down stop pushing toward you. A violet mark beside the health bar grows with it, and it fades in a few seconds once the shooting stops.</td></tr>
       <tr><td>Squad</td><td>The Squad button shows each agent's build (aim, speed, eyesight, toughness, strength) and lets you choose what they carry. A scout is quick and sees far but is fragile and carries little; a heavy takes hits and carries the most but shoots poorly. A heavy load slows anyone down. Long rifles are clumsy up close; shotguns only work up close.</td></tr>

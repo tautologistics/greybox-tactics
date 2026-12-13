@@ -329,3 +329,15 @@ built squad 23 -> 27. Loadouts open: default 47 -> 43, SMG 47 -> 47, rifles
 17 -> 17, shotguns 20 -> 43, heavies 50 -> 80. The delay favours whoever is
 already close, so SMGs now dominate close in. Left as is until Chris plays;
 if it feels too easy, shorten REACTION or scale it with distance.
+
+## 2026-12-13: Contact pause once per fight; drag sets order rings
+Chris reported Fire here / Guard / Patrol "stuck" after one cycle. The sim
+kept running orders correctly (probe: patrol cycles legs, moves clear orders);
+the cause was the contact pause re-firing every 15 s as new enemies or police
+came into sight, so the game sat paused with only a short toast. Now it pauses
+once when a fight starts and not again until 20 s pass with no enemy in sight
+and nobody hit, and an amber Paused bar with a Carry on button stays up while
+paused. The 6/10/16 m ring button is gone: with an order armed, the press is
+the centre and dragging before release sets the radius (2 to 40 m; a plain
+tap gives Fire here 3 m, Guard and Patrol 10 m). On touch, an armed order
+skips the long-press facing path.

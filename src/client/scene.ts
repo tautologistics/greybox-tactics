@@ -1056,9 +1056,10 @@ export class Scene {
   }
 
   /** Show where the selected agents' location orders point, ringed at their radius. */
-  updateDuties(selected: Set<number>): void {
+  updateDuties(selected: Set<number>, preview: [number, number, number, number] | null = null): void {
     const seen = new Set<string>();
-    const rings: [number, number, number, number][] = [];
+    // a ring being dragged out comes first, in mm like the rest
+    const rings: [number, number, number, number][] = preview ? [preview] : [];
     for (const id of selected) {
       const u = unitById(this.world, id);
       if (!u || u.hp <= 0 || !u.duty) continue;

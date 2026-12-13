@@ -1,5 +1,7 @@
 # Completed
 
+- 2026-12-13: Fixed location orders seeming stuck (contact pause re-firing);
+  pause once per fight with a Paused bar; press-and-drag sets ring size.
 - 2026-12-13: Visibility, pacing and location orders (Chris's play notes):
   see-through buildings between camera and agents or a nearby fight, pause or
   slow on first contact, enemy reaction delay, and Fire here / Guard / Patrol

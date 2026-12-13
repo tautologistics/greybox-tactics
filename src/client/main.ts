@@ -159,9 +159,8 @@ const mini = new Minimap($<HTMLCanvasElement>('mini'));
 function newWorld(seed: number): void {
   world = createWorld({ seed, squad: settings.squad, civilians: settings.civs, incidents: settings.incidents, size: settings.mapSize, hostiles: settings.hostiles, police: settings.police, mission: settings.mission, lookouts: settings.lookouts });
   downSeen.clear();
-  contactSeen.clear();
   lastHurtSeen = -1;
-  lastContactTick = -100000;
+  lastFightTick = -100000;
   missionSeen = world.mission ? world.mission.state : -1;
   $('resultSheet').classList.remove('open');
   carried.clear();
@@ -539,10 +538,15 @@ function setStance(s: number): void {
 }
 
 const DUTY_NAMES = ['', 'Fire here', 'Guard', 'Patrol'];
-const DUTY_RADII = [6000, 10000, 16000];
+/** Ring a plain tap gives each order, in mm; a press-and-drag sets it instead. */
+const DUTY_DEFAULT_R = [0, 3000, 10000, 10000];
+const DUTY_MIN_R = 2000;
+const DUTY_MAX_R = 40000;
 /** Location order waiting for its tap (0 = none). */
 let dutyArmed = 0;
-let radiusIdx = 1;
+/** A location order being dragged out: centre in metres, radius in mm. */
+let dutyDrag: { cx: number; cz: number; r: number; dragged: boolean } | null = null;
+let dutyPreview: [number, number, number, number] | null = null;
 
 function armDuty(d: number): void {
   if (!selected.size) {
@@ -557,15 +561,16 @@ function armDuty(d: number): void {
   refreshButtons();
   const hint = [
     '',
-    'Fire here: tap a spot or a target',
-    `Guard: tap the post to hold (${DUTY_RADII[radiusIdx] / 1000} m ring)`,
-    `Patrol: tap the centre to circle (${DUTY_RADII[radiusIdx] / 1000} m ring)`,
+    'Fire here: tap a spot or a target, or press and drag to widen the zone',
+    'Guard: tap the post, or press there and drag out the ring',
+    'Patrol: tap the centre, or press there and drag out the ring',
   ];
   toast(dutyArmed ? hint[dutyArmed] : `${DUTY_NAMES[d]} cancelled`);
 }
 
-function giveDuty(x: number, z: number): void {
+function giveDuty(x: number, z: number, radius = 0): void {
   const d = dutyArmed;
+  const r = radius || DUTY_DEFAULT_R[d];
   dutyArmed = 0;
   refreshButtons();
   // fire here on a target aims at where it stands
@@ -579,10 +584,10 @@ function giveDuty(x: number, z: number): void {
     duty: d,
     x: px,
     y: py,
-    r: d === 1 ? 0 : DUTY_RADII[radiusIdx],
+    r,
   });
   scene.flashMarker(mm(px), mm(py));
-  toast(d === 1 ? 'Fire here' : `${DUTY_NAMES[d]}: ${DUTY_RADII[radiusIdx] / 1000} m ring`);
+  toast(`${DUTY_NAMES[d]}: ${Math.round(r / 1000)} m ${d === 1 ? 'zone' : 'ring'}${paused ? ' (paused: press ▶ to carry on)' : ''}`);
 }
 
 function order(x: number, z: number, facing?: [number, number], queue = false): void {
@@ -731,7 +736,7 @@ function refreshButtons(): void {
   $('fireBtn').classList.toggle('on', dutyArmed === 1);
   $('guardBtn').classList.toggle('on', dutyArmed === 2);
   $('patrolBtn').classList.toggle('on', dutyArmed === 3);
-  $('radiusBtn').textContent = `${DUTY_RADII[radiusIdx] / 1000} m`;
+  $('pausedBar').classList.toggle('show', paused);
   $('pauseBtn').classList.toggle('on', paused);
   $('pauseBtn').textContent = paused ? '▶' : '❚❚';
   $('pauseBtn').setAttribute('aria-label', paused ? 'Resume' : 'Pause');
@@ -783,11 +788,7 @@ $('routeBtn').addEventListener('click', () => setRoute(!routeArmed));
 $('fireBtn').addEventListener('click', () => armDuty(1));
 $('guardBtn').addEventListener('click', () => armDuty(2));
 $('patrolBtn').addEventListener('click', () => armDuty(3));
-$('radiusBtn').addEventListener('click', () => {
-  radiusIdx = (radiusIdx + 1) % DUTY_RADII.length;
-  refreshButtons();
-  toast(`Guard and patrol ring: ${DUTY_RADII[radiusIdx] / 1000} m`);
-});
+$('resumeBtn').addEventListener('click', () => setPaused(false));
 $('spacingBtn').addEventListener('click', () => {
   spacingIdx = (spacingIdx + 1) % SPACINGS.length;
   refreshButtons();
@@ -1144,7 +1145,7 @@ function makeEvent(kind: number, x: number, z: number): void {
 
 // ------------------------------------------------------------ canvas input
 
-type Mode = 'none' | 'tap' | 'pan' | 'orbit' | 'box' | 'facing' | 'multi' | 'rightPending';
+type Mode = 'none' | 'tap' | 'pan' | 'orbit' | 'box' | 'facing' | 'multi' | 'rightPending' | 'duty';
 interface Ptr {
   x: number;
   y: number;
@@ -1208,6 +1209,7 @@ function beginFacing(sx: number, sy: number, shift = false): boolean {
   orderPoint = [g.x, g.z, g.y];
   orderQueue = wantQueue(shift);
   mode = 'facing';
+  modeTag.textContent = 'Drag to set facing, release to send';
   modeTag.style.display = 'block';
   updateFacingPreview(sx, sy);
   return true;
@@ -1218,6 +1220,18 @@ function endFacing(x: number, y: number, send: boolean): void {
   if (send && orderPoint) order(orderPoint[0], orderPoint[1], facingFrom(x, y), orderQueue);
   else scene.setPreview(null, false);
   orderPoint = null;
+}
+
+/** Press with an order armed: the press is the centre; a drag before release sets the ring. */
+function beginDutyDrag(sx: number, sy: number): Mode {
+  const g = orderAt(sx, sy);
+  if (!g || !inMap(g.x, g.z)) return 'tap';
+  dutyDrag = { cx: g.x, cz: g.z, r: DUTY_DEFAULT_R[dutyArmed], dragged: false };
+  return 'duty';
+}
+function endDutyDrag(): void {
+  dutyDrag = null;
+  dutyPreview = null;
 }
 
 function tapAt(x: number, y: number, add: boolean, radius: number): void {
@@ -1254,7 +1268,7 @@ canvas.addEventListener('pointerdown', (e) => {
       spacePanned = spaceHeld;
       canvas.style.cursor = 'grabbing';
     } else if (e.button === 0 && e.altKey) mode = 'orbit';
-    else if (e.button === 0) mode = boxArmed ? 'box' : 'tap';
+    else if (e.button === 0) mode = boxArmed ? 'box' : dutyArmed ? beginDutyDrag(p.x0, p.y0) : 'tap';
     else if (e.button === 1) mode = e.shiftKey ? 'orbit' : 'pan';
     else if (e.button === 2) mode = selected.size ? 'rightPending' : 'pan';
     if (mode === 'pan') follow = false;
@@ -1266,6 +1280,11 @@ canvas.addEventListener('pointerdown', (e) => {
     if (boxArmed) {
       mode = 'box';
       boxAdd = false;
+      return;
+    }
+    if (dutyArmed) {
+      // no long press while an order waits: the press sets the centre, the drag the ring
+      mode = beginDutyDrag(p.x0, p.y0);
       return;
     }
     mode = 'tap';
@@ -1286,6 +1305,7 @@ canvas.addEventListener('pointerdown', (e) => {
   } else if (ptrs.size === 2) {
     clearTimeout(longTimer);
     if (mode === 'facing') endFacing(0, 0, false);
+    endDutyDrag();
     hideBox();
     mode = 'multi';
     follow = false;
@@ -1320,6 +1340,19 @@ canvas.addEventListener('pointermove', (e) => {
   const touch = p.type !== 'mouse';
 
   switch (mode) {
+    case 'duty':
+      if (dutyDrag && (dutyDrag.dragged || moved > (touch ? 10 : 5))) {
+        const g = orderAt(p.x, p.y);
+        if (g) {
+          const r = Math.round(Math.hypot(g.x - dutyDrag.cx, g.z - dutyDrag.cz) * 1000);
+          dutyDrag.r = Math.max(DUTY_MIN_R, Math.min(DUTY_MAX_R, r));
+          dutyDrag.dragged = true;
+          dutyPreview = [dutyArmed, Math.round(dutyDrag.cx * 1000), Math.round(dutyDrag.cz * 1000), dutyDrag.r];
+          modeTag.textContent = `${Math.round(dutyDrag.r / 1000)} m ${dutyArmed === 1 ? 'zone' : 'ring'}: release to send`;
+          modeTag.style.display = 'block';
+        }
+      }
+      break;
     case 'tap':
       if (moved > (touch ? 10 : 5)) {
         clearTimeout(longTimer);
@@ -1397,6 +1430,13 @@ function finishPointer(e: PointerEvent, cancelled: boolean): void {
       case 'tap':
         tapAt(p.x, p.y, e.shiftKey || e.ctrlKey || e.metaKey, touch ? 34 : 18);
         break;
+      case 'duty': {
+        const d = dutyDrag;
+        endDutyDrag();
+        if (d && d.dragged && selected.size) giveDuty(d.cx, d.cz, d.r);
+        else tapAt(p.x0, p.y0, false, touch ? 34 : 18);
+        break;
+      }
       case 'rightPending': {
         const g = orderAt(p.x, p.y);
         if (g) order(g.x, g.z, undefined, wantQueue(e.shiftKey));
@@ -1430,6 +1470,7 @@ function finishPointer(e: PointerEvent, cancelled: boolean): void {
       }
     }
   } else if (mode === 'facing') endFacing(0, 0, false);
+  endDutyDrag();
   hideBox();
   modeTag.style.display = 'none';
   mode = 'none';
@@ -1759,28 +1800,30 @@ let lastT = performance.now();
 let statT = 0;
 let chipT = 0;
 // contact: a new enemy in sight, or the squad taking fire after a quiet spell
-const contactSeen = new Set<number>();
 let lastHurtSeen = -1;
-let lastContactTick = -100000;
+/** Last tick an enemy was in sight or an agent was hit; a fight is over after FIGHT_OVER quiet. */
+let lastFightTick = -100000;
+const FIGHT_OVER = 20 * TICK_HZ;
 /** Game time after one contact pause before another can happen. */
-const CONTACT_QUIET = 15 * TICK_HZ;
 function checkContact(): boolean {
   const w = world;
   const m = w.map;
-  let fresh = 0;
+  let inSight = 0;
   for (const u of w.units) {
-    if ((u.kind !== HOSTILE && u.kind !== POLICE) || u.hp <= 0 || contactSeen.has(u.id)) continue;
+    if ((u.kind !== HOSTILE && u.kind !== POLICE) || u.hp <= 0) continue;
     const tx = Math.floor(u.x / 1000);
     const ty = Math.floor(u.y / 1000);
     if (tx < 0 || ty < 0 || tx >= m.w || ty >= m.h || !w.vision.vis[ty * m.w + tx]) continue;
-    contactSeen.add(u.id);
-    fresh++;
+    inSight++;
   }
   const hurt = w.squadHurtTick > lastHurtSeen && w.squadHurtTick >= 0;
   if (hurt) lastHurtSeen = w.squadHurtTick;
-  if ((!fresh && !hurt) || settings.onContact === 'off' || w.tick - lastContactTick < CONTACT_QUIET) return false;
-  lastContactTick = w.tick;
-  const what = hurt && !fresh ? 'Squad under fire' : `Contact: ${fresh} ${fresh === 1 ? 'enemy' : 'enemies'} in sight`;
+  if (!inSight && !hurt) return false;
+  // stop once when a fight starts, not again for every newcomer while it goes on
+  const ongoing = w.tick - lastFightTick <= FIGHT_OVER;
+  lastFightTick = w.tick;
+  if (ongoing || settings.onContact === 'off') return false;
+  const what = !inSight ? 'Squad under fire' : `Contact: ${inSight} ${inSight === 1 ? 'enemy' : 'enemies'} in sight`;
   if (settings.onContact === 'slow') {
     if (speed > 0.25) {
       speed = 0.25;
@@ -1791,7 +1834,7 @@ function checkContact(): boolean {
   }
   paused = true;
   refreshButtons();
-  toast(`${what}. Paused: give orders, then press P or ▶ to carry on.`, 4500);
+  toast(`${what}. Paused: give orders, then press ▶ to carry on.`, 4500);
   return true;
 }
 
@@ -1902,7 +1945,7 @@ function frame(now: number): void {
   scene.updateFog();
 
   scene.syncUnits(prev, alpha, selected, settings.paths);
-  scene.updateDuties(selected);
+  scene.updateDuties(selected, dutyPreview);
   scene.updateIncidents();
   scene.render(rig.camera, dt, now / 1000);
   drawOverlays(alpha);
@@ -1954,8 +1997,7 @@ void lastPlan;
   },
   /** Forget which enemies were seen and the quiet spell (for tests). */
   resetContact() {
-    contactSeen.clear();
-    lastContactTick = -100000;
+    lastFightTick = -100000;
   },
   issueEvent(kind: number, x: number, y: number) {
     issue(world, { t: 'event', kind, x, y });

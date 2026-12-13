@@ -81,17 +81,18 @@ The in-game `?` button lists every control. Short version:
   violet mark beside the health bar shows it. Gangs carry a cheaper machine
   pistol (green); the SMG is the agents' all-round gun.
 - **Fire here, Guard, Patrol:** with agents selected, press the button (or Y,
-  which steps through them), then tap. Fire here: they hold their ground and
-  shoot anything in a 3 m zone, even enemies who haven't noticed you (covert
+  which steps through them), then tap, or press and drag to set the zone or
+  ring size (a plain tap gives 3 m for Fire here, 10 m otherwise). Fire here: they hold their ground and
+  shoot anything in the zone, even enemies who haven't noticed you (covert
   agents too), or the spot itself, which rattles and alerts whoever hides near
   it; they close in only if they can't reach it. Guard: they hold a post and
   fight anything inside the ring, then go back. Patrol: they walk a ring of
-  eight points around the spot, spread out, and stop to fight. The ring button
-  sets 6, 10 or 16 m. Rings show for the selected agents. Any move, Stop or
+  eight points around the spot, spread out, and stop to fight. Rings show for the selected agents. Any move, Stop or
   attack order ends it.
 - **Time to think:** the first time an enemy comes into sight, or an agent is
-  hit, the game pauses (Settings: or slows to ¼×, or carries on), with a 15 s
-  quiet spell before the next one. Enemies take 1.2 to 1.8 s to fire after
+  hit, the game pauses once for that fight (Settings: or slows to ¼×, or
+  carries on), and an amber Paused bar stays up until you carry on. It doesn't
+  pause again until 20 s pass with no enemy in sight and nobody hit. Enemies take 1.2 to 1.8 s to fire after
   they first spot you. Buildings between the camera and your agents, or a
   fight within 30 m of them, fade to see-through (Settings toggle).
 - **Rooftops:** some buildings have walkable roofs (a faint blue tint) with a

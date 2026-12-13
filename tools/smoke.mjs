@@ -203,6 +203,26 @@ st.stanceRow = w.document.querySelectorAll('[data-stance].on').length;
   ptr('pointerdown', canvas, 900, 620, { id: 42 }); ptr('pointerup', canvas, 900, 620, { id: 42 });
   await sleep(400);
   duties.push(gw.log[gw.log.length - 1]);
+  // press and drag sets the ring
+  w.document.getElementById('patrolBtn').click();
+  ptr('pointerdown', canvas, 500, 560, { id: 43 });
+  ptr('pointermove', canvas, 560, 560, { id: 43 });
+  ptr('pointermove', canvas, 680, 560, { id: 43 });
+  ptr('pointerup', canvas, 680, 560, { id: 43 });
+  await sleep(200);
+  const dragged = gw.log[gw.log.length - 1];
+  st.dragRing = dragged.t === 'duty' ? dragged.r : -1;
+  if (dragged.t !== 'duty' || dragged.duty !== 3 || dragged.r === 10000 || dragged.r < 2000) errors.push('dragging did not set the patrol ring: ' + JSON.stringify({ t: dragged.t, r: dragged.r }));
+  // the same with a finger
+  w.document.getElementById('guardBtn').click();
+  ptr('pointerdown', canvas, 500, 560, { id: 44, type: 'touch' });
+  ptr('pointermove', canvas, 520, 600, { id: 44, type: 'touch' });
+  ptr('pointermove', canvas, 560, 660, { id: 44, type: 'touch' });
+  await sleep(450); // past the long-press time: must stay a ring drag
+  ptr('pointerup', canvas, 560, 660, { id: 44, type: 'touch' });
+  await sleep(200);
+  const fd = gw.log[gw.log.length - 1];
+  if (fd.t !== 'duty' || fd.duty !== 2 || fd.r === 10000) errors.push('a finger drag did not set the guard ring: ' + JSON.stringify({ t: fd.t, r: fd.r }));
   st.duties = duties.map((c) => (c.t === 'duty' ? c.duty : c.t));
   st.dutyOff = !w.document.getElementById('fireBtn').classList.contains('on');
   if (st.duties[0] !== 2 || st.duties[1] !== 1) errors.push('Guard button or Y key did not give a location order: ' + st.duties);
@@ -226,6 +246,13 @@ st.stanceRow = w.document.querySelectorAll('[data-stance].on').length;
   }
   st.contactPause = w.graybox.paused;
   if (!st.contactPause) errors.push('an enemy coming into sight did not pause the game');
+  st.pausedBar = w.document.getElementById('pausedBar').classList.contains('show');
+  if (!st.pausedBar) errors.push('no Paused bar while paused');
+  w.document.getElementById('resumeBtn').click();
+  if (w.graybox.paused) errors.push('Carry on did not resume');
+  // the same fight does not pause again
+  for (let i = 0; i < 10; i++) await sleep(50);
+  if (w.graybox.paused) errors.push('paused again during the same fight');
   st.ghosts = w.graybox.ghosts;
   if (typeof st.ghosts !== 'number') errors.push('see-through buildings are not wired');
 }
