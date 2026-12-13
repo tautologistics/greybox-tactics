@@ -92,6 +92,11 @@ The in-game `?` button lists every control. Short version:
 - **Police:** gunfire, explosions and alarms bring a squad of three (blue)
   after about 18 s. They hunt anyone they see shooting, agents included, then
   leave a quiet scene. Toggle in Settings. A WANTED button counts down while any agent is wanted.
+  Police have a suspicion meter like the gangs': an agent they saw while wanted
+  stays known by sight until the meter cools out of their view, and Aggressive
+  agents (guns up, closing in) make them suspicious; Ready agents carrying
+  openly don't (Tuning > Police > Awareness), and Covert agents pass unnoticed.
+  The AWARE badge shows POLICE when it's them.
 - **Mission:** each city has a target (gold ring, gold diamond on the minimap)
   held by three guards. Take it down, then get every agent still standing into
   the green ring at extraction. The objective bar under the speed buttons, or

@@ -121,6 +121,16 @@ smoke, flashbangs, melee, shields, mines (partly visual); skills such as
 lockpicking, hacking, hotwiring (need gated areas and buildings first); loot
 follow-ups; more mission types.
 
+## Batch picked by Chris (2026-12-13 18:20 ET), from the queue
+- [x] #7 Police awareness: suspicion meter and cooling like gangs.
+- [ ] #2 Trains part two: turn round at a short line's end; gangs and police
+  ride; trains give cover and can be shot.
+- [ ] #8 Controls: drag an agent's button onto the map to send just them;
+  camera bookmarks; preview orders while paused.
+- [ ] #9 Movement: squads jamming in narrow alleys; sim in a Web Worker if
+  phones lag.
+- [ ] #6 Richer maps: districts, landmarks, less of a grid.
+
 ## Behaviour and awareness (Chris, 2026-12-13)
 1. ~~Guarded zones ("hornet nest"): a compound, building, car or object whose
    defenders get far more aggressive the closer you come; several levels.~~ Done 2026-12-13.

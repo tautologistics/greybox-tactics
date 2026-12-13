@@ -16,7 +16,7 @@ import { carriageAt, trainState, type TrainState } from './transit.ts';
 import { DRIVEN, PARKED, TRAFFIC, applyCells, arrivalCar, exitSpot, onCar, parkedFromMap, placeCar, planDrive, spawnTraffic, stamp, stepVehicles, unstamp, vehicleById, type Vehicle } from './vehicle.ts';
 import { EMS, GANG_BACKUP, PAINT_AMBULANCE, PAINT_FIRE, PAINT_GANG, PAINT_POLICE, VEHICLE } from '../content/vehicles.ts';
 import { AGENT_BUILDS, STAT_EFFECT, capacity, type AgentBuild } from '../content/agents.ts';
-import { CARRY_MAX, HEIGHT, POLICE_RESPONSE, TOPUP_AFTER, COVER_PENALTY, COVER_SEEK_TILES, PICKUP_REACH, SWITCH_TICKS, DEFAULT_STANCE, HOSTILES_SEEK_COVER, LOOKOUT, STANCES, UNIT_TYPES, WEAPONS, CLOSE_RANGE, SUPPRESS, REACTION, DUTY, AWARE, GANG, PACE, ZONE, POLICE_HEAT, GANG_WORD, FIGHT_PACE, ENEMY_RAMP, SQUAD_LINK } from '../content/combat.ts';
+import { CARRY_MAX, HEIGHT, POLICE_RESPONSE, TOPUP_AFTER, COVER_PENALTY, COVER_SEEK_TILES, PICKUP_REACH, SWITCH_TICKS, DEFAULT_STANCE, HOSTILES_SEEK_COVER, LOOKOUT, STANCES, UNIT_TYPES, WEAPONS, CLOSE_RANGE, SUPPRESS, REACTION, DUTY, AWARE, GANG, PACE, ZONE, POLICE_HEAT, GANG_WORD, FIGHT_PACE, ENEMY_RAMP, SQUAD_LINK, POLICE_AWARE } from '../content/combat.ts';
 
 export const TICK_HZ = 20;
 export const TICK_MS = 1000 / TICK_HZ;
@@ -1570,6 +1570,14 @@ function policeFoe(w: World, b: Unit): boolean {
   return wantedBy(w, b) || (w.opts.corrupt && b.kind === AGENT && gangFighting(w, b));
 }
 
+/** A police squad knows this agent by sight: its meter is at AWARE.know or above
+ *  (seen while wanted, or watched too long with guns showing). */
+function policeKnows(w: World, group: number, a: Unit): boolean {
+  if (a.kind !== AGENT || w.posture[1] === 0) return false;
+  const h = w.heat.find((t) => t.group === group);
+  return !!h && h.meter >= AWARE.know;
+}
+
 /** Agents a gang member is shooting at this tick (derived from state, so not saved). */
 const gangTargets = new WeakMap<World, { tick: number; ids: Set<number> }>();
 function gangFighting(w: World, a: Unit): boolean {
@@ -2464,8 +2472,8 @@ function isEnemy(w: World, a: Unit, b: Unit): boolean {
   if (a.ride && !firesFromCar(w, a)) return false;
   if (b.ride && !vehicleById(w, b.ride)) return false;
   // police go after anyone seen shooting, and those wanted fight back
-  if (a.kind === POLICE) return b.kind !== POLICE && policeFoe(w, b);
-  if (b.kind === POLICE) return policeFoe(w, a);
+  if (a.kind === POLICE) return b.kind !== POLICE && (policeFoe(w, b) || policeKnows(w, a.group, b));
+  if (b.kind === POLICE) return policeFoe(w, a) || policeKnows(w, b.group, a);
   if (a.kind === HOSTILE && b.kind === AGENT) return (w.posture[0] !== 0 || a.alert > 0) && knowsAgent(w, a.group, b);
   return a.kind === AGENT && b.kind === HOSTILE;
 }
@@ -2879,7 +2887,7 @@ export function watchful(w: World, group: number): boolean {
 function coolHeat(w: World): void {
   if (!w.heat.length) return;
   const hunting = new Set<number>();
-  for (const v of w.units) if (v.kind === HOSTILE && v.hp > 0 && v.alert) hunting.add(v.group);
+  for (const v of w.units) if ((v.kind === HOSTILE || v.kind === POLICE) && v.hp > 0 && v.alert) hunting.add(v.group);
   for (const h of w.heat) {
     if (!h.meter) continue;
     if (hunting.has(h.group) && h.meter >= AWARE.know) continue;
@@ -2898,15 +2906,17 @@ export interface Awareness {
   y: number;
   /** Level 2: ticks until Covert agents can pass that squad again. */
   left: number;
+  /** The squad is police rather than a gang. */
+  police: boolean;
 }
 
-/** The most alarmed hostile squad's awareness, for the HUD. */
+/** The most alarmed gang's or police squad's awareness, for the HUD. */
 export function awareness(w: World): Awareness {
-  const out: Awareness = { level: 0, meter: 0, group: 0, x: 0, y: 0, left: 0 };
+  const out: Awareness = { level: 0, meter: 0, group: 0, x: 0, y: 0, left: 0, police: false };
   const hunting = new Set<number>();
-  for (const v of w.units) if (v.kind === HOSTILE && v.hp > 0 && v.alert) hunting.add(v.group);
-  const alive = new Set<number>();
-  for (const v of w.units) if (v.kind === HOSTILE && v.hp > 0) alive.add(v.group);
+  for (const v of w.units) if ((v.kind === HOSTILE || v.kind === POLICE) && v.hp > 0 && v.alert) hunting.add(v.group);
+  const alive = new Map<number, boolean>();
+  for (const v of w.units) if ((v.kind === HOSTILE || v.kind === POLICE) && v.hp > 0) alive.set(v.group, v.kind === POLICE);
   for (const h of w.heat) {
     const g = h.group;
     if (!h.meter || !alive.has(g)) continue;
@@ -2918,6 +2928,7 @@ export function awareness(w: World): Awareness {
     out.x = h.x;
     out.y = h.y;
     out.left = level === 2 ? Math.max(0, AWARE.hold - (w.tick - h.seen)) + Math.ceil((h.meter - AWARE.know + 1) / AWARE.decay) : 0;
+    out.police = !!alive.get(g);
   }
   return out;
 }
@@ -2997,7 +3008,7 @@ function suspiciousThink(w: World, u: Unit, h: Heat): void {
   if (isLeader(w, u) && !holdsPost(w, u) && d > AWARE.investigate && (w.tick + u.id) % 40 === 0) {
     const ids: number[] = [];
     for (const v of w.units) {
-      if (v.kind !== HOSTILE || v.group !== u.group || v.hp <= 0 || v.post) continue;
+      if (v.kind !== u.kind || v.group !== u.group || v.hp <= 0 || v.post) continue;
       v.maxSpeed = PACE.patrol;
       ids.push(v.id);
     }
@@ -3319,14 +3330,14 @@ function dispatchPolice(w: World): void {
   }
 }
 
-/** The nearest wanted unit this officer can see. */
+/** The nearest wanted unit this officer can see, or agent the squad knows by sight. */
 function spotWanted(w: World, u: Unit): Unit | null {
   if (w.posture[1] === 0) return null;
   const base = typeOf(POLICE).spot;
   let best: Unit | null = null;
   let bd = Infinity;
   for (const a of w.units) {
-    if (a.hp <= 0 || a.kind === POLICE || a.kind === CIVILIAN || !policeFoe(w, a)) continue;
+    if (a.hp <= 0 || a.kind === POLICE || a.kind === CIVILIAN || !(policeFoe(w, a) || policeKnows(w, u.group, a))) continue;
     const d = dist(u.x, u.y, a.x, a.y);
     const reach = a.kind === AGENT ? idiv(base * STANCES[a.stance].noticed, 100) : base;
     if (d >= bd || d > reach || !clearLine(w, u, a)) continue;
@@ -3389,12 +3400,57 @@ function despawnSquad(w: World, sq: PoliceSquad): void {
   w.squads = w.squads.filter((q) => q !== sq);
 }
 
+/**
+ * What an officer makes of what it can see: anyone wanted (or an agent the
+ * squad knows by sight) sets the squad off, and an agent seen while wanted is
+ * known by sight from then on. Aggressive agents (and Ready ones, by
+ * POLICE_AWARE.readyPct) fill the squad's meter while watched.
+ */
+function policeWatch(w: World, u: Unit): void {
+  if (w.posture[1] === 0) return;
+  const h = heatOf(w, u.group);
+  const a = spotWanted(w, u);
+  if (a) {
+    if (a.kind === AGENT) {
+      h.meter = AWARE.max;
+      h.seen = w.tick;
+      h.x = a.x;
+      h.y = a.y;
+    }
+    alertGroup(w, u.group, a.x, a.y);
+    return;
+  }
+  const base = typeOf(POLICE).spot;
+  let sus: Unit | null = null;
+  let gain = 0;
+  for (const b of w.units) {
+    if (b.kind !== AGENT || b.hp <= 0 || b.ride || b.stance === COVERT) continue;
+    const d = dist(u.x, u.y, b.x, b.y);
+    const reach = idiv(base * STANCES[b.stance].noticed, 100);
+    if (d > reach) continue;
+    if (d > GANG.closeNotice && u.fx * (b.x - u.x) + u.fy * (b.y - u.y) < -idiv(d * ONE, 3)) continue;
+    if (!clearLine(w, u, b)) continue;
+    let g = POLICE_AWARE.gainFar + idiv((POLICE_AWARE.gainNear - POLICE_AWARE.gainFar) * (reach - d), Math.max(1, reach));
+    if (!STANCES[b.stance].chase) g = idiv(g * POLICE_AWARE.readyPct, 100);
+    if (g <= 0) continue;
+    if (g > gain) {
+      gain = g;
+      sus = b;
+    }
+  }
+  if (!sus) return;
+  h.seen = w.tick;
+  h.x = sus.x;
+  h.y = sus.y;
+  if (w.tick - h.fed < 4 && h.fed) return;
+  h.fed = w.tick;
+  h.meter = Math.min(AWARE.max, h.meter + gain);
+  if (h.meter >= AWARE.max) alertGroup(w, u.group, sus.x, sus.y);
+}
+
 function policeThink(w: World, u: Unit): void {
   if (u.ride) return; // on the way in a car
-  if ((w.tick + u.id) % 4 === 0) {
-    const a = spotWanted(w, u);
-    if (a) alertGroup(w, u.group, a.x, a.y);
-  }
+  if ((w.tick + u.id) % 4 === 0) policeWatch(w, u);
   const sq = w.squads.find((q) => q.group === u.group);
   if (u.alert) {
     const t = u.target ? unitById(w, u.target) : undefined;
@@ -3423,6 +3479,9 @@ function policeThink(w: World, u: Unit): void {
     if (dist(u.x, u.y, u.lastX, u.lastY) > 2500 && (w.tick + u.id) % 20 === 0) chase(w, u, u.lastX, u.lastY);
     return;
   }
+  // suspicious: stop and look, the leader going over
+  const heat = w.heat.find((t) => t.group === u.group);
+  if (heat && heat.meter >= AWARE.suspect && !sq?.leaving && w.posture[1] !== 0) return suspiciousThink(w, u, heat);
   if (sq && !sq.leaving && (w.tick + u.id) % 10 === 0) clearScene(w, u, sq);
   if (!sq || u.moving || !isLeader(w, u)) return;
   for (const v of w.units) if (v.kind === POLICE && v.group === u.group && v.hp > 0 && v.alert) return;

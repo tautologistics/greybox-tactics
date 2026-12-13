@@ -3,7 +3,7 @@
 // at a field of a content table the sim reads live, so an edit takes effect on
 // the next tick (entries marked `city` only when the next city is built).
 // Values are shown in everyday units and stored back as the sim's integers.
-import { AWARE, DUTY, GANG, HEIGHT, LOOKOUT, PACE, POLICE_RESPONSE, POLICE_HEAT, GANG_WORD, REACTION, STANCES, SUPPRESS, UNIT_TYPES, WEAPONS, ZONE, FIGHT_PACE, ENEMY_RAMP, SQUAD_LINK } from '../content/combat.ts';
+import { AWARE, DUTY, GANG, HEIGHT, LOOKOUT, PACE, POLICE_RESPONSE, POLICE_HEAT, GANG_WORD, REACTION, STANCES, SUPPRESS, UNIT_TYPES, WEAPONS, ZONE, FIGHT_PACE, ENEMY_RAMP, SQUAD_LINK, POLICE_AWARE } from '../content/combat.ts';
 import { EMS, GANG_BACKUP, VEHICLE } from '../content/vehicles.ts';
 import { CROWD } from '../content/crowd.ts';
 
@@ -78,6 +78,9 @@ add('Police', 'Response', 'POLICE', P, 'arriveMin', 'm', 'Car stops at least', '
 add('Police', 'Response', 'POLICE', P, 'arriveMax', 'm', 'Car stops at most', 'And no further than this.');
 add('Police', 'Response', 'POLICE', P, 'stay', 's', 'Stays on a quiet scene', 'How long a squad looks round a quiet scene before leaving.');
 add('Police', 'Response', 'POLICE', P, 'scene', 'm', 'Fresh trouble keeps them within', 'New trouble this close to a squad on the scene keeps it there.');
+add('Police', 'Awareness', 'POLICE_AWARE', POLICE_AWARE, 'gainFar', 'pts', 'Suspicion per look, far', 'Meter added per look at an Aggressive agent at the edge of sight. Covert agents add nothing. Thresholds and cooling are the gangs\' (Gangs > Awareness).');
+add('Police', 'Awareness', 'POLICE_AWARE', POLICE_AWARE, 'gainNear', 'pts', 'Suspicion per look, close', 'Meter added per look at an Aggressive agent right next to them.');
+add('Police', 'Awareness', 'POLICE_AWARE', POLICE_AWARE, 'readyPct', '%', 'Suspicion of Ready agents', 'How suspicious police get of Ready agents, percent of Aggressive. 0: carrying openly is no crime.');
 add('Police', 'Wanted', 'POLICE', P, 'wanted', 's', 'Wanted for', 'Anyone seen firing is wanted this long. Gangs also recognise a Covert agent who fired within this time.');
 add('Police', 'Wanted', 'POLICE', P, 'search', 's', 'Gives up the hunt after', 'How long officers hunt a wanted unit they have lost sight of.');
 add('Police', 'Wanted', 'cop', cop, 'spot', 'm', 'Sight range', 'How far an officer notices a wanted agent in Ready stance.');

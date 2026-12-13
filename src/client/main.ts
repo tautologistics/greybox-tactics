@@ -565,23 +565,28 @@ let awareKey = '';
 function updateAware(): void {
   const a = awareness(world);
   const btn = $('awareBtn');
-  const label = a.level === 3 ? 'HUNTED' : a.level === 2 ? `KNOWN ${Math.ceil(a.left / 20)}s` : a.level === 1 ? 'SUSPICIOUS' : '';
+  const who = a.police ? 'POLICE ' : '';
+  const label = a.level === 3 ? `${who}HUNTED` : a.level === 2 ? `${who}KNOWN ${Math.ceil(a.left / 20)}s` : a.level === 1 ? `${who}SUSPICIOUS` : '';
   const fill = a.level === 1 ? Math.round((a.meter / AWARE.max) * 100) : 0;
   const key = `${a.level}|${label}|${fill}`;
   if (key === awareKey) return;
-  if (a.level === 1 && !awareKey.startsWith('1|')) toast('A watchful gang has noticed one of your Covert agents and is getting suspicious.', 3500);
+  if (a.level === 1 && !awareKey.startsWith('1|'))
+    toast(a.police ? 'Police have noticed an Aggressive agent and are getting suspicious. Covert agents pass unnoticed.' : 'A watchful gang has noticed one of your Covert agents and is getting suspicious.', 3500);
   awareKey = key;
   btn.style.display = a.level ? '' : 'none';
   $('awareText').textContent = label;
   btn.classList.toggle('known', a.level === 2);
   btn.classList.toggle('hunted', a.level === 3);
   btn.style.setProperty('--fill', `${fill}%`);
+  const them = a.police ? 'Police' : 'A gang';
   btn.title =
     a.level === 3
-      ? 'A gang is hunting your squad. Get out of sight and it calls off the hunt.'
+      ? `${them} ${a.police ? 'are' : 'is'} hunting your squad. Get out of sight and the hunt is called off.`
       : a.level === 2
-        ? 'A gang would know your agents on sight, Covert or not, until this runs out. Tap to look at them.'
-        : 'A watchful gang has noticed a Covert agent and is getting suspicious. Back off out of its view.';
+        ? `${them} would know your agents on sight, Covert or not, until this runs out. Tap to look at them.`
+        : a.police
+          ? 'Police have noticed an Aggressive agent and are getting suspicious. Ease off the stance or get out of their view.'
+          : 'A watchful gang has noticed a Covert agent and is getting suspicious. Back off out of its view.';
 }
 
 /** The zone button: shown while an agent stands in a guarded zone, saying how deep. */
@@ -607,7 +612,7 @@ function nearestAware(): { x: number; z: number } | null {
   let best: { x: number; z: number } | null = null;
   let bd = Infinity;
   for (const u of world.units) {
-    if (u.kind !== HOSTILE || u.hp <= 0 || u.group !== a.group) continue;
+    if ((u.kind !== HOSTILE && u.kind !== POLICE) || u.hp <= 0 || u.group !== a.group) continue;
     if (settings.fogMode !== 'off' && !world.vision.vis[Math.floor(u.y / 1000) * world.map.w + Math.floor(u.x / 1000)]) continue;
     const d = c ? Math.hypot(u.x - c.x, u.y - c.y) : 0;
     if (d < bd) {

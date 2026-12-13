@@ -1,4 +1,4 @@
-import { LOOKOUT, POLICE_RESPONSE, SUPPRESS, UNIT_TYPES, WEAPONS } from '../src/content/combat.ts';
+import { AWARE, LOOKOUT, POLICE_RESPONSE, SUPPRESS, UNIT_TYPES, WEAPONS } from '../src/content/combat.ts';
 import { AGENT_BUILDS, capacity } from '../src/content/agents.ts';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,6 +15,7 @@ import {
   EXTRACT_RADIUS,
   MISSION_GUARDS,
   unitById,
+  heatOf,
   coverAgainst,
   fireLine,
   hitChance,
@@ -806,6 +807,48 @@ describe('police', () => {
     expect(c.alert).toBe(1);
     expect(seen.some((s) => s.from === c.id && s.to === a.id)).toBe(true);
     expect(seen.some((s) => s.to === b.id)).toBe(false);
+  });
+
+  it('police grow suspicious of Aggressive agents, not Ready ones, and know a wanted agent by sight', () => {
+    const setup = () => {
+      const w = createWorld({ seed: 5, agents: 1, civilians: 0, incidents: false, size: 64, police: true });
+      w.map = openMap(40, 24);
+      w.vision = makeVision(w.map);
+      const a = w.units[0];
+      a.x = tileCenter(10);
+      a.y = tileCenter(10);
+      a.hp = a.maxHp = 100000;
+      issue(w, { t: 'spawn', kind: POLICE, x: tileCenter(16), y: tileCenter(10) });
+      const c = w.units[1];
+      c.hp = c.maxHp = 100000;
+      w.squads.push({ group: c.group, x: c.x, y: c.y, until: 100000, exitX: c.x, exitY: c.y, leaving: 0 });
+      return { w, a, c };
+    };
+    // Ready (the default): carrying openly is not enough
+    const r = setup();
+    run(r.w, 300);
+    expect(heatOf(r.w, r.c.group).meter).toBe(0);
+    expect(r.c.alert).toBe(0);
+    // Aggressive: the meter climbs until they move in
+    const g = setup();
+    issue(g.w, { t: 'stance', ids: [g.a.id], stance: 2 });
+    run(g.w, 20);
+    expect(heatOf(g.w, g.c.group).meter).toBeGreaterThan(0);
+    run(g.w, 600);
+    expect(g.c.alert).toBe(1);
+    // seen while wanted: still known once the wanted time runs out
+    const k = setup();
+    k.a.wanted = k.w.tick + 40;
+    run(k.w, 40);
+    expect(heatOf(k.w, k.c.group).meter).toBe(AWARE.max);
+    // the agent holds its fire now, so is not wanted again; they still know it
+    k.a.wanted = 0;
+    k.a.cooldown = 100000;
+    k.c.alert = 0;
+    let t = 0;
+    while (!k.c.alert && t++ < 12) step(k.w);
+    expect(k.c.alert).toBe(1);
+    expect(k.a.wanted).toBeLessThanOrEqual(k.w.tick); // moved in on sight, not on new shots
   });
 
   it('a quiet scene: the squad looks round, then leaves the map; its fallen stay', () => {

@@ -211,6 +211,23 @@ export const AWARE = {
   investigate: 6000,
 };
 
+/**
+ * Police awareness, on the same meter as a gang's (AWARE: know, suspect, hold,
+ * decay, investigate). An officer who sees an agent who is wanted (fired
+ * lately) fills the squad's meter at once: from then on the squad knows those
+ * agents by sight, wanted or not, until the meter drains out of sight. Agents
+ * in Aggressive stance (closing in, guns up) fill it while watched, slowly at
+ * the edge of view and fast up close; Ready agents only at readyPct of that
+ * (0: carrying openly is no crime here); Covert agents pass for people on the
+ * street. At `suspect` the squad stops and its leader goes to look; at the top
+ * it moves in.
+ */
+export const POLICE_AWARE = {
+  gainFar: 15,
+  gainNear: 60,
+  readyPct: 0,
+};
+
 /** Gangs on the street. Distances mm, speeds mm per tick, times ticks. */
 export const GANG = {
   /** Hunting without seeing anyone this long sends a squad back to patrolling. */
