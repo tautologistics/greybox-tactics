@@ -141,3 +141,13 @@ than one gun picks the one with the highest hitChance x damage / cooldown at the
 target's range; a swap costs SWITCH_TICKS (0.4 s) instead of a shot. Targeting
 and cover seeking use the longest carried range. Shotgun cooldown went from 22
 to 18 so it beats the long rifle inside about 8 m.
+
+## 2026-12-12 Ammo
+Each weapon kind has `mag` and `reload` (ticks). Units keep `ammo[]` indexed by
+weapon kind (full for guns not carried, so the array never needs resizing) and
+`reloading` = kind + 1 while a reload runs, with the time left in `cooldown`.
+Reserve ammo is unlimited for now. When the gun in hand is empty, a unit draws
+a loaded carried gun that reaches the target (an 8-tick swap) before it would
+reload. After TOPUP_AFTER (30) ticks with no target it reloads the hand gun,
+then spares; a spare's top-up is cancelled if a target appears. Drops keep the
+rounds left in the gun.

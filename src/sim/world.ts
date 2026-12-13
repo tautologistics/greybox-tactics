@@ -11,7 +11,7 @@ import { findPath, pathLength, smoothPath } from './path.ts';
 import { nextInt, seedRng, type RngState } from './rng.ts';
 import { makeVision, packBits, tileLine, unpackBits, updateVision, type Vision } from './vision.ts';
 import { EVENT_KINDS, type EventKind } from '../content/events.ts';
-import { CARRY_MAX, COVER_PENALTY, COVER_SEEK_TILES, PICKUP_REACH, SWITCH_TICKS, DEFAULT_STANCE, HOSTILES_SEEK_COVER, STANCES, UNIT_TYPES, WEAPONS } from '../content/combat.ts';
+import { CARRY_MAX, TOPUP_AFTER, COVER_PENALTY, COVER_SEEK_TILES, PICKUP_REACH, SWITCH_TICKS, DEFAULT_STANCE, HOSTILES_SEEK_COVER, STANCES, UNIT_TYPES, WEAPONS } from '../content/combat.ts';
 
 export const TICK_HZ = 20;
 export const TICK_MS = 1000 / TICK_HZ;
@@ -95,6 +95,12 @@ export interface Unit {
   inv: number[];
   /** Agents: dropped weapon ordered to fetch (0 = none). */
   pickup: number;
+  /** Rounds left in each weapon's magazine, indexed by weapon kind. */
+  ammo: number[];
+  /** Weapon kind being reloaded + 1 (0 = not reloading); the time left is `cooldown`. */
+  reloading: number;
+  /** Tick of this unit's last shot or last target (for topping up). */
+  busyTick: number;
   /** Agents: index into STANCES. */
   stance: number;
   /** Hostiles: 0 patrolling, 1 alerted. */
@@ -165,6 +171,8 @@ export interface PickupCmd {
 export interface Drop {
   id: number;
   weapon: number;
+  /** Rounds left in its magazine. */
+  ammo: number;
   x: number;
   y: number;
   tick: number;
@@ -300,6 +308,9 @@ function makeUnit(id: number, kind: number, x: number, y: number): Unit {
     cover: 0,
     inv: [],
     pickup: 0,
+    ammo: fullMags(),
+    reloading: 0,
+    busyTick: -1000,
   };
 }
 
@@ -1156,6 +1167,10 @@ function seekCover(w: World, u: Unit, t: Unit): boolean {
   return true;
 }
 
+function fullMags(): number[] {
+  return WEAPONS.map((k) => k.mag);
+}
+
 /** Furthest any carried weapon reaches. */
 function reach(u: Unit): number {
   let r = 0;
@@ -1174,7 +1189,7 @@ function bestWeapon(w: World, u: Unit, t: Unit): number {
   let bs = -1;
   for (const k of u.inv) {
     const wk = WEAPONS[k];
-    if (wk.range < d) continue;
+    if (wk.range < d || u.ammo[k] <= 0) continue;
     const s = idiv(hitChance(w, u, t, k) * wk.damage * 100, wk.cooldown);
     if (s > bs) {
       best = k;
@@ -1192,7 +1207,7 @@ function dropWeapons(w: World, u: Unit): void {
     const [tx, ty] = isBlocked(w.map, tileOf(x), tileOf(y)) ? [tileOf(u.x), tileOf(u.y)] : [tileOf(x), tileOf(y)];
     const px = tx === tileOf(x) && ty === tileOf(y) ? x : u.x;
     const py = tx === tileOf(x) && ty === tileOf(y) ? y : u.y;
-    w.drops.push({ id: w.nextDrop++, weapon: k, x: px, y: py, tick: w.tick });
+    w.drops.push({ id: w.nextDrop++, weapon: k, ammo: u.ammo[k], x: px, y: py, tick: w.tick });
   });
   u.inv = [];
   u.weapon = -1;
@@ -1207,6 +1222,7 @@ function pickups(w: World): void {
       const d = w.drops[i];
       if (dist(u.x, u.y, d.x, d.y) > PICKUP_REACH || !canCarry(u, d.weapon)) continue;
       u.inv.push(d.weapon);
+      u.ammo[d.weapon] = d.ammo;
       if (u.weapon < 0) u.weapon = d.weapon;
       w.drops.splice(i, 1);
       i--;
@@ -1515,6 +1531,8 @@ function fire(w: World, u: Unit, t: Unit): void {
   const wk = WEAPONS[u.weapon];
   const hit = nextInt(w.rng, 100) < hitChance(w, u, t);
   u.cooldown = wk.cooldown;
+  u.ammo[u.weapon]--;
+  u.busyTick = w.tick;
   if (!u.moving) [u.fx, u.fy] = normalize(t.x - u.x, t.y - u.y);
   let x1 = t.x;
   let y1 = t.y;
@@ -1534,19 +1552,50 @@ function fire(w: World, u: Unit, t: Unit): void {
   }
 }
 
+function startReload(u: Unit, k: number): void {
+  u.reloading = k + 1;
+  u.cooldown = WEAPONS[k].reload;
+}
+
+/** Out of a fight: reload the gun in hand first, then any carried gun not full. */
+function topUp(u: Unit): void {
+  const order = [u.weapon, ...u.inv.filter((k) => k !== u.weapon)];
+  for (const k of order) {
+    if (u.ammo[k] < WEAPONS[k].mag) return startReload(u, k);
+  }
+}
+
 function combat(w: World): void {
   if (w.shots.length) w.shots = w.shots.filter((s) => w.tick - s.tick < 6);
   for (const u of w.units) {
     if (u.hp <= 0 || u.weapon < 0) continue;
     if (u.cooldown > 0) {
       u.cooldown--;
+      if (u.cooldown === 0 && u.reloading) {
+        u.ammo[u.reloading - 1] = WEAPONS[u.reloading - 1].mag;
+        u.reloading = 0;
+      }
+      // a top-up of a spare gun stops when a fight starts
+      if (u.reloading && u.reloading - 1 !== u.weapon && (w.tick + u.id) % 10 === 0 && pickTarget(w, u)) {
+        u.cooldown = 0;
+        u.reloading = 0;
+      }
       continue;
     }
     const t = pickTarget(w, u);
     u.target = t ? t.id : 0;
     u.cover = t && !u.moving ? coverAgainst(w.map, tileOf(u.x), tileOf(u.y), tileOf(t.x), tileOf(t.y)) : 0;
-    if (!t) continue;
+    if (!t) {
+      if (w.tick - u.busyTick >= TOPUP_AFTER) topUp(u);
+      continue;
+    }
+    u.busyTick = w.tick;
     const k = u.inv.length > 1 ? bestWeapon(w, u, t) : u.weapon;
+    if (u.ammo[u.weapon] <= 0 && (k < 0 || k === u.weapon)) {
+      // hand gun empty and no loaded gun that reaches: reload (else draw that gun)
+      startReload(u, u.weapon);
+      continue;
+    }
     if (k >= 0 && k !== u.weapon) {
       // swapping guns takes a moment
       u.weapon = k;
@@ -1620,12 +1669,17 @@ export function hashWorld(w: World): string {
     h.int(u.weapon);
     h.int(u.pickup);
     h.int(u.inv.length);
-    for (const k of u.inv) h.int(k);
+    for (const k of u.inv) {
+      h.int(k);
+      h.int(u.ammo[k]);
+    }
+    h.int(u.reloading);
   }
   h.int(w.squadHurtTick);
   for (const d of w.drops) {
     h.int(d.id);
     h.int(d.weapon);
+    h.int(d.ammo);
     h.int(d.x);
     h.int(d.y);
   }
@@ -1720,6 +1774,9 @@ export function restore(s: Snapshot): World {
       cover: u.cover ?? 0,
       inv: u.inv ?? ((u.weapon ?? -1) >= 0 ? [u.weapon] : []),
       pickup: u.pickup ?? 0,
+      ammo: u.ammo ?? fullMags(),
+      reloading: u.reloading ?? 0,
+      busyTick: u.busyTick ?? -1000,
     })),
     nextId: c.nextId,
     incidents: c.incidents,

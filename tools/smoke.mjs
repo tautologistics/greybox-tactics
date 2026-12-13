@@ -146,8 +146,8 @@ key('n', 'KeyN');
   // loot: one weapon underfoot, one to fetch
   const ag = gw.units.find((u) => u.kind === 0 && u.hp > 0);
   const spare = [0, 1, 2, 3].filter((k) => !ag.inv.includes(k));
-  gw.drops.push({ id: gw.nextDrop++, weapon: spare[0], x: ag.x, y: ag.y, tick: gw.tick });
-  gw.drops.push({ id: gw.nextDrop++, weapon: spare[1], x: ag.x + 3000, y: ag.y, tick: gw.tick });
+  gw.drops.push({ id: gw.nextDrop++, weapon: spare[0], ammo: 3, x: ag.x, y: ag.y, tick: gw.tick });
+  gw.drops.push({ id: gw.nextDrop++, weapon: spare[1], ammo: 3, x: ag.x + 3000, y: ag.y, tick: gw.tick });
   w.graybox.pickup(gw.nextDrop - 1);
 }
 await sleep(200);

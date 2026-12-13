@@ -1,5 +1,9 @@
 # Completed
 
+- 2026-12-12: Ammo and hit markers: per-gun magazines and reload times as
+  data, reload when empty, draw a loaded spare instead, top up out of a fight,
+  rounds kept on drops; ammo strip under agent health, RLD on chips, X hit
+  markers; 45 tests.
 - 2026-12-12: Loot: weapon drops on death, pickup by walking over or a tap
   order, carry up to four, best-gun-for-range swapping (8-tick swap); shotgun
   cooldown 22 to 18 so it wins up close; 41 tests.

@@ -128,6 +128,7 @@ interface AgentView {
 }
 
 const TRACER_MAX = 96;
+const MARKS_MAX = 192;
 const FLASHES = 4;
 
 export class Scene {
@@ -166,6 +167,9 @@ export class Scene {
   private barBg!: THREE.InstancedMesh;
   private barFg!: THREE.InstancedMesh;
   private barCap = 0;
+  private marks!: THREE.InstancedMesh;
+  private tmpQ2 = new THREE.Quaternion();
+  private zAxis = new THREE.Vector3(0, 0, 1);
   private camQ = new THREE.Quaternion();
   private camRight = new THREE.Vector3(1, 0, 0);
   private tracers: THREE.LineSegments;
@@ -246,6 +250,16 @@ export class Scene {
     this.tracers.frustumCulled = false;
     this.tracers.renderOrder = 8;
     this.scene.add(this.tracers);
+    // hit markers: an X where a shot lands on a unit, a small spark where it misses
+    this.marks = new THREE.InstancedMesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false }),
+      MARKS_MAX,
+    );
+    this.marks.frustumCulled = false;
+    this.marks.renderOrder = 9;
+    this.marks.count = 0;
+    this.scene.add(this.marks);
     // muzzle flashes: a fixed pool of lights so shaders never recompile mid-fight
     for (let i = 0; i < FLASHES; i++) {
       const l = new THREE.PointLight(0xffc870, 0, 9, 1.6);
@@ -406,7 +420,7 @@ export class Scene {
         this.scene.remove(b);
         b.dispose();
       }
-      this.barCap = fighters * 2 + 16;
+      this.barCap = fighters * 3 + 16;
       const g = new THREE.PlaneGeometry(1, 1);
       const mk = (op: number): THREE.InstancedMesh => {
         const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: op, depthTest: false, depthWrite: false });
@@ -466,6 +480,7 @@ export class Scene {
         v.body.material = dead ? this.agentDeadMat : sel ? this.agentSelMat : this.agentMat;
         v.ring.visible = !dead;
         if (!dead) bi = this.bar(bi, x, z, u.hp / u.maxHp, sel, u.cover);
+        if (!dead && u.weapon >= 0) bi = this.ammoBar(bi, x, z, u);
         v.ring.position.set(x, 0.02, z);
         (v.ring.material as THREE.MeshBasicMaterial).color.setHex(sel ? ACCENT : 0xbfbfbf);
         (v.ring.material as THREE.MeshBasicMaterial).opacity = sel ? 1 : 0.55;
@@ -535,6 +550,34 @@ export class Scene {
   }
 
   /** A camera-facing health bar above a unit; returns the next bar index. */
+  /** Thin strip under an agent's health bar: rounds left, or reload progress in amber. */
+  private ammoBar(i: number, x: number, z: number, u: World['units'][number]): number {
+    if (i + 1 > this.barCap) return i;
+    const W = 0.9;
+    const y = AGENT_H + 0.55 - 0.12;
+    let f: number;
+    let c: number;
+    if (u.reloading) {
+      const k = WEAPONS[u.reloading - 1];
+      f = 1 - u.cooldown / k.reload;
+      c = 0xffb020;
+    } else {
+      f = u.ammo[u.weapon] / WEAPONS[u.weapon].mag;
+      c = f > 0.25 ? 0x7fd0ff : 0xff6040;
+    }
+    const fw = Math.max(0.001, W * f);
+    const off = (W - fw) / 2;
+    this.tmpP.set(x - this.camRight.x * off, y - this.camRight.y * off, z - this.camRight.z * off);
+    this.tmpM.compose(this.tmpP, this.camQ, this.tmpS.set(fw, 0.05, 1));
+    this.barFg.setMatrixAt(i, this.tmpM);
+    this.barFg.setColorAt(i, this.tmpC.setHex(c));
+    this.tmpP.set(x, y, z);
+    this.tmpM.compose(this.tmpP, this.camQ, this.tmpS.set(W + 0.04, 0.09, 1));
+    this.barBg.setMatrixAt(i, this.tmpM);
+    this.barBg.setColorAt(i, this.tmpC.setHex(0x111111));
+    return i + 1;
+  }
+
   private bar(i: number, x: number, z: number, f: number, sel: boolean, cover = 0): number {
     if (i + 2 > this.barCap) return i;
     const W = 0.9;
@@ -621,12 +664,44 @@ export class Scene {
         fl++;
       }
     }
+    // markers last the whole life of a shot record (6 ticks)
+    let m = 0;
+    for (const s of w.shots) {
+      if (m + 2 > MARKS_MAX) break;
+      if (fogged && !this.visAt(s.x1, s.y1)) continue;
+      const age = w.tick - s.tick;
+      const b = Math.max(0, 1 - age / 6);
+      this.tmpP.set(mm(s.x1), s.hit ? 1.0 : 0.15, mm(s.y1));
+      if (s.hit) {
+        const sz = 0.35 + age * 0.05;
+        const tint = s.to && this.isAgent(s.to) ? [1, 0.25, 0.2] : [1, 1, 1];
+        for (const r of [Math.PI / 4, -Math.PI / 4]) {
+          this.tmpQ.copy(this.camQ).multiply(this.tmpQ2.setFromAxisAngle(this.zAxis, r));
+          this.tmpM.compose(this.tmpP, this.tmpQ, this.tmpS.set(sz, 0.07, 1));
+          this.marks.setMatrixAt(m, this.tmpM);
+          this.marks.setColorAt(m++, this.tmpC.setRGB(tint[0] * b, tint[1] * b, tint[2] * b));
+        }
+      } else {
+        const sz = 0.12 + age * 0.03;
+        this.tmpM.compose(this.tmpP, this.camQ, this.tmpS.set(sz, sz, 1));
+        this.marks.setMatrixAt(m, this.tmpM);
+        this.marks.setColorAt(m++, this.tmpC.setRGB(0.6 * b, 0.55 * b, 0.45 * b));
+      }
+    }
+    this.marks.count = m;
+    this.marks.instanceMatrix.needsUpdate = true;
+    if (this.marks.instanceColor) this.marks.instanceColor.needsUpdate = true;
     for (const s of w.shots) if (s.tick > this.lastShotTick) this.lastShotTick = s.tick;
     if (this.lastShotTick > w.tick) this.lastShotTick = -1; // a new world or a restore
     pos.needsUpdate = col.needsUpdate = true;
     this.tracers.geometry.setDrawRange(0, n * 2);
   }
   private flashI = 0;
+
+  private isAgent(id: number): boolean {
+    const u = this.world.units.find((v) => v.id === id);
+    return !!u && u.kind === AGENT;
+  }
 
   /** Ghost slots and facing arrow for an order preview; null hides it. */
   setPreview(p: { cx: number; cy: number; fx: number; fy: number; slots: [number, number][] } | null, showArrow: boolean): void {

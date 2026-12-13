@@ -1,3 +1,4 @@
+import { WEAPONS } from '../src/content/combat.ts';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -633,8 +634,8 @@ describe('loot', () => {
     const a = w.units[0];
     a.inv = [1];
     a.weapon = 1;
-    w.drops.push({ id: w.nextDrop++, weapon: 2, x: tileCenter(10), y: tileCenter(5), tick: 0 });
-    w.drops.push({ id: w.nextDrop++, weapon: 3, x: tileCenter(20), y: tileCenter(15), tick: 0 });
+    w.drops.push({ id: w.nextDrop++, weapon: 2, ammo: 5, x: tileCenter(10), y: tileCenter(5), tick: 0 });
+    w.drops.push({ id: w.nextDrop++, weapon: 3, ammo: 6, x: tileCenter(20), y: tileCenter(15), tick: 0 });
     issue(w, { t: 'move', ids: [a.id], x: tileCenter(14), y: tileCenter(5), formation: 'line', spacing: 1500, together: false });
     for (let i = 0; i < 200; i++) step(w);
     expect(a.inv).toEqual([1, 2]);
@@ -661,5 +662,81 @@ describe('loot', () => {
       for (let i = 0; i < 20 && a.weapon !== want; i++) step(w);
       expect(a.weapon).toBe(want);
     }
+  });
+});
+
+describe('ammo', () => {
+  function range(): World {
+    const w = createWorld({ seed: 3, agents: 1, civilians: 0, incidents: false, size: 64 });
+    w.map = openMap(40, 24);
+    w.vision = makeVision(w.map);
+    const a = w.units[0];
+    a.x = tileCenter(5);
+    a.y = tileCenter(5);
+    issue(w, { t: 'spawn', kind: HOSTILE, x: tileCenter(12), y: tileCenter(5) });
+    const h = w.units[1];
+    h.weapon = -1;
+    h.inv = [];
+    h.hp = h.maxHp = 1000000;
+    return w;
+  }
+
+  it('a gun runs dry after a magazine and reloads before firing again', () => {
+    const w = range();
+    const [a, h] = w.units;
+    a.inv = [2];
+    a.weapon = 2;
+    const mag = WEAPONS[2].mag;
+    let shots = 0;
+    let reloadSeen = false;
+    for (let i = 0; i < 400 && shots <= mag; i++) {
+      h.x = tileCenter(12); // keep the target in place
+      h.y = tileCenter(5);
+      step(w);
+      shots += w.shots.filter((s) => s.tick === w.tick - 1 && s.from === a.id).length;
+      if (a.reloading) {
+        reloadSeen = true;
+        expect(shots).toBe(mag);
+      }
+    }
+    expect(reloadSeen).toBe(true);
+    expect(shots).toBe(mag + 1);
+    expect(a.ammo[2]).toBe(mag - 1);
+  });
+
+  it('with the magazine empty an agent draws a loaded gun rather than reload', () => {
+    const w = range();
+    const [a] = w.units;
+    a.inv = [3, 0];
+    a.weapon = 3;
+    a.ammo[3] = 0;
+    for (let i = 0; i < 12; i++) step(w);
+    expect(a.reloading).toBe(0);
+    expect(a.weapon).toBe(0);
+  });
+
+  it('out of a fight agents top up every carried gun', () => {
+    const w = createWorld({ seed: 3, agents: 1, civilians: 0, incidents: false, size: 64 });
+    const a = w.units[0];
+    a.inv = [1, 0];
+    a.weapon = 1;
+    a.ammo[1] = 3;
+    a.ammo[0] = 1;
+    for (let i = 0; i < 200; i++) step(w);
+    expect(a.ammo[1]).toBe(WEAPONS[1].mag);
+    expect(a.ammo[0]).toBe(WEAPONS[0].mag);
+    expect(a.reloading).toBe(0);
+  });
+
+  it('a picked-up gun keeps the rounds it was dropped with', () => {
+    const w = range();
+    const [a] = w.units;
+    w.units[1].hp = 0;
+    w.drops.push({ id: w.nextDrop++, weapon: 3, ammo: 2, x: a.x, y: a.y, tick: 0 });
+    a.inv = [1];
+    a.weapon = 1;
+    step(w);
+    expect(a.inv).toContain(3);
+    expect(a.ammo[3]).toBe(2);
   });
 });

@@ -1443,12 +1443,13 @@ function frame(now: number): void {
       b.style.setProperty('--hpc', `hsl(${(f * 120).toFixed(0)} 80% 50%)`);
       b.classList.toggle('dead', u.hp <= 0);
       const n = agentList().indexOf(u.id) + 1;
-      const label = u.weapon >= 0 ? WEAPONS[u.weapon].short : '';
+      const label = u.reloading ? 'RLD' : u.weapon >= 0 ? WEAPONS[u.weapon].short : '';
       if (b.dataset.w !== label) {
         b.dataset.w = label;
         b.innerHTML = label ? `${n}<small>${label}</small>` : String(n);
       }
-      b.title = `Agent ${n}: ${u.inv.map((k) => WEAPONS[k].label).join(', ') || 'unarmed'}`;
+      b.title = `Agent ${n}: ${u.inv.map((k) => `${WEAPONS[k].label} ${u.ammo[k]}/${WEAPONS[k].mag}`).join(', ') || 'unarmed'}`;
+      b.classList.toggle('reloading', !!u.reloading);
     });
   }
   $('alertCount').textContent = String(known.length);

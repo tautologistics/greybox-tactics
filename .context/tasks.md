@@ -26,12 +26,17 @@ slice done). See `roadmap.md`.
 - Cover: half and full, leaning round corners, units seek cover in a fight.
 - Loot: fallen units drop weapons; walk over or tap to pick up; carry up to
   four; agents swap to the best gun for the range.
+- Ammo: magazines, reloads, draw a loaded spare instead of reloading, top-up
+  between fights; hit markers (X on hits, spark on misses).
 
 ## M2 left
 0. Chris to play the skirmish with cover: is cover readable, does stepping into
    cover feel right or override his positioning too much (could be a stance or
    a setting).
-2. Ammo and reloads; hit markers; louder muzzle light at night later.
+2. Balance: in a probe (4 agents ordered to attack every 10 s against 2
+   squads, seeds 7/11/23) the squad is wiped every time, before and after
+   ammo. Needs the balance harness and likely squad-level focus (agents
+   chase one by one today).
 3. Loot follow-ups: carry limit by weight or slots (loadout capacity idea),
    hostiles picking up guns, drops fading after a while.
 4. Police response to sirens and gunfire (also closes M1 item 4).

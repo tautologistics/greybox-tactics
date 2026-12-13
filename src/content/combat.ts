@@ -22,13 +22,17 @@ export interface WeaponKind {
   moving: number;
   /** Event kind (index into EVENT_KINDS) each burst makes; -1 = silent. */
   noise: number;
+  /** Rounds per magazine. */
+  mag: number;
+  /** Ticks to reload. */
+  reload: number;
 }
 
 export const WEAPONS: WeaponKind[] = [
-  { id: 'pistol', label: 'Pistol', short: 'PST', color: '#d0d0d0', range: 20000, damage: 18, cooldown: 12, accuracy: 80, falloff: 12, moving: 15, noise: 0 },
-  { id: 'smg', label: 'SMG', short: 'SMG', color: '#7fd0ff', range: 18000, damage: 9, cooldown: 4, accuracy: 70, falloff: 14, moving: 10, noise: 0 },
-  { id: 'rifle', label: 'Long rifle', short: 'RFL', color: '#b98cff', range: 45000, damage: 45, cooldown: 30, accuracy: 92, falloff: 4, moving: 45, noise: 0 },
-  { id: 'shotgun', label: 'Shotgun', short: 'SHG', color: '#ffb35a', range: 10000, damage: 40, cooldown: 18, accuracy: 88, falloff: 35, moving: 15, noise: 0 },
+  { id: 'pistol', label: 'Pistol', short: 'PST', color: '#d0d0d0', range: 20000, damage: 18, cooldown: 12, accuracy: 80, falloff: 12, moving: 15, noise: 0, mag: 12, reload: 30 },
+  { id: 'smg', label: 'SMG', short: 'SMG', color: '#7fd0ff', range: 18000, damage: 9, cooldown: 4, accuracy: 70, falloff: 14, moving: 10, noise: 0, mag: 30, reload: 44 },
+  { id: 'rifle', label: 'Long rifle', short: 'RFL', color: '#b98cff', range: 45000, damage: 45, cooldown: 30, accuracy: 92, falloff: 4, moving: 45, noise: 0, mag: 5, reload: 56 },
+  { id: 'shotgun', label: 'Shotgun', short: 'SHG', color: '#ffb35a', range: 10000, damage: 40, cooldown: 18, accuracy: 88, falloff: 35, moving: 15, noise: 0, mag: 6, reload: 48 },
 ];
 
 export interface UnitType {
@@ -71,6 +75,9 @@ export const STANCES: Stance[] = [
 ];
 
 /** Weapons an agent can carry (later: set by strength and endurance). */
+/** Ticks without a target before a unit tops up its magazines. */
+export const TOPUP_AFTER = 30;
+
 export const CARRY_MAX = 4;
 /** How close an agent must come to a dropped weapon to pick it up. */
 export const PICKUP_REACH = 1200;

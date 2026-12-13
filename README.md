@@ -58,3 +58,6 @@ The in-game `?` button lists every control. Short version:
 - **Loot:** fallen units drop their weapons. Walk over one or tap it to pick it
   up; agents carry up to four different guns and swap to the best one for the
   range. The agent chips show the gun in hand.
+- **Ammo:** guns hold a magazine and reload when empty (a strip under the
+  health bar shows rounds or reload progress); agents draw a loaded spare
+  rather than reload mid-fight, and top up between fights. An X marks each hit.

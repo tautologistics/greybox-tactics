@@ -52,6 +52,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
 .chip { min-width: 44px; font-weight: 600; }
 .agentChip { background-image: linear-gradient(var(--hpc, #3c3), var(--hpc, #3c3)); background-size: var(--hp, 100%) 3px; background-position: left bottom; background-repeat: no-repeat; }
 .agentChip small { display: block; font-size: 9px; line-height: 1; opacity: 0.75; letter-spacing: 0.04em; }
+.agentChip.reloading small { color: #ffb020; opacity: 1; }
 .agentChip.dead { opacity: 0.35; text-decoration: line-through; }
 .fbtn svg { width: 26px; height: 18px; display: block; }
 .fbtn { padding: 0 7px; }
@@ -173,6 +174,8 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
       <tr><td>Tap ground</td><td>Move the selection there, in the current formation. A new tap replaces the target.</td></tr>
       <tr><td>Tap an enemy</td><td>Attack it: the selection closes in until it has a clear shot and keeps firing until it drops.</td></tr>
       <tr><td>Weapons on the ground</td><td>Fallen units drop what they carried as small coloured boxes (grey pistol, blue SMG, purple long rifle, orange shotgun). Agents pick one up by walking over it, or tap it to send the nearest selected agent. Each agent carries up to four different guns and swaps to whichever works best at the target's range (a swap costs a moment). The chip under each agent number shows the gun in hand.</td></tr>
+      <tr><td>Ammo</td><td>Each gun holds a magazine (pistol 12, SMG 30, long rifle 5, shotgun 6). The thin strip under an agent's health bar shows rounds left, turning amber while reloading; the agent chip reads RLD. With the magazine empty, an agent draws another loaded gun that reaches if it carries one, since that is quicker than reloading. Out of a fight, agents top up every gun they carry.</td></tr>
+      <tr><td>Hit markers</td><td>A white X marks a hit on an enemy, a red X a hit on your agent, a small spark a miss.</td></tr>
       <tr><td>Cover</td><td>Low, warm-tinted obstacles (crates, cars, planters, low walls) give half cover and can be shot over; standing against a wall or building corner gives full cover, and units lean round it to shoot. In a fight, units in the open step into cover within 4 m. A mark beside the health bar shows cover held (amber half, pale full); ghost rings in a move preview turn amber or pale where a spot has cover beside it.</td></tr>
       <tr><td>Covert / Ready / Aggressive</td><td>Stance for the selection. Covert is slower, noticed from about half as far, and holds fire until shot at. Ready fires at enemies in range. Aggressive also closes in on enemies in sight and is easier to notice.</td></tr>
       <tr><td>Route button</td><td>Turn it on, then tap a series of points: the first tap starts a route, each tap after adds a waypoint. Turn it off to go back to plain taps.</td></tr>
