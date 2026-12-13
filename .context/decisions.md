@@ -452,3 +452,4 @@ too. Police groups (>= 1000) and lone units (group 0) are left out.
   (hotwiring is pushed back).
 
 - 2026-12-13: Ctrl is the order modifier, Cmd and Space pan (Chris: no right-click required). With agents selected, Ctrl+click moves, Ctrl+drag sets facing and, further out, width; Shift adds as waypoint; Ctrl+Shift+click (or Cmd+Shift+click) is a hold point; Ctrl+click on an agent still toggles it; with nothing selected Ctrl+drag still pans. Touch keeps press-and-hold then drag. Ctrl over Cmd because Windows and Linux have no Cmd, and on a Mac Ctrl+click is already a right-click.
+- 2026-12-13: No facing on normal waypoints (Chris: it would only last a moment before they turn toward the next leg). Shift+click = waypoint, Ctrl+Shift+click or the hold-point button = stop waypoint; facing and width only matter where the route ends or stops.
