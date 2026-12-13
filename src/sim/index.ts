@@ -6,3 +6,4 @@ export * from './assign.ts';
 export * from './formation.ts';
 export * from './world.ts';
 export * from './vision.ts';
+export * from './vehicle.ts';

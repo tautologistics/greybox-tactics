@@ -253,6 +253,42 @@ st.stanceRow = w.document.querySelectorAll('[data-stance].on').length;
   // the same fight does not pause again
   for (let i = 0; i < 10; i++) await sleep(50);
   if (w.graybox.paused) errors.push('paused again during the same fight');
+  // cars: traffic is out, and tapping a parked car puts the selection in it
+  st.traffic = gw.vehicles.filter((v) => v.mode === 1).length;
+  if (st.traffic < 4) errors.push('no traffic on the streets');
+  const ag4 = gw.units.filter((u) => u.kind === 0 && u.hp > 0);
+  const car = gw.vehicles.filter((v) => v.mode === 0).sort((p, q) => Math.hypot(p.x - ag4[0].x, p.y - ag4[0].y) - Math.hypot(q.x - ag4[0].x, q.y - ag4[0].y))[0];
+  w.graybox.selected.clear();
+  for (const u of ag4) w.graybox.selected.add(u.id);
+  w.graybox.rig.t.x = car.x / 1000;
+  w.graybox.rig.t.z = car.y / 1000;
+  Object.assign(w.graybox.rig.t, { pitch: 1.5, dist: 40 });
+  Object.assign(w.graybox.rig.c, { x: car.x / 1000, z: car.y / 1000, pitch: 1.5, dist: 40 });
+  await sleep(150);
+  let spot = null;
+  for (let sy = 200; sy < 700 && !spot; sy += 6)
+    for (let sx = 200; sx < 900 && !spot; sx += 6) {
+      const g = w.graybox.orderAt(sx, sy);
+      if (g && Math.abs(g.x * 1000 - car.x) < 700 && Math.abs(g.z * 1000 - car.y) < 700) spot = [sx, sy];
+    }
+  if (!spot) errors.push('could not find the car on screen');
+  else {
+    ptr('pointerdown', canvas, spot[0], spot[1], { id: 45 }); ptr('pointerup', canvas, spot[0], spot[1], { id: 45 });
+    const ec = gw.log[gw.log.length - 1];
+    st.enterCmd = ec.t;
+    if (ec.t !== 'enter') errors.push('tapping a car did not send the squad in: ' + ec.t);
+    for (const u of ag4) { u.x = car.x; u.y = car.y; u.path = []; u.moving = false; }
+    if (w.graybox.paused) w.document.getElementById('pauseBtn').click();
+    for (let i = 0; i < 30 && car.riders.length < ag4.length; i++) await sleep(50);
+    st.riders = car.riders.length;
+    if (car.riders.length !== Math.min(4, ag4.length)) errors.push('agents did not climb into the car: ' + car.riders.length);
+    const exitBtn = w.document.getElementById('exitBtn');
+    await sleep(60);
+    if (exitBtn.hidden) errors.push('no Exit car button while riding');
+    exitBtn.click();
+    st.afterExit = [car.mode, car.riders.length, car.cells.length];
+    if (car.mode !== 0 || car.riders.length) errors.push('Exit car did not empty the car');
+  }
   st.ghosts = w.graybox.ghosts;
   if (typeof st.ghosts !== 'number') errors.push('see-through buildings are not wired');
 }

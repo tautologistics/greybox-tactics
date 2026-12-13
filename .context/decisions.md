@@ -1,5 +1,16 @@
 # Decisions
 
+## 2026-12-13 Vehicles v1
+Chris asked why the street boxes never moved, then "Build vehicles". Cars are
+sim entities (`src/sim/vehicle.ts`, numbers in `src/content/vehicles.ts`).
+Parked cars are stamped into the map as low blocked cells (half cover, block
+paths); moving cars are not, and steer on fixed lanes (right-hand traffic, two
+lanes each way on the 6-tile roads) with a waypoint plan through crossings.
+Traffic uses its own RNG stream so turning choices don't shift other sim
+randomness. Riders follow the car, are skipped by vision and targeting, and
+can't fire: simplest safe rule for now, revisit if drive-by fights are wanted.
+Curb parking only (road tiles 0 to 1) so crossings stay clear for traffic.
+
 ## 2026-12-12 Waypoint routes as one concatenated path
 Chris asked for multi-waypoint orders: a plain click replaces the target,
 a modifier adds waypoints. Mouse uses Shift (also with right click and right

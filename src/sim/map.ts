@@ -30,7 +30,12 @@ export interface GameMap {
   stair?: Uint16Array;
   /** Per roof id - 1: height in decimetres and its landing tiles. */
   roofs?: RoofInfo[];
+  /** Parked cars from generation: x, y, w, h in tiles, four numbers each. */
+  cars?: number[];
 }
+
+/** Height of a car in decimetres (a low obstacle: half cover, shot over). */
+export const CAR_HEIGHT = 15;
 
 export interface RoofInfo {
   height: number;
@@ -158,25 +163,35 @@ function plaza(m: GameMap, rng: RngState, x: number, y: number, w: number, h: nu
 }
 
 function clutter(m: GameMap, rng: RngState): void {
+  // crates and parked cars go against the curb (the first two tiles of a road),
+  // clear of the lanes and the crossings, so traffic can drive past them
   const count = Math.floor((m.w * m.h) / 220);
+  const cars: number[] = [];
   for (let i = 0; i < count; i++) {
     const x = 1 + nextInt(rng, m.w - 2);
     const y = 1 + nextInt(rng, m.h - 2);
     if (!isRoad(x, y)) continue;
     const kind = nextInt(rng, 4);
-    if (kind === 0) {
-      fill(m, x, y, 1, 1, 10); // crate
-    } else {
-      // car, aligned with the road direction it sits on
-      const vertical = x % ROAD_PERIOD < ROAD_WIDTH && !(y % ROAD_PERIOD < ROAD_WIDTH);
-      const w = vertical ? 2 : 4;
-      const h = vertical ? 4 : 2;
-      let ok = true;
-      for (let yy = y; yy < y + h && ok; yy++)
-        for (let xx = x; xx < x + w && ok; xx++) if (!inBounds(m, xx, yy) || !isRoad(xx, yy)) ok = false;
-      if (ok) fill(m, x, y, w, h, 15);
-    }
+    const px = x % ROAD_PERIOD;
+    const py = y % ROAD_PERIOD;
+    const onV = px < ROAD_WIDTH;
+    const onH = py < ROAD_WIDTH;
+    if (onV && onH) continue; // a crossing
+    const cx = onV ? x - px + (kind === 0 ? px & 1 : 0) : x;
+    const cy = onV ? y : y - py + (kind === 0 ? py & 1 : 0);
+    const w = kind === 0 ? 1 : onV ? 2 : 4;
+    const h = kind === 0 ? 1 : onV ? 4 : 2;
+    let ok = true;
+    for (let yy = cy; yy < cy + h && ok; yy++)
+      for (let xx = cx; xx < cx + w && ok; xx++) {
+        if (!inBounds(m, xx, yy) || xx < 1 || yy < 1 || !isRoad(xx, yy) || m.blocked[yy * m.w + xx]) ok = false;
+        else if ((onV && yy % ROAD_PERIOD < ROAD_WIDTH) || (!onV && xx % ROAD_PERIOD < ROAD_WIDTH)) ok = false;
+      }
+    if (!ok) continue;
+    fill(m, cx, cy, w, h, kind === 0 ? 10 : CAR_HEIGHT);
+    if (kind !== 0) cars.push(cx, cy, w, h);
   }
+  m.cars = cars;
   // sidewalk furniture against building walls (planters, bins, barriers): low
   // cover along the streets, never in front of an alley or a door
   const n = Math.floor((m.w * m.h) / 140);
@@ -287,6 +302,17 @@ export function generateMap(seed: number, w = 128, h = 128): GameMap {
   clear(m, m.spawnX - 2, m.spawnY - 2, 5, 5);
 
   enforceConnectivity(m);
+  // keep only cars that came through whole (the spawn clearing and the wall can cut one)
+  const all = m.cars ?? [];
+  const kept: number[] = [];
+  for (let i = 0; i < all.length; i += 4) {
+    let whole = true;
+    for (let y = all[i + 1]; y < all[i + 1] + all[i + 3] && whole; y++)
+      for (let x = all[i]; x < all[i] + all[i + 2] && whole; x++)
+        if (!m.blocked[y * w + x] || m.height[y * w + x] !== CAR_HEIGHT) whole = false;
+    if (whole) kept.push(all[i], all[i + 1], all[i + 2], all[i + 3]);
+  }
+  m.cars = kept;
   markLow(m);
   markRoofs(m);
   return m;

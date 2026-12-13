@@ -24,6 +24,9 @@ import {
   slotOffsets,
   step,
   unitById,
+  PARKED,
+  TRAFFIC,
+  type Vehicle,
   type Formation,
   type MoveCmd,
   type MovePlan,
@@ -35,6 +38,7 @@ import { Scene, incidentView, mm, FOG_MODES, type FogMode } from './scene.ts';
 import { roofTop, standY } from './height.ts';
 import { EVENT_KINDS } from '../content/events.ts';
 import { CARRY_MAX, STANCES, WEAPONS } from '../content/combat.ts';
+import { trafficFor } from '../content/vehicles.ts';
 import { AGENT_BUILDS, STAT_KEYS, STAT_LABELS, STAT_EFFECT, capacity } from '../content/agents.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -68,6 +72,8 @@ interface Settings {
   onContact: 'pause' | 'slow' | 'off';
   /** Fade buildings between the camera and the squad. */
   xray: boolean;
+  /** Cars driving the streets: none, some, or busy (twice as many). */
+  traffic: 0 | 1 | 2;
   /** The squad for the next city: a build and the weapons it packs (first = in hand). */
   squad: SquadMember[];
   seed: number;
@@ -94,6 +100,7 @@ const DEFAULTS: Settings = {
   lookouts: true,
   onContact: 'pause',
   xray: true,
+  traffic: 1,
   squad: defaultSquad(),
   seed: 1,
 };
@@ -157,7 +164,7 @@ const rig = new CameraRig(64, 64);
 const mini = new Minimap($<HTMLCanvasElement>('mini'));
 
 function newWorld(seed: number): void {
-  world = createWorld({ seed, squad: settings.squad, civilians: settings.civs, incidents: settings.incidents, size: settings.mapSize, hostiles: settings.hostiles, police: settings.police, mission: settings.mission, lookouts: settings.lookouts });
+  world = createWorld({ seed, squad: settings.squad, civilians: settings.civs, incidents: settings.incidents, size: settings.mapSize, hostiles: settings.hostiles, police: settings.police, mission: settings.mission, lookouts: settings.lookouts, traffic: settings.traffic ? trafficFor(settings.mapSize) * settings.traffic : 0 });
   downSeen.clear();
   lastHurtSeen = -1;
   lastFightTick = -100000;
@@ -257,12 +264,19 @@ function watchMission(): void {
   if (!paused) setPaused(true);
 }
 
+let prevCars = new Float64Array(0);
 function snapshotPrev(): void {
   const n = world.units.length;
   if (prev.length !== n * 2) prev = new Float64Array(n * 2);
   for (let i = 0; i < n; i++) {
     prev[i * 2] = world.units[i].x;
     prev[i * 2 + 1] = world.units[i].y;
+  }
+  const c = world.vehicles.length;
+  if (prevCars.length !== c * 2) prevCars = new Float64Array(c * 2);
+  for (let i = 0; i < c; i++) {
+    prevCars[i * 2] = world.vehicles[i].x;
+    prevCars[i * 2 + 1] = world.vehicles[i].y;
   }
 }
 
@@ -594,6 +608,8 @@ function order(x: number, z: number, facing?: [number, number], queue = false): 
   if (selected.size === 0 || !inMap(x, z)) return;
   if (dutyArmed) return giveDuty(x, z);
   if (!facing && !queue) {
+    const car = carAt(x, z);
+    if (car) return enterCar(car);
     const h = hostileNear(x, z);
     if (h !== null) return attack(h);
     const d = dropNear(x, z);
@@ -606,6 +622,60 @@ function order(x: number, z: number, facing?: [number, number], queue = false): 
   lastPlan = plan;
   previewHold = 0.9;
   scene.setPreview(plan, !!facing);
+}
+
+/** A car under the ground point (x, z) in metres that the selection could climb into. */
+function carAt(x: number, z: number): Vehicle | null {
+  const px = x * 1000;
+  const pz = z * 1000;
+  for (const v of world.vehicles) {
+    if (v.mode !== PARKED && v.mode !== TRAFFIC && !v.riders.length) continue;
+    if (!carShown(v)) continue;
+    const ax = Math.abs(v.fx) > Math.abs(v.fy);
+    const hx = (ax ? 2000 : 1000) + 500;
+    const hz = (ax ? 1000 : 2000) + 500;
+    if (Math.abs(px - v.x) <= hx && Math.abs(pz - v.y) <= hz) {
+      // a car the whole selection already rides: that's a drive, not a climb
+      if ([...selected].every((id) => unitById(world, id)?.ride === v.id)) return null;
+      return v;
+    }
+  }
+  return null;
+}
+
+function carShown(v: Vehicle): boolean {
+  if (settings.fogMode === 'off' || settings.fogMode === 'intel') return v.mode === PARKED || v.riders.length > 0 || visTile(v.x, v.y);
+  const m = world.map;
+  const i = Math.floor(v.y / 1000) * m.w + Math.floor(v.x / 1000);
+  return v.riders.length > 0 || (v.mode === PARKED ? !!world.vision.seen[i] : !!world.vision.vis[i]);
+}
+
+function visTile(x: number, y: number): boolean {
+  const m = world.map;
+  const tx = Math.floor(x / 1000);
+  const ty = Math.floor(y / 1000);
+  return tx >= 0 && ty >= 0 && tx < m.w && ty < m.h && !!world.vision.vis[ty * m.w + tx];
+}
+
+function enterCar(v: Vehicle): void {
+  const ids = [...selected].filter((id) => {
+    const u = unitById(world, id);
+    return u && u.hp > 0 && u.kind === AGENT && !u.ride;
+  });
+  if (!ids.length) return;
+  const free = 4 - v.riders.length;
+  if (free <= 0) return toast('That car is full');
+  issue(world, { t: 'enter', ids: ids.sort((a, b) => a - b), vehicle: v.id });
+  scene.flashMarker(v.x / 1000, v.y / 1000);
+  toast(ids.length > free ? `Getting in: ${free} seats, the rest wait beside it` : v.mode === TRAFFIC ? 'Taking that car' : 'Getting in');
+}
+
+function exitSelected(): void {
+  const ids = [...selected].filter((id) => unitById(world, id)?.ride).sort((a, b) => a - b);
+  if (!ids.length) return toast('Nobody selected is in a car');
+  issue(world, { t: 'exit', ids });
+  toast('Out of the car');
+  refreshButtons();
 }
 
 function stopSelected(): void {
@@ -715,6 +785,15 @@ function buildSquadChips(): void {
   refreshSubgroups();
 }
 
+let exitShown = false;
+function syncExitBtn(): void {
+  const riding = [...selected].some((id) => unitById(world, id)?.ride);
+  if (riding !== exitShown) {
+    exitShown = riding;
+    $('exitBtn').hidden = !riding;
+  }
+}
+
 function refreshButtons(): void {
   document.querySelectorAll<HTMLButtonElement>('#formRow button').forEach((b) =>
     b.classList.toggle('on', b.dataset.form === formation),
@@ -737,6 +816,7 @@ function refreshButtons(): void {
   $('guardBtn').classList.toggle('on', dutyArmed === 2);
   $('patrolBtn').classList.toggle('on', dutyArmed === 3);
   $('pausedBar').classList.toggle('show', paused);
+  syncExitBtn();
   $('pauseBtn').classList.toggle('on', paused);
   $('pauseBtn').textContent = paused ? '▶' : '❚❚';
   $('pauseBtn').setAttribute('aria-label', paused ? 'Resume' : 'Pause');
@@ -775,6 +855,7 @@ $('boxBtn').addEventListener('click', () => {
   if (boxArmed) toast('Drag to draw a selection box');
 });
 $('stopBtn').addEventListener('click', stopSelected);
+$('exitBtn').addEventListener('click', exitSelected);
 document.querySelectorAll<HTMLButtonElement>('[data-stance]').forEach((b) =>
   b.addEventListener('click', () => setStance(Number(b.dataset.stance))),
 );
@@ -935,6 +1016,7 @@ function syncSettingsForm(): void {
   ($('sContact') as HTMLSelectElement).value = settings.onContact;
   ($('sCivs') as HTMLSelectElement).value = String(settings.civs);
   ($('sHostiles') as HTMLSelectElement).value = String(settings.hostiles);
+  ($('sTraffic') as HTMLSelectElement).value = String(settings.traffic);
   ($('sSize') as HTMLSelectElement).value = String(settings.mapSize);
   ($('sMiniLarge') as HTMLInputElement).checked = settings.miniLarge;
   ($('sSeed') as HTMLInputElement).value = String(settings.seed);
@@ -1000,6 +1082,11 @@ $('sCivs').addEventListener('change', (e) => {
 });
 $('sHostiles').addEventListener('change', (e) => {
   settings.hostiles = Number((e.target as HTMLSelectElement).value);
+  saveSettings();
+});
+$('sTraffic').addEventListener('change', (e) => {
+  const v = Number((e.target as HTMLSelectElement).value);
+  settings.traffic = v === 0 || v === 2 ? v : 1;
   saveSettings();
 });
 $('sSeed').addEventListener('change', (e) => {
@@ -1578,6 +1665,9 @@ window.addEventListener('keydown', (e) => {
     case 'h':
       stopSelected();
       break;
+    case 'i':
+      exitSelected();
+      break;
     case ' ':
       // tap Space to focus; hold Space and drag to pan (focus happens on release if no drag)
       spaceHeld = true;
@@ -1861,6 +1951,7 @@ function frame(now: number): void {
     if (n === 8) acc = 0;
   }
   if (prev.length !== world.units.length * 2) snapshotPrev();
+  syncExitBtn();
   const alpha = Math.min(1, acc / TICK_MS);
 
   keyboardCamera(dt);
@@ -1945,6 +2036,7 @@ function frame(now: number): void {
   scene.updateFog();
 
   scene.syncUnits(prev, alpha, selected, settings.paths);
+  scene.syncVehicles(prevCars, alpha, selected);
   scene.updateDuties(selected, dutyPreview);
   scene.updateIncidents();
   scene.render(rig.camera, dt, now / 1000);

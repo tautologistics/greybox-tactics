@@ -11,6 +11,8 @@ import { findPath, pathLength, smoothPath } from './path.ts';
 import { nextInt, seedRng, type RngState } from './rng.ts';
 import { makeVision, packBits, tileLine, unpackBits, updateVision, type Vision } from './vision.ts';
 import { EVENT_KINDS, type EventKind } from '../content/events.ts';
+import { DRIVEN, PARKED, TRAFFIC, applyCells, exitSpot, parkedFromMap, planDrive, spawnTraffic, stamp, stepVehicles, unstamp, vehicleById, type Vehicle } from './vehicle.ts';
+import { VEHICLE } from '../content/vehicles.ts';
 import { AGENT_BUILDS, STAT_EFFECT, capacity, type AgentBuild } from '../content/agents.ts';
 import { CARRY_MAX, HEIGHT, POLICE_RESPONSE, TOPUP_AFTER, COVER_PENALTY, COVER_SEEK_TILES, PICKUP_REACH, SWITCH_TICKS, DEFAULT_STANCE, HOSTILES_SEEK_COVER, LOOKOUT, STANCES, UNIT_TYPES, WEAPONS, CLOSE_RANGE, SUPPRESS, REACTION, DUTY } from '../content/combat.ts';
 
@@ -145,6 +147,10 @@ export interface Unit {
   dutyLeg: number;
   /** Patrol: tick of the last fight (walks on DUTY.resume ticks later). */
   dutyT: number;
+  /** Vehicle id this unit rides in (0 = on foot). */
+  ride: number;
+  /** Vehicle id this agent is walking to climb into (0 = none). */
+  board: number;
 }
 
 export const DUTY_NONE = 0;
@@ -231,7 +237,30 @@ export interface DutyCmd {
   y: number;
   r?: number;
 }
-export type Command = MoveCmd | StopCmd | SpawnCmd | EventCmd | StanceCmd | AttackCmd | PickupCmd | DutyCmd;
+/** Agents walk to a car and climb in (four seats; the first in drives). */
+export interface EnterCmd {
+  t: 'enter';
+  tick?: number;
+  ids: number[];
+  vehicle: number;
+}
+/** Agents riding a car get out; an empty car parks where it stands. */
+export interface ExitCmd {
+  t: 'exit';
+  tick?: number;
+  ids: number[];
+}
+export type Command =
+  | MoveCmd
+  | StopCmd
+  | SpawnCmd
+  | EventCmd
+  | StanceCmd
+  | AttackCmd
+  | PickupCmd
+  | DutyCmd
+  | EnterCmd
+  | ExitCmd;
 
 /** A shot, kept a few ticks for renderers (not part of the hashed state). */
 export interface Shot {
@@ -282,6 +311,8 @@ export interface WorldOptions {
   lookouts?: boolean;
   /** The player's agents: a build and starting kit each. Replaces `agents` when given. */
   squad?: SquadMember[];
+  /** Cars driving the streets (0 = none; parked cars are always there). */
+  traffic?: number;
 }
 
 export interface SquadMember {
@@ -370,6 +401,11 @@ export interface World {
   queue: Command[];
   /** Diagnostic counters (not part of the hash). */
   stats: { pathsThisTick: number; pathsTotal: number };
+  /** Parked cars, traffic and cars the squad drives. */
+  vehicles: Vehicle[];
+  nextVehicle: number;
+  /** Traffic's own random stream, so traffic leaves the rest of the city as it was. */
+  trng: RngState;
 }
 
 const CIV_PATHS_PER_TICK = 3;
@@ -441,6 +477,8 @@ function makeUnit(id: number, kind: number, x: number, y: number): Unit {
     dutyR: 0,
     dutyLeg: 0,
     dutyT: 0,
+    ride: 0,
+    board: 0,
   };
 }
 
@@ -466,6 +504,7 @@ export function createWorld(o: WorldOptions): World {
     mission: o.mission ?? false,
     lookouts: o.lookouts ?? false,
     squad: (o.squad ?? []).filter((q) => AGENT_BUILDS[q.build]).slice(0, 12),
+    traffic: Math.max(0, Math.min(200, o.traffic ?? 0)),
   };
   if (opts.squad.length) opts.agents = opts.squad.length;
   const map = generateMap(opts.seed, opts.size, opts.size);
@@ -491,7 +530,12 @@ export function createWorld(o: WorldOptions): World {
     log: [],
     queue: [],
     stats: { pathsThisTick: 0, pathsTotal: 0 },
+    vehicles: [],
+    nextVehicle: 1,
+    trng: seedRng((opts.seed ^ 0x7a4ff1c) >>> 0),
   };
+  w.vehicles = parkedFromMap(w);
+  if (opts.traffic) spawnTraffic(w, opts.traffic);
   // agents in a tight block at spawn
   const sx = tileCenter(map.spawnX);
   const sy = tileCenter(map.spawnY);
@@ -1040,14 +1084,38 @@ function pace(w: World): void {
 }
 
 function applyCommand(w: World, c: Command): void {
+  // any new order on foot calls off a walk to a car
+  if (c.t === 'move' || c.t === 'attack' || c.t === 'pickup' || c.t === 'duty')
+    for (const id of c.ids) {
+      const u = unitById(w, id);
+      if (u && !u.ride) u.board = 0;
+    }
   switch (c.t) {
-    case 'move':
-      applyMove(w, c);
+    case 'move': {
+      const foot = driveCars(w, c.ids, c.x, c.y);
+      if (foot.length === c.ids.length) applyMove(w, c);
+      else if (foot.length) applyMove(w, { ...c, ids: foot });
+      break;
+    }
+    case 'enter':
+      applyEnter(w, c);
+      break;
+    case 'exit':
+      applyExit(w, c);
       break;
     case 'stop':
       for (const id of c.ids) {
         const u = unitById(w, id);
         if (!u) continue;
+        u.board = 0;
+        if (u.ride) {
+          const v = vehicleById(w, u.ride);
+          if (v) {
+            v.route = [];
+            v.ri = 0;
+          }
+          continue;
+        }
         u.path = [];
         u.legs = [];
         u.moving = false;
@@ -1266,10 +1334,10 @@ function separate(w: World): void {
   const n = us.length;
   for (let i = 0; i < n; i++) {
     const a = us[i];
-    if (a.hp <= 0) continue;
+    if (a.hp <= 0 || a.ride) continue;
     for (let j = i + 1; j < n; j++) {
       const b = us[j];
-      if (b.hp <= 0 || b.layer !== a.layer) continue;
+      if (b.hp <= 0 || b.ride || b.layer !== a.layer) continue;
       const minD = a.radius + b.radius;
       const dx = b.x - a.x;
       if (dx > minD || dx < -minD) continue;
@@ -1743,7 +1811,7 @@ function dropWeapons(w: World, u: Unit): void {
 function pickups(w: World): void {
   if (!w.drops.length) return;
   for (const u of w.units) {
-    if (u.kind !== AGENT || u.hp <= 0) continue;
+    if (u.kind !== AGENT || u.hp <= 0 || u.ride) continue;
     for (let i = 0; i < w.drops.length; i++) {
       const d = w.drops[i];
       if (dist(u.x, u.y, d.x, d.y) > PICKUP_REACH || !canCarry(u, d.weapon)) continue;
@@ -1764,6 +1832,8 @@ function pickups(w: World): void {
 
 function isEnemy(w: World, a: Unit, b: Unit): boolean {
   if (a.kind === CIVILIAN || b.kind === CIVILIAN) return false;
+  // inside a car: out of the fight both ways
+  if (a.ride || b.ride) return false;
   // police go after anyone seen shooting, and those wanted fight back
   if (a.kind === POLICE) return b.kind !== POLICE && b.wanted > w.tick;
   if (b.kind === POLICE) return a.wanted > w.tick;
@@ -1844,6 +1914,110 @@ function stopHere(u: Unit): void {
   u.goalFy = 0;
 }
 
+// ---------------------------------------------------------------- cars
+
+/** Walking to a car: climb in once close, else keep heading for it. */
+function boardThink(w: World, u: Unit): void {
+  const v = vehicleById(w, u.board);
+  if (!v || v.riders.length >= VEHICLE.seats) {
+    u.board = 0;
+    return;
+  }
+  if (dist(u.x, u.y, v.x, v.y) <= VEHICLE.board) {
+    if (v.mode === PARKED) unstamp(w, v);
+    if (v.mode !== DRIVEN) {
+      v.mode = DRIVEN;
+      v.route = [];
+      v.ri = 0;
+      v.speed = 0;
+      v.flee = 0;
+    }
+    v.riders.push(u.id);
+    u.ride = v.id;
+    u.board = 0;
+    stopHere(u);
+    u.target = 0;
+    u.focus = 0;
+    u.x = v.x;
+    u.y = v.y;
+    u.layer = 0;
+    return;
+  }
+  if (!u.moving || (w.tick + u.id) % 20 === 0) walkToCar(w, u, v);
+}
+
+function walkToCar(w: World, u: Unit, v: Vehicle): void {
+  const [tx, ty] = nearestWalkable(w.map, tileOf(v.x), tileOf(v.y));
+  chase(w, u, tileCenter(tx), tileCenter(ty));
+  u.chasing = 0;
+}
+
+function applyEnter(w: World, c: EnterCmd): void {
+  const v = vehicleById(w, c.vehicle);
+  if (!v) return;
+  for (const id of c.ids) {
+    const u = unitById(w, id);
+    if (!u || u.kind !== AGENT || u.hp <= 0 || u.ride) continue;
+    u.board = v.id;
+    u.duty = 0;
+    u.focus = 0;
+    u.pickup = 0;
+    u.legs = [];
+    u.pace = 0;
+    walkToCar(w, u, v);
+  }
+}
+
+function applyExit(w: World, c: ExitCmd): void {
+  const out = new Map<Vehicle, Unit[]>();
+  for (const id of c.ids) {
+    const u = unitById(w, id);
+    if (!u || !u.ride) continue;
+    const v = vehicleById(w, u.ride);
+    u.ride = 0;
+    if (!v) continue;
+    v.riders = v.riders.filter((r) => r !== u.id);
+    if (!out.has(v)) out.set(v, []);
+    out.get(v)!.push(u);
+  }
+  for (const [v, us] of out) {
+    if (!v.riders.length) {
+      // nobody left: it parks where it stands, as cover
+      v.mode = PARKED;
+      v.route = [];
+      v.ri = 0;
+      v.speed = 0;
+      stamp(w, v);
+    }
+    us.forEach((u, i) => {
+      [u.x, u.y] = exitSpot(w, v, i);
+      u.goalX = u.x;
+      u.goalY = u.y;
+      u.fx = v.fx;
+      u.fy = v.fy;
+      stopHere(u);
+    });
+  }
+}
+
+/** Riders among the ids drive their cars to (x, y); returns those left on foot. */
+function driveCars(w: World, ids: number[], x: number, y: number): number[] {
+  const foot: number[] = [];
+  const done = new Set<number>();
+  for (const id of ids) {
+    const u = unitById(w, id);
+    if (!u || !u.ride) {
+      foot.push(id);
+      continue;
+    }
+    if (done.has(u.ride)) continue;
+    done.add(u.ride);
+    const v = vehicleById(w, u.ride);
+    if (v) planDrive(w, v, x, y);
+  }
+  return foot;
+}
+
 function chase(w: World, u: Unit, x: number, y: number): void {
   u.goalFx = 0;
   u.goalFy = 0;
@@ -1890,7 +2064,7 @@ function spotAgent(w: World, u: Unit): Unit | null {
   let best: Unit | null = null;
   let bd = Infinity;
   for (const a of w.units) {
-    if (a.kind !== AGENT || a.hp <= 0) continue;
+    if (a.kind !== AGENT || a.hp <= 0 || a.ride) continue;
     const d = dist(u.x, u.y, a.x, a.y);
     if (d >= bd || d > idiv(base * STANCES[a.stance].noticed, 100)) continue;
     // a wide forward view, except at very close range
@@ -2268,6 +2442,8 @@ function dutyThink(w: World, u: Unit): boolean {
 }
 
 function agentThink(w: World, u: Unit): void {
+  if (u.ride) return;
+  if (u.board) return boardThink(w, u);
   if (u.duty && dutyThink(w, u)) return;
   if (u.focus) {
     // attack order: close in until there is a clear shot
@@ -2556,12 +2732,14 @@ export function step(w: World): void {
   for (const u of w.units.filter((v) => v.kind === POLICE && v.hp > 0)) policeThink(w, u);
   for (const u of w.units) if (u.kind === AGENT && u.hp > 0) agentThink(w, u);
   pace(w);
+  stepVehicles(w);
   for (const u of w.units) {
+    if (u.ride) continue;
     moveUnit(u);
     updateLayer(w.map, u);
   }
   separate(w);
-  for (const u of w.units) pushOutOfWalls(w.map, u);
+  for (const u of w.units) if (!u.ride) pushOutOfWalls(w.map, u);
   for (const u of w.units) checkProgress(w, u);
   combat(w);
   pickups(w);
@@ -2577,6 +2755,25 @@ export function hashWorld(w: World): string {
   const h = new Hasher();
   h.int(w.tick);
   for (let i = 0; i < 4; i++) h.int(w.rng[i]);
+  for (let i = 0; i < 4; i++) h.int(w.trng[i]);
+  for (const v of w.vehicles) {
+    h.int(v.id);
+    h.int(v.x);
+    h.int(v.y);
+    h.int(v.fx);
+    h.int(v.fy);
+    h.int(v.mode);
+    h.int(v.h);
+    h.int(v.speed);
+    h.int(v.ri);
+    h.int(v.route.length);
+    h.int(v.riders.length);
+    for (const r of v.riders) h.int(r);
+    h.int(v.cells.length);
+    h.int(v.wait);
+    h.int(v.past);
+    h.int(v.flee);
+  }
   for (const u of w.units) {
     h.int(u.id);
     h.int(u.kind);
@@ -2621,6 +2818,8 @@ export function hashWorld(w: World): string {
     h.int(u.dutyR);
     h.int(u.dutyLeg);
     h.int(u.dutyT);
+    h.int(u.ride);
+    h.int(u.board);
   }
   h.int(w.squadHurtTick);
   for (const d of w.drops) {
@@ -2684,6 +2883,9 @@ export interface Snapshot {
   mission?: Mission | null;
   log: Command[];
   queue: Command[];
+  vehicles?: Vehicle[];
+  nextVehicle?: number;
+  trng?: number[];
 }
 
 export function snapshot(w: World): Snapshot {
@@ -2708,6 +2910,9 @@ export function snapshot(w: World): Snapshot {
       mission: w.mission,
       log: w.log,
       queue: w.queue,
+      vehicles: w.vehicles,
+      nextVehicle: w.nextVehicle,
+      trng: Array.from(w.trng),
     }),
   );
 }
@@ -2766,6 +2971,8 @@ export function restore(s: Snapshot): World {
       dutyR: u.dutyR ?? 0,
       dutyLeg: u.dutyLeg ?? 0,
       dutyT: u.dutyT ?? 0,
+      ride: u.ride ?? 0,
+      board: u.board ?? 0,
     })),
     nextId: c.nextId,
     incidents: c.incidents,
@@ -2783,7 +2990,19 @@ export function restore(s: Snapshot): World {
     log: c.log,
     queue: c.queue,
     stats: { pathsThisTick: 0, pathsTotal: 0 },
+    vehicles: [],
+    nextVehicle: 1,
+    trng: c.trng ? Uint32Array.from(c.trng) : seedRng((c.opts.seed ^ 0x7a4ff1c) >>> 0),
   };
+  c.opts.traffic ??= 0;
+  w.vehicles = parkedFromMap(w);
+  if (c.vehicles) {
+    // the fresh map has its generated cars stamped in; put back where they are now
+    for (const v of w.vehicles) unstamp(w, v);
+    w.vehicles = c.vehicles;
+    w.nextVehicle = c.nextVehicle ?? w.vehicles.length + 1;
+    for (const v of w.vehicles) if (v.mode === PARKED) applyCells(map, v.cells);
+  }
   if (c.seen && c.vis) {
     unpackBits(c.seen, w.vision.seen);
     unpackBits(c.vis, w.vision.vis);

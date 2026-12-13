@@ -1,5 +1,9 @@
 # Completed
 
+- 2026-12-13: Vehicles v1: curb parking (crossings kept clear), traffic that
+  keeps its lane, stops for people and flees gunfire, agents board, drive by
+  road and exit; client draws cars, tap a car to get in, Exit car button and I
+  key, Traffic setting; 7 sim tests and smoke checks.
 - 2026-12-13: Fixed location orders seeming stuck (contact pause re-firing);
   pause once per fight with a Paused bar; press-and-drag sets ring size.
 - 2026-12-13: Visibility, pacing and location orders (Chris's play notes):

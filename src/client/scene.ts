@@ -6,6 +6,8 @@ import { AGENT, CIVILIAN, EXTRACT_RADIUS, HOSTILE, MISSION_EXTRACT, MISSION_RUNN
 import { EVENT_KINDS } from '../content/events.ts';
 import { POLICE_RESPONSE, SUPPRESS, WEAPONS } from '../content/combat.ts';
 import { roofTop, routeRoof, routeY, segHitsBox, standY } from './height.ts';
+/** Car colours: muted, so agents and enemies stand out. */
+const CAR_PAINT = [0x7a3a36, 0x34506e, 0x9c9585, 0x2e2f35, 0x47684a, 0xa88a3a];
 /** Suppression at which the pinned-down mark shows. */
 const SUPP_SHOW = 25;
 
@@ -43,20 +45,21 @@ function makeRoadTexture(m: GameMap): THREE.CanvasTexture {
 }
 
 /** Run-length merge blocked tiles of equal height along rows, then down columns. */
-function buildingBoxes(m: GameMap): { x: number; y: number; w: number; h: number; z: number }[] {
+function buildingBoxes(m: GameMap, skip: Set<number> = new Set()): { x: number; y: number; w: number; h: number; z: number }[] {
+  const solid = (i: number): boolean => m.blocked[i] === 1 && !skip.has(i);
   const rows: { x: number; y: number; w: number; h: number; z: number }[][] = [];
   for (let y = 0; y < m.h; y++) {
     const row: { x: number; y: number; w: number; h: number; z: number }[] = [];
     let x = 0;
     while (x < m.w) {
       const i = y * m.w + x;
-      if (!m.blocked[i]) {
+      if (!solid(i)) {
         x++;
         continue;
       }
       const z = m.height[i] || 10;
       let x2 = x + 1;
-      while (x2 < m.w && m.blocked[y * m.w + x2] && (m.height[y * m.w + x2] || 10) === z) x2++;
+      while (x2 < m.w && solid(y * m.w + x2) && (m.height[y * m.w + x2] || 10) === z) x2++;
       row.push({ x, y, w: x2 - x, h: 1, z });
       x = x2;
     }
@@ -152,6 +155,8 @@ export class Scene {
   /** Rings for the location orders of the selected agents. */
   private dutyGroup = new THREE.Group();
   private dutyPool: THREE.Mesh[] = [];
+  private carBody: THREE.InstancedMesh | null = null;
+  private carTop: THREE.InstancedMesh | null = null;
   private wpGroup = new THREE.Group();
   private wpPool: THREE.Mesh[] = [];
   private wpGeo = new THREE.CircleGeometry(0.2, 16).rotateX(-Math.PI / 2);
@@ -330,7 +335,11 @@ export class Scene {
     grid.position.set(m.w / 2, 0.01, m.h / 2);
     this.mapGroup.add(grid);
 
-    const boxes = buildingBoxes(m);
+    // cars are drawn on their own, so they can drive off
+    const carTiles = new Set<number>();
+    for (const v of w.vehicles) for (const c of v.cells) carTiles.add(c);
+    const boxes = buildingBoxes(m, carTiles);
+    this.buildCars(w);
     const geo = new THREE.BoxGeometry(1, 1, 1);
     geo.translate(0.5, 0.5, 0.5);
     const mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff }), boxes.length);
@@ -660,10 +669,13 @@ export class Scene {
         v.body.position.set(x, ly + (dead ? 0.36 : 0), z);
         v.body.rotation.set(0, yaw, dead ? Math.PI / 2 : 0, 'YXZ');
         v.body.material = dead ? this.agentDeadMat : sel ? this.agentSelMat : this.agentMat;
-        v.ring.visible = !dead;
-        if (!dead) bi = this.bar(bi, x, z, u.hp / u.maxHp, sel, u.cover);
-        if (!dead && u.weapon >= 0) bi = this.ammoBar(bi, x, z, u);
-        if (!dead && u.supp >= SUPP_SHOW) bi = this.suppMark(bi, x, z, u.supp);
+        // inside a car: the car stands for them
+        const out = !u.ride;
+        v.body.visible = out;
+        v.ring.visible = !dead && out;
+        if (!dead && out) bi = this.bar(bi, x, z, u.hp / u.maxHp, sel, u.cover);
+        if (!dead && out && u.weapon >= 0) bi = this.ammoBar(bi, x, z, u);
+        if (!dead && out && u.supp >= SUPP_SHOW) bi = this.suppMark(bi, x, z, u.supp);
         v.ring.position.set(x, ly + 0.02, z);
         (v.ring.material as THREE.MeshBasicMaterial).color.setHex(sel ? ACCENT : 0xbfbfbf);
         (v.ring.material as THREE.MeshBasicMaterial).opacity = sel ? 1 : 0.55;
@@ -1053,6 +1065,58 @@ export class Scene {
       c = Math.max(c, m.low && m.low[i] ? 1 : 2);
     }
     return c;
+  }
+
+  private buildCars(w: World): void {
+    const n = Math.max(1, w.vehicles.length);
+    const body = new THREE.BoxGeometry(1.9, 0.9, 3.9);
+    body.translate(0, 0.55, 0);
+    const top = new THREE.BoxGeometry(1.6, 0.55, 2.0);
+    top.translate(0, 1.27, -0.25);
+    this.carBody = new THREE.InstancedMesh(body, new THREE.MeshLambertMaterial({ color: 0xffffff }), n);
+    this.carTop = new THREE.InstancedMesh(top, new THREE.MeshLambertMaterial({ color: 0xffffff }), n);
+    for (const mesh of [this.carBody, this.carTop]) {
+      mesh.count = 0;
+      mesh.frustumCulled = false;
+      this.mapGroup.add(mesh);
+    }
+  }
+
+  /** Cars: parked ones once the squad has seen the spot, moving ones only while in sight. */
+  syncVehicles(prev: Float64Array, alpha: number, selected: Set<number>): void {
+    const w = this.world;
+    if (!this.carBody || !this.carTop) return;
+    const hide = this.fogMode === 'explored' || this.fogMode === 'full';
+    const m = w.map;
+    let n = 0;
+    for (let i = 0; i < w.vehicles.length; i++) {
+      const v = w.vehicles[i];
+      const px = prev.length > i * 2 + 1 ? prev[i * 2] : v.x;
+      const py = prev.length > i * 2 + 1 ? prev[i * 2 + 1] : v.y;
+      const ix = px + (v.x - px) * alpha;
+      const iy = py + (v.y - py) * alpha;
+      const t = Math.floor(iy / 1000) * m.w + Math.floor(ix / 1000);
+      const ours = v.riders.length > 0;
+      if (!ours) {
+        if (v.mode === 0 ? hide && !w.vision.seen[t] : this.fogMode !== 'off' && !w.vision.vis[t]) continue;
+      }
+      const yaw = Math.atan2(v.fx, v.fy);
+      this.tmpQ.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
+      this.tmpM.compose(this.tmpP.set(mm(ix), 0, mm(iy)), this.tmpQ, this.tmpS.set(1, 1, 1));
+      this.carBody.setMatrixAt(n, this.tmpM);
+      this.carTop.setMatrixAt(n, this.tmpM);
+      const sel = ours && v.riders.some((id) => selected.has(id));
+      const paint = ours ? (sel ? ACCENT : 0x5aa6c8) : CAR_PAINT[v.paint % CAR_PAINT.length];
+      this.carBody.setColorAt(n, this.tmpC.setHex(paint));
+      this.carTop.setColorAt(n, this.tmpC.setHex(0x1c1d22));
+      n++;
+    }
+    this.carBody.count = n;
+    this.carTop.count = n;
+    this.carBody.instanceMatrix.needsUpdate = true;
+    this.carTop.instanceMatrix.needsUpdate = true;
+    if (this.carBody.instanceColor) this.carBody.instanceColor.needsUpdate = true;
+    if (this.carTop.instanceColor) this.carTop.instanceColor.needsUpdate = true;
   }
 
   /** Show where the selected agents' location orders point, ringed at their radius. */

@@ -104,6 +104,8 @@ slice done), M3 Verticality (rooftops done). See `roadmap.md`.
 5. Location orders follow-ups: Chris to play with Fire here, Guard, Patrol and
    riff on them (drag to set the ring size? patrol along a drawn route?).
    Nothing to destroy yet, so Fire here on a car only rattles whoever hides there.
+6. Vehicles follow-ups: hitting people, cars that break or explode, enemies
+   and police arriving by car, hotwire delay, drive-by shooting (decide).
 
 ## Carried over
 - Decide real-time versus pause or slow motion after playtesting (2026-12-13:

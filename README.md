@@ -95,6 +95,11 @@ The in-game `?` button lists every control. Short version:
   pause again until 20 s pass with no enemy in sight and nobody hit. Enemies take 1.2 to 1.8 s to fire after
   they first spot you. Buildings between the camera and your agents, or a
   fight within 30 m of them, fade to see-through (Settings toggle).
+- **Cars:** parked cars sit along the curbs (half cover). Traffic drives the
+  lanes, stops for people on foot, squeezes past after a wait, and flees from
+  gunfire. Tap a car with agents selected to get in (four seats, first in
+  drives), tap the ground to drive there by road, Exit car (I) to get out and
+  park. Riders can't shoot or be shot. Settings > Traffic: none, some, busy.
 - **Rooftops:** some buildings have walkable roofs (a faint blue tint) with a
   flight of stairs beside them. Tap or click a roof to send agents up; they
   climb the stairs and come back down the same way. From a roof they see

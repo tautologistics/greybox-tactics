@@ -69,7 +69,9 @@ all-rounder (suppression, gangs moved to a machine pistol).
 - Breakable street props (lampposts, windows, doors blown in, cars disabled or
   exploding); changes update navigation and line of sight.
 - Map events feed the event system (car alarms, explosions, sirens).
-- Vehicles: drive, carry agents, can be hotwired.
+- Vehicles: drive, carry agents, can be hotwired. (v1 done 2026-12-13: traffic,
+  boarding, driving by road, exit. Left: run people over, cars that break or
+  explode, enemies and police in cars, hotwire time.)
 - Time and events change the map over a mission.
 Done when: a firefight leaves a visibly changed street and new routes, and a
 squad can steal a car and drive off.

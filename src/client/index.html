@@ -74,6 +74,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
 .edge i { position: absolute; width: 0; height: 0; border: 6px solid transparent; border-left-color: var(--acc); left: 50%; top: 50%; margin: -6px 0 0 -6px; transform-origin: 6px 6px; }
 .edge.inc i { border-left-color: var(--red); }
 #boxsel { position: fixed; z-index: 4; border: 1px solid var(--acc); background: rgba(31, 182, 255, 0.12); display: none; pointer-events: none; }
+[hidden] { display: none !important; }
 #toast { position: fixed; z-index: 6; left: 50%; top: calc(58px + var(--sat)); transform: translateX(-50%); background: var(--bg2); border: 1px solid var(--line);
   border-radius: 10px; padding: 8px 12px; opacity: 0; transition: opacity .25s; pointer-events: none; max-width: 80vw; text-align: center; }
 #toast.show { opacity: 1; }
@@ -190,6 +191,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
     <button id="boxBtn" title="Touch: next drag draws a selection box">Box</button>
     <button id="routeBtn" title="Route: first tap starts a route, each later tap adds a waypoint (mouse: Shift+click)">Route</button>
     <button id="stopBtn" title="Stop (H)">Stop</button>
+    <button id="exitBtn" title="Get out of the car (I)" hidden>Exit car</button>
   </div>
   <div class="row" id="stanceRow">
     <button data-stance="0" title="Covert: slower, noticed from half as far, holds fire until shot at (K cycles)">Covert</button>
@@ -248,6 +250,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
       <tr><td>Mission</td><td>Each city has a target (gold ring and gold diamond on the minimap) guarded by a squad of three that holds its post. Take the target down, which raises the alarm, then get every agent still standing inside the green ring at extraction to win. Lose every agent and it's over. The bar under the speed buttons shows the objective; tap it or press M to look there. Turn the mission off in Settings for free play.</td></tr>
       <tr><td>Subgroups</td><td>The small button beside each agent cycles none / 1 / 2. Selecting any agent in a subgroup (chip, number key or tap on the map) selects the whole subgroup, so two pairs can work on two things. U puts the current selection in the next subgroup. Shift adds or removes a whole subgroup; box select and All still pick individuals.</td></tr>
       <tr><td>Cover</td><td>Low, warm-tinted obstacles (crates, cars, planters, low walls) give half cover and can be shot over; standing against a wall or building corner gives full cover, and units lean round it to shoot. In a fight, units in the open step into cover within 4 m. A mark beside the health bar shows cover held (amber half, pale full); ghost rings in a move preview turn amber or pale where a spot has cover beside it.</td></tr>
+      <tr><td>Cars</td><td>Cars park along the curbs, never in the crossings, and give half cover. Traffic drives the streets in its lanes, stops for anyone on foot in the way, and scatters away from gunfire and explosions. Tap a car (parked or in traffic) with agents selected: they walk over and get in, up to four, and the first one in drives. With them inside, tap the ground and they drive there by road. People in a car can't shoot or be shot. Exit car (or I) gets them out and parks the car. Settings: Traffic sets how busy the streets are in the next city.</td></tr>
       <tr><td>Covert / Ready / Aggressive</td><td>Stance for the selection. Covert is slower, noticed from about half as far, and holds fire until shot at. Ready fires at enemies in range. Aggressive also closes in on enemies in sight and is easier to notice.</td></tr>
       <tr><td>Route button</td><td>Turn it on, then tap a series of points: the first tap starts a route, each tap after adds a waypoint. Turn it off to go back to plain taps.</td></tr>
       <tr><td>Press and hold, then drag</td><td>With a selection: drag the arrow to set the facing, release to send. With none: draw a selection box.</td></tr>
@@ -327,6 +330,8 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
     <div class="set"><label for="sStats">Show sim stats</label><input type="checkbox" id="sStats"></div>
     <div class="set"><label for="sCivs">Civilians</label>
       <select id="sCivs"><option>0</option><option>30</option><option>60</option><option>120</option><option>200</option></select></div>
+    <div class="set"><label for="sTraffic">Traffic (next city)</label>
+      <select id="sTraffic"><option value="0">None</option><option value="1">Some</option><option value="2">Busy</option></select></div>
     <div class="set"><label for="sHostiles">Hostiles</label>
       <select id="sHostiles"><option value="0">None</option><option value="4">1 squad</option><option value="8">2 squads</option><option value="16">4 squads</option></select></div>
     <div class="set"><label for="sPolice">Police</label><input type="checkbox" id="sPolice"></div>
