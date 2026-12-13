@@ -181,6 +181,46 @@ function pushHistory(): void {
   if (history.length > 20) history.shift();
 }
 
+/** The WANTED button: shown while any agent is wanted and police are on. */
+function updateWanted(): void {
+  const btn = $('wantedBtn');
+  let left = 0;
+  const live = new Set<number>();
+  for (const u of world.units) {
+    if (u.kind !== AGENT || u.hp <= 0) continue;
+    if (u.wanted > world.tick) {
+      left = Math.max(left, u.wanted - world.tick);
+      live.add(u.id);
+    }
+  }
+  const on = world.opts.police && left > 0;
+  btn.style.display = on ? '' : 'none';
+  if (on) {
+    $('wantedTime').textContent = `${Math.ceil(left / 20)}s`;
+    const engaged = world.units.some((v) => v.kind === POLICE && v.hp > 0 && v.target && live.has(v.target));
+    btn.classList.toggle('engaged', engaged);
+  }
+  document.querySelectorAll<HTMLButtonElement>('#squadRow .agentChip').forEach((b) => {
+    b.classList.toggle('wanted', world.opts.police && live.has(Number(b.dataset.id)));
+  });
+}
+
+function nearestOfficer(): { x: number; z: number } | null {
+  const c = world.units.find((u) => u.kind === AGENT && u.hp > 0);
+  let best: { x: number; z: number } | null = null;
+  let bd = Infinity;
+  for (const u of world.units) {
+    if (u.kind !== POLICE || u.hp <= 0) continue;
+    if (settings.fogMode !== 'off' && !world.vision.vis[Math.floor(u.y / 1000) * world.map.w + Math.floor(u.x / 1000)]) continue;
+    const d = c ? (u.x - c.x) ** 2 + (u.y - c.y) ** 2 : 0;
+    if (d < bd) {
+      bd = d;
+      best = { x: mm(u.x), z: mm(u.y) };
+    }
+  }
+  return best;
+}
+
 function jump(x: number, z: number, dist?: number): void {
   pushHistory();
   follow = false;
@@ -633,6 +673,11 @@ function sizeMinimap(): void {
   const px = small ? 192 : settings.miniLarge ? 440 : 296;
   if (el.width !== px) el.width = el.height = px;
 }
+$('wantedBtn').addEventListener('click', () => {
+  const o = nearestOfficer();
+  if (o) jump(o.x, o.z);
+  else toast('No officers in sight');
+});
 $('sCivs').addEventListener('change', (e) => {
   settings.civs = Number((e.target as HTMLSelectElement).value);
   saveSettings();
@@ -1464,6 +1509,7 @@ function frame(now: number): void {
       b.classList.toggle('reloading', !!u.reloading);
     });
   }
+  updateWanted();
   $('alertCount').textContent = String(known.length);
   $('alertBtn').classList.toggle('hot', known.length > 0);
   scene.updateFog();

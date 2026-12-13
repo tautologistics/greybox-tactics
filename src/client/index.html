@@ -33,6 +33,10 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
 .row { display: flex; gap: 6px; flex-wrap: wrap; }
 #top { top: calc(8px + var(--sat)); left: calc(8px + var(--sal)); right: calc(8px + var(--sar)); display: flex; justify-content: space-between; gap: 8px; }
 #clock { align-self: center; color: var(--mut); font-variant-numeric: tabular-nums; padding: 0 6px; min-width: 52px; }
+#wantedBtn { border-color: #4d9dff; color: #cfe4ff; background: rgba(77, 157, 255, 0.18); font-weight: 600; letter-spacing: 0.05em; }
+#wantedBtn.engaged { animation: wantedFlash 0.8s steps(2) infinite; }
+@keyframes wantedFlash { 0% { background: rgba(77, 157, 255, 0.45); } 50% { background: rgba(255, 77, 77, 0.45); } }
+.agentChip.wanted { box-shadow: 0 0 0 2px #4d9dff inset; }
 #alertBtn.hot { border-color: var(--red); color: #fff; background: rgba(255, 77, 77, 0.25); }
 #mini { position: fixed; z-index: 5; top: calc(56px + var(--sat)); right: calc(8px + var(--sar)); width: 148px; height: 148px;
   border: 1px solid var(--line); border-radius: 10px; background: #111; touch-action: none; cursor: crosshair; }
@@ -115,6 +119,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
     <span id="clock">0:00</span>
   </div>
   <div class="row">
+    <button id="wantedBtn" title="Police are after your squad: tap to look at the nearest officer you can see" style="display:none">WANTED <span id="wantedTime"></span></button>
     <button id="alertBtn" title="Jump to newest alert (J)">! <span id="alertCount">0</span></button>
     <button id="backBtn" title="Back to previous view (Backspace)" aria-label="Back to previous view">↩</button>
     <button id="helpBtn" title="Controls (?)" aria-label="Controls">?</button>
@@ -177,6 +182,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
       <tr><td>Ammo</td><td>Each gun holds a magazine (pistol 12, SMG 30, long rifle 5, shotgun 6). The thin strip under an agent's health bar shows rounds left, turning amber while reloading; the agent chip reads RLD. With the magazine empty, an agent draws another loaded gun that reaches if it carries one, since that is quicker than reloading. Out of a fight, agents top up every gun they carry.</td></tr>
       <tr><td>Hit markers</td><td>A white X marks a hit on an enemy, a red X a hit on your agent, a small spark a miss.</td></tr>
       <tr><td>Police</td><td>Gunfire, explosions and alarms get reported: about 18 seconds later a squad of three (blue) arrives from a street out of your sight, with sirens, and looks round the scene. They go after anyone they see shooting, your agents included, and anyone wanted fights back. Keep shooting out of their sight, or finish fast. A quiet scene is left after about 45 seconds. You can tap an officer to attack, which makes your squad wanted. Turn police off in Settings.</td></tr>
+      <tr><td>Wanted</td><td>An agent who fires is wanted by the police for 20 seconds (their chip gets a blue outline); the WANTED button at the top counts down the longest. It flashes red and blue while officers are shooting at your squad. Tap it to look at the nearest officer you can see. Stop shooting, or get out of sight, and it runs out.</td></tr>
       <tr><td>Cover</td><td>Low, warm-tinted obstacles (crates, cars, planters, low walls) give half cover and can be shot over; standing against a wall or building corner gives full cover, and units lean round it to shoot. In a fight, units in the open step into cover within 4 m. A mark beside the health bar shows cover held (amber half, pale full); ghost rings in a move preview turn amber or pale where a spot has cover beside it.</td></tr>
       <tr><td>Covert / Ready / Aggressive</td><td>Stance for the selection. Covert is slower, noticed from about half as far, and holds fire until shot at. Ready fires at enemies in range. Aggressive also closes in on enemies in sight and is easier to notice.</td></tr>
       <tr><td>Route button</td><td>Turn it on, then tap a series of points: the first tap starts a route, each tap after adds a waypoint. Turn it off to go back to plain taps.</td></tr>

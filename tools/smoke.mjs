@@ -151,6 +151,7 @@ key('n', 'KeyN');
   w.graybox.pickup(gw.nextDrop - 1);
   // police: a report due now brings a squad on the next tick
   gw.dispatches.push({ due: gw.tick, x: ag.x, y: ag.y });
+  ag.wanted = gw.tick + 400;
 }
 await sleep(200);
 const st = {
@@ -169,6 +170,7 @@ st.stances = gw.log.filter((c) => c.t === 'stance').length;
 st.attacks = gw.log.filter((c) => c.t === 'attack').length;
 st.police = gw.units.filter((u) => u.kind === 3 && u.hp > 0).length;
 st.policeToggle = !!w.document.getElementById('sPolice');
+st.wanted = w.document.getElementById('wantedBtn').style.display !== 'none';
 st.pickupCmds = gw.log.filter((c) => c.t === 'pickup').length;
 st.pickups = w.graybox.pickups;
 st.chipWeapon = !!w.document.querySelector('#squadRow .agentChip small');
@@ -182,6 +184,7 @@ if (st.stances < 2) errors.push('stance buttons or K did not set a stance');
 if (st.attacks < 1) errors.push('attack order was not issued');
 if (st.police < 3) errors.push('a due police report did not bring a squad');
 if (!st.policeToggle) errors.push('no police setting');
+if (!st.wanted) errors.push('WANTED button did not show for a wanted agent');
 if (st.pickupCmds < 1) errors.push('pickup order was not issued');
 if (st.pickups < 1) errors.push('walking over a weapon did not pick it up');
 if (!st.chipWeapon) errors.push('agent chips do not show the weapon in hand');
