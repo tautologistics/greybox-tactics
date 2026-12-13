@@ -1,5 +1,9 @@
 # Completed
 
+- 2026-12-13: Stealth and awareness: per-gang meter (src/content/combat.ts
+  AWARE); Covert agents pass unless a gang is watchful or knows them; suspicion,
+  investigate, cool-off; noises alert without identifying; HUD button and marks;
+  contact pause ignores unaware gangs while the squad is Covert; 7 tests.
 - 2026-12-13: Vehicles v1: curb parking (crossings kept clear), traffic that
   keeps its lane, stops for people and flees gunfire, agents board, drive by
   road and exit; client draws cars, tap a car to get in, Exit car button and I

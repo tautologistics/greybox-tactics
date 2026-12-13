@@ -95,6 +95,15 @@ The in-game `?` button lists every control. Short version:
   pause again until 20 s pass with no enemy in sight and nobody hit. Enemies take 1.2 to 1.8 s to fire after
   they first spot you. Buildings between the camera and your agents, or a
   fight within 30 m of them, fade to see-through (Settings toggle).
+- **Awareness:** each gang has a meter like a wanted level. Covert agents pass
+  for people on the street; Ready or Aggressive agents, or any who fired in the
+  last 20 s, are recognised on sight. Watchful gangs (a lookout posted, or the
+  target's guards) fill the meter while they see a Covert agent (faster up
+  close), stop and come to look, and attack when it fills. Out of sight the hunt
+  ends and the meter drains: known on sight above half, back to passing
+  unnoticed at zero. A noise sends a gang to look without telling them who.
+  The HUD button shows SUSPICIOUS, KNOWN (seconds left) or HUNTED; an amber or
+  orange mark beside a gang member's health bar shows its meter.
 - **Cars:** parked cars sit along the curbs (half cover). Traffic drives the
   lanes, stops for people on foot, squeezes past after a wait, and flees from
   gunfire. Tap a car with agents selected to get in (four seats, first in

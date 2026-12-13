@@ -120,6 +120,33 @@ export const STANCES: Stance[] = [
   { id: 'aggressive', label: 'Aggressive', speed: 100, noticed: 125, fireAtWill: true, chase: true, seekCover: true },
 ];
 
+/**
+ * Awareness: each hostile squad's sense of the player's squad, 0 to max, like a
+ * wanted level. Agents in Ready or Aggressive stance, agents who fired lately,
+ * and anyone at all while the meter is at `know` or above are recognised on
+ * sight, which sets the squad off. Covert agents pass for people on the street,
+ * except to watchful squads (a lookout posted, or the mission's guards), whose
+ * meter fills while they see one: slowly at the edge of their view, fast up
+ * close. Once the squad stops hunting and nobody sees the agents, the meter
+ * drains back to zero. Meter points; gains per look (every 4 ticks); times in ticks.
+ */
+export const AWARE = {
+  max: 1000,
+  /** At or above this the squad knows the agents by sight, Covert or not. */
+  know: 500,
+  /** At or above this the squad stops, looks, and its leader goes to see. */
+  suspect: 250,
+  /** Gain per look at a Covert agent at the edge of view, and at point blank. */
+  gainFar: 25,
+  gainNear: 100,
+  /** Out of sight this long before the meter starts to drain. */
+  hold: 40,
+  /** Drain per tick (1000 to 500 in 12.5 s, to 0 in 25 s). */
+  decay: 2,
+  /** A suspicious squad's leader walks over until this close to what it saw. */
+  investigate: 6000,
+};
+
 /** Weapons an agent can carry (later: set by strength and endurance). */
 /** Ticks without a target before a unit tops up its magazines. */
 export const TOPUP_AFTER = 30;

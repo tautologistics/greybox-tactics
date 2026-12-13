@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { AGENT, CIVILIAN, EXTRACT_RADIUS, HOSTILE, MISSION_EXTRACT, MISSION_RUNNING, POLICE, isRoad, unitById, type GameMap, type Incident, type World } from '../sim/index.ts';
 import { EVENT_KINDS } from '../content/events.ts';
-import { POLICE_RESPONSE, SUPPRESS, WEAPONS } from '../content/combat.ts';
+import { AWARE, POLICE_RESPONSE, SUPPRESS, WEAPONS } from '../content/combat.ts';
 import { roofTop, routeRoof, routeY, segHitsBox, standY } from './height.ts';
 /** Car colours: muted, so agents and enemies stand out. */
 const CAR_PAINT = [0x7a3a36, 0x34506e, 0x9c9585, 0x2e2f35, 0x47684a, 0xa88a3a];
@@ -724,6 +724,8 @@ export class Scene {
         hi++;
         if (!dead && (u.hp < u.maxHp || u.cover || u.supp >= SUPP_SHOW)) bi = this.bar(bi, x, z, u.hp / u.maxHp, false, u.cover);
         if (!dead && u.supp >= SUPP_SHOW) bi = this.suppMark(bi, x, z, u.supp);
+        const heat = dead || u.alert ? 0 : (w.heat.find((t) => t.group === u.group)?.meter ?? 0);
+        if (heat > 0) bi = this.awareMark(bi, x, z, heat);
       } else if (u.kind === POLICE) {
         if (fogged && !this.visAt(u.x, u.y)) continue;
         if (!this.copMesh || pi >= this.copCap) {
@@ -796,6 +798,23 @@ export class Scene {
     this.barFg.setColorAt(i, this.tmpC.setHex(c));
     this.tmpP.set(x, y, z);
     this.tmpM.compose(this.tmpP, this.camQ, this.tmpS.set(W + 0.04, 0.09, 1));
+    this.barBg.setMatrixAt(i, this.tmpM);
+    this.barBg.setColorAt(i, this.tmpC.setHex(0x111111));
+    return i + 1;
+  }
+
+  /** Suspicion mark left of the health bar: an amber tick that grows as the gang's
+   *  awareness fills, orange once it would know the agents on sight. */
+  private awareMark(i: number, x: number, z: number, meter: number): number {
+    if (i + 1 > this.barCap) return i;
+    const f = Math.min(1, meter / AWARE.max);
+    const cx = -(0.9 / 2 + 0.16);
+    const y = this.baseY + AGENT_H + 0.55;
+    this.tmpP.set(x + this.camRight.x * cx, y + this.camRight.y * cx, z + this.camRight.z * cx);
+    this.tmpM.compose(this.tmpP, this.camQ, this.tmpS.set(0.14, 0.1 + 0.3 * f, 1));
+    this.barFg.setMatrixAt(i, this.tmpM);
+    this.barFg.setColorAt(i, this.tmpC.setHex(meter >= AWARE.know ? 0xff8a2a : 0xffc040));
+    this.tmpM.compose(this.tmpP, this.camQ, this.tmpS.set(0.2, 0.16 + 0.3 * f, 1));
     this.barBg.setMatrixAt(i, this.tmpM);
     this.barBg.setColorAt(i, this.tmpC.setHex(0x111111));
     return i + 1;

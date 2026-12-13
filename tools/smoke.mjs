@@ -184,6 +184,20 @@ st.police = gw.units.filter((u) => u.kind === 3 && u.hp > 0).length;
 st.policeToggle = !!w.document.getElementById('sPolice');
 st.wanted = w.document.getElementById('wantedBtn').style.display !== 'none';
 st.subgroupSel = sgSelected;
+// awareness: a gang whose meter is up shows on the awareness button, and the button jumps there
+{
+  const hx = gw.units.find((u) => u.kind === 2 && u.hp > 0 && !u.alert && !gw.units.some((v) => v.kind === 2 && v.group === u.group && v.alert));
+  if (hx) {
+    let h = gw.heat.find((t) => t.group === hx.group);
+    if (!h) gw.heat.push((h = { group: hx.group, meter: 0, seen: 0, x: 0, y: 0, fed: 0 }));
+    h.meter = 700;
+    h.seen = gw.tick;
+    await sleep(120);
+    st.aware = w.document.getElementById('awareText').textContent;
+    if (!/^(KNOWN|HUNTED)/.test(st.aware) || w.document.getElementById('awareBtn').style.display === 'none') errors.push('awareness button did not show a gang that knows the squad: ' + st.aware);
+    w.document.getElementById('awareBtn').click();
+  } else st.aware = 'no calm gang';
+}
 st.pickupCmds = gw.log.filter((c) => c.t === 'pickup').length;
 st.pickups = w.graybox.pickups;
 st.chipWeapon = !!w.document.querySelector('#squadRow .agentChip small');

@@ -14,7 +14,7 @@ import { EVENT_KINDS, type EventKind } from '../content/events.ts';
 import { DRIVEN, PARKED, TRAFFIC, applyCells, exitSpot, parkedFromMap, planDrive, spawnTraffic, stamp, stepVehicles, unstamp, vehicleById, type Vehicle } from './vehicle.ts';
 import { VEHICLE } from '../content/vehicles.ts';
 import { AGENT_BUILDS, STAT_EFFECT, capacity, type AgentBuild } from '../content/agents.ts';
-import { CARRY_MAX, HEIGHT, POLICE_RESPONSE, TOPUP_AFTER, COVER_PENALTY, COVER_SEEK_TILES, PICKUP_REACH, SWITCH_TICKS, DEFAULT_STANCE, HOSTILES_SEEK_COVER, LOOKOUT, STANCES, UNIT_TYPES, WEAPONS, CLOSE_RANGE, SUPPRESS, REACTION, DUTY } from '../content/combat.ts';
+import { CARRY_MAX, HEIGHT, POLICE_RESPONSE, TOPUP_AFTER, COVER_PENALTY, COVER_SEEK_TILES, PICKUP_REACH, SWITCH_TICKS, DEFAULT_STANCE, HOSTILES_SEEK_COVER, LOOKOUT, STANCES, UNIT_TYPES, WEAPONS, CLOSE_RANGE, SUPPRESS, REACTION, DUTY, AWARE } from '../content/combat.ts';
 
 export const TICK_HZ = 20;
 export const TICK_MS = 1000 / TICK_HZ;
@@ -406,6 +406,19 @@ export interface World {
   nextVehicle: number;
   /** Traffic's own random stream, so traffic leaves the rest of the city as it was. */
   trng: RngState;
+  /** Hostile squads' awareness of the player's squad (one record per group, made on first use). */
+  heat: Heat[];
+}
+
+/** A hostile squad's awareness: meter (0..AWARE.max), last tick it saw an agent,
+ *  where, and the last tick a look fed the meter. */
+export interface Heat {
+  group: number;
+  meter: number;
+  seen: number;
+  x: number;
+  y: number;
+  fed: number;
 }
 
 const CIV_PATHS_PER_TICK = 3;
@@ -533,6 +546,7 @@ export function createWorld(o: WorldOptions): World {
     vehicles: [],
     nextVehicle: 1,
     trng: seedRng((opts.seed ^ 0x7a4ff1c) >>> 0),
+    heat: [],
   };
   w.vehicles = parkedFromMap(w);
   if (opts.traffic) spawnTraffic(w, opts.traffic);
@@ -1633,6 +1647,7 @@ function updateIncidents(w: World): void {
 
 const PATROL_SPEED = 120; // 2.4 m/s
 const CLOSE_NOTICE = 4000; // anyone this close is noticed whichever way they face
+const COVERT = 0; // index of the Covert stance in STANCES
 
 /**
  * Cover a unit on tile (tx, ty) has against fire from tile (sx, sy): 0 none,
@@ -1837,7 +1852,16 @@ function isEnemy(w: World, a: Unit, b: Unit): boolean {
   // police go after anyone seen shooting, and those wanted fight back
   if (a.kind === POLICE) return b.kind !== POLICE && b.wanted > w.tick;
   if (b.kind === POLICE) return a.wanted > w.tick;
-  return (a.kind === AGENT && b.kind === HOSTILE) || (a.kind === HOSTILE && b.kind === AGENT);
+  if (a.kind === HOSTILE && b.kind === AGENT) return knowsAgent(w, a.group, b);
+  return a.kind === AGENT && b.kind === HOSTILE;
+}
+
+/** A hostile squad takes an agent for one of the squad: any agent not in Covert
+ *  stance or who fired lately, and anyone once the squad knows them by sight. */
+function knowsAgent(w: World, group: number, a: Unit): boolean {
+  if (a.stance !== COVERT || a.wanted > w.tick) return true;
+  const h = w.heat.find((t) => t.group === group);
+  return !!h && h.meter >= AWARE.know;
 }
 
 /** Height (decimetres) of the floor a unit stands on. */
@@ -2029,7 +2053,10 @@ function chase(w: World, u: Unit, x: number, y: number): void {
   }
 }
 
-function alertGroup(w: World, group: number, x: number, y: number): void {
+/** Put a squad on alert, heading for (x, y). `known`: they saw or were hit by
+ *  the agents, so they know them by sight for a while; a noise alone sends them
+ *  to look without knowing who they're after. */
+function alertGroup(w: World, group: number, x: number, y: number, known = true): void {
   for (const v of w.units) {
     if ((v.kind !== HOSTILE && v.kind !== POLICE) || v.group !== group || v.hp <= 0) continue;
     if (!v.alert) {
@@ -2044,6 +2071,78 @@ function alertGroup(w: World, group: number, x: number, y: number): void {
     v.lastY = y;
     v.alertTick = w.tick;
   }
+  if (known && group < 1000) {
+    // a hostile squad that's been set off knows the agents by sight for a while
+    const h = heatOf(w, group);
+    h.meter = AWARE.max;
+    h.seen = w.tick;
+    h.x = x;
+    h.y = y;
+  }
+}
+
+/** A hostile squad's awareness record (made on first use). */
+export function heatOf(w: World, group: number): Heat {
+  let h = w.heat.find((t) => t.group === group);
+  if (!h) {
+    h = { group, meter: 0, seen: 0, x: 0, y: 0, fed: 0 };
+    w.heat.push(h);
+  }
+  return h;
+}
+
+/** Watchful squads grow suspicious of Covert agents: those with a lookout posted, and the mission's guards. */
+export function watchful(w: World, group: number): boolean {
+  if (w.mission && w.mission.group === group) return true;
+  for (const v of w.units) if (v.kind === HOSTILE && v.group === group && v.post && v.hp > 0) return true;
+  return false;
+}
+
+/** Drain each squad's meter once it has stopped hunting and nobody sees the agents. */
+function coolHeat(w: World): void {
+  if (!w.heat.length) return;
+  const hunting = new Set<number>();
+  for (const v of w.units) if (v.kind === HOSTILE && v.hp > 0 && v.alert) hunting.add(v.group);
+  for (const h of w.heat) {
+    if (!h.meter) continue;
+    if (hunting.has(h.group) && h.meter >= AWARE.know) continue;
+    if (w.tick - h.seen > AWARE.hold) h.meter = Math.max(0, h.meter - AWARE.decay);
+  }
+}
+
+export interface Awareness {
+  /** 0 unseen, 1 suspicious, 2 known on sight (cooling off), 3 hunted. */
+  level: number;
+  /** The highest meter, 0..AWARE.max. */
+  meter: number;
+  /** The squad behind it (0 if none) and where it last saw the agents. */
+  group: number;
+  x: number;
+  y: number;
+  /** Level 2: ticks until Covert agents can pass that squad again. */
+  left: number;
+}
+
+/** The most alarmed hostile squad's awareness, for the HUD. */
+export function awareness(w: World): Awareness {
+  const out: Awareness = { level: 0, meter: 0, group: 0, x: 0, y: 0, left: 0 };
+  const hunting = new Set<number>();
+  for (const v of w.units) if (v.kind === HOSTILE && v.hp > 0 && v.alert) hunting.add(v.group);
+  const alive = new Set<number>();
+  for (const v of w.units) if (v.kind === HOSTILE && v.hp > 0) alive.add(v.group);
+  for (const h of w.heat) {
+    const g = h.group;
+    if (!h.meter || !alive.has(g)) continue;
+    const level = h.meter >= AWARE.know ? (hunting.has(g) ? 3 : 2) : 1;
+    if (level < out.level || (level === out.level && h.meter <= out.meter)) continue;
+    out.level = level;
+    out.meter = h.meter;
+    out.group = g;
+    out.x = h.x;
+    out.y = h.y;
+    out.left = level === 2 ? Math.max(0, AWARE.hold - (w.tick - h.seen)) + Math.ceil((h.meter - AWARE.know + 1) / AWARE.decay) : 0;
+  }
+  return out;
 }
 
 /** Loud events put idle hostiles on alert and send them to look. */
@@ -2052,28 +2151,85 @@ function hostilesHear(w: World, inc: Incident, k: EventKind): void {
   const reach = idiv(k.hear * 6, 10);
   for (const u of w.units) {
     if (u.kind !== HOSTILE || u.hp <= 0 || u.alert) continue;
-    if (dist(u.x, u.y, inc.x, inc.y) <= reach) alertGroup(w, u.group, inc.x, inc.y);
+    if (dist(u.x, u.y, inc.x, inc.y) <= reach) alertGroup(w, u.group, inc.x, inc.y, false);
   }
 }
 
-/** The nearest agent this hostile can see, allowing for each agent's stance. */
-function spotAgent(w: World, u: Unit): Unit | null {
+/**
+ * What a hostile makes of the agents it can see (each agent's stance sets how
+ * far off it is noticed). One it recognises sets the squad off: any agent once
+ * the squad is hunting or knows them by sight, and otherwise anyone not in
+ * Covert stance or who fired lately. A Covert agent passes for someone on the
+ * street, except to a watchful squad, whose meter fills while it watches one.
+ */
+function hostileWatch(w: World, u: Unit): void {
   // a lookout on watch makes less of its height than one already alerted
   const bonus = viewBonus(floorOf(w, u));
   const base = UNIT_TYPES[1].spot + (u.post && !u.alert ? idiv(bonus * LOOKOUT.spotPct, 100) : bonus) * TILE;
-  let best: Unit | null = null;
-  let bd = Infinity;
+  const h = heatOf(w, u.group);
+  const keen = watchful(w, u.group);
+  let sus: Unit | null = null;
+  let gain = 0;
+  let known: Unit | null = null;
+  let kd = Infinity;
   for (const a of w.units) {
     if (a.kind !== AGENT || a.hp <= 0 || a.ride) continue;
     const d = dist(u.x, u.y, a.x, a.y);
-    if (d >= bd || d > idiv(base * STANCES[a.stance].noticed, 100)) continue;
+    const reach = idiv(base * STANCES[a.stance].noticed, 100);
+    if (d > reach || d >= kd) continue;
+    const knows = h.meter >= AWARE.know || a.stance !== COVERT || a.wanted > w.tick;
+    if (!knows && !keen) continue;
     // a wide forward view, except at very close range
     if (d > CLOSE_NOTICE && u.fx * (a.x - u.x) + u.fy * (a.y - u.y) < -idiv(d * ONE, 3)) continue;
     if (!clearLine(w, u, a)) continue;
-    best = a;
-    bd = d;
+    if (knows) {
+      known = a;
+      kd = d;
+      continue;
+    }
+    const g = AWARE.gainFar + idiv((AWARE.gainNear - AWARE.gainFar) * (reach - d), Math.max(1, reach));
+    if (g > gain) {
+      gain = g;
+      sus = a;
+    }
   }
-  return best;
+  if (known) {
+    alertGroup(w, u.group, known.x, known.y);
+    return;
+  }
+  if (!sus) return;
+  h.seen = w.tick;
+  h.x = sus.x;
+  h.y = sus.y;
+  // one look per squad every few ticks, however many are watching
+  if (w.tick - h.fed < 4 && h.fed) return;
+  h.fed = w.tick;
+  h.meter = Math.min(AWARE.max, h.meter + gain);
+  if (h.meter >= AWARE.max) alertGroup(w, u.group, sus.x, sus.y);
+}
+
+/** A suspicious squad stops to look at what it saw, and its leader goes over. */
+function suspiciousThink(w: World, u: Unit, h: Heat): void {
+  const d = dist(u.x, u.y, h.x, h.y);
+  if (isLeader(w, u) && !holdsPost(w, u) && d > AWARE.investigate && (w.tick + u.id) % 40 === 0) {
+    const ids: number[] = [];
+    for (const v of w.units) {
+      if (v.kind !== HOSTILE || v.group !== u.group || v.hp <= 0 || v.post) continue;
+      v.maxSpeed = PATROL_SPEED;
+      ids.push(v.id);
+    }
+    applyMove(w, { t: 'move', ids, x: h.x, y: h.y, formation: 'wedge', spacing: 1600, together: true });
+    return;
+  }
+  if (u.moving && d <= AWARE.investigate) stopHere(u);
+  if (!u.moving && d > 0) {
+    const [fx, fy] = normalize(h.x - u.x, h.y - u.y);
+    if (fx || fy) {
+      u.fx = fx;
+      u.fy = fy;
+    }
+  }
+  u.idle = Math.max(u.idle, 20);
 }
 
 /** A road tile 20-60 m away for the next leg of a patrol. */
@@ -2097,11 +2253,12 @@ function isLeader(w: World, u: Unit): boolean {
 
 function hostileThink(w: World, u: Unit): void {
   if ((w.tick + u.id) % 4 === 0) {
-    const a = spotAgent(w, u);
-    if (a) alertGroup(w, u.group, a.x, a.y);
+    hostileWatch(w, u);
   }
   if (u.post) return lookoutThink(w, u);
   if (!u.alert) {
+    const h = heatOf(w, u.group);
+    if (h.meter >= AWARE.suspect) return suspiciousThink(w, u, h);
     // patrol: the squad's leader picks somewhere new when the squad is idle
     if (u.moving) return;
     if (u.idle > 0) {
@@ -2573,7 +2730,7 @@ function hurt(w: World, t: Unit, src: Unit, dmg: number): void {
   t.hp = Math.max(0, t.hp - dmg);
   t.hurtTick = w.tick;
   if (t.kind === AGENT) w.squadHurtTick = w.tick;
-  if (t.kind === HOSTILE || t.kind === POLICE) alertGroup(w, t.group, src.x, src.y);
+  if (t.kind === HOSTILE || t.kind === POLICE) alertGroup(w, t.group, src.x, src.y, src.kind === AGENT);
   if (t.hp === 0) {
     stopHere(t);
     t.target = 0;
@@ -2601,7 +2758,7 @@ function fire(w: World, u: Unit, t: Unit): void {
   w.shots.push({ tick: w.tick, from: u.id, to: t.id, x0: u.x, y0: u.y, x1, y1, hit: hit ? 1 : 0, weapon: u.weapon });
   t.supp = Math.min(SUPPRESS.max, t.supp + wk.suppress);
   if (hit) hurt(w, t, u, wk.damage);
-  else if (t.kind === HOSTILE) alertGroup(w, t.group, u.x, u.y);
+  else if (t.kind === HOSTILE) alertGroup(w, t.group, u.x, u.y, u.kind === AGENT);
   gunNoise(w, u);
 }
 
@@ -2728,6 +2885,7 @@ export function step(w: World): void {
   for (const u of w.units) if (u.kind === CIVILIAN) civilianThink(w, u);
   dispatchPolice(w);
   for (const u of w.units) if (u.kind === HOSTILE && u.hp > 0) hostileThink(w, u);
+  coolHeat(w);
   // a squad can leave the map mid-loop, so walk a copy
   for (const u of w.units.filter((v) => v.kind === POLICE && v.hp > 0)) policeThink(w, u);
   for (const u of w.units) if (u.kind === AGENT && u.hp > 0) agentThink(w, u);
@@ -2756,6 +2914,14 @@ export function hashWorld(w: World): string {
   h.int(w.tick);
   for (let i = 0; i < 4; i++) h.int(w.rng[i]);
   for (let i = 0; i < 4; i++) h.int(w.trng[i]);
+  for (const t of w.heat) {
+    h.int(t.group);
+    h.int(t.meter);
+    h.int(t.seen);
+    h.int(t.x);
+    h.int(t.y);
+    h.int(t.fed);
+  }
   for (const v of w.vehicles) {
     h.int(v.id);
     h.int(v.x);
@@ -2886,6 +3052,7 @@ export interface Snapshot {
   vehicles?: Vehicle[];
   nextVehicle?: number;
   trng?: number[];
+  heat?: Heat[];
 }
 
 export function snapshot(w: World): Snapshot {
@@ -2913,6 +3080,7 @@ export function snapshot(w: World): Snapshot {
       vehicles: w.vehicles,
       nextVehicle: w.nextVehicle,
       trng: Array.from(w.trng),
+      heat: w.heat,
     }),
   );
 }
@@ -2993,6 +3161,7 @@ export function restore(s: Snapshot): World {
     vehicles: [],
     nextVehicle: 1,
     trng: c.trng ? Uint32Array.from(c.trng) : seedRng((c.opts.seed ^ 0x7a4ff1c) >>> 0),
+    heat: c.heat ?? [],
   };
   c.opts.traffic ??= 0;
   w.vehicles = parkedFromMap(w);

@@ -1,5 +1,19 @@
 # Decisions
 
+## 2026-12-13 Awareness as a per-gang meter
+Chris asked for covert agents who don't draw attention unless a scenario has
+lookouts, and a GTA-like awareness that rises while seen and cools off out of
+sight. Each hostile group has a `Heat` record (meter 0..1000). Recognised on
+sight: not Covert, fired in the last 20 s (`wanted`), or meter >= 500. Being
+seen or shot by agents sets it to 1000; a noise alone alerts without raising
+it, so the gang hunts the spot but doesn't shoot Covert agents (`isEnemy`
+checks `knowsAgent`). Watchful = has a living lookout or is the mission's
+guard group; only they fill the meter from Covert agents. Draining starts 2 s
+after the last sighting once the hunt has stopped (25 s without a target).
+Contact pause now ignores unaware gangs while every agent is Covert, and
+police who aren't hunting, so walking past people doesn't stop the game.
+Probe: a Covert squad crossing the city drew no fights in 2 of 3 seeds.
+
 ## 2026-12-13 Vehicles v1
 Chris asked why the street boxes never moved, then "Build vehicles". Cars are
 sim entities (`src/sim/vehicle.ts`, numbers in `src/content/vehicles.ts`).

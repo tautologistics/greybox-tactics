@@ -92,12 +92,11 @@ slice done), M3 Verticality (rooftops done). See `roadmap.md`.
 ## Behaviour and awareness (Chris, 2026-12-13)
 1. Guarded zones ("hornet nest"): a compound, building, car or object whose
    defenders get far more aggressive the closer you come; several levels.
-2. Covert or passive agents walk the streets without drawing fire in ordinary
-   scenarios; only scenarios where enemies are on the lookout make them
-   suspicious within some range.
-3. Awareness like a wanted level: enemies' collective awareness of the squad
-   rises while it is seen and cools off out of sight, back to undetected for a
-   covert squad. Today police have a wanted timer; gangs stay alerted for good.
+2. ~~Covert agents walk the streets unnoticed; watchful squads grow suspicious~~
+   done 2026-12-13 (see decisions: Awareness as a per-gang meter).
+3. ~~Awareness rises while seen and cools off out of sight~~ done 2026-12-13.
+   Follow-ups: Chris to judge the timings (AWARE in combat.ts); police could use
+   the same meter; gangs telling each other (shared awareness across gangs).
 4. Pick-up list: tap a body to see what it carried and choose what to take
    (today: each weapon drops as its own box, picked up by walking over it or
    tapping it).

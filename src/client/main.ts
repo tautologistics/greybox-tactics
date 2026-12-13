@@ -31,13 +31,14 @@ import {
   type MoveCmd,
   type MovePlan,
   type World,
+  awareness,
 } from '../sim/index.ts';
 import { CameraRig, PITCH_ISO, PITCH_MAX, PITCH_MIN } from './camera.ts';
 import { Minimap } from './minimap.ts';
 import { Scene, incidentView, mm, FOG_MODES, type FogMode } from './scene.ts';
 import { roofTop, standY } from './height.ts';
 import { EVENT_KINDS } from '../content/events.ts';
-import { CARRY_MAX, STANCES, WEAPONS } from '../content/combat.ts';
+import { AWARE, CARRY_MAX, STANCES, WEAPONS } from '../content/combat.ts';
 import { trafficFor } from '../content/vehicles.ts';
 import { AGENT_BUILDS, STAT_KEYS, STAT_LABELS, STAT_EFFECT, capacity } from '../content/agents.ts';
 
@@ -320,6 +321,49 @@ function updateWanted(): void {
   document.querySelectorAll<HTMLButtonElement>('#squadRow .agentChip').forEach((b) => {
     b.classList.toggle('wanted', world.opts.police && live.has(Number(b.dataset.id)));
   });
+}
+
+/** The awareness button: how alarmed the most alarmed gang is. Hidden while nobody suspects a thing. */
+let awareKey = '';
+function updateAware(): void {
+  const a = awareness(world);
+  const btn = $('awareBtn');
+  const label = a.level === 3 ? 'HUNTED' : a.level === 2 ? `KNOWN ${Math.ceil(a.left / 20)}s` : a.level === 1 ? 'SUSPICIOUS' : '';
+  const fill = a.level === 1 ? Math.round((a.meter / AWARE.max) * 100) : 0;
+  const key = `${a.level}|${label}|${fill}`;
+  if (key === awareKey) return;
+  if (a.level === 1 && !awareKey.startsWith('1|')) toast('A watchful gang has noticed one of your Covert agents and is getting suspicious.', 3500);
+  awareKey = key;
+  btn.style.display = a.level ? '' : 'none';
+  $('awareText').textContent = label;
+  btn.classList.toggle('known', a.level === 2);
+  btn.classList.toggle('hunted', a.level === 3);
+  btn.style.setProperty('--fill', `${fill}%`);
+  btn.title =
+    a.level === 3
+      ? 'A gang is hunting your squad. Get out of sight and it calls off the hunt.'
+      : a.level === 2
+        ? 'A gang would know your agents on sight, Covert or not, until this runs out. Tap to look at them.'
+        : 'A watchful gang has noticed a Covert agent and is getting suspicious. Back off out of its view.';
+}
+
+/** The nearest member of the most alarmed gang the squad can see. */
+function nearestAware(): { x: number; z: number } | null {
+  const a = awareness(world);
+  if (!a.level) return null;
+  const c = world.units.find((u) => u.kind === AGENT && u.hp > 0);
+  let best: { x: number; z: number } | null = null;
+  let bd = Infinity;
+  for (const u of world.units) {
+    if (u.kind !== HOSTILE || u.hp <= 0 || u.group !== a.group) continue;
+    if (settings.fogMode !== 'off' && !world.vision.vis[Math.floor(u.y / 1000) * world.map.w + Math.floor(u.x / 1000)]) continue;
+    const d = c ? Math.hypot(u.x - c.x, u.y - c.y) : 0;
+    if (d < bd) {
+      bd = d;
+      best = { x: mm(u.x), z: mm(u.y) };
+    }
+  }
+  return best;
 }
 
 function nearestOfficer(): { x: number; z: number } | null {
@@ -1071,6 +1115,11 @@ function sizeMinimap(): void {
   const px = small ? 192 : settings.miniLarge ? 440 : 296;
   if (el.width !== px) el.width = el.height = px;
 }
+$('awareBtn').addEventListener('click', () => {
+  const o = nearestAware();
+  if (o) jump(o.x, o.z);
+  else toast('They are out of sight');
+});
 $('wantedBtn').addEventListener('click', () => {
   const o = nearestOfficer();
   if (o) jump(o.x, o.z);
@@ -1899,8 +1948,11 @@ function checkContact(): boolean {
   const w = world;
   const m = w.map;
   let inSight = 0;
+  // a squad passing as people on the street isn't in a fight with gangs who haven't made it
+  const armed = w.units.some((u) => u.kind === AGENT && u.hp > 0 && !u.ride && STANCES[u.stance].id !== 'covert');
   for (const u of w.units) {
     if ((u.kind !== HOSTILE && u.kind !== POLICE) || u.hp <= 0) continue;
+    if (!u.alert && (u.kind === POLICE || !armed)) continue;
     const tx = Math.floor(u.x / 1000);
     const ty = Math.floor(u.y / 1000);
     if (tx < 0 || ty < 0 || tx >= m.w || ty >= m.h || !w.vision.vis[ty * m.w + tx]) continue;
@@ -2031,6 +2083,7 @@ function frame(now: number): void {
     });
   }
   updateWanted();
+  updateAware();
   $('alertCount').textContent = String(known.length);
   $('alertBtn').classList.toggle('hot', known.length > 0);
   scene.updateFog();
