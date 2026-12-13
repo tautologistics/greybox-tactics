@@ -777,7 +777,8 @@ export class Scene {
    * Draw units at interpolated positions. prev holds [x,y] per unit index from
    * the previous tick; alpha in [0,1].
    */
-  syncUnits(prev: Float64Array, alpha: number, selected: Set<number>, showPaths: boolean): void {
+  /** planAll (while paused): every agent's route, waypoints and destination show, not only the selection's. */
+  syncUnits(prev: Float64Array, alpha: number, selected: Set<number>, showPaths: boolean, planAll = false): void {
     const w = this.world;
     if (this.agentViews.length + 0 !== w.units.filter((u) => u.kind === AGENT).length) this.rebuildUnits();
     const fogged = this.fogMode !== 'off';
@@ -819,7 +820,8 @@ export class Scene {
         const sg = this.groups.get(u.id) ?? 0;
         (v.ring.material as THREE.MeshBasicMaterial).color.setHex(u.hold ? HOLD : sel ? ACCENT : SUBGROUP_HEX[sg]);
         (v.ring.material as THREE.MeshBasicMaterial).opacity = sel || u.hold ? 1 : sg ? 0.9 : 0.55;
-        if (sel && u.moving) {
+        const plan = (sel || planAll) && !dead && u.moving;
+        if (plan) {
           // waypoints still ahead on this unit's route
           for (let k = 0; k < u.legs.length; k += LEG) {
             if (u.legs[k + 2] <= u.pathIdx) continue;
@@ -837,7 +839,24 @@ export class Scene {
             wi++;
           }
         }
-        if (showPaths && sel && u.moving) {
+        if (planAll && plan && u.path.length >= 2) {
+          // paused: where it ends up
+          let m = this.wpPool[wi];
+          if (!m) {
+            m = new THREE.Mesh(this.wpGeo, this.wpMat);
+            m.renderOrder = 10;
+            this.wpPool.push(m);
+            this.wpGroup.add(m);
+          }
+          const ex = u.path[u.path.length - 2];
+          const ez = u.path[u.path.length - 1];
+          m.visible = true;
+          m.material = this.wpMat;
+          m.scale.setScalar(sel ? 1.3 : 0.9);
+          m.position.set(mm(ex), roofTop(w.map, mm(ex), mm(ez)) + 0.04, mm(ez));
+          wi++;
+        }
+        if ((showPaths || planAll) && plan) {
           let lx = x;
           let lz = z;
           let lyy = ly;

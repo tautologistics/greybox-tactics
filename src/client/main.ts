@@ -1524,7 +1524,7 @@ function setPaused(p: boolean): void {
   paused = p;
   refreshButtons();
   syncRange();
-  toast(paused ? 'Paused. Orders still work.' : `Running at ${speed}×`);
+  toast(paused ? 'Paused. Orders still work, and every agent\'s route and destination show until you go on.' : `Running at ${speed}×`);
 }
 function setSpeed(s: number): void {
   speed = s;
@@ -3054,7 +3054,7 @@ function frame(now: number): void {
   $('alertBtn').classList.toggle('hot', known.length > 0);
   scene.updateFog();
 
-  scene.syncUnits(prev, alpha, selected, settings.paths);
+  scene.syncUnits(prev, alpha, selected, settings.paths, paused);
   scene.syncVehicles(prevCars, alpha, selected);
   scene.syncTransit(alpha, selected);
   scene.updateDuties(selected, dutyPreview);
