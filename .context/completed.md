@@ -1,5 +1,10 @@
 # Completed
 
+- 2026-12-13: Rooftops (M3 first slice): accessible roofs with stair landings,
+  two-plane pathing, units carry a layer, sloped sight lines and wider view from
+  roofs, high-ground accuracy, range and cover rules; client draws stairs,
+  tints roofs, lifts units, bars, paths and previews, and taps land on roof
+  tops. 4 sim tests and a smoke check (59 tests).
 - 2026-12-13: First mission (eliminate and extract): guarded target posted far
   from the start, extraction on the start side; gold target ring and minimap diamond,
   green extraction ring and beacon, objective bar (tap or M jumps there),

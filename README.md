@@ -69,5 +69,11 @@ The in-game `?` button lists every control. Short version:
   held by three guards. Take it down, then get every agent still standing into
   the green ring at extraction. The objective bar under the speed buttons, or
   M, jumps the camera there. Turn it off in Settings for free play.
+- **Rooftops:** some buildings have walkable roofs (a faint blue tint) with a
+  flight of stairs beside them. Tap or click a roof to send agents up; they
+  climb the stairs and come back down the same way. From a roof they see
+  further and over lower buildings, aim better at targets well below and reach
+  further, and ignore crates and low walls; the parapet gives them half cover
+  against fire from below.
 - **Subgroups:** the small button beside each agent chip cycles none / 1 / 2;
   selecting any member selects the whole subgroup. U assigns the selection.

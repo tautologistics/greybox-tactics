@@ -186,3 +186,23 @@ alarm (police get called) and alerts its guards. Win = every living agent within
 mission is a world option (`mission`), off in the sim by default so existing
 skirmish worlds and the balance baseline are unchanged, on in the client.
 The mission is placed after the hostile squads so it doesn't shift their RNG.
+
+## 2026-12-13 Verticality: roofs as layers linked by stair landings
+Chris picked rooftops next. Rather than full multi-level geometry, a roof is a
+layer: `map.roof` gives each tile of an accessible building its roof id,
+`map.stair` marks landings (a ground tile beside the building, walkable on the
+ground and on that roof), `map.roofs` holds each roof's height and landings.
+About a third of tall, compact, uniform-height buildings (4x4 or bigger, 16 to
+600 tiles) get roofs, from their own random stream so street layouts don't
+change. Units carry a `layer`; `isBlocked`, slot legalising, separation and
+wall push-out take it. A* runs on two planes (ground, roof) joined at landings
+with a climb cost; civilians stay on the ground. A goal's layer comes from the
+point: an order on a roof tile goes up. Height effects live in
+`content/combat.ts` HEIGHT: sight lines slope between eye heights, a roof
+viewer sees over anything lower and gets +1 tile of view per 10 dm (max 16);
+a shooter 3 m or more above gets +15 accuracy, +25% range and ignores low
+cover; a roof target fired on from below has half cover from the parapet.
+Units on roofs don't seek cover. The client draws stairs as one slanted flight
+per landing (a ladder in effect for tall roofs), lifts units, bars, paths and
+previews, and order picking ray-marches over roof tops. Fire escapes, bridges,
+interiors and AI use of roofs are left for later.

@@ -5,13 +5,13 @@
 
 import { hungarian } from './assign.ts';
 import { type Formation, legalizeSlots, placeSlots, slotOffsets } from './formation.ts';
-import { generateMap, isBlocked, isOpaque, isRoad, nearestWalkable, ROAD_PERIOD, ROAD_WIDTH, tileCenter, tileOf, TILE, type GameMap } from './map.ts';
+import { generateMap, isBlocked, isOpaque, isRoad, layerAt, layerHeight, nearestWalkable, ROAD_PERIOD, ROAD_WIDTH, tileCenter, tileOf, TILE, type GameMap } from './map.ts';
 import { Hasher, ONE, dist, idiv, isqrt, normalize } from './math.ts';
 import { findPath, pathLength, smoothPath } from './path.ts';
 import { nextInt, seedRng, type RngState } from './rng.ts';
 import { makeVision, packBits, tileLine, unpackBits, updateVision, type Vision } from './vision.ts';
 import { EVENT_KINDS, type EventKind } from '../content/events.ts';
-import { CARRY_MAX, POLICE_RESPONSE, TOPUP_AFTER, COVER_PENALTY, COVER_SEEK_TILES, PICKUP_REACH, SWITCH_TICKS, DEFAULT_STANCE, HOSTILES_SEEK_COVER, STANCES, UNIT_TYPES, WEAPONS } from '../content/combat.ts';
+import { CARRY_MAX, HEIGHT, POLICE_RESPONSE, TOPUP_AFTER, COVER_PENALTY, COVER_SEEK_TILES, PICKUP_REACH, SWITCH_TICKS, DEFAULT_STANCE, HOSTILES_SEEK_COVER, STANCES, UNIT_TYPES, WEAPONS } from '../content/combat.ts';
 
 export const TICK_HZ = 20;
 export const TICK_MS = 1000 / TICK_HZ;
@@ -121,6 +121,8 @@ export interface Unit {
   alertTick: number;
   /** Tick this unit last took a hit (-1 = never). */
   hurtTick: number;
+  /** Level it stands on: 0 = the ground, otherwise a roof id. */
+  layer: number;
 }
 
 export interface MoveCmd {
@@ -371,6 +373,7 @@ function makeUnit(id: number, kind: number, x: number, y: number): Unit {
     lastY: 0,
     alertTick: 0,
     hurtTick: -1,
+    layer: 0,
     cover: 0,
     inv: [],
     pickup: 0,
@@ -644,8 +647,9 @@ export function planMove(
   const m = w.map;
   let cx = x;
   let cy = y;
-  if (isBlocked(m, tileOf(cx), tileOf(cy))) {
-    const [tx, ty] = nearestWalkable(m, tileOf(cx), tileOf(cy));
+  const gl = layerAt(m, x, y);
+  if (isBlocked(m, tileOf(cx), tileOf(cy), gl)) {
+    const [tx, ty] = nearestWalkable(m, tileOf(cx), tileOf(cy), gl);
     cx = tileCenter(tx);
     cy = tileCenter(ty);
   }
@@ -668,7 +672,7 @@ export function planMove(
   const n = units.length;
   const r = units.reduce((a, u) => Math.max(a, u.radius), 0);
   const ideal = n === 1 ? ([[cx, cy]] as [number, number][]) : placeSlots(slotOffsets(formation, n, spacing), cx, cy, fx, fy);
-  const legal = legalizeSlots(m, cx, cy, ideal, r, Math.max(2 * r + 150, idiv(spacing * 4, 5)));
+  const legal = legalizeSlots(m, cx, cy, ideal, r, Math.max(2 * r + 150, idiv(spacing * 4, 5)), gl);
   // assign slots to units minimising total straight-line distance
   const cost = units.map((u) => legal.map(([sx, sy]) => dist(ox(u), oy(u), sx, sy)));
   const assign = hungarian(cost);
@@ -686,17 +690,19 @@ function routeUnit(w: World, u: Unit, gx: number, gy: number): boolean {
   const m = w.map;
   let sx = tileOf(u.x);
   let sy = tileOf(u.y);
-  if (isBlocked(m, sx, sy)) [sx, sy] = nearestWalkable(m, sx, sy);
+  if (isBlocked(m, sx, sy, u.layer)) [sx, sy] = nearestWalkable(m, sx, sy, u.layer);
+  const ground = u.kind === CIVILIAN;
+  const gl = ground ? 0 : layerAt(m, gx, gy);
   let gtx = tileOf(gx);
   let gty = tileOf(gy);
-  if (isBlocked(m, gtx, gty)) {
-    [gtx, gty] = nearestWalkable(m, gtx, gty);
+  if (isBlocked(m, gtx, gty, gl)) {
+    [gtx, gty] = nearestWalkable(m, gtx, gty, gl);
     gx = tileCenter(gtx);
     gy = tileCenter(gty);
   }
   w.stats.pathsThisTick++;
   w.stats.pathsTotal++;
-  const tiles = findPath(m, sx, sy, gtx, gty, u.kind !== CIVILIAN ? 40000 : 4000);
+  const tiles = findPath(m, sx, sy, gtx, gty, u.kind !== CIVILIAN ? 40000 : 4000, undefined, u.layer, gl, ground);
   if (!tiles) {
     u.path = [];
     u.moving = false;
@@ -716,19 +722,21 @@ function routeUnit(w: World, u: Unit, gx: number, gy: number): boolean {
 /** Append a leg from the unit's current goal to (gx, gy). False if unreachable. */
 function appendLeg(w: World, u: Unit, gx: number, gy: number): boolean {
   const m = w.map;
+  const sl = layerAt(m, u.goalX, u.goalY);
   let sx = tileOf(u.goalX);
   let sy = tileOf(u.goalY);
-  if (isBlocked(m, sx, sy)) [sx, sy] = nearestWalkable(m, sx, sy);
+  if (isBlocked(m, sx, sy, sl)) [sx, sy] = nearestWalkable(m, sx, sy, sl);
+  const gl = layerAt(m, gx, gy);
   let gtx = tileOf(gx);
   let gty = tileOf(gy);
-  if (isBlocked(m, gtx, gty)) {
-    [gtx, gty] = nearestWalkable(m, gtx, gty);
+  if (isBlocked(m, gtx, gty, gl)) {
+    [gtx, gty] = nearestWalkable(m, gtx, gty, gl);
     gx = tileCenter(gtx);
     gy = tileCenter(gty);
   }
   w.stats.pathsThisTick++;
   w.stats.pathsTotal++;
-  const tiles = findPath(m, sx, sy, gtx, gty, 40000);
+  const tiles = findPath(m, sx, sy, gtx, gty, 40000, undefined, sl, gl);
   if (!tiles) return false;
   const seg = smoothPath(m, u.goalX, u.goalY, tiles, gx, gy, u.radius - 20);
   for (const v of seg) u.path.push(v);
@@ -944,6 +952,34 @@ function moveUnit(u: Unit): void {
   }
 }
 
+/**
+ * Keep a unit's level in step with where it stands: on a roof tile it's on
+ * that roof, on open ground it's on the ground, and on a stair landing it takes
+ * the level its route goes to next (staying put keeps the level it came on).
+ */
+function updateLayer(m: GameMap, u: Unit): void {
+  if (!m.roof) return;
+  const tx = tileOf(u.x);
+  const ty = tileOf(u.y);
+  if (tx < 0 || ty < 0 || tx >= m.w || ty >= m.h) return;
+  const i = ty * m.w + tx;
+  if (m.blocked[i]) {
+    if (m.roof[i]) u.layer = m.roof[i];
+    return;
+  }
+  const s = m.stair![i];
+  if (!s) {
+    u.layer = 0;
+    return;
+  }
+  if (!u.moving || u.pathIdx >= u.path.length) return;
+  const nx = tileOf(u.path[u.pathIdx]);
+  const ny = tileOf(u.path[u.pathIdx + 1]);
+  const ni = ny * m.w + nx;
+  if (ni === i) return;
+  u.layer = m.blocked[ni] && m.roof[ni] === s ? s : 0;
+}
+
 function separate(w: World): void {
   const us = w.units;
   const n = us.length;
@@ -952,7 +988,7 @@ function separate(w: World): void {
     if (a.hp <= 0) continue;
     for (let j = i + 1; j < n; j++) {
       const b = us[j];
-      if (b.hp <= 0) continue;
+      if (b.hp <= 0 || b.layer !== a.layer) continue;
       const minD = a.radius + b.radius;
       const dx = b.x - a.x;
       if (dx > minD || dx < -minD) continue;
@@ -989,7 +1025,7 @@ function pushOutOfWalls(m: GameMap, u: Unit): void {
     const ty = tileOf(u.y);
     for (let yy = ty - 1; yy <= ty + 1; yy++) {
       for (let xx = tx - 1; xx <= tx + 1; xx++) {
-        if (!isBlocked(m, xx, yy)) continue;
+        if (!isBlocked(m, xx, yy, u.layer)) continue;
         const x0 = xx * TILE;
         const y0 = yy * TILE;
         const cx = u.x < x0 ? x0 : u.x > x0 + TILE ? x0 + TILE : u.x;
@@ -1220,8 +1256,16 @@ const VIEW_MM = 60000;
 
 function refreshVision(w: World): void {
   const viewers: number[] = [];
-  for (const u of w.units) if (u.kind === AGENT && u.hp > 0) viewers.push(tileOf(u.x), tileOf(u.y));
-  updateVision(w.map, w.vision, viewers);
+  const floors: number[] = [];
+  const extra: number[] = [];
+  for (const u of w.units) {
+    if (u.kind !== AGENT || u.hp <= 0) continue;
+    viewers.push(tileOf(u.x), tileOf(u.y));
+    const f = floorOf(w, u);
+    floors.push(f);
+    extra.push(viewBonus(f));
+  }
+  updateVision(w.map, w.vision, viewers, undefined, floors, extra);
   for (const inc of w.incidents) senseIncident(w, inc);
 }
 
@@ -1272,9 +1316,36 @@ export function hitChance(w: World, u: Unit, t: Unit, weapon = u.weapon): number
   const wk = WEAPONS[weapon];
   const d = dist(u.x, u.y, t.x, t.y);
   let acc = wk.accuracy - idiv(wk.falloff * d, 10000) - (u.moving ? wk.moving : 0) - (t.moving ? 5 : 0);
+  const high = above(w, u, t);
+  if (high) acc += HEIGHT.aim;
   // cover only helps a unit that has stopped behind it
-  if (!t.moving) acc -= COVER_PENALTY[coverAgainst(w.map, tileOf(t.x), tileOf(t.y), tileOf(u.x), tileOf(u.y))];
+  if (!t.moving) acc -= COVER_PENALTY[coverFrom(w, t, u, high)];
   return acc < 5 ? 5 : acc > 95 ? 95 : acc;
+}
+
+/** Cover t has against fire from u, across levels. */
+function coverFrom(w: World, t: Unit, u: Unit, high: boolean): number {
+  const m = w.map;
+  const tx = tileOf(t.x);
+  const ty = tileOf(t.y);
+  const ux = tileOf(u.x);
+  const uy = tileOf(u.y);
+  if (t.layer && t.layer !== u.layer) {
+    // on a roof: the parapet is half cover against anyone lower down
+    const ax = tx - ux;
+    const ay = ty - uy;
+    if ((ax < 0 ? -ax : ax) <= 1 && (ay < 0 ? -ay : ay) <= 1) return 0;
+    return floorOf(w, u) < floorOf(w, t) ? 1 : 0;
+  }
+  if (t.layer) return 0; // same roof: open ground
+  const c = coverAgainst(m, tx, ty, ux, uy);
+  // fire from above comes over crates and low walls
+  return high && c === 1 ? 0 : c;
+}
+
+/** Weapon range, stretched for a shooter with the high ground. */
+function rangeAt(w: World, u: Unit, t: Unit, range: number): number {
+  return above(w, u, t) ? idiv(range * (100 + HEIGHT.range), 100) : range;
 }
 
 /** Another fighter is standing on, or heading for, this spot. */
@@ -1292,7 +1363,7 @@ function spotTaken(w: World, u: Unit, x: number, y: number): boolean {
  * that has cover against t and still a clear shot at it. Returns true if it set off.
  */
 function seekCover(w: World, u: Unit, t: Unit): boolean {
-  if ((w.tick + u.id) % 20 !== 0 || u.weapon < 0) return false;
+  if ((w.tick + u.id) % 20 !== 0 || u.weapon < 0 || u.layer) return false;
   const m = w.map;
   const ux = tileOf(u.x);
   const uy = tileOf(u.y);
@@ -1359,7 +1430,7 @@ function bestWeapon(w: World, u: Unit, t: Unit): number {
   let bs = -1;
   for (const k of u.inv) {
     const wk = WEAPONS[k];
-    if (wk.range < d || u.ammo[k] <= 0) continue;
+    if (rangeAt(w, u, t, wk.range) < d || u.ammo[k] <= 0) continue;
     const s = idiv(hitChance(w, u, t, k) * wk.damage * 100, wk.cooldown);
     if (s > bs) {
       best = k;
@@ -1413,8 +1484,24 @@ function isEnemy(w: World, a: Unit, b: Unit): boolean {
   return (a.kind === AGENT && b.kind === HOSTILE) || (a.kind === HOSTILE && b.kind === AGENT);
 }
 
+/** Height (decimetres) of the floor a unit stands on. */
+function floorOf(w: World, u: Unit): number {
+  return u.layer ? layerHeight(w.map, u.layer) : 0;
+}
+
+/** Extra view radius (tiles) from a floor this high. */
+function viewBonus(floor: number): number {
+  return Math.min(HEIGHT.viewMax, idiv(floor, HEIGHT.viewPer));
+}
+
+/** True when a stands high enough above b to have the high ground. */
+function above(w: World, a: Unit, b: Unit): boolean {
+  return floorOf(w, a) - floorOf(w, b) >= HEIGHT.rise;
+}
+
 function clearLine(w: World, a: Unit, b: Unit): boolean {
-  return tileLine(w.map, tileOf(a.x), tileOf(a.y), tileOf(b.x), tileOf(b.y));
+  if (!a.layer && !b.layer) return tileLine(w.map, tileOf(a.x), tileOf(a.y), tileOf(b.x), tileOf(b.y));
+  return tileLine(w.map, tileOf(a.x), tileOf(a.y), tileOf(b.x), tileOf(b.y), floorOf(w, a) + HEIGHT.eye, floorOf(w, b) + HEIGHT.eye);
 }
 
 /**
@@ -1445,6 +1532,8 @@ export function fireLine(m: GameMap, ax: number, ay: number, bx: number, by: num
 }
 
 function fireClear(w: World, a: Unit, b: Unit): boolean {
+  // across levels there's no leaning round corners: the sloped line decides
+  if (a.layer || b.layer) return clearLine(w, a, b);
   return fireLine(w.map, tileOf(a.x), tileOf(a.y), tileOf(b.x), tileOf(b.y));
 }
 
@@ -1452,7 +1541,7 @@ function fireClear(w: World, a: Unit, b: Unit): boolean {
 function canHit(w: World, u: Unit, t: Unit): boolean {
   // an attack order makes its target an enemy, even an officer who isn't after you yet
   if (t.hp <= 0 || u.weapon < 0 || (!isEnemy(w, u, t) && u.focus !== t.id)) return false;
-  if (dist(u.x, u.y, t.x, t.y) > reach(u)) return false;
+  if (dist(u.x, u.y, t.x, t.y) > rangeAt(w, u, t, reach(u))) return false;
   return fireClear(w, u, t);
 }
 
@@ -1872,7 +1961,7 @@ function pickTarget(w: World, u: Unit): Unit | null {
   for (const t of w.units) {
     if (t.hp <= 0 || !isEnemy(w, u, t)) continue;
     const d = dist(u.x, u.y, t.x, t.y);
-    if (d > range || !fireClear(w, u, t)) continue;
+    if (d > rangeAt(w, u, t, range) || !fireClear(w, u, t)) continue;
     const s = tactics * threat(t, u) - idiv((100 - tactics) * d, 10);
     if (s > bs) {
       best = t;
@@ -1984,7 +2073,7 @@ function combat(w: World): void {
       u.cooldown = SWITCH_TICKS;
       continue;
     }
-    if (WEAPONS[u.weapon].range >= dist(u.x, u.y, t.x, t.y)) fire(w, u, t);
+    if (rangeAt(w, u, t, WEAPONS[u.weapon].range) >= dist(u.x, u.y, t.x, t.y)) fire(w, u, t);
   }
 }
 
@@ -2010,7 +2099,10 @@ export function step(w: World): void {
   for (const u of w.units.filter((v) => v.kind === POLICE && v.hp > 0)) policeThink(w, u);
   for (const u of w.units) if (u.kind === AGENT && u.hp > 0) agentThink(w, u);
   pace(w);
-  for (const u of w.units) moveUnit(u);
+  for (const u of w.units) {
+    moveUnit(u);
+    updateLayer(w.map, u);
+  }
   separate(w);
   for (const u of w.units) pushOutOfWalls(w.map, u);
   for (const u of w.units) checkProgress(w, u);
@@ -2061,6 +2153,7 @@ export function hashWorld(w: World): string {
     }
     h.int(u.reloading);
     h.int(u.wanted);
+    h.int(u.layer);
   }
   h.int(w.squadHurtTick);
   for (const d of w.drops) {
@@ -2193,6 +2286,7 @@ export function restore(s: Snapshot): World {
       reloading: u.reloading ?? 0,
       busyTick: u.busyTick ?? -1000,
       wanted: u.wanted ?? -1,
+      layer: u.layer ?? 0,
     })),
     nextId: c.nextId,
     incidents: c.incidents,

@@ -114,6 +114,21 @@ export const SWITCH_TICKS = 8;
  *  Half cover: a low obstacle (crate, car, low wall) between target and shooter.
  *  Full cover: a wall or building edge the target is tucked against. */
 export const COVER_PENALTY = [0, 25, 45];
+/** Height (decimetres; roofs are 3-20 m). */
+export const HEIGHT = {
+  /** Eye and gun height above the floor a unit stands on. */
+  eye: 17,
+  /** A shooter at least this much higher than its target has the high ground. */
+  rise: 30,
+  /** High ground: accuracy bonus (points) and extra weapon range (percent);
+   *  the target's low cover doesn't help against fire from above. */
+  aim: 15,
+  range: 25,
+  /** Extra view radius from a roof: one tile per this many decimetres up, capped. */
+  viewPer: 10,
+  viewMax: 16,
+};
+
 /** How far (tiles) a unit will step to reach cover in a fight. */
 export const COVER_SEEK_TILES = 4;
 /** Hostiles step into cover too once alerted. */

@@ -125,6 +125,33 @@ export class CameraRig {
     return out.copy(p);
   }
 
+  /**
+   * Point under a screen pixel, landing on the first raised surface the ray
+   * meets (top(x, z) gives its height in metres, 0 for none), else the ground.
+   * y of the result is the surface height.
+   */
+  pointAt(sx: number, sy: number, top: (x: number, z: number) => number, maxH = 26, out = new THREE.Vector3()): THREE.Vector3 | null {
+    const g = this.groundAt(sx, sy, out);
+    if (!g) return null;
+    const o = ray.ray.origin;
+    const d = ray.ray.direction;
+    if (d.y > -1e-4) return g;
+    // walk the ray from where it drops below the tallest roof down to the ground
+    const t0 = o.y > maxH ? (maxH - o.y) / d.y : 0;
+    const t1 = -o.y / d.y;
+    const horiz = Math.hypot(d.x, d.z) * (t1 - t0);
+    const n = Math.min(4000, Math.max(1, Math.ceil(horiz / 0.25)));
+    for (let k = 0; k <= n; k++) {
+      const t = t0 + ((t1 - t0) * k) / n;
+      const y = o.y + d.y * t;
+      const x = o.x + d.x * t;
+      const z = o.z + d.z * t;
+      const h = top(x, z);
+      if (h > 0 && y <= h) return out.set(x, h, z);
+    }
+    return out.set(g.x, 0, g.z);
+  }
+
   /** Move target and current together (direct manipulation). */
   panDirect(dx: number, dz: number): void {
     // grabbing the map cancels any eased jump in progress

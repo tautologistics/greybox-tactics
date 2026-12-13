@@ -1,8 +1,9 @@
 // Graybox city map: a tile grid (1 tile = 1 m = 1000 mm) with blocked tiles and
-// per-tile heights (decimetres, render-only). Generated deterministically from
+// per-tile heights (decimetres; sight and fire use them across levels). Generated deterministically from
 // a seed: a street grid, city blocks split into buildings with alleys, some
 // hollow buildings with a door, a plaza, and street clutter.
 
+import { dist } from './math.ts';
 import { nextInt, seedRng, type RngState } from './rng.ts';
 
 export const TILE = 1000;
@@ -21,6 +22,19 @@ export interface GameMap {
   /** Spawn tile (a street intersection). */
   spawnX: number;
   spawnY: number;
+  /** Walkable roofs: roof id (1-based) on each tile of a building whose roof can
+   *  be reached. 0 = none. Missing = a city without roof access. */
+  roof?: Uint16Array;
+  /** Stair landings: a ground tile beside a building, walkable on the ground and
+   *  on that roof (its id). 0 = not a landing. */
+  stair?: Uint16Array;
+  /** Per roof id - 1: height in decimetres and its landing tiles. */
+  roofs?: RoofInfo[];
+}
+
+export interface RoofInfo {
+  height: number;
+  landings: number[];
 }
 
 export function idx(m: GameMap, x: number, y: number): number {
@@ -31,8 +45,29 @@ export function inBounds(m: GameMap, x: number, y: number): boolean {
   return x >= 0 && y >= 0 && x < m.w && y < m.h;
 }
 
-export function isBlocked(m: GameMap, x: number, y: number): boolean {
-  return !inBounds(m, x, y) || m.blocked[y * m.w + x] === 1;
+/**
+ * Blocked for a unit on `layer`: 0 = the ground, otherwise a roof id (walkable
+ * on that roof's tiles and its stair landings).
+ */
+export function isBlocked(m: GameMap, x: number, y: number, layer = 0): boolean {
+  if (!inBounds(m, x, y)) return true;
+  const i = y * m.w + x;
+  if (layer === 0) return m.blocked[i] === 1;
+  return !m.roof || (m.roof[i] !== layer && m.stair![i] !== layer);
+}
+
+/** The layer a goal point is on: the roof id if it's on a walkable roof, else the ground. */
+export function layerAt(m: GameMap, x: number, y: number): number {
+  const tx = Math.floor(x / TILE);
+  const ty = Math.floor(y / TILE);
+  if (!m.roof || !inBounds(m, tx, ty)) return 0;
+  const i = ty * m.w + tx;
+  return m.blocked[i] ? m.roof[i] : 0;
+}
+
+/** Height in decimetres of the floor a unit on `layer` stands on (0 = ground). */
+export function layerHeight(m: GameMap, layer: number): number {
+  return layer && m.roofs ? m.roofs[layer - 1].height : 0;
 }
 
 export function tileOf(mm: number): number {
@@ -253,7 +288,104 @@ export function generateMap(seed: number, w = 128, h = 128): GameMap {
 
   enforceConnectivity(m);
   markLow(m);
+  markRoofs(m);
   return m;
+}
+
+/** Chance (percent) that a building with a solid, square-ish roof gets stairs up. */
+export const ROOF_ACCESS_PCT = 35;
+
+/**
+ * Give some buildings walkable roofs with a stair beside them (two on big
+ * ones). Uses its own random stream, so the streets come out as before.
+ */
+function markRoofs(m: GameMap): void {
+  const n = m.w * m.h;
+  const roof = new Uint16Array(n);
+  const stair = new Uint16Array(n);
+  const roofs: RoofInfo[] = [];
+  const rng = seedRng((m.seed ^ 0x700f_5eed) >>> 0);
+  const comp = new Int32Array(n).fill(-1);
+  const queue = new Int32Array(n);
+  for (let s = 0; s < n; s++) {
+    if (comp[s] >= 0 || !m.blocked[s] || (m.low && m.low[s]) || m.height[s] < 30) continue;
+    // one building: connected blocked tiles of the same height
+    const hgt = m.height[s];
+    let head = 0;
+    let tail = 0;
+    queue[tail++] = s;
+    comp[s] = s;
+    let x0 = m.w;
+    let y0 = m.h;
+    let x1 = -1;
+    let y1 = -1;
+    while (head < tail) {
+      const c = queue[head++];
+      const cx = c % m.w;
+      const cy = (c - cx) / m.w;
+      if (cx < x0) x0 = cx;
+      if (cx > x1) x1 = cx;
+      if (cy < y0) y0 = cy;
+      if (cy > y1) y1 = cy;
+      const nb = [cx + 1, cy, cx - 1, cy, cx, cy + 1, cx, cy - 1];
+      for (let k = 0; k < 8; k += 2) {
+        if (!inBounds(m, nb[k], nb[k + 1])) continue;
+        const q = nb[k + 1] * m.w + nb[k];
+        if (comp[q] >= 0 || !m.blocked[q] || m.height[q] !== hgt) continue;
+        comp[q] = s;
+        queue[tail++] = q;
+      }
+    }
+    const area = tail;
+    const bw = x1 - x0 + 1;
+    const bh = y1 - y0 + 1;
+    // solid (not a hollow ring), at least 4 by 4, not the city wall
+    if (bw < 4 || bh < 4 || area < 16 || area * 100 < bw * bh * 85 || area > 600) continue;
+    if (nextInt(rng, 100) >= ROOF_ACCESS_PCT) continue;
+    // landing spots: open, off the road, not beside another landing
+    const cands: number[] = [];
+    for (let k = 0; k < tail; k++) {
+      const c = queue[k];
+      const cx = c % m.w;
+      const cy = (c - cx) / m.w;
+      const nb = [cx + 1, cy, cx - 1, cy, cx, cy + 1, cx, cy - 1];
+      for (let j = 0; j < 8; j += 2) {
+        const gx = nb[j];
+        const gy = nb[j + 1];
+        if (isBlocked(m, gx, gy) || isRoad(gx, gy)) continue;
+        const g = gy * m.w + gx;
+        if (stair[g] || cands.includes(g)) continue;
+        let near = false;
+        for (let yy = gy - 1; yy <= gy + 1 && !near; yy++) for (let xx = gx - 1; xx <= gx + 1; xx++) if (inBounds(m, xx, yy) && stair[yy * m.w + xx]) near = true;
+        if (!near) cands.push(g);
+      }
+    }
+    if (cands.length === 0) continue;
+    cands.sort((a, b) => a - b);
+    const id = roofs.length + 1;
+    const first = cands[nextInt(rng, cands.length)];
+    const landings = [first];
+    if (area >= 80) {
+      // a second stair on the far side
+      let best = -1;
+      let bestD = -1;
+      for (const c of cands) {
+        const d = dist(c % m.w, Math.floor(c / m.w), first % m.w, Math.floor(first / m.w));
+        if (d > bestD) {
+          bestD = d;
+          best = c;
+        }
+      }
+      if (bestD >= 6) landings.push(best);
+    }
+    for (let k = 0; k < tail; k++) roof[queue[k]] = id;
+    for (const g of landings) stair[g] = id;
+    roofs.push({ height: hgt, landings });
+  }
+  if (roofs.length === 0) return;
+  m.roof = roof;
+  m.stair = stair;
+  m.roofs = roofs;
 }
 
 /** Obstacles up to this tall (decimetres) can be seen and shot over. */
@@ -273,8 +405,9 @@ export function isOpaque(m: GameMap, i: number): boolean {
  * Nearest walkable tile to (tx, ty) by Chebyshev rings, scanning in a fixed
  * order so ties resolve deterministically.
  */
-export function nearestWalkable(m: GameMap, tx: number, ty: number): [number, number] {
-  if (!isBlocked(m, tx, ty)) return [tx, ty];
+export function nearestWalkable(m: GameMap, tx: number, ty: number, layer = 0): [number, number] {
+  if (layer && !m.roofs?.[layer - 1]) layer = 0;
+  if (!isBlocked(m, tx, ty, layer)) return [tx, ty];
   const maxR = Math.max(m.w, m.h);
   for (let r = 1; r < maxR; r++) {
     let best = -1;
@@ -282,7 +415,7 @@ export function nearestWalkable(m: GameMap, tx: number, ty: number): [number, nu
     for (let y = ty - r; y <= ty + r; y++) {
       for (let x = tx - r; x <= tx + r; x++) {
         if (Math.max(Math.abs(x - tx), Math.abs(y - ty)) !== r) continue;
-        if (isBlocked(m, x, y)) continue;
+        if (isBlocked(m, x, y, layer)) continue;
         const d = (x - tx) * (x - tx) + (y - ty) * (y - ty);
         if (d < bestD) {
           bestD = d;
@@ -296,17 +429,17 @@ export function nearestWalkable(m: GameMap, tx: number, ty: number): [number, nu
 }
 
 /** True if a circle of radius r (mm) at (x, y) overlaps no blocked tile (square test). */
-export function circleFree(m: GameMap, x: number, y: number, r: number): boolean {
+export function circleFree(m: GameMap, x: number, y: number, r: number, layer = 0): boolean {
   const x0 = tileOf(x - r);
   const x1 = tileOf(x + r);
   const y0 = tileOf(y - r);
   const y1 = tileOf(y + r);
-  for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) if (isBlocked(m, tx, ty)) return false;
+  for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) if (isBlocked(m, tx, ty, layer)) return false;
   return true;
 }
 
 /** True if a circle of radius r can sweep from (x0,y0) to (x1,y1) without touching walls. */
-export function segmentClear(m: GameMap, x0: number, y0: number, x1: number, y1: number, r: number): boolean {
+export function segmentClear(m: GameMap, x0: number, y0: number, x1: number, y1: number, r: number, layer = 0): boolean {
   const dx = x1 - x0;
   const dy = y1 - y0;
   const len = Math.max(Math.abs(dx), Math.abs(dy));
@@ -314,7 +447,7 @@ export function segmentClear(m: GameMap, x0: number, y0: number, x1: number, y1:
   for (let i = 0; i <= steps; i++) {
     const px = x0 + Math.trunc((dx * i) / steps);
     const py = y0 + Math.trunc((dy * i) / steps);
-    if (!circleFree(m, px, py, r)) return false;
+    if (!circleFree(m, px, py, r, layer)) return false;
   }
   return true;
 }

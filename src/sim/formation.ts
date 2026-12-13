@@ -75,8 +75,9 @@ export function legalizeSlots(
   slots: [number, number][],
   r: number,
   minSep = 900,
+  layer = 0,
 ): [number, number][] {
-  const [ctx, cty] = nearestWalkable(m, tileOf(cx), tileOf(cy));
+  const [ctx, cty] = nearestWalkable(m, tileOf(cx), tileOf(cy), layer);
   // BFS order of tiles around the centre (connected to it)
   const limit = Math.max(64, slots.length * 40);
   const order: number[] = [];
@@ -90,14 +91,14 @@ export function legalizeSlots(
     const y = (c - x) / m.w;
     const nb = [x + 1, y, x - 1, y, x, y + 1, x, y - 1];
     for (let k = 0; k < 8; k += 2) {
-      if (isBlocked(m, nb[k], nb[k + 1])) continue;
+      if (isBlocked(m, nb[k], nb[k + 1], layer)) continue;
       const n = nb[k + 1] * m.w + nb[k];
       if (seen.has(n)) continue;
       seen.add(n);
       order.push(n);
     }
   }
-  const centreBlocked = isBlocked(m, tileOf(cx), tileOf(cy));
+  const centreBlocked = isBlocked(m, tileOf(cx), tileOf(cy), layer);
   const anchorX = centreBlocked ? tileCenter(ctx) : cx;
   const anchorY = centreBlocked ? tileCenter(cty) : cy;
   const sep2 = minSep * minSep;
@@ -115,8 +116,8 @@ export function legalizeSlots(
   slots.forEach(([sx, sy], i) => {
     const tx = tileOf(sx);
     const ty = tileOf(sy);
-    if (isBlocked(m, tx, ty) || !seen.has(ty * m.w + tx)) return;
-    if (!segmentClear(m, anchorX, anchorY, sx, sy, r)) return;
+    if (isBlocked(m, tx, ty, layer) || !seen.has(ty * m.w + tx)) return;
+    if (!segmentClear(m, anchorX, anchorY, sx, sy, r, layer)) return;
     if (!farEnough(sx, sy, sep2)) return;
     placed.push([sx, sy]);
     out[i] = [sx, sy];

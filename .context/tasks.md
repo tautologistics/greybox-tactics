@@ -1,7 +1,7 @@
 # Tasks
 
 Current milestones: M1 Senses and awareness (finishing), M2 Combat core (first
-slice done). See `roadmap.md`.
+slice done), M3 Verticality (rooftops done). See `roadmap.md`.
 
 ## M1 done so far (2026-12-12)
 - Fog of war and line of sight in the sim; explored tiles kept in snapshots.
@@ -59,6 +59,19 @@ slice done). See `roadmap.md`.
    but fair? The bot wins 40% at 128 m with 2 squads, most losses on the way
    out. Possible tuning: extraction placement, alarm reach, a covert approach
    that keeps the guards unaware. Later: more objective kinds (M6).
+
+## M3 done so far (2026-12-13)
+- Rooftops: walkable roofs with stairs, two-plane pathing, height effects on
+  sight, accuracy, range and cover; client drawing and roof picking.
+
+## M3 left
+0. Chris to play on roofs: are accessible roofs easy to spot, does the stair
+   climb read, is the high-ground edge too strong or too weak.
+1. Hostiles and police using roofs (posted riflemen, police climbing after a
+   squad that went up).
+2. Fire escapes and ladders on more buildings; bridges between roofs.
+3. Camera: optionally fade buildings that hide units on lower levels.
+4. Balance the HEIGHT numbers once Chris has played.
 
 ## Carried over
 - Decide real-time versus pause or slow motion after playtesting.

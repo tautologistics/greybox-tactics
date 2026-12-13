@@ -32,6 +32,7 @@ import {
   hashWorld,
   hungarian,
   isBlocked,
+  layerAt,
   isqrt,
   issue,
   legalizeSlots,
@@ -289,7 +290,7 @@ describe('world', () => {
     for (const id of ids) expect(w.units[id - 1].legs.length).toBe(3);
   });
 
-  it('no unit ever ends a tick inside a wall', () => {
+  it('no unit ever ends a tick inside a wall (on its own level)', () => {
     const w = createWorld({ seed: 9, civilians: 60 });
     const ids = w.units.filter((u) => u.kind === AGENT).map((u) => u.id);
     const rng = seedRng(99);
@@ -300,7 +301,7 @@ describe('world', () => {
         issue(w, { t: 'move', ids, x, y, formation: FORMATIONS[t % 5], spacing: 1200, together: t % 300 === 0 });
       }
       step(w);
-      for (const u of w.units) expect(isBlocked(w.map, tileOf(u.x), tileOf(u.y))).toBe(false);
+      for (const u of w.units) expect(isBlocked(w.map, tileOf(u.x), tileOf(u.y), u.layer)).toBe(false);
     }
   });
 });
@@ -906,5 +907,131 @@ describe('mission', () => {
     for (const u of living(b)) u.hp = 0;
     step(b);
     expect(b.mission!.state).toBe(MISSION_LOST);
+  });
+});
+
+describe('rooftops', () => {
+  /** A roof on the first building with a landing next to one of its tiles, and that tile. */
+  function roofSpot(w: World): { rid: number; landing: number; edge: number } {
+    const m = w.map;
+    for (let rid = 1; rid <= m.roofs!.length; rid++) {
+      const g = m.roofs![rid - 1].landings[0];
+      for (const d of [1, -1, m.w, -m.w]) if (m.roof![g + d] === rid) return { rid, landing: g, edge: g + d };
+    }
+    throw new Error('no roof');
+  }
+
+  it('some buildings get walkable roofs, each with a stair landing on open ground beside it', { timeout: 20000 }, () => {
+    for (const seed of [1, 2, 3]) {
+      const m = generateMap(seed, 192, 192);
+      expect(m.roofs!.length).toBeGreaterThan(20);
+      m.roofs!.forEach((r, k) => {
+        const rid = k + 1;
+        expect(r.height).toBeGreaterThanOrEqual(30);
+        for (const g of r.landings) {
+          const gx = g % m.w;
+          const gy = (g - gx) / m.w;
+          expect(isBlocked(m, gx, gy)).toBe(false); // walkable on the ground
+          expect(isBlocked(m, gx, gy, rid)).toBe(false); // and on its roof
+          expect([1, -1, m.w, -m.w].some((d) => m.roof![g + d] === rid)).toBe(true);
+        }
+      });
+    }
+    // the streets are unchanged by roof access (own random stream)
+    const a = generateMap(5, 128, 128);
+    const b = generateMap(5, 128, 128);
+    expect(a.blocked.every((v, i) => v === b.blocked[i])).toBe(true);
+  });
+
+  it('a squad climbs to the middle of a roof and comes back down', () => {
+    const w = createWorld({ seed: 1, size: 192, civilians: 20 });
+    const m = w.map;
+    const { rid } = roofSpot(w);
+    const tiles: number[] = [];
+    for (let i = 0; i < m.w * m.h; i++) if (m.roof![i] === rid) tiles.push(i);
+    const mid = tiles[tiles.length >> 1];
+    const gx = tileCenter(mid % m.w);
+    const gy = tileCenter(Math.floor(mid / m.w));
+    expect(layerAt(m, gx, gy)).toBe(rid);
+    const ids = w.units.filter((u) => u.kind === AGENT).map((u) => u.id);
+    issue(w, { t: 'move', ids, x: gx, y: gy, formation: 'box', spacing: 1400, together: true });
+    run(w, 1500);
+    for (const id of ids) {
+      const u = unitById(w, id)!;
+      expect(u.moving).toBe(false);
+      expect(u.layer).toBe(rid);
+      expect(isBlocked(m, tileOf(u.x), tileOf(u.y), rid)).toBe(false);
+    }
+    const b = restore(snapshot(w));
+    expect(hashWorld(b)).toBe(hashWorld(w));
+    issue(w, { t: 'move', ids, x: tileCenter(m.spawnX), y: tileCenter(m.spawnY), formation: 'box', spacing: 1400, together: true });
+    run(w, 1800);
+    for (const id of ids) {
+      const u = unitById(w, id)!;
+      expect(u.layer).toBe(0);
+      expect(dist(u.x, u.y, tileCenter(m.spawnX), tileCenter(m.spawnY))).toBeLessThan(4000);
+    }
+    // civilians keep to the streets
+    expect(w.units.filter((u) => u.kind === CIVILIAN).every((u) => u.layer === 0)).toBe(true);
+  });
+
+  it('sight lines rise and fall: a roof sees over a lower building that hides the ground', () => {
+    const m = openMap(30, 3);
+    // a 6 m building in the middle of the row
+    for (let x = 12; x <= 14; x++) {
+      m.blocked[1 * m.w + x] = 1;
+      m.height[1 * m.w + x] = 60;
+    }
+    expect(tileLine(m, 2, 1, 25, 1)).toBe(false); // ground to ground: blocked
+    expect(tileLine(m, 2, 1, 25, 1, 100 + 17, 17)).toBe(true); // from a 10 m roof: over it
+    expect(tileLine(m, 2, 1, 25, 1, 40 + 17, 17)).toBe(false); // from a 4 m roof: still behind it
+    // from a roof the view reaches further, and over lower buildings
+    const v = makeVision(m);
+    updateVision(m, v, [2, 1], 10, [100], [8]);
+    expect(v.vis[1 * m.w + 17]).toBe(1);
+    updateVision(m, v, [2, 1], 10);
+    expect(v.vis[1 * m.w + 17]).toBe(0);
+  });
+
+  it('the high ground aims better and reaches further; a roof parapet is half cover from below', () => {
+    const w = createWorld({ seed: 1, size: 192, civilians: 0, hostiles: 4 });
+    const m = w.map;
+    // a tall roof
+    let rid = 0;
+    for (let k = 0; k < m.roofs!.length && !rid; k++) if (m.roofs![k].height >= 80) rid = k + 1;
+    const g = m.roofs![rid - 1].landings[0];
+    let edge = -1;
+    for (const d of [1, -1, m.w, -m.w]) if (m.roof![g + d] === rid) edge = g + d;
+    const a = w.units.find((u) => u.kind === AGENT)!;
+    const h = w.units.find((u) => u.kind === HOSTILE)!;
+    a.x = tileCenter(edge % m.w);
+    a.y = tileCenter(Math.floor(edge / m.w));
+    a.layer = rid;
+    // the hostile stands in the open, a few metres straight out from the stairs
+    const step = g - edge;
+    let ht = g;
+    for (let k = 0; k < 6; k++) {
+      const n = ht + step;
+      if (isBlocked(m, n % m.w, Math.floor(n / m.w))) break;
+      ht = n;
+    }
+    expect(ht).not.toBe(g);
+    h.x = tileCenter(ht % m.w);
+    h.y = tileCenter(Math.floor(ht / m.w));
+    h.layer = 0;
+    a.moving = h.moving = false;
+    h.weapon = a.weapon;
+    const up = hitChance(w, a, h);
+    const down = hitChance(w, h, a);
+    expect(up).toBeGreaterThan(down);
+    // the same shooter on the ground at the landing does worse
+    const roofA = { ...a };
+    a.x = tileCenter(g % m.w);
+    a.y = tileCenter(Math.floor(g / m.w));
+    a.layer = 0;
+    expect(hitChance(w, a, h)).toBeLessThan(up);
+    Object.assign(a, roofA);
+    // a roof target fired on from below has half cover from the parapet
+    expect(hitChance(w, h, a)).toBeLessThan(hitChance(w, a, h) - 15);
   });
 });

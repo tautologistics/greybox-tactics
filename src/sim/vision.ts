@@ -19,7 +19,10 @@ export function makeVision(m: GameMap): Vision {
   return { vis: new Uint8Array(m.w * m.h), seen: new Uint8Array(m.w * m.h), version: 0 };
 }
 
-function ray(m: GameMap, v: Vision, x0: number, y0: number, x1: number, y1: number, r2: number): void {
+/** Eye height (decimetres) above the floor; matches HEIGHT.eye in the combat data. */
+export const EYE = 17;
+
+function ray(m: GameMap, v: Vision, x0: number, y0: number, x1: number, y1: number, r2: number, floor: number): void {
   let x = x0;
   let y = y0;
   const dx = Math.abs(x1 - x0);
@@ -35,7 +38,8 @@ function ray(m: GameMap, v: Vision, x0: number, y0: number, x1: number, y1: numb
     const i = y * m.w + x;
     v.vis[i] = 1;
     v.seen[i] = 1;
-    if ((x !== x0 || y !== y0) && isOpaque(m, i)) return;
+    // from a roof, only buildings taller than the roof block the view
+    if ((x !== x0 || y !== y0) && isOpaque(m, i) && m.height[i] > floor) return;
     if (x === x1 && y === y1) return;
     const e2 = 2 * err;
     if (e2 >= dy) {
@@ -49,25 +53,36 @@ function ray(m: GameMap, v: Vision, x0: number, y0: number, x1: number, y1: numb
   }
 }
 
-/** Recompute visibility from viewer tiles [tx, ty, ...]. */
-export function updateVision(m: GameMap, v: Vision, viewers: number[], radius = VIEW_TILES): void {
+/**
+ * Recompute visibility from viewer tiles [tx, ty, ...]. `floors` gives each
+ * viewer's floor height in decimetres (0 = ground, the default) and `extra`
+ * each viewer's extra view radius in tiles (from a roof).
+ */
+export function updateVision(m: GameMap, v: Vision, viewers: number[], radius = VIEW_TILES, floors?: number[], extra?: number[]): void {
   v.vis.fill(0);
-  const r2 = radius * radius;
   for (let k = 0; k < viewers.length; k += 2) {
     const x0 = viewers[k];
     const y0 = viewers[k + 1];
-    for (let d = -radius; d <= radius; d++) {
-      ray(m, v, x0, y0, x0 + d, y0 - radius, r2);
-      ray(m, v, x0, y0, x0 + d, y0 + radius, r2);
-      ray(m, v, x0, y0, x0 - radius, y0 + d, r2);
-      ray(m, v, x0, y0, x0 + radius, y0 + d, r2);
+    const floor = floors ? floors[k >> 1] : 0;
+    const R = radius + (extra ? extra[k >> 1] : 0);
+    const r2 = R * R;
+    for (let d = -R; d <= R; d++) {
+      ray(m, v, x0, y0, x0 + d, y0 - R, r2, floor);
+      ray(m, v, x0, y0, x0 + d, y0 + R, r2, floor);
+      ray(m, v, x0, y0, x0 - R, y0 + d, r2, floor);
+      ray(m, v, x0, y0, x0 + R, y0 + d, r2, floor);
     }
   }
   v.version++;
 }
 
-/** True if nothing blocked lies strictly between two tiles. */
-export function tileLine(m: GameMap, x0: number, y0: number, x1: number, y1: number): boolean {
+/**
+ * True if nothing blocked lies strictly between two tiles. With eye heights
+ * (decimetres above the ground) the line rises or falls between the two, and a
+ * tile blocks only if it stands at least as tall as the line where it crosses.
+ */
+export function tileLine(m: GameMap, x0: number, y0: number, x1: number, y1: number, h0 = EYE, h1 = EYE): boolean {
+  if (h0 !== EYE || h1 !== EYE) return slopedLine(m, x0, y0, x1, y1, h0, h1);
   let x = x0;
   let y = y0;
   const dx = Math.abs(x1 - x0);
@@ -87,6 +102,39 @@ export function tileLine(m: GameMap, x0: number, y0: number, x1: number, y1: num
       err += dx;
       y += sy;
     }
+  }
+}
+
+function slopedLine(m: GameMap, x0: number, y0: number, x1: number, y1: number, h0: number, h1: number): boolean {
+  let x = x0;
+  let y = y0;
+  const dx = Math.abs(x1 - x0);
+  const dy = -Math.abs(y1 - y0);
+  const sx = x0 < x1 ? 1 : -1;
+  const sy = y0 < y1 ? 1 : -1;
+  const steps = Math.max(dx, -dy) || 1;
+  let err = dx + dy;
+  for (let k = 0; ; ) {
+    if (x === x1 && y === y1) return true;
+    if (x !== x0 || y !== y0) {
+      if (!inBounds(m, x, y)) return false;
+      const i = y * m.w + x;
+      const h = h0 + Math.trunc(((h1 - h0) * k) / steps);
+      if (isOpaque(m, i) && m.height[i] >= h) return false;
+    }
+    const e2 = 2 * err;
+    let moved = false;
+    if (e2 >= dy) {
+      err += dy;
+      x += sx;
+      moved = true;
+    }
+    if (e2 <= dx) {
+      err += dx;
+      y += sy;
+      moved = true;
+    }
+    if (moved) k++;
   }
 }
 

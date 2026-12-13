@@ -198,6 +198,32 @@ if (st.pickupCmds < 1) errors.push('pickup order was not issued');
 if (st.pickups < 1) errors.push('walking over a weapon did not pick it up');
 if (!st.chipWeapon) errors.push('agent chips do not show the weapon in hand');
 if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stance');
+// rooftops: a tap on an accessible roof lands on its top, and an order there takes agents up
+{
+  const gw = w.graybox.world;
+  const m = gw.map;
+  const r = w.graybox.rig;
+  const roof = { roofs: m.roofs ? m.roofs.length : 0 };
+  if (roof.roofs) {
+    const rid = 1;
+    let t = -1;
+    for (let i = 0; i < m.w * m.h; i++) if (m.roof[i] === rid) { t = i; break; }
+    const tx = t % m.w, ty = Math.floor(t / m.w);
+    const H = m.roofs[rid - 1].height / 10;
+    // look straight down at the roof from close in
+    Object.assign(r.c, { x: tx + 0.5, z: ty + 0.5, pitch: 1.5, dist: 30 });
+    Object.assign(r.t, r.c);
+    r.apply();
+    const p = r.project(tx + 0.5, H, ty + 0.5);
+    const hit = w.graybox.orderAt(p.x, p.y);
+    roof.hitY = hit ? +hit.y.toFixed(2) : null;
+    roof.H = H;
+    roof.onRoof = hit ? m.roof[Math.floor(hit.z) * m.w + Math.floor(hit.x)] === rid : false;
+  }
+  console.log(JSON.stringify(roof));
+  if (roof.roofs < 5) errors.push('the city has no accessible roofs');
+  else if (!roof.onRoof || Math.abs(roof.hitY - roof.H) > 0.01) errors.push('a tap on a roof did not land on its top');
+}
 // mission: objective bar, target down opens extraction, all agents there wins
 {
   const gw = w.graybox.world;

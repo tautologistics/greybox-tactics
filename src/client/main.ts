@@ -30,6 +30,7 @@ import {
 import { CameraRig, PITCH_ISO, PITCH_MAX, PITCH_MIN } from './camera.ts';
 import { Minimap } from './minimap.ts';
 import { Scene, incidentView, mm, FOG_MODES, type FogMode } from './scene.ts';
+import { roofTop, standY } from './height.ts';
 import { EVENT_KINDS } from '../content/events.ts';
 import { STANCES, WEAPONS } from '../content/combat.ts';
 
@@ -349,7 +350,7 @@ function pickAgent(sx: number, sy: number, radius: number): number | null {
   let bd = radius * radius;
   for (const u of world.units) {
     if (u.kind !== AGENT || u.hp <= 0) continue;
-    const p = rig.project(mm(u.x), 0.45, mm(u.y));
+    const p = rig.project(mm(u.x), standY(world.map, u.layer, u.x, u.y) + 0.45, mm(u.y));
     if (p.z > 1) continue;
     const d = (p.x - sx) ** 2 + (p.y - sy) ** 2;
     if (d < bd) {
@@ -366,7 +367,7 @@ function selectInRect(x0: number, y0: number, x1: number, y1: number, add: boole
   if (!add) selected.clear();
   for (const u of world.units) {
     if (u.kind !== AGENT || u.hp <= 0) continue;
-    const p = rig.project(mm(u.x), 0.45, mm(u.y));
+    const p = rig.project(mm(u.x), standY(world.map, u.layer, u.x, u.y) + 0.45, mm(u.y));
     if (p.z <= 1 && p.x >= ax && p.x <= bx && p.y >= ay && p.y <= by) selected.add(u.id);
   }
   refreshButtons();
@@ -421,6 +422,11 @@ function refreshSubgroups(): void {
   document.querySelectorAll<HTMLButtonElement>('#squadRow .agentChip').forEach((b) => {
     b.dataset.sg = String(subgroup.get(Number(b.dataset.id)) ?? 0);
   });
+}
+
+/** Where an order lands: the top of an accessible roof under the pointer, else the ground. */
+function orderAt(sx: number, sy: number) {
+  return rig.pointAt(sx, sy, (x, z) => roofTop(world.map, x, z));
 }
 
 function inMap(x: number, z: number): boolean {
@@ -973,7 +979,7 @@ const ptrs = new Map<number, Ptr>();
 let mode: Mode = 'none';
 let boxAdd = false;
 let longTimer = 0;
-let orderPoint: [number, number] | null = null;
+let orderPoint: [number, number, number] | null = null;
 let orderQueue = false;
 let multiBase: { mx: number; my: number; d: number; a: number } | null = null;
 let panSamples: { t: number; dx: number; dz: number }[] = [];
@@ -999,7 +1005,9 @@ function hideBox(): void {
 
 function facingFrom(x: number, y: number): [number, number] | undefined {
   if (!orderPoint) return undefined;
-  const g = rig.groundAt(x, y);
+  // read the drag on the plane of the order point, so a roof order turns true
+  const h = orderPoint[2];
+  const g = h > 0 ? rig.pointAt(x, y, () => h) : rig.groundAt(x, y);
   if (!g) return undefined;
   const dx = g.x - orderPoint[0];
   const dz = g.z - orderPoint[1];
@@ -1017,9 +1025,9 @@ function updateFacingPreview(x: number, y: number): void {
 }
 
 function beginFacing(sx: number, sy: number, shift = false): boolean {
-  const g = rig.groundAt(sx, sy);
+  const g = orderAt(sx, sy);
   if (!g || selected.size === 0 || !inMap(g.x, g.z)) return false;
-  orderPoint = [g.x, g.z];
+  orderPoint = [g.x, g.z, g.y];
   orderQueue = wantQueue(shift);
   mode = 'facing';
   modeTag.style.display = 'block';
@@ -1047,7 +1055,7 @@ function tapAt(x: number, y: number, add: boolean, radius: number): void {
   lastTap = { t: now, id: null };
   if (selected.size === 0) return;
   if (!settings.leftMove && !add && !routeArmed) return;
-  const g = rig.groundAt(x, y);
+  const g = orderAt(x, y);
   if (g) order(g.x, g.z, undefined, wantQueue(add));
 }
 
@@ -1212,7 +1220,7 @@ function finishPointer(e: PointerEvent, cancelled: boolean): void {
         tapAt(p.x, p.y, e.shiftKey || e.ctrlKey || e.metaKey, touch ? 34 : 18);
         break;
       case 'rightPending': {
-        const g = rig.groundAt(p.x, p.y);
+        const g = orderAt(p.x, p.y);
         if (g) order(g.x, g.z, undefined, wantQueue(e.shiftKey));
         break;
       }
@@ -1713,6 +1721,7 @@ void lastPlan;
     return world;
   },
   rig,
+  orderAt,
   selected,
   issueEvent(kind: number, x: number, y: number) {
     issue(world, { t: 'event', kind, x, y });

@@ -2,9 +2,10 @@
 // metres: sim x -> world x, sim y -> world z.
 
 import * as THREE from 'three';
-import { AGENT, CIVILIAN, EXTRACT_RADIUS, HOSTILE, MISSION_EXTRACT, MISSION_RUNNING, POLICE, isRoad, type GameMap, type Incident, type World } from '../sim/index.ts';
+import { AGENT, CIVILIAN, EXTRACT_RADIUS, HOSTILE, MISSION_EXTRACT, MISSION_RUNNING, POLICE, isRoad, unitById, type GameMap, type Incident, type World } from '../sim/index.ts';
 import { EVENT_KINDS } from '../content/events.ts';
 import { POLICE_RESPONSE, WEAPONS } from '../content/combat.ts';
+import { roofTop, routeRoof, routeY, standY } from './height.ts';
 
 export const ACCENT = 0x1fb6ff;
 const AGENT_H = 0.9;
@@ -196,6 +197,14 @@ export class Scene {
   private boxShade: number[] = [];
   private boxState = new Int8Array(0);
   private buildMesh!: THREE.InstancedMesh;
+  /** Accessible roofs read faintly cool; their stairs are drawn as slanted flights. */
+  private boxRoof: boolean[] = [];
+  private stairMesh: THREE.InstancedMesh | null = null;
+  private stairTiles: number[] = [];
+  private stairMats: THREE.Matrix4[] = [];
+  private stairState = new Int8Array(0);
+  /** Height the unit being drawn stands at, for its bars. */
+  private baseY = 0;
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -315,6 +324,8 @@ export class Scene {
       return hm < 1.6 ? 0.42 : 0.5 + Math.min(0.35, hm / 60);
     });
     this.boxState = new Int8Array(boxes.length).fill(-1);
+    this.boxRoof = boxes.map((b) => !!(m.roof && m.roof[b.y * m.w + b.x]));
+    this.buildStairs(m);
     this.buildMesh = mesh;
     // instances appear as fog lifts, so a bounding sphere computed early would cull them
     mesh.frustumCulled = false;
@@ -391,6 +402,7 @@ export class Scene {
       const shade = this.boxShade[i] * (lit ? 1 : 0.5);
       // low obstacles (cover you can shoot over) read slightly warm
       if (hm < 1.65 && hm > 0.6) col.setRGB(shade * 1.25, shade * 1.08, shade * 0.78);
+      else if (this.boxRoof[i]) col.setRGB(shade * 0.86, shade * 1.0, shade * 1.14);
       else col.setRGB(shade, shade, shade * (lit ? 1.03 : 1.12));
       mesh.setColorAt(i, col);
     });
@@ -398,6 +410,67 @@ export class Scene {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
+    // stairs follow the same rule as buildings: hidden until seen
+    const sm = this.stairMesh;
+    if (sm) {
+      let sd = false;
+      this.stairTiles.forEach((t, i) => {
+        const st = !hideUnseen || v.vis[t] || v.seen[t] ? 1 : 0;
+        if (st === this.stairState[i]) return;
+        this.stairState[i] = st;
+        sd = true;
+        sm.setMatrixAt(i, st ? this.stairMats[i] : this.tmpM.makeScale(0, 0, 0));
+      });
+      if (sd) sm.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  /** One slanted flight per stair landing, from the street up to the roof edge. */
+  private buildStairs(m: GameMap): void {
+    if (this.stairMesh) {
+      this.scene.remove(this.stairMesh);
+      this.stairMesh.dispose();
+      this.stairMesh = null;
+    }
+    this.stairTiles = [];
+    this.stairMats = [];
+    if (!m.roofs || !m.roof) return;
+    const ry = new THREE.Vector3(0, 1, 0);
+    const rx = new THREE.Vector3(1, 0, 0);
+    const q2 = new THREE.Quaternion();
+    m.roofs.forEach((r, k) => {
+      const rid = k + 1;
+      const H = r.height / 10;
+      for (const g of r.landings) {
+        const tx = g % m.w;
+        const ty = (g - tx) / m.w;
+        let dx = 0;
+        let dy = 0;
+        if (m.roof![g + 1] === rid) dx = 1;
+        else if (m.roof![g - 1] === rid) dx = -1;
+        else if (m.roof![g + m.w] === rid) dy = 1;
+        else dy = -1;
+        const len = Math.hypot(1, H);
+        // a slab along +z, tilted up by the climb angle, then turned to face the wall
+        this.tmpQ.setFromAxisAngle(ry, Math.atan2(dx, dy));
+        q2.setFromAxisAngle(rx, -Math.atan2(H, 1));
+        this.tmpQ.multiply(q2);
+        const mt = new THREE.Matrix4().compose(this.tmpP.set(tx + 0.5, H / 2, ty + 0.5), this.tmpQ, this.tmpS.set(0.8, 0.14, len));
+        this.stairTiles.push(g);
+        this.stairMats.push(mt);
+      }
+    });
+    if (!this.stairTiles.length) return;
+    const mesh = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshLambertMaterial({ color: 0x6f8fa0 }),
+      this.stairTiles.length,
+    );
+    mesh.frustumCulled = false;
+    this.stairState = new Int8Array(this.stairTiles.length).fill(-1);
+    for (let i = 0; i < this.stairTiles.length; i++) mesh.setMatrixAt(i, this.tmpM.makeScale(0, 0, 0));
+    this.stairMesh = mesh;
+    this.scene.add(mesh);
   }
 
   rebuildUnits(): void {
@@ -479,20 +552,24 @@ export class Scene {
       const u = w.units[i];
       const px = prev[i * 2];
       const py = prev[i * 2 + 1];
-      const x = mm(px + (u.x - px) * alpha);
-      const z = mm(py + (u.y - py) * alpha);
+      const ix = px + (u.x - px) * alpha;
+      const iy = py + (u.y - py) * alpha;
+      const x = mm(ix);
+      const z = mm(iy);
       const yaw = Math.atan2(u.fx, u.fy);
       const dead = u.hp <= 0;
+      const ly = u.layer ? standY(w.map, u.layer, ix, iy) : 0;
+      this.baseY = ly;
       if (u.kind === AGENT) {
         const v = this.agentViews[ai++];
         const sel = selected.has(u.id);
-        v.body.position.set(x, dead ? 0.36 : 0, z);
+        v.body.position.set(x, ly + (dead ? 0.36 : 0), z);
         v.body.rotation.set(0, yaw, dead ? Math.PI / 2 : 0, 'YXZ');
         v.body.material = dead ? this.agentDeadMat : sel ? this.agentSelMat : this.agentMat;
         v.ring.visible = !dead;
         if (!dead) bi = this.bar(bi, x, z, u.hp / u.maxHp, sel, u.cover);
         if (!dead && u.weapon >= 0) bi = this.ammoBar(bi, x, z, u);
-        v.ring.position.set(x, 0.02, z);
+        v.ring.position.set(x, ly + 0.02, z);
         (v.ring.material as THREE.MeshBasicMaterial).color.setHex(sel ? ACCENT : 0xbfbfbf);
         (v.ring.material as THREE.MeshBasicMaterial).opacity = sel ? 1 : 0.55;
         if (sel && u.moving) {
@@ -507,26 +584,33 @@ export class Scene {
               this.wpGroup.add(m);
             }
             m.visible = true;
-            m.position.set(mm(u.legs[k]), 0.04, mm(u.legs[k + 1]));
+            m.position.set(mm(u.legs[k]), roofTop(w.map, mm(u.legs[k]), mm(u.legs[k + 1])) + 0.04, mm(u.legs[k + 1]));
             wi++;
           }
         }
         if (showPaths && sel && u.moving) {
           let lx = x;
           let lz = z;
-          for (let k = u.pathIdx; k < u.path.length; k += 2) {
-            const nx = mm(u.path[k]);
-            const nz = mm(u.path[k + 1]);
-            pts.push(lx, 0.05, lz, nx, 0.05, nz);
+          let lyy = ly;
+          const p = u.path;
+          let prevRoof = u.layer;
+          for (let k = u.pathIdx; k < p.length; k += 2) {
+            const nx = mm(p[k]);
+            const nz = mm(p[k + 1]);
+            const nextRoof = k + 3 < p.length ? routeRoof(w.map, p[k + 2], p[k + 3]) : 0;
+            const ny = routeY(w.map, p[k], p[k + 1], prevRoof, nextRoof);
+            pts.push(lx, lyy + 0.05, lz, nx, ny + 0.05, nz);
+            prevRoof = routeRoof(w.map, p[k], p[k + 1]);
             lx = nx;
             lz = nz;
+            lyy = ny;
           }
         }
       } else if (u.kind === HOSTILE) {
         // hostiles are intel: shown only while the squad can see them
         if (fogged && !this.visAt(u.x, u.y)) continue;
         this.tmpQ.setFromEuler(this.tmpE.set(0, yaw, dead ? Math.PI / 2 : 0, "YXZ"));
-        this.tmpM.compose(this.tmpP.set(x, dead ? 0.36 : 0, z), this.tmpQ, this.tmpS.set(1, 1, 1));
+        this.tmpM.compose(this.tmpP.set(x, ly + (dead ? 0.36 : 0), z), this.tmpQ, this.tmpS.set(1, 1, 1));
         this.hostMesh.setMatrixAt(hi, this.tmpM);
         this.hostMesh.setColorAt(hi, this.tmpC.setHex(dead ? 0x4a2626 : u.alert ? 0xff3b3b : 0xc85050));
         hi++;
@@ -537,7 +621,7 @@ export class Scene {
           this.growCops(pi);
         }
         this.tmpQ.setFromEuler(this.tmpE.set(0, yaw, dead ? Math.PI / 2 : 0, "YXZ"));
-        this.tmpM.compose(this.tmpP.set(x, dead ? 0.36 : 0, z), this.tmpQ, this.tmpS.set(1, 1, 1));
+        this.tmpM.compose(this.tmpP.set(x, ly + (dead ? 0.36 : 0), z), this.tmpQ, this.tmpS.set(1, 1, 1));
         this.copMesh!.setMatrixAt(pi, this.tmpM);
         this.copMesh!.setColorAt(pi, this.tmpC.setHex(dead ? 0x1d2a4a : u.alert ? 0x6fb0ff : 0x3d6fd8));
         pi++;
@@ -583,7 +667,7 @@ export class Scene {
   private ammoBar(i: number, x: number, z: number, u: World['units'][number]): number {
     if (i + 1 > this.barCap) return i;
     const W = 0.9;
-    const y = AGENT_H + 0.55 - 0.12;
+    const y = this.baseY + AGENT_H + 0.55 - 0.12;
     let f: number;
     let c: number;
     if (u.reloading) {
@@ -611,7 +695,7 @@ export class Scene {
     if (i + 2 > this.barCap) return i;
     const W = 0.9;
     const H = 0.11;
-    const y = AGENT_H + 0.55;
+    const y = this.baseY + AGENT_H + 0.55;
     this.tmpM.compose(this.tmpP.set(x, y, z), this.camQ, this.tmpS.set(W + 0.06, H + 0.06, 1));
     this.barBg.setMatrixAt(i, this.tmpM);
     this.barBg.setColorAt(i, this.tmpC.setHex(sel ? 0x0a3d5c : 0x111111));
@@ -755,14 +839,16 @@ export class Scene {
       if (age > 2 || n >= TRACER_MAX) continue;
       if (fogged && !this.visAt(s.x0, s.y0) && !this.visAt(s.x1, s.y1)) continue;
       const k = n * 6;
-      pa.set([mm(s.x0), 1.0, mm(s.y0), mm(s.x1), s.hit ? 0.8 : 0.4, mm(s.y1)], k);
+      const h0 = this.unitY(s.from, s.x0, s.y0);
+      const h1 = this.unitY(s.to, s.x1, s.y1);
+      pa.set([mm(s.x0), h0 + 1.0, mm(s.y0), mm(s.x1), h1 + (s.hit ? 0.8 : 0.4), mm(s.y1)], k);
       const b = 1 - age * 0.35;
       const c = s.hit ? [1 * b, 0.78 * b, 0.35 * b] : [0.75 * b, 0.65 * b, 0.45 * b];
       ca.set([c[0], c[1], c[2], c[0] * 0.4, c[1] * 0.4, c[2] * 0.4], k);
       n++;
       if (s.tick > this.lastShotTick && fl < FLASHES) {
         const l = this.flashes[(this.flashI++) % FLASHES];
-        l.position.set(mm(s.x0), 1.1, mm(s.y0));
+        l.position.set(mm(s.x0), h0 + 1.1, mm(s.y0));
         l.intensity = 14;
         fl++;
       }
@@ -774,7 +860,7 @@ export class Scene {
       if (fogged && !this.visAt(s.x1, s.y1)) continue;
       const age = w.tick - s.tick;
       const b = Math.max(0, 1 - age / 6);
-      this.tmpP.set(mm(s.x1), s.hit ? 1.0 : 0.15, mm(s.y1));
+      this.tmpP.set(mm(s.x1), this.unitY(s.to, s.x1, s.y1) + (s.hit ? 1.0 : 0.15), mm(s.y1));
       if (s.hit) {
         const sz = 0.35 + age * 0.05;
         const tint = s.to && this.isAgent(s.to) ? [1, 0.25, 0.2] : [1, 1, 1];
@@ -801,6 +887,12 @@ export class Scene {
   }
   private flashI = 0;
 
+  /** Height a shot's shooter or target stands at (metres). */
+  private unitY(id: number, x: number, y: number): number {
+    const u = id ? unitById(this.world, id) : undefined;
+    return u && u.layer ? standY(this.world.map, u.layer, x, y) : 0;
+  }
+
   private isAgent(id: number): boolean {
     const u = this.world.units.find((v) => v.id === id);
     return !!u && u.kind === AGENT;
@@ -822,14 +914,14 @@ export class Scene {
     this.ghostPool.forEach((g, i) => {
       g.visible = i < p.slots.length;
       if (!g.visible) return;
-      g.position.set(mm(p.slots[i][0]), 0.03, mm(p.slots[i][1]));
+      g.position.set(mm(p.slots[i][0]), roofTop(this.world.map, mm(p.slots[i][0]), mm(p.slots[i][1])) + 0.03, mm(p.slots[i][1]));
       // tint slots that sit beside cover: amber for low cover, pale for a wall
       const c = this.coverNear(Math.floor(p.slots[i][0] / 1000), Math.floor(p.slots[i][1] / 1000));
       (g.material as THREE.MeshBasicMaterial).color.setHex(c === 2 ? 0xbfe8ff : c === 1 ? 0xffb020 : ACCENT);
     });
     this.arrow.visible = showArrow;
     if (showArrow) {
-      this.arrow.position.set(mm(p.cx), 0.04, mm(p.cy));
+      this.arrow.position.set(mm(p.cx), roofTop(this.world.map, mm(p.cx), mm(p.cy)) + 0.04, mm(p.cy));
       this.arrow.rotation.y = Math.atan2(p.fx, p.fy);
     }
   }
@@ -850,7 +942,7 @@ export class Scene {
   }
 
   flashMarker(x: number, z: number): void {
-    this.marker.position.set(x, 0.03, z);
+    this.marker.position.set(x, roofTop(this.world.map, x, z) + 0.03, z);
     this.marker.visible = true;
     this.markerT = 0;
   }

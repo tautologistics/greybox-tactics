@@ -37,9 +37,11 @@ export class Minimap {
         let v: number;
         if (m.blocked[i]) v = 110 + Math.min(110, m.height[i] / 2);
         else v = isRoad(x, y) ? 26 : 44;
-        img.data[i * 4] = v;
+        // accessible roofs read faintly cool, their stairs a little brighter
+        const cool = m.roof && m.roof[i] ? 18 : m.stair && m.stair[i] ? 40 : 0;
+        img.data[i * 4] = v - (cool >> 1);
         img.data[i * 4 + 1] = v;
-        img.data[i * 4 + 2] = v + 3;
+        img.data[i * 4 + 2] = v + 3 + cool;
         img.data[i * 4 + 3] = 255;
       }
     }

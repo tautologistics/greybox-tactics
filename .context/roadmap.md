@@ -42,7 +42,7 @@ whether seen or heard, and crowds visibly react, all replayable bit for bit.
 Done when: a 4-v-4 skirmish plays out with stances and cover mattering, gunfire
 feeds the M1 crowd and minimap systems, and the harness runs in CI.
 
-## M3 Verticality
+## M3 Verticality (rooftops slice done 2026-12-13)
 - Multi-level navigation: rooftops, fire escapes, bridges, stairs, ladders as
   linked layers.
 - Height changes sight lines, cover and accuracy (sniper advantage).
