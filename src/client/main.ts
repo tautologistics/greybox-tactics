@@ -48,6 +48,7 @@ import { roofTop, standY } from './height.ts';
 import { EVENT_KINDS } from '../content/events.ts';
 import { AWARE, CARRY_MAX, STANCES, WEAPONS } from '../content/combat.ts';
 import { trafficFor } from '../content/vehicles.ts';
+import { SUBGROUPS, SUBGROUP_COLORS } from './groups.ts';
 import { AGENT_BUILDS, STAT_KEYS, STAT_LABELS, STAT_EFFECT, capacity } from '../content/agents.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -548,9 +549,26 @@ function toggleSelected(id: number): void {
   refreshButtons();
 }
 
-// subgroups: agents tagged 1 or 2 are selected together
+// subgroups: agents tagged 1..SUBGROUPS are selected together
 const subgroup = new Map<number, number>();
-const SUBGROUPS = 2;
+scene.groups = subgroup;
+mini.groups = subgroup;
+
+/** Living agents in subgroup g. */
+function groupMembers(g: number): number[] {
+  return agentList().filter((a) => subgroup.get(a) === g && alive(a));
+}
+
+const groupTaps = new Map<number, number>();
+/** Select subgroup g; a second tap soon after brings the camera to it. */
+function pickGroup(g: number): void {
+  const ids = groupMembers(g);
+  if (!ids.length) return;
+  const now = performance.now();
+  setSelection(ids);
+  if (now - (groupTaps.get(g) ?? 0) < 350) focusSelection();
+  groupTaps.set(g, now);
+}
 
 /** The agent plus everyone in its subgroup. */
 function withGroup(id: number): number[] {
@@ -576,6 +594,23 @@ function refreshSubgroups(): void {
   document.querySelectorAll<HTMLButtonElement>('#squadRow .agentChip').forEach((b) => {
     b.dataset.sg = String(subgroup.get(Number(b.dataset.id)) ?? 0);
   });
+  // one button per subgroup in use: tap selects it, double tap brings the camera
+  const bar = document.getElementById('groupBar');
+  if (!bar) return;
+  bar.textContent = '';
+  for (let g = 1; g <= SUBGROUPS; g++) {
+    const n = groupMembers(g).length;
+    if (!n) continue;
+    const b = document.createElement('button');
+    b.className = 'groupBtn';
+    b.dataset.sg = String(g);
+    b.textContent = `G${g}`;
+    b.title = `Subgroup ${g}, ${n} agent${n > 1 ? 's' : ''} (Alt+${g}; double tap to look)`;
+    b.style.borderColor = SUBGROUP_COLORS[g];
+    b.addEventListener('pointerdown', (e) => e.stopPropagation());
+    b.addEventListener('click', () => pickGroup(g));
+    bar.appendChild(b);
+  }
 }
 
 /** Where an order lands: the top of an accessible roof under the pointer, else the ground. */
@@ -1059,6 +1094,9 @@ function buildSquadChips(): void {
     lastAll = now;
   });
   row.appendChild(all);
+  const bar = document.createElement('span');
+  bar.id = 'groupBar';
+  row.appendChild(bar);
   refreshSubgroups();
 }
 
@@ -2086,6 +2124,17 @@ window.addEventListener('keydown', (e) => {
   held.add(e.code);
   if (e.repeat) return;
   const digit = /^Digit(\d)$/.exec(e.code);
+  if (digit && e.altKey) {
+    // Alt+1..4 selects a subgroup (twice: look at it); Alt+Shift+1..4 puts the selection in it, Alt+Shift+0 takes it out
+    const n = Number(digit[1]);
+    if (e.shiftKey && selected.size && n <= SUBGROUPS) {
+      const ids = [...selected];
+      setSubgroup(ids, n);
+      toast(n ? `Subgroup ${n}: ${ids.length} agent${ids.length > 1 ? 's' : ''}` : 'Subgroup cleared');
+    } else if (n >= 1 && n <= SUBGROUPS) pickGroup(n);
+    e.preventDefault();
+    return;
+  }
   if (digit) {
     const n = Number(digit[1]);
     const ids = agentList();
@@ -2102,7 +2151,7 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (k === 'u' && selected.size) {
-    // put the selection in the next subgroup (none -> 1 -> 2 -> none)
+    // put the selection in the next subgroup (none -> 1 -> ... -> 4 -> none)
     const ids = [...selected];
     const g = ((subgroup.get(ids[0]) ?? 0) + 1) % (SUBGROUPS + 1);
     setSubgroup(ids, g);

@@ -6,6 +6,7 @@ import { AGENT, CIVILIAN, EXTRACT_RADIUS, HOSTILE, LEG, MISSION_EXTRACT, MISSION
 import { EVENT_KINDS } from '../content/events.ts';
 import { AWARE, POLICE_RESPONSE, SUPPRESS, WEAPONS, ZONE } from '../content/combat.ts';
 import { roofTop, routeRoof, routeY, segHitsBox, standY } from './height.ts';
+import { SUBGROUP_HEX } from './groups.ts';
 /** Car colours: muted, so agents and enemies stand out. */
 const CAR_PAINT = [0x7a3a36, 0x34506e, 0x9c9585, 0x2e2f35, 0x47684a, 0xa88a3a];
 /** Suppression at which the pinned-down mark shows. */
@@ -144,6 +145,8 @@ export class Scene {
   private world!: World;
   private mapGroup = new THREE.Group();
   private agentViews: AgentView[] = [];
+  /** Agent id to subgroup number (shown as the colour of the ring under them). */
+  groups = new Map<number, number>();
   private civMesh!: THREE.InstancedMesh;
   private civCap = 0;
   private pathLines: THREE.LineSegments;
@@ -683,8 +686,10 @@ export class Scene {
         if (!dead && out && u.supp >= SUPP_SHOW) bi = this.suppMark(bi, x, z, u.supp);
         v.ring.position.set(x, ly + 0.02, z);
         // held agents (Hold, or waiting at a hold point) get an amber ring
-        (v.ring.material as THREE.MeshBasicMaterial).color.setHex(u.hold ? HOLD : sel ? ACCENT : 0xbfbfbf);
-        (v.ring.material as THREE.MeshBasicMaterial).opacity = sel || u.hold ? 1 : 0.55;
+        // otherwise the subgroup's colour, if in one
+        const sg = this.groups.get(u.id) ?? 0;
+        (v.ring.material as THREE.MeshBasicMaterial).color.setHex(u.hold ? HOLD : sel ? ACCENT : SUBGROUP_HEX[sg]);
+        (v.ring.material as THREE.MeshBasicMaterial).opacity = sel || u.hold ? 1 : sg ? 0.9 : 0.55;
         if (sel && u.moving) {
           // waypoints still ahead on this unit's route
           for (let k = 0; k < u.legs.length; k += LEG) {

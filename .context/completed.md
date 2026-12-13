@@ -1,5 +1,9 @@
 # Completed
 
+- 2026-12-13: Subgroups: four (`src/client/groups.ts` colours, none amber so
+  holds stay distinct); G buttons by the squad chips (tap selects, double tap
+  looks); Alt+1-4 select, Alt+Shift+1-4 assign, Alt+Shift+0 clear; coloured
+  rings under agents and minimap outlines. Smoke check.
 - 2026-12-13: Crowds (CROWD table, `src/content/crowd.ts`): each civilian has
   their own pace (hashed from id, no RNG), errands to sidewalk tiles 15-45
   tiles off or short strolls, varied pauses; bodies, burning cars and wrecks

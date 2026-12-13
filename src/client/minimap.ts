@@ -10,7 +10,11 @@ import { EVENT_KINDS } from '../content/events.ts';
 import { ZONE } from '../content/combat.ts';
 import { incidentView, FOG_MODES, type FogMode } from './scene.ts';
 
+import { SUBGROUP_COLORS } from './groups.ts';
+
 export class Minimap {
+  /** Agent id to subgroup number: drawn as a coloured outline. */
+  groups = new Map<number, number>();
   private base: HTMLCanvasElement;
   private fog: HTMLCanvasElement;
   private noise = new Uint8Array(0);
@@ -165,6 +169,12 @@ export class Minimap {
       if (u.kind === AGENT) {
         g.fillStyle = u.hp <= 0 ? '#5a5a5a' : selected.has(u.id) ? '#1fb6ff' : '#f2f2f2';
         g.fillRect(x - 3, y - 3, 6, 6);
+        const sg = this.groups.get(u.id) ?? 0;
+        if (sg && u.hp > 0) {
+          g.strokeStyle = SUBGROUP_COLORS[sg];
+          g.lineWidth = 2;
+          g.strokeRect(x - 5, y - 5, 10, 10);
+        }
       } else if (u.kind === HOSTILE || u.kind === POLICE) {
         // enemies and police only while in sight, unless fog is off
         if (this.fogMode !== 'off' && !vis) continue;

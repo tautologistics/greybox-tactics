@@ -165,5 +165,8 @@ The in-game `?` button lists every control. Short version:
   lookout sees further from up there and warns its squad; it holds the roof
   instead of chasing, and its aim is poorer than a soldier's. Enemies and
   police climb after agents who go up. Turn lookouts off in Settings.
-- **Subgroups:** the small button beside each agent chip cycles none / 1 / 2;
-  selecting any member selects the whole subgroup. U assigns the selection.
+- **Subgroups:** up to four; the small button beside each agent chip cycles
+  none / 1-4, and selecting any member selects the whole subgroup. U cycles the
+  selection's subgroup, Alt+Shift+1-4 assigns it, Alt+1-4 or the G buttons
+  select a subgroup (twice to look). Coloured rings and minimap outlines mark
+  them.

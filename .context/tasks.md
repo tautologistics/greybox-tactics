@@ -111,8 +111,8 @@ order (dependencies first):
    cars; ambulances and paramedics tend to the injured and dead.~~ Done 2026-12-13.
 8. ~~Crowds: smoother, more natural movement; gathering at a scene; gawking at
    bodies.~~ Done 2026-12-13.
-9. Sub-group follow-ups (not mentioned, so in, lowest priority): hotkeys, more
-   than two groups, markers on the map.
+9. ~~Sub-group follow-ups (not mentioned, so in, lowest priority): hotkeys, more
+   than two groups, markers on the map.~~ Done 2026-12-13.
 10. Balance tests and tuning: anything that helps (harness in CI, presets).
 
 Pushed back by Chris: stairs drawn with steps and rail; fire escapes, ladders

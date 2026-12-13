@@ -120,6 +120,7 @@ await sleep(2500);
 // test event under the mouse, and one far away that is only heard
 let echoesAtEvent = 0;
 let sgSelected = -1;
+let sgBar = [];
 key('n', 'KeyN');
 {
   const gw = w.graybox.world;
@@ -165,6 +166,19 @@ key('n', 'KeyN');
   sgs[1].click();
   w.document.querySelector('#squadRow .agentChip').click();
   sgSelected = w.graybox.selected.size;
+  // a G button for subgroup 1 selects the pair; Alt+Shift+3 puts one agent in subgroup 3, Alt+3 selects it
+  const gb = w.document.querySelectorAll('#groupBar .groupBtn');
+  w.graybox.selected.clear();
+  if (gb[0]) gb[0].click();
+  sgBar = [gb.length, w.graybox.selected.size];
+  const first = w.document.querySelectorAll('#squadRow .agentChip')[3];
+  first.click();
+  w.dispatchEvent(new w.KeyboardEvent('keydown', { key: '#', code: 'Digit3', altKey: true, shiftKey: true, bubbles: true }));
+  w.dispatchEvent(new w.KeyboardEvent('keyup', { key: '#', code: 'Digit3', altKey: true, shiftKey: true, bubbles: true }));
+  w.graybox.selected.clear();
+  w.dispatchEvent(new w.KeyboardEvent('keydown', { key: '3', code: 'Digit3', altKey: true, bubbles: true }));
+  w.dispatchEvent(new w.KeyboardEvent('keyup', { key: '3', code: 'Digit3', altKey: true, bubbles: true }));
+  sgBar.push(w.graybox.selected.size, w.document.querySelectorAll('#groupBar .groupBtn').length);
 }
 await sleep(200);
 const st = {
@@ -185,6 +199,7 @@ st.police = gw.units.filter((u) => u.kind === 3 && u.hp > 0).length;
 st.policeToggle = !!w.document.getElementById('sPolice');
 st.wanted = w.document.getElementById('wantedBtn').style.display !== 'none';
 st.subgroupSel = sgSelected;
+st.groupBar = sgBar;
 // awareness: a gang whose meter is up shows on the awareness button, and the button jumps there
 {
   const hx = gw.units.find((u) => u.kind === 2 && u.hp > 0 && !u.alert && !gw.units.some((v) => v.kind === 2 && v.group === u.group && v.alert));
@@ -318,6 +333,7 @@ if (st.police < 3) errors.push('a due police report did not bring a squad');
 if (!st.policeToggle) errors.push('no police setting');
 if (!st.wanted) errors.push('WANTED button did not show for a wanted agent');
 if (st.subgroupSel !== 2) errors.push('tapping an agent in a subgroup did not select the pair');
+if (st.groupBar.join() !== '1,2,1,2') errors.push(`subgroup bar or Alt keys misbehaved: ${st.groupBar}`);
 if (st.pickupCmds < 1) errors.push('pickup order was not issued');
 if (st.pickups < 1) errors.push('walking over a weapon did not pick it up');
 if (!st.chipWeapon) errors.push('agent chips do not show the weapon in hand');
