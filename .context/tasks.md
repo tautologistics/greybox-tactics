@@ -67,8 +67,8 @@ slice done), M3 Verticality (rooftops done). See `roadmap.md`.
 ## M3 left
 0. Chris to play on roofs: are accessible roofs easy to spot, does the stair
    climb read, is the high-ground edge too strong or too weak.
-1. Hostiles and police using roofs (posted riflemen, police climbing after a
-   squad that went up).
+1. ~~Hostiles and police using roofs~~ done 2026-12-13 (lookouts, pursuit).
+   Follow-up: tune lookout strength after Chris plays (see decisions).
 2. Fire escapes and ladders on more buildings; bridges between roofs.
 3. Camera: optionally fade buildings that hide units on lower levels.
 4. Balance the HEIGHT numbers once Chris has played.

@@ -220,7 +220,11 @@ if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stan
     roof.H = H;
     roof.onRoof = hit ? m.roof[Math.floor(hit.z) * m.w + Math.floor(hit.x)] === rid : false;
   }
+  roof.lookouts = gw.units.filter((u) => u.post && u.layer > 0).length;
+  roof.lookoutToggle = !!w.document.getElementById('sLookouts');
   console.log(JSON.stringify(roof));
+  if (roof.lookouts < 1) errors.push('no rooftop lookouts in the default city');
+  if (!roof.lookoutToggle) errors.push('no lookouts setting');
   if (roof.roofs < 5) errors.push('the city has no accessible roofs');
   else if (!roof.onRoof || Math.abs(roof.hitY - roof.H) > 0.01) errors.push('a tap on a roof did not land on its top');
 }

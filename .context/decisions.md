@@ -206,3 +206,20 @@ Units on roofs don't seek cover. The client draws stairs as one slanted flight
 per landing (a ladder in effect for tall roofs), lifts units, bars, paths and
 previews, and order picking ray-marches over roof tops. Fire escapes, bridges,
 interiors and AI use of roofs are left for later.
+
+## 2026-12-13 Rooftop lookouts and climbing pursuers
+Chris picked enemies on roofs next. World option `lookouts` (off in the sim so
+the balance baseline holds, on in the client): each hostile group, the
+mission's guards included, gets one extra hostile on the nearest accessible
+roof (at least 4 m high, within 28 tiles, one per roof) carrying the long
+rifle (`LOOKOUT` in content/combat.ts). Lookouts have `post` set: they never
+patrol, chase or seek cover, shoot what they can hit, and walk back to their
+post if pushed off it. Hostile spotting gets the same height view bonus as
+vision, so lookouts spot first; spotting alerts the whole group. Pursuit onto
+roofs needed no new code: chase routes to the last seen point, and a point on a
+roof tile resolves to that roof's layer. Balance (20 seeds): 4 agents vs 1
+squad drops from 95% to 45% with its lookout, vs 2 squads from 55% to 5%; the
+mission with 2 squads and police drops from 40% to 35%. The skirmish bot walks
+straight at the nearest hostile, often the lookout, so this overstates it; tune
+after Chris plays (candidates: a smaller spot bonus for unalerted lookouts, a
+lighter weapon, fewer lookouts).

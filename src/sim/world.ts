@@ -11,7 +11,7 @@ import { findPath, pathLength, smoothPath } from './path.ts';
 import { nextInt, seedRng, type RngState } from './rng.ts';
 import { makeVision, packBits, tileLine, unpackBits, updateVision, type Vision } from './vision.ts';
 import { EVENT_KINDS, type EventKind } from '../content/events.ts';
-import { CARRY_MAX, HEIGHT, POLICE_RESPONSE, TOPUP_AFTER, COVER_PENALTY, COVER_SEEK_TILES, PICKUP_REACH, SWITCH_TICKS, DEFAULT_STANCE, HOSTILES_SEEK_COVER, STANCES, UNIT_TYPES, WEAPONS } from '../content/combat.ts';
+import { CARRY_MAX, HEIGHT, POLICE_RESPONSE, TOPUP_AFTER, COVER_PENALTY, COVER_SEEK_TILES, PICKUP_REACH, SWITCH_TICKS, DEFAULT_STANCE, HOSTILES_SEEK_COVER, LOOKOUT, STANCES, UNIT_TYPES, WEAPONS } from '../content/combat.ts';
 
 export const TICK_HZ = 20;
 export const TICK_MS = 1000 / TICK_HZ;
@@ -123,6 +123,10 @@ export interface Unit {
   hurtTick: number;
   /** Level it stands on: 0 = the ground, otherwise a roof id. */
   layer: number;
+  /** Lookouts: 1 = holds a fixed post (postX, postY) and never patrols or chases. */
+  post: number;
+  postX: number;
+  postY: number;
 }
 
 export interface MoveCmd {
@@ -241,6 +245,8 @@ export interface WorldOptions {
   police?: boolean;
   /** Set up an eliminate-and-extract mission. */
   mission?: boolean;
+  /** Each hostile squad (and the mission's guards) posts a rifleman on a nearby roof. */
+  lookouts?: boolean;
 }
 
 /** Mission states. */
@@ -374,6 +380,9 @@ function makeUnit(id: number, kind: number, x: number, y: number): Unit {
     alertTick: 0,
     hurtTick: -1,
     layer: 0,
+    post: 0,
+    postX: 0,
+    postY: 0,
     cover: 0,
     inv: [],
     pickup: 0,
@@ -404,6 +413,7 @@ export function createWorld(o: WorldOptions): World {
     hostiles: Math.max(0, Math.min(32, o.hostiles ?? 0)),
     police: o.police ?? false,
     mission: o.mission ?? false,
+    lookouts: o.lookouts ?? false,
   };
   const map = generateMap(opts.seed, opts.size, opts.size);
   const w: World = {
@@ -443,6 +453,7 @@ export function createWorld(o: WorldOptions): World {
   }
   spawnHostiles(w);
   if (opts.mission) setupMission(w);
+  if (opts.lookouts) postLookouts(w);
   refreshVision(w);
   return w;
 }
@@ -519,6 +530,79 @@ function spawnHostiles(w: World): void {
       u.idle = 40 + nextInt(w.rng, 200);
     }
     if (spots.length === 0) break;
+  }
+}
+
+/**
+ * Rooftop lookouts: for each hostile group, a rifleman on the nearest
+ * accessible roof to where the group starts (one lookout per roof). They hold
+ * the roof edge that overlooks the street, see further, and raise their group.
+ */
+function postLookouts(w: World): void {
+  const m = w.map;
+  if (!m.roofs || !m.roof || !m.roofs.length) return;
+  const starts = new Map<number, Unit>();
+  for (const u of w.units) if (u.kind === HOSTILE && u.group && !starts.has(u.group)) starts.set(u.group, u);
+  const used = new Set<number>();
+  const groups = [...starts.keys()].sort((a, b) => a - b);
+  const L = LOOKOUT;
+  for (const g of groups) {
+    const s = starts.get(g)!;
+    const sx = tileOf(s.x);
+    const sy = tileOf(s.y);
+    let best = -1;
+    let bd = L.reach * L.reach + 1;
+    for (let y = Math.max(0, sy - L.reach); y <= Math.min(m.h - 1, sy + L.reach); y++) {
+      for (let x = Math.max(0, sx - L.reach); x <= Math.min(m.w - 1, sx + L.reach); x++) {
+        const i = y * m.w + x;
+        const r = m.roof[i];
+        if (!r || used.has(r) || m.roofs[r - 1].height < L.minHeight) continue;
+        const d = (x - sx) * (x - sx) + (y - sy) * (y - sy);
+        if (d < bd) {
+          bd = d;
+          best = i;
+        }
+      }
+    }
+    if (best < 0) continue;
+    const rid = m.roof[best];
+    used.add(rid);
+    const u = makeUnit(w.nextId++, HOSTILE, tileCenter(best % m.w), tileCenter(Math.floor(best / m.w)));
+    arm(w, u);
+    u.weapon = L.weapon;
+    u.inv = [L.weapon];
+    u.group = g;
+    u.layer = rid;
+    u.post = 1;
+    u.postX = u.x;
+    u.postY = u.y;
+    // face the squad's start: the street the roof overlooks
+    const [fx, fy] = normalize(s.x - u.x, s.y - u.y);
+    if (fx || fy) {
+      u.fx = fx;
+      u.fy = fy;
+    }
+    u.maxSpeed = u.speed = PATROL_SPEED;
+    w.units.push(u);
+  }
+}
+
+/** A lookout holds its roof: shoot what it can hit, otherwise go back to the post. */
+function lookoutThink(w: World, u: Unit): void {
+  if (u.alert) {
+    const t = u.target ? unitById(w, u.target) : undefined;
+    if (t && canHit(w, u, t)) {
+      u.lastX = t.x;
+      u.lastY = t.y;
+      u.alertTick = w.tick;
+      if (u.moving) stopHere(u);
+      return;
+    }
+    if (w.tick - u.alertTick > 500) u.alert = 0;
+  }
+  if (u.moving || (w.tick + u.id) % 20 !== 0) return;
+  if (dist(u.x, u.y, u.postX, u.postY) > 1500) {
+    if (routeUnit(w, u, u.postX, u.postY)) u.speed = u.maxSpeed;
   }
 }
 
@@ -1596,7 +1680,7 @@ function hostilesHear(w: World, inc: Incident, k: EventKind): void {
 
 /** The nearest agent this hostile can see, allowing for each agent's stance. */
 function spotAgent(w: World, u: Unit): Unit | null {
-  const base = UNIT_TYPES[1].spot;
+  const base = UNIT_TYPES[1].spot + viewBonus(floorOf(w, u)) * TILE;
   let best: Unit | null = null;
   let bd = Infinity;
   for (const a of w.units) {
@@ -1627,7 +1711,7 @@ function patrolTile(w: World, cx: number, cy: number): [number, number] | null {
 }
 
 function isLeader(w: World, u: Unit): boolean {
-  for (const v of w.units) if (v.kind === u.kind && v.group === u.group && v.hp > 0) return v.id === u.id;
+  for (const v of w.units) if (v.kind === u.kind && v.group === u.group && v.hp > 0 && !v.post) return v.id === u.id;
   return false;
 }
 
@@ -1636,6 +1720,7 @@ function hostileThink(w: World, u: Unit): void {
     const a = spotAgent(w, u);
     if (a) alertGroup(w, u.group, a.x, a.y);
   }
+  if (u.post) return lookoutThink(w, u);
   if (!u.alert) {
     // patrol: the squad's leader picks somewhere new when the squad is idle
     if (u.moving) return;
@@ -1649,7 +1734,7 @@ function hostileThink(w: World, u: Unit): void {
       const ms = w.mission as Mission;
       u.idle = 60 + nextInt(w.rng, 60);
       if (dist(u.x, u.y, ms.postX, ms.postY) > 6000) {
-        const ids = w.units.filter((v) => v.kind === HOSTILE && v.group === u.group && v.hp > 0).map((v) => v.id);
+        const ids = w.units.filter((v) => v.kind === HOSTILE && v.group === u.group && v.hp > 0 && !v.post).map((v) => v.id);
         applyMove(w, { t: 'move', ids, x: ms.postX, y: ms.postY, formation: 'wedge', spacing: 1600, together: true });
       }
       return;
@@ -1660,7 +1745,7 @@ function hostileThink(w: World, u: Unit): void {
     if (!t) return;
     const ids: number[] = [];
     for (const v of w.units) {
-      if (v.kind !== HOSTILE || v.group !== u.group || v.hp <= 0) continue;
+      if (v.kind !== HOSTILE || v.group !== u.group || v.hp <= 0 || v.post) continue;
       v.maxSpeed = PATROL_SPEED;
       ids.push(v.id);
     }
@@ -2154,6 +2239,7 @@ export function hashWorld(w: World): string {
     h.int(u.reloading);
     h.int(u.wanted);
     h.int(u.layer);
+    h.int(u.post);
   }
   h.int(w.squadHurtTick);
   for (const d of w.drops) {
@@ -2287,6 +2373,9 @@ export function restore(s: Snapshot): World {
       busyTick: u.busyTick ?? -1000,
       wanted: u.wanted ?? -1,
       layer: u.layer ?? 0,
+      post: u.post ?? 0,
+      postX: u.postX ?? 0,
+      postY: u.postY ?? 0,
     })),
     nextId: c.nextId,
     incidents: c.incidents,

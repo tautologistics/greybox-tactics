@@ -1,5 +1,9 @@
 # Completed
 
+- 2026-12-13: Enemies on roofs: rooftop lookouts (a rifleman per hostile group on
+  a nearby roof, orange, hold their post, spot further, warn the squad),
+  hostiles and police climb after agents on roofs, Settings toggle, balance
+  rows. 3 sim tests and a smoke check (62 tests).
 - 2026-12-13: Rooftops (M3 first slice): accessible roofs with stair landings,
   two-plane pathing, units carry a layer, sloped sight lines and wider view from
   roofs, high-ground accuracy, range and cover rules; client draws stairs,

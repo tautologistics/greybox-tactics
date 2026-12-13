@@ -129,6 +129,16 @@ export const HEIGHT = {
   viewMax: 16,
 };
 
+/** Rooftop lookouts: one hostile per squad posted on a roof near where it starts. */
+export const LOOKOUT = {
+  /** Weapon carried (index into WEAPONS). */
+  weapon: 2,
+  /** Only roofs within this many tiles of the squad's start. */
+  reach: 28,
+  /** Lowest roof worth posting on (decimetres). */
+  minHeight: 40,
+};
+
 /** How far (tiles) a unit will step to reach cover in a fight. */
 export const COVER_SEEK_TILES = 4;
 /** Hostiles step into cover too once alerted. */

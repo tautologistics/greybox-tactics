@@ -612,7 +612,8 @@ export class Scene {
         this.tmpQ.setFromEuler(this.tmpE.set(0, yaw, dead ? Math.PI / 2 : 0, "YXZ"));
         this.tmpM.compose(this.tmpP.set(x, ly + (dead ? 0.36 : 0), z), this.tmpQ, this.tmpS.set(1, 1, 1));
         this.hostMesh.setMatrixAt(hi, this.tmpM);
-        this.hostMesh.setColorAt(hi, this.tmpC.setHex(dead ? 0x4a2626 : u.alert ? 0xff3b3b : 0xc85050));
+        // rooftop lookouts read orange so a sniper on a roof stands out
+        this.hostMesh.setColorAt(hi, this.tmpC.setHex(dead ? 0x4a2626 : u.post ? (u.alert ? 0xff8a2a : 0xd2763a) : u.alert ? 0xff3b3b : 0xc85050));
         hi++;
         if (!dead && (u.hp < u.maxHp || u.cover)) bi = this.bar(bi, x, z, u.hp / u.maxHp, false, u.cover);
       } else if (u.kind === POLICE) {

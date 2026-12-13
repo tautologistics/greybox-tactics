@@ -32,6 +32,7 @@ import {
   hashWorld,
   hungarian,
   isBlocked,
+  nearestWalkable,
   layerAt,
   isqrt,
   issue,
@@ -1033,5 +1034,119 @@ describe('rooftops', () => {
     Object.assign(a, roofA);
     // a roof target fired on from below has half cover from the parapet
     expect(hitChance(w, h, a)).toBeLessThan(hitChance(w, a, h) - 15);
+  });
+});
+
+describe('enemies on roofs', () => {
+  it('each hostile squad posts a rifleman on its own nearby roof, who holds it', () => {
+    const w = createWorld({ seed: 1, size: 192, civilians: 0, hostiles: 8, mission: true, lookouts: true });
+    const m = w.map;
+    const look = w.units.filter((u) => u.post);
+    const groups = new Set(w.units.filter((u) => u.kind === HOSTILE).map((u) => u.group));
+    expect(look.length).toBeGreaterThanOrEqual(2);
+    expect(look.length).toBeLessThanOrEqual(groups.size);
+    expect(new Set(look.map((u) => u.layer)).size).toBe(look.length); // one per roof
+    expect(new Set(look.map((u) => u.group)).size).toBe(look.length); // one per squad
+    for (const u of look) {
+      expect(u.kind).toBe(HOSTILE);
+      expect(u.layer).toBeGreaterThan(0);
+      expect(m.roof![tileOf(u.y) * m.w + tileOf(u.x)]).toBe(u.layer);
+      expect(WEAPONS[u.weapon].id).toBe('rifle');
+    }
+    // even once alerted, a lookout stays on its roof rather than chasing
+    for (const u of look) {
+      u.alert = 1;
+      u.lastX = tileCenter(m.spawnX);
+      u.lastY = tileCenter(m.spawnY);
+      u.alertTick = 0;
+    }
+    run(w, 1200);
+    for (const u of look) {
+      expect(u.layer).toBeGreaterThan(0);
+      expect(dist(u.x, u.y, u.postX, u.postY)).toBeLessThan(2000);
+    }
+    const b = restore(snapshot(w));
+    expect(hashWorld(b)).toBe(hashWorld(w));
+    // lookouts are an option: off by default, so existing worlds are unchanged
+    expect(createWorld({ seed: 1, size: 192, hostiles: 8 }).units.some((u) => u.post)).toBe(false);
+  });
+
+  it('a lookout who sees an agent in the street warns its whole squad', () => {
+    const w = createWorld({ seed: 2, size: 192, civilians: 0, hostiles: 4, lookouts: true });
+    const m = w.map;
+    const lk = w.units.find((u) => u.post)!;
+    const H = m.roofs![lk.layer - 1].height;
+    const lx = tileOf(lk.x);
+    const ly = tileOf(lk.y);
+    // a street tile 15-22 m off that the lookout can see
+    let spot = -1;
+    for (let y = ly - 22; y <= ly + 22 && spot < 0; y++) {
+      for (let x = lx - 22; x <= lx + 22; x++) {
+        if (x < 1 || y < 1 || x >= m.w - 1 || y >= m.h - 1 || isBlocked(m, x, y)) continue;
+        const d = Math.hypot(x - lx, y - ly);
+        if (d < 15 || d > 22) continue;
+        if (!tileLine(m, lx, ly, x, y, H + 17, 17)) continue;
+        spot = y * m.w + x;
+        break;
+      }
+    }
+    expect(spot).toBeGreaterThan(0);
+    const ags = w.units.filter((u) => u.kind === AGENT);
+    ags.forEach((a, i) => {
+      if (i) a.hp = 0;
+    });
+    const a = ags[0];
+    a.x = tileCenter(spot % m.w);
+    a.y = tileCenter(Math.floor(spot / m.w));
+    // the lookout faces the agent
+    const d = Math.hypot(a.x - lk.x, a.y - lk.y);
+    lk.fx = Math.round(((a.x - lk.x) / d) * 1000);
+    lk.fy = Math.round(((a.y - lk.y) / d) * 1000);
+    run(w, 8);
+    const squad = w.units.filter((u) => u.kind === HOSTILE && u.group === lk.group);
+    expect(squad.length).toBeGreaterThan(1);
+    expect(squad.every((u) => u.alert === 1)).toBe(true);
+  });
+
+  it('hostiles climb the stairs after an agent on a roof, and come back down', () => {
+    const w = createWorld({ seed: 1, size: 192, civilians: 0, hostiles: 4 });
+    const m = w.map;
+    let rid = 0;
+    for (let k = 0; k < m.roofs!.length && !rid; k++) if (m.roofs![k].height < 80) rid = k + 1;
+    const tiles: number[] = [];
+    for (let i = 0; i < m.w * m.h; i++) if (m.roof![i] === rid) tiles.push(i);
+    const mid = tiles[tiles.length >> 1];
+    const ags = w.units.filter((u) => u.kind === AGENT);
+    ags.forEach((u, i) => {
+      if (i) u.hp = 0;
+    });
+    const a = ags[0];
+    a.x = tileCenter(mid % m.w);
+    a.y = tileCenter(Math.floor(mid / m.w));
+    a.layer = rid;
+    a.weapon = -1; // unarmed, so it can't hold them off
+    a.inv = [];
+    const g = m.roofs![rid - 1].landings[0];
+    const hs = w.units.filter((u) => u.kind === HOSTILE);
+    hs.forEach((h, i) => {
+      const [tx, ty] = nearestWalkable(m, (g % m.w) + 5 + i, Math.floor(g / m.w) + 5);
+      h.x = tileCenter(tx);
+      h.y = tileCenter(ty);
+      h.path = [];
+      h.moving = false;
+      h.alert = 1;
+      h.lastX = a.x;
+      h.lastY = a.y;
+      h.alertTick = 0;
+    });
+    let climbed = 0;
+    for (let t = 0; t < 400; t++) {
+      step(w);
+      climbed = Math.max(climbed, hs.filter((h) => h.layer === rid).length);
+    }
+    expect(climbed).toBeGreaterThanOrEqual(2);
+    expect(a.hp).toBe(0);
+    run(w, 1200); // nothing left to find: back to patrolling the streets
+    expect(hs.every((h) => h.layer === 0)).toBe(true);
   });
 });

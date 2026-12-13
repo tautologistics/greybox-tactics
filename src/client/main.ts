@@ -60,6 +60,7 @@ interface Settings {
   police: boolean;
   /** Eliminate a guarded target, then extract. */
   mission: boolean;
+  lookouts: boolean;
   seed: number;
 }
 const DEFAULTS: Settings = {
@@ -78,6 +79,7 @@ const DEFAULTS: Settings = {
   hostiles: 8,
   police: true,
   mission: true,
+  lookouts: true,
   seed: 1,
 };
 const KEY = 'graybox-tactics.settings.v1';
@@ -140,7 +142,7 @@ const rig = new CameraRig(64, 64);
 const mini = new Minimap($<HTMLCanvasElement>('mini'));
 
 function newWorld(seed: number): void {
-  world = createWorld({ seed, agents: 4, civilians: settings.civs, incidents: settings.incidents, size: settings.mapSize, hostiles: settings.hostiles, police: settings.police, mission: settings.mission });
+  world = createWorld({ seed, agents: 4, civilians: settings.civs, incidents: settings.incidents, size: settings.mapSize, hostiles: settings.hostiles, police: settings.police, mission: settings.mission, lookouts: settings.lookouts });
   downSeen.clear();
   missionSeen = world.mission ? world.mission.state : -1;
   $('resultSheet').classList.remove('open');
@@ -761,6 +763,7 @@ function syncSettingsForm(): void {
   ($('sInc') as HTMLInputElement).checked = settings.incidents;
   ($('sPolice') as HTMLInputElement).checked = settings.police;
   ($('sMission') as HTMLInputElement).checked = settings.mission;
+  ($('sLookouts') as HTMLInputElement).checked = settings.lookouts;
   ($('sCivs') as HTMLSelectElement).value = String(settings.civs);
   ($('sHostiles') as HTMLSelectElement).value = String(settings.hostiles);
   ($('sSize') as HTMLSelectElement).value = String(settings.mapSize);
@@ -797,6 +800,7 @@ bindCheck('sStats', 'stats');
 bindCheck('sInc', 'incidents');
 bindCheck('sPolice', 'police');
 bindCheck('sMission', 'mission');
+bindCheck('sLookouts', 'lookouts');
 $('sSize').addEventListener('change', (e) => {
   settings.mapSize = Number((e.target as HTMLSelectElement).value) || 192;
   saveSettings();

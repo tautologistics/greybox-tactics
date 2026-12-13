@@ -75,5 +75,9 @@ The in-game `?` button lists every control. Short version:
   further and over lower buildings, aim better at targets well below and reach
   further, and ignore crates and low walls; the parapet gives them half cover
   against fire from below.
+- **Rooftop lookouts:** each enemy squad, and the mission's guards, post a
+  rifleman (orange) on a nearby roof. Lookouts see further, warn their squad
+  when they spot an agent and hold the roof instead of chasing. Enemies and
+  police climb after agents who go up. Turn lookouts off in Settings.
 - **Subgroups:** the small button beside each agent chip cycles none / 1 / 2;
   selecting any member selects the whole subgroup. U assigns the selection.

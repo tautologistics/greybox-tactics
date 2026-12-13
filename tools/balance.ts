@@ -12,6 +12,7 @@ interface Scenario {
   hostiles: number;
   civilians: number;
   police?: boolean;
+  lookouts?: boolean;
 }
 
 const SCENARIOS: Scenario[] = [
@@ -21,13 +22,15 @@ const SCENARIOS: Scenario[] = [
   { name: '2 agents vs 1 squad', agents: 2, hostiles: 4, civilians: 0 },
   { name: '4 agents vs 1 squad, police', agents: 4, hostiles: 4, civilians: 0, police: true },
   { name: '4 agents vs 2 squads, police', agents: 4, hostiles: 8, civilians: 0, police: true },
+  { name: '4 agents vs 1 squad, lookout', agents: 4, hostiles: 4, civilians: 0, lookouts: true },
+  { name: '4 agents vs 2 squads, lookouts', agents: 4, hostiles: 8, civilians: 0, lookouts: true },
 ];
 
 const seeds = Number(process.argv[2] ?? 20);
 const LIMIT = 12000; // 10 minutes of game time
 
 function run(sc: Scenario, seed: number) {
-  const w = createWorld({ seed, agents: sc.agents, civilians: sc.civilians, hostiles: sc.hostiles, police: !!sc.police });
+  const w = createWorld({ seed, agents: sc.agents, civilians: sc.civilians, hostiles: sc.hostiles, police: !!sc.police, lookouts: !!sc.lookouts });
   const ag = w.units.filter((u) => u.kind === AGENT);
   const hs = w.units.filter((u) => u.kind === HOSTILE);
   const alive = (l: Unit[]) => l.filter((u) => u.hp > 0);
@@ -85,6 +88,7 @@ const MISSIONS = [
   { name: 'mission, guards only', hostiles: 0 },
   { name: 'mission, +1 squad, police', hostiles: 4 },
   { name: 'mission, +2 squads, police', hostiles: 8 },
+  { name: 'mission, +2 sq, police, lookouts', hostiles: 8, lookouts: true },
 ];
 console.log('\nmission                         win%  lost before target  lost on way out  win time');
 for (const sc of MISSIONS) {
@@ -93,7 +97,7 @@ for (const sc of MISSIONS) {
   let after = 0;
   let time = 0;
   for (let s = 1; s <= seeds; s++) {
-    const w = createWorld({ seed: s, agents: 4, civilians: 60, hostiles: sc.hostiles, police: sc.hostiles > 0, mission: true });
+    const w = createWorld({ seed: s, agents: 4, civilians: 60, hostiles: sc.hostiles, police: sc.hostiles > 0, mission: true, lookouts: !!(sc as { lookouts?: boolean }).lookouts });
     const ms = w.mission!;
     let down = false;
     for (let t = 0; t < LIMIT && ms.state < 2; t++) {
