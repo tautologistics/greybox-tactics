@@ -147,6 +147,7 @@ function newWorld(seed: number): void {
   rig.t.x = rig.c.x = sx;
   rig.t.z = rig.c.z = sz;
   history.length = 0;
+  subgroup.clear();
   selected.clear();
   for (const a of agents(world)) selected.add(a.id);
   follow = false;
@@ -301,9 +302,43 @@ function setSelection(ids: number[], add = false): void {
 }
 
 function toggleSelected(id: number): void {
-  if (selected.has(id)) selected.delete(id);
-  else if (alive(id)) selected.add(id);
+  // a subgroup is toggled as one
+  const on = !selected.has(id);
+  for (const g of withGroup(id)) {
+    if (!on) selected.delete(g);
+    else if (alive(g)) selected.add(g);
+  }
   refreshButtons();
+}
+
+// subgroups: agents tagged 1 or 2 are selected together
+const subgroup = new Map<number, number>();
+const SUBGROUPS = 2;
+
+/** The agent plus everyone in its subgroup. */
+function withGroup(id: number): number[] {
+  const g = subgroup.get(id) ?? 0;
+  return g ? agentList().filter((a) => subgroup.get(a) === g) : [id];
+}
+
+function setSubgroup(ids: number[], g: number): void {
+  for (const id of ids) {
+    if (g) subgroup.set(id, g);
+    else subgroup.delete(id);
+  }
+  refreshSubgroups();
+}
+
+function refreshSubgroups(): void {
+  document.querySelectorAll<HTMLButtonElement>('#squadRow .sgBtn').forEach((b) => {
+    const g = subgroup.get(Number(b.dataset.id)) ?? 0;
+    b.textContent = g ? String(g) : '·';
+    b.dataset.sg = String(g);
+    b.title = g ? `In subgroup ${g}: tap to change` : 'Not in a subgroup: tap to put in subgroup 1';
+  });
+  document.querySelectorAll<HTMLButtonElement>('#squadRow .agentChip').forEach((b) => {
+    b.dataset.sg = String(subgroup.get(Number(b.dataset.id)) ?? 0);
+  });
 }
 
 function inMap(x: number, z: number): boolean {
@@ -486,10 +521,21 @@ function buildSquadChips(): void {
       const now = performance.now();
       const last = chipTaps.get(id) ?? 0;
       chipTaps.set(id, now);
-      setSelection([id]);
+      setSelection(withGroup(id));
       if (now - last < 350) focusSelection();
     });
-    row.appendChild(b);
+    const wrap = document.createElement('span');
+    wrap.className = 'chipWrap';
+    const sg = document.createElement('button');
+    sg.className = 'sgBtn';
+    sg.dataset.id = String(id);
+    sg.addEventListener('pointerdown', (e) => e.stopPropagation());
+    sg.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setSubgroup([id], ((subgroup.get(id) ?? 0) + 1) % (SUBGROUPS + 1));
+    });
+    wrap.append(b, sg);
+    row.appendChild(wrap);
   });
   const all = document.createElement('button');
   all.className = 'chip';
@@ -504,6 +550,7 @@ function buildSquadChips(): void {
     lastAll = now;
   });
   row.appendChild(all);
+  refreshSubgroups();
 }
 
 function refreshButtons(): void {
@@ -897,7 +944,7 @@ function tapAt(x: number, y: number, add: boolean, radius: number): void {
   const now = performance.now();
   if (id !== null) {
     if (add) toggleSelected(id);
-    else setSelection([id]);
+    else setSelection(withGroup(id));
     if (lastTap.id === id && now - lastTap.t < 350) focusSelection();
     lastTap = { t: now, id };
     return;
@@ -1176,10 +1223,18 @@ window.addEventListener('keydown', (e) => {
     if (n === 0) setSelection(ids);
     else if (ids[n - 1] !== undefined) {
       if (e.shiftKey) toggleSelected(ids[n - 1]);
-      else setSelection([ids[n - 1]]);
+      else setSelection(withGroup(ids[n - 1]));
     }
     if (now - last < 350) focusSelection();
     e.preventDefault();
+    return;
+  }
+  if (k === 'u' && selected.size) {
+    // put the selection in the next subgroup (none -> 1 -> 2 -> none)
+    const ids = [...selected];
+    const g = ((subgroup.get(ids[0]) ?? 0) + 1) % (SUBGROUPS + 1);
+    setSubgroup(ids, g);
+    toast(g ? `Subgroup ${g}: ${ids.length} agent${ids.length > 1 ? 's' : ''}` : 'Subgroup cleared');
     return;
   }
   const forms: Record<string, Formation> = { z: 'line', x: 'wedge', c: 'column', v: 'box', b: 'spread' };
@@ -1565,6 +1620,8 @@ void lastPlan;
   attack,
   setStance,
   hostileNear,
+  subgroup,
+  setSubgroup,
   dropNear,
   pickup,
   get pickups() {

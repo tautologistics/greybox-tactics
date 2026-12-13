@@ -165,3 +165,9 @@ a quiet `stay` they walk back and the living leave the map (units can now be
 removed; unitById binary-searches when ids are no longer dense). Police
 gunfire doesn't report. `police` is a world option, off by default in the sim
 (tests, harness) and on by default in the client.
+
+## 2026-12-13 Subgroups are client-side selection
+Subgroups only change what a selection gesture picks (chip tap, number key,
+tap on the map, Shift toggles), so the sim and replays don't know about them.
+Box select and All still pick individuals, so a subgroup can be overridden
+without untagging it. Key U assigns (G was already spacing).

@@ -36,6 +36,11 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
 #wantedBtn { border-color: #4d9dff; color: #cfe4ff; background: rgba(77, 157, 255, 0.18); font-weight: 600; letter-spacing: 0.05em; }
 #wantedBtn.engaged { animation: wantedFlash 0.8s steps(2) infinite; }
 @keyframes wantedFlash { 0% { background: rgba(77, 157, 255, 0.45); } 50% { background: rgba(255, 77, 77, 0.45); } }
+.chipWrap { display: inline-flex; align-items: stretch; gap: 0; }
+.sgBtn { min-width: 18px; width: 18px; padding: 0; font-size: 11px; margin-left: -2px; border-radius: 0 6px 6px 0; opacity: 0.7; }
+.sgBtn[data-sg="1"], .agentChip[data-sg="1"] { border-color: #ffb020; }
+.sgBtn[data-sg="2"], .agentChip[data-sg="2"] { border-color: #2fd6b5; }
+.sgBtn[data-sg="1"], .sgBtn[data-sg="2"] { opacity: 1; color: #fff; }
 .agentChip.wanted { box-shadow: 0 0 0 2px #4d9dff inset; }
 #alertBtn.hot { border-color: var(--red); color: #fff; background: rgba(255, 77, 77, 0.25); }
 #mini { position: fixed; z-index: 5; top: calc(56px + var(--sat)); right: calc(8px + var(--sar)); width: 148px; height: 148px;
@@ -183,6 +188,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
       <tr><td>Hit markers</td><td>A white X marks a hit on an enemy, a red X a hit on your agent, a small spark a miss.</td></tr>
       <tr><td>Police</td><td>Gunfire, explosions and alarms get reported: about 18 seconds later a squad of three (blue) arrives from a street out of your sight, with sirens, and looks round the scene. They go after anyone they see shooting, your agents included, and anyone wanted fights back. Keep shooting out of their sight, or finish fast. A quiet scene is left after about 45 seconds. You can tap an officer to attack, which makes your squad wanted. Turn police off in Settings.</td></tr>
       <tr><td>Wanted</td><td>An agent who fires is wanted by the police for 20 seconds (their chip gets a blue outline); the WANTED button at the top counts down the longest. It flashes red and blue while officers are shooting at your squad. Tap it to look at the nearest officer you can see. Stop shooting, or get out of sight, and it runs out.</td></tr>
+      <tr><td>Subgroups</td><td>The small button beside each agent cycles none / 1 / 2. Selecting any agent in a subgroup (chip, number key or tap on the map) selects the whole subgroup, so two pairs can work on two things. U puts the current selection in the next subgroup. Shift adds or removes a whole subgroup; box select and All still pick individuals.</td></tr>
       <tr><td>Cover</td><td>Low, warm-tinted obstacles (crates, cars, planters, low walls) give half cover and can be shot over; standing against a wall or building corner gives full cover, and units lean round it to shoot. In a fight, units in the open step into cover within 4 m. A mark beside the health bar shows cover held (amber half, pale full); ghost rings in a move preview turn amber or pale where a spot has cover beside it.</td></tr>
       <tr><td>Covert / Ready / Aggressive</td><td>Stance for the selection. Covert is slower, noticed from about half as far, and holds fire until shot at. Ready fires at enemies in range. Aggressive also closes in on enemies in sight and is easier to notice.</td></tr>
       <tr><td>Route button</td><td>Turn it on, then tap a series of points: the first tap starts a route, each tap after adds a waypoint. Turn it off to go back to plain taps.</td></tr>

@@ -50,7 +50,7 @@ The in-game `?` button lists every control. Short version:
   drag box-selects, right drag moves with facing, middle drag, Space+drag or Ctrl/Cmd+drag pans, Alt+drag orbits,
   wheel tilts (top-down to side view), Ctrl/Cmd+wheel or pinch zooms at cursor, Shift+wheel or sideways scroll rotates.
 - **Keyboard:** WASD pan, Q/E rotate, R/F tilt, 1–9 select, Z X C V B
-  formations, K stance, Space tap focus, N test event under the mouse, J jump to alert, Backspace back, P pause.
+  formations, K stance, U subgroup, Space tap focus, N test event under the mouse, J jump to alert, Backspace back, P pause.
 - **Combat:** click or tap a visible enemy to attack it. Covert / Ready /
   Aggressive buttons set the selection's stance. Warm-tinted low obstacles give
   half cover, walls and corners full cover; units step into nearby cover in a
@@ -64,4 +64,6 @@ The in-game `?` button lists every control. Short version:
   rather than reload mid-fight, and top up between fights. An X marks each hit.
 - **Police:** gunfire, explosions and alarms bring a squad of three (blue)
   after about 18 s. They hunt anyone they see shooting, agents included, then
-  leave a quiet scene. Toggle in Settings.
+  leave a quiet scene. Toggle in Settings. A WANTED button counts down while any agent is wanted.
+- **Subgroups:** the small button beside each agent chip cycles none / 1 / 2;
+  selecting any member selects the whole subgroup. U assigns the selection.

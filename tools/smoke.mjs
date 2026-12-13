@@ -118,6 +118,7 @@ w.document.getElementById('addAgentBtn').click();
 await sleep(2500);
 // test event under the mouse, and one far away that is only heard
 let echoesAtEvent = 0;
+let sgSelected = -1;
 key('n', 'KeyN');
 {
   const gw = w.graybox.world;
@@ -152,6 +153,12 @@ key('n', 'KeyN');
   // police: a report due now brings a squad on the next tick
   gw.dispatches.push({ due: gw.tick, x: ag.x, y: ag.y });
   ag.wanted = gw.tick + 400;
+  // subgroups: tag agents 1 and 2 into subgroup 1 with their buttons, then tap chip 1
+  const sgs = w.document.querySelectorAll('#squadRow .sgBtn');
+  sgs[0].click();
+  sgs[1].click();
+  w.document.querySelector('#squadRow .agentChip').click();
+  sgSelected = w.graybox.selected.size;
 }
 await sleep(200);
 const st = {
@@ -171,6 +178,7 @@ st.attacks = gw.log.filter((c) => c.t === 'attack').length;
 st.police = gw.units.filter((u) => u.kind === 3 && u.hp > 0).length;
 st.policeToggle = !!w.document.getElementById('sPolice');
 st.wanted = w.document.getElementById('wantedBtn').style.display !== 'none';
+st.subgroupSel = sgSelected;
 st.pickupCmds = gw.log.filter((c) => c.t === 'pickup').length;
 st.pickups = w.graybox.pickups;
 st.chipWeapon = !!w.document.querySelector('#squadRow .agentChip small');
@@ -185,6 +193,7 @@ if (st.attacks < 1) errors.push('attack order was not issued');
 if (st.police < 3) errors.push('a due police report did not bring a squad');
 if (!st.policeToggle) errors.push('no police setting');
 if (!st.wanted) errors.push('WANTED button did not show for a wanted agent');
+if (st.subgroupSel !== 2) errors.push('tapping an agent in a subgroup did not select the pair');
 if (st.pickupCmds < 1) errors.push('pickup order was not issued');
 if (st.pickups < 1) errors.push('walking over a weapon did not pick it up');
 if (!st.chipWeapon) errors.push('agent chips do not show the weapon in hand');

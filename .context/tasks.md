@@ -30,6 +30,10 @@ slice done). See `roadmap.md`.
   between fights; hit markers (X on hits, spark on misses).
 - Police: reports from gunfire, explosions and alarms bring squads of three
   after 18 s; they hunt anyone seen shooting, look round, leave when quiet.
+- WANTED button (countdown, flashes when officers engage; tap to look at the
+  nearest officer) and blue outline on wanted agents' chips.
+- Subgroups: none / 1 / 2 toggle beside each chip; selecting any member
+  selects the subgroup; U assigns the selection.
 
 ## M2 left
 0. Chris to play the skirmish with cover: is cover readable, does stepping into
@@ -43,8 +47,9 @@ slice done). See `roadmap.md`.
    hostiles picking up guns, drops fading after a while.
 4. Police follow-ups: moving crowds back from a scene (M1 item 4's second
    half), cars, escalation (more squads, heavier weapons) while the squad
-   stays wanted, a wanted indicator in the HUD.
-5. Subgroups (none / 1 / 2 toggle beside each chip).
+   stays wanted.
+5. Subgroup follow-ups: hotkeys to select a subgroup directly, more than
+   two, subgroup markers in 3D, keep subgroups in snapshots/replays.
 6. Balance harness: headless scripted matchups printing win rates, run in CI.
 7. Balance: agents currently win most 4-v-4s (more health, better tactics).
 

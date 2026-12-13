@@ -1,5 +1,7 @@
 # Completed
 
+- 2026-12-13: WANTED button and chip outline; subgroups (none / 1 / 2 toggle
+  beside each chip, selecting one member selects the subgroup, U assigns).
 - 2026-12-13: Police: reported trouble brings squads of three after 18 s from
   a street out of sight, with a siren; they hunt anyone seen shooting (and
   the wanted fight back), look round, then leave the map; attack orders work
