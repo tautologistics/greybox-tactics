@@ -1,10 +1,11 @@
-// The animation-test branch's animated figures in play: they walk where the
-// units go, aim at their targets and stay whole.
+// The animated figures in play: they walk where the units go, aim at their
+// targets, stay whole, and fall limp when they die.
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { AGENT, createWorld, issue, step, type World } from '../src/sim/index.ts';
-import { LiveFigures, MAX_LIVE } from '../src/client/view/liveFigures.ts';
+import { LiveFigures, MAX_BODIES, MAX_LIVE } from '../src/client/view/liveFigures.ts';
 import { unitPose } from '../src/client/view/units.ts';
+import { BODY, type Skeleton } from '../src/client/animLab/figure.ts';
 
 function range(seed = 7): World {
   return createWorld({ seed, size: 80, hostiles: 0, civilians: 0, mission: false, lookouts: false, hideouts: 0, incidents: false, traffic: 0 });
@@ -22,7 +23,7 @@ function play(w: World, live: LiveFigures, ticks: number, each?: () => void): vo
     for (let f = 1; f <= 3; f++) {
       live.choose(w, () => true, 40, 40);
       w.units.forEach((u, i) => {
-        if (u.hp > 0) live.drive(w, u, unitPose(w, u, i, prev, f / 3), 1 / 60, 0xffffff, 0);
+        live.drive(w, u, unitPose(w, u, i, prev, f / 3), 1 / 60, 0xffffff, 0);
       });
       live.finish(w);
       each?.();
@@ -30,7 +31,7 @@ function play(w: World, live: LiveFigures, ticks: number, each?: () => void): vo
   }
 }
 
-type Figs = { figures: Map<number, { figure: { solved: { end: THREE.Vector3; target: THREE.Vector3 }[]; muzzle(): { at: THREE.Vector3; along: THREE.Vector3 } | undefined }; group: THREE.Group }> };
+type Figs = { figures: Map<number, { ragdoll: { settled: boolean } | null; figure: { lastSkeleton?: Skeleton; solved: { end: THREE.Vector3; target: THREE.Vector3 }[]; muzzle(): { at: THREE.Vector3; along: THREE.Vector3 } | undefined }; group: THREE.Group }> };
 
 describe('animated figures in play', () => {
   it('walks the agents where they are sent, feet reaching the ground', () => {
@@ -76,9 +77,72 @@ describe('animated figures in play', () => {
     const scene = new THREE.Scene();
     const live = new LiveFigures(scene);
     play(w, live, 10);
-    expect(scene.children.length).toBeLessThanOrEqual(MAX_LIVE);
+    expect(scene.children.length).toBeLessThanOrEqual(MAX_LIVE + MAX_BODIES);
     live.choose(w, () => false, 0, 0);
     live.finish(w);
     expect(scene.children.length).toBe(0);
+  });
+
+  /** Bones keep their length, and nothing is under the floor (at 0 here). */
+  function whole(p: Skeleton): void {
+    const bones: [THREE.Vector3, THREE.Vector3, number][] = [
+      [p.hipL, p.kneeL, BODY.thigh],
+      [p.hipR, p.kneeR, BODY.thigh],
+      [p.kneeL, p.ankleL, BODY.shin],
+      [p.kneeR, p.ankleR, BODY.shin],
+      [p.shoulderL, p.elbowL, BODY.upperArm],
+      [p.shoulderR, p.elbowR, BODY.upperArm],
+      [p.elbowL, p.wristL, BODY.forearm],
+      [p.elbowR, p.wristR, BODY.forearm],
+      [p.hipL, p.hipR, BODY.hipHalf * 2],
+      [p.shoulderL, p.shoulderR, BODY.shoulderHalf * 2],
+    ];
+    for (const [a, b, length] of bones) expect(Math.abs(a.distanceTo(b) - length)).toBeLessThan(0.03);
+    for (const point of Object.values(p)) expect(point.y).toBeGreaterThan(-0.01);
+  }
+
+  it('drops limp when shot dead, pushed away from the shooter, and lies still', () => {
+    const w = range();
+    const live = new LiveFigures(new THREE.Scene());
+    const agent = w.units.find((u) => u.kind === AGENT)!;
+    play(w, live, 20);
+    const fig = (live as unknown as Figs).figures.get(agent.id)!;
+    const before = fig.figure.lastSkeleton!.chest.clone();
+    // a rifle shot from 10 m to its west (-x) kills it
+    agent.hp = 0;
+    w.shots.push({ tick: w.tick, from: 0, to: agent.id, x0: agent.x - 10000, y0: agent.y, x1: agent.x, y1: agent.y, hit: 1, weapon: 2 });
+    let lowest = 9;
+    play(w, live, 120, () => {
+      lowest = Math.min(lowest, fig.figure.lastSkeleton!.head.y);
+    });
+    expect(fig.ragdoll?.settled).toBe(true);
+    const lying = fig.figure.lastSkeleton!;
+    whole(lying);
+    expect(lying.head.y).toBeLessThan(0.3);
+    expect(lying.chest.y).toBeLessThan(0.3);
+    expect(lying.pelvis.y).toBeLessThan(0.3);
+    // knocked back along the shot (+x), not toward the shooter
+    expect(lying.chest.x - before.x).toBeGreaterThan(0.2);
+    expect(lowest).toBeGreaterThan(0.05);
+  });
+
+  it('lays out a body that died out of view, and keeps how it lies', () => {
+    const w = range();
+    const scene = new THREE.Scene();
+    const live = new LiveFigures(scene);
+    const agent = w.units.find((u) => u.kind === AGENT)!;
+    agent.hp = 0;
+    play(w, live, 2);
+    const figs = (live as unknown as Figs).figures;
+    const lying = figs.get(agent.id)!.figure.lastSkeleton!;
+    expect(figs.get(agent.id)!.ragdoll?.settled).toBe(true);
+    whole(lying);
+    expect(lying.head.y).toBeLessThan(0.3);
+    // out of the drawn set and back: the same body, lying the same way
+    live.choose(w, () => false, 0, 0);
+    live.finish(w);
+    expect(figs.has(agent.id)).toBe(false);
+    play(w, live, 1);
+    expect(figs.get(agent.id)!.figure.lastSkeleton!.head.distanceTo(lying.head)).toBeLessThan(1e-6);
   });
 });

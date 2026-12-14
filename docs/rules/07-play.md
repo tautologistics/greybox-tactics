@@ -184,7 +184,7 @@ Live settings:
 | Fog of war | `settings.fogMode` | Explored (`explored`) | Explored: unexplored ground hidden. Intel only (`intel`): the city shown; enemies and events need sight or sound. Full (`full`): unexplored hidden and explored-but-out-of-sight dimmed. Off (`off`). The sim always tracks vision; this only changes what is shown (rules in the vision chapter). Invalid saved values become Explored. |
 | Show sim stats | `settings.stats` | off | A panel: tick, frames per second, unit count, paths found, sim ms per tick, camera pitch and distance, hostiles alive and alert, police on the streets and on the way, % of the map explored. |
 | Large minimap | `settings.miniLarge` | on | Large (220 px) or normal (148 px) minimap. On screens under 480 px wide the minimap is small (96 px) whatever this says. |
-| Animated figures (experiment): the 40 people nearest the view centre drawn as the animation lab's figures, with its saved settings | `settings.animFigures` | on | Animation-test branch only. See 7.8, Animated figures in play. Off: everyone is drawn as boxes. |
+| Animated figures: the 40 living and 24 dead people nearest the view centre drawn as the animation lab's figures, with its saved settings | `settings.animFigures` | on | See 7.8, Animated figures in play. Off: everyone is drawn as boxes, the dead lying on their side. |
 
 Next-city settings:
 
@@ -340,7 +340,7 @@ Code: src/client/worldSetup.ts (newRange, rangeDo, syncRange, enterRange, rangeS
 
 ### Animation lab (experiment)
 
-The view picker's Animation lab (top bar, 7.15), or opening the page with `#animlab` at the end of its address, shows a separate full-screen scene over the game. It is a spike to see how far simple procedural animation gets; nothing in it is part of the game or the sim. On the animation-test branch its figures and saved settings are also used for the people in play (Animated figures in play, below). While it is open the game is paused and not drawn, and game keys do nothing; "Back to game", Esc, or picking City or Testing ground in the lab's own copy of the view picker closes it and puts the pause back as it was.
+The view picker's Animation lab (top bar, 7.15), or opening the page with `#animlab` at the end of its address, shows a separate full-screen scene over the game. It is a spike to see how far simple procedural animation gets; nothing in it is part of the sim. Its figures and saved settings are also used to draw the people in play (Animated figures in play, below). While it is open the game is paused and not drawn, and game keys do nothing; "Back to game", Esc, or picking City or Testing ground in the lab's own copy of the view picker closes it and puts the pause back as it was.
 
 Five grey stick figures (about 1.8 m tall) each do one thing, side by side in a block about 15 m square: the walk, run and stairs loops one beside the other about 1.2 m apart, the ladder and the shooter in a column beside them:
 - Walk: a loop of two 4 m straights and 1.6 m half circles at 1.4 m/s.
@@ -395,11 +395,9 @@ Why: Chris, 2026-12-14: "a couple different stations on the test platform or tes
 
 Code: src/client/animLab/lab.ts (openAnimLab, the sliders, cameraInput), src/client/wheelCamera.ts (wheel and trackpad, shared with the game view), src/client/camera.ts (CameraRig minDist, maxDist, minPitch), stations.ts (the five stations, LAB_DEFAULTS), gait.ts (Walker), springs.ts (SpringPoint), ik.ts (solveTwoBone), figure.ts (Figure, BODY); src/client/loop.ts (runFrame skips while `game.lab`).
 
-### Animated figures in play (experiment, animation-test branch)
+### Animated figures in play
 
-This section describes the `animation-test` branch only; the main build draws every person as a box.
-
-With Settings' Animated figures on (`settings.animFigures`, default on), the living people nearest the point the camera looks at are drawn as the animation lab's stick figures instead of boxes: agents first, then everyone else by distance, at most 40 (**hard-coded** `MAX_LIVE`, src/client/view/liveFigures.ts). Everyone else, and the dead, stay boxes. The choice is made again every frame. The sim is not touched; the figures only read it, so replays and the state hash are unchanged.
+With Settings' Animated figures on (`settings.animFigures`, default on), the living people nearest the point the camera looks at are drawn as the animation lab's stick figures instead of boxes: agents first, then everyone else by distance, at most 40 (**hard-coded** `MAX_LIVE`, src/client/view/liveFigures.ts); and the dead nearest it, at most 24 (**hard-coded** `MAX_BODIES`). Everyone else stays a box (the dead lying on their side). The choice is made again every frame. The sim is not touched; the figures only read it, so replays and the state hash are unchanged.
 
 Each figure, every frame:
 - Stands where the unit is drawn (its smoothed position) on the floor of its layer, and moves its legs with the lab's walk settings below 2.6 m/s and the run's settings from 2.6 m/s, at the speed it actually covers; below 0.15 m/s it stands. Stride is scaled to that speed, between half and 1.4 times the gait's stride. A jump of more than 1.5 m in one frame (boarding, a new city) puts it straight there.
@@ -408,15 +406,17 @@ Each figure, every frame:
 - Without a target, carries its gun at a low ready; unarmed, swings its arms as in the lab.
 - Each shot the unit fires (from the sim's shot list) kicks the chest back and tips the muzzle up with that gun's lab recoil (Push back, Muzzle rise). The game's own muzzle flash and tracer still draw.
 - Reloading, the gun dips and the support hand goes to the magazine.
-- Takes the unit's colour; a selected agent glows. Health and status marks above an animated figure are raised 0.9 m, since the figure stands about 1.8 m tall against a 0.9 m box.
+- Dies (health 0): it falls limp, as if every muscle let go at once (src/client/view/ragdoll.ts). Each drawn point (head, shoulders, elbows, wrists, hips, knees, ankles, toes, heels) becomes a weight falling under gravity, held to the others only by the bones, which keep their length; the trunk stays rigid, the head can nod forward but not into the chest, a knee folds no tighter than 35° and an elbow 30°, a thigh can't swing up into the chest, and the knees start forward at 0.7 m/s so it folds at the knees rather than toppling straight. It keeps the speed it was moving at, and the latest hit on it still in the sim's shot list (the last 6 ticks) pushes its upper body away from the shooter: 0.6 m/s plus 1/30 m/s per point of the gun's damage (pistol about 1.2, rifle about 2.1), the full push on the head and shoulders, less down the body (hips 45%, knees 15%, feet none). Dying some other way (a blast, a car), there is no push. The floor stops each point and grips it as it slides; walls, cars and other bodies do not (a body can end partly inside a wall). Its gun is not drawn in its hands; the dropped gun is drawn on the ground as before. It moves only while play runs (paused, it hangs mid-fall; slow speeds slow it). Once every point is under 0.05 m/s for 0.4 s, or 5 s after it fell, it stops moving for good; tested falls lie still within 1 to 4 s. If the body is moved, it moves with it.
+- A body that died out of view (never drawn falling) is laid out when it first comes into the drawn set: stood where it lies, facing the way the sim faces it, and dropped with a 1 m/s push in a direction set by its id, run straight to rest. At most 2 a frame (about 3 ms each); a body waiting its turn is a box for those frames. A body that leaves the drawn set and comes back lies as it did.
+- Takes the unit's colour (an agent's body grey); a selected agent glows. No marks are drawn over a body. Health and status marks above an animated figure are raised 0.9 m, since the figure stands about 1.8 m tall against a 0.9 m box.
 
 The figures use the lab's settings as saved in this browser (springs, walk and run gaits, each gun's recoil), read when the page loads and again each time the lab closes, so tuning in the lab shows up in play.
 
 The figures are drawn at the lab's real size (about 1.8 m), twice the height of the boxes; buildings and cover were sized for the boxes.
 
-Why: Chris, 2026-12-14: "I'd like to try throwing the animations in to the actual gameplay, just to get a quick vibe check on what it could look like ... I think we can go a long way with this." He asked for it in a branch, so the main build stays as it is.
+Why: Chris, 2026-12-14: "I'd like to try throwing the animations in to the actual gameplay, just to get a quick vibe check on what it could look like ... I think we can go a long way with this." Tried on a branch first; after a look, "It actually works surprisingly well ... So let's land this", and on deaths: "when someone dies, it turns back into a little box. So that should be corrected to like a sprawled out person ... have the person fall naturally, as if ... their nervous system was turned off and they just drop, with the impact of the gun perhaps pushing them back." No knee hinge rule: one that kept knees bending forward fought the floor and the fold limit and threw bodies back up; without it a lying leg ends at most a few centimetres past straight.
 
-Code: src/client/view/liveFigures.ts (LiveFigure, LiveFigures), src/client/view/units.ts (sync), src/client/animLab/savedTune.ts (loadTune).
+Code: src/client/view/liveFigures.ts (LiveFigure, LiveFigures, killingPush), src/client/view/ragdoll.ts (Ragdoll, DEATH_PUSH), src/client/view/units.ts (sync), src/client/animLab/figure.ts (Skeleton, drawSkeleton), src/client/animLab/savedTune.ts (loadTune).
 
 ## 7.9 Selection
 

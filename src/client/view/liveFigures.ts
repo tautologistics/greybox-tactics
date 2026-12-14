@@ -1,4 +1,4 @@
-// Animated figures in play (animation-test branch, an experiment): the
+// Animated figures in play: the
 // animation lab's stick figures stand in for the game's box figures, driven
 // by what each unit is doing. The sim is untouched; this only reads it.
 //
@@ -11,26 +11,37 @@
 //   without one it carries its gun at a low ready; unarmed, its arms swing;
 // - each shot it fires (world.shots) kicks the body and tips the muzzle,
 //   with the held gun's lab recoil; the game's own flash and tracer still draw;
-// - reloading, the gun dips and the support hand goes to the magazine.
+// - reloading, the gun dips and the support hand goes to the magazine;
+// - dead, it falls limp (view/ragdoll.ts), pushed back by the shot that
+//   killed it, and stays lying where it came to rest.
 // The settings are the lab's as saved in this browser (springs, walk and run
 // gaits, each gun's recoil), so tuning in the lab shows up here.
-// Only the MAX_LIVE units nearest the view centre are drawn this way (agents
-// first); the rest, and the dead, stay boxes.
+// Only the MAX_LIVE living units nearest the view centre are drawn this way
+// (agents first), and the MAX_BODIES nearest dead; the rest stay boxes.
 
 import * as THREE from 'three';
 import { WEAPONS } from '../../content/combat.ts';
 import type { Unit, World } from '../../sim/index.ts';
 import { AGENT } from '../../sim/index.ts';
-import { BODY, type PoseTargets, seatedGrip } from '../animLab/figure.ts';
+import { BODY, type PoseTargets, seatedGrip, type Skeleton } from '../animLab/figure.ts';
 import { type GaitTune, type Ground, Walker } from '../animLab/gait.ts';
 import { labGun } from '../animLab/labWeapons.ts';
 import { loadTune } from '../animLab/savedTune.ts';
 import { type LabTune, Station, torso } from '../animLab/stations.ts';
+import { DEATH_PUSH, Ragdoll } from './ragdoll.ts';
 import { standY } from '../height.ts';
 import type { UnitPose } from './units.ts';
 
 /** Most units drawn as animated figures at once. */
 export const MAX_LIVE = 40;
+/** Most dead bodies drawn as lying figures at once. */
+export const MAX_BODIES = 24;
+/** Bodies that died out of view are laid out at most this many a frame: each
+ *  is run until it lies still at once, about 3 ms in tests. */
+const LAY_OUT_PER_FRAME = 2;
+/** A body that died out of view falls with this push (m/s), its way turned
+ *  by its id so bodies don't all lie the same way. */
+const UNSEEN_PUSH = 1;
 /** From this speed (m/s) the run's settings drive the legs, below it the walk's. */
 const RUN_FROM = 2.6;
 /** Below this speed (m/s) the figure stands still. */
@@ -76,6 +87,9 @@ class LiveFigure extends Station {
   /** A shot went off this frame: kick once the targets are set. */
   private shotPending = false;
   private fresh = true;
+  /** Set once it has died: its limp body, and where the unit lay when it fell. */
+  ragdoll: Ragdoll | null = null;
+  readonly lyingAt = new THREE.Vector3();
 
   constructor() {
     super('live', new THREE.Vector3());
@@ -113,6 +127,36 @@ class LiveFigure extends Station {
     // paused: hold the pose (the springs need time to move)
     if (dt > 0 || this.teleported) this.update(Math.max(dt, 1e-4), tune);
   }
+
+  /** How it was moving (m/s along the ground), for a body that falls. */
+  velocity(): THREE.Vector3 {
+    return this.heading.clone().multiplyScalar(this.speed);
+  }
+
+  /** It died: from here its body falls limp, starting from how it was last
+   *  drawn (or standing at `at`, for one never drawn alive). */
+  fall(push: THREE.Vector3, at: THREE.Vector3, floor: (x: number, z: number) => number): void {
+    const from = this.figure.lastSkeleton;
+    if (!from) return;
+    this.ragdoll = new Ragdoll(from, this.velocity(), push, floor);
+    this.lyingAt.copy(at);
+  }
+
+  /** Move its limp body on and draw it; a body that was moved is moved with it. */
+  lie(at: THREE.Vector3, dt: number): void {
+    const ragdoll = this.ragdoll!;
+    const moved = at.clone().sub(this.lyingAt).setY(0);
+    const shifted = moved.lengthSq() > 1e-6;
+    if (shifted) {
+      ragdoll.shift(moved);
+      this.lyingAt.copy(at);
+    }
+    if (ragdoll.settled && !shifted && this.drawnAtRest) return;
+    ragdoll.step(dt);
+    this.figure.drawSkeleton(ragdoll.skeleton());
+    this.drawnAtRest = ragdoll.settled;
+  }
+  private drawnAtRest = false;
 
   /** It fired: kick and tip the muzzle as the held gun's lab recoil says. */
   fired(): void {
@@ -232,24 +276,31 @@ export class LiveFigures {
   private shotsTick = -1;
   private chosen = new Set<number>();
   private used = new Set<number>();
+  /** Bodies laid out this frame (died out of view). */
+  private laidOut = 0;
+  /** Each fallen body's points once it lay still, and where its unit lay,
+   *  so a body that leaves the drawn set and comes back lies the same way. */
+  private readonly atRest = new Map<number, { points: Skeleton; at: THREE.Vector3 }>();
 
   constructor(scene: THREE.Scene) {
     this.scene = scene;
   }
 
-  /** Pick which units are drawn this way this frame: living ones, agents
-   *  first, then the nearest to (x, z) in scene metres. Re-reads the lab's
-   *  saved settings now and then, so a change in the lab shows. */
+  /** Pick which units are drawn this way this frame: of the living, agents
+   *  first, then the nearest to (x, z) in scene metres; of the dead, the
+   *  nearest. */
   choose(world: World, shown: (unit: Unit) => boolean, x: number, z: number): Set<number> {
-    const candidates = world.units.filter((unit) => unit.hp > 0 && shown(unit));
-    candidates.sort((a, b) => {
+    const away = (unit: Unit): number => (unit.x / 1000 - x) ** 2 + (unit.y / 1000 - z) ** 2;
+    const living = world.units.filter((unit) => unit.hp > 0 && shown(unit));
+    living.sort((a, b) => {
       if ((a.kind === AGENT) !== (b.kind === AGENT)) return a.kind === AGENT ? -1 : 1;
-      const da = (a.x / 1000 - x) ** 2 + (a.y / 1000 - z) ** 2;
-      const db = (b.x / 1000 - x) ** 2 + (b.y / 1000 - z) ** 2;
-      return da - db;
+      return away(a) - away(b);
     });
-    this.chosen = new Set(candidates.slice(0, MAX_LIVE).map((unit) => unit.id));
+    const dead = world.units.filter((unit) => unit.hp <= 0 && shown(unit));
+    dead.sort((a, b) => away(a) - away(b));
+    this.chosen = new Set([...living.slice(0, MAX_LIVE), ...dead.slice(0, MAX_BODIES)].map((unit) => unit.id));
     this.used = new Set();
+    this.laidOut = 0;
     return this.chosen;
   }
 
@@ -257,30 +308,78 @@ export class LiveFigures {
   drive(world: World, unit: Unit, pose: UnitPose, dt: number, colour: number, emissive: number): boolean {
     if (!this.chosen.has(unit.id)) return false;
     let figure = this.figures.get(unit.id);
-    if (!figure) {
-      figure = new LiveFigure();
-      figure.figure.showJoints(false);
-      this.figures.set(unit.id, figure);
-      this.scene.add(figure.group);
+    const map = world.map;
+    const layer = unit.layer;
+    const floor = (fx: number, fz: number): number => (layer ? standY(map, layer, fx * 1000, fz * 1000) : 0);
+    const at = new THREE.Vector3(pose.x, pose.floor, pose.z);
+    if (unit.hp <= 0) return this.driveBody(world, unit, figure, at, floor, dt, colour, pose.yaw);
+    if (figure?.ragdoll) {
+      // alive again (or another unit with its id): start over
+      this.drop(unit.id, figure);
+      figure = undefined;
     }
+    if (!figure) figure = this.add(unit.id);
     this.used.add(unit.id);
     figure.figure.setColour(colour, emissive);
     const target = unit.target ? world.units.find((other) => other.id === unit.target && other.hp > 0) : undefined;
-    const map = world.map;
-    const layer = unit.layer;
     figure.step(
       {
-        at: new THREE.Vector3(pose.x, pose.floor, pose.z),
+        at,
         facing: new THREE.Vector3(Math.sin(pose.yaw), 0, Math.cos(pose.yaw)),
         aimAt: target ? new THREE.Vector3(target.x / 1000, (target.layer ? standY(map, target.layer, target.x, target.y) : 0) + AIM_HEIGHT, target.y / 1000) : null,
         gunId: unit.weapon >= 0 ? (WEAPONS[unit.weapon]?.id ?? null) : null,
         reloading: unit.reloading > 0,
-        floor: (fx, fz) => (layer ? standY(map, layer, fx * 1000, fz * 1000) : 0),
+        floor,
       },
       dt,
       this.tune,
     );
     return true;
+  }
+
+  /** A dead unit: its figure falls limp the moment it dies, pushed by the
+   *  shot that killed it; a body that died out of view is laid out at once
+   *  (a few a frame; false until its turn, so it stays a box till then). */
+  private driveBody(world: World, unit: Unit, existing: LiveFigure | undefined, at: THREE.Vector3, floor: (x: number, z: number) => number, dt: number, colour: number, yaw: number): boolean {
+    let figure = existing;
+    if (!figure || (!figure.ragdoll && !figure.figure.lastSkeleton)) {
+      const rest = this.atRest.get(unit.id);
+      if (!rest && this.laidOut >= LAY_OUT_PER_FRAME) return false;
+      figure = figure ?? this.add(unit.id);
+      if (rest) {
+        figure.figure.drawSkeleton(rest.points);
+        figure.fall(new THREE.Vector3(), rest.at, floor);
+        figure.ragdoll!.settled = true;
+      } else {
+        // never drawn alive: stand it where it lies, then let it fall
+        this.laidOut++;
+        const facing = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+        figure.step({ at, facing, aimAt: null, gunId: null, reloading: false, floor }, 0, this.tune);
+        const turn = ((unit.id * 2654435761) % 360) * (Math.PI / 180);
+        figure.fall(facing.clone().applyAxisAngle(UP, turn).multiplyScalar(UNSEEN_PUSH), at, floor);
+        figure.ragdoll!.settle();
+      }
+    } else if (!figure.ragdoll) figure.fall(killingPush(world, unit), at, floor);
+    this.used.add(unit.id);
+    figure.figure.setColour(colour, 0);
+    figure.lie(at, dt);
+    if (figure.ragdoll!.settled && !this.atRest.has(unit.id)) this.atRest.set(unit.id, { points: figure.ragdoll!.skeleton(), at: figure.lyingAt.clone() });
+    return true;
+  }
+
+  /** A new figure for this unit, in the scene. */
+  private add(id: number): LiveFigure {
+    const figure = new LiveFigure();
+    figure.figure.showJoints(false);
+    this.figures.set(id, figure);
+    this.scene.add(figure.group);
+    return figure;
+  }
+
+  private drop(id: number, figure: LiveFigure): void {
+    this.scene.remove(figure.group);
+    figure.dispose();
+    this.figures.delete(id);
   }
 
   /** After the units: kick the figures that fired since last time, and drop
@@ -291,12 +390,7 @@ export class LiveFigures {
       this.figures.get(shot.from)?.fired();
     }
     for (const shot of world.shots) this.shotsTick = Math.max(this.shotsTick, shot.tick);
-    for (const [id, figure] of this.figures) {
-      if (this.used.has(id)) continue;
-      this.scene.remove(figure.group);
-      figure.dispose();
-      this.figures.delete(id);
-    }
+    for (const [id, figure] of this.figures) if (!this.used.has(id)) this.drop(id, figure);
   }
 
   /** Read the lab's saved settings again (after the lab closes). */
@@ -311,6 +405,20 @@ export class LiveFigures {
       figure.dispose();
     }
     this.figures.clear();
+    this.atRest.clear();
     this.shotsTick = -1;
   }
+}
+
+/** The push (m/s along the ground) of the latest hit on this unit still in
+ *  the shot list: away from the shooter, harder for a harder-hitting gun.
+ *  None if it died some other way (a blast, a car). */
+function killingPush(world: World, unit: Unit): THREE.Vector3 {
+  let shot: World['shots'][number] | undefined;
+  for (const s of world.shots) if (s.to === unit.id && s.hit && (!shot || s.tick >= shot.tick)) shot = s;
+  if (!shot) return new THREE.Vector3();
+  const away = new THREE.Vector3(shot.x1 - shot.x0, 0, shot.y1 - shot.y0);
+  if (away.lengthSq() < 1) return new THREE.Vector3();
+  const damage = WEAPONS[shot.weapon]?.damage ?? 0;
+  return away.normalize().multiplyScalar(DEATH_PUSH.base + DEATH_PUSH.perDamage * damage);
 }

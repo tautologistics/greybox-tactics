@@ -156,7 +156,7 @@ export class UnitFigures {
   private agentDeadMat = new THREE.MeshLambertMaterial({ color: 0x5a5a5a });
   private crowds: Record<number, Crowd>;
   readonly marks: OverheadMarks;
-  /** The animation lab's figures standing in for the nearest boxes (experiment). */
+  /** The animation lab's figures standing in for the nearest boxes, living and dead. */
   readonly live: LiveFigures;
   /** Draw the nearest living units as animated figures. */
   animated = true;
@@ -222,8 +222,8 @@ export class UnitFigures {
       if (!shown) continue;
       const pose = unitPose(world, unit, i, prev, alpha);
       const isSelected = selected.has(unit.id);
-      const colour = agent ? (isSelected ? 0xffffff : 0xd8d8d8) : (LOOKS[unit.kind]?.colour(unit, world) ?? 0x8a8a8a);
-      const animated = unit.hp > 0 && this.live.drive(world, unit, pose, animDt, colour, agent && isSelected ? 0x0a3d5c : 0);
+      const colour = agent ? (unit.hp <= 0 ? 0x5a5a5a : isSelected ? 0xffffff : 0xd8d8d8) : (LOOKS[unit.kind]?.colour(unit, world) ?? 0x8a8a8a);
+      const animated = this.live.drive(world, unit, pose, animDt, colour, agent && isSelected ? 0x0a3d5c : 0);
       if (agent) this.drawAgent(agent, unit, pose, isSelected, animated);
       else this.drawInCrowd(unit, pose, animated);
     }
@@ -258,7 +258,7 @@ export class UnitFigures {
     if (!look || !crowd) return;
     const dead = unit.hp <= 0;
     if (animated) {
-      if (look.marks) this.crowdMarks(unit, pose.x, pose.floor + LIVE_MARKS_LIFT, pose.z);
+      if (!dead && look.marks) this.crowdMarks(unit, pose.x, pose.floor + LIVE_MARKS_LIFT, pose.z);
       return;
     }
     scratch.quat.setFromEuler(scratch.euler.set(0, pose.yaw, dead ? Math.PI / 2 : 0, 'YXZ'));

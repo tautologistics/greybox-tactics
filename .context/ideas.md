@@ -116,3 +116,5 @@
 - **Explosion heat ripple** (Chris, 2026-12-14): a mirage-like distortion, ripples spreading out in a sphere "as the air compresses and the heat propagates." A render-side screen effect (refraction pass), fits the render-plugin seam.
 - **Per-gun recoil** (Chris, 2026-12-14): each weapon carries its own Push back and Muzzle rise for the animation (a long rifle rises less than a pistol for the same push), tuned by hand rather than derived from length and mass. Needs the game's figures animated with the lab's rig; the two values would sit with each weapon's client-side look, not in the sim.
 - **Weapon workbench** (Chris, 2026-12-14): a version of the animation lab's shooter for tuning weapon physics and balance: per-gun recoil and spread, hole groups on a target at set ranges, perhaps compared against the game's hit chance (src/sim/cover.ts). For now the lab's shooter cycles the five guns, each with its own recoil and Spread.
+
+- Lying bodies as one mesh: merge a settled body's segments into one geometry (or instance them), since 24 bodies at ~30 meshes each add draw calls. Also let bodies collide with walls and each other.

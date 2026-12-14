@@ -107,6 +107,31 @@ export interface LimbSolve {
   limit: number;
 }
 
+/** Every drawn point of a figure, in its own space: what a pose solves to,
+ *  and what a limp body (view/ragdoll.ts) moves directly. The pelvis and
+ *  chest are the middles of the hips and of the shoulders. */
+export interface Skeleton {
+  pelvis: THREE.Vector3;
+  chest: THREE.Vector3;
+  head: THREE.Vector3;
+  hipL: THREE.Vector3;
+  hipR: THREE.Vector3;
+  kneeL: THREE.Vector3;
+  kneeR: THREE.Vector3;
+  ankleL: THREE.Vector3;
+  ankleR: THREE.Vector3;
+  toeL: THREE.Vector3;
+  toeR: THREE.Vector3;
+  heelL: THREE.Vector3;
+  heelR: THREE.Vector3;
+  shoulderL: THREE.Vector3;
+  shoulderR: THREE.Vector3;
+  elbowL: THREE.Vector3;
+  elbowR: THREE.Vector3;
+  wristL: THREE.Vector3;
+  wristR: THREE.Vector3;
+}
+
 /** One drawn figure. */
 export class Figure {
   readonly group = new THREE.Group();
@@ -116,6 +141,8 @@ export class Figure {
   /** The four limbs as the last pose solved them: left leg, right leg, left
    *  arm, right arm. */
   readonly solved: LimbSolve[] = [];
+  /** The points the last pose or skeleton was drawn at. */
+  lastSkeleton: Skeleton | undefined;
   private readonly gun = new THREE.Group();
   private gunMag: THREE.Mesh;
   private handMag: THREE.Mesh;
@@ -255,28 +282,27 @@ export class Figure {
     const toeR = footAt(footEndR, FOOT.toe, -FOOT.sole, t.footPitchR ?? 0);
     const heelL = footAt(footEndL, -FOOT.heel, -FOOT.sole, t.footPitchL ?? 0);
     const heelR = footAt(footEndR, -FOOT.heel, -FOOT.sole, t.footPitchR ?? 0);
-    const pairs: [THREE.Vector3, THREE.Vector3, number][] = [
-      [hipL, kneeL, 0.06],
-      [kneeL, footEndL, 0.05],
-      [hipR, kneeR, 0.06],
-      [kneeR, footEndR, 0.05],
-      [footEndL, toeL, 0.035],
-      [footEndR, toeR, 0.035],
-      [heelL, toeL, 0.03],
-      [heelR, toeR, 0.03],
-      [t.pelvis, t.chest, 0.09],
-      [t.chest, t.head, 0.04],
-      [shoulderL, shoulderR, 0.05],
-      [hipL, hipR, 0.06],
-      [shoulderL, elbowL, 0.045],
-      [elbowL, wristL, 0.04],
-      [shoulderR, elbowR, 0.045],
-      [elbowR, wristR, 0.04],
-    ];
-    for (let i = 0; i < pairs.length; i++) placeSegment(this.segments[i], ...pairs[i]);
-    const marks = [hipL, hipR, kneeL, kneeR, footEndL, footEndR, shoulderL, shoulderR, elbowL, elbowR, wristL, wristR];
-    for (let i = 0; i < marks.length; i++) this.joints[i].position.copy(marks[i]);
-    this.head.position.copy(t.head);
+    this.place({
+      pelvis: t.pelvis,
+      chest: t.chest,
+      head: t.head,
+      hipL,
+      hipR,
+      kneeL,
+      kneeR,
+      ankleL: footEndL,
+      ankleR: footEndR,
+      toeL,
+      toeR,
+      heelL,
+      heelR,
+      shoulderL,
+      shoulderR,
+      elbowL,
+      elbowR,
+      wristL,
+      wristR,
+    });
     if (t.aim) {
       this.gun.visible = true;
       // Orient from the aim and world up directly. (Object3D.lookAt takes a
@@ -291,6 +317,41 @@ export class Figure {
     } else this.gun.visible = false;
     this.handMag.visible = !!t.magInHand;
     if (t.magInHand) this.handMag.position.copy(wristL);
+  }
+
+  /** Draw these points as they are, with no gun in the hands (a limp body:
+   *  the dropped gun is the game's to draw). */
+  drawSkeleton(points: Skeleton): void {
+    this.gun.visible = false;
+    this.handMag.visible = false;
+    this.place(points);
+  }
+
+  /** Place every segment, joint mark and the head at these points. */
+  private place(p: Skeleton): void {
+    const pairs: [THREE.Vector3, THREE.Vector3, number][] = [
+      [p.hipL, p.kneeL, 0.06],
+      [p.kneeL, p.ankleL, 0.05],
+      [p.hipR, p.kneeR, 0.06],
+      [p.kneeR, p.ankleR, 0.05],
+      [p.ankleL, p.toeL, 0.035],
+      [p.ankleR, p.toeR, 0.035],
+      [p.heelL, p.toeL, 0.03],
+      [p.heelR, p.toeR, 0.03],
+      [p.pelvis, p.chest, 0.09],
+      [p.chest, p.head, 0.04],
+      [p.shoulderL, p.shoulderR, 0.05],
+      [p.hipL, p.hipR, 0.06],
+      [p.shoulderL, p.elbowL, 0.045],
+      [p.elbowL, p.wristL, 0.04],
+      [p.shoulderR, p.elbowR, 0.045],
+      [p.elbowR, p.wristR, 0.04],
+    ];
+    for (let i = 0; i < pairs.length; i++) placeSegment(this.segments[i], ...pairs[i]);
+    const marks = [p.hipL, p.hipR, p.kneeL, p.kneeR, p.ankleL, p.ankleR, p.shoulderL, p.shoulderR, p.elbowL, p.elbowR, p.wristL, p.wristR];
+    for (let i = 0; i < marks.length; i++) this.joints[i].position.copy(marks[i]);
+    this.head.position.copy(p.head);
+    this.lastSkeleton = p;
   }
 }
 
