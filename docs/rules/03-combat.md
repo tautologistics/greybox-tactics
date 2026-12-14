@@ -1,0 +1,525 @@
+# 3. Combat
+
+This chapter covers everything that happens once guns come out: who may shoot whom, how a shooter picks a target, when a line of fire is clear, how cover, height, movement and suppression change the chance to hit, how much a hit takes off, ammo and reloading, and what happens when someone goes down. It also covers the two things a shot does to the police side of the game (the shooter's wanted time and the squad's wanted points), but not how the police respond to them.
+
+Source: `src/sim/fighting.ts`, `src/sim/lineOfFire.ts`, `src/sim/cover.ts` (hit chance and cover), `src/sim/loadout.ts` (weapons carried, ammo), `src/content/combat.ts` (WEAPONS, UNIT_TYPES, FIGHT_PACE, ENEMY_RAMP, SUPPRESS, REACTION, HEIGHT, COVER_PENALTY), `src/content/agents.ts` (STAT_EFFECT), `src/sim/police.ts` (policeFoe, policeKnows, earnWanted), `src/sim/awareness.ts` (knowsAgent, alertGroup), `src/client/tuning.ts` (Tuning panel ids).
+
+Pointers to other chapters: how agents move in a fight (stepping into cover, Pursue bounding forward, helping squadmates, going back to their post) is chapter 2. How the police react to wanted agents and wanted points is chapter 5. Car damage, car fires, blasts from exploding cars and run-overs are chapter 6. How gangs and police come to be on alert, and how squads come to know the agents by sight, is the awareness material (gang and police awareness meters); this chapter only uses the results.
+
+## The combat pass each tick
+
+Combat is resolved once per tick (20 ticks a second), after every unit has thought and moved. It runs over every unit in the world's unit list, in list order (creation order), so a unit earlier in the list fires first within a tick, and a unit killed earlier in the pass does not fire that tick.
+
+1. Shot records older than 6 ticks (0.3 s) are dropped (**hard-coded** (src/sim/fighting.ts, resolveCombat)).
+2. For each unit, in list order:
+   1. Its suppression drains by `SUPPRESS.decay` (see Suppression). This happens for every unit, dead or unarmed included.
+   2. A dead unit (health 0) or an unarmed one (no weapon in hand) does nothing more.
+   3. If its cooldown is above zero, the cooldown counts down by one tick and the unit does nothing else this tick. If this brings a running reload to zero, that gun's magazine is filled. If the unit is reloading a gun that is not the one in hand (a top-up of a spare), then every 10 ticks (on ticks where tick + unit id is a multiple of 10, **hard-coded** (src/sim/fighting.ts, resolveCombat)) it checks for a target, and if it finds one the spare's reload is abandoned (the spare keeps the rounds it had).
+   4. Otherwise it chooses a target (see Choosing a target) and records it as its current target. If it has a target and is standing still, it also records the cover it holds against that target (display only; see Cover).
+   5. No target: an agent with a Fire here order may fire at the bare spot (see Fire here at a bare spot). Otherwise, if the unit has had no target and fired no shot for `TOPUP_AFTER` ticks, it tops up its guns (see Ammo). Done for this tick.
+   6. With a target: the unit is marked busy this tick, picks the best gun for the target (see Choosing a gun), and then does one of: reload the gun in hand if it is empty and no better loaded gun reaches; swap guns; or fire if the gun in hand reaches the target.
+
+The cooldown is one counter shared by firing, reloading, swapping guns and the reaction delay. Because a unit spends the tick on which the counter reaches zero doing nothing, the real gap from one action to the next is the cooldown plus one tick. For example a cooldown of 5 ticks means a shot every 6 ticks.
+
+Code: `src/sim/tick.ts` stepWorld; `src/sim/fighting.ts` resolveCombat.
+
+## Who counts as an enemy of whom
+
+A shooter treats a target as an enemy by these checks, tried in this order. The first that gives an answer decides.
+
+1. If either side is a civilian: not an enemy. Civilians never shoot and are never shot at on purpose.
+2. If the shooter is riding a vehicle and may not fire from it: not an enemy (nobody is). Anyone aboard a train may fire out of its windows. In a car, only an agent may fire, and only as a passenger, or as the driver once the car has stopped (speed 0); never from a wrecked car or a car that no longer exists. So gang members and officers never fire from cars.
+3. If the target rides a car that no longer exists: not an enemy. Otherwise people in cars and on trains can be targets (see Damage for how the vehicle shields them).
+4. Shooter is an officer: the target is an enemy if it is not an officer and either it is a police foe (below) or, for an agent, the officer's squad knows that agent by sight.
+5. Shooter is an agent and target is an officer: an enemy if the agent is a police foe, or the officer is engaging agents (below).
+6. Target is an officer and the shooter is a gang member: an enemy if the gang member is a police foe.
+7. Shooter is a gang member and target is an agent: an enemy if the gang's side is not set to Hold fire or this gang member is alerted, and the gang squad knows the agent (below).
+8. Otherwise: an enemy only if the shooter is an agent and the target is a gang member. Agents always count gang members as enemies, alerted or not.
+
+Everything not listed is not an enemy: agents never shoot agents, officers never shoot officers, and gang members never shoot gang members, even from a different gang.
+
+Summary table (shooter in rows):
+
+| Shooter \ Target | Agent | Gang member | Officer |
+|---|---|---|---|
+| Agent | never | always | if this agent is a police foe, or the officer is engaging agents |
+| Gang member | if (gang side not Hold fire, or this member alerted) and its squad knows the agent | never | if this gang member is a police foe |
+| Officer | if the agent is a police foe, or the officer's squad knows the agent | if the gang member is a police foe | never |
+
+Terms used above:
+
+- **Wanted**: the unit's wanted timer is running (it fired within the last 20 s; see Wanted time), or the police side is set to Shoot on sight and the unit is an agent or a gang member.
+- **Police foe**, for a gang member: the police are not corrupt, and the gang member is alerted or wanted.
+- **Police foe**, for an agent: the agent is wanted, or the police are corrupt and some living, alerted gang member currently has this agent as its target.
+- **A police squad knows an agent by sight**: the police side is not set to Stay out, and that squad's awareness meter is at `AWARE.know` (500 of 1000) or above (**tunable** `AWARE.know`, Tuning > Gangs > Awareness > "Knows you on sight at"; police use the gangs' threshold). Only agents can be known this way.
+- **A gang squad knows an agent**: the agent is not in Covert stance, or the agent's wanted timer is running, or the squad's awareness meter is at `AWARE.know` or above.
+- **An officer is engaging agents** (police rules added 2026-12-14): the officer is alerted, and either its current target is an agent (any agent, not necessarily the one asking) or its squad knows this agent by sight.
+
+Switches that change these rules:
+
+- Corrupt police: **setting** "Settings > Corrupt police" (`settings.corrupt`, default off), passed to the sim as **world option** `opts.corrupt` (sim default off). With it on, police and gangs never count each other as foes, and an agent a gang member is shooting at counts as a police foe.
+- The testing ground's posture buttons set a side's posture (`world.posture`, gangs first, police second; 0 Hold fire / Stay out, 1 Normal, 2 Hunt / Shoot on sight; default Normal for both). They are a sim command, so they are logged and replayed. Gang posture Hold fire stops unalerted gang members from counting agents as enemies; police posture Stay out means no police squad knows anyone by sight; police posture Shoot on sight makes every agent and gang member count as wanted.
+
+An attack order overrides all of this for the agent given it: the ordered target (a gang member or officer, the only kinds an attack order accepts) can be hit even when it is not an enemy (see Line of fire, "can hit"). A Fire here order also shoots gang members and officers in its zone whether or not they are enemies (see Choosing a target).
+
+Why:
+- Police versus agents (decisions.md, 2026-12-14 "Police as a threat; recognition wears off"): "Agents count an officer as an enemy only while that agent is wanted (policeFoe), or while the officer is going after agents: shooting at one, or alert with its squad knowing the agent (policeEngaging in lineOfFire.ts). Recognition alone (policeKnows) no longer makes agents open fire. Police still shoot agents they know by sight; gang/police relations unchanged." The code comment cites Chris, 2026-12-14: "recognition alone is no reason to open fire". The decision takes "active wanted level" to mean the agent's own wanted time for who agents may fire on.
+- Police versus gangs (decisions.md, 2026-12-13): Chris wanted cops and gangs to be aggressive to each other when there is a battle or weapons drawn, "unless a story includes corruption"; corrupt police are "not just off but aligned" with the gangs.
+- Drive-bys (decisions.md, 2026-12-13 "Cars: damage, run-overs, drive-bys, arrivals"): an agent may fire from a car as a passenger, or as the driver once stopped; riders are targetable.
+- Trains (decisions.md, 2026-12-13 "Trains part two"): anyone aboard shoots out and can be shot.
+
+Code: `src/sim/lineOfFire.ts` isEnemy, policeEngaging, firesFromCar; `src/sim/police.ts` wantedBy, policeFoe, policeKnows; `src/sim/awareness.ts` knowsAgent; `src/sim/gangs.ts` gangFighting; `src/sim/orders.ts` (attack command).
+
+## Choosing a target
+
+A unit chooses a target only on ticks when its cooldown is zero (see The combat pass). It tries these in order:
+
+1. A gang member or officer that is not alerted chooses nothing. (How they become alerted is the awareness material. Agents have no alert state and are always ready.)
+2. An agent with a Fire here order uses the Fire here choice (below) and nothing else.
+3. An agent with no attack order whose stance does not fire at will (Covert; **fixed** `STANCES.fireAtWill` (src/content/combat.ts)) chooses nothing, even when shot at, unless it has a Guard order. A Covert guard only considers enemies inside its guard ring.
+4. An agent with an attack order takes the ordered target if it can hit it now. If it cannot, it falls through to the normal choice below, so while it closes in it shoots other enemies in reach. This applies to a Covert agent with an attack order too: it is not limited to its guard ring or held back by its stance while the ordered target is out of reach.
+5. Sticky target: if the unit already has a target and can still hit it, it keeps it, except on its re-evaluation tick, which comes once every 20 ticks (1 s), on ticks where tick + unit id is a multiple of 20 (**hard-coded** (src/sim/fighting.ts, pickTarget)). Because the unit only reaches this step on ticks when it is ready to fire, a unit firing without a break re-evaluates only when a ready tick lands on its slot. With a shot every 6 ticks (SMG, machine pistol) that happens within about 3 s or, depending on the phase, not at all until a reload or swap shifts the timing; the same holds for other guns whose shot gap shares a factor with 20.
+6. Otherwise it scores every living unit that is an enemy, within reach (the longest range of any gun it carries, stretched by the high ground), with a clear line of fire (and, for a Covert guard, inside the guard ring), and takes the highest score. On a tie the first in the unit list wins.
+
+Score:
+
+score = tactics × threat − (100 − tactics) × distance(mm) / 10
+
+- `tactics` is the shooter's type's target sense, 0 to 100 (see Unit types): agents 70 (**tunable** `agent.tactics`, Tuning > Agents > Senses and fighting > "Target sense"), gang members 25 (**tunable** `gang.tactics`, Tuning > Gangs > Fighting > "Target sense"), officers 45 (**tunable** `cop.tactics`, Tuning > Police > Fighting > "Target sense"). 0 shoots whoever is closest, 100 the biggest threat.
+- `threat` is how dangerous the candidate is to the shooter (**hard-coded** (src/sim/fighting.ts, threatPosedBy)):
+  - unarmed: 0;
+  - otherwise weapon damage × 2000 / weapon cooldown (the table's own numbers, before Fight pace): pistol 3000, SMG 5500, long rifle 2142, shotgun 4444, machine pistol 4500;
+  - plus half again if the candidate's current target is this shooter;
+  - plus a third again (of the running total) if the candidate is below a third of its maximum health.
+- Distance is between unit centres, in millimetres. Each metre of distance costs (100 − tactics) × 100 points: 3000 for an agent, 7500 for a gang member, 5500 for an officer. So for a gang member, an enemy 10 m further off needs 30,000 more points of tactics × threat, which is 1200 threat points at tactics 25.
+
+Choosing does not check facing or whether the shooter has spotted that particular unit: any enemy within gun reach with a clear line of fire can be chosen. A long rifle (45 m) can therefore pick targets well beyond the spotting ranges (24 to 28 m).
+
+Fire here choice (agent with a Fire here order):
+
+1. The nearest living gang member or officer inside the order's zone (within the zone radius of its centre) that the agent can shoot: within reach of its longest gun (stretched by the high ground) with a clear line of fire. Alerted or not, enemy or not, whatever the stance.
+2. If there is none and the stance fires at will (not Covert): the nearest unit that is shooting at this agent, is an enemy and can be shot.
+3. Otherwise no target, and the agent fires at the spot itself (see Fire here at a bare spot).
+
+The zone radius comes from the order (a plain tap gives 3 m, **tunable** `DUTY.fireRadius`, Tuning > Agents > Location orders > "Fire here: zone on a tap"; dragging sets 2 to 40 m, chapter 2).
+
+Why:
+- Score (decisions.md, 2026-12-12 "Target choice: threat versus distance"): "Each shooter scores enemies in range as tactics x threat minus (100 - tactics) x distance. Threat is firepower per second, +50% if it is aiming at the shooter, +33% if nearly dead." "An attack order overrides the score. Targets are re-picked once a second so fire doesn't flicker. Chris wants this to become a per-agent skill." The threat comment in the code adds that "nearly dead" matters because "one more hit removes its gun from the fight".
+- Covert holds fire (code comment and decisions.md, 2026-12-14 "Covert, Engage, Pursue"): "a covert agent never answers fire or breaks cover on its own" (Chris); "only attack and location orders make it fight".
+- Fire here (decisions.md, 2026-12-13 "Time to think, see-through buildings, location orders"): targets "any hostile or officer in the zone in line of fire, alerted or not, whatever the stance".
+
+Code: `src/sim/fighting.ts` pickTarget, threatPosedBy; `src/sim/mission.ts` zoneTarget, inZone; `src/sim/squad.ts` canShoot.
+
+## Line of fire
+
+"Can hit" (used for attack-order targets and the sticky target) means all of: the target is alive; the shooter holds a gun; the target is an enemy or the shooter's attack-order target; the distance is within the longest range of any gun the shooter carries (stretched by the high ground, see Height); and the line of fire is clear.
+
+The line of fire is checked on the tile grid (1 tile = 1 m):
+
+1. **Train carriages** block first. A carriage's body is a box 8.4 m long (**hard-coded** `TRAIN.carLength` (src/sim/transit.ts)) and 2.6 m wide (half-width 1300 mm, **hard-coded** (src/sim/lineOfFire.ts, trainBlocks)), standing from the rail deck (6 m up, **hard-coded** `RAIL_HEIGHT` (src/sim/mapRaised.ts)) to 3 m above it (**hard-coded** (src/sim/lineOfFire.ts, trainBlocks)). The line runs between the two units' eye heights (floor + `HEIGHT.eye`). If the part of the line that crosses a carriage's footprint passes through that height band, the shot is blocked. A carriage the shooter or target is inside never blocks (they shoot out of it and are shot through it), but another carriage still can. Only lines of fire are blocked this way, not sight.
+2. **Across levels**: if either unit is on a roof or raised walkway, or aboard a train, the line runs as a straight slope between the two eye heights (floor height + 1.7 m, **fixed** `HEIGHT.eye` (src/content/combat.ts), 17 dm). A tile on the way blocks only if it is a solid obstacle (a blocked tile that is not a low obstacle) at least as tall as the line where the line crosses it. No leaning round corners across levels.
+3. **On the ground**: a straight tile line (Bresenham) between the two tiles is clear if no tile strictly between them is a solid obstacle (height does not matter here) and none is off the map. Low obstacles (tiles 0.7 to 1.6 m tall, `map.low`) never block fire or sight. If the straight line is blocked, either end may lean one tile sideways (**hard-coded** (src/sim/lineOfFire.ts, fireLine)): sideways is across the line's main direction (shifted along y for a mostly east-west line, along x for a mostly north-south one). Every combination of shooter offset −1, 0, +1 and target offset −1, 0, +1 is tried (except both 0); an offset tile must itself be free (not blocked, low obstacles count as blocked here). Any clear combination makes the line clear.
+
+Riders in a car count as on the ground (case 3).
+
+Why:
+- Leaning (decisions.md, 2026-12-12 "Cover model"): "Fire lines let either end lean one tile sideways, so a unit tucked against a corner can trade shots and keeps full cover; sight and spotting don't lean."
+- Carriages (decisions.md, 2026-12-13 "Trains part two"): "A carriage body (3 m on the deck) blocks lines of fire that cross it (trainBlocks, in fireClear; not sight), unless the shooter or target is inside."
+
+Code: `src/sim/lineOfFire.ts` canHit, fireClear, fireLine, clearLine, trainBlocks, carriages; `src/sim/vision.ts` tileLine; `src/sim/map.ts` isOpaque, isBlocked.
+
+## Height
+
+Each unit stands on a floor: the ground (0), a roof or raised walkway (that layer's height), or, aboard a train, the rail deck (6 m). Heights are in decimetres (dm).
+
+- **High ground**: a shooter whose floor is at least 3 m above the target's floor (**tunable** `HEIGHT.rise`, 30 dm, Tuning > Everyone > High ground > "Counts as high ground from") gets:
+  - +15 points of hit chance (**tunable** `HEIGHT.aim`, Tuning > Everyone > High ground > "Aim bonus");
+  - 25% more range on every gun, for choosing targets, for "can hit", for picking a gun and for the final range check before firing (**tunable** `HEIGHT.range`, Tuning > Everyone > High ground > "Range bonus");
+  - the target's half cover from low obstacles does not count (full cover still does).
+- **Roof parapet**: a target on a roof or walkway, fired on by someone on a different level whose floor is lower (by any amount), has half cover, unless the shooter is within one tile. A target on a roof has no other cover: against a shooter on the same roof, or on a level as high or higher, it has none.
+- Sight from height (`HEIGHT.viewPer`, `HEIGHT.viewMax`, **tunable**, Tuning > Everyone > High ground > "One extra tile of sight per" and "Most extra sight") belongs to vision and spotting, not to hitting.
+
+A train rider counts as standing on the deck for height (it often has the high ground on people in the street), but as being on the ground level for cover (see Cover).
+
+Why (decisions.md, 2026-12-13 "Verticality: roofs as layers linked by stair landings"): "a shooter 3 m or more above gets +15 accuracy, +25% range and ignores low cover; a roof target fired on from below has half cover from the parapet."
+
+Code: `src/sim/lineOfFire.ts` floorOf, hasHighGround, viewBonus; `src/sim/cover.ts` rangeAt, coverFrom.
+
+## Cover
+
+Cover belongs to the target and is read from the tile beside it on the shooter's side:
+
+1. If the shooter is within one tile of the target (the 8 tiles around it, or the same tile), there is no cover (**hard-coded** (src/sim/cover.ts, coverAgainst)).
+2. The direction towards the shooter is rounded to one of 8 neighbours: a step along x counts if the x distance is at least half the y distance, and the same for y.
+3. That neighbour tile gives: nothing if it is free or off the map; half cover if it is a low obstacle (crate, car-height wall, stall); full cover if it is a solid obstacle (a wall or building).
+4. On a diagonal, if the diagonal tile gives nothing, either of the two side tiles being blocked (low or solid) gives half cover. A solid diagonal tile still gives full cover.
+
+When working out a hit chance, cover is taken across levels as described under Height: a roof target gets only the parapet rule; a ground target against a shooter with the high ground loses half cover. Cover only counts while the target is standing still (not moving along a path).
+
+Cover penalty to the shooter's hit chance (**fixed** `COVER_PENALTY` (src/content/combat.ts)): none 0, half 25 points, full 45 points.
+
+The cover a unit shows beside its health bar is worked out separately each time it chooses a target while standing still, with the plain tile rule above (no height adjustment). It is display only.
+
+Train riders are on layer 0, so the cover counted for them is read from the street-level tiles around their position under the deck, on top of the carriage's own protection (see Damage). Car riders likewise get the tile cover around the car's position.
+
+Moving into cover in a fight (agents, gangs, police) is movement and belongs to chapter 2 and the gang and police chapters.
+
+Why (decisions.md, 2026-12-12 "Cover model"): "Cover is read from the tile beside the target on the shooter's side: low obstacle = half (-25 hit), wall = full (-45); diagonal shots also count the two side tiles as half. Only a stopped target gets cover."
+
+Code: `src/sim/cover.ts` coverAgainst, coverFrom; `src/sim/fighting.ts` resolveCombat (unit.cover).
+
+## Hit chance
+
+The chance (0 to 100) that a shot hits, for the gun in hand, is built up in this order:
+
+1. Start from the gun's accuracy (hit chance at point blank).
+2. Subtract falloff × distance / 10 m (rounded towards zero), the gun's falloff being points lost per 10 m.
+3. Subtract the gun's moving penalty if the shooter is moving.
+4. Subtract 5 if the target is moving (**hard-coded** (src/sim/cover.ts, hitChance)).
+5. Guns with a close-range penalty (only the long rifle): inside 10 m (**fixed** `CLOSE_RANGE` (src/content/combat.ts), 10000 mm) subtract close × (10 m − distance) / 10 m, the full penalty at point blank fading to nothing at 10 m.
+6. Add `HEIGHT.aim` (15) with the high ground.
+7. Subtract `LOOKOUT.aimPenalty` (15) if the shooter is a rooftop lookout (a gang member holding a fixed post; **tunable** `LOOKOUT.aimPenalty`, Tuning > Gangs > Lookouts > "Aim penalty").
+8. Add 5 points per point of the agent's aim stat above 3, or subtract per point below (**fixed** `STAT_EFFECT.aim` (src/content/agents.ts)). Units without a build (gang members, officers, agents in worlds without builds) have no stat effect.
+9. Subtract the shooter's own suppression: `SUPPRESS.aim` × suppression / 100 (see Suppression).
+10. If the target is standing still, subtract the cover penalty.
+11. Clamp to 5 to 95 (**hard-coded** (src/sim/cover.ts, hitChance)).
+
+Then, at the moment of firing only:
+
+- From a car that is moving (speed above 0): multiply by 55% (**tunable** `VEHICLE.driveBy`, Tuning > Traffic > From the car > "Drive-by accuracy").
+- From a train that is between stations: multiply by 60% (**fixed** `RAIL_RIDE.rideBy` (src/content/vehicles.ts)).
+
+These multipliers come after the clamp, so a shot from a moving vehicle can fall below 5%.
+
+The hit roll uses the world's seeded random stream: a hit if a random whole number from 0 to 99 is below the chance.
+
+Base chance for a still shooter at a still target in the open, no stats, no height:
+
+| Gun | 2 m | 5 m | 10 m | Best range | Full range |
+|---|---|---|---|---|---|
+| Pistol | 78 | 74 | 68 | 66 (12 m) | 56 (20 m) |
+| SMG | 73 | 69 | 63 | 63 (10 m) | 54 (18 m) |
+| Long rifle | 52 | 65 | 88 | 81 (28 m) | 74 (45 m) |
+| Shotgun | 83 | 76 | 63 | 71 (7 m) | 61 (11 m) |
+| Machine pistol | 68 | 63 | 56 | 59 (8 m) | 48 (16 m) |
+
+Why:
+- Lookout penalty (decisions.md, 2026-12-13 "Lookouts softened"): Chris asked to soften the lookouts; "takes 15 points off its accuracy (`aimPenalty`)". The table comment: "watchmen, not marksmen".
+- Long rifle close penalty (decisions.md, 2026-12-13 "Agent builds and loadouts"): the rifle "loses up to 50 hit points inside 10 m (`close`, fading with distance)", part of a retune "so loadouts trade off". The table comment: "long guns are clumsy up close".
+- Aim stat (decisions.md, 2026-12-13 "Agent builds and loadouts"): "aim (+5 hit chance per point)".
+
+Code: `src/sim/cover.ts` hitChance; `src/sim/fighting.ts` shoot; `src/sim/rng.ts` nextInt.
+
+## Firing a shot
+
+When a unit with a target fires (it reaches this only if the gun in hand reaches the target, see The combat pass):
+
+1. Work out the hit chance and roll (see Hit chance).
+2. Set the cooldown to the gun's shot cooldown under Fight pace (see Fire pace), use one round from the gun's magazine, and mark the unit busy.
+3. Start or restart the shooter's wanted timer, unless the shooter is an officer (see Wanted time and wanted points).
+4. If the shooter is standing still, or held in place by the player, it turns to face the target.
+5. Work out where the round lands: on a hit, the target's centre; on a miss, the target's centre moved by a random amount up to 1.2 m each way in x and in y (**hard-coded** (src/sim/fighting.ts, shoot)).
+6. Record the shot (see Shot records).
+7. Add the gun's suppression to the target, hit or miss (see Suppression).
+8. On a hit, work out and apply damage (see Damage). On a miss: if the target is a gang member, its whole squad is put on alert towards the shooter (as if struck, so a gang side set to Hold fire still answers; the squad comes to know the agents by sight if the shooter is an agent). A missed officer's squad is not alerted by the miss. Then, if the landing point is on the body of a car (within 0.2 m of it, **hard-coded** (src/sim/fighting.ts, shoot)) that is not wrecked and is not the shooter's own car, that car takes the gun's table damage (the first such car only; chapter 6).
+9. Make gunfire noise (see Gunfire noise).
+10. If the shooter is not an agent, nearby idle agents react to the sound (squad link, chapter 2).
+
+Shot records: each shot is stored for 6 ticks for drawing (tracers, muzzle flashes, hit marks) with the tick, shooter id, target id (0 for a shot at a bare spot), start point (the shooter's position), landing point, hit or miss, and weapon kind. They are not part of the world hash and are not saved in snapshots.
+
+Code: `src/sim/fighting.ts` shoot, gunNoise; `src/sim/worldState.ts` Shot.
+
+## Fire pace
+
+Gun cooldowns, damage and toughness are scaled by one set of percentages, `FIGHT_PACE`, so fights can be lengthened or shortened as a whole. All of them are **tunable** under Tuning > Everyone > Fight length:
+
+| Field | Value | Label | What it does |
+|---|---|---|---|
+| `FIGHT_PACE.rate` | 80% | "Fire rate" | Shot cooldown = gun cooldown × 100 / rate, at least 1 tick. |
+| `FIGHT_PACE.damage` | 85% | "Damage" | Every gun hit is scaled by this (see Damage). |
+| `FIGHT_PACE.toughness` | 200% | "Toughness" | Agents, gang members and officers take damage divided by this. |
+| `FIGHT_PACE.agents` | 240% | "Agents tougher still" | Agents' damage is divided by this as well, on top of toughness. |
+| `FIGHT_PACE.span` | 1 s (20 ticks) | "Guard span" | Burst guard window (see Damage). |
+| `FIGHT_PACE.burst` | 25% | "Agents: quick-kill guard from" | Burst guard threshold for agents. |
+| `FIGHT_PACE.burstOthers` | 35% | "Gangs and police: guard from" | Burst guard threshold for gang members and officers. |
+| `FIGHT_PACE.burstCut` | 35% | "Damage past the guard" | Share of damage that still lands past the guard. |
+
+Fire pace does not scale reload time, gun swaps, the reaction delay or car damage from stray rounds.
+
+With the shipped numbers, the gap between shots (cooldown + 1 tick, see The combat pass) is: pistol 16 ticks (0.8 s), SMG 6 (0.3 s), long rifle 53 (2.65 s), shotgun 23 (1.15 s), machine pistol 6 (0.3 s).
+
+Why (decisions.md, 2026-12-13, two entries): first Chris wanted "more time to react and plan; pausing on contact can't work in real-time network play", giving toughness 150%, damage 85%, fire rate 80% and extra agent toughness "because longer fights favour the bigger side (two gang squads both get stuck in)"; then "Fights longer again, lucky shots rarely fatal" (Chris: in a 4v4 "things go south very quickly"; "only in very rare cases are lucky shots quickly fatal") raised toughness to 200 and agents to 240 and added the burst guard. The table comment: "a 4-on-4 runs about 23 s instead of 14, and agents lose less to gangs than gangs to them, leaving time to react in real time (and over a network, where nobody can pause)."
+
+Code: `src/sim/fighting.ts` gunCooldown, shotSuppress, hitDamage, burstGuard; `src/content/combat.ts` FIGHT_PACE.
+
+## Enemy ramp
+
+Gang members and officers get tougher and hit harder as the campaign goes on. The mission number comes from **setting** "Settings > Mission number" (`settings.level`, default 1; the testing ground has − and + buttons for it), passed as **world option** `opts.level` (sim default 0).
+
+- Mission 0 (no mission number: tests, headless runs): base tuning, 100% for both.
+- Mission N (1 or more): toughness = 70 + (N − 1) × 10, and damage = 70 + (N − 1) × 10, each kept between 10% (**hard-coded** (src/sim/fighting.ts, enemyRamp)) and 140%.
+
+So mission 1 is 70%, mission 4 is back to base (100%), and mission 8 onward is 140%.
+
+| Field | Value | Tuning label (Everyone > Mission ramp) |
+|---|---|---|
+| `ENEMY_RAMP.toughness` | 70% | "Enemy toughness, mission 1" (**tunable**) |
+| `ENEMY_RAMP.damage` | 70% | "Enemy damage, mission 1" (**tunable**) |
+| `ENEMY_RAMP.step` | 10% | "Added each mission" (**tunable**) |
+| `ENEMY_RAMP.max` | 140% | "Ceiling" (**tunable**) |
+
+Only hits between agents and enemies are scaled: an agent's hit on a gang member or officer is divided by the toughness percent, and a gang member's or officer's hit on an agent is multiplied by the damage percent. Gang and police hits on each other are not scaled.
+
+Why (decisions.md, 2026-12-13 "Enemies scale by mission"): Chris asked to "Scale enemies by mission" after asking for kinder fights early in the progression; "Only agent-vs-enemy hits scale (gang vs police unchanged)." "Later missions will need agent upgrades to keep up."
+
+Code: `src/sim/fighting.ts` enemyRamp, hitDamage.
+
+## Damage
+
+A hit's damage goes through three steps: the scaled hit, the burst guard, then the vehicle shield.
+
+**1. Scaled hit.** All arithmetic is whole numbers, rounding towards zero.
+
+- d = gun damage × `FIGHT_PACE.damage` (a hundredths scale).
+- Target is an agent: d = d / (toughness × agents / 100) = d / 480 with shipped numbers. If the shooter is a gang member or officer, d = d × ramp damage / 100.
+- Target is a gang member or officer: d = d / toughness (d / 200). If the shooter is an agent, d = d × 100 / ramp toughness.
+- Any other target: d = d / 100. (No gunfire path targets civilians today, see Who counts as an enemy, so this branch is not reached by shooting.)
+- At least 1.
+
+Resulting damage per hit with shipped numbers:
+
+| Gun | Agent hit by gang or police (base / mission 1 / mission 8) | Gang or officer hit by agent (base / mission 1 / mission 8) | Gang hit by police, or officer hit by gang |
+|---|---|---|---|
+| Pistol | 3 / 2 / 4 | 7 / 10 / 5 | 7 |
+| SMG | 1 / 1 / 1 | 4 / 5 / 2 | 4 |
+| Long rifle | 7 / 4 / 9 | 19 / 27 / 13 | 19 |
+| Shotgun | 7 / 4 / 9 | 17 / 24 / 12 | 17 |
+| Machine pistol | 1 / 1 / 1 | 3 / 4 / 2 | 3 |
+
+The rounding is strong on agents: an SMG or machine pistol hit always does 1, so the enemy ramp has no effect on them.
+
+**2. Burst guard.** Only for agents, gang members and officers:
+
+1. If 20 ticks (`FIGHT_PACE.span`) or more have passed since the unit's current burst window began, a new window begins now with nothing counted. The window is fixed from its first hit, not sliding.
+2. The cap is maxHealth × 25% for agents (`FIGHT_PACE.burst`) or 35% for others (`FIGHT_PACE.burstOthers`), rounded down: 25 for a 100-health agent, 28 for a gang member (80), 24 for an officer (70).
+3. The part of this hit that still fits under the cap (cap minus what the window has already counted) lands in full. The rest lands at 35% (`FIGHT_PACE.burstCut`), rounded down.
+4. The window counts the hit's full amount before the cut.
+5. The result is at least 1.
+
+**3. Vehicle shield and applying the damage.**
+
+1. Target aboard a train: damage × 35%, at least 1 (**fixed** `RAIL_RIDE.passThrough` (src/content/vehicles.ts)). The carriage takes no harm.
+2. Target in a car that exists and is not wrecked: the rider takes damage × 30%, rounded down, which can be 0 (**tunable** `VEHICLE.passThrough`, Tuning > Traffic > Damage > "Shots through to riders"); the car takes the rest (chapter 6). A 1-damage hit on a car rider therefore does nothing to the rider.
+3. Health drops by the damage, not below 0.
+4. The target's "last hurt" tick is set; for an agent, the squad's "last hurt" tick too (used by squad link and going back to post, chapter 2).
+5. A gang member or officer hit is put on alert with its whole squad towards the shooter's position, as struck (so a side set to Hold fire or Stay out still answers), knowing the agents by sight if the shooter is an agent (gang squads only).
+6. If the shooter is an agent and police are on, wanted points are added (see Wanted time and wanted points).
+7. If health is now 0, the unit goes down (see Hurt, down and death).
+
+Damage from other causes (car blasts, being run over) goes straight into step 3 of this list with its own amount, without the scaled hit or the burst guard (chapter 6). No explosive weapons are handled in the combat code.
+
+Why:
+- Burst guard (decisions.md, 2026-12-13): "within FIGHT_PACE.span ticks (1 s), damage past burst% of maxHp (agents 25, others burstOthers 35) lands at burstCut 35%." The code comment: gunfire "landing faster than a fighter can take it (several guns on one target, a lucky run of hits) loses most of its bite ... as if they dived for cover. Focus fire still wins, but a full-health fighter goes down in a couple of seconds only in rare cases."
+- Vehicle shield: decisions.md 2026-12-13 "Cars" (shots at a rider: "the car takes 100 - passThrough %") and "Trains part two" ("the carriage stopping most of it (passThrough 35%)").
+
+Code: `src/sim/fighting.ts` hitDamage, enemyRamp, burstGuard, applyDamage; `src/sim/awareness.ts` alertGroup.
+
+## Health and armour
+
+- Agents: 100 health (**fixed** `UNIT_TYPES[0].hp` (src/content/combat.ts)). With a build, 100 + 15 per point of toughness above 3, or less per point below (**fixed** `STAT_EFFECT.tough` (src/content/agents.ts)): scout 70, gunner 115, marksman 85, heavy 130.
+- Gang members: 80 (**tunable** `gang.hp`, Tuning > Gangs > Fighting > "Health"). The panel marks it "next city", but it is read whenever a gang member is created, so gang backup arriving later in the same city uses the new value too. The mission's target has 150% of the usual health (mission chapter).
+- Officers: 70 (**tunable** `cop.hp`, Tuning > Police > Fighting > "Health"), read when each officer is created. Officers sent while the wanted level is 2 or more get that level's body armour as extra health: +0 at 2 stars, +20 at 3, +40 at 4 (**tunable** `HEAT_ARMOUR.2`, `HEAT_ARMOUR.3`, `HEAT_ARMOUR.4`, Tuning > Police > Escalation > "Armour at 2 stars" / "Armour at 3 stars" / "Armour at 4 stars"; details in chapter 5). Armour is just extra health.
+- Civilians: 30, unarmed.
+
+There is no other armour: damage is not reduced by anything but the toughness percentages, the enemy ramp, the burst guard and the vehicle shield.
+
+Code: `src/sim/loadout.ts` equipNextWeapon, applyBuild; `src/sim/police.ts` dispatchPolice; `src/sim/spawning.ts` makeUnit.
+
+## Weapons
+
+Five guns. All distances are from unit centre to unit centre. Each row's per-weapon Tuning id is `weapon.<id>.<field>`, found under Tuning > Weapons > (gun's label).
+
+| Field | Pistol (`pistol`) | SMG (`smg`) | Long rifle (`rifle`) | Shotgun (`shotgun`) | Machine pistol (`mpistol`) | How it is changed |
+|---|---|---|---|---|---|---|
+| range: furthest it can hit | 20 m | 18 m | 45 m | 11 m | 16 m | **tunable**, "Range" |
+| effective: where a Pursue agent stops closing in (chapter 2) | 12 m | 10 m | 28 m | 7 m | 8 m | **tunable**, "Best range" |
+| damage per hit (before Fight pace) | 18 | 11 | 45 | 40 | 9 | **tunable**, "Damage" |
+| cooldown between shots (before Fight pace) | 0.6 s (12) | 0.2 s (4) | 2.1 s (42) | 0.9 s (18) | 0.2 s (4) | **tunable**, "Time between shots" |
+| accuracy: hit chance at point blank | 80 | 75 | 92 | 88 | 70 | **tunable**, "Hit chance up close" |
+| falloff: points lost per 10 m | 12 | 12 | 4 | 25 | 14 | **tunable**, "Hit chance lost per 10 m" |
+| moving: points lost while the shooter moves | 15 | 10 | 45 | 15 | 10 | **tunable**, "Hit chance lost on the move" |
+| close: points lost at point blank, fading to 0 at 10 m | none | none | 50 | none | none | **tunable** (rifle only), "Clumsy up close by" |
+| suppress: added to the target per shot (before Fight pace) | 4 | 10 | 6 | 8 | 10 | **tunable**, "Suppression per shot" |
+| mag: rounds per magazine | 12 | 30 | 5 | 6 | 30 | **tunable**, "Magazine" |
+| reload time | 1.5 s (30) | 2.2 s (44) | 2.8 s (56) | 2.4 s (48) | 2.2 s (44) | **tunable**, "Reload time" |
+| kg: weight against an agent's carrying strength | 1 | 3 | 6 | 4 | 2 | **tunable**, "Weight" |
+| noise: event kind each burst makes | 0 (gunfire) | 0 | 0 | 0 | 0 | **fixed** `WEAPONS.noise` |
+| id, label, short (HUD tag), color (dropped gun) | PST | SMG | RFL | SHG | MPL | **fixed** `WEAPONS.id/label/short/color` |
+
+Who carries what: see Unit types. The machine pistol is the gangs' gun (and lookouts'); agents do not start with it but can pick one up.
+
+Why:
+- Numbers as data (decisions.md, 2026-12-12 "Combat numbers are content data"): the sim names no weapon; "Hit rolls use the seeded RNG so fights replay exactly."
+- Shotgun cooldown 22 to 18 "so it beats the long rifle inside about 8 m" (decisions.md, 2026-12-12 "Loot and weapon choice").
+- Long rifle cooldown 42 (was 30), close 50, shotgun falloff 25 (was 35) and range 11 m (was 10): "Weapon retune so loadouts trade off" (decisions.md, 2026-12-13 "Agent builds and loadouts").
+- SMG damage 11, accuracy 75, falloff 12, and the machine pistol "(old SMG numbers, 16 m range, 2 kg, green)" for gangs, which "decouples the agents' SMG from enemy strength" (decisions.md, 2026-12-13 "SMGs get a job").
+- Effective ranges are "Starting numbers" (decisions.md, 2026-12-14 "Covert, Engage, Pursue").
+
+Code: `src/content/combat.ts` WEAPONS; `src/client/tuning.ts`.
+
+## Unit types
+
+| Field | Agent | Gang member | Officer | How it is changed |
+|---|---|---|---|---|
+| hp | 100 | 80 | 70 | agent **fixed** `UNIT_TYPES.hp`; **tunable** `gang.hp`, `cop.hp` (see Health and armour) |
+| weapons: handed out in turn as units are created | SMG, long rifle, SMG, pistol | pistol, machine pistol, machine pistol, shotgun | pistol, shotgun, pistol | **fixed** `UNIT_TYPES.weapons` |
+| spot: how far it notices enemies | 28 m | 24 m | 26 m | **tunable** `agent.spot` (Agents > Senses and fighting > "Closes in on enemies within"), `gang.spot` (Gangs > Noticing > "Sight range"), `cop.spot` (Police > Wanted > "Sight range"); used by awareness, not by hitting |
+| tactics: target sense, 0 to 100 | 70 | 25 | 45 | **tunable** `agent.tactics`, `gang.tactics`, `cop.tactics` ("Target sense") |
+
+Handing out weapons: a new unit gets the entry at (number of units of its kind already in the world) modulo the list length, and carries only that gun. Exceptions:
+
+- Agents with a build (the client always sends one per agent from the Squad sheet) carry their build's kit instead, trimmed to what they can carry (chapter 2 or the squad material; kits: scout SMG; gunner SMG + pistol; marksman long rifle; heavy SMG + shotgun). An agent with an empty kit is unarmed.
+- Rooftop lookouts carry a machine pistol (**fixed** `LOOKOUT.weapon` (src/content/combat.ts)).
+- Officers sent at wanted level 2 or more carry that level's rotation (**fixed** `POLICE_HEAT.kit` (src/content/combat.ts); chapter 5).
+
+Every unit starts with every magazine full.
+
+Why: tactics starting values (decisions.md, 2026-12-12 "Target choice"): "Agents start at tactics 70, hostiles 25." Gangs carry the machine pistol (decisions.md, 2026-12-13 "SMGs get a job"). Lookouts carry it so "a lookout watches and warns more than it snipes" (table comment; decisions.md 2026-12-13 "Lookouts softened").
+
+Code: `src/content/combat.ts` UNIT_TYPES; `src/sim/unit.ts` typeOf; `src/sim/loadout.ts` equipNextWeapon, applyBuild, fitKit; `src/sim/spawning.ts` addUnit, postLookouts.
+
+## Choosing a gun
+
+A unit carrying more than one gun picks one before every shot it could take at its target:
+
+1. Consider each carried gun that reaches the target (its range, stretched by the high ground) and has at least one round in its magazine.
+2. Score = hit chance with that gun × damage × 100 / cooldown (the table's own numbers). Highest score wins; on a tie, the earlier gun in the carried list.
+3. Then:
+   - If the gun in hand is empty and no gun qualifies, or the best is the gun in hand: reload the gun in hand.
+   - If the best is another gun: swap to it. The swap takes 0.4 s (8 ticks, **fixed** `SWITCH_TICKS` (src/content/combat.ts)) instead of a shot.
+   - Otherwise fire the gun in hand, if it reaches the target.
+
+Edge case from this order: if the gun in hand is loaded but does not reach the target, and the only gun that reaches it is empty, the unit neither swaps, reloads nor fires while it keeps that target. The empty gun is only reloaded by a top-up, which needs a spell with no target.
+
+Units carry at most 4 guns, no two the same (**fixed** `CARRY_MAX`). Only agents pick up guns; picking up is covered with orders and loot (Settings > "Pick up guns by walking over them", `settings.autoPickup`, default on).
+
+Why (decisions.md, 2026-12-12 "Loot and weapon choice"): "Before each shot an agent with more than one gun picks the one with the highest hitChance x damage / cooldown at the target's range; a swap costs SWITCH_TICKS (0.4 s) instead of a shot. Targeting and cover seeking use the longest carried range."
+
+Code: `src/sim/loadout.ts` bestWeapon, canCarry, longestReach; `src/sim/fighting.ts` resolveCombat.
+
+## Ammo, magazines and reloading
+
+- Each unit keeps a round count for every weapon kind, carried or not, and every magazine starts full. Reserve ammo is unlimited: a reload always fills the magazine.
+- Each shot uses one round of the gun in hand, and each shot at a bare spot does too.
+- A reload takes the gun's reload time (cooldown + 1 tick before the next action), during which the unit cannot fire. The magazine is filled when the time runs out; rounds left before the reload are not lost or kept apart, the count simply becomes full.
+- In a fight, a unit reloads only the gun in hand and only when it is empty and no other loaded gun that reaches the target scores better (see Choosing a gun). A unit firing at a bare spot with an empty gun in hand reloads it.
+- Top-up: once a unit has had no target and fired no shot for 1.5 s (30 ticks, **fixed** `TOPUP_AFTER` (src/content/combat.ts)), on each tick it has nothing else to do it starts a reload of the first gun that is not full: the gun in hand first, then the others in carried order. A top-up of a spare is called off if a target appears (checked every 10 ticks), and the spare keeps the rounds it had. A top-up of the gun in hand is not called off.
+- A gun dropped by a downed unit keeps the rounds left in it, and a unit that picks it up gets exactly that many.
+
+Why (decisions.md, 2026-12-12 "Ammo"): "Reserve ammo is unlimited for now. When the gun in hand is empty, a unit draws a loaded carried gun that reaches the target (an 8-tick swap) before it would reload. After TOPUP_AFTER (30) ticks with no target it reloads the hand gun, then spares; a spare's top-up is cancelled if a target appears. Drops keep the rounds left in the gun."
+
+Code: `src/sim/loadout.ts` startReload, topUp, fullMags, takeDrop; `src/sim/fighting.ts` resolveCombat.
+
+## Reaction delay
+
+Gang members and officers cannot fire straight away when they go on alert.
+
+- When a squad is put on alert (by being seen, heard, hit, shot at, word from another gang, or any other cause), each member that was not already alerted gets its cooldown set to at least: 1.2 s (24 ticks, **tunable** `REACTION.base`, Tuning > Everyone > Reaction > "First-shot delay") plus an extra 0 to 0.6 s (0 to 12 ticks, **tunable** `REACTION.spread`, Tuning > Everyone > Reaction > "Extra delay, up to"). The extra is fixed per unit: (unit id × 7) modulo (spread + 1) ticks (**hard-coded** (src/sim/awareness.ts, alertGroup)). So members of one squad open fire at different moments, 1.2 to 1.8 s after the alert.
+- A unit that is reloading at that moment gets no reaction delay (its reload time stands).
+- A guarded-zone squad set off by something in the core of its zone reacts in 40% of that time (about 0.45 to 0.7 s; **tunable** `ZONE.reactPct`, Tuning > Gangs > Guarded zones > "Reaction, set off in the core").
+- The delay is given again only after the unit has dropped its alert and is alerted anew.
+- Agents have no reaction delay.
+
+Why (decisions.md, 2026-12-13 "Time to think, see-through buildings, location orders"): Chris said fights were over before he could react; "Enemies take REACTION.base (24) + up to spread (12) ticks, by unit id, before their first shot when they go alert, unless reloading. A sim rule so the bot harness measures it." The table comment: it "Gives the player a beat to react when a fight starts".
+
+Code: `src/sim/awareness.ts` alertGroup; `src/content/combat.ts` REACTION, ZONE.
+
+## Suppression
+
+Fire aimed at a unit rattles it, hit or miss.
+
+- Each unit has a suppression level from 0 to 100 (**fixed** `SUPPRESS.max` (src/content/combat.ts)).
+- Every shot at a unit adds the gun's per-shot suppression × 100 / `FIGHT_PACE.rate`, rounded down: pistol 5, SMG 12, long rifle 7, shotgun 10, machine pistol 12 with shipped numbers. A shot at a bare spot adds the same to every gang member and officer within its spread of where it lands (see below). The level never goes above the maximum.
+- It drains by 1 per tick (**tunable** `SUPPRESS.decay`, Tuning > Everyone > Suppression > "Fades by"), so a full bar empties in 5 s.
+- A rattled unit's hit chance drops by 30 × level / 100 points (**tunable** `SUPPRESS.aim`, Tuning > Everyone > Suppression > "Aim lost when fully rattled").
+- At 60 or more (**tunable** `SUPPRESS.pin`, Tuning > Everyone > Suppression > "Pinned down at"), an alerted gang member or officer with no target, standing still, holds where it is instead of moving towards where it last saw the agents (gang and police chapters). Agents are not pinned.
+
+Why (decisions.md, 2026-12-13 "SMGs get a job"): suppression was added to give the SMG a support role after cover had flattened its low accuracy; "Builds up on the target hit or miss, drains 1 a tick, costs up to 30 hit points of aim at full, and at 60+ hostiles and police stop pushing toward the last place they saw you." Per-shot suppression "scales with 1/rate so pinning per second is unchanged" when fire rate is tuned (decisions.md, 2026-12-13 fights-longer entry; code comment on shotSuppress).
+
+Code: `src/sim/fighting.ts` shotSuppress, shoot, fireAtSpot, resolveCombat; `src/sim/cover.ts` hitChance; `src/sim/gangs.ts` and `src/sim/police.ts` (pinned check).
+
+## Fire here at a bare spot
+
+An agent with a Fire here order and no target in the zone (see Choosing a target) fires at the order's centre instead:
+
+1. It needs a line to the spot: the spot within the longest range of its guns (no height stretch), and a clear line (from a roof, a sloped line down to eye height at the spot; on the ground, the leaning tile line). Without one it does nothing here (moving closer is chapter 2).
+2. If the gun in hand does not reach the spot, it swaps to a carried gun that does, the one with the most rounds left first (8 ticks). If none reaches, it does nothing.
+3. If the gun in hand is empty, it reloads.
+4. Otherwise it fires: cooldown, one round, busy, wanted timer started (see Wanted time), and it turns to face the spot if standing still.
+5. The round lands at a random point up to 1.5 m from the spot in x and in y (half of `DUTY.splash`, 3 m, **tunable**, Tuning > Agents > Location orders > "Fire here: spread at a bare spot"). The shot is recorded as a miss with no target.
+6. Every living gang member and officer within 3 m (`DUTY.splash`) of where it landed gets the gun's suppression. Gang members there also put their squad on alert towards the shooter (not as struck, so a gang side set to Hold fire ignores it). Officers there are not alerted.
+7. The first car that is not wrecked and not the agent's own, whose body is within 1.5 m of the landing point, takes the gun's table damage (chapter 6).
+8. Gunfire noise is made as for any shot.
+
+No one is hurt by fire at a bare spot.
+
+Why (decisions.md, 2026-12-13 "Time to think, see-through buildings, location orders"): with nothing in the zone, Fire here "shoots the spot itself ... and adds the weapon's suppression to, and alerts, hostiles and police within 3 m of where it lands." "Firing makes the agent wanted, like any shot." Note that the code alerts only gang members, not police, at the landing point.
+
+Code: `src/sim/fighting.ts` fireAtSpot; `src/sim/squad.ts` spotClear.
+
+## Gunfire noise
+
+Each shot (aimed or at a bare spot) with a gun whose noise kind is not −1 makes a gunfire event at the shooter's position, unless an event of the same kind was made in the last 30 ticks (1.5 s) within 12 m (**hard-coded** (src/sim/fighting.ts, gunNoise)). So a burst makes one event per place, not one per shot. Every shipped gun makes event kind 0 (gunfire). The event is flagged as reportable to the police unless the shooter is an officer.
+
+What the event does (crowds, gangs hearing it, police being called) is covered by the events, awareness and police chapters.
+
+Code: `src/sim/fighting.ts` gunNoise; `src/sim/civilians.ts` addEvent; `src/content/events.ts` EVENT_KINDS.
+
+## Hurt, down and death
+
+- Health 0 is "down", and down is dead: there is no separate wounded state, and nothing brings a downed unit back. Lost health has no effect on aim, speed or anything else, except that a unit below a third of its health counts as a bigger threat in target choice (see Choosing a target). Paramedics restore hurt civilians and officers to full health (chapter 6, emergency services).
+- When a hit takes a unit to 0, in this order: it stops where it is; its target, attack-order target, chase and pick-up order are cleared; and every gun it carried is dropped. It is left holding nothing.
+- Dropped guns lie at the body: the first at the body itself, then 0.45 m east, 0.45 m south, 0.45 m west, 0.45 m north, repeating (**hard-coded** (src/sim/loadout.ts, dropWeapons)). A spot whose tile is blocked puts that gun at the body instead. Each drop keeps its rounds and remembers which body it came from.
+- The downed unit stays in the world as a body. A dead unit drains suppression but never acts in combat again.
+
+Why (decisions.md, 2026-12-12 "Loot and weapon choice"): "On death every carried gun becomes a ground drop. Only agents pick up."
+
+Code: `src/sim/fighting.ts` applyDamage, casualty; `src/sim/loadout.ts` dropWeapons.
+
+## Wanted time and wanted points
+
+Shooting feeds the police side in two ways. Only the triggers are described here; what the police do with them is chapter 5.
+
+**Wanted time (per unit).**
+
+- Every aimed shot by anyone who is not an officer (agents and gang members alike) sets the shooter's wanted timer to now + 20 s (400 ticks, **tunable** `POLICE.wanted`, Tuning > Police > Wanted > "Wanted for"). Every shot at a bare spot does the same for the agent.
+- Each new shot restarts the 20 s; it does not add up.
+- The timer starts whether or not anyone saw the shot. (Whether police see a wanted unit is chapter 5.)
+- It is set even when police are off.
+- Running someone over also sets the driver's wanted timer (chapter 6).
+- While the timer runs, the unit is wanted for the enemy rules above, and gangs recognise a Covert agent who fired (see Who counts as an enemy).
+
+**Wanted points (one total for the squad).**
+
+Added when damage is applied with an agent as its source and police are on (**setting** "Settings > Police", `settings.police`, default on; **world option** `opts.police`, sim default off). Misses earn nothing. Points by who was hit, with a kill bonus added when that hit brings the target to 0:
+
+| Hit on | Points per hit | Extra on a kill |
+|---|---|---|
+| Civilian | 6 (**tunable** `HEAT.hitCivilian`, Tuning > Police > Wanted level > "Points per civilian hit") | 25 (**tunable** `HEAT.killCivilian`, "Points per civilian killed") |
+| Officer | 8 (**tunable** `HEAT.hitOfficer`, "Points per officer hit") | 40 (**tunable** `HEAT.killOfficer`, "Points per officer killed") |
+| Gang member | 1 (**fixed** `POLICE_HEAT.hitGang` (src/content/combat.ts)) | 4 (**tunable** `HEAT.killGang`, "Points per gang member killed") |
+
+- The total never goes above 400 (**fixed** `POLICE_HEAT.cap` (src/content/combat.ts)).
+- Hits on agents earn nothing (agents never hit agents).
+- The trigger is in the shared damage step, so damage from a car blast or run-over that is put down to an agent earns points the same way (chapter 6). Agent gunfire never hits civilians, so civilian points come only from those causes.
+- Gang and police shooters never earn points.
+
+Why (decisions.md, 2026-12-13 "Wanted level and gang word"): "Wanted points come only from agents hurting people (hits and kills, weighted civilians and officers over gang members), capped so stars can always be shaken off." Wanted time (decisions.md, 2026-12-13 "Police"): "firing any gun makes the shooter `wanted` for 400 ticks"; "Police gunfire doesn't report."
+
+Code: `src/sim/fighting.ts` shoot, fireAtSpot, applyDamage; `src/sim/police.ts` earnWanted, wantedBy.
+
+## Not in this chapter
+
+- Car damage from stray rounds and Fire here, cars catching fire, exploding cars and their blasts, run-overs: chapter 6.
+- Stance movement in a fight (seeking cover, Pursue bounding forward, helping squadmates, leash, going back to post), and agents turning to enemy gunfire: chapter 2.
+- How the police respond to wanted units and points: chapter 5.

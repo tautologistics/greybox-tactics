@@ -555,3 +555,14 @@ them. Stances are now Covert, Engage (the default) and Pursue.
 - Heat.knownAt marks when a police squad came to know the agents (saw one wanted, or the meter filled). Seeing a recognised but not wanted agent alerts the squad but no longer refills the meter, so recognition can lapse.
 - coolHeat: once wantedLevel is 0 and POLICE_AWARE.forget (900 ticks, 45 s) has passed since knownAt, the meter drains by AWARE.decay per tick even in view; POLICE_AWARE.covertForget (150%) while every agent on foot is Covert. knownAt clears when the meter hits 0. Both tunable.
 - Took "active wanted level" to mean the squad's wanted level (wantedLevel > 0) for the forgetting clock, and the agent's own wanted time for who agents may fire on. Engage stance itself left alone: Chris is still thinking it over.
+
+## 2026-12-14 The rules reference is the source of truth
+- Chris: "every facet that we've discussed, all the things that are in code, I want to have a document or set of documents that lays all this out... that document should be the source of truth for how everything operates... options to turn stuff on and off, or the value that could be configured... should be acknowledged as something that's tunable." And: "all implemented mechanics and behavioral changes and game rules should immediately or first be documented in this documented set of rules so that it does not drift or get stale."
+- docs/rules: chapters 1-7 by area, 8 a generated tunable index (tools/rules-index.ts), 9 open points. Every number is marked tunable / setting / world option / testing ground / fixed / hard-coded.
+- Guard against drift: test/rulesDocs.test.ts fails when chapter 8 doesn't match the Tuning panel or a tunable isn't named in any chapter. Prose can still drift, so a behaviour change isn't done until its chapter says so.
+- Rule kept in .context (not a CLAUDE.md or AGENTS file), per Chris: the project context already reaches every session.
+- Follow-up fix the same day: recognition that police earned by suspicion (they move in at AWARE.know, before the meter fills) now sets knownAt too, and knownAt clears whenever the meter reaches 0, so every recognition wears off.
+
+## 2026-12-14 Covert means weapons concealed (for now)
+- Chris: "for right now, covert just means weapons concealed, not drawing any attention from police, but on-site enemy gangs or rival agents would escalate." Later: distinguish a real disguise from simply showing no threat.
+- Today: police ignore Covert; guarded-compound gangs escalate (outer rings suspicious, core attacks on sight); street gangs ignore Covert unless a lookout makes them watchful. Asked Chris whether street gangs should also recognise Covert agents.

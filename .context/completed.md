@@ -1,5 +1,13 @@
 # Completed
 
+- 2026-12-14: Rules reference in docs/rules (chapters 1-7 by mechanic, 8 a
+  generated index of every tunable, 9 open points found while writing it).
+  test/rulesDocs.test.ts fails if the index is stale or a tunable is named in
+  no chapter. Regenerate with `node tools/rules-index.ts`.
+- 2026-12-14: Agents fight police only while wanted or when an officer is going
+  after them; police recognition wears off 45 s after they came to know the
+  agents (by sight while wanted, or by suspicion) once the wanted level is 0,
+  faster in Covert (test/policeRecognition.test.ts).
 - 2026-12-14: Stances Covert, Engage, Pursue, and going back to the post (Chris:
   agents under fire strayed far from where he put them). See decisions. New
   test/stances.test.ts covers Engage's leash, Pursue closing to effective
@@ -184,4 +192,3 @@
   wall-aware slots, Hungarian assignment, arrive-together pacing, civilians,
   practice alerts, snapshot/restore, replays, sim CLI, 23 tests.
 - 2026-12-12: Feasibility and technology plan (`feasibility-and-tech-plan.md`).
-- 2026-12-14: Agents fight police only while wanted or when an officer is going after them; police recognition wears off after 45 s with no wanted level, faster in Covert (test/policeRecognition.test.ts).

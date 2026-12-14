@@ -105,7 +105,8 @@ export function coolHeat(world: World): void {
   if (!world.heat.length) return;
   const hunting = new Set<number>();
   for (const unit of world.units) if ((unit.kind === HOSTILE || unit.kind === POLICE) && unit.hp > 0 && unit.alert) hunting.add(unit.group);
-  // an active wanted level (any agent wanted, or points not yet drained) holds every face in memory
+  // while there is a wanted level (any agent wanted, or points not yet drained)
+  // police don't forget faces in view; out of sight they still cool as usual
   const anyWanted = wantedLevel(world) > 0;
   let allCovert = true;
   for (const unit of world.units) if (unit.kind === AGENT && unit.hp > 0 && !unit.ride && unit.stance !== COVERT) allCovert = false;
@@ -119,6 +120,7 @@ export function coolHeat(world: World): void {
     }
     if (hunting.has(heat.group) && heat.meter >= AWARE.know) continue;
     if (world.tick - heat.seen > AWARE.hold) heat.meter = Math.max(0, heat.meter - AWARE.decay);
+    if (!heat.meter) heat.knownAt = undefined;
   }
 }
 

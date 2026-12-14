@@ -12,7 +12,8 @@
     "sim": "node tools/sim-cli.ts",
     "balance": "node tools/balance.ts",
     "check": "npm run typecheck && npm test && npm run smoke && npm run build",
-    "smoke": "node tools/smoke.mjs"
+    "smoke": "node tools/smoke.mjs",
+    "rules:index": "node tools/rules-index.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

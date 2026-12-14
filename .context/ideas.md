@@ -94,3 +94,5 @@
   lane graph links for ramps, and cars on the overpass skipped by ground
   collisions and run-overs.
 - **Difficulty ramp (done 2026-12-13, see decisions).** Still open: scale enemy numbers, weapons and lookouts by mission too, and agent upgrades to answer the later missions.
+- **Covert as disguise vs concealed weapons** (Chris, 2026-12-14): a real disguise that fools gangs too, separate from simply showing no weapons.
+- **Rendering styles** (Chris, 2026-12-14): target look is cinematic tilt-shift photography. Later, swappable render plugins that change the style drastically, such as cel shading for a cartoon look. Keep the renderer behind a seam so a style is a plugin, not a fork.

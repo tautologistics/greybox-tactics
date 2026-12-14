@@ -82,6 +82,18 @@ describe('police recognition', () => {
     expect(shots.some((s) => s.to === r.a.id)).toBe(false);
   });
 
+  it('recognition earned by suspicion wears off too', () => {
+    const r = street();
+    issue(r.w, { t: 'stance', ids: [r.a.id], stance: 2 }); // Pursue: they grow suspicious
+    r.a.cooldown = 1e7;
+    let t = 0;
+    while (!r.c.alert && t++ < 1500) step(r.w);
+    expect(r.c.alert).toBe(1);
+    issue(r.w, { t: 'stance', ids: [r.a.id], stance: 1 }); // calm down to Engage
+    expect(heatOf(r.w, r.c.group).knownAt).toBeDefined();
+    expect(ticksUntilForgotten(r)).toBeGreaterThan(0);
+  });
+
   it('wears off faster while the squad is Covert', () => {
     const engage = ticksUntilForgotten(recognised(1));
     const covert = ticksUntilForgotten(recognised(COVERT));

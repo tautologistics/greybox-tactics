@@ -1,5 +1,7 @@
 # Graybox squad tactics
 
+**Rules reference:** [docs/rules](docs/rules/README.md) is the source of truth for how every mechanic works, with every tunable value marked. Change a behaviour, change its chapter in the same commit.
+
 An original cyberpunk squad-tactics game, built mechanics first. Right now it is
 a graybox: gray cubes in a gray city, with pathfinding, formations, squad
 dispatch and the camera and control UX for touch, mouse and keyboard.

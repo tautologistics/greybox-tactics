@@ -283,7 +283,7 @@ export function policeWatch(world: World, unit: Unit): void {
       if (policeFoe(world, wanted)) {
         heat.meter = AWARE.max;
         heat.knownAt = world.tick;
-      }
+      } else if (heat.knownAt === undefined) heat.knownAt = world.tick; // came to know it by suspicion
       heat.seen = world.tick;
       heat.x = wanted.x;
       heat.y = wanted.y;
