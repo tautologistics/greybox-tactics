@@ -59,11 +59,10 @@ export function capacityOf(unit: Unit): number {
 export function speedPct(unit: Unit): number {
   const build = buildOf(unit);
   if (!build) return 100;
-  const S = STAT_EFFECT;
-  let pct = 100 + S.speed * (build.stats.speed - 3);
+  let pct = 100 + STAT_EFFECT.speed * (build.stats.speed - 3);
   const frac = idiv(loadOf(unit) * 100, capacity(build));
-  if (frac > S.loadFree) {
-    const slow = idiv((Math.min(frac, 100) - S.loadFree) * (100 - S.loadSlowest), 100 - S.loadFree);
+  if (frac > STAT_EFFECT.loadFree) {
+    const slow = idiv((Math.min(frac, 100) - STAT_EFFECT.loadFree) * (100 - STAT_EFFECT.loadSlowest), 100 - STAT_EFFECT.loadFree);
     pct = idiv(pct * (100 - slow), 100);
   }
   return pct;

@@ -145,30 +145,30 @@ export function planDrive(world: World, car: Vehicle, tx: number, ty: number): b
 export function setRoute(car: Vehicle, route: number[], heading: number): boolean {
   car.route = route;
   car.ri = 0;
-  car.h = heading;
+  car.heading = heading;
   car.wait = 0;
   return true;
 }
 
 /** Traffic: on to the next crossing, picking a way out of it. */
 export function planTraffic(world: World, car: Vehicle): void {
-  let node = nextNode(world, car.x, car.y, car.h);
+  let node = nextNode(world, car.x, car.y, car.heading);
   // turned round inside a crossing whose street ahead is closed: choose at this crossing
-  if (node && !linkOpen(world, node[0] - HEADING_DX[car.h], node[1] - HEADING_DY[car.h], car.h)) {
-    const here: [number, number] = [node[0] - HEADING_DX[car.h], node[1] - HEADING_DY[car.h]];
+  if (node && !linkOpen(world, node[0] - HEADING_DX[car.heading], node[1] - HEADING_DY[car.heading], car.heading)) {
+    const here: [number, number] = [node[0] - HEADING_DX[car.heading], node[1] - HEADING_DY[car.heading]];
     node = hasNode(world, here[0], here[1]) ? here : null;
   }
-  const back = (car.h + 2) & 3;
+  const back = (car.heading + 2) & 3;
   if (!node) {
     // dead end: turn round where it stands
-    const vert = (car.h & 1) === 0;
+    const vert = (car.heading & 1) === 0;
     const road = vert ? Math.floor(car.x / BLOCK_MM) : Math.floor(car.y / BLOCK_MM);
     setRoute(car, vert ? [laneCentre(road, back), car.y] : [car.x, laneCentre(road, back)], back);
     return;
   }
   const [k, l] = node;
   const opts: number[] = [];
-  for (const heading of [car.h, (car.h + 1) & 3, (car.h + 3) & 3]) if (linkOpen(world, k, l, heading)) opts.push(heading);
+  for (const heading of [car.heading, (car.heading + 1) & 3, (car.heading + 3) & 3]) if (linkOpen(world, k, l, heading)) opts.push(heading);
   let out = back;
   if (opts.length && car.flee > 0) {
     // the way that ends furthest from the trouble
@@ -182,7 +182,7 @@ export function planTraffic(world: World, car: Vehicle): void {
     }
   } else if (opts.length) {
     // straight on twice as often as a turn
-    const weights = opts.map((heading) => (heading === car.h ? 2 : 1));
+    const weights = opts.map((heading) => (heading === car.heading ? 2 : 1));
     let pick = nextInt(world.trng, weights.reduce((sum, weight) => sum + weight, 0));
     for (let i = 0; i < opts.length; i++) {
       pick -= weights[i];
@@ -192,7 +192,7 @@ export function planTraffic(world: World, car: Vehicle): void {
       }
     }
   }
-  setRoute(car, turnPoints(k, l, car.h, out), out);
+  setRoute(car, turnPoints(k, l, car.heading, out), out);
 }
 
 /** What is in the way ahead: 0 nothing, 1 a car in the lane, 2 someone on foot

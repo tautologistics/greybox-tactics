@@ -150,8 +150,8 @@ export function loadTuning(): void {
 
 export function saveTuning(): void {
   try {
-    const c = changes();
-    if (Object.keys(c).length) localStorage.setItem(TUNE_KEY, JSON.stringify(c));
+    const changed = changes();
+    if (Object.keys(changed).length) localStorage.setItem(TUNE_KEY, JSON.stringify(changed));
     else localStorage.removeItem(TUNE_KEY);
   } catch {
     /* ignore */

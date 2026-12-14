@@ -23,7 +23,7 @@ export function bodyLoot(x: number, z: number, reach = 1.6): Drop[] {
   let from = 0;
   let bd = reach * reach;
   for (const unit of game.world.units) {
-    if (unit.hp > 0 || !game.world.drops.some((d) => d.from === unit.id)) continue;
+    if (unit.hp > 0 || !game.world.drops.some((loot) => loot.from === unit.id)) continue;
     const dd = (mm(unit.x) - x) ** 2 + (mm(unit.y) - z) ** 2;
     if (dd < bd) {
       bd = dd;
@@ -32,12 +32,12 @@ export function bodyLoot(x: number, z: number, reach = 1.6): Drop[] {
   }
   if (!from) {
     const id = dropNear(x, z);
-    const d = id !== null ? game.world.drops.find((v) => v.id === id) : undefined;
-    if (!d) return [];
-    if (!d.from) return [d];
-    from = d.from;
+    const picked = id !== null ? game.world.drops.find((candidate) => candidate.id === id) : undefined;
+    if (!picked) return [];
+    if (!picked.from) return [picked];
+    from = picked.from;
   }
-  return game.world.drops.filter((d) => d.from === from && seen(d));
+  return game.world.drops.filter((loot) => loot.from === from && seen(loot));
 }
 
 /** Who a pick-up list goes to: the selected agent nearest the body, else the nearest living agent. */
@@ -76,7 +76,7 @@ export function renderLoot(): void {
   const build = agent.build >= 0 ? AGENT_BUILDS[agent.build] : undefined;
   $('lootWho').textContent = `${build ? build.label : 'Agent'} carries ${loadOf(agent)} of ${capacityOf(agent)} kg, ${agent.inv.length} of ${CARRY_MAX} slots. Pick what to take; each pick is fetched in turn.`;
   let kg = loadOf(agent);
-  let n = agent.inv.length;
+  let freeSlots = agent.inv.length;
   const have = new Set(agent.inv);
   for (const drop of game.lootDrops) {
     const wk = WEAPONS[drop.weapon];
@@ -87,14 +87,14 @@ export function renderLoot(): void {
     cb.dataset.drop = String(drop.id);
     let why = '';
     if (have.has(drop.weapon)) why = 'already has one';
-    else if (n >= CARRY_MAX) why = 'no free slot';
+    else if (freeSlots >= CARRY_MAX) why = 'no free slot';
     else if (kg + wk.kg > capacityOf(agent)) why = 'too heavy';
     cb.disabled = why !== '' || !canCarry(agent, drop.weapon);
     // tick what fits, in order, so one press takes the sensible set
     if (!cb.disabled) {
       cb.checked = true;
       kg += wk.kg;
-      n++;
+      freeSlots++;
       have.add(drop.weapon);
     }
     cb.addEventListener('change', renderLootCount);
@@ -105,26 +105,26 @@ export function renderLoot(): void {
 }
 
 export function renderLootCount(): void {
-  const n = document.querySelectorAll('#lootList input:checked').length;
-  ($('lootTakeBtn') as HTMLButtonElement).disabled = n === 0;
-  $('lootTakeBtn').textContent = n ? `Take ${n}` : 'Take';
+  const checkedCount = document.querySelectorAll('#lootList input:checked').length;
+  ($('lootTakeBtn') as HTMLButtonElement).disabled = checkedCount === 0;
+  $('lootTakeBtn').textContent = checkedCount ? `Take ${checkedCount}` : 'Take';
 }
 
 export function takeLoot(): void {
-  const ids = [...document.querySelectorAll<HTMLInputElement>('#lootList input:checked')].map((c) => Number(c.dataset.drop));
+  const ids = [...document.querySelectorAll<HTMLInputElement>('#lootList input:checked')].map((box) => Number(box.dataset.drop));
   closeSheets();
   if (!ids.length || !unitById(game.world, game.lootAgent)) return;
   issue(game.world, { t: 'loot', ids: [game.lootAgent], drops: ids });
-  const drop = game.world.drops.find((v) => v.id === ids[0]);
+  const drop = game.world.drops.find((candidate) => candidate.id === ids[0]);
   if (drop) scene.flashMarker(mm(drop.x), mm(drop.y));
   toast(`Fetching ${ids.length} weapon${ids.length > 1 ? 's' : ''}`);
 }
 
 export function pickup(drop: number): void {
   if (selected.size === 0) return;
-  const d = game.world.drops.find((v) => v.id === drop);
-  if (!d) return;
+  const dropRecord = game.world.drops.find((candidate) => candidate.id === drop);
+  if (!dropRecord) return;
   issue(game.world, { t: 'pickup', ids: [...selected].sort((a, b) => a - b), drop });
-  scene.flashMarker(mm(d.x), mm(d.y));
-  toast(`Fetch the ${WEAPONS[d.weapon].label.toLowerCase()}`);
+  scene.flashMarker(mm(dropRecord.x), mm(dropRecord.y));
+  toast(`Fetch the ${WEAPONS[dropRecord.weapon].label.toLowerCase()}`);
 }

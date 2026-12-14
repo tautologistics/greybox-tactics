@@ -49,10 +49,10 @@ export class Routes {
       const isSelected = selected.has(unit.id);
       if (!isSelected && !planAll) return;
       // waypoints still ahead on this route
-      for (let k = 0; k < unit.legs.length; k += LEG) {
-        if (unit.legs[k + 2] <= unit.pathIdx) continue;
-        const hold = !!unit.legs[k + 3];
-        this.dot(mm(unit.legs[k]), mm(unit.legs[k + 1]), hold ? this.holdMat : this.waypointMat, hold ? 1.6 : 1);
+      for (let at = 0; at < unit.legs.length; at += LEG) {
+        if (unit.legs[at + 2] <= unit.pathIdx) continue;
+        const hold = !!unit.legs[at + 3];
+        this.dot(mm(unit.legs[at]), mm(unit.legs[at + 1]), hold ? this.holdMat : this.waypointMat, hold ? 1.6 : 1);
       }
       const path = unit.path;
       if (planAll && path.length >= 2) this.dot(mm(path[path.length - 2]), mm(path[path.length - 1]), this.waypointMat, isSelected ? 1.3 : 0.9);
@@ -60,23 +60,23 @@ export class Routes {
       const pose = unitPose(world, unit, i, prev, alpha);
       let [lastX, lastY, lastZ] = [pose.x, pose.floor, pose.z];
       let fromRoof = unit.layer;
-      for (let k = unit.pathIdx; k < path.length; k += 2) {
-        const x = mm(path[k]);
-        const z = mm(path[k + 1]);
-        const toRoof = k + 3 < path.length ? routeRoof(map, path[k + 2], path[k + 3]) : 0;
-        const y = routeY(map, path[k], path[k + 1], fromRoof, toRoof);
+      for (let at = unit.pathIdx; at < path.length; at += 2) {
+        const x = mm(path[at]);
+        const z = mm(path[at + 1]);
+        const toRoof = at + 3 < path.length ? routeRoof(map, path[at + 2], path[at + 3]) : 0;
+        const y = routeY(map, path[at], path[at + 1], fromRoof, toRoof);
         segments.push(lastX, lastY + 0.05, lastZ, x, y + 0.05, z);
-        fromRoof = routeRoof(map, path[k], path[k + 1]);
+        fromRoof = routeRoof(map, path[at], path[at + 1]);
         [lastX, lastY, lastZ] = [x, y, z];
       }
     });
-    for (let k = this.dotsUsed; k < this.dotPool.length; k++) this.dotPool[k].visible = false;
+    for (let index = this.dotsUsed; index < this.dotPool.length; index++) this.dotPool[index].visible = false;
     const geo = this.lines.geometry;
     const positions = geo.getAttribute('position') as THREE.BufferAttribute;
-    const n = Math.min(segments.length, PATH_FLOATS);
-    (positions.array as Float32Array).set(segments.length > n ? segments.slice(0, n) : segments);
+    const floatCount = Math.min(segments.length, PATH_FLOATS);
+    (positions.array as Float32Array).set(segments.length > floatCount ? segments.slice(0, floatCount) : segments);
     positions.needsUpdate = true;
-    geo.setDrawRange(0, Math.floor(n / 3));
+    geo.setDrawRange(0, Math.floor(floatCount / 3));
   }
 
   private dot(x: number, z: number, material: THREE.Material, size: number): void {

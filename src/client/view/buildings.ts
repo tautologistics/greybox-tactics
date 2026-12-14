@@ -241,8 +241,8 @@ export class Buildings {
     }
     if (metres < 1.65 && metres > 0.6) return out.setRGB(shade * 1.25, shade * 1.08, shade * 0.78);
     if (this.climbable[i]) return out.setRGB(shade * 0.86, shade * 1.0, shade * 1.14);
-    const t = this.tint[i];
-    return out.setRGB(shade * t[0], shade * t[1], shade * t[2] * (lit ? 1.03 : 1.12));
+    const tint = this.tint[i];
+    return out.setRGB(shade * tint[0], shade * tint[1], shade * tint[2] * (lit ? 1.03 : 1.12));
   }
 
   /**
@@ -260,7 +260,7 @@ export class Buildings {
         if (unit.hp <= 0) continue;
         let keepInView = unit.kind === AGENT;
         if (!keepInView && (unit.kind === HOSTILE || unit.kind === POLICE) && inSquadSight(world, unit.x, unit.y))
-          keepInView = agents.some((a) => Math.abs(a.x - unit.x) < FIGHT_RANGE && Math.abs(a.y - unit.y) < FIGHT_RANGE);
+          keepInView = agents.some((agent) => Math.abs(agent.x - unit.x) < FIGHT_RANGE && Math.abs(agent.y - unit.y) < FIGHT_RANGE);
         if (!keepInView) continue;
         const x = unit.x / 1000;
         const z = unit.y / 1000;
@@ -274,8 +274,8 @@ export class Buildings {
       const top = box.z / 10;
       let blocks = 0;
       if (targets.length && this.fogState[i] > UNSEEN && top >= SEE_THROUGH_MIN_HEIGHT) {
-        for (let p = 0; p < targets.length && !blocks; p += 3) {
-          if (segHitsBox(ex, ey, ez, targets[p], targets[p + 1], targets[p + 2], box.x, 0, box.y, box.x + box.w, top, box.y + box.h)) blocks = 1;
+        for (let at = 0; at < targets.length && !blocks; at += 3) {
+          if (segHitsBox(ex, ey, ez, targets[at], targets[at + 1], targets[at + 2], box.x, 0, box.y, box.x + box.w, top, box.y + box.h)) blocks = 1;
         }
       }
       this.inTheWay[i] = blocks;
@@ -290,7 +290,7 @@ export class Buildings {
   fade(dt: number): void {
     if (!this.ghostMesh) return;
     let solidChanged = false;
-    let n = 0;
+    let count = 0;
     for (const i of this.fading) {
       const wantGhost = this.inTheWay[i] && this.fogState[i] > UNSEEN ? 1 : 0;
       const out = wantGhost ? Math.min(1, this.fadeOut[i] + dt / GHOST_FADE_IN) : Math.max(0, this.fadeOut[i] - dt / GHOST_FADE_OUT);
@@ -311,15 +311,15 @@ export class Buildings {
         continue;
       }
       const box = this.boxes[i];
-      this.ghostMesh.setMatrixAt(n, scratch.matrix.compose(scratch.pos.set(box.x, 0, box.y), scratch.quat.identity(), scratch.scale.set(box.w, box.z / 10, box.h)));
+      this.ghostMesh.setMatrixAt(count, scratch.matrix.compose(scratch.pos.set(box.x, 0, box.y), scratch.quat.identity(), scratch.scale.set(box.w, box.z / 10, box.h)));
       this.solidMesh.getColorAt(i, scratch.color);
-      this.ghostMesh.setColorAt(n, scratch.color);
-      this.ghostOpacity.setX(n, (1 - (1 - GHOST_OPACITY) * smoothstep(out)) * smoothstep(reveal));
-      n++;
+      this.ghostMesh.setColorAt(count, scratch.color);
+      this.ghostOpacity.setX(count, (1 - (1 - GHOST_OPACITY) * smoothstep(out)) * smoothstep(reveal));
+      count++;
     }
     if (solidChanged) this.solidMesh.instanceMatrix.needsUpdate = true;
-    this.ghostMesh.count = n;
-    if (n) {
+    this.ghostMesh.count = count;
+    if (count) {
       markInstancesChanged(this.ghostMesh);
       this.ghostOpacity.needsUpdate = true;
     }

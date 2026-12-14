@@ -66,10 +66,10 @@ export class Sound {
       this.master = this.ctx.createGain();
       this.master.gain.value = this.volume;
       this.master.connect(this.ctx.destination);
-      const n = this.ctx.sampleRate;
-      this.noise = this.ctx.createBuffer(1, n, n);
-      const d = this.noise.getChannelData(0);
-      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      const sampleCount = this.ctx.sampleRate;
+      this.noise = this.ctx.createBuffer(1, sampleCount, sampleCount);
+      const samples = this.noise.getChannelData(0);
+      for (let i = 0; i < sampleCount; i++) samples[i] = Math.random() * 2 - 1;
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
   }
@@ -80,8 +80,8 @@ export class Sound {
     if (this.master) this.master.gain.value = on ? this.volume : 0;
   }
 
-  setVolume(v: number): void {
-    this.volume = Math.max(0, Math.min(1, v));
+  setVolume(volume: number): void {
+    this.volume = Math.max(0, Math.min(1, volume));
     if (this.master && this.enabled) this.master.gain.value = this.volume;
   }
 
@@ -103,43 +103,43 @@ export class Sound {
   private place(x: number, z: number, reach: number): [number, number] {
     const dx = x - this.lx;
     const dz = z - this.lz;
-    const d = Math.hypot(dx, dz);
-    if (d >= reach) return [0, 0];
-    const g = (1 - d / reach) ** 2;
-    const pan = d < 1 ? 0 : Math.max(-1, Math.min(1, ((dx * this.rx + dz * this.rz) / d) * Math.min(1, d / 15)));
-    return [g, pan];
+    const distance = Math.hypot(dx, dz);
+    if (distance >= reach) return [0, 0];
+    const gain = (1 - distance / reach) ** 2;
+    const pan = distance < 1 ? 0 : Math.max(-1, Math.min(1, ((dx * this.rx + dz * this.rz) / distance) * Math.min(1, distance / 15)));
+    return [gain, pan];
   }
 
   /** Send a one-off sound out through gain, pan and (if muffled) a low filter. */
   private out(ctx: AudioContext, gain: number, pan: number, muffled: boolean, life: number): AudioNode {
-    const g = ctx.createGain();
-    g.gain.value = muffled ? gain * 0.6 : gain;
-    const p = ctx.createStereoPanner();
-    p.pan.value = pan;
-    g.connect(p);
-    let head: AudioNode = g;
+    const gainNode = ctx.createGain();
+    gainNode.gain.value = muffled ? gain * 0.6 : gain;
+    const panner = ctx.createStereoPanner();
+    panner.pan.value = pan;
+    gainNode.connect(panner);
+    let head: AudioNode = gainNode;
     if (muffled) {
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
       lp.frequency.value = 650;
-      lp.connect(g);
+      lp.connect(gainNode);
       head = lp;
     }
-    p.connect(this.master!);
+    panner.connect(this.master!);
     this.voices++;
     setTimeout(() => {
       this.voices--;
-      p.disconnect();
+      panner.disconnect();
     }, life * 1000 + 100);
     return head;
   }
 
-  private noiseBurst(ctx: AudioContext, to: AudioNode, t: number, len: number): AudioBufferSourceNode {
-    const s = ctx.createBufferSource();
-    s.buffer = this.noise;
-    s.connect(to);
-    s.start(t, Math.random() * 0.5, len);
-    return s;
+  private noiseBurst(ctx: AudioContext, to: AudioNode, startAt: number, len: number): AudioBufferSourceNode {
+    const source = ctx.createBufferSource();
+    source.buffer = this.noise;
+    source.connect(to);
+    source.start(startAt, Math.random() * 0.5, len);
+    return source;
   }
 
   shot(weapon: string, x: number, z: number, muffled: boolean): void {
@@ -147,33 +147,33 @@ export class Sound {
     if (!ctx || this.voices >= MAX_VOICES) return;
     const [g, pan] = this.place(x, z, REACH.shot);
     if (g < 0.015) return;
-    const v = SHOTS[weapon] ?? SHOTS.pistol;
-    const t = ctx.currentTime;
-    const life = v.decay * 3 + 0.05;
-    const bus = this.out(ctx, g * v.gain, pan, muffled, life);
+    const voice = SHOTS[weapon] ?? SHOTS.pistol;
+    const now = ctx.currentTime;
+    const life = voice.decay * 3 + 0.05;
+    const bus = this.out(ctx, g * voice.gain, pan, muffled, life);
     // the crack: filtered noise, struck hard and dying fast
     const filter = ctx.createBiquadFilter();
-    filter.type = v.filter;
-    filter.frequency.value = v.freq * (0.9 + Math.random() * 0.2);
-    filter.Q.value = v.filter === 'bandpass' ? 0.9 : 0.7;
+    filter.type = voice.filter;
+    filter.frequency.value = voice.freq * (0.9 + Math.random() * 0.2);
+    filter.Q.value = voice.filter === 'bandpass' ? 0.9 : 0.7;
     const env = ctx.createGain();
-    env.gain.setValueAtTime(1, t);
-    env.gain.exponentialRampToValueAtTime(0.001, t + v.decay * 3);
+    env.gain.setValueAtTime(1, now);
+    env.gain.exponentialRampToValueAtTime(0.001, now + voice.decay * 3);
     filter.connect(env);
     env.connect(bus);
-    this.noiseBurst(ctx, filter, t, life);
+    this.noiseBurst(ctx, filter, now, life);
     // the thump
-    if (v.thump) {
+    if (voice.thump) {
       const oscillator = ctx.createOscillator();
-      oscillator.frequency.setValueAtTime(v.thump, t);
-      oscillator.frequency.exponentialRampToValueAtTime(v.thump * 0.45, t + 0.09);
+      oscillator.frequency.setValueAtTime(voice.thump, now);
+      oscillator.frequency.exponentialRampToValueAtTime(voice.thump * 0.45, now + 0.09);
       const og = ctx.createGain();
-      og.gain.setValueAtTime(0.9, t);
-      og.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+      og.gain.setValueAtTime(0.9, now);
+      og.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
       oscillator.connect(og);
       og.connect(bus);
-      oscillator.start(t);
-      oscillator.stop(t + 0.15);
+      oscillator.start(now);
+      oscillator.stop(now + 0.15);
     }
   }
 
@@ -182,28 +182,28 @@ export class Sound {
     if (!ctx) return;
     const [g, pan] = this.place(x, z, REACH.boom);
     if (g < 0.01) return;
-    const t = ctx.currentTime;
+    const now = ctx.currentTime;
     const bus = this.out(ctx, Math.min(1, g * 1.4), pan, muffled, 2.6);
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(2400, t);
-    filter.frequency.exponentialRampToValueAtTime(120, t + 1.6);
+    filter.frequency.setValueAtTime(2400, now);
+    filter.frequency.exponentialRampToValueAtTime(120, now + 1.6);
     const env = ctx.createGain();
-    env.gain.setValueAtTime(1, t);
-    env.gain.exponentialRampToValueAtTime(0.001, t + 2.4);
+    env.gain.setValueAtTime(1, now);
+    env.gain.exponentialRampToValueAtTime(0.001, now + 2.4);
     filter.connect(env);
     env.connect(bus);
-    this.noiseBurst(ctx, filter, t, 2.5);
+    this.noiseBurst(ctx, filter, now, 2.5);
     const oscillator = ctx.createOscillator();
-    oscillator.frequency.setValueAtTime(70, t);
-    oscillator.frequency.exponentialRampToValueAtTime(28, t + 0.9);
+    oscillator.frequency.setValueAtTime(70, now);
+    oscillator.frequency.exponentialRampToValueAtTime(28, now + 0.9);
     const og = ctx.createGain();
-    og.gain.setValueAtTime(1, t);
-    og.gain.exponentialRampToValueAtTime(0.001, t + 1.2);
+    og.gain.setValueAtTime(1, now);
+    og.gain.exponentialRampToValueAtTime(0.001, now + 1.2);
     oscillator.connect(og);
     og.connect(bus);
-    oscillator.start(t);
-    oscillator.stop(t + 1.25);
+    oscillator.start(now);
+    oscillator.stop(now + 1.25);
   }
 
   crash(x: number, z: number, muffled: boolean): void {
@@ -211,29 +211,29 @@ export class Sound {
     if (!ctx) return;
     const [g, pan] = this.place(x, z, REACH.crash);
     if (g < 0.01) return;
-    const t = ctx.currentTime;
+    const now = ctx.currentTime;
     const bus = this.out(ctx, g * 0.8, pan, muffled, 0.8);
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
     filter.frequency.value = 900;
     const env = ctx.createGain();
-    env.gain.setValueAtTime(1, t);
-    env.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+    env.gain.setValueAtTime(1, now);
+    env.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
     filter.connect(env);
     env.connect(bus);
-    this.noiseBurst(ctx, filter, t, 0.4);
+    this.noiseBurst(ctx, filter, now, 0.4);
     // a metal clang
     for (const hz of [163, 241, 389]) {
       const oscillator = ctx.createOscillator();
       oscillator.type = 'square';
       oscillator.frequency.value = hz;
       const og = ctx.createGain();
-      og.gain.setValueAtTime(0.08, t);
-      og.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+      og.gain.setValueAtTime(0.08, now);
+      og.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
       oscillator.connect(og);
       og.connect(bus);
-      oscillator.start(t);
-      oscillator.stop(t + 0.62);
+      oscillator.start(now);
+      oscillator.stop(now + 0.62);
     }
   }
 
@@ -243,18 +243,18 @@ export class Sound {
     if (!ctx) return;
     const [g, pan] = this.place(x, z, REACH.alarm);
     if (g < 0.01) return;
-    const t = ctx.currentTime;
+    const now = ctx.currentTime;
     const bus = this.out(ctx, g * 0.22, pan, muffled, 2.6);
     const oscillator = ctx.createOscillator();
     oscillator.type = 'square';
-    for (let i = 0; i < 16; i++) oscillator.frequency.setValueAtTime(i % 2 ? 900 : 1300, t + i * 0.15);
+    for (let i = 0; i < 16; i++) oscillator.frequency.setValueAtTime(i % 2 ? 900 : 1300, now + i * 0.15);
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
     lp.frequency.value = 2600;
     oscillator.connect(lp);
     lp.connect(bus);
-    oscillator.start(t);
-    oscillator.stop(t + 2.4);
+    oscillator.start(now);
+    oscillator.stop(now + 2.4);
   }
 
   /** A car catching fire: a rush of flame. */
@@ -263,25 +263,25 @@ export class Sound {
     if (!ctx) return;
     const [g, pan] = this.place(x, z, REACH.fire);
     if (g < 0.01) return;
-    const t = ctx.currentTime;
+    const now = ctx.currentTime;
     const bus = this.out(ctx, g * 0.7, pan, muffled, 1.8);
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
     filter.frequency.value = 700;
     const env = ctx.createGain();
-    env.gain.setValueAtTime(0.001, t);
-    env.gain.exponentialRampToValueAtTime(1, t + 0.35);
-    env.gain.exponentialRampToValueAtTime(0.001, t + 1.6);
+    env.gain.setValueAtTime(0.001, now);
+    env.gain.exponentialRampToValueAtTime(1, now + 0.35);
+    env.gain.exponentialRampToValueAtTime(0.001, now + 1.6);
     filter.connect(env);
     env.connect(bus);
-    this.noiseBurst(ctx, filter, t, 1.7);
+    this.noiseBurst(ctx, filter, now, 1.7);
   }
 
   /** Plain cues for the player, the same wherever the camera is. */
   cue(kind: 'contact' | 'down'): void {
     const ctx = this.ready();
     if (!ctx) return;
-    const t = ctx.currentTime;
+    const now = ctx.currentTime;
     const bus = this.out(ctx, 0.25, 0, false, 0.7);
     const notes = kind === 'contact' ? [660, 880] : [440, 330, 220];
     notes.forEach((hz, i) => {
@@ -289,14 +289,14 @@ export class Sound {
       oscillator.type = kind === 'contact' ? 'square' : 'sine';
       oscillator.frequency.value = hz;
       const og = ctx.createGain();
-      const s = t + i * 0.11;
-      og.gain.setValueAtTime(0.001, s);
-      og.gain.exponentialRampToValueAtTime(kind === 'contact' ? 0.35 : 0.8, s + 0.01);
-      og.gain.exponentialRampToValueAtTime(0.001, s + 0.16);
+      const startAt = now + i * 0.11;
+      og.gain.setValueAtTime(0.001, startAt);
+      og.gain.exponentialRampToValueAtTime(kind === 'contact' ? 0.35 : 0.8, startAt + 0.01);
+      og.gain.exponentialRampToValueAtTime(0.001, startAt + 0.16);
       oscillator.connect(og);
       og.connect(bus);
-      oscillator.start(s);
-      oscillator.stop(s + 0.17);
+      oscillator.start(startAt);
+      oscillator.stop(startAt + 0.17);
     });
   }
 
@@ -305,46 +305,46 @@ export class Sound {
     const ctx = this.ready();
     const keep = new Set<number>();
     if (ctx) {
-      const t = ctx.currentTime;
-      for (const s of list) {
-        const [g, pan] = this.place(s.x, s.z, REACH.siren);
+      const now = ctx.currentTime;
+      for (const siren of list) {
+        const [g, pan] = this.place(siren.x, siren.z, REACH.siren);
         if (g < 0.01) continue;
-        keep.add(s.id);
-        let v = this.sirens.get(s.id);
-        if (!v) {
+        keep.add(siren.id);
+        let voice = this.sirens.get(siren.id);
+        if (!voice) {
           const osc = ctx.createOscillator();
           osc.type = 'sawtooth';
           const lp = ctx.createBiquadFilter();
           lp.type = 'lowpass';
           const gain = ctx.createGain();
           gain.gain.value = 0;
-          const p = ctx.createStereoPanner();
+          const panner = ctx.createStereoPanner();
           osc.connect(lp);
           lp.connect(gain);
-          gain.connect(p);
-          p.connect(this.master!);
+          gain.connect(panner);
+          panner.connect(this.master!);
           osc.start();
-          v = { osc, gain, pan: p, lp, kind: s.kind };
-          this.sirens.set(s.id, v);
+          voice = { osc, gain, pan: panner, lp, kind: siren.kind };
+          this.sirens.set(siren.id, voice);
         }
         // each vehicle starts its cycle at its own point, so two cars don't sound as one
-        const ph = t + s.id * 0.37;
+        const ph = now + siren.id * 0.37;
         let hz: number;
-        if (s.kind === 4) hz = Math.floor(ph / 0.6) % 2 ? 960 : 770; // ambulance: hi-lo
-        else if (s.kind === 3) hz = 480 + 560 * (0.5 - 0.5 * Math.cos((2 * Math.PI * ph) / 6)); // fire engine: slow wail
+        if (siren.kind === 4) hz = Math.floor(ph / 0.6) % 2 ? 960 : 770; // ambulance: hi-lo
+        else if (siren.kind === 3) hz = 480 + 560 * (0.5 - 0.5 * Math.cos((2 * Math.PI * ph) / 6)); // fire engine: slow wail
         else hz = 650 + 650 * (0.5 - 0.5 * Math.cos((2 * Math.PI * ph) / 4)); // police: wail
-        v.osc.frequency.setTargetAtTime(hz, t, s.kind === 4 ? 0.01 : 0.05);
-        v.lp.frequency.setTargetAtTime(s.muffled ? 600 : 2400, t, 0.1);
-        v.gain.gain.setTargetAtTime(g * (s.muffled ? 0.06 : 0.1), t, 0.08);
-        v.pan.pan.setTargetAtTime(pan, t, 0.08);
+        voice.osc.frequency.setTargetAtTime(hz, now, siren.kind === 4 ? 0.01 : 0.05);
+        voice.lp.frequency.setTargetAtTime(siren.muffled ? 600 : 2400, now, 0.1);
+        voice.gain.gain.setTargetAtTime(g * (siren.muffled ? 0.06 : 0.1), now, 0.08);
+        voice.pan.pan.setTargetAtTime(pan, now, 0.08);
       }
     }
     for (const [id, v] of this.sirens) {
       if (keep.has(id)) continue;
       this.sirens.delete(id);
-      const t = this.ctx ? this.ctx.currentTime : 0;
-      v.gain.gain.setTargetAtTime(0, t, 0.1);
-      v.osc.stop(t + 0.5);
+      const now = this.ctx ? this.ctx.currentTime : 0;
+      v.gain.gain.setTargetAtTime(0, now, 0.1);
+      v.osc.stop(now + 0.5);
       setTimeout(() => v.pan.disconnect(), 700);
     }
   }

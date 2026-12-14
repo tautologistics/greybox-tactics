@@ -34,7 +34,7 @@ export function asOnly<T>(id: number, fn: () => T): T {
     return fn();
   } finally {
     selected.clear();
-    for (const k of was) selected.add(k);
+    for (const previousId of was) selected.add(previousId);
   }
 }
 
@@ -43,7 +43,7 @@ export function asOnly<T>(id: number, fn: () => T): T {
  * enemy, car or body there, as a tap would), leaving the selection as it was.
  * A ghost of the button follows the pointer with the route previewed under it.
  */
-export function chipDrag(event: PointerEvent, id: number, b: HTMLElement, started: () => void): void {
+export function chipDrag(event: PointerEvent, id: number, chip: HTMLElement, started: () => void): void {
   const x0 = event.clientX;
   const y0 = event.clientY;
   let ghost: HTMLDivElement | null = null;
@@ -55,7 +55,7 @@ export function chipDrag(event: PointerEvent, id: number, b: HTMLElement, starte
       started();
       ghost = document.createElement('div');
       ghost.className = 'chipGhost';
-      ghost.textContent = b.textContent?.replace(/\D.*$/, '') || '?';
+      ghost.textContent = chip.textContent?.replace(/\D.*$/, '') || '?';
       document.body.appendChild(ghost);
     }
     ghost.style.left = `${ev.clientX}px`;
@@ -74,9 +74,9 @@ export function chipDrag(event: PointerEvent, id: number, b: HTMLElement, starte
     ghost.remove();
     scene.setPreview(null, false);
     // the click that follows the release is the drag's, not a tap
-    const swallow = (c: Event): void => c.stopImmediatePropagation();
-    b.addEventListener('click', swallow, { capture: true, once: true });
-    setTimeout(() => b.removeEventListener('click', swallow, { capture: true }), 60);
+    const swallow = (clickEvent: Event): void => clickEvent.stopImmediatePropagation();
+    chip.addEventListener('click', swallow, { capture: true, once: true });
+    setTimeout(() => chip.removeEventListener('click', swallow, { capture: true }), 60);
     const unit = unitById(game.world, id);
     if (ev.type === 'pointercancel' || !overMap(ev.clientX, ev.clientY)) return;
     if (!unit || unit.hp <= 0) return toast('That agent is down');
@@ -160,8 +160,8 @@ export function buildSquadChips(): void {
 }
 
 export function syncExitBtn(): void {
-  const rides = [...selected].map((id) => unitById(game.world, id)?.ride ?? 0).filter((r) => r);
-  const label = !rides.length ? '' : rides.every((r) => r < 0) ? 'Get off' : 'Exit car';
+  const rides = [...selected].map((id) => unitById(game.world, id)?.ride ?? 0).filter((ride) => ride);
+  const label = !rides.length ? '' : rides.every((ride) => ride < 0) ? 'Get off' : 'Exit car';
   if (label !== game.exitShown) {
     game.exitShown = label;
     $('exitBtn').hidden = !label;
@@ -203,15 +203,15 @@ export function refreshButtons(): void {
   sizeMinimap();
 }
 
-export function setPaused(p: boolean): void {
-  game.paused = p;
+export function setPaused(paused: boolean): void {
+  game.paused = paused;
   refreshButtons();
   syncRange();
   toast(game.paused ? 'Paused. Orders still work, and every agent\'s route and destination show until you go on.' : `Running at ${game.speed}×`);
 }
 
-export function setSpeed(s: number): void {
-  game.speed = s;
+export function setSpeed(speed: number): void {
+  game.speed = speed;
   if (game.paused) game.paused = false;
   refreshButtons();
 }
@@ -225,10 +225,10 @@ export function setRoute(on: boolean): void {
 
 /** Start-up wiring for this part of the interface; main.ts runs each part's in turn. */
 export function setupControls(): void {
-  for (const f of FORMATIONS) {
-    const offs = slotOffsets(f, 4, 1000);
-    const xs = offs.map((offset) => offset.r);
-    const ys = offs.map((offset) => -offset.f);
+  for (const formation of FORMATIONS) {
+    const offs = slotOffsets(formation, 4, 1000);
+    const xs = offs.map((offset) => offset.right);
+    const ys = offs.map((offset) => -offset.forward);
     const minx = Math.min(...xs);
     const maxx = Math.max(...xs);
     const miny = Math.min(...ys);
@@ -242,19 +242,19 @@ export function setupControls(): void {
         return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="2.4" fill="currentColor"/>`;
       })
       .join('');
-    formIcons[f] = `<svg viewBox="0 0 26 18" aria-hidden="true">${dots}</svg>`;
+    formIcons[formation] = `<svg viewBox="0 0 26 18" aria-hidden="true">${dots}</svg>`;
   }
-  for (const f of FORMATIONS) {
+  for (const formation of FORMATIONS) {
     const button = document.createElement('button');
     button.className = 'fbtn';
-    button.dataset.form = f;
-    button.title = `${f[0].toUpperCase() + f.slice(1)} (${formKeys[f]})`;
-    button.setAttribute('aria-label', f);
-    button.innerHTML = formIcons[f];
+    button.dataset.form = formation;
+    button.title = `${formation[0].toUpperCase() + formation.slice(1)} (${formKeys[formation]})`;
+    button.setAttribute('aria-label', formation);
+    button.innerHTML = formIcons[formation];
     button.addEventListener('click', () => {
-      game.formation = f;
+      game.formation = formation;
       refreshButtons();
-      toast(`Formation: ${f}`);
+      toast(`Formation: ${formation}`);
     });
     formRow.appendChild(button);
   }
@@ -299,15 +299,15 @@ export function setupControls(): void {
   $('zoomIn').addEventListener('click', () => rig.zoomAt(rig.w / 2, rig.h / 2, 0.7));
   $('zoomOut').addEventListener('click', () => rig.zoomAt(rig.w / 2, rig.h / 2, 1 / 0.7));
   $('topBtn').addEventListener('click', () => {
-    rig.t.pitch = PITCH_MAX;
+    rig.target.pitch = PITCH_MAX;
   });
   $('isoBtn').addEventListener('click', () => {
-    rig.t.pitch = PITCH_ISO;
-    const q = Math.PI / 2;
-    rig.t.yaw = Math.round((rig.t.yaw - Math.PI / 4) / q) * q + Math.PI / 4;
+    rig.target.pitch = PITCH_ISO;
+    const quarterTurn = Math.PI / 2;
+    rig.target.yaw = Math.round((rig.target.yaw - Math.PI / 4) / quarterTurn) * quarterTurn + Math.PI / 4;
   });
   $('northBtn').addEventListener('click', () => {
     const tau = Math.PI * 2;
-    rig.t.yaw = Math.round(rig.t.yaw / tau) * tau;
+    rig.target.yaw = Math.round(rig.target.yaw / tau) * tau;
   });
 }

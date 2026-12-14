@@ -70,7 +70,7 @@ export function hashWorld(world: World): string {
     hasher.int(car.fx);
     hasher.int(car.fy);
     hasher.int(car.mode);
-    hasher.int(car.h);
+    hasher.int(car.heading);
     hasher.int(car.speed);
     hasher.int(car.ri);
     hasher.int(car.route.length);

@@ -177,7 +177,7 @@ export class UnitFigures {
   /** Make one figure and ring per agent, and room for every fighter's marks. Call when the squad changes. */
   rebuild(): void {
     const world = this.view.world;
-    for (const a of this.agents) this.view.scene.remove(a.body, a.ring);
+    for (const agent of this.agents) this.view.scene.remove(agent.body, agent.ring);
     this.agents = [];
     for (const unit of world.units) {
       if (unit.kind !== AGENT) continue;

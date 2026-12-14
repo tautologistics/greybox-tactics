@@ -107,17 +107,17 @@ export function explodeCar(world: World, car: Vehicle): void {
     if (other.hp > 0) applyDamage(world, other, blame, VEHICLE.blastInside);
   });
   parkCar(world, car);
-  const R = VEHICLE.blast;
+  const blastRadius = VEHICLE.blast;
   for (const unit of world.units) {
     if (unit.hp <= 0 || unit.ride || unit.layer || inside.includes(unit)) continue;
     const distance = dist(unit.x, unit.y, car.x, car.y);
-    if (distance >= R) continue;
-    applyDamage(world, unit, blame, idiv(VEHICLE.blastDamage * (R - distance), R));
+    if (distance >= blastRadius) continue;
+    applyDamage(world, unit, blame, idiv(VEHICLE.blastDamage * (blastRadius - distance), blastRadius));
   }
   for (const otherCar of world.vehicles) {
     if (otherCar === car || otherCar.wreck) continue;
     const distance = dist(otherCar.x, otherCar.y, car.x, car.y);
-    if (distance < R + (VEHICLE.length >> 1)) carDamage(world, otherCar, idiv(VEHICLE.blastCars * (R + (VEHICLE.length >> 1) - distance), R), by ?? null);
+    if (distance < blastRadius + (VEHICLE.length >> 1)) carDamage(world, otherCar, idiv(VEHICLE.blastCars * (blastRadius + (VEHICLE.length >> 1) - distance), blastRadius), by ?? null);
   }
 }
 

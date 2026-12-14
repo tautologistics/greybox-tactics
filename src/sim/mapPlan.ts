@@ -147,16 +147,16 @@ export function planLanes(map: GameMap, seed: number, nx: number, ny: number, si
   const rng = seedRng((seed ^ 0x1a9e_5a11) >>> 0);
   const period = ROAD_PERIOD;
   const dk = map.districts!;
-  let K = 0;
-  while (K * period + ROAD_WIDTH <= map.w - 1) K++;
-  let L = 0;
-  while (L * period + ROAD_WIDTH <= map.h - 1) L++;
+  let columns = 0;
+  while (columns * period + ROAD_WIDTH <= map.w - 1) columns++;
+  let rows = 0;
+  while (rows * period + ROAD_WIDTH <= map.h - 1) rows++;
   const open = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < map.w && y < map.h && !map.closed![y * map.w + x];
   // the street from crossing (k, l) to the next one right (or down) is open
   const linkOpen = (col: number, row: number, vert: boolean): boolean => {
     const k2 = vert ? col : col + 1;
     const l2 = vert ? row + 1 : row;
-    if (col < 0 || row < 0 || k2 >= K || l2 >= L) return false;
+    if (col < 0 || row < 0 || k2 >= columns || l2 >= rows) return false;
     const half = (period + ROAD_WIDTH) >> 1;
     return vert ? open(col * period + 2, row * period + half) : open(col * period + half, row * period + 2);
   };
@@ -167,10 +167,10 @@ export function planLanes(map: GameMap, seed: number, nx: number, ny: number, si
   for (let block = 0; block < nx * ny; block++) if (dk[block] === MARKET) blocks++;
   // candidates: vertical street k between blocks k-1 and k from crossing l to l+1, and across likewise
   const cands: [boolean, number, number][] = [];
-  for (let row = 0; row < L; row++)
-    for (let col = 1; col < K; col++) {
-      if (row + 1 < L && market(col - 1, row) && market(col, row)) cands.push([true, col, row]);
-      if (col + 1 < K && row >= 1 && market(col, row - 1) && market(col, row)) cands.push([false, col, row]);
+  for (let row = 0; row < rows; row++)
+    for (let col = 1; col < columns; col++) {
+      if (row + 1 < rows && market(col - 1, row) && market(col, row)) cands.push([true, col, row]);
+      if (col + 1 < columns && row >= 1 && market(col, row - 1) && market(col, row)) cands.push([false, col, row]);
     }
   const want = blocks >= 2 ? Math.max(1, Math.floor(blocks / MARKET_LANE_BLOCKS)) : 0;
   const out: Lane[] = [];
@@ -179,7 +179,7 @@ export function planLanes(map: GameMap, seed: number, nx: number, ny: number, si
     const k2 = vert ? k : k + 1;
     const l2 = vert ? l + 1 : l;
     // not the edge, not the spawn crossing, and both ends keep two other ways out
-    if (vert ? k >= K - 1 : l >= L - 1) continue;
+    if (vert ? k >= columns - 1 : l >= rows - 1) continue;
     if ((k === si && l === sj) || (k2 === si && l2 === sj)) continue;
     if (!linkOpen(k, l, vert) || degree(k, l) < 3 || degree(k2, l2) < 3) continue;
     const x = vert ? k * period : k * period + ROAD_WIDTH;

@@ -13,20 +13,20 @@ export function jumpCameraTo(x: number, z: number, dist?: number): void {
   refreshButtons();
 }
 
-export function saveView(n: number): void {
-  const state = rig.t;
-  game.views[n] = { x: state.x, z: state.z, yaw: state.yaw, pitch: state.pitch, dist: state.dist };
+export function saveView(slot: number): void {
+  const state = rig.target;
+  game.views[slot] = { x: state.x, z: state.z, yaw: state.yaw, pitch: state.pitch, dist: state.dist };
   syncViewBtns();
-  toast(`View ${n + 1} saved: tap V${n + 1} to come back here, hold it to save again`);
+  toast(`View ${slot + 1} saved: tap V${slot + 1} to come back here, hold it to save again`);
 }
 
-export function goView(n: number): void {
-  const v = game.views[n];
-  if (!v) return saveView(n);
+export function goView(slot: number): void {
+  const view = game.views[slot];
+  if (!view) return saveView(slot);
   pushHistory();
   game.follow = false;
   rig.vx = rig.vz = 0;
-  Object.assign(rig.t, v);
+  Object.assign(rig.target, view);
   refreshButtons();
 }
 
@@ -35,18 +35,18 @@ export function syncViewBtns(): void {
 }
 
 export function previousView(): void {
-  const h = history.pop();
-  if (!h) return toast('No earlier view');
+  const previous = history.pop();
+  if (!previous) return toast('No earlier view');
   game.follow = false;
   rig.vx = rig.vz = 0;
-  Object.assign(rig.t, h);
+  Object.assign(rig.target, previous);
   refreshButtons();
 }
 
 /** Start-up wiring for this part of the interface; main.ts runs each part's in turn. */
 export function setupCameraViews(): void {
   document.querySelectorAll<HTMLButtonElement>('.viewBtn').forEach((button) => {
-    const n = Number(button.dataset.v);
+    const slot = Number(button.dataset.v);
     let lp = 0;
     let long = false;
     button.addEventListener('pointerdown', (event) => {
@@ -54,7 +54,7 @@ export function setupCameraViews(): void {
       long = false;
       lp = window.setTimeout(() => {
         long = true;
-        saveView(n);
+        saveView(slot);
       }, 450);
     });
     const cancel = (): void => clearTimeout(lp);
@@ -63,8 +63,8 @@ export function setupCameraViews(): void {
     button.addEventListener('pointercancel', cancel);
     button.addEventListener('click', (event) => {
       if (long) return;
-      if (event.shiftKey) saveView(n);
-      else goView(n);
+      if (event.shiftKey) saveView(slot);
+      else goView(slot);
     });
   });
 }

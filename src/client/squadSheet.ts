@@ -7,7 +7,7 @@ import { AGENT_BUILDS, capacity, STAT_KEYS, STAT_LABELS, STAT_EFFECT } from '../
 import { fitKit } from '../sim/index.ts';
 
 /** Weight of a kit in kilograms. */
-export const kitKg = (kit: readonly number[]): number => kit.reduce((n, k) => n + (WEAPONS[k]?.kg ?? 0), 0);
+export const kitKg = (kit: readonly number[]): number => kit.reduce((total, weapon) => total + (WEAPONS[weapon]?.kg ?? 0), 0);
 
 export function renderSquadSheet(): void {
   const box = $('squadCards');
@@ -34,16 +34,16 @@ export function renderSquadSheet(): void {
     card.appendChild(head);
     const stats = document.createElement('div');
     stats.className = 'statRow';
-    for (const k of STAT_KEYS) {
-      const v = build.stats[k];
+    for (const stat of STAT_KEYS) {
+      const value = build.stats[stat];
       const label = document.createElement('span');
-      label.textContent = STAT_LABELS[k];
+      label.textContent = STAT_LABELS[stat];
       const pips = document.createElement('div');
       pips.className = 'pips';
-      pips.setAttribute('aria-label', `${STAT_LABELS[k]} ${v} of 5`);
-      for (let p = 1; p <= 5; p++) {
+      pips.setAttribute('aria-label', `${STAT_LABELS[stat]} ${value} of 5`);
+      for (let pip = 1; pip <= 5; pip++) {
         const dot = document.createElement('i');
-        if (p <= v) dot.className = 'on';
+        if (pip <= value) dot.className = 'on';
         pips.appendChild(dot);
       }
       stats.append(label, pips);
@@ -52,17 +52,17 @@ export function renderSquadSheet(): void {
     const row = document.createElement('div');
     row.className = 'kitRow';
     const kg = kitKg(kit);
-    WEAPONS.forEach((wk, k) => {
-      const on = kit.includes(k);
+    WEAPONS.forEach((wk, weapon) => {
+      const on = kit.includes(weapon);
       const btn = document.createElement('button');
       btn.textContent = `${wk.label} ${wk.kg} kg`;
       btn.style.color = wk.color;
       if (on) btn.classList.add('on');
-      if (kit[0] === k) btn.classList.add('hand');
+      if (kit[0] === weapon) btn.classList.add('hand');
       btn.disabled = !on && (kit.length >= CARRY_MAX || kg + wk.kg > cap);
-      btn.title = on ? (kit[0] === k ? 'In hand: tap to drop' : 'Packed: tap to drop') : btn.disabled ? 'Too heavy for this agent with the rest of the kit' : 'Tap to pack';
+      btn.title = on ? (kit[0] === weapon ? 'In hand: tap to drop' : 'Packed: tap to drop') : btn.disabled ? 'Too heavy for this agent with the rest of the kit' : 'Tap to pack';
       btn.addEventListener('click', () => {
-        const next = on ? kit.filter((x) => x !== k) : [...kit, k];
+        const next = on ? kit.filter((x) => x !== weapon) : [...kit, weapon];
         settings.squad[i] = { build: member.build, kit: next };
         saveSettings();
         renderSquadSheet();

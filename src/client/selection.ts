@@ -13,20 +13,20 @@ import { SUBGROUPS, SUBGROUP_COLORS } from './groups.ts';
 export function selectionCentre(): [number, number] | null {
   let x = 0;
   let z = 0;
-  let n = 0;
+  let count = 0;
   for (const id of selected) {
     const unit = unitById(game.world, id);
     if (!unit) continue;
     x += mm(unit.x);
     z += mm(unit.y);
-    n++;
+    count++;
   }
-  return n ? [x / n, z / n] : null;
+  return count ? [x / count, z / count] : null;
 }
 
 export function focusSelection(): void {
   const cell = selectionCentre();
-  if (cell) jumpCameraTo(cell[0], cell[1], Math.min(rig.t.dist, 40));
+  if (cell) jumpCameraTo(cell[0], cell[1], Math.min(rig.target.dist, 40));
 }
 
 export function agentList(): number[] {
@@ -41,9 +41,9 @@ export function pickAgent(sx: number, sy: number, radius: number): number | null
     if (unit.kind !== AGENT || unit.hp <= 0) continue;
     const point = rig.project(mm(unit.x), standY(game.world.map, unit.layer, unit.x, unit.y) + 0.45, mm(unit.y));
     if (point.z > 1) continue;
-    const d = (point.x - sx) ** 2 + (point.y - sy) ** 2;
-    if (d < bd) {
-      bd = d;
+    const distanceSq = (point.x - sx) ** 2 + (point.y - sy) ** 2;
+    if (distanceSq < bd) {
+      bd = distanceSq;
       best = unit.id;
     }
   }
@@ -76,9 +76,9 @@ export function setSelection(ids: number[], add = false): void {
 export function toggleSelected(id: number): void {
   // a subgroup is toggled as one
   const on = !selected.has(id);
-  for (const g of withGroup(id)) {
-    if (!on) selected.delete(g);
-    else if (isAlive(g)) selected.add(g);
+  for (const group of withGroup(id)) {
+    if (!on) selected.delete(group);
+    else if (isAlive(group)) selected.add(group);
   }
   refreshButtons();
 }
@@ -87,31 +87,31 @@ export function toggleSelected(id: number): void {
 export const subgroup = new Map<number, number>();
 
 /** Living agents in subgroup g. */
-export function groupMembers(g: number): number[] {
-  return agentList().filter((a) => subgroup.get(a) === g && isAlive(a));
+export function groupMembers(group: number): number[] {
+  return agentList().filter((agentId) => subgroup.get(agentId) === group && isAlive(agentId));
 }
 
 export const groupTaps = new Map<number, number>();
 
 /** Select subgroup g; a second tap soon after brings the camera to it. */
-export function pickGroup(g: number): void {
-  const ids = groupMembers(g);
+export function pickGroup(group: number): void {
+  const ids = groupMembers(group);
   if (!ids.length) return;
   const now = performance.now();
   setSelection(ids);
-  if (now - (groupTaps.get(g) ?? 0) < 350) focusSelection();
-  groupTaps.set(g, now);
+  if (now - (groupTaps.get(group) ?? 0) < 350) focusSelection();
+  groupTaps.set(group, now);
 }
 
 /** The agent plus everyone in its subgroup. */
 export function withGroup(id: number): number[] {
-  const g = subgroup.get(id) ?? 0;
-  return g ? agentList().filter((a) => subgroup.get(a) === g) : [id];
+  const group = subgroup.get(id) ?? 0;
+  return group ? agentList().filter((agentId) => subgroup.get(agentId) === group) : [id];
 }
 
-export function setSubgroup(ids: number[], g: number): void {
+export function setSubgroup(ids: number[], group: number): void {
   for (const id of ids) {
-    if (g) subgroup.set(id, g);
+    if (group) subgroup.set(id, group);
     else subgroup.delete(id);
   }
   refreshSubgroups();
@@ -119,10 +119,10 @@ export function setSubgroup(ids: number[], g: number): void {
 
 export function refreshSubgroups(): void {
   document.querySelectorAll<HTMLButtonElement>('#squadRow .sgBtn').forEach((button) => {
-    const g = subgroup.get(Number(button.dataset.id)) ?? 0;
-    button.textContent = g ? String(g) : '·';
-    button.dataset.sg = String(g);
-    button.title = g ? `In subgroup ${g}: tap to change` : 'Not in a subgroup: tap to put in subgroup 1';
+    const group = subgroup.get(Number(button.dataset.id)) ?? 0;
+    button.textContent = group ? String(group) : '·';
+    button.dataset.sg = String(group);
+    button.title = group ? `In subgroup ${group}: tap to change` : 'Not in a subgroup: tap to put in subgroup 1';
   });
   document.querySelectorAll<HTMLButtonElement>('#squadRow .agentChip').forEach((button) => {
     button.dataset.sg = String(subgroup.get(Number(button.dataset.id)) ?? 0);
@@ -131,17 +131,17 @@ export function refreshSubgroups(): void {
   const bar = document.getElementById('groupBar');
   if (!bar) return;
   bar.textContent = '';
-  for (let g = 1; g <= SUBGROUPS; g++) {
-    const n = groupMembers(g).length;
-    if (!n) continue;
+  for (let group = 1; group <= SUBGROUPS; group++) {
+    const count = groupMembers(group).length;
+    if (!count) continue;
     const button = document.createElement('button');
     button.className = 'groupBtn';
-    button.dataset.sg = String(g);
-    button.textContent = `G${g}`;
-    button.title = `Subgroup ${g}, ${n} agent${n > 1 ? 's' : ''} (Alt+${g}; double tap to look)`;
-    button.style.borderColor = SUBGROUP_COLORS[g];
+    button.dataset.sg = String(group);
+    button.textContent = `G${group}`;
+    button.title = `Subgroup ${group}, ${count} agent${count > 1 ? 's' : ''} (Alt+${group}; double tap to look)`;
+    button.style.borderColor = SUBGROUP_COLORS[group];
     button.addEventListener('pointerdown', (event) => event.stopPropagation());
-    button.addEventListener('click', () => pickGroup(g));
+    button.addEventListener('click', () => pickGroup(group));
     bar.appendChild(button);
   }
 }

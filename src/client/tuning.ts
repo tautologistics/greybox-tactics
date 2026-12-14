@@ -70,22 +70,21 @@ addTunable('Gangs', 'Passing word', 'GANG_WORD', GANG_WORD, 'every', 's', 'Passe
 
 // ---- police
 const cop = UNIT_TYPES[2];
-const P = POLICE_RESPONSE;
-addTunable('Police', 'Response', 'POLICE', P, 'delay', 's', 'Arrives after', 'From the first report of trouble to the squad stepping out of the car.');
-addTunable('Police', 'Response', 'POLICE', P, 'squad', '', 'Officers per car', 'Officers in each squad.');
-addTunable('Police', 'Response', 'POLICE', P, 'max', '', 'Most officers at once', 'No new squads while this many are on the streets.');
-addTunable('Police', 'Response', 'POLICE', P, 'arriveMin', 'm', 'Car stops at least', 'The car stops at least this far from the scene, out of sight if it can.');
-addTunable('Police', 'Response', 'POLICE', P, 'arriveMax', 'm', 'Car stops at most', 'And no further than this.');
-addTunable('Police', 'Response', 'POLICE', P, 'stay', 's', 'Stays on a quiet scene', 'How long a squad looks round a quiet scene before leaving.');
-addTunable('Police', 'Response', 'POLICE', P, 'scene', 'm', 'Fresh trouble keeps them within', 'New trouble this close to a squad on the scene keeps it there.');
+addTunable('Police', 'Response', 'POLICE', POLICE_RESPONSE, 'delay', 's', 'Arrives after', 'From the first report of trouble to the squad stepping out of the car.');
+addTunable('Police', 'Response', 'POLICE', POLICE_RESPONSE, 'squad', '', 'Officers per car', 'Officers in each squad.');
+addTunable('Police', 'Response', 'POLICE', POLICE_RESPONSE, 'max', '', 'Most officers at once', 'No new squads while this many are on the streets.');
+addTunable('Police', 'Response', 'POLICE', POLICE_RESPONSE, 'arriveMin', 'm', 'Car stops at least', 'The car stops at least this far from the scene, out of sight if it can.');
+addTunable('Police', 'Response', 'POLICE', POLICE_RESPONSE, 'arriveMax', 'm', 'Car stops at most', 'And no further than this.');
+addTunable('Police', 'Response', 'POLICE', POLICE_RESPONSE, 'stay', 's', 'Stays on a quiet scene', 'How long a squad looks round a quiet scene before leaving.');
+addTunable('Police', 'Response', 'POLICE', POLICE_RESPONSE, 'scene', 'm', 'Fresh trouble keeps them within', 'New trouble this close to a squad on the scene keeps it there.');
 addTunable('Police', 'Awareness', 'POLICE_AWARE', POLICE_AWARE, 'gainFar', 'pts', 'Suspicion per look, far', 'Meter added per look at an Aggressive agent at the edge of sight. Covert agents add nothing. Thresholds and cooling are the gangs\' (Gangs > Awareness).');
 addTunable('Police', 'Awareness', 'POLICE_AWARE', POLICE_AWARE, 'gainNear', 'pts', 'Suspicion per look, close', 'Meter added per look at an Aggressive agent right next to them.');
 addTunable('Police', 'Awareness', 'POLICE_AWARE', POLICE_AWARE, 'readyPct', '%', 'Suspicion of Ready agents', 'How suspicious police get of Ready agents, percent of Aggressive. 0: carrying openly is no crime.');
-addTunable('Police', 'Wanted', 'POLICE', P, 'wanted', 's', 'Wanted for', 'Anyone seen firing is wanted this long. Gangs also recognise a Covert agent who fired within this time.');
-addTunable('Police', 'Wanted', 'POLICE', P, 'search', 's', 'Gives up the hunt after', 'How long officers hunt a wanted unit they have lost sight of.');
+addTunable('Police', 'Wanted', 'POLICE', POLICE_RESPONSE, 'wanted', 's', 'Wanted for', 'Anyone seen firing is wanted this long. Gangs also recognise a Covert agent who fired within this time.');
+addTunable('Police', 'Wanted', 'POLICE', POLICE_RESPONSE, 'search', 's', 'Gives up the hunt after', 'How long officers hunt a wanted unit they have lost sight of.');
 addTunable('Police', 'Wanted', 'cop', cop, 'spot', 'm', 'Sight range', 'How far an officer notices a wanted agent in Ready stance.');
-addTunable('Police', 'Crowd control', 'POLICE', P, 'cordon', 'm', 'Cordon radius', 'Officers keep bystanders this far back from a scene.');
-addTunable('Police', 'Crowd control', 'POLICE', P, 'clearReach', 'm', 'Moves people within', 'Officers move along bystanders this close to them.');
+addTunable('Police', 'Crowd control', 'POLICE', POLICE_RESPONSE, 'cordon', 'm', 'Cordon radius', 'Officers keep bystanders this far back from a scene.');
+addTunable('Police', 'Crowd control', 'POLICE', POLICE_RESPONSE, 'clearReach', 'm', 'Moves people within', 'Officers move along bystanders this close to them.');
 addTunable('Police', 'Fighting', 'cop', cop, 'hp', 'hp', 'Health', 'Hit points of an officer (next squad).');
 addTunable('Police', 'Fighting', 'cop', cop, 'tactics', '%', 'Target sense', '0 shoots whoever is closest; 100 picks the biggest threat in range.');
 addTunable('Police', 'Wanted level', 'HEAT', POLICE_HEAT, 'hitCivilian', 'pts', 'Points per civilian hit', 'Wanted points an agent earns for each hit on a civilian.');
@@ -158,30 +157,29 @@ addTunable('Everyone', 'High ground', 'HEIGHT', HEIGHT, 'viewPer', 'dm', 'One ex
 addTunable('Everyone', 'High ground', 'HEIGHT', HEIGHT, 'viewMax', 'tiles', 'Most extra sight', 'Cap on the extra sight from height.');
 
 // ---- traffic
-const V = VEHICLE;
-addTunable('Traffic', 'Driving', 'VEHICLE', V, 'cruise', 'm/s', 'Cruising speed', 'Speed of traffic going about its business.');
-addTunable('Traffic', 'Driving', 'VEHICLE', V, 'drive', 'm/s', 'Squad car speed', 'Speed of a car your agents drive.');
-addTunable('Traffic', 'Driving', 'VEHICLE', V, 'board', 'm', 'Get in from', 'Agents get in once this close to the car.');
-addTunable('Traffic', 'Stopping', 'VEHICLE', V, 'carAhead', 'm', 'Stops behind a car within', 'Traffic stops for a car this far ahead in its lane.');
-addTunable('Traffic', 'Stopping', 'VEHICLE', V, 'footAhead', 'm', 'Stops for people within', 'Traffic stops for someone on foot this far ahead in its lane.');
-addTunable('Traffic', 'Stopping', 'VEHICLE', V, 'waitPast', 's', 'Squeezes past after', 'A car stuck this long behind another car squeezes past it (never past people).');
-addTunable('Traffic', 'Stopping', 'VEHICLE', V, 'turnAfter', 's', 'Turns round after', 'Held up this long by people in the road, a car turns round and goes another way.');
-addTunable('Traffic', 'Stopping', 'VEHICLE', V, 'pastFor', 's', 'Squeezes past for', 'How long it ignores what is ahead while squeezing past.');
-addTunable('Traffic', 'Fleeing', 'VEHICLE', V, 'flee', 'm/s', 'Fleeing speed', 'Speed of traffic getting away from trouble.');
-addTunable('Traffic', 'Fleeing', 'VEHICLE', V, 'fearExtra', 'm', 'Scared from further by', 'Traffic flees trouble from this much further than people on foot.');
-addTunable('Traffic', 'Fleeing', 'VEHICLE', V, 'fleeFor', 's', 'Flees for', 'How long a scared car keeps fleeing.');
-addTunable('Traffic', 'Damage', 'VEHICLE', V, 'hp', 'hp', 'Car strength', 'How much gunfire, blasts and crashes a car takes (next city for parked cars).');
-addTunable('Traffic', 'Damage', 'VEHICLE', V, 'burnAt', 'hp', 'Catches fire at', 'Strength left at which a car catches fire and everyone gets out.');
-addTunable('Traffic', 'Damage', 'VEHICLE', V, 'burnFor', 's', 'Burns for', 'A burning car blows up after this long unless the fire crew puts it out.');
-addTunable('Traffic', 'Damage', 'VEHICLE', V, 'blast', 'm', 'Blast radius', 'How far an exploding car hurts people and other cars.');
-addTunable('Traffic', 'Damage', 'VEHICLE', V, 'blastDamage', 'hp', 'Blast damage', 'Damage to someone right beside an exploding car (less further out).');
-addTunable('Traffic', 'Damage', 'VEHICLE', V, 'blastInside', 'hp', 'Blast damage inside', 'Damage to anyone still inside when the car blows (riders normally bail out once it catches fire).');
-addTunable('Traffic', 'Damage', 'VEHICLE', V, 'blastCars', 'hp', 'Blast damage to cars', 'Damage an explosion does to cars close by (chain reactions).');
-addTunable('Traffic', 'Damage', 'VEHICLE', V, 'passThrough', '%', 'Shots through to riders', 'Share of a shot at someone inside a car that reaches them; the car takes the rest.');
-addTunable('Traffic', 'From the car', 'VEHICLE', V, 'driveBy', '%', 'Drive-by accuracy', 'Accuracy shooting from a moving car, percent of normal.');
-addTunable('Traffic', 'From the car', 'VEHICLE', V, 'hitSpeed', 'm/s', 'Hurts from', 'Least speed at which a squad car hurts someone it hits.');
-addTunable('Traffic', 'From the car', 'VEHICLE', V, 'hitDamage', '%', 'Hit damage', 'Damage per hit, as a percent of the car speed in mm per tick (at full speed 400, 28% is 112).');
-addTunable('Traffic', 'Arrivals', 'VEHICLE', V, 'arriveFrom', 'm', 'Police and gang cars start', 'How far off a police or gang car starts on its way in.');
+addTunable('Traffic', 'Driving', 'VEHICLE', VEHICLE, 'cruise', 'm/s', 'Cruising speed', 'Speed of traffic going about its business.');
+addTunable('Traffic', 'Driving', 'VEHICLE', VEHICLE, 'drive', 'm/s', 'Squad car speed', 'Speed of a car your agents drive.');
+addTunable('Traffic', 'Driving', 'VEHICLE', VEHICLE, 'board', 'm', 'Get in from', 'Agents get in once this close to the car.');
+addTunable('Traffic', 'Stopping', 'VEHICLE', VEHICLE, 'carAhead', 'm', 'Stops behind a car within', 'Traffic stops for a car this far ahead in its lane.');
+addTunable('Traffic', 'Stopping', 'VEHICLE', VEHICLE, 'footAhead', 'm', 'Stops for people within', 'Traffic stops for someone on foot this far ahead in its lane.');
+addTunable('Traffic', 'Stopping', 'VEHICLE', VEHICLE, 'waitPast', 's', 'Squeezes past after', 'A car stuck this long behind another car squeezes past it (never past people).');
+addTunable('Traffic', 'Stopping', 'VEHICLE', VEHICLE, 'turnAfter', 's', 'Turns round after', 'Held up this long by people in the road, a car turns round and goes another way.');
+addTunable('Traffic', 'Stopping', 'VEHICLE', VEHICLE, 'pastFor', 's', 'Squeezes past for', 'How long it ignores what is ahead while squeezing past.');
+addTunable('Traffic', 'Fleeing', 'VEHICLE', VEHICLE, 'flee', 'm/s', 'Fleeing speed', 'Speed of traffic getting away from trouble.');
+addTunable('Traffic', 'Fleeing', 'VEHICLE', VEHICLE, 'fearExtra', 'm', 'Scared from further by', 'Traffic flees trouble from this much further than people on foot.');
+addTunable('Traffic', 'Fleeing', 'VEHICLE', VEHICLE, 'fleeFor', 's', 'Flees for', 'How long a scared car keeps fleeing.');
+addTunable('Traffic', 'Damage', 'VEHICLE', VEHICLE, 'hp', 'hp', 'Car strength', 'How much gunfire, blasts and crashes a car takes (next city for parked cars).');
+addTunable('Traffic', 'Damage', 'VEHICLE', VEHICLE, 'burnAt', 'hp', 'Catches fire at', 'Strength left at which a car catches fire and everyone gets out.');
+addTunable('Traffic', 'Damage', 'VEHICLE', VEHICLE, 'burnFor', 's', 'Burns for', 'A burning car blows up after this long unless the fire crew puts it out.');
+addTunable('Traffic', 'Damage', 'VEHICLE', VEHICLE, 'blast', 'm', 'Blast radius', 'How far an exploding car hurts people and other cars.');
+addTunable('Traffic', 'Damage', 'VEHICLE', VEHICLE, 'blastDamage', 'hp', 'Blast damage', 'Damage to someone right beside an exploding car (less further out).');
+addTunable('Traffic', 'Damage', 'VEHICLE', VEHICLE, 'blastInside', 'hp', 'Blast damage inside', 'Damage to anyone still inside when the car blows (riders normally bail out once it catches fire).');
+addTunable('Traffic', 'Damage', 'VEHICLE', VEHICLE, 'blastCars', 'hp', 'Blast damage to cars', 'Damage an explosion does to cars close by (chain reactions).');
+addTunable('Traffic', 'Damage', 'VEHICLE', VEHICLE, 'passThrough', '%', 'Shots through to riders', 'Share of a shot at someone inside a car that reaches them; the car takes the rest.');
+addTunable('Traffic', 'From the car', 'VEHICLE', VEHICLE, 'driveBy', '%', 'Drive-by accuracy', 'Accuracy shooting from a moving car, percent of normal.');
+addTunable('Traffic', 'From the car', 'VEHICLE', VEHICLE, 'hitSpeed', 'm/s', 'Hurts from', 'Least speed at which a squad car hurts someone it hits.');
+addTunable('Traffic', 'From the car', 'VEHICLE', VEHICLE, 'hitDamage', '%', 'Hit damage', 'Damage per hit, as a percent of the car speed in mm per tick (at full speed 400, 28% is 112).');
+addTunable('Traffic', 'Arrivals', 'VEHICLE', VEHICLE, 'arriveFrom', 'm', 'Police and gang cars start', 'How far off a police or gang car starts on its way in.');
 addTunable('Traffic', 'Arrivals', 'GANG_BACKUP', GANG_BACKUP, 'every', 's', 'Gang backup every', 'While a gang hunts you, another car of gang members comes this often (0 = never).');
 addTunable('Traffic', 'Arrivals', 'GANG_BACKUP', GANG_BACKUP, 'max', '', 'Most gang backup cars', 'Gang backup cars in one city.');
 addTunable('Traffic', 'Arrivals', 'GANG_BACKUP', GANG_BACKUP, 'squad', '', 'Gang members per car', 'How many gang members each backup car brings.');
@@ -209,19 +207,19 @@ addTunable('Everyone', 'Onlookers', 'CROWD', CROWD, 'again', 's', 'Before lookin
 
 // ---- weapons
 for (const wk of WEAPONS) {
-  const g = wk.label;
-  const n = `weapon.${wk.id}`;
-  addTunable('Weapons', g, n, wk, 'range', 'm', 'Range', 'Furthest it can hit.');
-  addTunable('Weapons', g, n, wk, 'damage', 'hp', 'Damage', 'Hit points per hit.');
-  addTunable('Weapons', g, n, wk, 'cooldown', 's', 'Time between shots', 'Shorter fires faster.');
-  addTunable('Weapons', g, n, wk, 'accuracy', '%', 'Hit chance up close', 'Hit chance at point blank, before other effects.');
-  addTunable('Weapons', g, n, wk, 'falloff', 'pts', 'Hit chance lost per 10 m', 'How fast accuracy drops with distance.');
-  addTunable('Weapons', g, n, wk, 'moving', 'pts', 'Hit chance lost on the move', 'Lost while the shooter is moving.');
-  if (wk.close !== undefined) addTunable('Weapons', g, n, wk, 'close', 'pts', 'Clumsy up close by', 'Hit chance lost at point blank, fading out by 10 m.');
-  addTunable('Weapons', g, n, wk, 'mag', '', 'Magazine', 'Rounds per magazine.');
-  addTunable('Weapons', g, n, wk, 'reload', 's', 'Reload time', 'Time to reload.');
-  addTunable('Weapons', g, n, wk, 'suppress', 'pts', 'Suppression per shot', 'Added to the target, hit or miss (out of 100).');
-  addTunable('Weapons', g, n, wk, 'kg', 'kg', 'Weight', 'Counted against an agent’s carrying strength.');
+  const weaponLabel = wk.label;
+  const tunableId = `weapon.${wk.id}`;
+  addTunable('Weapons', weaponLabel, tunableId, wk, 'range', 'm', 'Range', 'Furthest it can hit.');
+  addTunable('Weapons', weaponLabel, tunableId, wk, 'damage', 'hp', 'Damage', 'Hit points per hit.');
+  addTunable('Weapons', weaponLabel, tunableId, wk, 'cooldown', 's', 'Time between shots', 'Shorter fires faster.');
+  addTunable('Weapons', weaponLabel, tunableId, wk, 'accuracy', '%', 'Hit chance up close', 'Hit chance at point blank, before other effects.');
+  addTunable('Weapons', weaponLabel, tunableId, wk, 'falloff', 'pts', 'Hit chance lost per 10 m', 'How fast accuracy drops with distance.');
+  addTunable('Weapons', weaponLabel, tunableId, wk, 'moving', 'pts', 'Hit chance lost on the move', 'Lost while the shooter is moving.');
+  if (wk.close !== undefined) addTunable('Weapons', weaponLabel, tunableId, wk, 'close', 'pts', 'Clumsy up close by', 'Hit chance lost at point blank, fading out by 10 m.');
+  addTunable('Weapons', weaponLabel, tunableId, wk, 'mag', '', 'Magazine', 'Rounds per magazine.');
+  addTunable('Weapons', weaponLabel, tunableId, wk, 'reload', 's', 'Reload time', 'Time to reload.');
+  addTunable('Weapons', weaponLabel, tunableId, wk, 'suppress', 'pts', 'Suppression per shot', 'Added to the target, hit or miss (out of 100).');
+  addTunable('Weapons', weaponLabel, tunableId, wk, 'kg', 'kg', 'Weight', 'Counted against an agent’s carrying strength.');
 }
 
 export const TUNABLES: readonly Tunable[] = list;
@@ -237,15 +235,15 @@ export function defaultValue(tunable: Tunable): number {
 }
 /** Shown value of a sim value. */
 export function displayValue(tunable: Tunable, raw: number): number {
-  const v = raw / SCALE[tunable.unit];
-  return Math.round(v * 1000) / 1000;
+  const shown = raw / SCALE[tunable.unit];
+  return Math.round(shown * 1000) / 1000;
 }
 export function displayStep(tunable: Tunable): number {
   return STEP[tunable.unit];
 }
 /** Set from a shown value; stored as a whole number, never below zero. Returns the sim value. */
-export function setShown(tunable: Tunable, v: number): number {
-  const raw = Math.max(0, Math.round(v * SCALE[tunable.unit]));
+export function setShown(tunable: Tunable, shown: number): number {
+  const raw = Math.max(0, Math.round(shown * SCALE[tunable.unit]));
   tunable.obj[tunable.key] = raw;
   return raw;
 }
@@ -317,28 +315,28 @@ export const PRESETS: { id: string; label: string; help: string; pct: Record<str
 
 /** Put everything back, then apply a preset. Returns how many values it changed. */
 export function applyPreset(id: string): number {
-  const p = PRESETS.find((q) => q.id === id);
+  const preset = PRESETS.find((candidate) => candidate.id === id);
   for (const tunable of list) resetOne(tunable);
-  if (!p) return 0;
-  let n = 0;
+  if (!preset) return 0;
+  let count = 0;
   for (const tunable of list) {
-    const pc = p.pct[tunable.id];
+    const pc = preset.pct[tunable.id];
     if (pc === undefined) continue;
     tunable.obj[tunable.key] = Math.max(0, Math.round((defaultValue(tunable) * pc) / 100));
-    if (rawValue(tunable) !== defaultValue(tunable)) n++;
+    if (rawValue(tunable) !== defaultValue(tunable)) count++;
   }
-  return n;
+  return count;
 }
 
 /** Apply saved changes (unknown ids and bad values are skipped); everything else goes back to default. */
 export function applyChanges(saved: Record<string, unknown>): number {
-  let n = 0;
+  let count = 0;
   for (const tunable of list) {
-    const v = saved[tunable.id];
-    if (typeof v === 'number' && Number.isFinite(v) && v >= 0) {
-      tunable.obj[tunable.key] = Math.round(v);
-      n++;
+    const savedValue = saved[tunable.id];
+    if (typeof savedValue === 'number' && Number.isFinite(savedValue) && savedValue >= 0) {
+      tunable.obj[tunable.key] = Math.round(savedValue);
+      count++;
     } else resetOne(tunable);
   }
-  return n;
+  return count;
 }

@@ -178,10 +178,10 @@ export function buildPlaza(map: GameMap, rng: RngState, x: number, y: number, w:
  * on a grid of columns, low counters for cover and a door in every wall.
  */
 export function arcology(map: GameMap, rng: RngState, x: number, y: number, w: number, h: number): void {
-  const H = 250;
-  fillArea(map, x, y, w, h, H);
+  const towerHeight = 250;
+  fillArea(map, x, y, w, h, towerHeight);
   clearArea(map, x + 1, y + 1, w - 2, h - 2);
-  for (let py = y + 4; py < y + h - 3; py += 4) for (let px = x + 4; px < x + w - 3; px += 4) fillArea(map, px, py, 1, 1, H);
+  for (let py = y + 4; py < y + h - 3; py += 4) for (let px = x + 4; px < x + w - 3; px += 4) fillArea(map, px, py, 1, 1, towerHeight);
   // counters and planters: low cover across the hall
   const towers = 3 + nextInt(rng, 3);
   for (let i = 0; i < towers; i++) {

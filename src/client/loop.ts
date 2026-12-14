@@ -23,10 +23,10 @@ import { intelShown } from './visibility.ts';
 
 
 export function resize(): void {
-  const w = window.innerWidth;
-  const h = window.innerHeight;
-  scene.resize(w, h);
-  rig.resize(w, h);
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  scene.resize(width, height);
+  rig.resize(width, height);
   refreshButtons();
 }
 
@@ -72,7 +72,7 @@ export function checkContact(): boolean {
 
 /** Shots, blasts and sirens since the last frame, heard from where the camera looks. */
 export function playSounds(): void {
-  sound.listen(rig.c.x, rig.c.z, rig.c.yaw);
+  sound.listen(rig.current.x, rig.current.z, rig.current.yaw);
   const map = game.world.map;
   const hidden = (x: number, y: number): boolean => {
     if (settings.fogMode === 'off') return false;
@@ -117,20 +117,20 @@ export function runFrame(now: number): void {
 
   if (!game.paused) {
     game.acc += dt * 1000 * game.speed;
-    let n = 0;
-    while (game.acc >= TICK_MS && n < 8) {
+    let count = 0;
+    while (game.acc >= TICK_MS && count < 8) {
       snapshotPrev();
       const t0 = performance.now();
       step(game.world);
       game.tickCost = game.tickCost * 0.9 + (performance.now() - t0) * 0.1;
       game.acc -= TICK_MS;
-      n++;
+      count++;
       if (checkContact()) {
         game.acc = 0;
         break;
       }
     }
-    if (n === 8) game.acc = 0;
+    if (count === 8) game.acc = 0;
   }
   if (game.prev.length !== game.world.units.length * 2) snapshotPrev();
   if (game.rangeMode && game.world.tick % 10 === 0) syncRange();
@@ -142,8 +142,8 @@ export function runFrame(now: number): void {
   if (game.follow) {
     const cell = selectionCentre();
     if (cell) {
-      rig.t.x = cell[0];
-      rig.t.z = cell[1];
+      rig.target.x = cell[0];
+      rig.target.z = cell[1];
     } else game.follow = false;
   }
   rig.update(dt);
@@ -192,7 +192,7 @@ export function runFrame(now: number): void {
     } else if (unit.kind === POLICE) {
       if (intelShown(game.world, settings.fogMode, unit.x, unit.y)) toast('Officer down');
     } else if (intelShown(game.world, settings.fogMode, unit.x, unit.y)) {
-      const left = game.world.units.filter((v) => v.kind === HOSTILE && v.hp > 0).length;
+      const left = game.world.units.filter((hostile) => hostile.kind === HOSTILE && hostile.hp > 0).length;
       toast(left ? `Hostile down. ${left} left.` : 'All hostiles down');
     }
   }
@@ -203,17 +203,17 @@ export function runFrame(now: number): void {
     document.querySelectorAll<HTMLButtonElement>('#squadRow .agentChip').forEach((button) => {
       const unit = unitById(game.world, Number(button.dataset.id));
       if (!unit) return;
-      const f = Math.max(0, unit.hp) / unit.maxHp;
-      button.style.setProperty('--hp', `${(f * 100).toFixed(0)}%`);
-      button.style.setProperty('--hpc', `hsl(${(f * 120).toFixed(0)} 80% 50%)`);
+      const healthFraction = Math.max(0, unit.hp) / unit.maxHp;
+      button.style.setProperty('--hp', `${(healthFraction * 100).toFixed(0)}%`);
+      button.style.setProperty('--hpc', `hsl(${(healthFraction * 120).toFixed(0)} 80% 50%)`);
       button.classList.toggle('dead', unit.hp <= 0);
-      const n = agentList().indexOf(unit.id) + 1;
+      const number = agentList().indexOf(unit.id) + 1;
       const label = unit.reloading ? 'RLD' : unit.weapon >= 0 ? WEAPONS[unit.weapon].short : '';
       if (button.dataset.w !== label) {
         button.dataset.w = label;
-        button.innerHTML = label ? `${n}<small>${label}</small>` : String(n);
+        button.innerHTML = label ? `${number}<small>${label}</small>` : String(number);
       }
-      button.title = `Agent ${n}: ${unit.inv.map((k) => `${WEAPONS[k].label} ${unit.ammo[k]}/${WEAPONS[k].mag}`).join(', ') || 'unarmed'}`;
+      button.title = `Agent ${number}: ${unit.inv.map((weapon) => `${WEAPONS[weapon].label} ${unit.ammo[weapon]}/${WEAPONS[weapon].mag}`).join(', ') || 'unarmed'}`;
       button.classList.toggle('reloading', !!unit.reloading);
     });
   }
@@ -232,7 +232,7 @@ export function runFrame(now: number): void {
   scene.render(rig.camera, dt, now / 1000);
   drawOverlays(alpha);
   updatePuck();
-  if (!game.miniHeld || !mini.view) mini.view = settings.miniTurn ? { x: rig.c.x, z: rig.c.z, yaw: rig.c.yaw } : null;
+  if (!game.miniHeld || !mini.view) mini.view = settings.miniTurn ? { x: rig.current.x, z: rig.current.z, yaw: rig.current.yaw } : null;
   mini.draw(selected, rig.footprint(), now / 1000);
 
   showPlace();
@@ -247,10 +247,10 @@ export function runFrame(now: number): void {
       `tick ${game.world.tick}  fps ${game.fps.toFixed(0)}\n` +
       `units ${game.world.units.length}  paths ${game.world.stats.pathsTotal}\n` +
       `sim ${game.tickCost.toFixed(3)} ms/tick\n` +
-      `pitch ${((rig.c.pitch * 180) / Math.PI).toFixed(0)}°  dist ${rig.c.dist.toFixed(0)} m\n` +
+      `pitch ${((rig.current.pitch * 180) / Math.PI).toFixed(0)}°  dist ${rig.current.dist.toFixed(0)} m\n` +
       `hostiles ${game.world.units.filter((person) => person.kind === HOSTILE && person.hp > 0).length} alive, ${game.world.units.filter((person) => person.kind === HOSTILE && person.alert && person.hp > 0).length} alert\n` +
       `police ${game.world.units.filter((person) => person.kind === POLICE && person.hp > 0).length} on the streets, ${game.world.dispatches.length} on the way\n` +
-      `explored ${((game.world.vision.seen.reduce((a, b) => a + b, 0) * 100) / game.world.vision.seen.length).toFixed(1)}%`;
+      `explored ${((game.world.vision.seen.reduce((sum, tile) => sum + tile, 0) * 100) / game.world.vision.seen.length).toFixed(1)}%`;
   }
   requestAnimationFrame(runFrame);
 }

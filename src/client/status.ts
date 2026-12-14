@@ -14,15 +14,15 @@ import { EVENT_KINDS } from '../content/events.ts';
 
 
 export function toast(msg: string, ms = 2200): void {
-  const t = $('toast');
-  t.textContent = msg;
-  t.classList.add('show');
+  const toastEl = $('toast');
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
   clearTimeout((toast as unknown as { h: number }).h);
-  (toast as unknown as { h: number }).h = window.setTimeout(() => t.classList.remove('show'), ms);
+  (toast as unknown as { h: number }).h = window.setTimeout(() => toastEl.classList.remove('show'), ms);
 }
 
 export function pushHistory(): void {
-  const state = rig.t;
+  const state = rig.target;
   const last = history[history.length - 1];
   if (last && Math.hypot(last.x - state.x, last.z - state.z) < 2) return;
   history.push({ x: state.x, z: state.z, yaw: state.yaw, pitch: state.pitch, dist: state.dist });
@@ -63,28 +63,28 @@ export function updateWanted(): void {
 
 /** The awareness button: how alarmed the most alarmed gang is. Hidden while nobody suspects a thing. */
 export function updateAware(): void {
-  const a = awareness(game.world);
+  const aware = awareness(game.world);
   const btn = $('awareBtn');
-  const who = a.police ? 'POLICE ' : '';
-  const label = a.level === 3 ? `${who}HUNTED` : a.level === 2 ? `${who}KNOWN ${Math.ceil(a.left / 20)}s` : a.level === 1 ? `${who}SUSPICIOUS` : '';
-  const fill = a.level === 1 ? Math.round((a.meter / AWARE.max) * 100) : 0;
-  const key = `${a.level}|${label}|${fill}`;
+  const who = aware.police ? 'POLICE ' : '';
+  const label = aware.level === 3 ? `${who}HUNTED` : aware.level === 2 ? `${who}KNOWN ${Math.ceil(aware.left / 20)}s` : aware.level === 1 ? `${who}SUSPICIOUS` : '';
+  const fill = aware.level === 1 ? Math.round((aware.meter / AWARE.max) * 100) : 0;
+  const key = `${aware.level}|${label}|${fill}`;
   if (key === game.awareKey) return;
-  if (a.level === 1 && !game.awareKey.startsWith('1|'))
-    toast(a.police ? 'Police have noticed an Aggressive agent and are getting suspicious. Covert agents pass unnoticed.' : 'A watchful gang has noticed one of your Covert agents and is getting suspicious.', 3500);
+  if (aware.level === 1 && !game.awareKey.startsWith('1|'))
+    toast(aware.police ? 'Police have noticed an Aggressive agent and are getting suspicious. Covert agents pass unnoticed.' : 'A watchful gang has noticed one of your Covert agents and is getting suspicious.', 3500);
   game.awareKey = key;
-  btn.style.display = a.level ? '' : 'none';
+  btn.style.display = aware.level ? '' : 'none';
   $('awareText').textContent = label;
-  btn.classList.toggle('known', a.level === 2);
-  btn.classList.toggle('hunted', a.level === 3);
+  btn.classList.toggle('known', aware.level === 2);
+  btn.classList.toggle('hunted', aware.level === 3);
   btn.style.setProperty('--fill', `${fill}%`);
-  const them = a.police ? 'Police' : 'A gang';
+  const them = aware.police ? 'Police' : 'A gang';
   btn.title =
-    a.level === 3
-      ? `${them} ${a.police ? 'are' : 'is'} hunting your squad. Get out of sight and the hunt is called off.`
-      : a.level === 2
+    aware.level === 3
+      ? `${them} ${aware.police ? 'are' : 'is'} hunting your squad. Get out of sight and the hunt is called off.`
+      : aware.level === 2
         ? `${them} would know your agents on sight, Covert or not, until this runs out. Tap to look at them.`
-        : a.police
+        : aware.police
           ? 'Police have noticed an Aggressive agent and are getting suspicious. Ease off the stance or get out of their view.'
           : 'A watchful gang has noticed a Covert agent and is getting suspicious. Back off out of its view.';
 }
@@ -105,17 +105,17 @@ export function updateZone(): void {
 
 /** The nearest member of the most alarmed gang the squad can see. */
 export function nearestAware(): { x: number; z: number } | null {
-  const a = awareness(game.world);
-  if (!a.level) return null;
+  const aware = awareness(game.world);
+  if (!aware.level) return null;
   const other = game.world.units.find((other) => other.kind === AGENT && other.hp > 0);
   let best: { x: number; z: number } | null = null;
   let bd = Infinity;
   for (const unit of game.world.units) {
-    if ((unit.kind !== HOSTILE && unit.kind !== POLICE) || unit.hp <= 0 || unit.group !== a.group) continue;
+    if ((unit.kind !== HOSTILE && unit.kind !== POLICE) || unit.hp <= 0 || unit.group !== aware.group) continue;
     if (!intelShown(game.world, settings.fogMode, unit.x, unit.y)) continue;
-    const d = other ? Math.hypot(unit.x - other.x, unit.y - other.y) : 0;
-    if (d < bd) {
-      bd = d;
+    const distance = other ? Math.hypot(unit.x - other.x, unit.y - other.y) : 0;
+    if (distance < bd) {
+      bd = distance;
       best = { x: mm(unit.x), z: mm(unit.y) };
     }
   }
@@ -129,9 +129,9 @@ export function nearestOfficer(): { x: number; z: number } | null {
   for (const unit of game.world.units) {
     if (unit.kind !== POLICE || unit.hp <= 0) continue;
     if (!intelShown(game.world, settings.fogMode, unit.x, unit.y)) continue;
-    const d = other ? (unit.x - other.x) ** 2 + (unit.y - other.y) ** 2 : 0;
-    if (d < bd) {
-      bd = d;
+    const distanceSq = other ? (unit.x - other.x) ** 2 + (unit.y - other.y) ** 2 : 0;
+    if (distanceSq < bd) {
+      bd = distanceSq;
       best = { x: mm(unit.x), z: mm(unit.y) };
     }
   }
@@ -142,9 +142,9 @@ export function nearestOfficer(): { x: number; z: number } | null {
 export function knownIncidents(): { id: number; kind: number; x: number; z: number; echo: boolean }[] {
   const out: { id: number; kind: number; x: number; z: number; echo: boolean }[] = [];
   for (const inc of game.world.incidents) {
-    const v = incidentView(game.world, inc, settings.fogMode);
-    if (!v) continue;
-    const echo = v === 'echo';
+    const view = incidentView(game.world, inc, settings.fogMode);
+    if (!view) continue;
+    const echo = view === 'echo';
     out.push({ id: inc.id, kind: inc.kind, x: mm(echo ? inc.ex : inc.x), z: mm(echo ? inc.ey : inc.y), echo });
   }
   return out;
@@ -154,13 +154,13 @@ export function jumpToAlert(): void {
   const list = knownIncidents();
   const inc = list[list.length - 1];
   if (!inc) return toast('No active alerts');
-  jumpCameraTo(inc.x, inc.z, Math.min(rig.t.dist, 45));
+  jumpCameraTo(inc.x, inc.z, Math.min(rig.target.dist, 45));
 }
 
 /** Test helper: make an event happen at a map point (metres). Logged like any order. */
 export function makeEvent(kind: number, x: number, z: number): void {
-  const k = EVENT_KINDS[kind];
-  if (!k) return;
+  const kindInfo = EVENT_KINDS[kind];
+  if (!kindInfo) return;
   issue(game.world, { t: 'event', kind, x: Math.round(x * 1000), y: Math.round(z * 1000) });
-  toast(`${k.label} made here`);
+  toast(`${kindInfo.label} made here`);
 }

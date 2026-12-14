@@ -25,9 +25,9 @@ export function objectiveAt(): [number, number] | null {
 }
 
 export function jumpToObjective(): void {
-  const p = objectiveAt();
-  if (!p) return toast('No mission in this city');
-  jumpCameraTo(p[0], p[1], Math.min(rig.t.dist, 50));
+  const objective = objectiveAt();
+  if (!objective) return toast('No mission in this city');
+  jumpCameraTo(objective[0], objective[1], Math.min(rig.target.dist, 50));
 }
 
 export function updateObjective(): void {
@@ -82,15 +82,15 @@ export function watchMission(): void {
 }
 
 export function snapshotPrev(): void {
-  const n = game.world.units.length;
-  if (game.prev.length !== n * 2) game.prev = new Float64Array(n * 2);
-  for (let i = 0; i < n; i++) {
+  const unitCount = game.world.units.length;
+  if (game.prev.length !== unitCount * 2) game.prev = new Float64Array(unitCount * 2);
+  for (let i = 0; i < unitCount; i++) {
     game.prev[i * 2] = game.world.units[i].x;
     game.prev[i * 2 + 1] = game.world.units[i].y;
   }
-  const c = game.world.vehicles.length;
-  if (game.prevCars.length !== c * 2) game.prevCars = new Float64Array(c * 2);
-  for (let i = 0; i < c; i++) {
+  const carCount = game.world.vehicles.length;
+  if (game.prevCars.length !== carCount * 2) game.prevCars = new Float64Array(carCount * 2);
+  for (let i = 0; i < carCount; i++) {
     game.prevCars[i * 2] = game.world.vehicles[i].x;
     game.prevCars[i * 2 + 1] = game.world.vehicles[i].y;
   }

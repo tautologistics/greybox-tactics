@@ -60,17 +60,17 @@ export function trainUnder(sx: number, sy: number): Mover | null {
   const map = game.world.map;
   const line = map.rail;
   if (!line) return null;
-  const cars = trainsAt(map, game.world.tick).filter((c) => raisedMoverShown(game.world, settings.fogMode, line, c.x, c.y));
+  const cars = trainsAt(map, game.world.tick).filter((trainCar) => raisedMoverShown(game.world, settings.fogMode, line, trainCar.x, trainCar.y));
   if (!cars.length) return null;
-  const top = line.h / 10 + 2.9;
+  const top = line.height / 10 + 2.9;
   const inside = (carriage: Mover, x: number, z: number): boolean => {
     const along = Math.abs((line.vert ? z * 1000 - carriage.y : x * 1000 - carriage.x));
     const across = Math.abs((line.vert ? x * 1000 - carriage.x : z * 1000 - carriage.y));
     return along <= 4700 && across <= 1300;
   };
-  const ground = rig.pointAt(sx, sy, (x, z) => (cars.some((c) => inside(c, x, z)) ? top : roofTop(map, x, z)));
+  const ground = rig.pointAt(sx, sy, (x, z) => (cars.some((trainCar) => inside(trainCar, x, z)) ? top : roofTop(map, x, z)));
   if (!ground || ground.y < top - 0.05) return null;
-  return cars.find((c) => inside(c, ground.x, ground.z)) ?? null;
+  return cars.find((trainCar) => inside(trainCar, ground.x, ground.z)) ?? null;
 }
 
 /**
@@ -87,28 +87,28 @@ export function boardTap(sx: number, sy: number): boolean {
   const lane = carriage.lane ?? 0;
   const us = [...selected].map((id) => unitById(game.world, id)).filter((unit): unit is Unit => !!unit && unit.hp > 0 && unit.kind === AGENT && !unit.ride);
   if (!us.length) return true;
-  const cx = us.reduce((a, unit) => a + unit.x, 0) / us.length;
-  const cy = us.reduce((a, unit) => a + unit.y, 0) / us.length;
-  const mid = (k: number): number => line.stations[k].b0 + line.stations[k].b1;
+  const cx = us.reduce((sum, unit) => sum + unit.x, 0) / us.length;
+  const cy = us.reduce((sum, unit) => sum + unit.y, 0) / us.length;
+  const mid = (station: number): number => line.stations[station].b0 + line.stations[station].b1;
   // only the platforms beside that train's track
-  const ks = line.stations.map((_, k) => k).filter((k) => servesLane(line.stations[k], lane));
+  const ks = line.stations.map((_, station) => station).filter((index) => servesLane(line.stations[index], lane));
   if (!ks.length) {
     toast('That train has no platform on its side');
     return true;
   }
-  const far = (k: number): number => {
-    const d = line.stations[k].door;
-    return Math.hypot((d % map.w) * 1000 + 500 - cx, Math.floor(d / map.w) * 1000 + 500 - cy);
+  const far = (station: number): number => {
+    const door = line.stations[station].door;
+    return Math.hypot((door % map.w) * 1000 + 500 - cx, Math.floor(door / map.w) * 1000 + 500 - cy);
   };
   // the end of the line that way takes nobody on
   // (a short line's trains turn round there and come back, so every stop takes riders)
-  const last = line.shuttle ? -1 : ks.reduce((a, k) => ((lane === 0 ? mid(k) > mid(a) : mid(k) < mid(a)) ? k : a), ks[0]);
-  const near = ks.reduce((a, k) => (far(k) < far(a) ? k : a), ks[0]);
+  const last = line.shuttle ? -1 : ks.reduce((chosen, station) => ((lane === 0 ? mid(station) > mid(chosen) : mid(station) < mid(chosen)) ? station : chosen), ks[0]);
+  const near = ks.reduce((chosen, station) => (far(station) < far(chosen) ? station : chosen), ks[0]);
   let best = -1;
-  for (const k of ks) if ((k !== last || ks.length === 1) && (best < 0 || far(k) < far(best))) best = k;
+  for (const station of ks) if ((station !== last || ks.length === 1) && (best < 0 || far(station) < far(best))) best = station;
   issue(game.world, { t: 'board', ids: us.map((unit) => unit.id).sort((a, b) => a - b), station: best, lane });
-  const d = line.stations[best].door;
-  scene.flashMarker((d % map.w) + 0.5, Math.floor(d / map.w) + 0.5);
+  const exitDoor = line.stations[best].door;
+  scene.flashMarker((exitDoor % map.w) + 0.5, Math.floor(exitDoor / map.w) + 0.5);
   const train = trainState(map, lane, game.world.tick);
   const onIt = us.every((unit) => unit.layer === line.stations[best].roof);
   const msg =

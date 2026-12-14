@@ -41,7 +41,7 @@ export interface Vehicle {
   /** PARKED, TRAFFIC or DRIVEN. */
   mode: number;
   /** Lane heading after the current route: 0 north, 1 east, 2 south, 3 west. */
-  h: number;
+  heading: number;
   speed: number;
   /** Waypoints, x y pairs, and the index of the next. */
   route: number[];
@@ -105,7 +105,7 @@ export function makeVehicle(id: number, x: number, y: number, heading: number, m
     fx: HEADING_DX[heading] * ONE,
     fy: HEADING_DY[heading] * ONE,
     mode,
-    h: heading,
+    heading: heading,
     speed: 0,
     route: [],
     ri: 0,

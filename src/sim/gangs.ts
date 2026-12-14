@@ -65,7 +65,6 @@ export function gangFighting(world: World, agent: Unit): boolean {
  *  the agents join in against them. */
 export function joinCorruptAllies(world: World): void {
   if (!world.opts.corrupt || world.tick % 10 !== 0) return;
-  const R = ALLY_REACH;
   const done = new Set<number>();
   for (const unit of world.units) {
     if (unit.hp <= 0 || !unit.alert || !unit.target || (unit.kind !== POLICE && unit.kind !== HOSTILE)) continue;
@@ -74,7 +73,7 @@ export function joinCorruptAllies(world: World): void {
     const other = unit.kind === POLICE ? HOSTILE : POLICE;
     for (const candidate of world.units) {
       if (candidate.kind !== other || candidate.hp <= 0 || candidate.alert || candidate.ride || done.has(candidate.group)) continue;
-      if (dist(unit.x, unit.y, candidate.x, candidate.y) > R) continue;
+      if (dist(unit.x, unit.y, candidate.x, candidate.y) > ALLY_REACH) continue;
       done.add(candidate.group);
       alertGroup(world, candidate.group, target.x, target.y);
     }
@@ -296,7 +295,6 @@ export function hostileThink(world: World, unit: Unit): void {
 
 /** Gangs that know the agents pass word to squads nearby; word arrives after a delay. */
 export function gangWord(world: World): void {
-  const G = GANG_WORD;
   if (world.warns.length) {
     let count = 0;
     for (let i = 0; i < world.warns.length; i++) {
@@ -305,7 +303,7 @@ export function gangWord(world: World): void {
       world.warns.splice(i--, 1);
       if (!groupCentre(world, warning.group)) continue;
       const heat = heatOf(world, warning.group);
-      if (heat.meter < G.meter) heat.meter = G.meter;
+      if (heat.meter < GANG_WORD.meter) heat.meter = GANG_WORD.meter;
       heat.seen = world.tick;
       heat.x = warning.x;
       heat.y = warning.y;
@@ -317,7 +315,7 @@ export function gangWord(world: World): void {
       world.wordN = count;
     }
   }
-  if (!G.reach || world.tick % 10 !== 0) return;
+  if (!GANG_WORD.reach || world.tick % 10 !== 0) return;
   const groups = new Set<number>();
   const hunting = new Set<number>();
   for (const unit of world.units) {
@@ -327,26 +325,25 @@ export function gangWord(world: World): void {
   }
   for (const heat of world.heat) {
     if (!groups.has(heat.group) || heat.meter < AWARE.know || world.tick - heat.seen > AWARE.hold) continue;
-    if (world.tick - (heat.told ?? -100000) < G.every) continue;
+    if (world.tick - (heat.told ?? -100000) < GANG_WORD.every) continue;
     heat.told = world.tick;
     const hunt = hunting.has(heat.group);
     for (const group of groups) {
       if (group === heat.group || world.warns.some((warning) => warning.group === group)) continue;
       const other = world.heat.find((heat) => heat.group === group);
-      const knows = other && other.meter >= G.meter && world.tick - other.seen <= AWARE.hold;
+      const knows = other && other.meter >= GANG_WORD.meter && world.tick - other.seen <= AWARE.hold;
       if (knows && (!hunt || hunting.has(group))) continue;
       const cell = groupCentre(world, group)!;
       const distance = dist(cell[0], cell[1], heat.x, heat.y);
-      if (distance > G.reach) continue;
-      world.warns.push({ group: group, x: heat.x, y: heat.y, due: world.tick + G.delay, hunt: hunt && distance <= G.help ? 1 : 0 });
+      if (distance > GANG_WORD.reach) continue;
+      world.warns.push({ group: group, x: heat.x, y: heat.y, due: world.tick + GANG_WORD.delay, hunt: hunt && distance <= GANG_WORD.help ? 1 : 0 });
     }
   }
 }
 
 /** Gangs hunting the squad call backup: a car of gang members now and then. */
 export function gangBackup(world: World): void {
-  const B = GANG_BACKUP;
-  if (!world.opts.arrivals || !B.every || world.backups >= B.max || world.tick % 10 !== 0) return;
+  if (!world.opts.arrivals || !GANG_BACKUP.every || world.backups >= GANG_BACKUP.max || world.tick % 10 !== 0) return;
   let lead: Unit | null = null;
   for (const other of world.units) {
     if (other.kind !== HOSTILE || other.hp <= 0 || !other.alert || other.ride || !other.group || other.group >= 1000) continue;
@@ -360,16 +357,16 @@ export function gangBackup(world: World): void {
     world.backupAt = 0;
     return;
   }
-  if (!world.backupAt) world.backupAt = world.tick + B.every;
+  if (!world.backupAt) world.backupAt = world.tick + GANG_BACKUP.every;
   if (world.tick < world.backupAt) return;
-  world.backupAt = world.tick + B.every;
+  world.backupAt = world.tick + GANG_BACKUP.every;
   const group = world.nextGang;
   // by train when one stops near the fight, else by car
-  let crew = trainArrival(world, HOSTILE, B.squad, group, lead.lastX, lead.lastY);
+  let crew = trainArrival(world, HOSTILE, GANG_BACKUP.squad, group, lead.lastX, lead.lastY);
   if (!crew.length) {
     const car = arrivalCar(world, lead.lastX, lead.lastY, VEHICLE.arriveFrom, CAR_GANG, PAINT_GANG);
     if (!car) return;
-    crew = crewCar(world, car, HOSTILE, B.squad, group);
+    crew = crewCar(world, car, HOSTILE, GANG_BACKUP.squad, group);
   }
   world.backups++;
   world.nextGang++;

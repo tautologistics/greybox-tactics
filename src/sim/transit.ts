@@ -24,7 +24,7 @@ export const SKYWAY = { speed: 650, every: 26000 };
 
 /** Lane centres across the deck: the first runs with the street (south or east), the second against it. */
 function laneAt(line: Transit, lane: number): number {
-  return line.c * TILE + (lane === 0 ? 2000 : (ROAD_WIDTH - 2) * TILE);
+  return line.road * TILE + (lane === 0 ? 2000 : (ROAD_WIDTH - 2) * TILE);
 }
 
 function heading(line: Transit, lane: number): number {
@@ -83,9 +83,8 @@ export function servesLane(station: { east: boolean }, lane: number): boolean {
  *  and how long the run takes from start to end. */
 function shuttleRun(map: GameMap, lane: number): { order: { k: number; at: number }[]; ticks: number; lo: number; len: number } {
   const line = map.rail!;
-  const T = TRAIN;
   const len = (line.vert ? map.h : map.w) * TILE;
-  const train = T.cars * T.carLength + (T.cars - 1) * T.gap;
+  const train = TRAIN.cars * TRAIN.carLength + (TRAIN.cars - 1) * TRAIN.gap;
   // the whole train stays on the map: buffers a metre in from each end
   const lo = (train >> 1) + 1000;
   const order = line.stations
@@ -93,7 +92,7 @@ function shuttleRun(map: GameMap, lane: number): { order: { k: number; at: numbe
     .filter((entry) => servesLane(entry.s, lane))
     .map(({ k, at }) => ({ k, at }))
     .sort((a, b) => a.at - b.at);
-  const ticks = Math.floor((len - 2 * lo + T.speed - 1) / T.speed) + order.length * T.dwell;
+  const ticks = Math.floor((len - 2 * lo + TRAIN.speed - 1) / TRAIN.speed) + order.length * TRAIN.dwell;
   return { order, ticks, lo, len };
 }
 
@@ -136,8 +135,7 @@ export function trainState(map: GameMap, lane: number, tick: number): TrainState
   if (!line) return null;
   if (line.shuttle) return shuttleState(map, lane, tick);
   const len = (line.vert ? map.h : map.w) * TILE;
-  const T = TRAIN;
-  const train = T.cars * T.carLength + (T.cars - 1) * T.gap;
+  const train = TRAIN.cars * TRAIN.carLength + (TRAIN.cars - 1) * TRAIN.gap;
   const lead = (train >> 1) + 2000;
   const end = len + 2 * lead;
   // stations in the order this train meets them, as distance along its run
@@ -148,8 +146,8 @@ export function trainState(map: GameMap, lane: number, tick: number): TrainState
     .map(({ k, at }) => ({ k, at }))
     .sort((a, b) => a.at - b.at);
   const stops = order.map((entry) => entry.at);
-  let period = Math.floor((end + T.speed - 1) / T.speed) + T.layover;
-  for (let i = 0; i < stops.length; i++) period += T.dwell;
+  let period = Math.floor((end + TRAIN.speed - 1) / TRAIN.speed) + TRAIN.layover;
+  for (let i = 0; i < stops.length; i++) period += TRAIN.dwell;
   const phase = lane === 0 ? 0 : period >> 1;
   const run = Math.floor((tick + phase) / period);
   const progress = trainProgress(stops, end, (tick + phase) % period);
@@ -168,14 +166,13 @@ export function trainState(map: GameMap, lane: number, tick: number): TrainState
 
 /** Where a carriage of a train (k from the front) is. */
 export function carriageAt(map: GameMap, lane: number, train: TrainState, carriage: number): Mover {
-  const T = TRAIN;
   const line = map.rail!;
   const dir = lane === 0 ? 1 : -1;
   // carriages either side of the train's middle, which stops at each station's middle
-  const along = train.centre + ((dir * (T.cars - 1 - 2 * carriage) * (T.carLength + T.gap)) >> 1);
+  const along = train.centre + ((dir * (TRAIN.cars - 1 - 2 * carriage) * (TRAIN.carLength + TRAIN.gap)) >> 1);
   if (!line.shuttle) return { ...makeMover(line, lane, along, lane * 100000 + train.run * 10 + carriage, carriage === 0 ? 1 : 0), lane };
   // a short line's two trains keep their ids; turned round, the front carriage is the other one
-  const phys = train.leg ? T.cars - 1 - carriage : carriage;
+  const phys = train.leg ? TRAIN.cars - 1 - carriage : carriage;
   const mv = makeMover(line, lane, along, 200000 + train.train * 10 + phys, carriage === 0 ? 1 : 0);
   if (train.shift) {
     // sliding across to the other track at the buffers, turning as it goes

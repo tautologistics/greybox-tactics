@@ -262,20 +262,19 @@ export function postLookouts(world: World): void {
   for (const unit of world.units) if (unit.kind === HOSTILE && unit.group && !starts.has(unit.group)) starts.set(unit.group, unit);
   const used = new Set<number>();
   const groups = [...starts.keys()].sort((a, b) => a - b);
-  const L = LOOKOUT;
   for (let gi = 0; gi < groups.length; gi++) {
-    if (gi % L.every !== 0) continue;
+    if (gi % LOOKOUT.every !== 0) continue;
     const group = groups[gi];
     const shooter = starts.get(group)!;
     const sx = tileOf(shooter.x);
     const sy = tileOf(shooter.y);
     let best = -1;
-    let bd = L.reach * L.reach + 1;
-    for (let y = Math.max(0, sy - L.reach); y <= Math.min(map.h - 1, sy + L.reach); y++) {
-      for (let x = Math.max(0, sx - L.reach); x <= Math.min(map.w - 1, sx + L.reach); x++) {
+    let bd = LOOKOUT.reach * LOOKOUT.reach + 1;
+    for (let y = Math.max(0, sy - LOOKOUT.reach); y <= Math.min(map.h - 1, sy + LOOKOUT.reach); y++) {
+      for (let x = Math.max(0, sx - LOOKOUT.reach); x <= Math.min(map.w - 1, sx + LOOKOUT.reach); x++) {
         const i = y * map.w + x;
         const roof = map.roof[i];
-        if (!roof || used.has(roof) || map.roofs[roof - 1].walk || map.roofs[roof - 1].height < L.minHeight) continue;
+        if (!roof || used.has(roof) || map.roofs[roof - 1].walk || map.roofs[roof - 1].height < LOOKOUT.minHeight) continue;
         const distanceSq = (x - sx) * (x - sx) + (y - sy) * (y - sy);
         if (distanceSq < bd) {
           bd = distanceSq;
@@ -288,8 +287,8 @@ export function postLookouts(world: World): void {
     used.add(rid);
     const unit = makeUnit(world.nextId++, HOSTILE, tileCenter(best % map.w), tileCenter(Math.floor(best / map.w)));
     equipNextWeapon(world, unit);
-    unit.weapon = L.weapon;
-    unit.inv = [L.weapon];
+    unit.weapon = LOOKOUT.weapon;
+    unit.inv = [LOOKOUT.weapon];
     unit.group = group;
     unit.layer = rid;
     unit.post = 1;

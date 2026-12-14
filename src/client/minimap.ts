@@ -67,28 +67,28 @@ export class Minimap {
     for (let y = 0; y < map.h; y++) {
       for (let x = 0; x < map.w; x++) {
         const i = y * map.w + x;
-        let v: number;
-        if (map.blocked[i]) v = 110 + Math.min(110, map.height[i] / 2);
-        else v = isRoad(x, y, map) ? 26 : 44;
+        let shade: number;
+        if (map.blocked[i]) shade = 110 + Math.min(110, map.height[i] / 2);
+        else shade = isRoad(x, y, map) ? 26 : 44;
         // raised walkways read as a pale strip over the street
-        if (map.deck && map.deck[i]) v = 92;
+        if (map.deck && map.deck[i]) shade = 92;
         // accessible roofs read faintly cool, their stairs a little brighter
         const cool = map.roof && map.roof[i] ? 18 : map.stair && map.stair[i] ? 40 : 0;
         const green = !map.blocked[i] && map.park && map.park[i] ? 14 : 0;
-        const t = map.blocked[i] && map.height[i] >= 30 && !cool ? DISTRICT_RGB[districtAt(map, x, y)] : DISTRICT_RGB[0].map(() => 0);
-        img.data[i * 4] = v - (cool >> 1) - green + t[0];
-        img.data[i * 4 + 1] = v + green + t[1];
-        img.data[i * 4 + 2] = v + 3 + cool - green + t[2];
+        const tint = map.blocked[i] && map.height[i] >= 30 && !cool ? DISTRICT_RGB[districtAt(map, x, y)] : DISTRICT_RGB[0].map(() => 0);
+        img.data[i * 4] = shade - (cool >> 1) - green + tint[0];
+        img.data[i * 4 + 1] = shade + green + tint[1];
+        img.data[i * 4 + 2] = shade + 3 + cool - green + tint[2];
         img.data[i * 4 + 3] = 255;
       }
     }
     ctx.putImageData(img, 0, 0);
     // the raised railway and expressway: thin strips down their streets
-    const strip = (line: Transit | undefined, a: number, b: number, col: string): void => {
+    const strip = (line: Transit | undefined, fromTile: number, toTile: number, col: string): void => {
       if (!line) return;
       ctx.fillStyle = col;
-      if (line.vert) ctx.fillRect(line.c + a, 0, b - a, map.h);
-      else ctx.fillRect(0, line.c + a, map.w, b - a);
+      if (line.vert) ctx.fillRect(line.road + fromTile, 0, toTile - fromTile, map.h);
+      else ctx.fillRect(0, line.road + fromTile, map.w, toTile - fromTile);
     };
     strip(map.skyway, 0, ROAD_WIDTH, 'rgba(150,150,165,0.55)');
     strip(map.rail, 1, ROAD_WIDTH - 1, 'rgba(190,150,90,0.6)');
@@ -99,54 +99,54 @@ export class Minimap {
     this.fog.width = map.w;
     this.fog.height = map.h;
     this.noise = new Uint8Array(map.w * map.h);
-    let s = (map.seed ^ 0x9e3779b9) >>> 0;
+    let noiseSeed = (map.seed ^ 0x9e3779b9) >>> 0;
     for (let i = 0; i < this.noise.length; i++) {
-      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
-      this.noise[i] = 8 + (s >>> 28);
+      noiseSeed = (Math.imul(noiseSeed, 1664525) + 1013904223) >>> 0;
+      this.noise[i] = 8 + (noiseSeed >>> 28);
     }
     this.fogShown = -1;
   }
 
   private updateFog(): void {
-    const v = this.world.vision;
+    const vision = this.world.vision;
     const mode = this.fogMode;
-    const key = mode === 'off' ? -1 : v.version * 4 + FOG_MODES.indexOf(mode);
+    const key = mode === 'off' ? -1 : vision.version * 4 + FOG_MODES.indexOf(mode);
     if (key === this.fogShown) return;
     this.fogShown = key;
     const map = this.world.map;
     const ctx = this.fog.getContext('2d')!;
     const img = ctx.createImageData(map.w, map.h);
     for (let i = 0; i < map.w * map.h; i++) {
-      let a = 0;
-      let c = 0;
-      if (mode !== 'off' && !v.vis[i]) {
-        if (mode === 'intel') a = 70; // shade outside current sight so its edge reads
-        else if (v.seen[i]) a = mode === 'full' ? 115 : 50;
+      let alpha = 0;
+      let colour = 0;
+      if (mode !== 'off' && !vision.vis[i]) {
+        if (mode === 'intel') alpha = 70; // shade outside current sight so its edge reads
+        else if (vision.seen[i]) alpha = mode === 'full' ? 115 : 50;
         else {
-          a = 245;
-          c = this.noise[i];
+          alpha = 245;
+          colour = this.noise[i];
         }
       }
-      img.data[i * 4] = c;
-      img.data[i * 4 + 1] = c + 2;
-      img.data[i * 4 + 2] = c + 3;
-      img.data[i * 4 + 3] = a;
+      img.data[i * 4] = colour;
+      img.data[i * 4 + 1] = colour + 2;
+      img.data[i * 4 + 2] = colour + 3;
+      img.data[i * 4 + 3] = alpha;
     }
     ctx.putImageData(img, 0, 0);
   }
 
   /** Map metres from a client point on the minimap. */
   toWorld(clientX: number, clientY: number): [number, number] {
-    const r = this.canvas.getBoundingClientRect();
+    const rect = this.canvas.getBoundingClientRect();
     const map = this.world.map;
-    const v = this.view;
-    if (!v) return [((clientX - r.left) / r.width) * map.w, ((clientY - r.top) / r.height) * map.h];
+    const view = this.view;
+    if (!view) return [((clientX - rect.left) / rect.width) * map.w, ((clientY - rect.top) / rect.height) * map.h];
     // undo the turn: offset from the centre, rotated back by the yaw
-    const dx = ((clientX - r.left) / r.width - 0.5) * map.w;
-    const dy = ((clientY - r.top) / r.height - 0.5) * map.h;
-    const c = Math.cos(-v.yaw);
-    const sn = Math.sin(-v.yaw);
-    return [v.x + dx * c - dy * sn, v.z + dx * sn + dy * c];
+    const dx = ((clientX - rect.left) / rect.width - 0.5) * map.w;
+    const dy = ((clientY - rect.top) / rect.height - 0.5) * map.h;
+    const cos = Math.cos(-view.yaw);
+    const sn = Math.sin(-view.yaw);
+    return [view.x + dx * cos - dy * sn, view.z + dx * sn + dy * cos];
   }
 
   /** Where the target is known to be (mm): live while in sight, else its post; null once it's done. */
@@ -170,37 +170,37 @@ export class Minimap {
   }
 
   /** Rings going out from each ping, wide enough to cross whatever part of the map is showing. */
-  private drawPings(s: number, time: number): void {
+  private drawPings(scale: number, time: number): void {
     const ctx = this.g;
     const map = this.world.map;
-    const v = this.view;
+    const view = this.view;
     for (const [k, p] of this.activePings().entries()) {
       const ph = (time + k * 0.4) % p.period;
       if (ph > PING_SWEEP) continue;
-      const f = ph / PING_SWEEP;
+      const progress = ph / PING_SWEEP;
       // reach the far side of the view: the map's diagonal, or from the turning view's centre
-      const reach = v ? Math.hypot(p.x - v.x, p.z - v.z) + map.w * 0.75 : Math.hypot(map.w, map.h);
-      const r = (1 - (1 - f) * (1 - f)) * reach * s;
+      const reach = view ? Math.hypot(p.x - view.x, p.z - view.z) + map.w * 0.75 : Math.hypot(map.w, map.h);
+      const radius = (1 - (1 - progress) * (1 - progress)) * reach * scale;
       ctx.strokeStyle = p.color;
-      ctx.globalAlpha = 0.85 * (1 - f);
+      ctx.globalAlpha = 0.85 * (1 - progress);
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(p.x * s, p.z * s, Math.max(2, r), 0, Math.PI * 2);
+      ctx.arc(p.x * scale, p.z * scale, Math.max(2, radius), 0, Math.PI * 2);
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
   }
 
   /** Mission marks: a gold diamond on the target (live if in sight, else its post), a green ring at extraction. */
-  private drawMission(s: number, time: number): void {
+  private drawMission(scale: number, time: number): void {
     const world = this.world;
     const ms = world.mission;
     if (!ms) return;
     const ctx = this.g;
     const spot = this.targetSpot();
     if (spot) {
-      const x = (spot[0] / 1000) * s;
-      const y = (spot[1] / 1000) * s;
+      const x = (spot[0] / 1000) * scale;
+      const y = (spot[1] / 1000) * scale;
       ctx.fillStyle = '#ffc640';
       ctx.strokeStyle = '#111';
       ctx.lineWidth = 1;
@@ -214,40 +214,40 @@ export class Minimap {
       ctx.stroke();
     }
     const open = ms.state >= MISSION_EXTRACT;
-    const ex = (ms.ex / 1000) * s;
-    const ey = (ms.ey / 1000) * s;
-    const r = Math.max(5, (EXTRACT_RADIUS / 1000) * s);
+    const ex = (ms.ex / 1000) * scale;
+    const ey = (ms.ey / 1000) * scale;
+    const radius = Math.max(5, (EXTRACT_RADIUS / 1000) * scale);
     ctx.strokeStyle = '#40ff9a';
     ctx.globalAlpha = open ? 0.6 + 0.4 * Math.abs(Math.sin(time * 3)) : 0.45;
     ctx.lineWidth = open ? 2.5 : 1.5;
     ctx.beginPath();
-    ctx.arc(ex, ey, r, 0, Math.PI * 2);
+    ctx.arc(ex, ey, radius, 0, Math.PI * 2);
     ctx.stroke();
     ctx.globalAlpha = 1;
   }
 
   draw(selected: Set<number>, footprint: [number, number][], time: number): void {
-    const c = this.canvas;
+    const canvas = this.canvas;
     const ctx = this.g;
     const world = this.world;
     const map = world.map;
-    const s = c.width / map.w;
+    const scale = canvas.width / map.w;
     this.updateFog();
     ctx.imageSmoothingEnabled = false;
-    const v = this.view;
+    const viewState = this.view;
     ctx.save();
-    if (v) {
+    if (viewState) {
       ctx.fillStyle = '#08090b';
-      ctx.fillRect(0, 0, c.width, c.height);
-      ctx.translate(c.width / 2, c.height / 2);
-      ctx.rotate(v.yaw);
-      ctx.translate(-v.x * s, -v.z * s);
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.translate(canvas.width / 2, canvas.height / 2);
+      ctx.rotate(viewState.yaw);
+      ctx.translate(-viewState.x * scale, -viewState.z * scale);
     }
-    ctx.drawImage(this.base, 0, 0, c.width, c.height);
-    ctx.drawImage(this.fog, 0, 0, c.width, c.height);
+    ctx.drawImage(this.base, 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(this.fog, 0, 0, canvas.width, canvas.height);
     for (const unit of world.units) {
-      const x = (unit.x / 1000) * s;
-      const y = (unit.y / 1000) * s;
+      const x = (unit.x / 1000) * scale;
+      const y = (unit.y / 1000) * scale;
       if (unit.kind === AGENT) {
         ctx.fillStyle = unit.hp <= 0 ? '#5a5a5a' : selected.has(unit.id) ? '#1fb6ff' : '#f2f2f2';
         ctx.fillRect(x - 3, y - 3, 6, 6);
@@ -282,8 +282,8 @@ export class Minimap {
       ctx.fillStyle = color;
       if (view === 'seen') {
         // blip at the real spot, with a ping going out from it
-        const x = (inc.x / 1000) * s;
-        const y = (inc.y / 1000) * s;
+        const x = (inc.x / 1000) * scale;
+        const y = (inc.y / 1000) * scale;
         ctx.globalAlpha = 1;
         ctx.beginPath();
         ctx.arc(x, y, 3, 0, Math.PI * 2);
@@ -295,9 +295,9 @@ export class Minimap {
         ctx.stroke();
       } else {
         // heard only: echo rings and a dashed circle around where it might be
-        const x = (inc.ex / 1000) * s;
-        const y = (inc.ey / 1000) * s;
-        const unsure = Math.max(6, 9 * s);
+        const x = (inc.ex / 1000) * scale;
+        const y = (inc.ey / 1000) * scale;
+        const unsure = Math.max(6, 9 * scale);
         ctx.lineWidth = 1;
         ctx.globalAlpha = 0.55;
         ctx.setLineDash([2, 3]);
@@ -305,11 +305,11 @@ export class Minimap {
         ctx.arc(x, y, unsure, 0, Math.PI * 2);
         ctx.stroke();
         ctx.setLineDash([]);
-        for (let k = 0; k < 2; k++) {
-          const p = (ph + k * 0.5) % 1;
-          ctx.globalAlpha = 0.8 * (1 - p);
+        for (let ring = 0; ring < 2; ring++) {
+          const phase = (ph + ring * 0.5) % 1;
+          ctx.globalAlpha = 0.8 * (1 - phase);
           ctx.beginPath();
-          ctx.arc(x, y, 2 + p * unsure, 0, Math.PI * 2);
+          ctx.arc(x, y, 2 + phase * unsure, 0, Math.PI * 2);
           ctx.stroke();
         }
       }
@@ -322,29 +322,29 @@ export class Minimap {
       ctx.strokeStyle = 'rgba(255,59,59,0.7)';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.arc((zone.x / 1000) * s, (zone.y / 1000) * s, (ZONE.radius / 1000) * s, 0, Math.PI * 2);
+      ctx.arc((zone.x / 1000) * scale, (zone.y / 1000) * scale, (ZONE.radius / 1000) * scale, 0, Math.PI * 2);
       ctx.stroke();
       ctx.fillStyle = 'rgba(255,59,59,0.12)';
       ctx.beginPath();
-      ctx.arc((zone.x / 1000) * s, (zone.y / 1000) * s, ((ZONE.radius * ZONE.corePct) / 100000) * s, 0, Math.PI * 2);
+      ctx.arc((zone.x / 1000) * scale, (zone.y / 1000) * scale, ((ZONE.radius * ZONE.corePct) / 100000) * scale, 0, Math.PI * 2);
       ctx.fill();
     }
-    this.drawPings(s, time);
-    this.drawMission(s, time);
+    this.drawPings(scale, time);
+    this.drawMission(scale, time);
     if (footprint.length >= 3) {
       ctx.strokeStyle = 'rgba(255,255,255,0.85)';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      footprint.forEach(([x, z], i) => (i ? ctx.lineTo(x * s, z * s) : ctx.moveTo(x * s, z * s)));
+      footprint.forEach(([x, z], i) => (i ? ctx.lineTo(x * scale, z * scale) : ctx.moveTo(x * scale, z * scale)));
       ctx.closePath();
       ctx.stroke();
     }
     ctx.restore();
-    if (v) {
+    if (viewState) {
       // which way is north, on the rim
-      const rr = c.width / 2 - 8;
-      const nx = c.width / 2 + Math.sin(v.yaw) * rr;
-      const ny = c.height / 2 - Math.cos(v.yaw) * rr;
+      const rr = canvas.width / 2 - 8;
+      const nx = canvas.width / 2 + Math.sin(viewState.yaw) * rr;
+      const ny = canvas.height / 2 - Math.cos(viewState.yaw) * rr;
       ctx.fillStyle = 'rgba(0,0,0,0.6)';
       ctx.beginPath();
       ctx.arc(nx, ny, 7, 0, Math.PI * 2);

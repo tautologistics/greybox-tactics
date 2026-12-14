@@ -76,7 +76,7 @@ export class Cars {
     const cabins = this.cabins;
     if (!bodies || !cabins) return;
     const flickerOn = (Math.floor(performance.now() / FLAME_FLICKER_MS) & 1) === 1;
-    let n = 0;
+    let count = 0;
     world.vehicles.forEach((car, i) => {
       const hasPrev = prev.length > i * 2 + 1;
       const px = hasPrev ? prev[i * 2] : car.x;
@@ -86,14 +86,14 @@ export class Cars {
       if (!carShown(world, this.view.fogMode, car, x, y)) return;
       scratch.quat.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, Math.atan2(car.fx, car.fy));
       scratch.matrix.compose(scratch.pos.set(mm(x), 0, mm(y)), scratch.quat, UNIT_SCALE);
-      bodies.setMatrixAt(n, scratch.matrix);
-      cabins.setMatrixAt(n, scratch.matrix);
+      bodies.setMatrixAt(count, scratch.matrix);
+      cabins.setMatrixAt(count, scratch.matrix);
       const [paint, roof] = carColours(car, car.riders.some((id) => selected.has(id)), flickerOn);
-      bodies.setColorAt(n, scratch.color.setHex(paint));
-      cabins.setColorAt(n, scratch.color.setHex(roof));
-      n++;
+      bodies.setColorAt(count, scratch.color.setHex(paint));
+      cabins.setColorAt(count, scratch.color.setHex(roof));
+      count++;
     });
-    bodies.count = cabins.count = n;
+    bodies.count = cabins.count = count;
     markInstancesChanged(bodies);
     markInstancesChanged(cabins);
   }

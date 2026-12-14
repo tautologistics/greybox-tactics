@@ -32,12 +32,12 @@ function glowTexture(): THREE.Texture {
   const pixels = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const r = Math.min(1, Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) / (size / 2));
-      const k = (y * size + x) * 4;
-      pixels[k] = 255;
-      pixels[k + 1] = Math.round(255 * (0.55 + 0.45 * (1 - r)));
-      pixels[k + 2] = Math.round(255 * (0.25 + 0.75 * Math.pow(1 - r, 3)));
-      pixels[k + 3] = Math.round(255 * Math.pow(1 - r, 2.2));
+      const radius = Math.min(1, Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) / (size / 2));
+      const pixel = (y * size + x) * 4;
+      pixels[pixel] = 255;
+      pixels[pixel + 1] = Math.round(255 * (0.55 + 0.45 * (1 - radius)));
+      pixels[pixel + 2] = Math.round(255 * (0.25 + 0.75 * Math.pow(1 - radius, 3)));
+      pixels[pixel + 3] = Math.round(255 * Math.pow(1 - radius, 2.2));
     }
   }
   const texture = new THREE.DataTexture(pixels, size, size, THREE.RGBAFormat);
@@ -113,10 +113,10 @@ export class Gunfire {
       const shooterFloor = this.floorOf(shot.from, shot.x0, shot.y0);
       const targetFloor = this.floorOf(shot.to, shot.x1, shot.y1);
       positions.set([mm(shot.x0), shooterFloor + 1.0, mm(shot.y0), mm(shot.x1), targetFloor + (shot.hit ? 0.8 : 0.4), mm(shot.y1)], tracers * 6);
-      const b = 1 - age * 0.35;
-      const c = shot.hit ? [1 * b, 0.78 * b, 0.35 * b] : [0.75 * b, 0.65 * b, 0.45 * b];
+      const brightness = 1 - age * 0.35;
+      const colour = shot.hit ? [1 * brightness, 0.78 * brightness, 0.35 * brightness] : [0.75 * brightness, 0.65 * brightness, 0.45 * brightness];
       // bright at the muzzle, fading towards the target
-      colours.set([c[0], c[1], c[2], c[0] * 0.4, c[1] * 0.4, c[2] * 0.4], tracers * 6);
+      colours.set([colour[0], colour[1], colour[2], colour[0] * 0.4, colour[1] * 0.4, colour[2] * 0.4], tracers * 6);
       tracers++;
       if (shot.tick <= this.lastFlashedTick) continue;
       // the muzzle is half a metre out from the shooter, towards the target
@@ -146,12 +146,12 @@ export class Gunfire {
   private syncHitMarks(visible: (x: number, y: number) => boolean): void {
     const world = this.view.world;
     const quat = this.view.cameraQuat;
-    let n = 0;
+    let count = 0;
     for (const shot of world.shots) {
-      if (n + 2 > MARKS_MAX) break;
+      if (count + 2 > MARKS_MAX) break;
       if (!visible(shot.x1, shot.y1)) continue;
       const age = world.tick - shot.tick;
-      const b = Math.max(0, 1 - age / MARK_TICKS);
+      const brightness = Math.max(0, 1 - age / MARK_TICKS);
       const at = scratch.vec.set(mm(shot.x1), this.floorOf(shot.to, shot.x1, shot.y1) + (shot.hit ? 1.0 : 0.15), mm(shot.y1));
       if (shot.hit) {
         const size = 0.35 + age * 0.05;
@@ -160,16 +160,16 @@ export class Gunfire {
         // an X: two thin bars at right angles, facing the screen
         for (const angle of [Math.PI / 4, -Math.PI / 4]) {
           scratch.quat.copy(quat).multiply(scratch.quat2.setFromAxisAngle(Z_AXIS, angle));
-          this.hitMarks.setMatrixAt(n, scratch.matrix.compose(at, scratch.quat, scratch.scale.set(size, 0.07, 1)));
-          this.hitMarks.setColorAt(n++, scratch.color.setRGB(tint[0] * b, tint[1] * b, tint[2] * b));
+          this.hitMarks.setMatrixAt(count, scratch.matrix.compose(at, scratch.quat, scratch.scale.set(size, 0.07, 1)));
+          this.hitMarks.setColorAt(count++, scratch.color.setRGB(tint[0] * brightness, tint[1] * brightness, tint[2] * brightness));
         }
       } else {
         const size = 0.12 + age * 0.03;
-        this.hitMarks.setMatrixAt(n, scratch.matrix.compose(at, quat, scratch.scale.set(size, size, 1)));
-        this.hitMarks.setColorAt(n++, scratch.color.setRGB(0.6 * b, 0.55 * b, 0.45 * b));
+        this.hitMarks.setMatrixAt(count, scratch.matrix.compose(at, quat, scratch.scale.set(size, size, 1)));
+        this.hitMarks.setColorAt(count++, scratch.color.setRGB(0.6 * brightness, 0.55 * brightness, 0.45 * brightness));
       }
     }
-    this.hitMarks.count = n;
+    this.hitMarks.count = count;
     markInstancesChanged(this.hitMarks);
   }
 
@@ -186,29 +186,29 @@ export class Gunfire {
     const quat = this.view.cameraQuat;
     const right = this.view.cameraRight;
     const up = this.view.cameraUp;
-    const f = this.flashData;
-    let n = 0;
+    const flashData = this.flashData;
+    let count = 0;
     for (let i = 0; i < FLASH_SPRITES; i++) {
       const age = this.flashAge[i];
       if (age >= FLASH_LIFE) continue;
       this.flashAge[i] = age + dt;
-      const k = i * 6;
+      const offset = i * 6;
       const life = 1 - age / FLASH_LIFE;
-      const size = f[k + 5];
+      const size = flashData[offset + 5];
       // a round glow at the muzzle, flickering a little
       const flicker = 0.85 + (0.3 * ((i * 7919 + Math.floor(age * 240)) % 5)) / 4;
-      this.flashSprites.setMatrixAt(n, scratch.matrix.compose(scratch.pos.set(f[k], f[k + 1], f[k + 2]), quat, scratch.scale.set(size * flicker, size * flicker, 1)));
-      this.flashSprites.setColorAt(n++, scratch.color.setRGB(1 * life, 0.85 * life, 0.55 * life));
+      this.flashSprites.setMatrixAt(count, scratch.matrix.compose(scratch.pos.set(flashData[offset], flashData[offset + 1], flashData[offset + 2]), quat, scratch.scale.set(size * flicker, size * flicker, 1)));
+      this.flashSprites.setColorAt(count++, scratch.color.setRGB(1 * life, 0.85 * life, 0.55 * life));
       // a short flare towards the target, turned to match its direction on screen
-      scratch.vec.set(f[k + 3], 0, f[k + 4]);
+      scratch.vec.set(flashData[offset + 3], 0, flashData[offset + 4]);
       const angle = Math.atan2(scratch.vec.dot(up), scratch.vec.dot(right));
       const length = size * 2.2;
-      scratch.pos.set(f[k] + f[k + 3] * length * 0.4, f[k + 1], f[k + 2] + f[k + 4] * length * 0.4);
+      scratch.pos.set(flashData[offset] + flashData[offset + 3] * length * 0.4, flashData[offset + 1], flashData[offset + 2] + flashData[offset + 4] * length * 0.4);
       scratch.quat.copy(quat).multiply(scratch.quat2.setFromAxisAngle(Z_AXIS, angle));
-      this.flashSprites.setMatrixAt(n, scratch.matrix.compose(scratch.pos, scratch.quat, scratch.scale.set(length, size * 0.45, 1)));
-      this.flashSprites.setColorAt(n++, scratch.color.setRGB(1 * life, 0.7 * life, 0.3 * life));
+      this.flashSprites.setMatrixAt(count, scratch.matrix.compose(scratch.pos, scratch.quat, scratch.scale.set(length, size * 0.45, 1)));
+      this.flashSprites.setColorAt(count++, scratch.color.setRGB(1 * life, 0.7 * life, 0.3 * life));
     }
-    this.flashSprites.count = n;
-    if (n) markInstancesChanged(this.flashSprites);
+    this.flashSprites.count = count;
+    if (count) markInstancesChanged(this.flashSprites);
   }
 }

@@ -13,17 +13,17 @@ describe('raised railway and expressway', () => {
       expect(r).toBeDefined();
       expect(s).toBeDefined();
       expect(r.vert).not.toBe(s.vert);
-      expect(r.h).toBe(RAIL_HEIGHT);
-      expect(s.h).toBe(SKYWAY_HEIGHT);
+      expect(r.height).toBe(RAIL_HEIGHT);
+      expect(s.height).toBe(SKYWAY_HEIGHT);
       expect(r.stations.length).toBeGreaterThanOrEqual(1);
       for (const t of [r, s]) {
         let pillars = 0;
         const len = t.vert ? m.h : m.w;
         for (let b = 1; b < len - 1; b++) {
-          for (let a = t.c; a < t.c + ROAD_WIDTH; a++) expect(isRoad(t.vert ? a : b, t.vert ? b : a, m)).toBe(true);
-          for (const a of [t.c - 1, t.c + ROAD_WIDTH]) {
+          for (let a = t.road; a < t.road + ROAD_WIDTH; a++) expect(isRoad(t.vert ? a : b, t.vert ? b : a, m)).toBe(true);
+          for (const a of [t.road - 1, t.road + ROAD_WIDTH]) {
             const i = t.vert ? b * m.w + a : a * m.w + b;
-            if (m.blocked[i] && m.height[i] === t.h && !m.roof?.[i]) pillars++;
+            if (m.blocked[i] && m.height[i] === t.height && !m.roof?.[i]) pillars++;
           }
         }
         expect(pillars).toBeGreaterThan(6);
@@ -60,8 +60,8 @@ describe('raised railway and expressway', () => {
       for (const c of now) {
         seen++;
         // over the two middle lanes of the street, under the deck
-        expect(T(lane(c.x, c.y))).toBeGreaterThanOrEqual(r.c + 1);
-        expect(T(lane(c.x, c.y))).toBeLessThanOrEqual(r.c + ROAD_WIDTH - 2);
+        expect(T(lane(c.x, c.y))).toBeGreaterThanOrEqual(r.road + 1);
+        expect(T(lane(c.x, c.y))).toBeLessThanOrEqual(r.road + ROAD_WIDTH - 2);
         const p = prev.find((q) => q.id === c.id);
         if (!p) continue;
         const moved = Math.abs(along(c.x, c.y) - along(p.x, p.y));
@@ -87,8 +87,8 @@ describe('raised railway and expressway', () => {
     expect(cars.length).toBeGreaterThan(4);
     for (const c of cars) {
       const a = s.vert ? c.x : c.y;
-      expect(T(a)).toBeGreaterThanOrEqual(s.c);
-      expect(T(a)).toBeLessThan(s.c + ROAD_WIDTH);
+      expect(T(a)).toBeGreaterThanOrEqual(s.road);
+      expect(T(a)).toBeLessThan(s.road + ROAD_WIDTH);
     }
     // same tick, same answer
     expect(skyCarsAt(m, 999)).toEqual(skyCarsAt(m, 999));
@@ -151,7 +151,7 @@ describe('riding trains', () => {
     // riders go with the train, the squad together in one carriage
     for (let i = 0; i < 40; i++) step(w);
     expect(us.every((u) => u.x === us[0].x && u.y === us[0].y)).toBe(true);
-    expect(us.every((u) => Math.abs((m.rail!.vert ? u.x : u.y) - (m.rail!.c * 1000 + (lane === 0 ? 2000 : 4000))) < 10)).toBe(true);
+    expect(us.every((u) => Math.abs((m.rail!.vert ? u.x : u.y) - (m.rail!.road * 1000 + (lane === 0 ? 2000 : 4000))) < 10)).toBe(true);
     // sent to beyond the last station ahead: off there, then on foot to the spot
     const last = trainState(m, lane, w.tick)!.ahead.at(-1)!;
     const [lx, ly] = door(m, last);

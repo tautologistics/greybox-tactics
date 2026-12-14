@@ -65,17 +65,17 @@ describe('camera rig', () => {
   it('pitch is clamped between low angle and top-down', () => {
     const r = rig();
     r.tilt(10, true);
-    expect(r.t.pitch).toBeCloseTo(PITCH_MAX);
+    expect(r.target.pitch).toBeCloseTo(PITCH_MAX);
     r.tilt(-10, true);
-    expect(r.t.pitch).toBeLessThan(PITCH_ISO);
+    expect(r.target.pitch).toBeLessThan(PITCH_ISO);
   });
 
   it('jumpTo lands on the target and the footprint contains it', () => {
     const r = rig();
     r.jumpTo(20, 100);
     settle(r);
-    expect(r.c.x).toBeCloseTo(20, 2);
-    expect(r.c.z).toBeCloseTo(100, 2);
+    expect(r.current.x).toBeCloseTo(20, 2);
+    expect(r.current.z).toBeCloseTo(100, 2);
     const fp = r.footprint();
     expect(fp.length).toBe(4);
     const xs = fp.map((p) => p[0]);

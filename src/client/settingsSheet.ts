@@ -62,8 +62,8 @@ export const bindCheck = (id: string, key: keyof Settings, after?: () => void): 
 /** The district and landmark under the middle of the view, under the minimap. */
 export function showPlace(): void {
   const map = game.world.map;
-  const tx = Math.floor(rig.c.x);
-  const tz = Math.floor(rig.c.z);
+  const tx = Math.floor(rig.current.x);
+  const tz = Math.floor(rig.current.z);
   let text = '';
   if (map.districts && tx >= 0 && tz >= 0 && tx < map.w && tz < map.h) {
     const lm = landmarkAt(map, tx, tz);
@@ -94,15 +94,15 @@ export function setupSettingsSheet(): void {
   bindCheck('sInvTilt', 'invertTilt');
   bindCheck('sInvRot', 'invertRotate');
   $('sFog').addEventListener('change', (event) => {
-    const v = (event.target as HTMLSelectElement).value as FogMode;
-    settings.fogMode = FOG_MODES.includes(v) ? v : 'explored';
+    const mode = (event.target as HTMLSelectElement).value as FogMode;
+    settings.fogMode = FOG_MODES.includes(mode) ? mode : 'explored';
     saveSettings();
     scene.fogMode = mini.fogMode = settings.fogMode;
     scene.updateFog();
   });
   document.querySelectorAll<HTMLButtonElement>('[data-event]').forEach((button) =>
     button.addEventListener('click', () => {
-      makeEvent(Number(button.dataset.event), rig.t.x, rig.t.z);
+      makeEvent(Number(button.dataset.event), rig.target.x, rig.target.z);
       closeSheets();
     }),
   );
@@ -128,8 +128,8 @@ export function setupSettingsSheet(): void {
   bindCheck('sXray', 'xray', () => (scene.xray = settings.xray));
   bindCheck('sMiniTurn', 'miniTurn');
   $('sContact').addEventListener('change', (event) => {
-    const v = (event.target as HTMLSelectElement).value;
-    settings.onContact = v === 'slow' || v === 'off' ? v : 'pause';
+    const choice = (event.target as HTMLSelectElement).value;
+    settings.onContact = choice === 'slow' || choice === 'off' ? choice : 'pause';
     saveSettings();
   });
   $('sSize').addEventListener('change', (event) => {
@@ -142,13 +142,13 @@ export function setupSettingsSheet(): void {
     if (z) jumpCameraTo(z.x / 1000, z.y / 1000);
   });
   $('awareBtn').addEventListener('click', () => {
-    const o = nearestAware();
-    if (o) jumpCameraTo(o.x, o.z);
+    const target = nearestAware();
+    if (target) jumpCameraTo(target.x, target.z);
     else toast('They are out of sight');
   });
   $('wantedBtn').addEventListener('click', () => {
-    const o = nearestOfficer();
-    if (o) jumpCameraTo(o.x, o.z);
+    const officer = nearestOfficer();
+    if (officer) jumpCameraTo(officer.x, officer.z);
     else toast('No officers in sight');
   });
   $('sCivs').addEventListener('change', (event) => {
@@ -164,8 +164,8 @@ export function setupSettingsSheet(): void {
     saveSettings();
   });
   $('sTraffic').addEventListener('change', (event) => {
-    const v = Number((event.target as HTMLSelectElement).value);
-    settings.traffic = v === 0 || v === 2 ? v : 1;
+    const choice = Number((event.target as HTMLSelectElement).value);
+    settings.traffic = choice === 0 || choice === 2 ? choice : 1;
     saveSettings();
   });
   $('sLevel').addEventListener('change', (event) => {
@@ -173,8 +173,8 @@ export function setupSettingsSheet(): void {
     saveSettings();
   });
   $('sSeed').addEventListener('change', (event) => {
-    const v = Math.max(1, Math.min(999999, Math.floor(Number((event.target as HTMLInputElement).value) || 1)));
-    settings.seed = v;
+    const seed = Math.max(1, Math.min(999999, Math.floor(Number((event.target as HTMLInputElement).value) || 1)));
+    settings.seed = seed;
     saveSettings();
   });
   $('objective').addEventListener('click', jumpToObjective);

@@ -129,18 +129,18 @@ export function addWalkways(map: GameMap, blocks: number, forceRail = false): vo
           if (inBounds(map, x, y)) used[y * map.w + x] = 1;
         }
       }
-      return { vert, c: road, h: deckHeight, stations: [] };
+      return { vert, road: road, height: deckHeight, stations: [] };
     };
     const pillars = (line: Transit): void => {
       const len = line.vert ? map.h : map.w;
       for (let along = PILLAR_EVERY >> 1; along < len - 1; along += PILLAR_EVERY) {
-        for (const across of [line.c - 1, line.c + ROAD_WIDTH]) {
+        for (const across of [line.road - 1, line.road + ROAD_WIDTH]) {
           const [x, y] = at(line.vert, across, along);
           if (!open(x, y)) continue;
           const i = y * map.w + x;
           if (isRoad(x, y, map) || map.blocked[i] || roof[i] || stair[i] || deck[i] || (map.park && map.park[i])) continue;
           map.blocked[i] = 1;
-          map.height[i] = line.h;
+          map.height[i] = line.height;
           if (map.low) map.low[i] = 0;
         }
       }

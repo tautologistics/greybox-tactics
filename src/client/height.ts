@@ -9,8 +9,8 @@ export function roofTop(map: GameMap, x: number, z: number): number {
   const tx = Math.floor(x);
   const ty = Math.floor(z);
   if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) return 0;
-  const r = map.roof[ty * map.w + tx];
-  return r ? layerHeight(map, r) / 10 : 0;
+  const roof = map.roof[ty * map.w + tx];
+  return roof ? layerHeight(map, roof) / 10 : 0;
 }
 
 /** How far up the stairs at tile i a point is (0 at the foot, 1 at the roof). */
@@ -19,24 +19,24 @@ function stairFrac(map: GameMap, i: number, layer: number, x: number, y: number)
   const ty = (i - tx) / map.w;
   const fx = x / 1000 - tx;
   const fy = y / 1000 - ty;
-  let f = 0.5;
-  if (map.roof![i + 1] === layer && tx + 1 < map.w) f = fx;
-  else if (tx > 0 && map.roof![i - 1] === layer) f = 1 - fx;
-  else if (map.roof![i + map.w] === layer) f = fy;
-  else if (map.roof![i - map.w] === layer) f = 1 - fy;
-  return f < 0 ? 0 : f > 1 ? 1 : f;
+  let lowest = 0.5;
+  if (map.roof![i + 1] === layer && tx + 1 < map.w) lowest = fx;
+  else if (tx > 0 && map.roof![i - 1] === layer) lowest = 1 - fx;
+  else if (map.roof![i + map.w] === layer) lowest = fy;
+  else if (map.roof![i - map.w] === layer) lowest = 1 - fy;
+  return lowest < 0 ? 0 : lowest > 1 ? 1 : lowest;
 }
 
 /** Height (metres) a unit on this layer stands at, at sim point (x, y) in mm. */
 export function standY(map: GameMap, layer: number, x: number, y: number): number {
   if (!layer || !map.roof || !map.stair) return 0;
-  const H = layerHeight(map, layer) / 10;
+  const deckHeight = layerHeight(map, layer) / 10;
   const tx = Math.floor(x / 1000);
   const ty = Math.floor(y / 1000);
-  if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) return H;
+  if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) return deckHeight;
   const i = ty * map.w + tx;
-  if (map.stair[i] === layer) return H * stairFrac(map, i, layer, x, y);
-  return H;
+  if (map.stair[i] === layer) return deckHeight * stairFrac(map, i, layer, x, y);
+  return deckHeight;
 }
 
 /**
@@ -49,10 +49,10 @@ export function routeY(map: GameMap, x: number, y: number, prevRoof: number, nex
   const ty = Math.floor(y / 1000);
   if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) return 0;
   const i = ty * map.w + tx;
-  const r = map.roof[i];
-  if (r && (map.blocked[i] || (map.deck && map.deck[i]))) return layerHeight(map, r) / 10;
-  const s = map.stair[i];
-  if (s && (s === prevRoof || s === nextRoof)) return layerHeight(map, s) / 20;
+  const roof = map.roof[i];
+  if (roof && (map.blocked[i] || (map.deck && map.deck[i]))) return layerHeight(map, roof) / 10;
+  const stair = map.stair[i];
+  if (stair && (stair === prevRoof || stair === nextRoof)) return layerHeight(map, stair) / 20;
   return 0;
 }
 
@@ -70,17 +70,17 @@ export function routeRoof(map: GameMap, x: number, y: number): number {
 export function segHitsBox(ax: number, ay: number, az: number, bx: number, by: number, bz: number, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): boolean {
   let t0 = 0;
   let t1 = 0.97;
-  const o = [ax, ay, az];
-  const d = [bx - ax, by - ay, bz - az];
+  const origin = [ax, ay, az];
+  const direction = [bx - ax, by - ay, bz - az];
   const lo = [x0, y0, z0];
   const hi = [x1, y1, z1];
-  for (let k = 0; k < 3; k++) {
-    if (Math.abs(d[k]) < 1e-9) {
-      if (o[k] < lo[k] || o[k] > hi[k]) return false;
+  for (let axis = 0; axis < 3; axis++) {
+    if (Math.abs(direction[axis]) < 1e-9) {
+      if (origin[axis] < lo[axis] || origin[axis] > hi[axis]) return false;
       continue;
     }
-    let ta = (lo[k] - o[k]) / d[k];
-    let tb = (hi[k] - o[k]) / d[k];
+    let ta = (lo[axis] - origin[axis]) / direction[axis];
+    let tb = (hi[axis] - origin[axis]) / direction[axis];
     if (ta > tb) [ta, tb] = [tb, ta];
     if (ta > t0) t0 = ta;
     if (tb < t1) t1 = tb;

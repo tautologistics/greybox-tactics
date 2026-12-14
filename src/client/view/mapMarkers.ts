@@ -80,13 +80,13 @@ export class MapMarkers {
   /** Guarded zones once the squad has seen the spot (the target's compound always, from the briefing), while defenders live. */
   private syncZones(): void {
     const world = this.view.world;
-    let n = 0;
+    let count = 0;
     for (const zone of world.zones) {
       if (!world.units.some((other) => other.kind === HOSTILE && other.group === zone.group && other.hp > 0)) continue;
       if (!zoneShown(world, this.view.fogMode, zone)) continue;
       const radii = [ZONE.radius, (ZONE.radius * ZONE.warnPct) / 100, (ZONE.radius * ZONE.corePct) / 100];
-      for (let k = 0; k < 3; k++) {
-        if (n >= this.zoneRings.length) {
+      for (let ringIndex = 0; ringIndex < 3; ringIndex++) {
+        if (count >= this.zoneRings.length) {
           // a thin unit ring with more segments, scaled to each radius: zones are large
           const ring = groundRing(0.985, 1, 0xff3b3b, 0.3);
           ring.geometry.dispose();
@@ -94,33 +94,33 @@ export class MapMarkers {
           this.view.scene.add(ring);
           this.zoneRings.push(ring);
         }
-        const ring = this.zoneRings[n++];
+        const ring = this.zoneRings[count++];
         ring.visible = true;
         ring.position.set(mm(zone.x), 0.035, mm(zone.y));
-        const r = radii[k] / 1000;
-        ring.scale.set(r, 1, r);
-        (ring.material as THREE.MeshBasicMaterial).opacity = ZONE_RING_OPACITY[k];
+        const radius = radii[ringIndex] / 1000;
+        ring.scale.set(radius, 1, radius);
+        (ring.material as THREE.MeshBasicMaterial).opacity = ZONE_RING_OPACITY[ringIndex];
       }
     }
-    for (let i = n; i < this.zoneRings.length; i++) this.zoneRings[i].visible = false;
+    for (let i = count; i < this.zoneRings.length; i++) this.zoneRings[i].visible = false;
   }
 
   /** A faint blue police line round each scene a police squad is holding, where the squad can see it. */
   private syncCordons(): void {
     const world = this.view.world;
     const radius = POLICE_RESPONSE.cordon / 1000;
-    let n = 0;
+    let count = 0;
     for (const squad of world.squads) {
       if (squad.leaving || !intelShown(world, this.view.fogMode, squad.x, squad.y)) continue;
-      if (n >= this.cordons.length) {
+      if (count >= this.cordons.length) {
         const ring = groundRing(radius - 0.12, radius, 0x4d9dff, 0.45);
         this.view.scene.add(ring);
         this.cordons.push(ring);
       }
-      this.cordons[n].position.set(mm(squad.x), 0.04, mm(squad.y));
-      this.cordons[n++].visible = true;
+      this.cordons[count].position.set(mm(squad.x), 0.04, mm(squad.y));
+      this.cordons[count++].visible = true;
     }
-    for (let i = n; i < this.cordons.length; i++) this.cordons[i].visible = false;
+    for (let i = count; i < this.cordons.length; i++) this.cordons[i].visible = false;
   }
 
   /** Place a ring for each incident the player knows of. Call when incidents or vision change. */

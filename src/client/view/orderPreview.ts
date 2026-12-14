@@ -135,8 +135,8 @@ export class OrderPreview {
       ring.visible = i < rings.length;
       if (!ring.visible) return;
       const [kind, x, y, radiusMm] = rings[i];
-      const r = radiusMm / 1000;
-      ring.scale.set(r, 1, r);
+      const radius = radiusMm / 1000;
+      ring.scale.set(radius, 1, radius);
       ring.position.set(x / 1000, 0.05, y / 1000);
       (ring.material as THREE.MeshBasicMaterial).color.setHex(dutyColour(kind));
     });

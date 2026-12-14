@@ -40,8 +40,8 @@ export function hideBox(): void {
 export function facingFrom(x: number, y: number): [number, number] | undefined {
   if (!game.orderPoint) return undefined;
   // read the drag on the plane of the order point, so a roof order turns true
-  const h = game.orderPoint[2];
-  const ground = h > 0 ? rig.pointAt(x, y, () => h) : rig.groundAt(x, y);
+  const heading = game.orderPoint[2];
+  const ground = heading > 0 ? rig.pointAt(x, y, () => heading) : rig.groundAt(x, y);
   if (!ground) return undefined;
   const dx = ground.x - game.orderPoint[0];
   const dz = ground.z - game.orderPoint[1];
@@ -56,21 +56,21 @@ export function facingFrom(x: number, y: number): [number, number] | undefined {
 export function spacingForDrag(len: number): number | null {
   if (len < 2.5 || selected.size < 2) return null;
   const offs = slotOffsets(game.formation, selected.size, 1000);
-  const units = (Math.max(...offs.map((offset) => offset.r)) - Math.min(...offs.map((offset) => offset.r))) / 1000;
+  const units = (Math.max(...offs.map((offset) => offset.right)) - Math.min(...offs.map((offset) => offset.right))) / 1000;
   if (units <= 0) return null;
   return Math.max(700, Math.min(6000, Math.round((2 * len * 1000) / units)));
 }
 
 export function updateFacingPreview(x: number, y: number): void {
   if (!game.orderPoint) return;
-  const f = facingFrom(x, y);
+  const facing = facingFrom(x, y);
   // say when the drag has started setting the width, and how far apart they'll stand
   modeTag.textContent = game.facingSpacing
     ? `Width set: ${(game.facingSpacing / 1000).toFixed(1)} m apart. Release to send`
     : selected.size > 1
       ? 'Drag to set facing; drag further out to set the width. Release to send'
       : 'Drag to set facing, release to send';
-  const plan = previewFor(game.orderPoint[0], game.orderPoint[1], f, game.orderQueue);
+  const plan = previewFor(game.orderPoint[0], game.orderPoint[1], facing, game.orderQueue);
   scene.setPreview(plan, true);
   game.previewHold = 0;
 }
@@ -152,10 +152,10 @@ export function doPan(lx: number, ly: number, x: number, y: number): void {
 }
 
 export function finishPointer(event: PointerEvent, cancelled: boolean): void {
-  const p = ptrs.get(event.pointerId);
-  if (!p) return;
+  const pointer = ptrs.get(event.pointerId);
+  if (!pointer) return;
   ptrs.delete(event.pointerId);
-  const touch = p.type !== 'mouse';
+  const touch = pointer.type !== 'mouse';
   clearTimeout(game.longTimer);
 
   if (game.mode === 'multi') {
@@ -176,49 +176,49 @@ export function finishPointer(event: PointerEvent, cancelled: boolean): void {
   if (!cancelled) {
     switch (game.mode) {
       case 'tap':
-        tapAt(p.x, p.y, event.shiftKey || event.ctrlKey || event.metaKey, touch ? 34 : 18);
+        tapAt(pointer.x, pointer.y, event.shiftKey || event.ctrlKey || event.metaKey, touch ? 34 : 18);
         break;
       case 'duty': {
-        const d = game.dutyDrag;
+        const dutyDrag = game.dutyDrag;
         endDutyDrag();
-        if (d && d.dragged && selected.size) giveDuty(d.cx, d.cz, d.r);
-        else tapAt(p.x0, p.y0, false, touch ? 34 : 18);
+        if (dutyDrag && dutyDrag.dragged && selected.size) giveDuty(dutyDrag.cx, dutyDrag.cz, dutyDrag.r);
+        else tapAt(pointer.x0, pointer.y0, false, touch ? 34 : 18);
         break;
       }
       case 'rightPending': {
         // Ctrl+click on an agent still adds or removes it from the selection
-        if (game.ctrlOrder && pickAgent(p.x, p.y, 18) !== null) {
+        if (game.ctrlOrder && pickAgent(pointer.x, pointer.y, 18) !== null) {
           game.holdMod = false;
-          tapAt(p.x, p.y, true, 18);
+          tapAt(pointer.x, pointer.y, true, 18);
           break;
         }
-        if (!event.shiftKey && !game.routeArmed && !game.dutyArmed && boardTap(p.x, p.y)) break;
-        const ground = orderAt(p.x, p.y);
+        if (!event.shiftKey && !game.routeArmed && !game.dutyArmed && boardTap(pointer.x, pointer.y)) break;
+        const ground = orderAt(pointer.x, pointer.y);
         if (ground) orderMove(ground.x, ground.z, undefined, wantQueue(event.shiftKey));
         break;
       }
       case 'facing':
-        endFacing(p.x, p.y, true);
+        endFacing(pointer.x, pointer.y, true);
         break;
       case 'box':
-        if (Math.hypot(p.x - p.x0, p.y - p.y0) > 6) selectInRect(p.x0, p.y0, p.x, p.y, game.boxAdd);
+        if (Math.hypot(pointer.x - pointer.x0, pointer.y - pointer.y0) > 6) selectInRect(pointer.x0, pointer.y0, pointer.x, pointer.y, game.boxAdd);
         game.boxArmed = false;
         refreshButtons();
         break;
       case 'pan': {
         const now = performance.now();
-        const recent = game.panSamples.filter((s) => now - s.t < 80);
+        const recent = game.panSamples.filter((sample) => now - sample.t < 80);
         if (touch && recent.length >= 2) {
           const span = (now - recent[0].t) / 1000 || 0.016;
-          const sx = recent.reduce((a, s) => a + s.dx, 0);
-          const sz = recent.reduce((a, s) => a + s.dz, 0);
+          const sx = recent.reduce((sum, sample) => sum + sample.dx, 0);
+          const sz = recent.reduce((sum, sample) => sum + sample.dz, 0);
           rig.vx = sx / span;
           rig.vz = sz / span;
-          const v = Math.hypot(rig.vx, rig.vz);
-          const cap = rig.t.dist * 4;
-          if (v > cap) {
-            rig.vx *= cap / v;
-            rig.vz *= cap / v;
+          const speed = Math.hypot(rig.vx, rig.vz);
+          const cap = rig.target.dist * 4;
+          if (speed > cap) {
+            rig.vx *= cap / speed;
+            rig.vz *= cap / speed;
           }
         }
         break;
@@ -238,8 +238,8 @@ export function setupPointerInput(): void {
   canvas.addEventListener('pointerdown', (event) => {
     canvas.focus({ preventScroll: true });
     canvas.setPointerCapture(event.pointerId);
-    const p: Ptr = { x: event.clientX, y: event.clientY, x0: event.clientX, y0: event.clientY, t0: performance.now(), type: event.pointerType };
-    ptrs.set(event.pointerId, p);
+    const pointer: Ptr = { x: event.clientX, y: event.clientY, x0: event.clientX, y0: event.clientY, t0: performance.now(), type: event.pointerType };
+    ptrs.set(event.pointerId, pointer);
     rig.vx = rig.vz = 0;
 
     if (event.pointerType === 'mouse') {
@@ -260,15 +260,15 @@ export function setupPointerInput(): void {
         game.spacePanned = game.spaceHeld;
         canvas.style.cursor = 'grabbing';
       } else if (event.button === 0 && event.altKey) game.mode = 'orbit';
-      else if (event.button === 0) game.mode = game.boxArmed ? 'box' : game.dutyArmed ? beginDutyDrag(p.x0, p.y0) : 'tap';
+      else if (event.button === 0) game.mode = game.boxArmed ? 'box' : game.dutyArmed ? beginDutyDrag(pointer.x0, pointer.y0) : 'tap';
       // press and hold the left button still, with agents selected and not on an agent:
       // the press becomes the destination and dragging sets the facing and spread, as on touch
       clearTimeout(game.longTimer);
-      if (game.mode === 'tap' && selected.size > 0 && pickAgent(p.x0, p.y0, 18) === null) {
+      if (game.mode === 'tap' && selected.size > 0 && pickAgent(pointer.x0, pointer.y0, 18) === null) {
         const shift = event.shiftKey;
         game.longTimer = window.setTimeout(() => {
-          if (game.mode !== 'tap' || Math.hypot(p.x - p.x0, p.y - p.y0) > 5) return;
-          beginFacing(p.x0, p.y0, shift);
+          if (game.mode !== 'tap' || Math.hypot(pointer.x - pointer.x0, pointer.y - pointer.y0) > 5) return;
+          beginFacing(pointer.x0, pointer.y0, shift);
         }, MOUSE_HOLD_MS);
       }
       else if (event.button === 1) game.mode = event.shiftKey ? 'orbit' : 'pan';
@@ -286,7 +286,7 @@ export function setupPointerInput(): void {
       }
       if (game.dutyArmed) {
         // no long press while an order waits: the press sets the centre, the drag the ring
-        game.mode = beginDutyDrag(p.x0, p.y0);
+        game.mode = beginDutyDrag(pointer.x0, pointer.y0);
         return;
       }
       game.mode = 'tap';
@@ -298,10 +298,10 @@ export function setupPointerInput(): void {
         } catch {
           /* not supported */
         }
-        if (!beginFacing(p.x0, p.y0)) {
+        if (!beginFacing(pointer.x0, pointer.y0)) {
           game.mode = 'box';
           game.boxAdd = false;
-          showBox(p.x0, p.y0, p.x, p.y);
+          showBox(pointer.x0, pointer.y0, pointer.x, pointer.y);
         }
       }, 380);
     } else if (ptrs.size === 2) {
@@ -320,30 +320,30 @@ export function setupPointerInput(): void {
       game.mouseX = event.clientX;
       game.mouseY = event.clientY;
     }
-    const p = ptrs.get(event.pointerId);
-    if (!p) return;
+    const pointer = ptrs.get(event.pointerId);
+    if (!pointer) return;
     // the button came up where we never heard it (a Mac's Ctrl+click menu can swallow the release):
     // finish the order there rather than leave it stuck to the pointer
-    if (p.type === 'mouse' && event.buttons === 0 && (game.mode === 'rightPending' || game.mode === 'facing')) {
-      p.x = event.clientX;
-      p.y = event.clientY;
+    if (pointer.type === 'mouse' && event.buttons === 0 && (game.mode === 'rightPending' || game.mode === 'facing')) {
+      pointer.x = event.clientX;
+      pointer.y = event.clientY;
       finishPointer(event, false);
       return;
     }
-    const lx = p.x;
-    const ly = p.y;
-    p.x = event.clientX;
-    p.y = event.clientY;
-    const moved = Math.hypot(p.x - p.x0, p.y - p.y0);
-    const touch = p.type !== 'mouse';
+    const lx = pointer.x;
+    const ly = pointer.y;
+    pointer.x = event.clientX;
+    pointer.y = event.clientY;
+    const moved = Math.hypot(pointer.x - pointer.x0, pointer.y - pointer.y0);
+    const touch = pointer.type !== 'mouse';
 
     switch (game.mode) {
       case 'duty':
         if (game.dutyDrag && (game.dutyDrag.dragged || moved > (touch ? 10 : 5))) {
-          const ground = orderAt(p.x, p.y);
+          const ground = orderAt(pointer.x, pointer.y);
           if (ground) {
-            const r = Math.round(Math.hypot(ground.x - game.dutyDrag.cx, ground.z - game.dutyDrag.cz) * 1000);
-            game.dutyDrag.r = Math.max(DUTY_MIN_R, Math.min(DUTY_MAX_R, r));
+            const radiusMm = Math.round(Math.hypot(ground.x - game.dutyDrag.cx, ground.z - game.dutyDrag.cz) * 1000);
+            game.dutyDrag.r = Math.max(DUTY_MIN_R, Math.min(DUTY_MAX_R, radiusMm));
             game.dutyDrag.dragged = true;
             game.dutyPreview = [game.dutyArmed, Math.round(game.dutyDrag.cx * 1000), Math.round(game.dutyDrag.cz * 1000), game.dutyDrag.r];
             modeTag.textContent = `${Math.round(game.dutyDrag.r / 1000)} m ${game.dutyArmed === 1 ? 'zone' : 'ring'}: release to send`;
@@ -362,35 +362,35 @@ export function setupPointerInput(): void {
             game.mode = 'box';
           }
         }
-        if (game.mode === 'box') showBox(p.x0, p.y0, p.x, p.y);
-        if (game.mode === 'pan') doPan(lx, ly, p.x, p.y);
+        if (game.mode === 'box') showBox(pointer.x0, pointer.y0, pointer.x, pointer.y);
+        if (game.mode === 'pan') doPan(lx, ly, pointer.x, pointer.y);
         break;
       case 'pan':
-        doPan(lx, ly, p.x, p.y);
+        doPan(lx, ly, pointer.x, pointer.y);
         break;
       case 'orbit':
-        rig.rotate(-(p.x - lx) * 0.008, true);
-        rig.tilt((p.y - ly) * 0.006, true);
+        rig.rotate(-(pointer.x - lx) * 0.008, true);
+        rig.tilt((pointer.y - ly) * 0.006, true);
         break;
       case 'box':
-        showBox(p.x0, p.y0, p.x, p.y);
+        showBox(pointer.x0, pointer.y0, pointer.x, pointer.y);
         break;
       case 'rightPending':
-        if (moved > 5) beginFacing(p.x0, p.y0, event.shiftKey);
+        if (moved > 5) beginFacing(pointer.x0, pointer.y0, event.shiftKey);
         break;
       case 'facing':
-        updateFacingPreview(p.x, p.y);
+        updateFacingPreview(pointer.x, pointer.y);
         break;
       case 'multi': {
-        const s = multiState();
-        if (!s || !game.multiBase) break;
-        rig.panScreen(game.multiBase.mx, game.multiBase.my, s.mx, s.my);
-        rig.zoomAt(s.mx, s.my, game.multiBase.d / s.d, true);
-        let da = s.a - game.multiBase.a;
+        const multi = multiState();
+        if (!multi || !game.multiBase) break;
+        rig.panScreen(game.multiBase.mx, game.multiBase.my, multi.mx, multi.my);
+        rig.zoomAt(multi.mx, multi.my, game.multiBase.d / multi.d, true);
+        let da = multi.a - game.multiBase.a;
         if (da > Math.PI) da -= Math.PI * 2;
         if (da < -Math.PI) da += Math.PI * 2;
-        rig.rotateAround(s.mx, s.my, da);
-        game.multiBase = s;
+        rig.rotateAround(multi.mx, multi.my, da);
+        game.multiBase = multi;
         break;
       }
     }
@@ -406,13 +406,13 @@ export function setupPointerInput(): void {
   // so no pointerup ever comes for that press: any mouse button coming up ends a mouse order
   window.addEventListener(
     'mouseup',
-    (e) => {
+    (mouseEvent) => {
       if (game.mode !== 'rightPending' && game.mode !== 'facing') return;
       for (const [id, p] of ptrs) {
         if (p.type !== 'mouse') continue;
-        p.x = e.clientX;
-        p.y = e.clientY;
-        const ev = { pointerId: id, pointerType: 'mouse', clientX: e.clientX, clientY: e.clientY, buttons: 0, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey };
+        p.x = mouseEvent.clientX;
+        p.y = mouseEvent.clientY;
+        const ev = { pointerId: id, pointerType: 'mouse', clientX: mouseEvent.clientX, clientY: mouseEvent.clientY, buttons: 0, shiftKey: mouseEvent.shiftKey, ctrlKey: mouseEvent.ctrlKey, metaKey: mouseEvent.metaKey, altKey: mouseEvent.altKey };
         finishPointer(ev as unknown as PointerEvent, false);
         break;
       }
@@ -424,29 +424,29 @@ export function setupPointerInput(): void {
   });
   canvas.addEventListener(
     'wheel',
-    (e) => {
-      e.preventDefault();
-      const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
-      const dy = e.deltaY * unit;
-      const dx = e.deltaX * unit;
+    (mouseEvent) => {
+      mouseEvent.preventDefault();
+      const unit = mouseEvent.deltaMode === 1 ? 33 : mouseEvent.deltaMode === 2 ? 400 : 1;
+      const dy = mouseEvent.deltaY * unit;
+      const dx = mouseEvent.deltaX * unit;
       const rs = settings.invertRotate ? -1 : 1;
       const ts = settings.invertTilt ? -1 : 1;
       const zoomBy = (): void => {
         // trackpad pinch sends small deltas, a mouse notch about 100
-        const k = Math.max(-0.35, Math.min(0.35, dy * (Math.abs(dy) < 40 ? 0.01 : 0.0018)));
-        rig.zoomAt(e.clientX, e.clientY, Math.exp(k), Math.abs(dy) < 40);
+        const tiltStep = Math.max(-0.35, Math.min(0.35, dy * (Math.abs(dy) < 40 ? 0.01 : 0.0018)));
+        rig.zoomAt(mouseEvent.clientX, mouseEvent.clientY, Math.exp(tiltStep), Math.abs(dy) < 40);
       };
-      if (e.ctrlKey || e.metaKey) {
+      if (mouseEvent.ctrlKey || mouseEvent.metaKey) {
         zoomBy();
-      } else if (e.shiftKey) {
+      } else if (mouseEvent.shiftKey) {
         rig.rotate((dy || dx) * 0.003 * rs, true);
-      } else if (e.altKey) {
+      } else if (mouseEvent.altKey) {
         // the other of zoom and tilt
         if (settings.wheelTilt) zoomBy();
         else rig.tilt(-dy * 0.0016 * ts);
       } else if (settings.wheelPan) {
         game.follow = false;
-        rig.panScreen(e.clientX, e.clientY, e.clientX - dx, e.clientY - dy);
+        rig.panScreen(mouseEvent.clientX, mouseEvent.clientY, mouseEvent.clientX - dx, mouseEvent.clientY - dy);
       } else {
         // scroll left and right rotates; ignore a small sideways drift on a vertical scroll
         // (and the reverse) so a plain scroll does one thing
@@ -463,5 +463,5 @@ export function setupPointerInput(): void {
     { passive: false },
   );
   document.addEventListener('gesturestart', (event) => event.preventDefault());
-  document.addEventListener('dblclick', (e) => e.preventDefault());
+  document.addEventListener('dblclick', (clickEvent) => clickEvent.preventDefault());
 }

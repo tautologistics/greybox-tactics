@@ -21,17 +21,16 @@ export function crewOf(world: World, call: EmsCall): Unit[] {
 
 /** Calls in, vehicles out, crews at work, and home again. */
 export function emsStep(world: World): void {
-  const E = EMS;
   if (world.opts.ems && world.tick % 10 === 0) {
     // new calls: a burning car, or people down away from any open call
     for (const otherCar of world.vehicles) {
       if (!otherCar.burn || otherCar.wreck || world.calls.some((call) => call.kind === 1 && call.target === otherCar.id)) continue;
-      world.calls.push({ kind: 1, target: otherCar.id, x: otherCar.x, y: otherCar.y, state: 0, due: world.tick + E.fireDelay, car: 0, work: 0, since: 0 });
+      world.calls.push({ kind: 1, target: otherCar.id, x: otherCar.x, y: otherCar.y, state: 0, due: world.tick + EMS.fireDelay, car: 0, work: 0, since: 0 });
     }
     for (const unit of world.units) {
       if (!casualty(unit)) continue;
-      if (world.calls.some((call) => call.kind === 2 && call.state < 3 && dist(call.x, call.y, unit.x, unit.y) <= E.scene)) continue;
-      world.calls.push({ kind: 2, target: 0, x: unit.x, y: unit.y, state: 0, due: world.tick + E.ambulanceDelay, car: 0, work: 0, since: 0 });
+      if (world.calls.some((call) => call.kind === 2 && call.state < 3 && dist(call.x, call.y, unit.x, unit.y) <= EMS.scene)) continue;
+      world.calls.push({ kind: 2, target: 0, x: unit.x, y: unit.y, state: 0, due: world.tick + EMS.ambulanceDelay, car: 0, work: 0, since: 0 });
     }
   }
   for (let i = 0; i < world.calls.length; i++) {
@@ -48,7 +47,7 @@ export function emsStep(world: World): void {
       }
       let out = 0;
       for (const call of world.calls) if (call.state === 1 || call.state === 2) out++;
-      if (out >= E.max || gunfireNear(world, call.x, call.y)) {
+      if (out >= EMS.max || gunfireNear(world, call.x, call.y)) {
         call.due = world.tick + 40;
         continue;
       }
@@ -60,7 +59,7 @@ export function emsStep(world: World): void {
       call.car = car.id;
       call.state = 1;
       call.since = world.tick;
-      for (const unit of crewCar(world, car, CIVILIAN, E.crew, -car.id)) {
+      for (const unit of crewCar(world, car, CIVILIAN, EMS.crew, -car.id)) {
         unit.job = call.kind;
         unit.maxSpeed = unit.speed = AGENT_SPEED;
       }
@@ -70,7 +69,7 @@ export function emsStep(world: World): void {
     const crew = crewOf(world, call).filter((other) => other.hp > 0);
     const car = vehicleById(world, call.car);
     if (call.state === 2) {
-      let done = !crew.length || world.tick - call.since > E.maxOnScene;
+      let done = !crew.length || world.tick - call.since > EMS.maxOnScene;
       if (!done && call.kind === 1) done = fightFire(world, call, crew);
       else if (!done) done = tendCasualties(world, call, crew);
       if (done) {
@@ -84,7 +83,7 @@ export function emsStep(world: World): void {
       continue;
     }
     // leaving: linger, then walk back to the vehicle and drive off together
-    if (world.tick - call.since < E.linger) continue;
+    if (world.tick - call.since < EMS.linger) continue;
     const home = !car || car.wreck || car.burn;
     let aboard = true;
     for (const unit of crew) {
@@ -98,7 +97,7 @@ export function emsStep(world: World): void {
         }
       }
     }
-    if (!aboard && world.tick - call.since < E.linger + 600) continue;
+    if (!aboard && world.tick - call.since < EMS.linger + 600) continue;
     // off they go (the fallen stay, like anyone else)
     const ids = new Set(crew.map((other) => other.id));
     world.units = world.units.filter((other) => !ids.has(other.id));

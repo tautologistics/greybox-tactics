@@ -21,26 +21,26 @@ export function openSheet(id: string): void {
 }
 
 export function closeSheets(): void {
-  document.querySelectorAll('.sheet').forEach((s) => s.classList.remove('open'));
+  document.querySelectorAll('.sheet').forEach((sheet) => sheet.classList.remove('open'));
   canvas.focus();
 }
 
 export const unitLabel = (tunable: Tunable): string => (tunable.unit === 'pts/tick' ? 'pts per tick' : tunable.unit);
 
-export const fmt = (v: number): string => String(Math.round(v * 1000) / 1000);
+export const fmt = (value: number): string => String(Math.round(value * 1000) / 1000);
 
 /** The tuning sheet: tabs by actor, sections by behaviour, a row per value. */
 export function renderTuning(): void {
   const tabs = $('tuneTabs');
   tabs.innerHTML = '';
   const changed = changes();
-  for (const a of ACTORS) {
+  for (const actor of ACTORS) {
     const button = document.createElement('button');
-    const n = TUNABLES.filter((tunable) => tunable.actor === a && tunable.id in changed).length;
-    button.textContent = n ? `${a} (${n})` : a;
-    button.classList.toggle('on', a === game.tuneTab);
+    const changedCount = TUNABLES.filter((tunable) => tunable.actor === actor && tunable.id in changed).length;
+    button.textContent = changedCount ? `${actor} (${changedCount})` : actor;
+    button.classList.toggle('on', actor === game.tuneTab);
     button.addEventListener('click', () => {
-      game.tuneTab = a;
+      game.tuneTab = actor;
       renderTuning();
     });
     tabs.appendChild(button);
@@ -52,9 +52,9 @@ export function renderTuning(): void {
     if (tunable.actor !== game.tuneTab) continue;
     if (tunable.group !== group) {
       group = tunable.group;
-      const h = document.createElement('h3');
-      h.textContent = group;
-      body.appendChild(h);
+      const heading = document.createElement('h3');
+      heading.textContent = group;
+      body.appendChild(heading);
     }
     const row = document.createElement('div');
     row.className = 'tuneRow';
@@ -81,12 +81,12 @@ export function renderTuning(): void {
       row.classList.toggle('changed', rawValue(tunable) !== defaultValue(tunable));
     };
     input.addEventListener('change', () => {
-      const v = Number(input.value);
-      if (!Number.isFinite(v) || input.value === '') {
+      const value = Number(input.value);
+      if (!Number.isFinite(value) || input.value === '') {
         input.value = fmt(displayValue(tunable, rawValue(tunable)));
         return;
       }
-      setShown(tunable, v);
+      setShown(tunable, value);
       input.value = fmt(displayValue(tunable, rawValue(tunable)));
       saveTuning();
       mark();
@@ -107,13 +107,13 @@ export function renderTuning(): void {
 }
 
 export function updateTuneCount(): void {
-  const n = Object.keys(changes()).length;
-  $('tuneCount').textContent = n ? `${n} changed from the built-in values` : 'All at the built-in values';
-  $('tuneOpenBtn').textContent = n ? `Tune behaviour (${n} changed)` : 'Tune behaviour';
+  const changedCount = Object.keys(changes()).length;
+  $('tuneCount').textContent = changedCount ? `${changedCount} changed from the built-in values` : 'All at the built-in values';
+  $('tuneOpenBtn').textContent = changedCount ? `Tune behaviour (${changedCount} changed)` : 'Tune behaviour';
   document.querySelectorAll<HTMLButtonElement>('#tuneTabs button').forEach((button, i) => {
-    const a = ACTORS[i];
-    const k = TUNABLES.filter((tunable) => tunable.actor === a && rawValue(tunable) !== defaultValue(tunable)).length;
-    button.textContent = k ? `${a} (${k})` : a;
+    const actor = ACTORS[i];
+    const actorChanged = TUNABLES.filter((tunable) => tunable.actor === actor && rawValue(tunable) !== defaultValue(tunable)).length;
+    button.textContent = actorChanged ? `${actor} (${actorChanged})` : actor;
   });
 }
 
@@ -132,17 +132,17 @@ export function setupSheets(): void {
     renderTuning();
   });
   // presets: a starting point; everything else goes back to built-in
-  for (const p of PRESETS) {
+  for (const preset of PRESETS) {
     const button = document.createElement('button');
     button.className = 'presetBtn';
-    button.dataset.preset = p.id;
-    button.textContent = p.label;
-    button.title = p.help;
+    button.dataset.preset = preset.id;
+    button.textContent = preset.label;
+    button.title = preset.help;
     button.addEventListener('click', () => {
-      const n = applyPreset(p.id);
+      const applied = applyPreset(preset.id);
       saveTuning();
       renderTuning();
-      toast(n ? `${p.label}: ${n} values changed. ${p.help}` : `${p.label}: every value back to built-in`);
+      toast(applied ? `${preset.label}: ${applied} values changed. ${preset.help}` : `${preset.label}: every value back to built-in`);
     });
     $('tunePresets').appendChild(button);
   }
@@ -166,10 +166,10 @@ export function setupSheets(): void {
     try {
       const parsed = JSON.parse(box.value || '{}');
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('not an object');
-      const n = applyChanges(parsed);
+      const applied = applyChanges(parsed);
       saveTuning();
       renderTuning();
-      toast(n ? `Applied ${n} values` : 'Nothing in the box matched; everything is back to built-in');
+      toast(applied ? `Applied ${applied} values` : 'Nothing in the box matched; everything is back to built-in');
     } catch {
       toast('The box needs the values as copied from here');
     }
@@ -186,10 +186,10 @@ export function setupSheets(): void {
     saveSettings();
     renderSquadSheet();
   });
-  document.querySelectorAll('.sheet').forEach((s) =>
-    s.addEventListener('click', (event) => {
-      const t = event.target as HTMLElement;
-      if (t === s || t.hasAttribute('data-close')) closeSheets();
+  document.querySelectorAll('.sheet').forEach((sheet) =>
+    sheet.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement;
+      if (target === sheet || target.hasAttribute('data-close')) closeSheets();
     }),
   );
 }

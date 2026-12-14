@@ -99,9 +99,9 @@ export function carShown(world: World, mode: FogMode, car: Vehicle, xMm = car.x,
 export function groundShownUnderLine(world: World, mode: FogMode, line: Transit, along: number, from = 0, to = ROAD_WIDTH): boolean {
   if (!hidesUnexplored(mode)) return true;
   const map = world.map;
-  for (let k = Math.floor(from); k < Math.ceil(to); k++) {
-    const x = line.vert ? line.c + k : along;
-    const y = line.vert ? along : line.c + k;
+  for (let tile = Math.floor(from); tile < Math.ceil(to); tile++) {
+    const x = line.vert ? line.road + tile : along;
+    const y = line.vert ? along : line.road + tile;
     if (x >= 0 && y >= 0 && x < map.w && y < map.h && world.vision.seen[y * map.w + x]) return true;
   }
   return false;

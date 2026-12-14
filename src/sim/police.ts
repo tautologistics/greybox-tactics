@@ -45,10 +45,9 @@ export function policeKnows(world: World, group: number, agent: Unit): boolean {
 /** Someone phoned it in: send a squad, or bring the one already nearby. */
 export function reportTrouble(world: World, x: number, y: number): void {
   if (world.posture[1] === 0) return;
-  const P = POLICE_RESPONSE;
   for (const sq of world.squads) {
-    if (sq.leaving || dist(sq.x, sq.y, x, y) > P.scene) continue;
-    sq.until = Math.max(sq.until, world.tick + P.stay);
+    if (sq.leaving || dist(sq.x, sq.y, x, y) > POLICE_RESPONSE.scene) continue;
+    sq.until = Math.max(sq.until, world.tick + POLICE_RESPONSE.stay);
     for (const unit of world.units) {
       if (unit.kind === POLICE && unit.group === sq.group && unit.hp > 0 && !unit.alert) {
         alertGroup(world, sq.group, x, y);
@@ -57,7 +56,7 @@ export function reportTrouble(world: World, x: number, y: number): void {
     }
     return;
   }
-  for (const dispatch of world.dispatches) if (dist(dispatch.x, dispatch.y, x, y) <= P.scene) return;
+  for (const dispatch of world.dispatches) if (dist(dispatch.x, dispatch.y, x, y) <= POLICE_RESPONSE.scene) return;
   callSquad(world, x, y);
 }
 
@@ -65,13 +64,12 @@ export function reportTrouble(world: World, x: number, y: number): void {
 export function callSquad(world: World, x: number, y: number): boolean {
   if (!world.opts.dispatch) return false;
   const lv = wantedLevel(world);
-  const H = POLICE_HEAT;
-  const squad = lv >= 2 ? H.squad[lv] : POLICE_RESPONSE.squad;
-  const max = lv >= 2 ? H.max[lv] : POLICE_RESPONSE.max;
+  const squad = lv >= 2 ? POLICE_HEAT.squad[lv] : POLICE_RESPONSE.squad;
+  const max = lv >= 2 ? POLICE_HEAT.max[lv] : POLICE_RESPONSE.max;
   let live = 0;
   for (const unit of world.units) if (unit.kind === POLICE && unit.hp > 0) live++;
   if (live + squad * (world.dispatches.length + 1) > max) return false;
-  world.dispatches.push({ due: world.tick + (lv >= 2 ? H.delay[lv] : POLICE_RESPONSE.delay), x, y });
+  world.dispatches.push({ due: world.tick + (lv >= 2 ? POLICE_HEAT.delay[lv] : POLICE_RESPONSE.delay), x, y });
   return true;
 }
 
@@ -87,27 +85,25 @@ export function wantedLevel(world: World): number {
 
 /** Points for an agent's hit (and kill) on a person. */
 export function earnWanted(world: World, target: Unit): void {
-  const H = POLICE_HEAT;
   let pts = 0;
-  if (target.kind === CIVILIAN) pts = H.hitCivilian + (target.hp === 0 ? H.killCivilian : 0);
-  else if (target.kind === POLICE) pts = H.hitOfficer + (target.hp === 0 ? H.killOfficer : 0);
-  else if (target.kind === HOSTILE) pts = H.hitGang + (target.hp === 0 ? H.killGang : 0);
-  world.wantedPts = Math.min(H.cap, world.wantedPts + pts);
+  if (target.kind === CIVILIAN) pts = POLICE_HEAT.hitCivilian + (target.hp === 0 ? POLICE_HEAT.killCivilian : 0);
+  else if (target.kind === POLICE) pts = POLICE_HEAT.hitOfficer + (target.hp === 0 ? POLICE_HEAT.killOfficer : 0);
+  else if (target.kind === HOSTILE) pts = POLICE_HEAT.hitGang + (target.hp === 0 ? POLICE_HEAT.killGang : 0);
+  world.wantedPts = Math.min(POLICE_HEAT.cap, world.wantedPts + pts);
 }
 
 /** Keep the wanted level: note who is wanted, drain points once quiet, send extra squads. */
 export function policeHeat(world: World): void {
   if (!world.opts.police) return;
-  const H = POLICE_HEAT;
   let hot: Unit | null = null;
   for (const unit of world.units) {
     if (unit.kind !== AGENT || unit.hp <= 0 || unit.wanted <= world.tick) continue;
     if (unit.wanted > world.wantedLast) world.wantedLast = unit.wanted;
     hot ??= unit;
   }
-  if (world.wantedPts && world.tick - world.wantedLast > H.cool) world.wantedPts = Math.max(0, world.wantedPts - H.drain);
+  if (world.wantedPts && world.tick - world.wantedLast > POLICE_HEAT.cool) world.wantedPts = Math.max(0, world.wantedPts - POLICE_HEAT.drain);
   const lv = wantedLevel(world);
-  const every = H.reinforce[lv] ?? 0;
+  const every = POLICE_HEAT.reinforce[lv] ?? 0;
   if (!every || !hot) {
     world.reinforceAt = 0;
     return;
@@ -169,7 +165,6 @@ export function sendSquad(world: World, group: number, x: number, y: number, spe
 
 export function dispatchPolice(world: World): void {
   if (!world.dispatches.length) return;
-  const P = POLICE_RESPONSE;
   for (let i = 0; i < world.dispatches.length; i++) {
     const dispatch = world.dispatches[i];
     if (dispatch.due > world.tick) continue;
@@ -180,8 +175,7 @@ export function dispatchPolice(world: World): void {
     const cx = tileCenter(tile[0]);
     const cy = tileCenter(tile[1]);
     const lv = wantedLevel(world);
-    const H = POLICE_HEAT;
-    const size = lv >= 2 ? H.squad[lv] : P.squad;
+    const size = lv >= 2 ? POLICE_HEAT.squad[lv] : POLICE_RESPONSE.squad;
     // by train when one stops near the scene, else by car
     const byTrain = world.opts.arrivals ? trainArrival(world, POLICE, size, group, dispatch.x, dispatch.y) : [];
     const car = world.opts.arrivals && !byTrain.length ? arrivalCar(world, cx, cy, VEHICLE.arriveFrom, CAR_POLICE, PAINT_POLICE) : null;
@@ -191,13 +185,13 @@ export function dispatchPolice(world: World): void {
       unit.group = group;
       if (lv >= 2) {
         // a hotter call brings heavier guns and body armour
-        const kit = H.kit[lv];
+        const kit = POLICE_HEAT.kit[lv];
         unit.weapon = kit[index % kit.length];
         unit.inv = [unit.weapon];
-        unit.hp = unit.maxHp = unit.maxHp + H.armour[lv];
+        unit.hp = unit.maxHp = unit.maxHp + POLICE_HEAT.armour[lv];
       }
     }
-    world.squads.push({ group, x: dispatch.x, y: dispatch.y, until: world.tick + P.stay + 600 + (car ? 400 : byTrain.length ? 800 : 0), exitX: cx, exitY: cy, leaving: 0 });
+    world.squads.push({ group, x: dispatch.x, y: dispatch.y, until: world.tick + POLICE_RESPONSE.stay + 600 + (car ? 400 : byTrain.length ? 800 : 0), exitX: cx, exitY: cy, leaving: 0 });
     if (crew.length) continue; // the car or train brings them; they get out and go to the scene
     const siren = EVENT_KINDS.findIndex((kind) => !kind.police && kind.id === 'siren');
     if (siren >= 0) addEvent(world, siren, cx, cy);
@@ -239,20 +233,19 @@ export function sceneTile(world: World, x: number, y: number): [number, number] 
 
 /** An officer near the scene moves bystanders back behind the cordon. */
 export function clearScene(world: World, unit: Unit, sq: PoliceSquad): void {
-  const P = POLICE_RESPONSE;
-  if (dist(unit.x, unit.y, sq.x, sq.y) > P.cordon + P.clearReach) return;
+  if (dist(unit.x, unit.y, sq.x, sq.y) > POLICE_RESPONSE.cordon + POLICE_RESPONSE.clearReach) return;
   const maxX = world.map.w * TILE;
   const maxY = world.map.h * TILE;
   for (const other of world.units) {
     if (other.kind !== CIVILIAN || other.job || other.mood === FLEEING || other.react) continue;
     const distance = dist(other.x, other.y, sq.x, sq.y);
-    if (distance >= P.cordon || dist(other.x, other.y, unit.x, unit.y) > P.clearReach) continue;
+    if (distance >= POLICE_RESPONSE.cordon || dist(other.x, other.y, unit.x, unit.y) > POLICE_RESPONSE.clearReach) continue;
     // already walking out past the line
-    if (other.moving && dist(other.goalX, other.goalY, sq.x, sq.y) >= P.cordon) continue;
+    if (other.moving && dist(other.goalX, other.goalY, sq.x, sq.y) >= POLICE_RESPONSE.cordon) continue;
     const roll = hashInt(Math.imul(sq.group, 97) + other.id) % 100;
     let [dx, dy] = normalize(other.x - sq.x, other.y - sq.y);
     if (distance === 0) [dx, dy] = roll & 1 ? [ONE, 0] : [0, ONE];
-    const reach = P.cordon + 3000 + (roll % 6) * 1000;
+    const reach = POLICE_RESPONSE.cordon + 3000 + (roll % 6) * 1000;
     other.mood = CAUTIOUS;
     other.react = 1;
     other.gawk = 0;

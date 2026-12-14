@@ -38,7 +38,7 @@ export function firesFromCar(world: World, shooter: Unit): boolean {
 
 /** Height (decimetres) of the floor a unit stands on. */
 export function floorOf(world: World, unit: Unit): number {
-  if (unit.ride < 0) return world.map.rail?.h ?? 0;
+  if (unit.ride < 0) return world.map.rail?.height ?? 0;
   return unit.layer ? layerHeight(world.map, unit.layer) : 0;
 }
 
@@ -102,7 +102,7 @@ export function trainBlocks(world: World, shooter: Unit, target: Unit): boolean 
     if (!slab(shooter.x, dx, x0, x1) || !slab(shooter.y, dy, y0, y1)) continue;
     const h0 = ha + idiv((hb - ha) * t0, 1000);
     const h1 = ha + idiv((hb - ha) * t1, 1000);
-    if (Math.max(h0, h1) >= line.h && Math.min(h0, h1) <= line.h + 30) return true;
+    if (Math.max(h0, h1) >= line.height && Math.min(h0, h1) <= line.height + 30) return true;
   }
   return false;
 }

@@ -38,11 +38,11 @@ export function newWorld(seed: number): void {
   rig.bounds = { minX: 0, maxX: map.w, minZ: 0, maxZ: map.h };
   const sx = map.spawnX + 0.5;
   const sz = map.spawnY + 0.5;
-  rig.t.x = rig.c.x = sx;
-  rig.t.z = rig.c.z = sz;
+  rig.target.x = rig.current.x = sx;
+  rig.target.z = rig.current.z = sz;
   history.length = 0;
   game.views = [null, null, null];
-  document.querySelectorAll('.viewBtn').forEach((b) => b.classList.remove('set'));
+  document.querySelectorAll('.viewBtn').forEach((button) => button.classList.remove('set'));
   subgroup.clear();
   selected.clear();
   for (const agent of agents(game.world)) selected.add(agent.id);
@@ -80,10 +80,10 @@ export function syncRange(): void {
   $('rangeLv').textContent = `Mission ${game.world.opts.level}`;
   $('rangePause').textContent = game.paused ? '▶' : '❚❚';
   $('rangePause').classList.toggle('on', game.paused);
-  const n = (k: number): number => game.world.units.filter((unit) => unit.kind === k && unit.hp > 0).length;
+  const countAlive = (kind: number): number => game.world.units.filter((unit) => unit.kind === kind && unit.hp > 0).length;
   const cars = game.world.vehicles.filter((car) => car.mode === TRAFFIC && car.role === CAR_ORDINARY).length;
   const copCars = game.world.vehicles.filter((car) => car.role === CAR_POLICE && !car.wreck).length;
-  $('rangeCount').textContent = `Agents ${n(AGENT)} · gang ${n(HOSTILE)} · police ${n(POLICE)} · police cars ${copCars} · civilians ${n(CIVILIAN)} · cars ${cars}`;
+  $('rangeCount').textContent = `Agents ${countAlive(AGENT)} · gang ${countAlive(HOSTILE)} · police ${countAlive(POLICE)} · police cars ${copCars} · civilians ${countAlive(CIVILIAN)} · cars ${cars}`;
 }
 
 export function enterRange(on: boolean): void {
@@ -97,9 +97,9 @@ export function enterRange(on: boolean): void {
   } else toast(`City ${settings.seed}`);
 }
 
-export function rangeSteps(n: number): void {
+export function rangeSteps(steps: number): void {
   if (!game.paused) setPaused(true);
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < steps; i++) {
     snapshotPrev();
     step(game.world);
   }
@@ -174,8 +174,8 @@ export function setupWorldSetup(): void {
       settings.level = Math.max(1, Math.min(99, settings.level + d));
       saveSettings();
       newWorld(game.world.opts.seed);
-      const r = enemyRamp(game.world);
-      toast(`Enemies as in mission ${settings.level}: toughness ${r.toughness}%, damage ${r.damage}%`);
+      const ramp = enemyRamp(game.world);
+      toast(`Enemies as in mission ${settings.level}: toughness ${ramp.toughness}%, damage ${ramp.damage}%`);
     });
   }
   $('rangeCorrupt').addEventListener('click', () => {

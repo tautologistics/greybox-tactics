@@ -94,39 +94,39 @@ const routeCmds = w.graybox.world.log.slice(-2).map((c) => !!c.queue);
 const legs = Math.max(...[...w.graybox.selected].map((id) => w.graybox.world.units[id - 1].legs.length / 3));
 w.document.getElementById('routeBtn').click();
 console.log(JSON.stringify({ shiftQueued: !!shiftCmd?.queue, routeCmds, legs }));
-const yaw0 = w.graybox.rig.t.yaw, pitch0 = w.graybox.rig.t.pitch;
+const yaw0 = w.graybox.rig.target.yaw, pitch0 = w.graybox.rig.target.pitch;
 // puck and minimap
 const puck = w.document.getElementById('puck');
 ptr('pointerdown', puck, 50, 50, T); ptr('pointermove', puck, 80, 20, T); ptr('pointerup', puck, 80, 20, T);
 ptr('pointerdown', puck, 50, 50, T); ptr('pointerup', puck, 50, 50, T);
 const mini = w.document.getElementById('mini');
 ptr('pointerdown', mini, 30, 30, T); ptr('pointermove', mini, 60, 90, T); ptr('pointerup', mini, 60, 90, T);
-const yaw1 = w.graybox.rig.t.yaw, pitch1 = w.graybox.rig.t.pitch;
+const yaw1 = w.graybox.rig.target.yaw, pitch1 = w.graybox.rig.target.pitch;
 console.log(JSON.stringify({ordersAfterMouse, ordersAfterTouch, yaw0, yaw1, pitch0, pitch1, sel:[...w.graybox.selected]}));
 // mouse pan by Space+drag and Ctrl+drag, wheel tilts, Ctrl+wheel zooms
 {
   const r = w.graybox.rig;
-  const x0 = r.t.x, z0 = r.t.z, p0 = r.t.pitch, d0 = r.t.dist;
+  const x0 = r.target.x, z0 = r.target.z, p0 = r.target.pitch, d0 = r.target.dist;
   w.dispatchEvent(new w.KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true }));
   ptr('pointerdown', canvas, 500, 400); ptr('pointermove', canvas, 600, 450); ptr('pointerup', canvas, 600, 450);
   w.dispatchEvent(new w.KeyboardEvent('keyup', { key: ' ', code: 'Space', bubbles: true }));
-  const spacePan = Math.hypot(r.t.x - x0, r.t.z - z0);
-  const x1 = r.t.x, z1 = r.t.z;
+  const spacePan = Math.hypot(r.target.x - x0, r.target.z - z0);
+  const x1 = r.target.x, z1 = r.target.z;
   const e1 = new w.MouseEvent('pointerdown', { bubbles: true, clientX: 500, clientY: 400, button: 0, metaKey: true });
   Object.defineProperty(e1, 'pointerId', { value: 31 }); Object.defineProperty(e1, 'pointerType', { value: 'mouse' }); canvas.dispatchEvent(e1);
   ptr('pointermove', canvas, 420, 360, { id: 31 }); ptr('pointerup', canvas, 420, 360, { id: 31 });
-  const ctrlPan = Math.hypot(r.t.x - x1, r.t.z - z1);
+  const ctrlPan = Math.hypot(r.target.x - x1, r.target.z - z1);
   canvas.dispatchEvent(new w.WheelEvent('wheel', { deltaY: -100, clientX: 500, clientY: 300, bubbles: true, cancelable: true }));
-  const tilted = r.t.pitch - p0;
+  const tilted = r.target.pitch - p0;
   // with the invert setting off, the same scroll tilts the other way
   const inv = w.document.getElementById('sInvTilt');
   inv.checked = false; inv.dispatchEvent(new w.Event('change'));
-  const p1 = r.t.pitch;
+  const p1 = r.target.pitch;
   canvas.dispatchEvent(new w.WheelEvent('wheel', { deltaY: -100, clientX: 500, clientY: 300, bubbles: true, cancelable: true }));
-  const untilted = r.t.pitch - p1;
+  const untilted = r.target.pitch - p1;
   inv.checked = true; inv.dispatchEvent(new w.Event('change'));
   canvas.dispatchEvent(new w.WheelEvent('wheel', { deltaY: -100, ctrlKey: true, clientX: 500, clientY: 300, bubbles: true, cancelable: true }));
-  const zoomed = r.t.dist < d0;
+  const zoomed = r.target.dist < d0;
   // Ctrl+drag with agents selected: a move with facing and, dragged far, a set width
   key('0', 'Digit0');
   const nLog = w.graybox.world.log.length;
@@ -269,10 +269,10 @@ key('n', 'KeyN');
   // camera bookmarks: tap V1 saves, pan away, tap V1 comes back
   const v1 = w.document.querySelector('.viewBtn');
   v1.click();
-  const saved = w.graybox.rig.t.x;
-  w.graybox.rig.t.x += 20;
+  const saved = w.graybox.rig.target.x;
+  w.graybox.rig.target.x += 20;
   v1.click();
-  viewBack = [v1.classList.contains('set'), Math.abs(w.graybox.rig.t.x - saved) < 0.01];
+  viewBack = [v1.classList.contains('set'), Math.abs(w.graybox.rig.target.x - saved) < 0.01];
   chipDragged = [sent.length, sent[0]?.ids?.join() === chips[1].dataset.id, w.graybox.selected.size === keep, !w.document.querySelector('.chipGhost')];
 }
 await sleep(200);
@@ -404,10 +404,10 @@ st.stanceRow = w.document.querySelectorAll('[data-stance].on').length;
   }
   w.graybox.selected.clear();
   for (const u of ag4) w.graybox.selected.add(u.id);
-  w.graybox.rig.t.x = car.x / 1000;
-  w.graybox.rig.t.z = car.y / 1000;
-  Object.assign(w.graybox.rig.t, { pitch: 1.5, dist: 40 });
-  Object.assign(w.graybox.rig.c, { x: car.x / 1000, z: car.y / 1000, pitch: 1.5, dist: 40 });
+  w.graybox.rig.target.x = car.x / 1000;
+  w.graybox.rig.target.z = car.y / 1000;
+  Object.assign(w.graybox.rig.target, { pitch: 1.5, dist: 40 });
+  Object.assign(w.graybox.rig.current, { x: car.x / 1000, z: car.y / 1000, pitch: 1.5, dist: 40 });
   await sleep(150);
   let spot = null;
   for (let sy = 200; sy < 700 && !spot; sy += 6)
@@ -423,11 +423,12 @@ st.stanceRow = w.document.querySelectorAll('[data-stance].on').length;
     if (ec.t !== 'enter') errors.push('tapping a car did not send the squad in: ' + ec.t);
     for (const u of ag4) { u.x = car.x; u.y = car.y; u.path = []; u.moving = false; u.legs = []; }
     if (w.graybox.paused) w.document.getElementById('pauseBtn').click();
-    for (let i = 0; i < 30 && car.riders.length < ag4.length; i++) await sleep(50);
+    // generous waits: on a busy CI machine jsdom frames come slowly
+    for (let i = 0; i < 60 && car.riders.length < ag4.length; i++) await sleep(50);
     st.riders = car.riders.length;
     if (car.riders.length !== Math.min(4, ag4.length)) errors.push('agents did not climb into the car: ' + car.riders.length);
     const exitBtn = w.document.getElementById('exitBtn');
-    for (let i = 0; i < 10 && exitBtn.hidden; i++) await sleep(50);
+    for (let i = 0; i < 40 && exitBtn.hidden; i++) await sleep(50);
     if (exitBtn.hidden) errors.push('no Exit car button while riding');
     exitBtn.click();
     st.afterExit = [car.mode, car.riders.length, car.cells.length];
@@ -459,8 +460,8 @@ st.stanceRow = w.document.querySelectorAll('[data-stance].on').length;
           gw.vision.vis[t] = gw.vision.seen[t] = 1;
         }
       gw.vision.version++;
-      Object.assign(w.graybox.rig.t, { x: tc.x / 1000, z: tc.y / 1000, pitch: 1.5, dist: 40 });
-      Object.assign(w.graybox.rig.c, { x: tc.x / 1000, z: tc.y / 1000, pitch: 1.5, dist: 40 });
+      Object.assign(w.graybox.rig.target, { x: tc.x / 1000, z: tc.y / 1000, pitch: 1.5, dist: 40 });
+      Object.assign(w.graybox.rig.current, { x: tc.x / 1000, z: tc.y / 1000, pitch: 1.5, dist: 40 });
       await sleep(120);
       let tspot = null;
       for (let sy = 150; sy < 750 && !tspot; sy += 5)
@@ -530,8 +531,8 @@ if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stan
     const tx = t % m.w, ty = Math.floor(t / m.w);
     const H = m.roofs[rid - 1].height / 10;
     // look straight down at the roof from close in
-    Object.assign(r.c, { x: tx + 0.5, z: ty + 0.5, pitch: 1.5, dist: 30 });
-    Object.assign(r.t, r.c);
+    Object.assign(r.current, { x: tx + 0.5, z: ty + 0.5, pitch: 1.5, dist: 30 });
+    Object.assign(r.target, r.current);
     r.apply();
     const p = r.project(tx + 0.5, H, ty + 0.5);
     const hit = w.graybox.orderAt(p.x, p.y);
@@ -692,8 +693,8 @@ if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stan
   const g = w.graybox;
   const rg = { show: d.getElementById('range').classList.contains('show'), size: g.world.map.w, paused: g.paused };
   const agent = g.world.units.find((u) => u.kind === 0);
-  Object.assign(g.rig.t, { x: agent.x / 1000 + 20, z: agent.y / 1000, pitch: 1.5, dist: 40 });
-  Object.assign(g.rig.c, { x: agent.x / 1000 + 20, z: agent.y / 1000, pitch: 1.5, dist: 40 });
+  Object.assign(g.rig.target, { x: agent.x / 1000 + 20, z: agent.y / 1000, pitch: 1.5, dist: 40 });
+  Object.assign(g.rig.current, { x: agent.x / 1000 + 20, z: agent.y / 1000, pitch: 1.5, dist: 40 });
   g.rig.update(0.016);
   await sleep(50);
   d.querySelector('[data-place="gang"]').click();

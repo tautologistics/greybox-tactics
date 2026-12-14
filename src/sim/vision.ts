@@ -64,13 +64,13 @@ export function updateVision(map: GameMap, vision: Vision, viewers: number[], ra
     const x0 = viewers[at];
     const y0 = viewers[at + 1];
     const floor = floors ? floors[at >> 1] : 0;
-    const R = radius + (extra ? extra[at >> 1] : 0);
-    const r2 = R * R;
-    for (let offset = -R; offset <= R; offset++) {
-      castSightRay(map, vision, x0, y0, x0 + offset, y0 - R, r2, floor);
-      castSightRay(map, vision, x0, y0, x0 + offset, y0 + R, r2, floor);
-      castSightRay(map, vision, x0, y0, x0 - R, y0 + offset, r2, floor);
-      castSightRay(map, vision, x0, y0, x0 + R, y0 + offset, r2, floor);
+    const reach = radius + (extra ? extra[at >> 1] : 0);
+    const r2 = reach * reach;
+    for (let offset = -reach; offset <= reach; offset++) {
+      castSightRay(map, vision, x0, y0, x0 + offset, y0 - reach, r2, floor);
+      castSightRay(map, vision, x0, y0, x0 + offset, y0 + reach, r2, floor);
+      castSightRay(map, vision, x0, y0, x0 - reach, y0 + offset, r2, floor);
+      castSightRay(map, vision, x0, y0, x0 + reach, y0 + offset, r2, floor);
     }
   }
   vision.version++;

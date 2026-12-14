@@ -34,8 +34,8 @@ export class Stairs {
     const up = new THREE.Vector3(0, 1, 0);
     const across = new THREE.Vector3(1, 0, 0);
     const tilt = new THREE.Quaternion();
-    map.roofs.forEach((roof, k) => {
-      const roofId = k + 1;
+    map.roofs.forEach((roof, roofIndex) => {
+      const roofId = roofIndex + 1;
       const height = roof.height / 10;
       for (const landing of roof.landings) {
         const tx = landing % map.w;

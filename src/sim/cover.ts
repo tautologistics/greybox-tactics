@@ -105,12 +105,11 @@ export function seekCover(world: World, unit: Unit, target: Unit): boolean {
   const tty = tileOf(target.y);
   if (coverAgainst(map, ux, uy, ttx, tty) > 0) return false;
   const range = longestReach(unit);
-  const R = COVER_SEEK_TILES;
   let bx = 0;
   let by = 0;
   let bs = -1;
-  for (let dy = -R; dy <= R; dy++) {
-    for (let dx = -R; dx <= R; dx++) {
+  for (let dy = -COVER_SEEK_TILES; dy <= COVER_SEEK_TILES; dy++) {
+    for (let dx = -COVER_SEEK_TILES; dx <= COVER_SEEK_TILES; dx++) {
       const x = ux + dx;
       const y = uy + dy;
       if (isBlocked(map, x, y)) continue;
@@ -133,7 +132,7 @@ export function seekCover(world: World, unit: Unit, target: Unit): boolean {
   unit.order = 0;
   if (!routeUnit(world, unit, bx, by)) return false;
   // a long way round (the other side of a building) is not worth it in a firefight
-  if (pathLength(unit.x, unit.y, unit.path) > (R + 3) * TILE) {
+  if (pathLength(unit.x, unit.y, unit.path) > (COVER_SEEK_TILES + 3) * TILE) {
     stopHere(unit);
     return false;
   }

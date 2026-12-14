@@ -102,8 +102,8 @@ export function landmarkAt(map: GameMap, tx: number, ty: number): Landmark | und
  *  (east: the second track, the one running against the street). */
 export interface Transit {
   vert: boolean;
-  c: number;
-  h: number;
+  road: number;
+  height: number;
   /** b0, b1: first and last tile along the street; east: which side; roof: its layer
    *  id; door: the platform tile at the middle, beside the track. */
   stations: { b0: number; b1: number; east: boolean; roof: number; door: number }[];

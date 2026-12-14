@@ -41,7 +41,7 @@ export function setupCameraControls(): void {
       id = -1;
       if (moved < 6) {
         // tap: toggle between top-down and isometric
-        rig.t.pitch = rig.t.pitch > (PITCH_MAX + PITCH_ISO) / 2 ? PITCH_ISO : PITCH_MAX;
+        rig.target.pitch = rig.target.pitch > (PITCH_MAX + PITCH_ISO) / 2 ? PITCH_ISO : PITCH_MAX;
       }
     };
     puck.addEventListener('pointerup', end);
@@ -57,11 +57,11 @@ export function setupCameraControls(): void {
       if (first) pushHistory();
       game.follow = false;
       rig.vx = rig.vz = 0;
-      rig.t.x = x;
-      rig.t.z = z;
+      rig.target.x = x;
+      rig.target.z = z;
       if (!first) {
-        rig.c.x = rig.t.x;
-        rig.c.z = rig.t.z;
+        rig.current.x = rig.target.x;
+        rig.current.z = rig.target.z;
       }
     };
     el.addEventListener('pointerdown', (event) => {

@@ -6,8 +6,8 @@ import type { World } from '../../sim/index.ts';
 import type { FogMode } from '../visibility.ts';
 
 /** Sim millimetres to scene metres: sim x maps to scene x, sim y to scene z. */
-export function mm(v: number): number {
-  return v / 1000;
+export function mm(millimetres: number): number {
+  return millimetres / 1000;
 }
 
 /** The selection colour, and the colour of a hold point or a held agent. */
@@ -81,7 +81,7 @@ export function disposeMesh(mesh: THREE.Mesh | THREE.InstancedMesh | null): void
   mesh.parent?.remove(mesh);
   mesh.geometry.dispose();
   const mat = mesh.material as THREE.Material | THREE.Material[];
-  if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
+  if (Array.isArray(mat)) mat.forEach((material) => material.dispose());
   else mat.dispose();
 }
 
@@ -91,7 +91,7 @@ export function disposeTree(root: THREE.Object3D): void {
     const mesh = child as THREE.Mesh;
     if (mesh.geometry) mesh.geometry.dispose();
     const mat = mesh.material as THREE.Material | THREE.Material[] | undefined;
-    if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
+    if (Array.isArray(mat)) mat.forEach((material) => material.dispose());
     else if (mat) {
       const textured = mat as THREE.MeshLambertMaterial;
       if (textured.map) textured.map.dispose();
@@ -105,8 +105,8 @@ export function disposeTree(root: THREE.Object3D): void {
 export function mergeGeometries(geos: THREE.BufferGeometry[]): THREE.BufferGeometry {
   const positions: number[] = [];
   const normals: number[] = [];
-  for (const g of geos) {
-    const flat = g.index ? g.toNonIndexed() : g;
+  for (const geometry of geos) {
+    const flat = geometry.index ? geometry.toNonIndexed() : geometry;
     positions.push(...(flat.getAttribute('position').array as Float32Array));
     normals.push(...(flat.getAttribute('normal').array as Float32Array));
   }
@@ -117,6 +117,6 @@ export function mergeGeometries(geos: THREE.BufferGeometry[]): THREE.BufferGeome
 }
 
 /** Ease 0..1 with a smooth start and end. */
-export function smoothstep(t: number): number {
-  return t * t * (3 - 2 * t);
+export function smoothstep(fraction: number): number {
+  return fraction * fraction * (3 - 2 * fraction);
 }

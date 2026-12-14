@@ -8,8 +8,8 @@ export const FORMATIONS = ['line', 'wedge', 'column', 'box', 'spread'] as const;
 export type Formation = (typeof FORMATIONS)[number];
 
 export interface Offset {
-  r: number;
-  f: number;
+  right: number;
+  forward: number;
 }
 
 export function slotOffsets(kind: Formation, count: number, spacing: number): Offset[] {
@@ -17,16 +17,16 @@ export function slotOffsets(kind: Formation, count: number, spacing: number): Of
   if (count <= 0) return out;
   switch (kind) {
     case 'line':
-      for (let i = 0; i < count; i++) out.push({ r: idiv((2 * i - (count - 1)) * spacing, 2), f: 0 });
+      for (let i = 0; i < count; i++) out.push({ right: idiv((2 * i - (count - 1)) * spacing, 2), forward: 0 });
       break;
     case 'column':
-      for (let i = 0; i < count; i++) out.push({ r: 0, f: idiv((count - 1 - 2 * i) * spacing, 2) });
+      for (let i = 0; i < count; i++) out.push({ right: 0, forward: idiv((count - 1 - 2 * i) * spacing, 2) });
       break;
     case 'wedge': {
       for (let i = 0; i < count; i++) {
         const rank = (i + 1) >> 1;
         const side = i % 2 === 1 ? -1 : 1;
-        out.push({ r: side * rank * spacing, f: -idiv(rank * spacing * 4, 5) });
+        out.push({ right: side * rank * spacing, forward: -idiv(rank * spacing * 4, 5) });
       }
       break;
     }
@@ -38,28 +38,28 @@ export function slotOffsets(kind: Formation, count: number, spacing: number): Of
         const row = Math.floor(i / cols);
         const inRow = row === rows - 1 ? count - row * cols : cols;
         const col = i - row * cols;
-        out.push({ r: idiv((2 * col - (inRow - 1)) * spacing, 2), f: idiv((rows - 1 - 2 * row) * spacing, 2) });
+        out.push({ right: idiv((2 * col - (inRow - 1)) * spacing, 2), forward: idiv((rows - 1 - 2 * row) * spacing, 2) });
       }
       break;
     }
     case 'spread':
       for (let i = 0; i < count; i++) {
-        out.push({ r: (2 * i - (count - 1)) * spacing, f: i % 2 === 0 ? idiv(spacing, 2) : -idiv(spacing, 2) });
+        out.push({ right: (2 * i - (count - 1)) * spacing, forward: i % 2 === 0 ? idiv(spacing, 2) : -idiv(spacing, 2) });
       }
       break;
   }
   // centre forward offsets on zero so the order point is the formation centre
   let sum = 0;
-  for (const offset of out) sum += offset.f;
+  for (const offset of out) sum += offset.forward;
   const mean = idiv(sum, count);
-  for (const offset of out) offset.f -= mean;
+  for (const offset of out) offset.forward -= mean;
   return out;
 }
 
 /** World positions (mm) of ideal slots. (fx, fy) is a facing of length ONE. */
 export function placeSlots(offs: Offset[], cx: number, cy: number, fx: number, fy: number): [number, number][] {
   // right vector = (-fy, fx)
-  return offs.map((offset) => [cx + idiv(offset.r * -fy + offset.f * fx, ONE), cy + idiv(offset.r * fx + offset.f * fy, ONE)]);
+  return offs.map((offset) => [cx + idiv(offset.right * -fy + offset.forward * fx, ONE), cy + idiv(offset.right * fx + offset.forward * fy, ONE)]);
 }
 
 /**

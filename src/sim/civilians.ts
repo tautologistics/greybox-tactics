@@ -79,27 +79,26 @@ export function sidewalkTile(world: World, cx: number, cy: number, lo: number, h
 
 /** Bodies, burning cars and fresh wrecks draw a ring of onlookers. */
 export function gawkers(world: World): void {
-  const C = CROWD;
-  if (!C.every || world.tick % C.every !== 0) return;
+  if (!CROWD.every || world.tick % CROWD.every !== 0) return;
   const map = world.map;
   const sights: [number, number, number, number][] = []; // key, x, y, chance
   for (const unit of world.units) {
     if (unit.hp > 0 || unit.ride) continue;
-    sights.push([unit.id, unit.x, unit.y, unit.tended ? C.coveredChance : C.chance]);
+    sights.push([unit.id, unit.x, unit.y, unit.tended ? CROWD.coveredChance : CROWD.chance]);
   }
   for (const car of world.vehicles) {
-    if (car.burn || (car.wreck && world.tick - car.wreckAt < C.wreckFor)) sights.push([-car.id, car.x, car.y, C.chance]);
+    if (car.burn || (car.wreck && world.tick - car.wreckAt < CROWD.wreckFor)) sights.push([-car.id, car.x, car.y, CROWD.chance]);
   }
   if (!sights.length) return;
   const count = new Map<number, number>();
   for (const unit of world.units) if (unit.gawk && unit.hp > 0) count.set(unit.gawk, (count.get(unit.gawk) ?? 0) + 1);
   for (const unit of world.units) {
     if (unit.kind !== CIVILIAN || unit.job || unit.hp <= 0 || unit.mood !== CALM || unit.react || unit.gawk) continue;
-    if (world.tick - unit.gawkAt < C.again) continue;
+    if (world.tick - unit.gawkAt < CROWD.again) continue;
     for (const [key, x, y, chance] of sights) {
-      if ((count.get(key) ?? 0) >= C.cap) continue;
+      if ((count.get(key) ?? 0) >= CROWD.cap) continue;
       const distance = dist(unit.x, unit.y, x, y);
-      if (distance > C.see || distance < C.near) continue;
+      if (distance > CROWD.see || distance < CROWD.near) continue;
       if (hashInt(Math.imul(key, 40503) + Math.imul(unit.id, 977) + world.tick) % 100 >= chance) continue;
       if (!tileLine(map, tileOf(unit.x), tileOf(unit.y), tileOf(x), tileOf(y))) continue;
       // a spot on the ring, on their side of it, spread round by who they are
@@ -107,7 +106,7 @@ export function gawkers(world: World): void {
       const turn = (hashInt(unit.id) % 9) - 4; // a few steps either way round
       const [px, py] = [dx - idiv(dy * turn, 8), dy + idiv(dx * turn, 8)];
       [dx, dy] = normalize(px, py);
-      const radius = C.near + (hashInt(unit.id + key) % (C.far - C.near + 1));
+      const radius = CROWD.near + (hashInt(unit.id + key) % (CROWD.far - CROWD.near + 1));
       unit.gawk = key;
       unit.gawkAt = world.tick;
       unit.mood = CURIOUS;

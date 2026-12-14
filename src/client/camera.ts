@@ -28,8 +28,8 @@ export class CameraRig {
   persp: THREE.PerspectiveCamera;
   ortho: THREE.OrthographicCamera;
   useOrtho = false;
-  t: State;
-  c: State;
+  target: State;
+  current: State;
   vx = 0;
   vz = 0;
   w = 1;
@@ -40,8 +40,8 @@ export class CameraRig {
   constructor(x: number, z: number) {
     this.persp = new THREE.PerspectiveCamera(this.fov, 1, 0.5, 2000);
     this.ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 2000);
-    this.t = { x, z, yaw: Math.PI / 4, pitch: (55 * Math.PI) / 180, dist: 48 };
-    this.c = { ...this.t };
+    this.target = { x, z, yaw: Math.PI / 4, pitch: (55 * Math.PI) / 180, dist: 48 };
+    this.current = { ...this.target };
     this.apply();
   }
 
@@ -49,60 +49,60 @@ export class CameraRig {
     return this.useOrtho ? this.ortho : this.persp;
   }
 
-  resize(w: number, h: number): void {
-    this.w = w;
-    this.h = h;
-    this.persp.aspect = w / h;
+  resize(width: number, height: number): void {
+    this.w = width;
+    this.h = height;
+    this.persp.aspect = width / height;
     this.apply();
   }
 
   /** Ease current towards target; apply inertia from flings. */
   update(dt: number): void {
     if (this.vx !== 0 || this.vz !== 0) {
-      this.t.x += this.vx * dt;
-      this.t.z += this.vz * dt;
-      this.c.x += this.vx * dt;
-      this.c.z += this.vz * dt;
+      this.target.x += this.vx * dt;
+      this.target.z += this.vz * dt;
+      this.current.x += this.vx * dt;
+      this.current.z += this.vz * dt;
       const decay = Math.exp(-dt * 5);
       this.vx *= decay;
       this.vz *= decay;
       if (Math.hypot(this.vx, this.vz) < 0.2) this.vx = this.vz = 0;
     }
     this.clampTarget();
-    const k = 1 - Math.exp(-dt * 14);
-    const c = this.c;
-    const state = this.t;
-    c.x += (state.x - c.x) * k;
-    c.z += (state.z - c.z) * k;
-    c.yaw += (state.yaw - c.yaw) * k;
-    c.pitch += (state.pitch - c.pitch) * k;
-    c.dist += (state.dist - c.dist) * k;
+    const blend = 1 - Math.exp(-dt * 14);
+    const current = this.current;
+    const state = this.target;
+    current.x += (state.x - current.x) * blend;
+    current.z += (state.z - current.z) * blend;
+    current.yaw += (state.yaw - current.yaw) * blend;
+    current.pitch += (state.pitch - current.pitch) * blend;
+    current.dist += (state.dist - current.dist) * blend;
     this.apply();
   }
 
   private clampTarget(): void {
-    const b = this.bounds;
-    this.t.x = Math.min(b.maxX, Math.max(b.minX, this.t.x));
-    this.t.z = Math.min(b.maxZ, Math.max(b.minZ, this.t.z));
-    this.t.pitch = Math.min(PITCH_MAX, Math.max(PITCH_MIN, this.t.pitch));
-    this.t.dist = Math.min(DIST_MAX, Math.max(DIST_MIN, this.t.dist));
+    const bounds = this.bounds;
+    this.target.x = Math.min(bounds.maxX, Math.max(bounds.minX, this.target.x));
+    this.target.z = Math.min(bounds.maxZ, Math.max(bounds.minZ, this.target.z));
+    this.target.pitch = Math.min(PITCH_MAX, Math.max(PITCH_MIN, this.target.pitch));
+    this.target.dist = Math.min(DIST_MAX, Math.max(DIST_MIN, this.target.dist));
   }
 
   apply(): void {
-    const c = this.c;
-    const cp = Math.cos(c.pitch);
+    const current = this.current;
+    const cp = Math.cos(current.pitch);
     const pos = new THREE.Vector3(
-      c.x + c.dist * cp * Math.sin(c.yaw),
-      c.dist * Math.sin(c.pitch),
-      c.z + c.dist * cp * Math.cos(c.yaw),
+      current.x + current.dist * cp * Math.sin(current.yaw),
+      current.dist * Math.sin(current.pitch),
+      current.z + current.dist * cp * Math.cos(current.yaw),
     );
-    const look = new THREE.Vector3(c.x, 0, c.z);
+    const look = new THREE.Vector3(current.x, 0, current.z);
     for (const cam of [this.persp, this.ortho]) {
       cam.position.copy(pos);
       cam.up.set(0, 1, 0);
       cam.lookAt(look);
     }
-    const halfH = c.dist * Math.tan(((this.fov / 2) * Math.PI) / 180);
+    const halfH = current.dist * Math.tan(((this.fov / 2) * Math.PI) / 180);
     const aspect = this.w / this.h;
     this.ortho.left = -halfH * aspect;
     this.ortho.right = halfH * aspect;
@@ -121,7 +121,7 @@ export class CameraRig {
     const point = ray.ray.intersectPlane(plane, hit);
     if (!point) return null;
     // ignore hits absurdly far away (near the horizon)
-    if (point.distanceTo(new THREE.Vector3(this.c.x, 0, this.c.z)) > 600) return null;
+    if (point.distanceTo(new THREE.Vector3(this.current.x, 0, this.current.z)) > 600) return null;
     return out.copy(point);
   }
 
@@ -133,21 +133,21 @@ export class CameraRig {
   pointAt(sx: number, sy: number, top: (x: number, z: number) => number, maxH = 26, out = new THREE.Vector3()): THREE.Vector3 | null {
     const ground = this.groundAt(sx, sy, out);
     if (!ground) return null;
-    const o = ray.ray.origin;
-    const d = ray.ray.direction;
-    if (d.y > -1e-4) return ground;
+    const origin = ray.ray.origin;
+    const direction = ray.ray.direction;
+    if (direction.y > -1e-4) return ground;
     // walk the ray from where it drops below the tallest roof down to the ground
-    const t0 = o.y > maxH ? (maxH - o.y) / d.y : 0;
-    const t1 = -o.y / d.y;
-    const horiz = Math.hypot(d.x, d.z) * (t1 - t0);
-    const n = Math.min(4000, Math.max(1, Math.ceil(horiz / 0.25)));
-    for (let k = 0; k <= n; k++) {
-      const t = t0 + ((t1 - t0) * k) / n;
-      const y = o.y + d.y * t;
-      const x = o.x + d.x * t;
-      const z = o.z + d.z * t;
-      const h = top(x, z);
-      if (h > 0 && y <= h) return out.set(x, h, z);
+    const t0 = origin.y > maxH ? (maxH - origin.y) / direction.y : 0;
+    const t1 = -origin.y / direction.y;
+    const horiz = Math.hypot(direction.x, direction.z) * (t1 - t0);
+    const steps = Math.min(4000, Math.max(1, Math.ceil(horiz / 0.25)));
+    for (let step = 0; step <= steps; step++) {
+      const along = t0 + ((t1 - t0) * step) / steps;
+      const y = origin.y + direction.y * along;
+      const x = origin.x + direction.x * along;
+      const z = origin.z + direction.z * along;
+      const groundHeight = top(x, z);
+      if (groundHeight > 0 && y <= groundHeight) return out.set(x, groundHeight, z);
     }
     return out.set(ground.x, 0, ground.z);
   }
@@ -155,25 +155,25 @@ export class CameraRig {
   /** Move target and current together (direct manipulation). */
   panDirect(dx: number, dz: number): void {
     // grabbing the map cancels any eased jump in progress
-    this.t.x = this.c.x;
-    this.t.z = this.c.z;
-    this.t.x += dx;
-    this.t.z += dz;
-    this.c.x += dx;
-    this.c.z += dz;
+    this.target.x = this.current.x;
+    this.target.z = this.current.z;
+    this.target.x += dx;
+    this.target.z += dz;
+    this.current.x += dx;
+    this.current.z += dz;
     this.clampTarget();
-    this.c.x = this.t.x;
-    this.c.z = this.t.z;
+    this.current.x = this.target.x;
+    this.current.z = this.target.z;
     this.apply();
   }
 
   /** Drag so the ground point under (ax, ay) ends up under (bx, by). */
   panScreen(ax: number, ay: number, bx: number, by: number): [number, number] {
-    const a = this.groundAt(ax, ay);
-    const b = this.groundAt(bx, by);
-    if (!a || !b) return [0, 0];
-    const dx = a.x - b.x;
-    const dz = a.z - b.z;
+    const groundA = this.groundAt(ax, ay);
+    const groundB = this.groundAt(bx, by);
+    if (!groundA || !groundB) return [0, 0];
+    const dx = groundA.x - groundB.x;
+    const dz = groundA.z - groundB.z;
     this.panDirect(dx, dz);
     return [dx, dz];
   }
@@ -181,26 +181,26 @@ export class CameraRig {
   /** Zoom keeping the ground point under (sx, sy) fixed. factor < 1 zooms in. */
   zoomAt(sx: number, sy: number, factor: number, direct = false): void {
     const point = this.groundAt(sx, sy);
-    const nd = Math.min(DIST_MAX, Math.max(DIST_MIN, this.t.dist * factor));
-    const f = nd / this.t.dist;
-    this.t.dist = nd;
+    const nd = Math.min(DIST_MAX, Math.max(DIST_MIN, this.target.dist * factor));
+    const zoomRatio = nd / this.target.dist;
+    this.target.dist = nd;
     if (point) {
-      this.t.x = point.x + (this.t.x - point.x) * f;
-      this.t.z = point.z + (this.t.z - point.z) * f;
+      this.target.x = point.x + (this.target.x - point.x) * zoomRatio;
+      this.target.z = point.z + (this.target.z - point.z) * zoomRatio;
     }
     if (direct) {
-      this.c.dist = this.t.dist;
-      this.c.x = this.t.x;
-      this.c.z = this.t.z;
+      this.current.dist = this.target.dist;
+      this.current.x = this.target.x;
+      this.current.z = this.target.z;
       this.clampTarget();
       this.apply();
     }
   }
 
   rotate(dYaw: number, direct = false): void {
-    this.t.yaw += dYaw;
+    this.target.yaw += dYaw;
     if (direct) {
-      this.c.yaw = this.t.yaw;
+      this.current.yaw = this.target.yaw;
       this.apply();
     }
   }
@@ -208,47 +208,47 @@ export class CameraRig {
   /** Rotate around a screen point (two-finger twist keeps the pivot under the fingers). */
   rotateAround(sx: number, sy: number, dYaw: number): void {
     const point = this.groundAt(sx, sy);
-    this.t.yaw += dYaw;
-    this.c.yaw = this.t.yaw;
+    this.target.yaw += dYaw;
+    this.current.yaw = this.target.yaw;
     if (point) {
       const cos = Math.cos(dYaw);
       const sin = Math.sin(dYaw);
-      const dx = this.t.x - point.x;
-      const dz = this.t.z - point.z;
+      const dx = this.target.x - point.x;
+      const dz = this.target.z - point.z;
       // rotating the camera by dYaw around p moves the target the same way
-      this.t.x = point.x + dx * cos + dz * sin;
-      this.t.z = point.z - dx * sin + dz * cos;
-      this.c.x = this.t.x;
-      this.c.z = this.t.z;
+      this.target.x = point.x + dx * cos + dz * sin;
+      this.target.z = point.z - dx * sin + dz * cos;
+      this.current.x = this.target.x;
+      this.current.z = this.target.z;
     }
     this.apply();
   }
 
   tilt(dPitch: number, direct = false): void {
-    this.t.pitch = Math.min(PITCH_MAX, Math.max(PITCH_MIN, this.t.pitch + dPitch));
+    this.target.pitch = Math.min(PITCH_MAX, Math.max(PITCH_MIN, this.target.pitch + dPitch));
     if (direct) {
-      this.c.pitch = this.t.pitch;
+      this.current.pitch = this.target.pitch;
       this.apply();
     }
   }
 
   jumpTo(x: number, z: number, dist?: number): void {
     this.vx = this.vz = 0;
-    this.t.x = x;
-    this.t.z = z;
-    if (dist !== undefined) this.t.dist = dist;
+    this.target.x = x;
+    this.target.z = z;
+    if (dist !== undefined) this.target.dist = dist;
   }
 
   /** Screen-relative pan in metres: right/forward as the player sees it. */
   panRelative(right: number, forward: number): void {
-    const yaw = this.t.yaw;
+    const yaw = this.target.yaw;
     // camera looks along -(sin yaw, cos yaw) on the ground
     const fx = -Math.sin(yaw);
     const fz = -Math.cos(yaw);
     const rx = -fz;
     const rz = fx;
-    this.t.x += rx * right + fx * forward;
-    this.t.z += rz * right + fz * forward;
+    this.target.x += rx * right + fx * forward;
+    this.target.z += rz * right + fz * forward;
   }
 
   /** Screen position of a world point; z > 1 or < -1 means behind / clipped. */
