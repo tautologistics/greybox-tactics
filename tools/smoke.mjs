@@ -390,7 +390,8 @@ st.stanceRow = w.document.querySelectorAll('[data-stance].on').length;
   st.traffic = gw.vehicles.filter((v) => v.mode === 1).length;
   if (st.traffic < 4) errors.push('no traffic on the streets');
   const ag4 = gw.units.filter((u) => u.kind === 0 && u.hp > 0);
-  const car = gw.vehicles.filter((v) => v.mode === 0).sort((p, q) => Math.hypot(p.x - ag4[0].x, p.y - ag4[0].y) - Math.hypot(q.x - ag4[0].x, q.y - ag4[0].y))[0];
+  // the nearest parked car on explored ground (fog hides the rest)
+  const car = gw.vehicles.filter((v) => v.mode === 0 && gw.vision.seen[Math.floor(v.y / 1000) * gw.map.w + Math.floor(v.x / 1000)]).sort((p, q) => Math.hypot(p.x - ag4[0].x, p.y - ag4[0].y) - Math.hypot(q.x - ag4[0].x, q.y - ag4[0].y))[0];
   w.graybox.selected.clear();
   for (const u of ag4) w.graybox.selected.add(u.id);
   w.graybox.rig.t.x = car.x / 1000;

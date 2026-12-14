@@ -1390,6 +1390,37 @@ export class Scene {
    * pillars are buildings), and room for the trains and cars that run on them.
    * The decks are see-through enough that people under them stay in view.
    */
+  /** Raised rail and expressway decks, one instance per metre along. */
+  private deckSegs: { mesh: THREE.InstancedMesh; t: Transit; a: number; b: number; len: number }[] = [];
+  private deckShown = -1;
+  /** Is the ground under deck piece i (any metre across it) shown by the map? */
+  private deckOpen(t: Transit, a: number, b: number, i: number): boolean {
+    if (this.fogMode !== 'explored' && this.fogMode !== 'full') return true;
+    const m = this.world.map;
+    const seen = this.world.vision.seen;
+    for (let k = Math.floor(a); k < Math.ceil(b); k++) {
+      const x = t.vert ? t.c + k : i;
+      const y = t.vert ? i : t.c + k;
+      if (x >= 0 && y >= 0 && x < m.w && y < m.h && seen[y * m.w + x]) return true;
+    }
+    return false;
+  }
+  /** Show each deck piece over ground the map shows, hide it over unexplored ground. */
+  private syncDecks(): void {
+    if (!this.world || !this.deckSegs.length) return;
+    const key = this.world.vision.version * 4 + FOG_MODES.indexOf(this.fogMode);
+    if (key === this.deckShown) return;
+    this.deckShown = key;
+    for (const d of this.deckSegs) {
+      for (let i = 0; i < d.len; i++) {
+        const on = this.deckOpen(d.t, d.a, d.b, i);
+        this.tmpM.compose(this.tmpP.set(d.t.vert ? d.t.c : i, 0, d.t.vert ? i : d.t.c), this.tmpQ.identity(), on ? this.tmpS.set(1, 1, 1) : this.tmpS.set(0, 0, 0));
+        d.mesh.setMatrixAt(i, this.tmpM);
+      }
+      d.mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
   private buildTransit(m: GameMap): void {
     for (const k of ['trainMesh', 'skyMesh', 'skyTop'] as const) {
       const o = this[k];
@@ -1400,32 +1431,42 @@ export class Scene {
       }
       this[k] = null;
     }
-    const geos: THREE.BufferGeometry[] = [];
-    const slab = (t: Transit, a: number, b: number, y: number, thick: number): void => {
-      const len = t.vert ? m.h : m.w;
-      const g = new THREE.BoxGeometry(t.vert ? b - a : len, thick, t.vert ? len : b - a);
-      g.translate(t.vert ? t.c + (a + b) / 2 : len / 2, y, t.vert ? len / 2 : t.c + (a + b) / 2);
-      geos.push(g);
-    };
+    for (const d of this.deckSegs) {
+      this.mapGroup.remove(d.mesh);
+      d.mesh.geometry.dispose();
+      (d.mesh.material as THREE.Material).dispose();
+    }
+    this.deckSegs = [];
+    this.deckShown = -1;
+    // each deck is a row of one-metre pieces, so it shows only over ground the map shows
     const deck = (t: Transit | undefined, a: number, b: number, rails: boolean): void => {
       if (!t) return;
       const H = t.h / 10;
-      slab(t, a, b, H - 0.25, 0.5);
+      const geos: THREE.BufferGeometry[] = [];
+      const slab = (lo: number, hi: number, y: number, thick: number): void => {
+        const g = new THREE.BoxGeometry(t.vert ? hi - lo : 1, thick, t.vert ? 1 : hi - lo);
+        g.translate(t.vert ? (lo + hi) / 2 : 0.5, y, t.vert ? 0.5 : (lo + hi) / 2);
+        geos.push(g);
+      };
+      slab(a, b, H - 0.25, 0.5);
       // low walls along both edges
-      slab(t, a, a + 0.12, H + 0.45, 0.9);
-      slab(t, b - 0.12, b, H + 0.45, 0.9);
-      if (rails) for (const r of [1.3, 2.7, 3.3, 4.7]) slab(t, r - 0.05, r + 0.05, H + 0.06, 0.12);
+      slab(a, a + 0.12, H + 0.45, 0.9);
+      slab(b - 0.12, b, H + 0.45, 0.9);
+      if (rails) for (const r of [1.3, 2.7, 3.3, 4.7]) slab(r - 0.05, r + 0.05, H + 0.06, 0.12);
+      const len = t.vert ? m.h : m.w;
+      const mesh = new THREE.InstancedMesh(
+        mergeGeos(geos),
+        new THREE.MeshLambertMaterial({ color: 0x8a8f98, transparent: true, opacity: 0.62, depthWrite: false }),
+        len,
+      );
+      mesh.renderOrder = 5;
+      mesh.frustumCulled = false;
+      this.mapGroup.add(mesh);
+      this.deckSegs.push({ mesh, t, a, b, len });
     };
     deck(m.rail, 1, ROAD_WIDTH - 1, true);
     deck(m.skyway, 0, ROAD_WIDTH, false);
-    if (geos.length) {
-      const mesh = new THREE.Mesh(
-        mergeGeos(geos),
-        new THREE.MeshLambertMaterial({ color: 0x8a8f98, transparent: true, opacity: 0.62, depthWrite: false }),
-      );
-      mesh.renderOrder = 5;
-      this.mapGroup.add(mesh);
-    }
+    this.syncDecks();
     const mk = (geo: THREE.BufferGeometry, n: number): THREE.InstancedMesh => {
       const im = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff }), n);
       im.count = 0;
@@ -1457,6 +1498,7 @@ export class Scene {
     // (riders stand at their carriage's middle); gang or police aboard tint it red or blue
     const riders = w.units.filter((u) => u.ride < 0 && u.hp > 0);
     const fog = this.fogMode !== 'off';
+    const hideUnseen = this.fogMode === 'explored' || this.fogMode === 'full';
     const tint = (v: Mover): number => {
       let col = -1;
       // who rides a carriage is only known where the squad can see it
@@ -1470,7 +1512,8 @@ export class Scene {
       }
       return col;
     };
-    const put = (list: Mover[], before: Mover[], h: number, meshes: THREE.InstancedMesh[], paint: (v: Mover) => number[]): void => {
+    const put = (list: Mover[], before: Mover[], tr: Transit, meshes: THREE.InstancedMesh[], paint: (v: Mover) => number[]): void => {
+      const h = tr.h / 10;
       const was = new Map(before.map((v) => [v.id, v]));
       let n = 0;
       for (const v of list) {
@@ -1479,8 +1522,9 @@ export class Scene {
         const y = p.y + (v.y - p.y) * alpha;
         const tx = Math.floor(x / 1000);
         const ty = Math.floor(y / 1000);
-        // elevated traffic runs above the rooftops, in plain sight from anywhere, so fog never hides it
+        // elevated traffic shows wherever the ground beneath it does, whether or not the squad sees it
         if (tx < 0 || ty < 0 || tx >= m.w || ty >= m.h) continue;
+        if (hideUnseen && !this.deckOpen(tr, 0, ROAD_WIDTH, tr.vert ? ty : tx)) continue;
         if (n >= meshes[0].instanceMatrix.count) break;
         this.tmpQ.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, ((2 - v.h) * Math.PI) / 2);
         this.tmpM.compose(this.tmpP.set(mm(x), h, mm(y)), this.tmpQ, this.tmpS.set(1, 1, 1));
@@ -1497,12 +1541,12 @@ export class Scene {
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       }
     };
-    if (this.trainMesh && m.rail) put(trainsAt(m, w.tick), trainsAt(m, w.tick - 1), m.rail.h / 10, [this.trainMesh], (v) => {
+    if (this.trainMesh && m.rail) put(trainsAt(m, w.tick), trainsAt(m, w.tick - 1), m.rail, [this.trainMesh], (v) => {
         const c = tint(v);
         return [c >= 0 ? c : v.paint ? 0xd0c49a : 0xb8b3a4];
       });
     if (this.skyMesh && this.skyTop && m.skyway)
-      put(skyCarsAt(m, w.tick), skyCarsAt(m, w.tick - 1), m.skyway.h / 10, [this.skyMesh, this.skyTop], (v) => [CAR_PAINT[v.paint % CAR_PAINT.length], 0x1c1d22]);
+      put(skyCarsAt(m, w.tick), skyCarsAt(m, w.tick - 1), m.skyway, [this.skyMesh, this.skyTop], (v) => [CAR_PAINT[v.paint % CAR_PAINT.length], 0x1c1d22]);
   }
 
   private carCap = 0;
@@ -1678,6 +1722,7 @@ export class Scene {
       }
     }
     if (this.xrayFrame++ % 3 === 0) this.updateXray(camera);
+    this.syncDecks();
     const now = performance.now();
     this.fadeGhosts(this.fadeClock ? Math.min(0.1, (now - this.fadeClock) / 1000) : 0);
     this.fadeClock = now;
