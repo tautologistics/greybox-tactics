@@ -106,6 +106,7 @@ const GROUPS: { title: string; station?: string; sliders: Slider[] }[] = [
       num('Push back', 'Each shot\'s push straight back along the barrel, moving shoulder and gun together (m/s).', 0, 8, 0.05, (t) => t.shoot.kickBack, (t, v) => (t.shoot.kickBack = v)),
       num('Muzzle rise', 'How far each shot tips the muzzle up, pivoting on the stock (degrees at the peak).', 0, 30, 0.5, (t) => t.shoot.muzzleRise, (t, v) => (t.shoot.muzzleRise = v)),
       num('Lean', 'Torso lean into the gun (1 = as designed).', 0, 5, 0.05, (t) => t.shoot.lean, (t, v) => (t.shoot.lean = v)),
+      num('Spread', 'The farthest a shot strays from where the barrel points (degrees). Holes on the post fade out by 10 seconds.', 0, 10, 0.1, (t) => t.shoot.spread, (t, v) => (t.shoot.spread = v)),
     ],
   },
 ];

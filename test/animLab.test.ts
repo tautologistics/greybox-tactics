@@ -8,7 +8,8 @@ import * as THREE from 'three';
 import { solveTwoBone } from '../src/client/animLab/ik.ts';
 import { SpringPoint } from '../src/client/animLab/springs.ts';
 import { GUN_BUTT } from '../src/client/animLab/figure.ts';
-import { freshTune, makeStations, type Station } from '../src/client/animLab/stations.ts';
+import { freshTune, makeStations, ShootStation, type Station } from '../src/client/animLab/stations.ts';
+import { landing, strayed } from '../src/client/animLab/shotFx.ts';
 
 const v = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 
@@ -194,6 +195,38 @@ describe('lab stations', () => {
     });
     // four paths and the springs, steering and plumb lines
     expect(drawn).toBeGreaterThanOrEqual(5);
+  });
+});
+
+describe('lab gunfire', () => {
+  it('strays a shot no farther than the spread', () => {
+    const along = v(0, 0.1, -1).normalize();
+    for (let i = 0; i < 500; i++) expect(strayed(along, THREE.MathUtils.degToRad(2)).angleTo(along)).toBeLessThanOrEqual(THREE.MathUtils.degToRad(2) + 1e-9);
+  });
+
+  it('lands on the post face, else on the ground', () => {
+    const face = { centre: v(0, 0.9, -4.95), halfWidth: 0.2, halfHeight: 0.9 };
+    const hit = landing(v(0, 1.4, 0), v(0, 0, -1), face);
+    expect(hit.hitFace).toBe(true);
+    expect(hit.end.z).toBeCloseTo(-4.95, 6);
+    const wide = landing(v(0, 1.4, 0), v(0.2, -0.1, -1).normalize(), face);
+    expect(wide.hitFace).toBe(false);
+    expect(wide.end.y).toBeCloseTo(0, 6);
+  });
+
+  it('marks each of the three shots on the post and clears them by 10 seconds', () => {
+    const tune = freshTune();
+    const shoot = makeStations().find((s) => s instanceof ShootStation) as ShootStation;
+    const run = (seconds: number): void => {
+      for (let i = 0; i < Math.round(seconds * 60); i++) shoot.update(1 / 60, tune);
+    };
+    run(1.5);
+    // the stock rifle with the stock spread puts all three on the post
+    expect(shoot.shotFx.markCount).toBe(3);
+    run(4.4); // 5.9 s: the next cycle's shots start at 6.6 s
+    expect(shoot.shotFx.markCount).toBe(3);
+    run(5.6); // 11.5 s: the first three are over 10 s old, the second three are not
+    expect(shoot.shotFx.markCount).toBe(3);
   });
 });
 

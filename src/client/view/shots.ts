@@ -27,7 +27,7 @@ const FLASH_REACH = 8;
 const FLASH_LIGHT_LIFE = 0.11;
 
 /** A soft round glow (white centre fading to nothing) for muzzle flashes. */
-function glowTexture(): THREE.Texture {
+export function glowTexture(): THREE.Texture {
   const size = 64;
   const pixels = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) {

@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { BODY, Figure, FOREGRIP, type PoseTargets, seatedGrip } from './figure.ts';
 import { type GaitTune, type Ground, Walker } from './gait.ts';
+import { ShotFx, type TargetFace } from './shotFx.ts';
 import { SpringPoint, type SpringTune } from './springs.ts';
 import { Workings } from './workings.ts';
 
@@ -55,6 +56,9 @@ export interface LabTune {
     muzzleRise: number;
     /** Lean of the torso into the gun, 1 = as designed. */
     lean: number;
+    /** The farthest a shot strays from where the barrel points, degrees:
+     *  each shot picks a direction evenly over that cone. */
+    spread: number;
   };
 }
 
@@ -72,7 +76,7 @@ export const LAB_DEFAULTS: LabTune = {
   run: { speed: 4.2, stride: 1.15, duty: 0.34, lift: 0.11, bob: 0.09, kick: 1.4, reach: 0.13, crouch: 0.17, footLoop: 1, hipLead: 0.12, ...UPPER, lean: 1.4 },
   stairs: { speed: 1.3, stride: 0.7, duty: 0.62, lift: 0.08, bob: 0.025, kick: 0.4, reach: 0.1, crouch: 0.02, footLoop: 1, hipLead: 0, ...UPPER },
   ladder: { speed: 1.1, lean: 1 },
-  shoot: { kickBack: 4, muzzleRise: 11.5, lean: 3 },
+  shoot: { kickBack: 4, muzzleRise: 11.5, lean: 3, spread: 1.5 },
 };
 
 /** A deep copy of the defaults, to edit. */
@@ -556,6 +560,9 @@ export class LadderStation extends Station {
 const SHOT_TIMES = [0.6, 0.95, 1.3];
 const MUZZLE_RISE = 0.1;
 
+/** Where on the post the shooter aims: its middle at chest height. */
+const AIM_POINT = new THREE.Vector3(0, 1.3, -4.95);
+
 /** How far the shooter's body turns right of the target, radians. */
 const BLADE = Math.PI / 6;
 
@@ -563,6 +570,11 @@ const BLADE = Math.PI / 6;
 export class ShootStation extends Station {
   private clock = 0;
   private shotsFired = 0;
+  /** A shot went off in targets(); it leaves the muzzle once the figure is posed. */
+  private shotPending = false;
+  readonly shotFx = new ShotFx();
+  /** The post's face towards the shooter. */
+  readonly postFace: TargetFace = { centre: new THREE.Vector3(0, 0.9, -4.95), halfWidth: 0.2, halfHeight: 0.9 };
   private readonly facing = new THREE.Vector3(0, 0, -1);
   private readonly cycle = 6;
 
@@ -570,7 +582,17 @@ export class ShootStation extends Station {
     super('Shoot and reload', origin);
     const post = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.8, 0.1), new THREE.MeshStandardMaterial({ color: 0x8a4a3a, roughness: 0.9 }));
     post.position.set(0, 0.9, -5);
-    this.group.add(post);
+    this.group.add(post, this.shotFx.group);
+  }
+
+  update(dt: number, tune: LabTune): void {
+    super.update(dt, tune);
+    // The shot leaves from the gun as drawn this frame, so the holes show the
+    // spread plus wherever the recoil has the barrel pointing.
+    const muzzle = this.figure.muzzle();
+    if (this.shotPending && muzzle) this.shotFx.fire(muzzle.at, muzzle.along, tune.shoot.spread, this.postFace);
+    this.shotPending = false;
+    this.shotFx.update(dt);
   }
 
   protected targets(dt: number, tune: LabTune): PoseTargets {
@@ -586,6 +608,7 @@ export class ShootStation extends Station {
     for (let i = 0; i < SHOT_TIMES.length; i++) {
       if (c >= SHOT_TIMES[i] && this.shotsFired === i) {
         this.shotsFired++;
+        this.shotPending = true;
         this.kick(new THREE.Vector3(), this.facing.clone().multiplyScalar(-tune.shoot.kickBack));
       }
     }
@@ -600,13 +623,20 @@ export class ShootStation extends Station {
     const [chest, head] = torso(pelvis, body, right, 0.12 * tune.shoot.lean, 0);
     // Each shot also tips the muzzle up and back down, pivoting on the butt in
     // the shoulder: a quick rise peaking 60 ms after the shot.
-    const sinceShot = this.shotsFired > 0 ? c - SHOT_TIMES[this.shotsFired - 1] : 99;
+    // On the frame a shot goes off the bullet leaves before its own rise
+    // starts, so that frame still counts from the shot before.
+    const lastRise = this.shotPending ? this.shotsFired - 2 : this.shotsFired - 1;
+    const sinceShot = lastRise >= 0 ? c - SHOT_TIMES[lastRise] : 99;
     const rise = THREE.MathUtils.degToRad(tune.shoot.muzzleRise) * (sinceShot / 0.06) * Math.exp(1 - sinceShot / 0.06);
-    const aim = this.facing.clone().add(new THREE.Vector3(0, Math.tan(rise) - 0.45 * lower, 0)).normalize();
     // Aiming, the stock's butt sits against the front of the right shoulder
     // and the gun hand is wherever that puts the pistol grip. Lowered for the
     // reload, the grip comes down in front of the chest.
     const shoulderR = chest.clone().addScaledVector(right, BODY.shoulderHalf);
+    // The barrel points from the shoulder at the aim point on the post, not
+    // straight ahead: the gun sits off to the right of the body's centre, so
+    // a barrel parallel to the facing would pass beside a narrow post.
+    const sighted = AIM_POINT.clone().sub(shoulderR).normalize();
+    const aim = sighted.add(new THREE.Vector3(0, Math.tan(rise) - 0.45 * lower, 0)).normalize();
     const aimedGrip = seatedGrip(shoulderR, right, aim);
     const loweredGrip = chest.clone().addScaledVector(right, 0.06).addScaledVector(this.facing, 0.26).add(new THREE.Vector3(0, -0.24, 0));
     const grip = aimedGrip.lerp(loweredGrip, lower);

@@ -90,6 +90,10 @@ export function seatedGrip(shoulderR: THREE.Vector3, right: THREE.Vector3, along
 }
 
 /** How far ahead of the pistol grip the support hand holds the foregrip. */
+/** The barrel's tip in the gun's own space (+z along the barrel, from the
+ *  pistol grip): the 0.22 m barrel ends here. */
+const MUZZLE_TIP = { forward: 0.56, up: 0.07 };
+
 export const FOREGRIP = 0.2;
 
 /** How one limb was solved in the last pose, for drawing the workings. */
@@ -160,7 +164,7 @@ export class Figure {
     this.gun.add(grip);
     const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.22, 8), metal);
     barrel.rotation.x = Math.PI / 2;
-    barrel.position.set(0, 0.07, 0.45);
+    barrel.position.set(0, MUZZLE_TIP.up, MUZZLE_TIP.forward - 0.11);
     this.gun.add(barrel);
     this.gunMag = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.16, 0.05), metal);
     this.gunMag.position.set(0, -0.04, 0.12);
@@ -168,6 +172,16 @@ export class Figure {
     this.group.add(this.gun);
     this.handMag = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.16, 0.05), metal);
     this.group.add(this.handMag);
+  }
+
+  /** The tip of the barrel and the way the barrel points, in the figure's
+   *  own space, as last posed; undefined while no gun is drawn. Shots leave
+   *  from here, so the shot follows the gun as drawn, recoil and all. */
+  muzzle(): { at: THREE.Vector3; along: THREE.Vector3 } | undefined {
+    if (!this.gun.visible) return undefined;
+    const at = new THREE.Vector3(0, MUZZLE_TIP.up, MUZZLE_TIP.forward).applyQuaternion(this.gun.quaternion).add(this.gun.position);
+    const along = new THREE.Vector3(0, 0, 1).applyQuaternion(this.gun.quaternion);
+    return { at, along };
   }
 
   /** Show or hide the orange joint markers. */
