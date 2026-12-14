@@ -630,7 +630,8 @@ if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stan
   console.log(JSON.stringify({ held, label, freed }));
   if (!held || label !== 'Release' || !freed) errors.push('Hold button did not hold and release the squad');
 }
-// pick-up list: three guns by a body open a sheet, Take sends the nearest agent
+// pick-up list: tapping guns on the ground lists everything at that spot; tapping one
+// sends an agent for it, and Pick up all sends one agent for everything that fits
 {
   const d = w.document;
   const gw = w.graybox.world;
@@ -640,22 +641,34 @@ if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stan
   body.x = a.x + 3000;
   body.y = a.y;
   for (const k of [0, 2, 3]) gw.drops.push({ id: gw.nextDrop++, from: body.id, weapon: k, ammo: 5, x: body.x, y: body.y, tick: gw.tick });
-  const list = w.graybox.bodyLoot(body.x / 1000, body.y / 1000);
+  // a loose gun a metre off belongs to the same spot
+  gw.drops.push({ id: gw.nextDrop++, from: 0, weapon: 1, ammo: 5, x: body.x + 1000, y: body.y, tick: gw.tick });
+  const list = w.graybox.lootAtSpot(body.x / 1000, body.y / 1000);
   // the guns the list offers are also drawn on the ground
   await sleep(120);
   const drawn = w.graybox.dropsShown;
   w.graybox.openLoot(list);
   const open = d.getElementById('lootSheet').classList.contains('open');
-  const rows = d.querySelectorAll('#lootList input').length;
-  const btn = d.getElementById('lootTakeBtn');
-  const ticked = d.querySelectorAll('#lootList input:checked').length;
-  btn.click();
-  const sent = gw.units.filter((u) => u.pickup || u.loot.length).length;
+  const rows = d.querySelectorAll('#lootList .lootRow').length;
+  const allLabel = d.getElementById('lootAllBtn').textContent;
+  // one tap on a weapon sends an agent for just that one
+  const firstRow = d.querySelector('#lootList .lootRow:not(:disabled)');
+  const oneId = firstRow ? Number(firstRow.dataset.drop) : -1;
+  firstRow?.click();
+  const oneCmd = gw.log[gw.log.length - 1];
+  const oneSent = oneCmd.t === 'loot' && oneCmd.drops.length === 1 && oneCmd.drops[0] === oneId;
+  const closedAfterOne = !d.getElementById('lootSheet').classList.contains('open');
+  // Pick up all sends one agent for everything that fits
+  w.graybox.openLoot(list);
+  d.getElementById('lootAllBtn').click();
+  const allCmd = gw.log[gw.log.length - 1];
+  const allSent = allCmd.t === 'loot' ? allCmd.drops.length : 0;
   const closed = !d.getElementById('lootSheet').classList.contains('open');
-  console.log(JSON.stringify({ loot: { open, rows, ticked, sent, closed, drawn } }));
-  if (drawn < list.length) errors.push('weapons by a body were not drawn on the ground: ' + drawn + ' of ' + list.length);
-  if (list.length !== 3 || !open || rows !== 3) errors.push('tapping a body did not open a pick-up list of its three guns');
-  if (ticked < 1 || sent !== 1 || !closed) errors.push('Take did not send one agent for the ticked guns');
+  console.log(JSON.stringify({ loot: { open, rows, allLabel, oneSent, closedAfterOne, allSent, closed, drawn } }));
+  if (list.length !== 4 || !open || rows !== 4) errors.push('tapping guns on the ground did not list the four at that spot: ' + list.length + ' ' + rows);
+  if (drawn < list.length) errors.push('weapons at a spot were not drawn on the ground: ' + drawn + ' of ' + list.length);
+  if (!oneSent || !closedAfterOne) errors.push('tapping a weapon in the list did not send an agent for it');
+  if (allSent < 1 || !closed) errors.push('Pick up all did not send an agent');
   gw.drops.length = 0;
   for (const u of gw.units) {
     u.pickup = 0;

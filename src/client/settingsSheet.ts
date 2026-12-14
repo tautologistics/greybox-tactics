@@ -9,7 +9,7 @@ import { landmarkAt, DISTRICTS, districtAt, LANDMARKS, zoneAlarm, issue, AGENT, 
 import { type FogMode, FOG_MODES } from './visibility.ts';
 import { makeEvent, nearestAware, toast, nearestOfficer } from './status.ts';
 import { closeSheets } from './sheets.ts';
-import { takeLoot } from './lootPanel.ts';
+import { takeAllLoot } from './lootPanel.ts';
 import { jumpCameraTo } from './cameraViews.ts';
 import { jumpToObjective, snapshotPrev } from './missionHud.ts';
 import { newWorld } from './worldSetup.ts';
@@ -124,7 +124,7 @@ export function setupSettingsSheet(): void {
     sound.setVolume(settings.volume / 100);
     saveSettings();
   });
-  $('lootTakeBtn').addEventListener('click', takeLoot);
+  $('lootAllBtn').addEventListener('click', takeAllLoot);
   bindCheck('sXray', 'xray', () => (scene.xray = settings.xray));
   bindCheck('sMiniTurn', 'miniTurn');
   $('sContact').addEventListener('change', (event) => {

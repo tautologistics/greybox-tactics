@@ -13,7 +13,7 @@ import { $ } from './dom.ts';
 import { WEAPONS, STANCES } from '../content/combat.ts';
 import { refreshButtons, setRoute } from './controls.ts';
 import { carAt, enterCar } from './boarding.ts';
-import { bodyLoot, openLoot, pickup } from './lootPanel.ts';
+import { lootAtSpot, openLoot } from './lootPanel.ts';
 import { agentList } from './selection.ts';
 import { dropShown, intelShown } from './visibility.ts';
 
@@ -162,9 +162,8 @@ export function orderMove(x: number, z: number, facing?: [number, number], queue
     if (car) return enterCar(car);
     const hostile = hostileNear(x, z);
     if (hostile !== null) return orderAttack(hostile);
-    const loot = bodyLoot(x, z);
-    if (loot.length > 1) return openLoot(loot);
-    if (loot.length === 1) return pickup(loot[0].id);
+    const loot = lootAtSpot(x, z);
+    if (loot.length) return openLoot(loot);
   }
   if (game.routeArmed) game.routeFresh = false;
   if ([...selected].some((id) => (unitById(game.world, id)?.ride ?? 0) < 0)) toast('Riders get off at the station nearest there, then walk');

@@ -1,5 +1,10 @@
 # Completed
 
+- 2026-12-14: Pick-up list is tap-to-take (Chris chose it over tick boxes).
+  Tapping guns or a body lists every shown gun within 1.5 m of that spot, even
+  one; tapping a row sends the nearest (selected) agent for it; Pick up all at
+  the top sends one agent for everything that fits, and says how many when not
+  all fit. `bodyLoot` became `lootAtSpot`. Smoke covers one tap and all.
 - 2026-12-14: Dropped weapons show on the ground again (Chris: "absolutely").
   The old drawing code had never been called since the first commit, so they
   were only ever visible through bodies and the loot panel. New view part

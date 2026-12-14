@@ -10,7 +10,7 @@ import { slotOffsets } from '../sim/index.ts';
 import { previewFor, orderAt, inMap, wantQueue, orderMove, DUTY_DEFAULT_R, giveDuty, DUTY_MIN_R, DUTY_MAX_R } from './orders.ts';
 import { rangePlace } from './worldSetup.ts';
 import { pickAgent, toggleSelected, setSelection, withGroup, focusSelection, selectInRect } from './selection.ts';
-import { bodyLoot, openLoot } from './lootPanel.ts';
+import { lootAtSpot, openLoot } from './lootPanel.ts';
 import { settings } from './settings.ts';
 import { boardTap } from './boarding.ts';
 import { refreshButtons } from './controls.ts';
@@ -121,9 +121,9 @@ export function tapAt(x: number, y: number, add: boolean, radius: number): void 
   }
   game.lastTap = { t: now, id: null };
   if (selected.size === 0) {
-    // with nobody selected, tapping a body still opens its pick-up list
+    // with nobody selected, tapping weapons on the ground still opens their pick-up list
     const ground = orderAt(x, y);
-    const loot = ground ? bodyLoot(ground.x, ground.z) : [];
+    const loot = ground ? lootAtSpot(ground.x, ground.z) : [];
     if (loot.length) openLoot(loot);
     return;
   }

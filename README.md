@@ -77,12 +77,13 @@ The in-game `?` button lists every control. Short version:
   half cover, walls and corners full cover; units step into nearby cover in a
   fight, and a mark by the health bar shows it. Settings > Hostiles sets how
   many enemy squads patrol the city.
-- **Loot:** fallen units drop their weapons. Walk over one or tap it to pick it
-  up; agents carry up to four different guns and swap to the best one for the
+- **Loot:** fallen units drop their weapons. Walk over one to pick it up;
+  agents carry up to four different guns and swap to the best one for the
   range. The agent chips show the gun in hand.
-- **Pick-up list:** tap a body with two or more guns by it (agents selected or
-  not) to list them; tick what to take and the nearest agent fetches each in
-  turn, skipping what it can't carry. Settings can turn off picking up by
+- **Pick-up list:** tap guns on the ground or the body they lie by (agents
+  selected or not) to list everything at that spot. Tap a gun to send the
+  nearest agent for it, or Pick up all to have one agent fetch everything it
+  can carry, in turn. Settings can turn off picking up by
   walking over guns, so agents take only what you send them for.
 - **Wanted level:** hurting people raises up to four stars. From two stars
   police come in bigger, better-armed squads and keep sending more after you;
