@@ -1,7 +1,7 @@
 // Gang behaviour: patrols, lookouts, growing suspicion of the squad, chasing
 // and hunting, calling the rest of the gang, and backup arriving by car.
 
-import { AWARE, GANG, GANG_WORD, HOSTILES_SEEK_COVER, LOOKOUT, PACE, STANCES, SUPPRESS, UNIT_TYPES, ZONE } from '../content/combat.ts';
+import { AWARE, GANG, GANG_WORD, HOSTILES_SEEK_COVER, LOOKOUT, PACE, STANCES, UNIT_TYPES, ZONE } from '../content/combat.ts';
 import { GANG_BACKUP, PAINT_GANG, VEHICLE } from '../content/vehicles.ts';
 import { alertGroup, heatOf, watchful } from './awareness.ts';
 import { COVERT, seekCover } from './cover.ts';
@@ -18,6 +18,7 @@ import { randomWalkableTile, unitById } from './spawning.ts';
 import { AGENT, HOSTILE, POLICE, type Unit } from './unit.ts';
 import { arrivalCar, CAR_GANG } from './vehicle.ts';
 import type { Heat, World } from './worldState.ts';
+import { charges, holdsBack, pinned } from './nerve.ts';
 
 /** A lookout holds its roof: shoot what it can hit, otherwise go back to the post. */
 export function lookoutThink(world: World, unit: Unit): void {
@@ -312,7 +313,7 @@ export function hostileThink(world: World, unit: Unit): void {
     }
     if (unit.moving) stopHere(unit);
     unit.chasing = 0;
-    if (HOSTILES_SEEK_COVER) seekCover(world, unit, target);
+    if (HOSTILES_SEEK_COVER && !charges(unit)) seekCover(world, unit, target);
     return;
   }
   if (unit.moving) return;
@@ -324,7 +325,8 @@ export function hostileThink(world: World, unit: Unit): void {
     unit.idle = 60 + nextInt(world.rng, 100);
     return;
   }
-  if (unit.supp >= SUPPRESS.pin) return; // pinned down: hold rather than push on
+  // pinned down, or too careful to push in on a foe it can't hit: hold
+  if (pinned(unit) || holdsBack(unit)) return;
   if ((world.tick + unit.id) % 20 !== 0) return;
   if (nest && dist(unit.lastX, unit.lastY, nest.x, nest.y) > ZONE.radius + ZONE.leash) {
     // defenders don't follow far from home: wait at the edge of the zone

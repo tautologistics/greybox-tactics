@@ -274,38 +274,25 @@ describe('animated figures in play', () => {
     }
   });
 
-  it('leans out the way its shot left from, then back', () => {
+  it('leans out the whole way while the sim has it out from cover, then back', () => {
     const w = range();
     const live = new LiveFigures(new THREE.Scene());
     const agent = w.units.find((u) => u.kind === AGENT)!;
     play(w, live, 20);
     const fig = (live as unknown as Figs).figures.get(agent.id)!;
     const stood = fig.figure.lastSkeleton!.chest.clone();
-    // a shot that left from 0.7 m north (-y) of where it stands
-    w.shots.push({ tick: w.tick + 1, from: agent.id, to: 0, x0: agent.x, y0: agent.y - 700, x1: agent.x + 10000, y1: agent.y - 700, lx: 0, ly: 0, hit: 0, weapon: 2 });
+    // out 0.7 m east, past a pillar's side
+    agent.outUntil = w.tick + 1000;
+    agent.outX = 700;
+    agent.outY = 0;
     let most = 0;
-    play(w, live, 12, () => {
-      most = Math.max(most, stood.z - fig.figure.lastSkeleton!.chest.z);
-    });
-    expect(most).toBeGreaterThan(0.25);
-    play(w, live, 60);
-    expect(Math.abs(stood.z - fig.figure.lastSkeleton!.chest.z)).toBeLessThan(0.1);
-  });
-
-  it('is shown leaned out the whole way when it is fired at leaning out', () => {
-    const w = range();
-    const live = new LiveFigures(new THREE.Scene());
-    const agent = w.units.find((u) => u.kind === AGENT)!;
-    play(w, live, 20);
-    const fig = (live as unknown as Figs).figures.get(agent.id)!;
-    const stood = fig.figure.lastSkeleton!.chest.clone();
-    // a round that reached it 0.7 m east of where it stands, past a pillar's side
-    w.shots.push({ tick: w.tick + 1, from: 0, to: agent.id, x0: agent.x + 700, y0: agent.y - 10000, x1: agent.x + 700, y1: agent.y, lx: 700, ly: 0, hit: 0, weapon: 2 });
-    let most = 0;
-    play(w, live, 12, () => {
+    play(w, live, 20, () => {
       most = Math.max(most, fig.figure.lastSkeleton!.chest.x - stood.x);
     });
     // the chest clears a 1 m pillar's side (0.5 m off where it stands)
     expect(most).toBeGreaterThan(0.55);
+    agent.outUntil = 0;
+    play(w, live, 60);
+    expect(Math.abs(stood.x - fig.figure.lastSkeleton!.chest.x)).toBeLessThan(0.1);
   });
 });

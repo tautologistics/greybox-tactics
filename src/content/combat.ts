@@ -47,6 +47,30 @@ export interface WeaponKind {
  */
 export const SUPPRESS = { max: 100, decay: 1, aim: 30, pin: 60 };
 
+/**
+ * Nerve: how much risk a fighter takes, 0 (as careful as can be) to 100 (no
+ * thought for itself), apart from the stance, which says when it may fight at
+ * all (Chris, 2026-12-14). Behind cover a fighter can be hit only while it is
+ * leaned out; nerve sets how often it looks out for a shot when it has none
+ * (every `peekSlow` ticks at 0 down to every `peekFast` at 100), how long a
+ * look lasts (`lookShort` to `lookLong` ticks), how much suppression pins it
+ * (half SUPPRESS.pin at 0, SUPPRESS.pin at 50, never at 100), whether it holds
+ * back rather than push in on a foe it can't hit (at or below `holdBack`),
+ * and whether it takes cover at all (not at or above `charge`). After a shot
+ * fired leaning out it stays out the gun's cooldown and `linger` ticks more.
+ * Gangs and police: each one up to `spread` either side of its side's nerve.
+ */
+export const NERVE = { peekSlow: 100, peekFast: 6, lookShort: 10, lookLong: 50, linger: 6, holdBack: 20, charge: 80, spread: 15 };
+
+/** The nerve levels the player picks from for agents. */
+export const NERVE_STEPS = [
+  { nerve: 0, label: 'Cautious' },
+  { nerve: 25, label: 'Careful' },
+  { nerve: 50, label: 'Steady' },
+  { nerve: 75, label: 'Bold' },
+  { nerve: 100, label: 'Reckless' },
+];
+
 /** Distance inside which a weapon's `close` penalty applies. */
 export const CLOSE_RANGE = 10000;
 
@@ -68,13 +92,17 @@ export interface UnitType {
   /** 0-100. 0 shoots whoever is closest; 100 picks the biggest threat in range
    *  (most firepower, aiming at it, nearly dead). Later a per-agent skill. */
   tactics: number;
+  /** 0-100: how much risk it takes (see NERVE). Agents start here and the
+   *  player sets each; gangs and police use it live, each one a little either
+   *  side of it. */
+  nerve: number;
 }
 
 /** Index 0 = the player's agents, 1 = hostiles, 2 = police. */
 export const UNIT_TYPES: UnitType[] = [
-  { id: 'agent', hp: 100, weapons: [1, 2, 1, 0], spot: 28000, tactics: 70 },
-  { id: 'hostile', hp: 80, weapons: [0, 4, 4, 3], spot: 24000, tactics: 25 },
-  { id: 'police', hp: 70, weapons: [0, 3, 0], spot: 26000, tactics: 45 },
+  { id: 'agent', hp: 100, weapons: [1, 2, 1, 0], spot: 28000, tactics: 70, nerve: 50 },
+  { id: 'hostile', hp: 80, weapons: [0, 4, 4, 3], spot: 24000, tactics: 25, nerve: 60 },
+  { id: 'police', hp: 70, weapons: [0, 3, 0], spot: 26000, tactics: 45, nerve: 40 },
 ];
 
 /** How the police answer loud trouble. Times in ticks, distances in mm. */

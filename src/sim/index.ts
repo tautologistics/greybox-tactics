@@ -3,6 +3,7 @@
 export * from './math.ts';
 export { setPost } from './unit.ts';
 export * from './rng.ts';
+export * from './nerve.ts';
 export * from './map.ts';
 export { generateMap } from './mapGen.ts';
 export type { MapExtras } from './mapGen.ts';

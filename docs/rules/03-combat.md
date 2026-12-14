@@ -12,11 +12,11 @@ Combat is resolved once per tick (20 ticks a second), after every unit has thoug
 
 1. Shot records older than 6 ticks (0.3 s) are dropped (**hard-coded** (src/sim/fighting.ts, resolveCombat)).
 2. For each unit, in list order:
-   1. Its suppression drains by `SUPPRESS.decay` (see Suppression). This happens for every unit, dead or unarmed included.
+   1. Its suppression drains by `SUPPRESS.decay` (see Suppression). This happens for every unit, dead or unarmed included. Then, if it is out from cover and is moving, reloading, dead, up on a roof, walkway or train, in a car, or pinned down, it goes back in (see Out from cover).
    2. A dead unit (health 0) or an unarmed one (no weapon in hand) does nothing more.
    3. If its cooldown is above zero, the cooldown counts down by one tick and the unit does nothing else this tick. If this brings a running reload to zero, that gun's magazine is filled. If the unit is reloading a gun that is not the one in hand (a top-up of a spare), then every 10 ticks (on ticks where tick + unit id is a multiple of 10, **hard-coded** (src/sim/fighting.ts, resolveCombat)) it checks for a target, and if it finds one the spare's reload is abandoned (the spare keeps the rounds it had).
    4. Otherwise it chooses a target (see Choosing a target) and records it as its current target. If it has a target and is standing still, it also records the cover it holds against that target (display only; see Cover).
-   5. No target: an agent with a Fire here order may fire at the bare spot (see Fire here at a bare spot). Otherwise, if the unit has had no target and fired no shot for `TOPUP_AFTER` ticks, it tops up its guns (see Ammo). Done for this tick.
+   5. No target: an agent with a Fire here order may fire at the bare spot (see Fire here at a bare spot). Otherwise it may look out from cover for a shot (see Out from cover), and if the unit has had no target and fired no shot for `TOPUP_AFTER` ticks, it tops up its guns (see Ammo). Done for this tick.
    6. With a target: the unit is marked busy this tick, picks the best gun for the target (see Choosing a gun), and then does one of: reload the gun in hand if it is empty and no better loaded gun reaches; swap guns; or fire if the gun in hand reaches the target. An officer about to fire may hold fire instead because of bystanders in the way; it then waits `POLICE_CROWD.pause` (see chapter 5, Holding fire near bystanders).
 
 The cooldown is one counter shared by firing, reloading, swapping guns and the reaction delay. Because a unit spends the tick on which the counter reaches zero doing nothing, the real gap from one action to the next is the cooldown plus one tick. For example a cooldown of 5 ticks means a shot every 6 ticks.
@@ -125,18 +125,19 @@ A shot is a straight line from the shooter's gun to the target's chest: from eac
    - off the map: always.
    Where the line passes exactly through the point where four tiles meet, it is blocked only if both tiles beside that point (across its path) would block it there.
 3. **Cars in the street** don't block it (src/sim/lineOfFire.ts, carBlocks). A car driving or stopped in the street (not parked into the map, which case 2 covers) is a box 4 m long and 2 m wide (`VEHICLE.length`, `VEHICLE.width`) and 1.5 m tall (`CAR_HEIGHT`, 15 dm). The line is blocked if, where it crosses that box, it is lower than the roof. A car either end rides in, and a car either end is within 1 m of (it fires over the bonnet, or is fired at over it), never block.
-4. **Leaning out**, on the street only. If the straight line is blocked and both units are on the ground (not on a roof or walkway, not on a train; riders in a car count as on the ground), the shooter may lean out 0.7 m (**fixed** `HEIGHT.lean`, 700 mm) to either side of the line (at right angles to it), and a target that is itself firing at someone (it has a target) may be hit leaning out the same way; a target that isn't firing can't. The ways are tried in this order: shooter standing, shooter leaning left, right; then, for a firing target, the target leaning left, right, with the shooter standing, then leaning left, then right. A leaned-out spot must be on an open tile (not blocked, low obstacles count as blocked here). The first way with lines 2 and 3 clear makes the line clear. The shot's tracer leaves from the shooter's leaned-out spot (world.shots x0, y0), and the round goes to where the target's body is: its leaned-out spot when the line reached it leaning out (world.shots lx, ly hold that offset). A pillar (one tile, 1 m across) works like any other corner: from a spot straight behind it, leaning 0.7 m either way puts the shooter clear of its side for most lines.
+4. **Leaning out**, on the street only. If the straight line is blocked and both units are on the ground (not on a roof or walkway, not on a train; riders in a car count as on the ground), the shooter may lean out 0.7 m (**fixed** `HEIGHT.lean`, 700 mm) to either side of the line (at right angles to it), unless it is pinned down (see Suppression and Nerve). The target is where its body is: where it stands, or, while it is out from cover (see Out from cover), at the spot it leaned out to. A target tucked in behind a corner or pillar can't be hit, whether or not it is fighting. The ways are tried in this order: shooter standing, shooter leaning left, right. A leaned-out spot must be on an open tile (not blocked, low obstacles count as blocked here). The first way with lines 2 and 3 clear makes the line clear. The shot's tracer leaves from the shooter's leaned-out spot (world.shots x0, y0), and the round goes to where the target's body is: its leaned-out spot when it is out (world.shots lx, ly hold that offset). A pillar (one tile, 1 m across) works like any other corner: from a spot straight behind it, leaning 0.7 m either way puts the shooter clear of its side for most lines.
 
 Picking spots to fight from (cover, guard spots; chapter 2) uses the same line between tile centres on the ground, with both ends allowed to lean, and leaves out cars in the street since they move (src/sim/lineOfFire.ts, fireLine).
 
 Why:
 - Chris, 2026-12-14: "it appears that I see looks like agents are shooting through the corners of buildings and objects and through cars ... for right now, objects like cars and boxes in the road and buildings should be blocking shots ... when standing on top of the building, they're not close enough to the edge to actually hit what they're shooting at, but they're still hitting them, which implies that the trajectory of the bullet is going through the corner of the building or edge of the building." The old tile line skipped the shooter's own tile (so a roof edge never blocked), stepped diagonally past corners, and let low obstacles and cars in the street never block. "When hiding behind a building corner to shoot, leaning over would allow them to actually shoot around the corner properly."
 - Leaning (decisions.md, 2026-12-12 "Cover model"): "Fire lines let either end lean one tile sideways, so a unit tucked against a corner can trade shots and keeps full cover; sight and spotting don't lean." The target's lean now needs the target to be firing: someone hiding behind a corner without shooting can't be hit through it.
+- Only while out, Chris, 2026-12-14, choosing the stricter rule: "Isn't this where reloading would come in? ... that's also the point of suppressing fire, is pinning them down, not letting them have an opportunity to come out, and flanking. Let's have that for now." Before, anyone fighting back counted as leaning out at every moment, so two fighters behind pillars could trade hits forever. Now each is hittable only while it is actually out, and reloading, being pinned and being flanked are what break the stand-off.
 - Pillars, Chris, 2026-12-14, in the testing ground: "I'm observing agents standing behind pillars shooting straight through them still, and also getting hit ... And I just saw nobody leaning around the pillars at all." The lines were already blocked and leaned past; the round was drawn to where the target stood rather than where it had leaned out to, and the figure showed only part of the lean, so both read as shots through the pillar.
 - Carriages (decisions.md, 2026-12-13 "Trains part two"): "A carriage body (3 m on the deck) blocks lines of fire that cross it (trainBlocks, in fireClear; not sight), unless the shooter or target is inside."
 - Bullets going through thin surfaces to hit what's behind is for later (Chris: "one thing to track for another task much later on"; .context/ideas.md).
 
-Code: `src/sim/lineOfFire.ts` canHit, fireClear, fireLean, fireLine, shotPath, missStops, carBlocks, trainBlocks, carriages, clearLine (sight across levels); `src/sim/fighting.ts` shoot; `src/sim/map.ts` isBlocked.
+Code: `src/sim/lineOfFire.ts` canHit, fireClear, fireLean, fireLine, lookOutLine, shotPath, missStops, carBlocks, trainBlocks, carriages, clearLine (sight across levels); `src/sim/fighting.ts` shoot; `src/sim/map.ts` isBlocked.
 
 ## Height
 
@@ -229,13 +230,13 @@ When a unit with a target fires (it reaches this only if the gun in hand reaches
 3. Start or restart the shooter's wanted timer, unless the shooter is an officer (see Wanted time and wanted points).
 4. If the shooter is standing still, or held in place by the player, it turns to face the target.
 5. Find the line of fire again (Line of fire) to know where the gun is and where the target's body is: each end's standing spot, or its leaned-out spot if the line was clear only leaning out. Then work out where the round lands: on a hit, the target's body; on a miss, the target's body moved by a random amount up to 1.2 m each way in x and in y (**hard-coded** (src/sim/fighting.ts, shoot)). If both are on the street (neither on a roof or walkway, nor on a train), a miss whose straight path to that point runs into the map (Line of fire case 2) stops where it meets it, on the face of the pillar, wall or crate in the way (src/sim/lineOfFire.ts, missStops: found to within about 1/1000 of the shot's length).
-6. Record the shot (see Shot records).
+6. Record the shot (see Shot records). If the shooter fired leaned out, it is out from cover until its next shot is due plus 0.3 s (6 ticks, **tunable** `NERVE.linger`, Tuning > Everyone > Nerve > "Stays out after a shot"), at that leaned-out spot; if it fired from where it stands, it is not out (see Out from cover).
 7. Add the gun's suppression to the target, hit or miss (see Suppression).
 8. On a hit, work out and apply damage (see Damage). On a miss: if the target is a gang member, its whole squad is put on alert towards the shooter (as if struck, so a gang side set to Hold fire still answers; the squad comes to know the agents by sight if the shooter is an agent). A missed officer's squad is not alerted by the miss. Then, if the landing point is on the body of a car (within 0.2 m of it, **hard-coded** (src/sim/fighting.ts, shoot)) that is not wrecked and is not the shooter's own car, that car takes the gun's table damage (the first such car only; chapter 6).
 9. Make gunfire noise (see Gunfire noise).
 10. If the shooter is not an agent, nearby idle agents react to the sound (squad link, chapter 2).
 
-Shot records: each shot is stored for 6 ticks for drawing (tracers, muzzle flashes, hit marks) with the tick, shooter id, target id (0 for a shot at a bare spot), start point (the shooter's position, or its leaned-out spot), landing point, the target's lean (its offset from where it stands to where the round reached it, 0 if it wasn't leaning out), hit or miss, and weapon kind. They are not part of the world hash and are not saved in snapshots.
+Shot records: each shot is stored for 6 ticks for drawing (tracers, muzzle flashes, hit marks) with the tick, shooter id, target id (0 for a shot at a bare spot), start point (the shooter's position, or its leaned-out spot), landing point, the target's lean (its offset from where it stands to where the round reached it, 0 if it wasn't out), hit or miss, and weapon kind. They are not part of the world hash and are not saved in snapshots.
 
 Code: `src/sim/fighting.ts` shoot, gunNoise; `src/sim/worldState.ts` Shot.
 
@@ -385,6 +386,7 @@ Code: `src/content/combat.ts` WEAPONS; `src/client/tuning.ts`.
 | weapons: handed out in turn as units are created | SMG, long rifle, SMG, pistol | pistol, machine pistol, machine pistol, shotgun | pistol, shotgun, pistol | **fixed** `UNIT_TYPES.weapons` |
 | spot: how far it notices enemies | 28 m | 24 m | 26 m | **tunable** `agent.spot` (Agents > Senses and fighting > "Closes in on enemies within"), `gang.spot` (Gangs > Noticing > "Sight range"), `cop.spot` (Police > Wanted > "Sight range"); used by awareness, not by hitting |
 | tactics: target sense, 0 to 100 | 70 | 25 | 45 | **tunable** `agent.tactics`, `gang.tactics`, `cop.tactics` ("Target sense") |
+| nerve: risk it takes, 0 to 100 (see Nerve) | 50 (each agent's own, set by the player) | 60 | 40 | agent **fixed** `UNIT_TYPES.nerve` as the starting value; **tunable** `gang.nerve` (Gangs > Fighting > "Nerve"), `cop.nerve` (Police > Fighting > "Nerve") |
 
 Handing out weapons: a new unit gets the entry at (number of units of its kind already in the world) modulo the list length, and carries only that gun. Exceptions:
 
@@ -421,7 +423,7 @@ Code: `src/sim/loadout.ts` bestWeapon, canCarry, longestReach; `src/sim/fighting
 
 - Each unit keeps a round count for every weapon kind, carried or not, and every magazine starts full. Reserve ammo is unlimited: a reload always fills the magazine.
 - Each shot uses one round of the gun in hand, and each shot at a bare spot does too.
-- A reload takes the gun's reload time (cooldown + 1 tick before the next action), during which the unit cannot fire. The magazine is filled when the time runs out; rounds left before the reload are not lost or kept apart, the count simply becomes full.
+- A reload takes the gun's reload time (cooldown + 1 tick before the next action), during which the unit cannot fire and stays in cover: a unit out from cover goes back in when it starts reloading, and doesn't look out while reloading (see Out from cover). The magazine is filled when the time runs out; rounds left before the reload are not lost or kept apart, the count simply becomes full.
 - In a fight, a unit reloads only the gun in hand and only when it is empty and no other loaded gun that reaches the target scores better (see Choosing a gun). A unit firing at a bare spot with an empty gun in hand reloads it.
 - Top-up: once a unit has had no target and fired no shot for 1.5 s (30 ticks, **fixed** `TOPUP_AFTER` (src/content/combat.ts)), on each tick it has nothing else to do it starts a reload of the first gun that is not full: the gun in hand first, then the others in carried order. A top-up of a spare is called off if a target appears (checked every 10 ticks), and the spare keeps the rounds it had. A top-up of the gun in hand is not called off.
 - A gun dropped by a downed unit keeps the rounds left in it, and a unit that picks it up gets exactly that many.
@@ -452,11 +454,56 @@ Fire aimed at a unit rattles it, hit or miss.
 - Every shot at a unit adds the gun's per-shot suppression × 100 / `FIGHT_PACE.rate`, rounded down: pistol 5, SMG 12, long rifle 7, shotgun 10, machine pistol 12 with shipped numbers. A shot at a bare spot adds the same to every gang member and officer within its spread of where it lands (see below). The level never goes above the maximum.
 - It drains by 1 per tick (**tunable** `SUPPRESS.decay`, Tuning > Everyone > Suppression > "Fades by"), so a full bar empties in 5 s.
 - A rattled unit's hit chance drops by 30 × level / 100 points (**tunable** `SUPPRESS.aim`, Tuning > Everyone > Suppression > "Aim lost when fully rattled").
-- At 60 or more (**tunable** `SUPPRESS.pin`, Tuning > Everyone > Suppression > "Pinned down at"), an alerted gang member or officer with no target, standing still, holds where it is instead of moving towards where it last saw the agents (gang and police chapters). Agents are not pinned.
+- Pinned down: at 60 or more (**tunable** `SUPPRESS.pin`, Tuning > Everyone > Suppression > "Pinned down at") for a Steady nerve of 50, less for a more careful unit and more for a bolder one (see Nerve). A pinned unit, agent or not:
+  - doesn't lean out to fire (Line of fire case 4): it can only fire at what it can hit from where it stands;
+  - doesn't look out from cover, and goes back in if it was out (see Out from cover);
+  - if it is an alerted gang member or officer with no target, standing still, it holds where it is instead of moving towards where it last saw the agents (gang and police chapters). Agents still move as ordered and by their stance.
 
 Why (decisions.md, 2026-12-13 "SMGs get a job"): suppression was added to give the SMG a support role after cover had flattened its low accuracy; "Builds up on the target hit or miss, drains 1 a tick, costs up to 30 hit points of aim at full, and at 60+ hostiles and police stop pushing toward the last place they saw you." Per-shot suppression "scales with 1/rate so pinning per second is unchanged" when fire rate is tuned (decisions.md, 2026-12-13 fights-longer entry; code comment on shotSuppress).
 
-Code: `src/sim/fighting.ts` shotSuppress, shoot, fireAtSpot, resolveCombat; `src/sim/cover.ts` hitChance; `src/sim/gangs.ts` and `src/sim/police.ts` (pinned check).
+- Pinning now keeps any fighter in cover, Chris, 2026-12-14: "that's also the point of suppressing fire, is pinning them down, not letting them have an opportunity to come out, and flanking."
+
+Code: `src/sim/fighting.ts` shotSuppress, shoot, fireAtSpot, resolveCombat; `src/sim/nerve.ts` pinsAt, pinned; `src/sim/lineOfFire.ts` fireClear; `src/sim/cover.ts` hitChance; `src/sim/gangs.ts` and `src/sim/police.ts` (pinned check).
+
+## Out from cover
+
+A unit behind a corner or pillar is out from cover while it is leaned out past it, and only then can it be hit there (Line of fire case 4). It is out for a set time at one spot, 0.7 m to one side of where it stands (world unit outUntil, outX, outY).
+
+- Firing leaned out puts it out (Firing a shot, step 6).
+- Looking out: with no target and standing still on the street, not reloading, not pinned, armed, and not already out, a unit looks out for a shot every so often. A gang member or officer does this while alerted, an agent while it has a focus target or its stance fires at will. It looks on ticks where tick + unit id is a multiple of its look-out interval (see Nerve). It takes the nearest enemy within the longest range of its guns that it would have a line to only by leaning out, and leans out towards it for its look time (see Nerve). Out there it can be hit, and it has a line to fire next tick.
+- Back in: when the time runs out, or at once when it moves, starts reloading, is pinned down, dies, or goes up on a roof, walkway or train or into a car (The combat pass, step 2.1).
+
+The live figure is drawn leaned out the whole way while the unit is out, and back in otherwise (chapter 7).
+
+Why: Chris, 2026-12-14, choosing that someone behind cover is hittable only while actually leaned out; the time out after a shot and the looks give the other side its chances.
+
+Code: `src/sim/fighting.ts` shoot, lookOut, resolveCombat; `src/sim/lineOfFire.ts` lookOutLine, fireClear.
+
+## Nerve
+
+How much risk a fighter takes, from 0 (Cautious) to 100 (Reckless). It is a separate setting from the stances (Covert, Engage, Pursue), which say when to shoot and how far to chase.
+
+- Agents: each has its own, 50 (Steady) to start; the player sets it for the selected agents from the Nerve row (Cautious 0, Careful 25, Steady 50, Bold 75, Reckless 100; chapter 7). Changing an agent's guns resets it to its type's starting value (**fixed** `UNIT_TYPES.nerve`).
+- Gang members and officers: their side's nerve (`gang.nerve`, `cop.nerve`) moved by up to 15 either way by unit id ((id × 7919) modulo 31, minus 15; **fixed** `NERVE.spread` (src/content/combat.ts)), so a squad isn't all of one mind. Kept to 0-100.
+
+What it changes, in proportion between the ends:
+
+| | Cautious (0) | Steady (50) | Reckless (100) | Setting |
+|---|---|---|---|---|
+| Pinned down at suppression | 30 | 60 | never (above the maximum) | `SUPPRESS.pin` at 50; half of it at 0; the maximum + 1 at 100 |
+| Looks out every | 5 s | 2.65 s | 0.3 s | **tunable** `NERVE.peekSlow` (100 ticks), `NERVE.peekFast` (6 ticks), Tuning > Everyone > Nerve > "Looks out every, Cautious / Reckless" |
+| A look lasts | 0.5 s | 1.5 s | 2.5 s | **tunable** `NERVE.lookShort` (10 ticks), `NERVE.lookLong` (50 ticks), Tuning > Everyone > Nerve > "A look lasts, Cautious / Reckless" |
+
+Values in between are worked out in whole ticks, rounded down.
+
+- Holds back: a gang member or officer at nerve 20 or less (**tunable** `NERVE.holdBack`, Tuning > Everyone > Nerve > "Holds back at or below") waits in cover rather than moving towards where it last saw the agents when it can't hit them, as if pinned. With the shipped side values (60 and 40, 15 either way) none do.
+- Takes no cover: at nerve 80 or more (**tunable** `NERVE.charge`, Tuning > Everyone > Nerve > "Takes no cover at or above"), a unit doesn't step into cover: agents skip their stance's cover seeking, gang members and officers their cover step (chapters 2, 4 and 5). Together with never being pinned and looking out often and long, that is charging in with no regard for the risk.
+
+Not yet: a Reckless unit doesn't run straight at a foe it can already hit; gang members and officers stop when they have a shot, as before.
+
+Why: Chris, 2026-12-14: "that might be where like an aggro level comes into play. Like before it was, we had like covert, normal, and aggressive. But I think we've kind of drifted towards those being actually like engagement protocols. And this is a different dimension that I'm talking about now of a spectrum between extremely cautious and completely disregarding any risk to themselves, and just charging straight in. And there's probably a mix in there."
+
+Code: `src/sim/nerve.ts` nerveOf, pinsAt, pinned, peekEvery, lookFor, holdsBack, charges; `src/content/combat.ts` NERVE, NERVE_STEPS; `src/sim/orders.ts` (nerve order); `src/sim/gangs.ts`, `src/sim/police.ts`, `src/sim/squad.ts` (cover and holding back).
 
 ## Fire here at a bare spot
 

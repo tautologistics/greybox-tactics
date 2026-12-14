@@ -10,7 +10,7 @@ import { settings } from './settings.ts';
 import { mm } from './view/kit.ts';
 import { toast } from './status.ts';
 import { $ } from './dom.ts';
-import { WEAPONS, STANCES } from '../content/combat.ts';
+import { NERVE_STEPS, WEAPONS, STANCES } from '../content/combat.ts';
 import { refreshButtons, setRoute } from './controls.ts';
 import { carAt, enterCar } from './boarding.ts';
 import { lootAtSpot, openLoot } from './lootPanel.ts';
@@ -101,6 +101,15 @@ export function setStance(stance: number): void {
   if (selected.size) issue(game.world, { t: 'stance', ids: [...selected].sort((a, b) => a - b), stance: stance });
   refreshButtons();
   toast(`${STANCES[stance].label}${selected.size ? '' : ' (select agents to apply)'}`);
+}
+
+/** Set how much risk the selected agents take in a fight (NERVE_STEPS). */
+export function setNerve(nerve: number): void {
+  game.nerve = nerve;
+  if (selected.size) issue(game.world, { t: 'nerve', ids: [...selected].sort((a, b) => a - b), nerve });
+  refreshButtons();
+  const step = NERVE_STEPS.find((entry) => entry.nerve === nerve);
+  toast(`${step ? step.label : `Nerve ${nerve}`}${selected.size ? '' : ' (select agents to apply)'}`);
 }
 
 export const DUTY_NAMES = ['', 'Fire here', 'Guard', 'Patrol'];

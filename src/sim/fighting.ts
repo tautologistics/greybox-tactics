@@ -1,17 +1,18 @@
 // Fighting: choosing a target, firing (bursts, cooldowns, suppression),
 // damage, and the tick's combat pass for everyone who carries a gun.
 
-import { DUTY, ENEMY_RAMP, FIGHT_PACE, POLICE_CROWD, POLICE_RESPONSE, STANCES, SUPPRESS, SWITCH_TICKS, TOPUP_AFTER, WEAPONS } from '../content/combat.ts';
+import { DUTY, ENEMY_RAMP, FIGHT_PACE, NERVE, POLICE_CROWD, POLICE_RESPONSE, STANCES, SUPPRESS, SWITCH_TICKS, TOPUP_AFTER, WEAPONS } from '../content/combat.ts';
 import { RAIL_RIDE, VEHICLE } from '../content/vehicles.ts';
 import { alertGroup, hearShot } from './awareness.ts';
 import { carDamage } from './carDamage.ts';
 import { addEvent } from './civilians.ts';
 import { coverAgainst, hitChance, rangeAt } from './cover.ts';
-import { canHit, fireClear, fireLean, isEnemy, missStops } from './lineOfFire.ts';
+import { canHit, fireClear, fireLean, isEnemy, lookOutLine, missStops } from './lineOfFire.ts';
 import { bestWeapon, dropWeapons, longestReach, startReload, topUp } from './loadout.ts';
 import { tileOf } from './map.ts';
 import { dist, idiv, normalize } from './math.ts';
 import { inZone, zoneTarget } from './mission.ts';
+import { lookFor, peekEvery, pinned } from './nerve.ts';
 import { earnWanted, policeHoldsFire } from './police.ts';
 import { stopHere } from './riding.ts';
 import { nextInt } from './rng.ts';
@@ -193,6 +194,13 @@ export function shoot(world: World, unit: Unit, target: Unit): void {
     }
   }
   world.shots.push({ tick: world.tick, from: unit.id, to: target.id, x0, y0, x1, y1, lx, ly, hit: hit ? 1 : 0, weapon: unit.weapon });
+  // fired leaning out: it stays out till the next shot is due, and a moment
+  // more; fired standing: it isn't leaning
+  if (fireLean.x || fireLean.y) {
+    unit.outUntil = world.tick + unit.cooldown + NERVE.linger;
+    unit.outX = fireLean.x;
+    unit.outY = fireLean.y;
+  } else unit.outUntil = 0;
   target.supp = Math.min(SUPPRESS.max, target.supp + shotSuppress(wk));
   if (hit) applyDamage(world, target, unit, burstGuard(world, target, hitDamage(world, wk, target, unit)));
   else {
@@ -270,10 +278,43 @@ export function gunNoise(world: World, unit: Unit): void {
   }
 }
 
+/**
+ * Behind cover with no shot: now and then (more often the bolder it is) lean
+ * out towards the nearest foe it could trade shots with if that foe showed
+ * itself, and stay out a while (longer the bolder). Out, it can be hit; that
+ * is what lets two fighters behind cover start a fight. Not while moving,
+ * reloading, pinned down or off the street; Covert agents never look out.
+ */
+export function lookOut(world: World, unit: Unit): void {
+  if (unit.moving || unit.reloading || unit.layer || unit.ride || unit.weapon < 0 || unit.outUntil > world.tick || pinned(unit)) return;
+  if (unit.kind === AGENT ? !unit.focus && !STANCES[unit.stance].fireAtWill : !unit.alert) return;
+  if ((world.tick + unit.id) % peekEvery(unit) !== 0) return;
+  const reach = longestReach(unit);
+  let best: Unit | null = null;
+  let bd = Infinity;
+  let bx = 0;
+  let by = 0;
+  for (const foe of world.units) {
+    if (foe.hp <= 0 || !isEnemy(world, unit, foe)) continue;
+    const distance = dist(unit.x, unit.y, foe.x, foe.y);
+    if (distance >= bd || distance > rangeAt(world, unit, foe, reach) || !lookOutLine(world, unit, foe)) continue;
+    best = foe;
+    bd = distance;
+    bx = fireLean.x;
+    by = fireLean.y;
+  }
+  if (!best) return;
+  unit.outUntil = world.tick + lookFor(unit);
+  unit.outX = bx;
+  unit.outY = by;
+}
+
 export function resolveCombat(world: World): void {
   if (world.shots.length) world.shots = world.shots.filter((shot) => world.tick - shot.tick < 6);
   for (const unit of world.units) {
     if (unit.supp) unit.supp = Math.max(0, unit.supp - SUPPRESS.decay);
+    // back into cover: on the move, reloading, pinned down, dead or off the street
+    if (unit.outUntil && (unit.moving || unit.reloading || unit.hp <= 0 || unit.layer || unit.ride || pinned(unit))) unit.outUntil = 0;
     if (unit.hp <= 0 || unit.weapon < 0) continue;
     if (unit.cooldown > 0) {
       unit.cooldown--;
@@ -293,6 +334,7 @@ export function resolveCombat(world: World): void {
     unit.cover = target && !unit.moving ? coverAgainst(world.map, tileOf(unit.x), tileOf(unit.y), tileOf(target.x), tileOf(target.y)) : 0;
     if (!target) {
       if (unit.duty === DUTY_FIRE && unit.kind === AGENT && fireAtSpot(world, unit)) continue;
+      lookOut(world, unit);
       if (world.tick - unit.busyTick >= TOPUP_AFTER) topUp(unit);
       continue;
     }

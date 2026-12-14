@@ -80,6 +80,7 @@ Player orders to agents:
 | stop | stop where you stand | 2.6 |
 | hold | hold in place, or release | 2.7 |
 | stance | set Covert, Engage or Pursue | 2.8 |
+| nerve | set nerve, 0 (Cautious) to 100 (Reckless), kept to 0-100 and rounded down | 2.8 |
 | attack | close in on and shoot one enemy | 2.9 |
 | duty | location order: Fire here, Guard or Patrol | 2.10 |
 | pickup | the nearest listed agent fetches one dropped gun | 2.11 |
@@ -227,7 +228,7 @@ Code: src/sim/orders.ts (applyHold); src/sim/movement.ts (moveUnit, holdLegAt, c
 
 ## 2.8 Stances
 
-A stance order sets the stance of every listed agent (other kinds are ignored, as is an unknown stance number). Setting a stance recomputes top speed (section 2.2); an agent not in an arrive-together group also takes that as its current speed. The K key cycles Covert, Engage, Pursue; with nobody selected it only changes the button.
+A stance order sets the stance of every listed agent (other kinds are ignored, as is an unknown stance number). A nerve order sets the nerve of every listed agent (other kinds are ignored); nerve is a separate setting from the stance: how much risk the agent takes (how easily it is pinned, how often it looks out from cover, whether it takes cover at all; chapter 3, Nerve). Setting a stance recomputes top speed (section 2.2); an agent not in an arrive-together group also takes that as its current speed. The K key cycles Covert, Engage, Pursue; with nobody selected it only changes the button.
 
 | Field | What it does | Covert | Engage | Pursue | Marking |
 |---|---|---|---|---|---|
@@ -362,8 +363,8 @@ Order of decisions for one agent; the first step that decides ends its turn:
 7. Stepping into cover (a cover step, a shot-seeking step or a Pursue bound): carry on until it stops walking.
 8. Chasing (closing in, going to look, walking back to the post, a Pursue close-in): if its current target is alive and it can hit it, it stops; once it has stopped, the chase is over.
 9. Standing still only:
-   a. With a living target: Pursue tries to bound forward (section 2.14); then Engage and Pursue try to step into cover within their leash.
-   b. With no living target, in Engage or Pursue, hit within the last 3 s (**tunable** `SQUAD_LINK.recent`, Tuning > Agents > Squad link > "Counts as in a fight for"): it finds the nearest enemy shooting at it and tries to step into cover from it within its leash, without needing a shot back.
+   a. With a living target: Pursue tries to bound forward (section 2.14); then Engage and Pursue try to step into cover within their leash, unless the agent's nerve is 80 or more (it takes no cover, chapter 3, Nerve).
+   b. With no living target, in Engage or Pursue, with nerve under 80, hit within the last 3 s (**tunable** `SQUAD_LINK.recent`, Tuning > Agents > Squad link > "Counts as in a fight for"): it finds the nearest enemy shooting at it and tries to step into cover from it within its leash, without needing a shot back.
 10. If walking, or not on its twice-a-second slot: nothing more.
 11. If its current target is alive and it can hit it: nothing more (it keeps fighting from here).
 12. Help a squadmate (section 2.15).

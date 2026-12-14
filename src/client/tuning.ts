@@ -3,7 +3,7 @@
 // at a field of a content table the sim reads live, so an edit takes effect on
 // the next tick (entries marked `city` only when the next city is built).
 // Values are shown in everyday units and stored back as the sim's integers.
-import { AWARE, BACK_TO_POST, DUTY, GANG, HEIGHT, LOOKOUT, PACE, POLICE_RESPONSE, POLICE_HEAT, GANG_WORD, REACTION, STANCES, SUPPRESS, UNIT_TYPES, WEAPONS, ZONE, FIGHT_PACE, ENEMY_RAMP, SQUAD_LINK, POLICE_AWARE, POLICE_CROWD } from '../content/combat.ts';
+import { AWARE, BACK_TO_POST, DUTY, GANG, HEIGHT, LOOKOUT, PACE, POLICE_RESPONSE, POLICE_HEAT, GANG_WORD, REACTION, STANCES, SUPPRESS, NERVE, UNIT_TYPES, WEAPONS, ZONE, FIGHT_PACE, ENEMY_RAMP, SQUAD_LINK, POLICE_AWARE, POLICE_CROWD } from '../content/combat.ts';
 import { EMS, GANG_BACKUP, VEHICLE } from '../content/vehicles.ts';
 import { CROWD } from '../content/crowd.ts';
 
@@ -51,6 +51,7 @@ addTunable('Gangs', 'Hunting', 'GANG', GANG, 'search', 's', 'Gives up the hunt a
 addTunable('Gangs', 'Hunting', 'PACE', PACE, 'patrol', 'm/s', 'Patrol pace', 'Walking speed on patrol (police looking round use it too).');
 addTunable('Gangs', 'Fighting', 'gang', gang, 'hp', 'hp', 'Health', 'Hit points of a gang member (next city).', true);
 addTunable('Gangs', 'Fighting', 'gang', gang, 'tactics', '%', 'Target sense', '0 shoots whoever is closest; 100 picks the biggest threat in range.');
+addTunable('Gangs', 'Fighting', 'gang', gang, 'nerve', '%', 'Nerve', 'How much risk gang members take: 0 rarely look out from cover and are easily pinned; 100 always look for a shot, are never pinned and take no cover. Each one is up to 15 either side of this.');
 addTunable('Gangs', 'Guarded zones', 'ZONE', ZONE, 'radius', 'm', 'Zone radius', 'How far out a guarded zone (the target’s compound, gang hideouts) reaches.');
 addTunable('Gangs', 'Guarded zones', 'ZONE', ZONE, 'warnPct', '%', 'Warning ring', 'Inner ring, as a share of the radius. Inside it suspicion fills faster still.');
 addTunable('Gangs', 'Guarded zones', 'ZONE', ZONE, 'corePct', '%', 'Core', 'The heart of the zone, as a share of the radius. Inside it they attack on sight, Covert or not.');
@@ -99,6 +100,7 @@ addTunable('Police', 'Crowd control', 'POLICE_CROWD', POLICE_CROWD, 'pause', 's'
 addTunable('Police', 'Crowd control', 'POLICE', POLICE_RESPONSE, 'clearReach', 'm', 'Moves people within', 'Officers move along bystanders this close to them.');
 addTunable('Police', 'Fighting', 'cop', cop, 'hp', 'hp', 'Health', 'Hit points of an officer (next squad).');
 addTunable('Police', 'Fighting', 'cop', cop, 'tactics', '%', 'Target sense', '0 shoots whoever is closest; 100 picks the biggest threat in range.');
+addTunable('Police', 'Fighting', 'cop', cop, 'nerve', '%', 'Nerve', 'How much risk officers take: 0 rarely look out from cover and are easily pinned; 100 always look for a shot, are never pinned and take no cover. Each one is up to 15 either side of this.');
 addTunable('Police', 'Wanted level', 'HEAT', POLICE_HEAT, 'hitCivilian', 'pts', 'Points per civilian hit', 'Wanted points an agent earns for each hit on a civilian.');
 addTunable('Police', 'Wanted level', 'HEAT', POLICE_HEAT, 'killCivilian', 'pts', 'Points per civilian killed', 'Extra wanted points when the hit kills.');
 addTunable('Police', 'Wanted level', 'HEAT', POLICE_HEAT, 'hitOfficer', 'pts', 'Points per officer hit', 'Wanted points for each hit on an officer.');
@@ -164,7 +166,14 @@ addTunable('Everyone', 'Reaction', 'REACTION', REACTION, 'base', 's', 'First-sho
 addTunable('Everyone', 'Reaction', 'REACTION', REACTION, 'spread', 's', 'Extra delay, up to', 'Some wait up to this much longer, so a squad doesn’t all open up at once.');
 addTunable('Everyone', 'Suppression', 'SUPPRESS', SUPPRESS, 'decay', 'pts/tick', 'Fades by', 'Suppression lost per tick once the shooting stops (out of 100).');
 addTunable('Everyone', 'Suppression', 'SUPPRESS', SUPPRESS, 'aim', 'pts', 'Aim lost when fully rattled', 'Hit chance lost at full suppression, less when partly rattled.');
-addTunable('Everyone', 'Suppression', 'SUPPRESS', SUPPRESS, 'pin', 'pts', 'Pinned down at', 'At or above this, enemies stop pushing forward.');
+addTunable('Everyone', 'Suppression', 'SUPPRESS', SUPPRESS, 'pin', 'pts', 'Pinned down at', 'At or above this (for a Steady nerve; half this for Cautious, never for Reckless), a fighter stays in cover: it doesn\'t lean out to fire or look, and enemies stop pushing forward.');
+addTunable('Everyone', 'Nerve', 'NERVE', NERVE, 'peekSlow', 's', 'Looks out every, Cautious', 'Behind cover with no shot, how long a Cautious fighter waits between looks out for one.');
+addTunable('Everyone', 'Nerve', 'NERVE', NERVE, 'peekFast', 's', 'Looks out every, Reckless', 'The same for a Reckless fighter; in between, in proportion.');
+addTunable('Everyone', 'Nerve', 'NERVE', NERVE, 'lookShort', 's', 'A look lasts, Cautious', 'How long a Cautious fighter stays leaned out looking (it can be hit while out).');
+addTunable('Everyone', 'Nerve', 'NERVE', NERVE, 'lookLong', 's', 'A look lasts, Reckless', 'The same for a Reckless fighter.');
+addTunable('Everyone', 'Nerve', 'NERVE', NERVE, 'linger', 's', 'Stays out after a shot', 'After firing leaned out, how long past the next shot being due it stays out.');
+addTunable('Everyone', 'Nerve', 'NERVE', NERVE, 'holdBack', '%', 'Holds back at or below', 'Gangs and police this careful wait in cover rather than push in on someone they can\'t hit.');
+addTunable('Everyone', 'Nerve', 'NERVE', NERVE, 'charge', '%', 'Takes no cover at or above', 'Fighters this bold stay where they are in the open instead of stepping into cover.');
 addTunable('Everyone', 'High ground', 'HEIGHT', HEIGHT, 'rise', 'dm', 'Counts as high ground from', 'A shooter at least this much higher than its target has the high ground.');
 addTunable('Everyone', 'High ground', 'HEIGHT', HEIGHT, 'aim', 'pts', 'Aim bonus', 'Hit chance added from the high ground.');
 addTunable('Everyone', 'High ground', 'HEIGHT', HEIGHT, 'range', '%', 'Range bonus', 'Extra weapon range from the high ground, percent.');

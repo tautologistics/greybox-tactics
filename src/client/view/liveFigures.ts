@@ -12,8 +12,8 @@
 // - each shot it fires (world.shots) kicks the body and tips the muzzle,
 //   with the held gun's lab recoil; the game's own flash and tracer still draw;
 // - firing from behind a crate or low wall it is crouched behind, it crouches
-//   so the gun just clears it; firing around a corner (the sim's shot leaves
-//   from beside it), it leans out that way and holds it a moment;
+//   so the gun just clears it; leaned out from cover in the sim (to fire
+//   around a corner or pillar, or to look for a shot), it leans out that way;
 // - reloading, the gun dips and the support hand goes to the magazine;
 // - dead, it falls limp (view/ragdoll.ts), pushed back by the shot that
 //   killed it or knocked down by the car that hit it, onto, off and against
@@ -80,6 +80,9 @@ interface Drive {
   floor: (x: number, z: number) => number;
   /** How far to lower the hips (m) to fire over low cover; 0 standing. */
   crouch: number;
+  /** Where the sim has it leaned out to from cover, off where it stands (m);
+   *  zero when it isn't out. */
+  lean: THREE.Vector3;
 }
 
 /** Firing over low cover: the gun (about this high standing, m) is brought
@@ -90,11 +93,6 @@ const GUN_HEIGHT = 1.4;
 const GUN_CLEARS = 0.2;
 const CROUCH_MOST = 0.55;
 const CROUCH_LEAST = 0.1;
-/** Leaning out: how long the body stays out (s) after it fires leaning out,
- *  or is fired at leaning out. The body moves the whole of the sim's lean,
- *  since that is where the sim says it is: where its rounds leave from and
- *  incoming rounds land, clear of the pillar or corner beside it. */
-const LEAN_HOLD = 1.2;
 /** How fast a crouch or lean eases in and out (share per second). */
 const POSTURE_RATE = 6;
 
@@ -115,8 +113,6 @@ class LiveFigure extends Station {
   private crouchNow = 0;
   /** Where it last leaned out to fire from (m, along the ground), for how
    *  much longer (s), and how far out it is now. */
-  private readonly leanWant = new THREE.Vector3();
-  private leanHold = 0;
   private readonly leanNow = new THREE.Vector3();
   /** Set once it has died: its limp body, and where the unit lay when it fell. */
   ragdoll: Ragdoll | null = null;
@@ -152,8 +148,8 @@ class LiveFigure extends Station {
     if (dt > 0) {
       const ease = Math.min(1, dt * POSTURE_RATE);
       this.crouchNow += (drive.crouch - this.crouchNow) * ease;
-      this.leanHold -= dt;
-      this.leanNow.lerp(this.leanHold > 0 ? this.leanWant : ZERO, ease);
+      // the whole of the sim's lean: where its rounds leave from and incoming rounds land
+      this.leanNow.lerp(drive.lean, ease);
     }
     if (drive.gunId !== this.gunId) {
       this.gunId = drive.gunId;
@@ -195,19 +191,9 @@ class LiveFigure extends Station {
   }
   private drawnAtRest = false;
 
-  /** It fired (from `lean` off where it stands, m, if it leaned out): kick
-   *  and tip the muzzle as the held gun's lab recoil says, and lean out. */
-  fired(lean: THREE.Vector3): void {
+  /** It fired: kick and tip the muzzle as the held gun's lab recoil says. */
+  fired(): void {
     this.shotPending = true;
-    this.leanOut(lean);
-  }
-
-  /** Lean out to `lean` off where it stands (m), if that is anywhere, and
-   *  stay out a while: it fired from there, or was fired at there. */
-  leanOut(lean: THREE.Vector3): void {
-    if (lean.lengthSq() <= 1e-4) return;
-    this.leanWant.copy(lean);
-    this.leanHold = LEAN_HOLD;
   }
 
   protected targets(dt: number, tune: LabTune): PoseTargets {
@@ -381,6 +367,7 @@ export class LiveFigures {
         reloading: unit.reloading > 0,
         floor,
         crouch: target ? crouchOver(map, unit, target) : 0,
+        lean: unit.outUntil > world.tick ? new THREE.Vector3(unit.outX / 1000, 0, unit.outY / 1000) : ZERO,
       },
       dt,
       this.tune,
@@ -406,7 +393,7 @@ export class LiveFigures {
         // never drawn alive: stand it where it lies, then let it fall
         this.laidOut++;
         const facing = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
-        figure.step({ at, facing, aimAt: null, gunId: null, reloading: false, floor, crouch: 0 }, 0, this.tune);
+        figure.step({ at, facing, aimAt: null, gunId: null, reloading: false, floor, crouch: 0, lean: ZERO }, 0, this.tune);
         const turn = ((unit.id * 2654435761) % 360) * (Math.PI / 180);
         figure.fall({ push: facing.clone().applyAxisAngle(UP, turn).multiplyScalar(UNSEEN_PUSH), knock: new THREE.Vector3() }, at, solids);
         figure.ragdoll!.settle();
@@ -439,12 +426,7 @@ export class LiveFigures {
   finish(world: World): void {
     for (const shot of world.shots) {
       if (shot.tick <= this.shotsTick) continue;
-      // a target fired at leaning out (it is fighting back from behind cover) is shown out there
-      this.figures.get(shot.to)?.leanOut(new THREE.Vector3(shot.lx / 1000, 0, shot.ly / 1000));
-      const figure = this.figures.get(shot.from);
-      if (!figure) continue;
-      const shooter = world.units.find((unit) => unit.id === shot.from);
-      figure.fired(shooter ? new THREE.Vector3((shot.x0 - shooter.x) / 1000, 0, (shot.y0 - shooter.y) / 1000) : ZERO);
+      this.figures.get(shot.from)?.fired();
     }
     for (const shot of world.shots) this.shotsTick = Math.max(this.shotsTick, shot.tick);
     for (const [id, figure] of this.figures) if (!this.used.has(id)) this.drop(id, figure);

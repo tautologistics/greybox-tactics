@@ -346,11 +346,11 @@ Code: awareness.ts alertGroup; fighting.ts applyDamage, shoot.
 Each tick, for each living officer on foot, in this order:
 
 1. Every 4 ticks, look (spotting, then suspicion).
-2. **On alert, with a target it can hit** (in range, clear line of fire, an enemy): note where the target is, restart its alert clock, and fight from where it stands: stop if moving and step to nearby cover against the target if it is standing in the open (cover rules are in the fighting chapter). If it is already on its way to cover, it keeps going until it gets there.
+2. **On alert, with a target it can hit** (in range, clear line of fire, an enemy): note where the target is, restart its alert clock, and fight from where it stands: stop if moving and, unless its nerve is 80 or more (chapter 3, Nerve), step to nearby cover against the target if it is standing in the open (cover rules are in the fighting chapter). If it is already on its way to cover, it keeps going until it gets there.
 3. **On alert, no target to hit:**
    - if moving, keep moving;
    - if its alert clock is more than 15 s old (**tunable** `POLICE.search`, Tuning > Police > Wanted > "Gives up the hunt after"), give up: off alert, back to walking pace, a 1 s pause (20 ticks, **hard-coded** src/sim/police.ts, policeThink), and the squad's leave time pushed to at least now + 22.5 s (half of `POLICE.stay`, **hard-coded** halving);
-   - if pinned down by suppression (60 or more, **tunable** `SUPPRESS.pin`, Tuning > Everyone > Suppression > "Pinned down at"), hold;
+   - if pinned down by suppression (60 or more for nerve 50, **tunable** `SUPPRESS.pin`, Tuning > Everyone > Suppression > "Pinned down at"; the threshold moves with nerve, chapter 3, Nerve), or its nerve is 20 or less (**tunable** `NERVE.holdBack`), hold;
    - otherwise, every 20 ticks, if more than 2.5 m from its last known point, set off for it (**hard-coded** src/sim/police.ts, policeThink).
 4. **Not on alert, squad suspicious** (meter 250 or more, squad not leaving, posture not Stay out): stop and look (next section).
 5. **Not on alert, on a scene** (squad not leaving): every 10 ticks, move bystanders back (see "The cordon").

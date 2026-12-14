@@ -2,7 +2,7 @@
 // squads to a scene, holding a cordon, hunting wanted agents, and leaving once
 // it is quiet.
 
-import { AWARE, GANG, PACE, POLICE_AWARE, POLICE_CROWD, POLICE_HEAT, POLICE_RESPONSE, STANCES, SUPPRESS } from '../content/combat.ts';
+import { AWARE, GANG, PACE, POLICE_AWARE, POLICE_CROWD, POLICE_HEAT, POLICE_RESPONSE, STANCES } from '../content/combat.ts';
 import { EVENT_KINDS } from '../content/events.ts';
 import { PAINT_POLICE, VEHICLE } from '../content/vehicles.ts';
 import { alertGroup, heatOf } from './awareness.ts';
@@ -20,6 +20,7 @@ import { addUnit, randomWalkableTile, unitById } from './spawning.ts';
 import { AGENT, AGENT_SPEED, CAUTIOUS, CIVILIAN, FLEEING, HOSTILE, POLICE, type Unit, typeOf } from './unit.ts';
 import { DRIVEN, PARKED, arrivalCar, unstamp, CAR_POLICE } from './vehicle.ts';
 import type { PoliceSquad, World } from './worldState.ts';
+import { charges, holdsBack, pinned } from './nerve.ts';
 
 /** Who police take for armed and dangerous: anyone wanted, and when told to shoot on sight, every agent and gang member. */
 export function wantedBy(world: World, agent: Unit): boolean {
@@ -406,7 +407,7 @@ export function policeThink(world: World, unit: Unit): void {
       }
       if (unit.moving) stopHere(unit);
       unit.chasing = 0;
-      seekCover(world, unit, target);
+      if (!charges(unit)) seekCover(world, unit, target);
       return;
     }
     if (unit.moving) return;
@@ -417,7 +418,8 @@ export function policeThink(world: World, unit: Unit): void {
       if (sq && !sq.leaving) sq.until = Math.max(sq.until, world.tick + (POLICE_RESPONSE.stay >> 1));
       return;
     }
-    if (unit.supp >= SUPPRESS.pin) return; // pinned down: hold rather than push on
+    // pinned down, or too careful to push in on a foe it can't hit: hold
+  if (pinned(unit) || holdsBack(unit)) return;
     if (dist(unit.x, unit.y, unit.lastX, unit.lastY) > 2500 && (world.tick + unit.id) % 20 === 0) chasePoint(world, unit, unit.lastX, unit.lastY);
     return;
   }

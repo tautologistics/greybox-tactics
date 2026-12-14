@@ -119,3 +119,8 @@
 
 - Lying bodies as one mesh: merge a settled body's segments into one geometry (or instance them), since 24 bodies at ~30 meshes each add draw calls. Also let bodies collide with each other and with moving cars (walls, roofs, crates and parked cars are done).
 - Piercing rounds (Chris, 2026-12-14, "for another task much later on"): projectiles that go through thin surfaces (car doors, crates, thin walls) and can hit what's behind, losing damage per surface.
+
+## Nerve follow-ups (2026-12-14)
+- Reckless charging: close the distance even while able to hit (gangs and police currently stop when they have a shot).
+- Testing ground: set nerve per placed gang squad, to compare a cautious and a reckless squad side by side.
+- Nerve that shifts in a fight: falls as squadmates go down, rises with numbers.

@@ -94,6 +94,12 @@ export function applyCommand(world: World, command: Command): void {
     case 'event':
       addEvent(world, command.kind, command.x, command.y);
       break;
+    case 'nerve':
+      for (const id of command.ids) {
+        const unit = unitById(world, id);
+        if (unit && unit.kind === AGENT) unit.nerve = Math.max(0, Math.min(100, Math.floor(command.nerve)));
+      }
+      break;
     case 'stance':
       for (const id of command.ids) {
         const unit = unitById(world, id);

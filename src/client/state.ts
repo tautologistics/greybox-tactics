@@ -29,6 +29,8 @@ export const game = {
   together: true as boolean,
   /** Stance shown on the buttons (the selection's, or the last one set). */
   stance: 1 as number,
+  /** Nerve shown in the nerve row (agents' risk-taking, 0-100). */
+  nerve: 50 as number,
   speed: 1 as number,
   paused: false as boolean,
   /** The animation lab is open over the game: skip the game's frame. */

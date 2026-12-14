@@ -4,7 +4,7 @@
 import { type Formation, unitById, FORMATIONS, slotOffsets } from '../sim/index.ts';
 import { $ } from './dom.ts';
 import { selected, canvas, scene, SPACING_NAMES, rig, SPACINGS } from './stage.ts';
-import { orderAt, inMap, previewFor, orderMove, syncHoldBtn, stopSelected, toggleHold, armHoldPoint, setStance, armDuty } from './orders.ts';
+import { orderAt, inMap, previewFor, orderMove, syncHoldBtn, stopSelected, toggleHold, armHoldPoint, setStance, setNerve, armDuty } from './orders.ts';
 import { game } from './state.ts';
 import { toast, jumpToAlert } from './status.ts';
 import { agentList, toggleSelected, setSelection, withGroup, focusSelection, setSubgroup, subgroup, refreshSubgroups } from './selection.ts';
@@ -182,6 +182,10 @@ export function refreshButtons(): void {
   document.querySelectorAll<HTMLButtonElement>('[data-stance]').forEach((button) =>
     button.classList.toggle('on', Number(button.dataset.stance) === game.stance),
   );
+  if (sel.length && sel.every((unit) => unit!.nerve === sel[0]!.nerve)) game.nerve = sel[0]!.nerve;
+  document.querySelectorAll<HTMLButtonElement>('[data-nerve]').forEach((button) =>
+    button.classList.toggle('on', Number(button.dataset.nerve) === game.nerve),
+  );
   $('spacingBtn').textContent = SPACING_NAMES[game.spacingIdx];
   $('togetherBtn').classList.toggle('on', game.together);
   $('followBtn').classList.toggle('on', game.follow);
@@ -281,6 +285,9 @@ export function setupControls(): void {
   $('exitBtn').addEventListener('click', exitSelected);
   document.querySelectorAll<HTMLButtonElement>('[data-stance]').forEach((button) =>
     button.addEventListener('click', () => setStance(Number(button.dataset.stance))),
+  );
+  document.querySelectorAll<HTMLButtonElement>('[data-nerve]').forEach((button) =>
+    button.addEventListener('click', () => setNerve(Number(button.dataset.nerve))),
   );
   $('routeBtn').addEventListener('click', () => setRoute(!game.routeArmed));
   $('fireBtn').addEventListener('click', () => armDuty(1));

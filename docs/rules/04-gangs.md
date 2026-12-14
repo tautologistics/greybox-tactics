@@ -311,10 +311,10 @@ An alerted (non-lookout) hostile, each tick:
 
 1. If it has a target it can hit: it refreshes its last-seen point and alert time from the target.
    - If it is stepping into cover (chasing state 2), it keeps going; once stopped, it clears that state.
-   - Otherwise it stops if moving, and steps into nearby cover within 4 tiles (hostiles seek cover is **fixed** `HOSTILES_SEEK_COVER` (src/content/combat.ts), true; distance **fixed** `COVER_SEEK_TILES`).
+   - Otherwise it stops if moving, and, unless its nerve is 80 or more (it takes no cover, chapter 3, Nerve), steps into nearby cover within 4 tiles (hostiles seek cover is **fixed** `HOSTILES_SEEK_COVER` (src/content/combat.ts), true; distance **fixed** `COVER_SEEK_TILES`).
 2. If moving: carries on.
 3. Gives up if no alert update has come for longer than the hunt time: 25 s (`GANG.search`), or 50 s for a zone squad (`ZONE.huntPct`). It stops being alerted, its top speed drops to the patrol pace, and it idles a random 3 to 8 s (60 to 159 ticks, **hard-coded**, src/sim/gangs.ts, hostileThink) before patrolling again. Members give up one by one, each on its own alert time.
-4. If its suppression is at 60 or more (**tunable** `SUPPRESS.pin`, Tuning > Everyone > Suppression > "Pinned down at"), it holds where it is.
+4. If it is pinned down (suppression at 60 or more for nerve 50, **tunable** `SUPPRESS.pin`, Tuning > Everyone > Suppression > "Pinned down at"; the threshold moves with nerve, chapter 3, Nerve), or its nerve is 20 or less (**tunable** `NERVE.holdBack`), it holds where it is. While it holds behind cover it still looks out for a shot now and then (chapter 3, Out from cover), unless pinned.
 5. Only every 1 s (staggered by id) does it decide where to go:
    - Zone squads: if the last-seen point is more than radius + leash from the zone centre, it walks back to the centre if it is outside the radius, and otherwise waits.
    - If it is more than 2.5 m from the last-seen point (**hard-coded**, src/sim/gangs.ts, hostileThink), it heads there at full top speed (4.4 m/s after being alerted). Points on a roof route up the stairs.

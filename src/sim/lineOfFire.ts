@@ -21,6 +21,7 @@ import { CAR_HEIGHT, type GameMap, isBlocked, layerHeight, TILE, tileCenter, til
 import { VEHICLE } from '../content/vehicles.ts';
 import { dist, idiv, normalize, ONE } from './math.ts';
 import { gangRecognises } from './gangs.ts';
+import { pinned } from './nerve.ts';
 import { policeFoe, policeKnows, policeRecognises } from './police.ts';
 import { type Mover, TRAIN, trainsAt } from './transit.ts';
 import { AGENT, CIVILIAN, HOSTILE, POLICE, type Unit } from './unit.ts';
@@ -333,9 +334,10 @@ export function carBlocks(world: World, ax: number, ay: number, ha: number, bx: 
 export const fireLean = { x: 0, y: 0, tx: 0, ty: 0 };
 
 /** The ways to try a line on the street, leaning out or not: the shooter
- *  standing, then leaning either side; then, if the target may lean (it is
- *  firing itself), each of those against the target leaning either side.
- *  -1, 0 and 1 for each end, along the line's left side. */
+ *  standing, then leaning either side; then, where the target may lean (only
+ *  when picking spots and looking out for a shot), each of those against the
+ *  target leaning either side. -1, 0 and 1 for each end, along the line's
+ *  left side. */
 const LEANS: [number, number][] = [
   [0, 0],
   [-1, 0],
@@ -350,14 +352,17 @@ const LEANS: [number, number][] = [
 
 /** Some way of leaning (LEANS) gives a clear shot on the street from (ax, ay)
  *  to (bx, by), both at fire height: the map's obstacles, and cars when
- *  `world` is given. Each end leans out only to a spot on open ground. Sets
- *  fireLean to the shooter's offset for the way found. */
-function leanedPath(map: GameMap, world: World | null, ax: number, ay: number, bx: number, by: number, targetLeans: boolean, skipA: number, skipB: number): boolean {
+ *  `world` is given. The shooter may stand (unless `mustLean`) and may lean
+ *  (if `shooterLeans`); the target may lean if `targetLeans`. Each end leans
+ *  out only to a spot on open ground. Sets fireLean to both ends' offsets for
+ *  the way found. */
+function leanedPath(map: GameMap, world: World | null, ax: number, ay: number, bx: number, by: number, shooterLeans: boolean, targetLeans: boolean, mustLean: boolean, skipA: number, skipB: number): boolean {
   // the line's left side, HEIGHT.lean long (worked out once a lean is tried)
   let lx = 0;
   let ly = 0;
   for (const [i, j] of LEANS) {
     if (j !== 0 && !targetLeans) break;
+    if ((i === 0 && mustLean) || (i !== 0 && !shooterLeans)) continue;
     if ((i !== 0 || j !== 0) && lx === 0 && ly === 0) {
       const [ux, uy] = normalize(bx - ax, by - ay);
       lx = idiv(-uy * HEIGHT.lean, ONE);
@@ -386,14 +391,27 @@ function leanedPath(map: GameMap, world: World | null, ax: number, ay: number, b
  * end leaning out. Cars on the street are left out (they move).
  */
 export function fireLine(map: GameMap, ax: number, ay: number, bx: number, by: number): boolean {
-  return leanedPath(map, null, tileCenter(ax), tileCenter(ay), tileCenter(bx), tileCenter(by), true, 0, 0);
+  return leanedPath(map, null, tileCenter(ax), tileCenter(ay), tileCenter(bx), tileCenter(by), true, true, false, 0, 0);
+}
+
+/** Looking out for a shot: leaning out one way or the other (not standing
+ *  where it is), the unit would have a line on the street to the foe if the
+ *  foe stood up or leaned out too. Sets fireLean (x, y: where it would lean). */
+export function lookOutLine(world: World, unit: Unit, foe: Unit): boolean {
+  fireLean.x = 0;
+  fireLean.y = 0;
+  fireLean.tx = 0;
+  fireLean.ty = 0;
+  if (unit.layer || foe.layer || unit.ride || foe.ride || trainBlocks(world, unit, foe)) return false;
+  return leanedPath(world.map, world, unit.x, unit.y, foe.x, foe.y, true, true, true, 0, 0);
 }
 
 /** A clear line of fire from shooter to target, gun to chest: buildings, roof
  *  edges, walkways, crates and cars (not those next to either end), train
- *  carriages. On the street the shooter may lean out, and so may a target
- *  that is firing too; across levels (roofs, walkways, trains) neither can.
- *  Sets fireLean. */
+ *  carriages. The target is where its body is: leaned out from cover if it is
+ *  out (outUntil), else where it stands. On the street the shooter may lean
+ *  out to fire, unless pinned down; across levels (roofs, walkways, trains)
+ *  it can't. Sets fireLean (tx, ty: the target's lean, if it was out). */
 export function fireClear(world: World, shooter: Unit, target: Unit): boolean {
   fireLean.x = 0;
   fireLean.y = 0;
@@ -407,7 +425,13 @@ export function fireClear(world: World, shooter: Unit, target: Unit): boolean {
     const hb = floorOf(world, target) + HEIGHT.fire;
     return shotPath(world.map, shooter.x, shooter.y, ha, target.x, target.y, hb) && !carBlocks(world, shooter.x, shooter.y, ha, target.x, target.y, hb, skipA, skipB);
   }
-  return leanedPath(world.map, world, shooter.x, shooter.y, target.x, target.y, target.target !== 0, skipA, skipB);
+  const out = target.outUntil > world.tick;
+  const ox = out ? target.outX : 0;
+  const oy = out ? target.outY : 0;
+  if (!leanedPath(world.map, world, shooter.x, shooter.y, target.x + ox, target.y + oy, !pinned(shooter), false, false, skipA, skipB)) return false;
+  fireLean.tx = ox;
+  fireLean.ty = oy;
+  return true;
 }
 
 /** In weapon range with a clear line of fire. */

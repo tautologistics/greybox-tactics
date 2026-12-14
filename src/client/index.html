@@ -255,6 +255,13 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
     <button data-stance="1" title="Engage: fires at enemies in range, moves only to cover near where you put it (K cycles)">Engage</button>
     <button data-stance="2" title="Pursue: goes after enemies, closing to its gun's best range from cover to cover, easier to notice (K cycles)">Pursue</button>
   </div>
+  <div class="row" id="nerveRow">
+    <button data-nerve="0" title="Cautious: rarely looks out from cover, pinned down easily, won't push in on someone it can't hit">Cautious</button>
+    <button data-nerve="25" title="Careful: looks out now and then, pinned down fairly easily">Careful</button>
+    <button data-nerve="50" title="Steady: looks out for a shot every couple of seconds, pinned by heavy fire">Steady</button>
+    <button data-nerve="75" title="Bold: looks out often and stays out longer, hard to pin down">Bold</button>
+    <button data-nerve="100" title="Reckless: always looking for a shot, never pinned down, takes no cover">Reckless</button>
+  </div>
   <div class="row" id="dutyRow">
     <button id="fireBtn" title="Fire here: next tap marks a spot (press and drag to size the zone). Selected agents shoot anything there, even enemies who haven't noticed you, or the spot itself to pin down whoever hides near it (Y)">Fire here</button>
     <button id="guardBtn" title="Guard: next tap marks a post (press and drag to size the ring). Selected agents hold it and fight anything that comes inside the ring, then go back (Y twice)">Guard</button>

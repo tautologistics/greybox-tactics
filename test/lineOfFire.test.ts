@@ -2,9 +2,9 @@
 // edges, cars in the street and crates out in the open; not the crate or car
 // someone is crouched behind, and not a corner someone leans out past.
 import { describe, expect, it } from 'vitest';
-import { HEIGHT } from '../src/content/combat.ts';
+import { HEIGHT, SUPPRESS } from '../src/content/combat.ts';
 import { carBlocks, createWorld, fireClear, fireLean, type GameMap, makeVehicle, PARKED, shotPath, TRAFFIC } from '../src/sim/index.ts';
-import { fireLine, missStops } from '../src/sim/lineOfFire.ts';
+import { fireLine, lookOutLine, missStops } from '../src/sim/lineOfFire.ts';
 
 const F = HEIGHT.fire;
 
@@ -108,7 +108,7 @@ describe('line of fire', () => {
     expect(fireClear(w, a, b)).toBe(false);
   });
 
-  it('a target tucked behind a corner can only be hit when it leans out to fire', () => {
+  it('a target tucked behind a corner can only be hit while it is leaned out', () => {
     const w = createWorld({ seed: 1, agents: 1, civilians: 0, incidents: false, size: 64 });
     w.map = openMap(30, 30);
     w.vehicles = [];
@@ -118,10 +118,17 @@ describe('line of fire', () => {
     a.y = mm(1.5);
     a.layer = 0;
     a.ride = 0;
-    const hiding = { ...a, id: 999, x: mm(9.4), y: mm(10.5), target: 0 };
+    const hiding = { ...a, id: 999, x: mm(9.4), y: mm(10.5), target: 0, outUntil: 0 };
     expect(fireClear(w, a, hiding)).toBe(false);
+    // fighting back doesn't expose it by itself
     hiding.target = a.id;
+    expect(fireClear(w, a, hiding)).toBe(false);
+    // leaned out 0.7 m east, past the corner
+    hiding.outUntil = w.tick + 10;
+    hiding.outX = 700;
+    hiding.outY = 0;
     expect(fireClear(w, a, hiding)).toBe(true);
+    expect(fireLean.tx).toBe(700);
   });
 
   it('a pillar hides who stands behind it until they lean out, and then the round goes where they lean', () => {
@@ -135,15 +142,36 @@ describe('line of fire', () => {
     a.layer = 0;
     a.ride = 0;
     // straight behind it, keeping its head down: no line, leaning or not
-    const hiding = { ...a, id: 999, x: mm(15.5), y: mm(11.5), target: 0 };
+    const hiding = { ...a, id: 999, x: mm(15.5), y: mm(11.5), target: 0, outUntil: 0 };
     expect(fireClear(w, a, hiding)).toBe(false);
-    // fighting back, it leans out past the pillar's side: that is where it can be hit
-    hiding.target = a.id;
+    // looking out, it would lean past the pillar's side
+    expect(lookOutLine(w, hiding, a)).toBe(true);
+    expect(Math.abs(fireLean.x) + Math.abs(fireLean.y)).toBeGreaterThan(600);
+    hiding.outUntil = w.tick + 10;
+    hiding.outX = fireLean.x;
+    hiding.outY = fireLean.y;
+    // out there it can be hit, and the round goes where it leaned
     expect(fireClear(w, a, hiding)).toBe(true);
-    expect(Math.abs(fireLean.tx) + Math.abs(fireLean.ty)).toBeGreaterThan(600);
-    // and from there it has its own line out past the pillar
+    expect(fireLean.tx).toBe(hiding.outX);
+    // and it has its own line out past the pillar
     expect(fireClear(w, hiding, a)).toBe(true);
     expect(Math.abs(fireLean.x) + Math.abs(fireLean.y)).toBeGreaterThan(600);
+  });
+
+  it('pinned down, a shooter fires only from where it stands, not leaning out', () => {
+    const w = createWorld({ seed: 1, agents: 1, civilians: 0, incidents: false, size: 64 });
+    w.map = openMap(30, 30);
+    w.vehicles = [];
+    block(w.map, 0, 0, 9, 9, 60);
+    const [a] = w.units;
+    a.x = mm(9.5);
+    a.y = mm(10.5);
+    a.layer = 0;
+    a.ride = 0;
+    const b = { ...a, id: 999, x: mm(10.5), y: mm(1.5), target: 0, outUntil: 0 };
+    expect(fireClear(w, a, b)).toBe(true);
+    a.supp = SUPPRESS.max;
+    expect(fireClear(w, a, b)).toBe(false);
   });
 
   it('a miss stops on the face of the pillar it flies into', () => {

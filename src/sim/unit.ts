@@ -110,6 +110,14 @@ export interface Unit {
   pace: number;
   /** How rattled the unit is by fire aimed at it, 0 to SUPPRESS.max. */
   supp: number;
+  /** Agents: how much risk it takes, 0-100 (NERVE; gangs and police use their
+   *  type's, see nerveOf). */
+  nerve: number;
+  /** Leaned out from cover until this tick (0 = not): while out its body is
+   *  at (x + outX, y + outY), where it can be hit and fires from. */
+  outUntil: number;
+  outX: number;
+  outY: number;
   /** Cover held against the current target: 0 none, 1 half, 2 full (display only). */
   cover: number;
   /** Weapons carried (indexes into WEAPONS); `weapon` is the one in hand. */

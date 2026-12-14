@@ -16,6 +16,7 @@ import { boardThink, railThink, stopHere } from './riding.ts';
 import { unitById } from './spawning.ts';
 import { AGENT, DUTY_FIRE, DUTY_GUARD, DUTY_PATROL, HOSTILE, setPost, type Unit } from './unit.ts';
 import type { World } from './worldState.ts';
+import { charges } from './nerve.ts';
 
 /** Can the unit land a shot on the spot (x, y) from where it stands, with some gun it carries? */
 export function spotClear(world: World, unit: Unit, x: number, y: number): boolean {
@@ -139,8 +140,8 @@ export function agentThink(world: World, unit: Unit): void {
       // Pursue closes to the gun's effective range; every stance takes cover,
       // Engage and Covert only near the post
       if (stance.chase && advanceOn(world, unit, target)) return;
-      if (stance.seekCover && seekCover(world, unit, target, stance.leash)) return;
-    } else if (stance.seekCover && unit.hurtTick >= 0 && world.tick - unit.hurtTick <= SQUAD_LINK.recent) {
+      if (stance.seekCover && !charges(unit) && seekCover(world, unit, target, stance.leash)) return;
+    } else if (stance.seekCover && !charges(unit) && unit.hurtTick >= 0 && world.tick - unit.hurtTick <= SQUAD_LINK.recent) {
       // shot at by someone it can't shoot back at: into cover, not after them
       const shooter = attackerOf(world, unit);
       if (shooter && seekCover(world, unit, shooter, stance.leash, false)) return;

@@ -73,6 +73,14 @@ export interface StanceCmd {
   stance: number;
 }
 
+/** Agents: how much risk each takes in a fight, 0-100 (NERVE). */
+export interface NerveCmd {
+  t: 'nerve';
+  tick?: number;
+  ids: number[];
+  nerve: number;
+}
+
 /** Agents close in on and shoot one enemy. */
 /** Send the nearest of these agents to pick up a dropped weapon. */
 export interface PickupCmd {
@@ -163,6 +171,7 @@ export type Command =
   | SpawnCmd
   | EventCmd
   | StanceCmd
+  | NerveCmd
   | AttackCmd
   | PickupCmd
   | DutyCmd

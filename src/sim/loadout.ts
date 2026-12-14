@@ -19,7 +19,10 @@ export function equipNextWeapon(world: World, unit: Unit): void {
   unit.hp = unit.maxHp = type.hp;
   unit.weapon = type.weapons[count % type.weapons.length];
   unit.inv = [unit.weapon];
-  if (unit.kind === AGENT) setStance(unit, DEFAULT_STANCE);
+  if (unit.kind === AGENT) {
+    setStance(unit, DEFAULT_STANCE);
+    unit.nerve = type.nerve;
+  }
 }
 
 export function setStance(unit: Unit, stance: number): void {
