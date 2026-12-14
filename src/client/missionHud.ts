@@ -4,12 +4,13 @@
 import { game } from './state.ts';
 import { MISSION_RUNNING, unitById, MISSION_EXTRACT, MISSION_WON, agents, EXTRACT_RADIUS, TICK_HZ } from '../sim/index.ts';
 import { settings } from './settings.ts';
-import { mm } from './scene.ts';
+import { mm } from './view/kit.ts';
 import { toast } from './status.ts';
 import { jump } from './cameraViews.ts';
 import { rig } from './stage.ts';
 import { $ } from './dom.ts';
 import { setPaused } from './controls.ts';
+import { intelShown } from './visibility.ts';
 
 /** Where the current objective is, in metres: the target (if in sight, else its post), then extraction. */
 export function objectiveAt(): [number, number] | null {
@@ -17,7 +18,7 @@ export function objectiveAt(): [number, number] | null {
   if (!ms) return null;
   if (ms.state === MISSION_RUNNING) {
     const t = unitById(game.world, ms.target);
-    const seen = t && (settings.fogMode === 'off' || game.world.vision.vis[Math.floor(t.y / 1000) * game.world.map.w + Math.floor(t.x / 1000)]);
+    const seen = t && intelShown(game.world, settings.fogMode, t.x, t.y);
     return seen && t ? [mm(t.x), mm(t.y)] : [mm(ms.postX), mm(ms.postY)];
   }
   return [mm(ms.ex), mm(ms.ey)];

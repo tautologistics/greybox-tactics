@@ -3,7 +3,7 @@
 // placements are kept so Reset can replay them.
 
 import { game } from './state.ts';
-import { createWorld, agents, issue, type Command, TRAFFIC, AGENT, HOSTILE, POLICE, CIVILIAN, step, POSTURES, enemyRamp } from '../sim/index.ts';
+import { createWorld, agents, issue, type Command, TRAFFIC, AGENT, HOSTILE, POLICE, CIVILIAN, step, POSTURES, enemyRamp, CAR_ORDINARY, CAR_POLICE } from '../sim/index.ts';
 import { settings, saveSettings } from './settings.ts';
 import { trafficFor } from '../content/vehicles.ts';
 import { $ } from './dom.ts';
@@ -81,8 +81,8 @@ export function syncRange(): void {
   $('rangePause').textContent = game.paused ? '▶' : '❚❚';
   $('rangePause').classList.toggle('on', game.paused);
   const n = (k: number): number => game.world.units.filter((u) => u.kind === k && u.hp > 0).length;
-  const cars = game.world.vehicles.filter((v) => v.mode === TRAFFIC && v.role === 0).length;
-  const copCars = game.world.vehicles.filter((v) => v.role === 1 && !v.wreck).length;
+  const cars = game.world.vehicles.filter((v) => v.mode === TRAFFIC && v.role === CAR_ORDINARY).length;
+  const copCars = game.world.vehicles.filter((v) => v.role === CAR_POLICE && !v.wreck).length;
   $('rangeCount').textContent = `Agents ${n(AGENT)} · gang ${n(HOSTILE)} · police ${n(POLICE)} · police cars ${copCars} · civilians ${n(CIVILIAN)} · cars ${cars}`;
 }
 

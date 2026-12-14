@@ -18,7 +18,7 @@ import { stopHere, trainArrival, unloadCar } from './riding.ts';
 import { nextInt } from './rng.ts';
 import { addUnit, randomWalkableTile, unitById } from './spawning.ts';
 import { AGENT, AGENT_SPEED, CAUTIOUS, CIVILIAN, FLEEING, HOSTILE, POLICE, type Unit, typeOf } from './unit.ts';
-import { DRIVEN, PARKED, arrivalCar, unstamp } from './vehicle.ts';
+import { DRIVEN, PARKED, arrivalCar, unstamp, CAR_POLICE } from './vehicle.ts';
 import type { PoliceSquad, World } from './worldState.ts';
 
 /** Who police take for armed and dangerous: anyone wanted, and when told to shoot on sight, every agent and gang member. */
@@ -184,7 +184,7 @@ export function dispatchPolice(w: World): void {
     const size = lv >= 2 ? H.squad[lv] : P.squad;
     // by train when one stops near the scene, else by car
     const byTrain = w.opts.arrivals ? trainArrival(w, POLICE, size, group, d.x, d.y) : [];
-    const car = w.opts.arrivals && !byTrain.length ? arrivalCar(w, cx, cy, VEHICLE.arriveFrom, 1, PAINT_POLICE) : null;
+    const car = w.opts.arrivals && !byTrain.length ? arrivalCar(w, cx, cy, VEHICLE.arriveFrom, CAR_POLICE, PAINT_POLICE) : null;
     const crew = byTrain.length ? byTrain : car ? crewCar(w, car, POLICE, size, group) : [];
     for (let k = 0; k < size; k++) {
       const u = crew.length ? crew[k] : addUnit(w, POLICE, cx + ((k & 1) * 2 - 1) * 700 + (k >> 2) * 900, cy + (((k >> 1) & 1) * 2 - 1) * 700);
@@ -267,7 +267,7 @@ export function clearScene(w: World, u: Unit, sq: PoliceSquad): void {
 export function despawnSquad(w: World, sq: PoliceSquad): void {
   w.units = w.units.filter((v) => !(v.kind === POLICE && v.group === sq.group && v.hp > 0));
   // their car drives off with them, unless it's been shot up
-  const car = w.vehicles.find((v) => v.role === 1 && v.group === sq.group && !v.burn && !v.wreck && !v.riders.length);
+  const car = w.vehicles.find((v) => v.role === CAR_POLICE && v.group === sq.group && !v.burn && !v.wreck && !v.riders.length);
   if (car) {
     if (car.mode === PARKED) unstamp(w, car);
     w.vehicles = w.vehicles.filter((v) => v !== car);

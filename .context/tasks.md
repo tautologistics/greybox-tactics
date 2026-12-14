@@ -23,6 +23,14 @@ Each step keeps `npm run check` green and is its own commit.
    one-letter `w`/`u`/`m` parameters in function signatures.
 5. Header comment on every file; "why" comments where a rule is not obvious.
 
+Progress: 1 done (21 files). 2 done: main.ts into 21 files plus `state.ts`;
+scene.ts into `src/client/view/` (13 parts, largest ~330 lines) with scene.ts
+as the coordinator. 3 done: `src/client/visibility.ts`; every unit kind goes
+through `figureShown` (fog, then aboard). Car roles have names (`CAR_*`).
+Open question: `syncDrops` (weapons on the ground as spinning boxes) was never
+called since the first commit; removed with the split. Ask Chris whether drops
+should show in the world or only through bodies and the loot panel.
+
 Current milestones: M1 Senses and awareness (finishing), M2 Combat core (first
 slice done), M3 Verticality (rooftops done). See `roadmap.md`.
 

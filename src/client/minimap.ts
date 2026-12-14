@@ -16,7 +16,7 @@ const DISTRICT_RGB = [
 ];
 import { EVENT_KINDS } from '../content/events.ts';
 import { ZONE } from '../content/combat.ts';
-import { incidentView, FOG_MODES, type FogMode } from './scene.ts';
+import { incidentView, FOG_MODES, type FogMode, intelShown, unitKnown, zoneShown } from './visibility.ts';
 
 import { SUBGROUP_COLORS } from './groups.ts';
 
@@ -155,7 +155,7 @@ export class Minimap {
     const ms = w.mission;
     if (!ms || ms.state !== MISSION_RUNNING) return null;
     const t = w.units.find((u) => u.id === ms.target);
-    const seen = t && (this.fogMode === 'off' || !!w.vision.vis[Math.floor(t.y / 1000) * w.map.w + Math.floor(t.x / 1000)]);
+    const seen = t && intelShown(w, this.fogMode, t.x, t.y);
     return seen && t ? [t.x, t.y] : [ms.postX, ms.postY];
   }
 
@@ -248,7 +248,6 @@ export class Minimap {
     for (const u of w.units) {
       const x = (u.x / 1000) * s;
       const y = (u.y / 1000) * s;
-      const vis = !!w.vision.vis[Math.floor(u.y / 1000) * m.w + Math.floor(u.x / 1000)];
       if (u.kind === AGENT) {
         g.fillStyle = u.hp <= 0 ? '#5a5a5a' : selected.has(u.id) ? '#1fb6ff' : '#f2f2f2';
         g.fillRect(x - 3, y - 3, 6, 6);
@@ -259,9 +258,7 @@ export class Minimap {
           g.strokeRect(x - 5, y - 5, 10, 10);
         }
       } else if (u.kind === HOSTILE || u.kind === POLICE) {
-        // enemies and police only while in sight, unless fog is off; the dead stay on explored ground
-        const hideUnseen = this.fogMode === 'explored' || this.fogMode === 'full';
-        if (u.hp > 0 ? this.fogMode !== 'off' && !vis : hideUnseen && !w.vision.seen[Math.floor(u.y / 1000) * m.w + Math.floor(u.x / 1000)]) continue;
+        if (!unitKnown(w, this.fogMode, u)) continue;
         if (u.kind === POLICE) g.fillStyle = u.hp <= 0 ? '#28324a' : '#4d9dff';
         else g.fillStyle = u.hp <= 0 ? '#5a3030' : '#ff3b3b';
         g.beginPath();
@@ -271,13 +268,13 @@ export class Minimap {
         g.closePath();
         g.fill();
       } else {
-        if ((this.fogMode === 'explored' || this.fogMode === 'full') && !w.vision.seen[Math.floor(u.y / 1000) * m.w + Math.floor(u.x / 1000)]) continue;
+        if (!unitKnown(w, this.fogMode, u)) continue;
         g.fillStyle = '#7d7f86';
         g.fillRect(x - 1, y - 1, 2, 2);
       }
     }
     for (const inc of w.incidents) {
-      const view = incidentView(w, inc, this.fogMode !== 'off');
+      const view = incidentView(w, inc, this.fogMode);
       if (!view) continue;
       const color = EVENT_KINDS[inc.kind]?.color ?? '#ff4d4d';
       const ph = (time * 0.8 + ((inc.id * 0.37) % 1)) % 1;
@@ -321,8 +318,7 @@ export class Minimap {
     // guarded zones: a red circle once seen (the target's compound always)
     for (const z of w.zones) {
       if (!w.units.some((u) => u.kind === HOSTILE && u.group === z.group && u.hp > 0)) continue;
-      const own = w.mission && z.group === w.mission.group;
-      if (this.fogMode !== 'off' && !own && !w.vision.seen[Math.floor(z.y / 1000) * m.w + Math.floor(z.x / 1000)]) continue;
+      if (!zoneShown(w, this.fogMode, z)) continue;
       g.strokeStyle = 'rgba(255,59,59,0.7)';
       g.lineWidth = 1.2;
       g.beginPath();

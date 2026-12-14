@@ -8,7 +8,7 @@ import { setSelection, agentList } from './selection.ts';
 import { jump } from './cameraViews.ts';
 import { rig, selected } from './stage.ts';
 import { AGENT } from '../sim/index.ts';
-import { mm } from './scene.ts';
+import { mm } from './view/kit.ts';
 import { standY } from './height.ts';
 import { knownIncidents } from './status.ts';
 import { PITCH_MIN, PITCH_MAX } from './camera.ts';

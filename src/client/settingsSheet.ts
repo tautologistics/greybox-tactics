@@ -6,7 +6,7 @@ import { settings, type Settings, saveSettings } from './settings.ts';
 import { game } from './state.ts';
 import { rig, scene, mini, sound, MAX_AGENTS } from './stage.ts';
 import { landmarkAt, DISTRICTS, districtAt, LANDMARKS, zoneAlarm, issue, AGENT, makeReplay } from '../sim/index.ts';
-import { type FogMode, FOG_MODES } from './scene.ts';
+import { type FogMode, FOG_MODES } from './visibility.ts';
 import { makeEvent, nearestAware, toast, nearestOfficer } from './status.ts';
 import { closeSheets } from './sheets.ts';
 import { takeLoot } from './lootPanel.ts';

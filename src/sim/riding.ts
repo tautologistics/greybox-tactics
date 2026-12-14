@@ -15,7 +15,7 @@ import { sendSquad } from './police.ts';
 import { addUnit, unitById } from './spawning.ts';
 import { TRAIN, type TrainState, carriageAt, shuttleHalf, trainState } from './transit.ts';
 import { AGENT, AGENT_SPEED, type Unit } from './unit.ts';
-import { DRIVEN, PARKED, type Vehicle, exitSpot, planDrive, stamp, unstamp, vehicleById } from './vehicle.ts';
+import { DRIVEN, PARKED, type Vehicle, exitSpot, planDrive, stamp, unstamp, vehicleById, CAR_GANG, CAR_ORDINARY, CAR_POLICE } from './vehicle.ts';
 import type { World } from './worldState.ts';
 
 export function stopHere(u: Unit): void {
@@ -229,7 +229,7 @@ export function trainArrival(w: World, kind: number, n: number, group: number, x
 /** Walking to a car: climb in once close, else keep heading for it. */
 export function boardThink(w: World, u: Unit): void {
   const v = vehicleById(w, u.board);
-  if (!v || v.riders.length >= VEHICLE.seats || v.burn || v.wreck || v.role || v.unload) {
+  if (!v || v.riders.length >= VEHICLE.seats || v.burn || v.wreck || v.role !== CAR_ORDINARY || v.unload) {
     u.board = 0;
     return;
   }
@@ -353,7 +353,7 @@ export function unloadCar(w: World, v: Vehicle): void {
     stopHere(u);
   });
   parkCar(w, v);
-  if (v.role === 1) {
+  if (v.role === CAR_POLICE) {
     const sq = w.squads.find((q) => q.group === v.group);
     if (sq) {
       sq.exitX = v.x;
@@ -364,7 +364,7 @@ export function unloadCar(w: World, v: Vehicle): void {
       if (alerted) alertGroup(w, v.group, alerted.lastX, alerted.lastY);
       else sendSquad(w, v.group, sq.x, sq.y, AGENT_SPEED);
     }
-  } else if (v.role === 2) {
+  } else if (v.role === CAR_GANG) {
     const u = riders.find((x) => x.hp > 0);
     if (u) alertGroup(w, v.group, u.lastX, u.lastY);
   } else {

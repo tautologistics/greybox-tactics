@@ -7,7 +7,8 @@ import { game } from './state.ts';
 import { AGENT, wantedLevel, POLICE, awareness, zoneAlarm, HOSTILE, issue } from '../sim/index.ts';
 import { AWARE } from '../content/combat.ts';
 import { settings } from './settings.ts';
-import { mm, incidentView } from './scene.ts';
+import { mm } from './view/kit.ts';
+import { incidentView, intelShown } from './visibility.ts';
 import { jump } from './cameraViews.ts';
 import { EVENT_KINDS } from '../content/events.ts';
 
@@ -111,7 +112,7 @@ export function nearestAware(): { x: number; z: number } | null {
   let bd = Infinity;
   for (const u of game.world.units) {
     if ((u.kind !== HOSTILE && u.kind !== POLICE) || u.hp <= 0 || u.group !== a.group) continue;
-    if (settings.fogMode !== 'off' && !game.world.vision.vis[Math.floor(u.y / 1000) * game.world.map.w + Math.floor(u.x / 1000)]) continue;
+    if (!intelShown(game.world, settings.fogMode, u.x, u.y)) continue;
     const d = c ? Math.hypot(u.x - c.x, u.y - c.y) : 0;
     if (d < bd) {
       bd = d;
@@ -127,7 +128,7 @@ export function nearestOfficer(): { x: number; z: number } | null {
   let bd = Infinity;
   for (const u of game.world.units) {
     if (u.kind !== POLICE || u.hp <= 0) continue;
-    if (settings.fogMode !== 'off' && !game.world.vision.vis[Math.floor(u.y / 1000) * game.world.map.w + Math.floor(u.x / 1000)]) continue;
+    if (!intelShown(game.world, settings.fogMode, u.x, u.y)) continue;
     const d = c ? (u.x - c.x) ** 2 + (u.y - c.y) ** 2 : 0;
     if (d < bd) {
       bd = d;
@@ -141,7 +142,7 @@ export function nearestOfficer(): { x: number; z: number } | null {
 export function knownIncidents(): { id: number; kind: number; x: number; z: number; echo: boolean }[] {
   const out: { id: number; kind: number; x: number; z: number; echo: boolean }[] = [];
   for (const inc of game.world.incidents) {
-    const v = incidentView(game.world, inc, settings.fogMode !== 'off');
+    const v = incidentView(game.world, inc, settings.fogMode);
     if (!v) continue;
     const echo = v === 'echo';
     out.push({ id: inc.id, kind: inc.kind, x: mm(echo ? inc.ex : inc.x), z: mm(echo ? inc.ey : inc.y), echo });

@@ -4,7 +4,7 @@
 import { selected, rig, scene, mini } from './stage.ts';
 import { unitById, agents, AGENT } from '../sim/index.ts';
 import { game } from './state.ts';
-import { mm } from './scene.ts';
+import { mm } from './view/kit.ts';
 import { jump } from './cameraViews.ts';
 import { standY } from './height.ts';
 import { refreshButtons } from './controls.ts';

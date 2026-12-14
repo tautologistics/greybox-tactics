@@ -493,3 +493,17 @@ too. Police groups (>= 1000) and lone units (group 0) are left out.
 
 ## 2026-12-14 Buildings fade in as the fog lifts
 - A building whose ground goes from unseen to seen is drawn through the per-instance fading mesh, rising from clear to solid over REVEAL_FADE (0.6 s), then handed back to the solid mesh. Switching fog mode or loading a map still shows buildings at once. Stairs and raised decks still appear without a fade.
+
+## 2026-12-14 One visibility rule for every actor
+`src/client/visibility.ts` holds the fog rule that the 3D view, minimap,
+tapping and status panels all use. Two kinds of knowledge: the city (streets,
+buildings, passers-by, traffic, bodies, empty cars) shows wherever the map shows;
+intel (living gang and police, crewed police and gang cars, who rides a carriage)
+only in sight. Separately, a unit aboard a car or train (`ride !== 0`) is never
+drawn as a figure: the vehicle stands for it, whatever its kind (police on trains
+had been drawn at street level because only agents had this rule). Trains and
+expressway cars are tappable wherever they are drawn (over shown ground), no
+longer only in sight. Non-agents show a health bar when hurt, in cover or pinned
+(police used to skip the cover case). The view is split into parts under
+`src/client/view/` sharing one `ViewState` (world, fog mode, camera
+orientation) and one set of scratch maths objects (`kit.ts`).

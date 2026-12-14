@@ -7,7 +7,7 @@ import { roofTop } from './height.ts';
 import { game } from './state.ts';
 import { type MoveCmd, type MovePlan, planMove, HOSTILE, POLICE, issue, unitById, AGENT } from '../sim/index.ts';
 import { settings } from './settings.ts';
-import { mm } from './scene.ts';
+import { mm } from './view/kit.ts';
 import { toast } from './status.ts';
 import { $ } from './dom.ts';
 import { WEAPONS, STANCES } from '../content/combat.ts';
@@ -15,6 +15,7 @@ import { refreshButtons, setRoute } from './controls.ts';
 import { carAt, enterCar } from './boarding.ts';
 import { bodyLoot, openLoot, pickup } from './lootPanel.ts';
 import { agentList } from './selection.ts';
+import { intelShown } from './visibility.ts';
 
 /** Where an order lands: the top of an accessible roof under the pointer, else the ground. */
 export function orderAt(sx: number, sy: number) {
@@ -62,7 +63,7 @@ export function hostileNear(x: number, z: number, reach = 1.6): number | null {
   let bd = reach * reach;
   for (const u of game.world.units) {
     if ((u.kind !== HOSTILE && u.kind !== POLICE) || u.hp <= 0) continue;
-    if (settings.fogMode !== 'off' && !game.world.vision.vis[Math.floor(u.y / 1000) * game.world.map.w + Math.floor(u.x / 1000)]) continue;
+    if (!intelShown(game.world, settings.fogMode, u.x, u.y)) continue;
     const d = (mm(u.x) - x) ** 2 + (mm(u.y) - z) ** 2;
     if (d < bd) {
       bd = d;
@@ -77,7 +78,7 @@ export function dropNear(x: number, z: number, reach = 1.2): number | null {
   let best: number | null = null;
   let bd = reach * reach;
   for (const d of game.world.drops) {
-    if (settings.fogMode !== 'off' && !game.world.vision.vis[Math.floor(d.y / 1000) * game.world.map.w + Math.floor(d.x / 1000)]) continue;
+    if (!intelShown(game.world, settings.fogMode, d.x, d.y)) continue;
     const dd = (mm(d.x) - x) ** 2 + (mm(d.y) - z) ** 2;
     if (dd < bd) {
       bd = dd;

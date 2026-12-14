@@ -2,13 +2,14 @@
 // pointer, and sending the selection to climb in, board or get off. A car or
 // carriage is only pickable where the scene draws it.
 
-import { type Vehicle, PARKED, TRAFFIC, unitById, AGENT, issue, type Mover, trainsAt, type Unit, servesLane, trainState } from '../sim/index.ts';
+import { type Vehicle, PARKED, TRAFFIC, unitById, AGENT, issue, type Mover, trainsAt, type Unit, servesLane, trainState, CAR_ORDINARY } from '../sim/index.ts';
 import { game } from './state.ts';
 import { selected, scene, rig } from './stage.ts';
 import { settings } from './settings.ts';
 import { toast } from './status.ts';
 import { refreshButtons } from './controls.ts';
 import { roofTop } from './height.ts';
+import { carShown, raisedMoverShown } from './visibility.ts';
 
 /** A car under the ground point (x, z) in metres that the selection could climb into. */
 export function carAt(x: number, z: number): Vehicle | null {
@@ -17,8 +18,8 @@ export function carAt(x: number, z: number): Vehicle | null {
   for (const v of game.world.vehicles) {
     if (v.mode !== PARKED && v.mode !== TRAFFIC && !v.riders.length) continue;
     // wrecks, burning cars and police or gang cars can't be taken
-    if (v.wreck || v.burn || v.role) continue;
-    if (!carShown(v)) continue;
+    if (v.wreck || v.burn || v.role !== CAR_ORDINARY) continue;
+    if (!carShown(game.world, settings.fogMode, v)) continue;
     const ax = Math.abs(v.fx) > Math.abs(v.fy);
     const hx = (ax ? 2000 : 1000) + 500;
     const hz = (ax ? 1000 : 2000) + 500;
@@ -29,22 +30,6 @@ export function carAt(x: number, z: number): Vehicle | null {
     }
   }
   return null;
-}
-
-/** Drawn and pickable: as the scene shows cars (a crewed police or gang car only in sight). */
-export function carShown(v: Vehicle): boolean {
-  if (v.riders.length > 0 && v.role === 0) return true;
-  const m = game.world.map;
-  const i = Math.floor(v.y / 1000) * m.w + Math.floor(v.x / 1000);
-  if ((v.role === 1 || v.role === 2) && v.riders.length > 0 && !v.wreck) return settings.fogMode === 'off' || !!game.world.vision.vis[i];
-  return (settings.fogMode !== 'explored' && settings.fogMode !== 'full') || !!game.world.vision.seen[i];
-}
-
-export function visTile(x: number, y: number): boolean {
-  const m = game.world.map;
-  const tx = Math.floor(x / 1000);
-  const ty = Math.floor(y / 1000);
-  return tx >= 0 && ty >= 0 && tx < m.w && ty < m.h && !!game.world.vision.vis[ty * m.w + tx];
 }
 
 export function enterCar(v: Vehicle): void {
@@ -70,12 +55,12 @@ export function exitSelected(): void {
   refreshButtons();
 }
 
-/** A train carriage under the screen point, if the squad can see it. */
+/** A train carriage under the screen point, if the view draws it. */
 export function trainUnder(sx: number, sy: number): Mover | null {
   const m = game.world.map;
   const r = m.rail;
   if (!r) return null;
-  const cars = trainsAt(m, game.world.tick).filter((c) => settings.fogMode === 'off' || visTile(c.x, c.y));
+  const cars = trainsAt(m, game.world.tick).filter((c) => raisedMoverShown(game.world, settings.fogMode, r, c.x, c.y));
   if (!cars.length) return null;
   const top = r.h / 10 + 2.9;
   const inside = (c: Mover, x: number, z: number): boolean => {

@@ -10,7 +10,7 @@ import { routeUnit } from './movement.ts';
 import { stopHere } from './riding.ts';
 import { addUnit, unitById } from './spawning.ts';
 import { AGENT_SPEED, CIVILIAN, type Unit } from './unit.ts';
-import { PARKED, type Vehicle, arrivalCar, unstamp, vehicleById } from './vehicle.ts';
+import { PARKED, type Vehicle, arrivalCar, unstamp, vehicleById, CAR_AMBULANCE, CAR_FIRE } from './vehicle.ts';
 import type { EmsCall, World } from './worldState.ts';
 
 export function crewOf(w: World, c: EmsCall): Unit[] {
@@ -52,7 +52,7 @@ export function emsStep(w: World): void {
         c.due = w.tick + 40;
         continue;
       }
-      const car = arrivalCar(w, c.x, c.y, VEHICLE.arriveFrom, c.kind === 1 ? 3 : 4, c.kind === 1 ? PAINT_FIRE : PAINT_AMBULANCE);
+      const car = arrivalCar(w, c.x, c.y, VEHICLE.arriveFrom, c.kind === 1 ? CAR_FIRE : CAR_AMBULANCE, c.kind === 1 ? PAINT_FIRE : PAINT_AMBULANCE);
       if (!car) {
         w.calls.splice(i--, 1);
         continue;

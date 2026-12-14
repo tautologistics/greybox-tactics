@@ -4,7 +4,7 @@
 import { type Drop, type Unit, agents, unitById, loadOf, capacityOf, canCarry, issue } from '../sim/index.ts';
 import { settings } from './settings.ts';
 import { game } from './state.ts';
-import { mm } from './scene.ts';
+import { mm } from './view/kit.ts';
 import { dropNear } from './orders.ts';
 import { selected, scene } from './stage.ts';
 import { toast } from './status.ts';
@@ -12,13 +12,14 @@ import { openSheet, closeSheets } from './sheets.ts';
 import { $ } from './dom.ts';
 import { AGENT_BUILDS } from '../content/agents.ts';
 import { CARRY_MAX, WEAPONS } from '../content/combat.ts';
+import { intelShown } from './visibility.ts';
 
 /**
  * The weapons lying by one body near a ground point (metres): the body nearest
  * the tap, or the body a tapped drop fell from. Empty when there is none.
  */
 export function bodyLoot(x: number, z: number, reach = 1.6): Drop[] {
-  const seen = (d: Drop) => settings.fogMode === 'off' || game.world.vision.vis[Math.floor(d.y / 1000) * game.world.map.w + Math.floor(d.x / 1000)];
+  const seen = (d: Drop): boolean => intelShown(game.world, settings.fogMode, d.x, d.y);
   let from = 0;
   let bd = reach * reach;
   for (const u of game.world.units) {

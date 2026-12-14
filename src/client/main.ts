@@ -7,7 +7,7 @@
 
 import { rig, scene, mini, canvas, selected, setupStage } from './stage.ts';
 import { settings, setupSettings } from './settings.ts';
-import { FOG_MODES } from './scene.ts';
+import { FOG_MODES } from './visibility.ts';
 import { resize, frame, setupLoop } from './loop.ts';
 import { newWorld, setupWorldSetup } from './worldSetup.ts';
 import { toast } from './status.ts';

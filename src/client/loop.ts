@@ -3,13 +3,13 @@
 
 import { scene, rig, sound, incidentsHeard, seenIncidents, carried, downSeen, selected, mini } from './stage.ts';
 import { refreshButtons, syncExitBtn } from './controls.ts';
-import { TICK_HZ, AGENT, HOSTILE, POLICE, DRIVEN, TICK_MS, step, unitById, CIVILIAN } from '../sim/index.ts';
+import { TICK_HZ, AGENT, HOSTILE, POLICE, DRIVEN, TICK_MS, step, unitById, CIVILIAN, CAR_AMBULANCE, CAR_FIRE, CAR_POLICE } from '../sim/index.ts';
 import { game } from './state.ts';
 import { STANCES, WEAPONS } from '../content/combat.ts';
 import { settings } from './settings.ts';
 import { $ } from './dom.ts';
 import { toast, knownIncidents, updateWanted, updateAware, updateZone } from './status.ts';
-import { mm } from './scene.ts';
+import { mm } from './view/kit.ts';
 import { EVENT_KINDS } from '../content/events.ts';
 import type { SirenSrc } from './sound.ts';
 import { snapshotPrev, watchMission, updateObjective } from './missionHud.ts';
@@ -19,6 +19,7 @@ import { keyboardCamera } from './keyboard.ts';
 import { selectionCentre, agentList } from './selection.ts';
 import { drawOverlays, updatePuck } from './overlays.ts';
 import { showPlace } from './settingsSheet.ts';
+import { intelShown } from './visibility.ts';
 
 
 export function resize(): void {
@@ -102,7 +103,7 @@ export function playSounds(): void {
   const sirens: SirenSrc[] = [];
   if (!game.paused) {
     for (const v of game.world.vehicles) {
-      if (!v.unload || v.mode !== DRIVEN || v.wreck || (v.role !== 1 && v.role !== 3 && v.role !== 4)) continue;
+      if (!v.unload || v.mode !== DRIVEN || v.wreck || (v.role !== CAR_POLICE && v.role !== CAR_FIRE && v.role !== CAR_AMBULANCE)) continue;
       sirens.push({ id: v.id, kind: v.role, x: mm(v.x), z: mm(v.y), muffled: hidden(v.x, v.y) });
     }
   }
@@ -189,8 +190,8 @@ export function frame(now: number): void {
       sound.cue('down');
       refreshButtons();
     } else if (u.kind === POLICE) {
-      if (settings.fogMode === 'off' || game.world.vision.vis[Math.floor(u.y / 1000) * game.world.map.w + Math.floor(u.x / 1000)]) toast('Officer down');
-    } else if (settings.fogMode === 'off' || game.world.vision.vis[Math.floor(u.y / 1000) * game.world.map.w + Math.floor(u.x / 1000)]) {
+      if (intelShown(game.world, settings.fogMode, u.x, u.y)) toast('Officer down');
+    } else if (intelShown(game.world, settings.fogMode, u.x, u.y)) {
       const left = game.world.units.filter((v) => v.kind === HOSTILE && v.hp > 0).length;
       toast(left ? `Hostile down. ${left} left.` : 'All hostiles down');
     }

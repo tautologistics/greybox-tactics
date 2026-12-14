@@ -1,0 +1,327 @@
+// Buildings, low cover, park trees and shipping containers, drawn as boxes.
+//
+// Two effects need care:
+// - fog: a building stays hidden until the squad has seen part of it, is dimmed when out of
+//   sight in full fog, and fades in rather than popping into view when the fog lifts off it;
+// - see-through: a building standing between the camera and the squad (or a fight the squad
+//   is in) fades to a faint ghost so the player never loses sight of their agents.
+// Fading needs per-building opacity, which a single instanced mesh cannot give, so fading
+// buildings move to a second "ghost" mesh whose shader reads an opacity per instance.
+
+import * as THREE from 'three';
+import { AGENT, CONTAINER_YARD, HOSTILE, POLICE, districtAt, landmarkAt, type GameMap } from '../../sim/index.ts';
+import { segHitsBox, standY } from '../height.ts';
+import { inSquadSight } from '../visibility.ts';
+import { ZERO_SCALE, emptyInstances, markInstancesChanged, scratch, smoothstep, type ViewState } from './kit.ts';
+
+/** Building tint by district (Downtown, Housing blocks, Market, Industrial): a hint, not a paint job. */
+const DISTRICT_TINT = [
+  [0.93, 1.0, 1.12],
+  [1.07, 1.0, 0.92],
+  [1.15, 0.95, 0.84],
+  [1.05, 1.03, 0.8],
+];
+/** Shipping container colours in the container yard. */
+const CONTAINER_PAINT = [
+  [1.5, 0.62, 0.42],
+  [0.55, 0.85, 1.3],
+  [0.6, 1.15, 0.65],
+  [1.35, 1.1, 0.5],
+];
+/** Landmark buildings read a little brighter and cooler. */
+const LANDMARK_TINT = [1.0, 1.12, 1.28];
+
+/** A building in the way fades to this opacity, over this many seconds, and back over the other. */
+const GHOST_OPACITY = 0.14;
+const GHOST_FADE_IN = 0.35;
+const GHOST_FADE_OUT = 0.5;
+/** Seconds a building takes to fade in when the fog lifts off it. */
+const REVEAL_FADE = 0.6;
+/** Buildings lower than this (metres) are cover you can see over: they never fade. */
+const SEE_THROUGH_MIN_HEIGHT = 2.2;
+/** An enemy this close to an agent (mm, each axis) counts as part of the squad's fight. */
+const FIGHT_RANGE = 30000;
+
+/** One box of solid tiles of equal height: tiles x..x+w, y..y+h, height z in decimetres. */
+export interface BuildingBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  z: number;
+}
+
+/** Fog state of a building: never seen, explored but out of sight, or in sight. */
+const UNSEEN = 0;
+const EXPLORED = 1;
+const IN_SIGHT = 2;
+
+/**
+ * Merge blocked tiles of equal height into as few boxes as possible: runs along each row
+ * first, then identical runs down the columns. Fewer boxes means fewer instances to draw
+ * and fewer to test against the camera's line of sight.
+ */
+function mergeIntoBoxes(map: GameMap, skipTiles: Set<number>): BuildingBox[] {
+  const solid = (i: number): boolean => map.blocked[i] === 1 && !skipTiles.has(i);
+  const rows: BuildingBox[][] = [];
+  for (let y = 0; y < map.h; y++) {
+    const row: BuildingBox[] = [];
+    let x = 0;
+    while (x < map.w) {
+      const i = y * map.w + x;
+      if (!solid(i)) {
+        x++;
+        continue;
+      }
+      const z = map.height[i] || 10;
+      let end = x + 1;
+      while (end < map.w && solid(y * map.w + end) && (map.height[y * map.w + end] || 10) === z) end++;
+      row.push({ x, y, w: end - x, h: 1, z });
+      x = end;
+    }
+    rows.push(row);
+  }
+  const out: BuildingBox[] = [];
+  let open = new Map<string, BuildingBox>();
+  for (let y = 0; y < map.h; y++) {
+    const next = new Map<string, BuildingBox>();
+    for (const run of rows[y]) {
+      const key = `${run.x},${run.w},${run.z}`;
+      const above = open.get(key);
+      if (above && above.y + above.h === y) {
+        above.h++;
+        next.set(key, above);
+        open.delete(key);
+      } else next.set(key, run);
+    }
+    for (const finished of open.values()) out.push(finished);
+    open = next;
+  }
+  for (const finished of open.values()) out.push(finished);
+  return out;
+}
+
+export class Buildings {
+  private boxes: BuildingBox[] = [];
+  private shade: number[] = [];
+  /** In a park: trees, hedges and the pond. */
+  private inPark: boolean[] = [];
+  /** Roofs the squad can climb onto read faintly cool. */
+  private climbable: boolean[] = [];
+  /** Colour multipliers per box: district, landmark or container paint. */
+  private tint: number[][] = [];
+  private fogState = new Int8Array(0);
+  private solidMesh!: THREE.InstancedMesh;
+  /** Buildings fading in or out, drawn with an opacity each. */
+  private ghostMesh!: THREE.InstancedMesh;
+  private ghostOpacity!: THREE.InstancedBufferAttribute;
+  /** 1 while a building is drawn by the ghost mesh instead of solid. */
+  private drawnAsGhost = new Uint8Array(0);
+  /** 1 while a building stands in the camera's way and should fade out. */
+  private inTheWay = new Uint8Array(0);
+  /** How far each building has faded out, 0 solid to 1 a faint ghost. */
+  private fadeOut = new Float32Array(0);
+  /** How far each building has faded in after the fog lifted, 0 unseen to 1 solid. */
+  private fadeIn = new Float32Array(0);
+  /** Buildings fading or faded: the only ones the per-frame fade has to look at. */
+  private fading = new Set<number>();
+
+  private view: ViewState;
+
+  constructor(view: ViewState) {
+    this.view = view;
+  }
+
+  /** Buildings drawn as ghosts right now. */
+  get ghostCount(): number {
+    return this.ghostMesh ? this.ghostMesh.count : 0;
+  }
+
+  /** Make the meshes for a new map. Car tiles are skipped: cars are drawn on their own so they can drive off. */
+  build(map: GameMap, carTiles: Set<number>, group: THREE.Group): void {
+    const boxes = mergeIntoBoxes(map, carTiles);
+    this.boxes = boxes;
+    this.shade = boxes.map((b) => {
+      const metres = b.z / 10;
+      return metres < 1.6 ? 0.42 : 0.5 + Math.min(0.35, metres / 60);
+    });
+    this.fogState = new Int8Array(boxes.length).fill(-1);
+    this.climbable = boxes.map((b) => !!(map.roof && map.roof[b.y * map.w + b.x]));
+    this.inPark = boxes.map((b) => !!(map.park && map.park[b.y * map.w + b.x]));
+    this.tint = boxes.map((b) => {
+      const landmark = landmarkAt(map, b.x, b.y);
+      if (landmark && landmark.kind === CONTAINER_YARD) return CONTAINER_PAINT[(b.x * 7 + b.y * 13) % CONTAINER_PAINT.length];
+      if (landmark && b.z >= 30) return LANDMARK_TINT;
+      return DISTRICT_TINT[districtAt(map, b.x, b.y)] ?? DISTRICT_TINT[0];
+    });
+    this.drawnAsGhost = new Uint8Array(boxes.length);
+    this.inTheWay = new Uint8Array(boxes.length);
+    this.fadeOut = new Float32Array(boxes.length);
+    this.fadeIn = new Float32Array(boxes.length).fill(1);
+    this.fading = new Set();
+
+    const cube = new THREE.BoxGeometry(1, 1, 1);
+    cube.translate(0.5, 0.5, 0.5);
+    this.solidMesh = emptyInstances(cube, new THREE.MeshLambertMaterial({ color: 0xffffff }), boxes.length);
+    this.solidMesh.count = boxes.length;
+    group.add(this.solidMesh);
+
+    const ghostGeo = cube.clone();
+    const capacity = Math.max(1, boxes.length);
+    this.ghostOpacity = new THREE.InstancedBufferAttribute(new Float32Array(capacity).fill(1), 1);
+    ghostGeo.setAttribute('iAlpha', this.ghostOpacity);
+    const ghostMat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 1, depthWrite: false });
+    // three.js materials have one opacity; this patch multiplies it by the instance's own
+    ghostMat.onBeforeCompile = (shader) => {
+      shader.vertexShader =
+        'attribute float iAlpha;\nvarying float vAlpha;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vAlpha = iAlpha;');
+      shader.fragmentShader =
+        'varying float vAlpha;\n' + shader.fragmentShader.replace('vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( diffuse, opacity * vAlpha );');
+    };
+    this.ghostMesh = emptyInstances(ghostGeo, ghostMat, capacity);
+    this.ghostMesh.renderOrder = 6;
+    group.add(this.ghostMesh);
+  }
+
+  /** Solid matrix for building i: zero size while unseen or drawn as a ghost. */
+  private placeSolid(i: number): void {
+    const b = this.boxes[i];
+    const show = this.fogState[i] > UNSEEN && !this.drawnAsGhost[i];
+    const size = show ? scratch.scale.set(b.w, b.z / 10, b.h) : ZERO_SCALE;
+    this.solidMesh.setMatrixAt(i, scratch.matrix.compose(scratch.pos.set(b.x, 0, b.y), scratch.quat.identity(), size));
+  }
+
+  /**
+   * Recolour and show or hide buildings for the squad's current vision.
+   * animate: fade in buildings the fog lifts off (not when the player switches fog mode,
+   * where everything should change at once).
+   */
+  applyFog(hideUnseen: boolean, dimOutOfSight: boolean, animate: boolean): void {
+    const map = this.view.world.map;
+    const vision = this.view.world.vision;
+    const colour = new THREE.Color();
+    let changed = false;
+    this.boxes.forEach((b, i) => {
+      let state = IN_SIGHT;
+      if (hideUnseen) {
+        state = UNSEEN;
+        for (let y = b.y; y < b.y + b.h && state < IN_SIGHT; y++) {
+          for (let x = b.x; x < b.x + b.w; x++) {
+            const tile = y * map.w + x;
+            if (vision.vis[tile]) {
+              state = IN_SIGHT;
+              break;
+            }
+            if (vision.seen[tile]) state = EXPLORED;
+          }
+        }
+      }
+      if (state === this.fogState[i]) return;
+      if (animate && this.fogState[i] === UNSEEN && state > UNSEEN) {
+        this.fadeIn[i] = 0;
+        this.drawnAsGhost[i] = 1;
+        this.fading.add(i);
+      }
+      this.fogState[i] = state;
+      changed = true;
+      this.placeSolid(i);
+      const lit = state === IN_SIGHT || !dimOutOfSight;
+      this.solidMesh.setColorAt(i, this.colourOf(i, lit, colour));
+    });
+    if (changed) markInstancesChanged(this.solidMesh);
+  }
+
+  /** Park water reads blue, hedges and trees green; low cover warm; climbable roofs cool; the rest by district. */
+  private colourOf(i: number, lit: boolean, out: THREE.Color): THREE.Color {
+    const metres = this.boxes[i].z / 10;
+    const shade = this.shade[i] * (lit ? 1 : 0.5);
+    if (this.inPark[i]) {
+      if (metres < 0.75) return out.setRGB(shade * 0.55, shade * 0.8, shade * 1.4);
+      return out.setRGB(shade * 0.62, shade * (metres < 1.65 ? 1.15 : 1.05), shade * 0.55);
+    }
+    if (metres < 1.65 && metres > 0.6) return out.setRGB(shade * 1.25, shade * 1.08, shade * 0.78);
+    if (this.climbable[i]) return out.setRGB(shade * 0.86, shade * 1.0, shade * 1.14);
+    const t = this.tint[i];
+    return out.setRGB(shade * t[0], shade * t[1], shade * t[2] * (lit ? 1.03 : 1.12));
+  }
+
+  /**
+   * Find the buildings that cut the line from the camera to a living agent, or to an enemy
+   * in sight near one. Those fade to ghosts so the squad and its fight stay visible.
+   * Run every few frames: it tests every building against every such unit.
+   */
+  findBuildingsInTheWay(camera: THREE.Camera, enabled: boolean): void {
+    const world = this.view.world;
+    if (!world || !this.boxes.length) return;
+    const targets: number[] = [];
+    if (enabled) {
+      const agents = world.units.filter((u) => u.kind === AGENT && u.hp > 0);
+      for (const u of world.units) {
+        if (u.hp <= 0) continue;
+        let keepInView = u.kind === AGENT;
+        if (!keepInView && (u.kind === HOSTILE || u.kind === POLICE) && inSquadSight(world, u.x, u.y))
+          keepInView = agents.some((a) => Math.abs(a.x - u.x) < FIGHT_RANGE && Math.abs(a.y - u.y) < FIGHT_RANGE);
+        if (!keepInView) continue;
+        const x = u.x / 1000;
+        const z = u.y / 1000;
+        targets.push(x, (u.layer ? standY(world.map, u.layer, x, z) : 0) + 1.0, z);
+      }
+    }
+    const eye = camera.getWorldPosition(scratch.pos);
+    const [ex, ey, ez] = [eye.x, eye.y, eye.z];
+    for (let i = 0; i < this.boxes.length; i++) {
+      const b = this.boxes[i];
+      const top = b.z / 10;
+      let blocks = 0;
+      if (targets.length && this.fogState[i] > UNSEEN && top >= SEE_THROUGH_MIN_HEIGHT) {
+        for (let p = 0; p < targets.length && !blocks; p += 3) {
+          if (segHitsBox(ex, ey, ez, targets[p], targets[p + 1], targets[p + 2], b.x, 0, b.y, b.x + b.w, top, b.y + b.h)) blocks = 1;
+        }
+      }
+      this.inTheWay[i] = blocks;
+      if (blocks) this.fading.add(i);
+    }
+  }
+
+  /**
+   * Every frame: ease each building in the way towards a faint ghost, each one no longer in
+   * the way back to solid, and each one the fog just lifted off from nothing to solid.
+   */
+  fade(dt: number): void {
+    if (!this.ghostMesh) return;
+    let solidChanged = false;
+    let n = 0;
+    for (const i of this.fading) {
+      const wantGhost = this.inTheWay[i] && this.fogState[i] > UNSEEN ? 1 : 0;
+      const out = wantGhost ? Math.min(1, this.fadeOut[i] + dt / GHOST_FADE_IN) : Math.max(0, this.fadeOut[i] - dt / GHOST_FADE_OUT);
+      this.fadeOut[i] = out;
+      let reveal = this.fadeIn[i];
+      if (reveal < 1) {
+        reveal = this.fogState[i] > UNSEEN ? Math.min(1, reveal + dt / REVEAL_FADE) : 1;
+        this.fadeIn[i] = reveal;
+      }
+      const asGhost = out > 0 || reveal < 1 ? 1 : 0;
+      if (asGhost !== this.drawnAsGhost[i]) {
+        this.drawnAsGhost[i] = asGhost;
+        this.placeSolid(i);
+        solidChanged = true;
+      }
+      if (!asGhost) {
+        if (!wantGhost) this.fading.delete(i);
+        continue;
+      }
+      const b = this.boxes[i];
+      this.ghostMesh.setMatrixAt(n, scratch.matrix.compose(scratch.pos.set(b.x, 0, b.y), scratch.quat.identity(), scratch.scale.set(b.w, b.z / 10, b.h)));
+      this.solidMesh.getColorAt(i, scratch.color);
+      this.ghostMesh.setColorAt(n, scratch.color);
+      this.ghostOpacity.setX(n, (1 - (1 - GHOST_OPACITY) * smoothstep(out)) * smoothstep(reveal));
+      n++;
+    }
+    if (solidChanged) this.solidMesh.instanceMatrix.needsUpdate = true;
+    this.ghostMesh.count = n;
+    if (n) {
+      markInstancesChanged(this.ghostMesh);
+      this.ghostOpacity.needsUpdate = true;
+    }
+  }
+}

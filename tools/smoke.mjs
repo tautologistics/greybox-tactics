@@ -452,7 +452,13 @@ st.stanceRow = w.document.querySelectorAll('[data-stance].on').length;
     }
     if (!tc) errors.push('no train on the map');
     else {
-      for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) gw.vision.vis[(Math.floor(tc.y / 1000) + dy) * gw.map.w + Math.floor(tc.x / 1000) + dx] = 1;
+      // in sight means explored too, as in the sim; the train is tappable wherever it is drawn
+      for (let dy = -6; dy <= 6; dy++)
+        for (let dx = -6; dx <= 6; dx++) {
+          const t = (Math.floor(tc.y / 1000) + dy) * gw.map.w + Math.floor(tc.x / 1000) + dx;
+          gw.vision.vis[t] = gw.vision.seen[t] = 1;
+        }
+      gw.vision.version++;
       Object.assign(w.graybox.rig.t, { x: tc.x / 1000, z: tc.y / 1000, pitch: 1.5, dist: 40 });
       Object.assign(w.graybox.rig.c, { x: tc.x / 1000, z: tc.y / 1000, pitch: 1.5, dist: 40 });
       await sleep(120);

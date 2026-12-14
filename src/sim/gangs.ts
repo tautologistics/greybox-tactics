@@ -16,7 +16,7 @@ import { stopHere, trainArrival } from './riding.ts';
 import { nextInt } from './rng.ts';
 import { randomWalkableTile, unitById } from './spawning.ts';
 import { AGENT, HOSTILE, POLICE, type Unit } from './unit.ts';
-import { arrivalCar } from './vehicle.ts';
+import { arrivalCar, CAR_GANG } from './vehicle.ts';
 import type { Heat, World } from './worldState.ts';
 
 /** A lookout holds its roof: shoot what it can hit, otherwise go back to the post. */
@@ -367,7 +367,7 @@ export function gangBackup(w: World): void {
   // by train when one stops near the fight, else by car
   let crew = trainArrival(w, HOSTILE, B.squad, group, lead.lastX, lead.lastY);
   if (!crew.length) {
-    const car = arrivalCar(w, lead.lastX, lead.lastY, VEHICLE.arriveFrom, 2, PAINT_GANG);
+    const car = arrivalCar(w, lead.lastX, lead.lastY, VEHICLE.arriveFrom, CAR_GANG, PAINT_GANG);
     if (!car) return;
     crew = crewCar(w, car, HOSTILE, B.squad, group);
   }

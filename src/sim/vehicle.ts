@@ -19,6 +19,14 @@ export const PARKED = 0;
 export const TRAFFIC = 1;
 export const DRIVEN = 2;
 
+/** What a car is for (Vehicle.role). Only ordinary cars take the squad aboard; police and gang
+ *  cars bring a crew; fire engines and ambulances answer emergencies. */
+export const CAR_ORDINARY = 0;
+export const CAR_POLICE = 1;
+export const CAR_GANG = 2;
+export const CAR_FIRE = 3;
+export const CAR_AMBULANCE = 4;
+
 export interface Vehicle {
   id: number;
   /** Centre, mm. */
@@ -63,7 +71,7 @@ export interface Vehicle {
   by: number;
   /** Bit k set: the driver runs over people of unit kind k (set each tick by the world). */
   ram: number;
-  /** 0 ordinary car, 1 police car, 2 gang car. */
+  /** CAR_ORDINARY, CAR_POLICE, CAR_GANG, CAR_FIRE or CAR_AMBULANCE. */
   role: number;
   /** Police or gang car: the squad's group, and 1 while still bringing it. */
   group: number;
@@ -191,7 +199,7 @@ function makeVehicle(id: number, x: number, y: number, h: number, mode: number):
     wreckAt: 0,
     by: 0,
     ram: 0,
-    role: 0,
+    role: CAR_ORDINARY,
     group: 0,
     unload: 0,
   };
@@ -609,7 +617,7 @@ export function stepVehicles(w: World): void {
       v.speed = 0;
       v.wait = 0;
       // ordinary traffic gives up and goes another way; anyone else waits
-      if (++v.foot > VEHICLE.turnAfter && v.mode === TRAFFIC && v.role === 0) {
+      if (++v.foot > VEHICLE.turnAfter && v.mode === TRAFFIC && v.role === CAR_ORDINARY) {
         v.foot = 0;
         turnRound(v);
       }

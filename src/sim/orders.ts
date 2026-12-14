@@ -18,7 +18,7 @@ import { nextInt } from './rng.ts';
 import { addUnit, unitById } from './spawning.ts';
 import { trainState } from './transit.ts';
 import { AGENT, CIVILIAN, DUTY_FIRE, DUTY_GUARD, DUTY_PATROL, HOSTILE, POLICE, type Unit } from './unit.ts';
-import { PARKED, TRAFFIC, arrivalCar, placeCar, unstamp, vehicleById } from './vehicle.ts';
+import { PARKED, TRAFFIC, arrivalCar, placeCar, unstamp, vehicleById, CAR_ORDINARY, CAR_POLICE } from './vehicle.ts';
 import type { Drop, World } from './worldState.ts';
 
 export function applyCommand(w: World, c: Command): void {
@@ -166,7 +166,7 @@ export function applyPlace(w: World, c: PlaceCmd): void {
   if (c.what === 'copcar') {
     // a patrol car with a squad aboard drives in from down the street and
     // lets them out here; like a placed squad, they stay until cleared
-    const car = arrivalCar(w, x, y, PLACED_CAR_FROM, 1, PAINT_POLICE);
+    const car = arrivalCar(w, x, y, PLACED_CAR_FROM, CAR_POLICE, PAINT_POLICE);
     if (!car) return;
     const group = w.nextGroup++;
     crewCar(w, car, POLICE, Math.max(1, Math.min(VEHICLE.seats, c.n ?? 4)), group);
@@ -211,15 +211,15 @@ export function applyPlace(w: World, c: PlaceCmd): void {
 export function applyClear(w: World, what: string): void {
   if (what === 'car') {
     // cars driving the streets with nobody aboard; parked and burnt-out cars stay
-    w.vehicles = w.vehicles.filter((v) => v.mode !== TRAFFIC || v.role !== 0 || v.riders.length > 0);
+    w.vehicles = w.vehicles.filter((v) => v.mode !== TRAFFIC || v.role !== CAR_ORDINARY || v.riders.length > 0);
     return;
   }
   const kind = what === 'gang' ? HOSTILE : what === 'police' ? POLICE : what === 'civ' ? CIVILIAN : -1;
   if (kind < 0) return;
   if (kind === POLICE) {
     // police cars go too, with anyone still aboard
-    for (const v of w.vehicles) if (v.role === 1 && !v.wreck && !v.burn && v.mode === PARKED) unstamp(w, v);
-    w.vehicles = w.vehicles.filter((v) => v.role !== 1 || !!v.wreck || !!v.burn);
+    for (const v of w.vehicles) if (v.role === CAR_POLICE && !v.wreck && !v.burn && v.mode === PARKED) unstamp(w, v);
+    w.vehicles = w.vehicles.filter((v) => v.role !== CAR_POLICE || !!v.wreck || !!v.burn);
     w.units = w.units.filter((u) => u.kind !== POLICE);
   } else w.units = w.units.filter((u) => u.kind !== kind || u.ride > 0);
   if (kind === POLICE) {

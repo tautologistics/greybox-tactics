@@ -2,7 +2,7 @@
 // browser so they survive a reload. Saved settings are migrated here when a
 // default changes (for example the fog of war mode).
 
-import type { FogMode } from './scene.ts';
+import type { FogMode } from './visibility.ts';
 import type { SquadMember } from '../sim/index.ts';
 import { AGENT_BUILDS } from '../content/agents.ts';
 import { applyChanges, changes } from './tuning.ts';

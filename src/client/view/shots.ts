@@ -1,0 +1,214 @@
+// Gunfire: a tracer line for each recent shot, a mark where it lands (an X on a hit, red when
+// an agent is hit, a small spark on a miss), and a muzzle flash for each new one (a glow and
+// a short flare towards the target, plus a brief light on the walls and people nearby).
+// Shots the squad can't see aren't drawn when fog is on: gunfire out of sight is heard, not seen.
+
+import * as THREE from 'three';
+import { WEAPONS } from '../../content/combat.ts';
+import { AGENT, unitById } from '../../sim/index.ts';
+import { standY } from '../height.ts';
+import { inSquadSight } from '../visibility.ts';
+import { Z_AXIS, emptyInstances, markInstancesChanged, mm, scratch, type ViewState } from './kit.ts';
+
+const TRACER_MAX = 96;
+const MARKS_MAX = 192;
+/** Ticks a tracer stays drawn; hit marks last a shot record's whole life (6 ticks). */
+const TRACER_TICKS = 2;
+const MARK_TICKS = 6;
+/** A fixed pool of lights, so shaders never recompile when a fight starts. */
+const FLASH_LIGHTS = 6;
+/** Muzzle flash sprites alive at once, and how long one shows (seconds). */
+const FLASH_SPRITES = 48;
+const FLASH_LIFE = 0.07;
+/** Peak brightness and reach (m) of a flash's light. */
+const FLASH_BRIGHTNESS = 40;
+const FLASH_REACH = 8;
+/** Seconds a flash's light takes to die away. */
+const FLASH_LIGHT_LIFE = 0.11;
+
+/** A soft round glow (white centre fading to nothing) for muzzle flashes. */
+function glowTexture(): THREE.Texture {
+  const size = 64;
+  const pixels = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const r = Math.min(1, Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) / (size / 2));
+      const k = (y * size + x) * 4;
+      pixels[k] = 255;
+      pixels[k + 1] = Math.round(255 * (0.55 + 0.45 * (1 - r)));
+      pixels[k + 2] = Math.round(255 * (0.25 + 0.75 * Math.pow(1 - r, 3)));
+      pixels[k + 3] = Math.round(255 * Math.pow(1 - r, 2.2));
+    }
+  }
+  const texture = new THREE.DataTexture(pixels, size, size, THREE.RGBAFormat);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+export class Gunfire {
+  private tracers: THREE.LineSegments;
+  private hitMarks: THREE.InstancedMesh;
+  private lights: THREE.PointLight[] = [];
+  private nextLight = 0;
+  private flashSprites: THREE.InstancedMesh;
+  /** Per sprite: x, y, z, direction x, direction z, size. */
+  private flashData = new Float32Array(FLASH_SPRITES * 6);
+  private flashAge = new Float32Array(FLASH_SPRITES).fill(99);
+  private nextFlash = 0;
+  /** Newest shot already flashed, so each shot flashes once however many frames it is drawn. */
+  private lastFlashedTick = -1;
+
+  private view: ViewState;
+
+  constructor(view: ViewState) {
+    this.view = view;
+    const scene = view.scene;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRACER_MAX * 6), 3).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(TRACER_MAX * 6), 3).setUsage(THREE.DynamicDrawUsage));
+    geo.setDrawRange(0, 0);
+    this.tracers = new THREE.LineSegments(
+      geo,
+      new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }),
+    );
+    this.tracers.frustumCulled = false;
+    this.tracers.renderOrder = 8;
+    const glowMat = { color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false };
+    this.hitMarks = emptyInstances(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ ...glowMat, depthTest: false }), MARKS_MAX);
+    this.hitMarks.renderOrder = 9;
+    this.flashSprites = emptyInstances(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ ...glowMat, map: glowTexture() }), FLASH_SPRITES * 2);
+    this.flashSprites.renderOrder = 9;
+    scene.add(this.tracers, this.hitMarks, this.flashSprites);
+    for (let i = 0; i < FLASH_LIGHTS; i++) {
+      const light = new THREE.PointLight(0xffc870, 0, FLASH_REACH, 1.4);
+      this.lights.push(light);
+      scene.add(light);
+    }
+  }
+
+  /** Height (metres) that a shot's shooter or target stands at. */
+  private floorOf(id: number, x: number, y: number): number {
+    const unit = id ? unitById(this.view.world, id) : undefined;
+    return unit && unit.layer ? standY(this.view.world.map, unit.layer, x, y) : 0;
+  }
+
+  /** Draw the tracers and hit marks of recent shots, and start a flash for each new one. */
+  sync(): void {
+    const world = this.view.world;
+    const fogged = this.view.fogMode !== 'off';
+    const visible = (x: number, y: number): boolean => !fogged || inSquadSight(world, x, y);
+    const positionAttr = this.tracers.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const colourAttr = this.tracers.geometry.getAttribute('color') as THREE.BufferAttribute;
+    const positions = positionAttr.array as Float32Array;
+    const colours = colourAttr.array as Float32Array;
+    let tracers = 0;
+    let lightsLit = 0;
+    for (const shot of world.shots) {
+      const age = world.tick - shot.tick;
+      if (age > TRACER_TICKS || tracers >= TRACER_MAX) continue;
+      if (!visible(shot.x0, shot.y0) && !visible(shot.x1, shot.y1)) continue;
+      const shooterFloor = this.floorOf(shot.from, shot.x0, shot.y0);
+      const targetFloor = this.floorOf(shot.to, shot.x1, shot.y1);
+      positions.set([mm(shot.x0), shooterFloor + 1.0, mm(shot.y0), mm(shot.x1), targetFloor + (shot.hit ? 0.8 : 0.4), mm(shot.y1)], tracers * 6);
+      const b = 1 - age * 0.35;
+      const c = shot.hit ? [1 * b, 0.78 * b, 0.35 * b] : [0.75 * b, 0.65 * b, 0.45 * b];
+      // bright at the muzzle, fading towards the target
+      colours.set([c[0], c[1], c[2], c[0] * 0.4, c[1] * 0.4, c[2] * 0.4], tracers * 6);
+      tracers++;
+      if (shot.tick <= this.lastFlashedTick) continue;
+      // the muzzle is half a metre out from the shooter, towards the target
+      const length = Math.hypot(shot.x1 - shot.x0, shot.y1 - shot.y0) || 1;
+      const dx = (shot.x1 - shot.x0) / length;
+      const dz = (shot.y1 - shot.y0) / length;
+      const mx = mm(shot.x0) + dx * 0.5;
+      const mz = mm(shot.y0) + dz * 0.5;
+      const weapon = WEAPONS[shot.weapon];
+      // heavier guns flash bigger
+      this.startFlash(mx, shooterFloor + 1.0, mz, dx, dz, 0.35 + Math.min(0.45, (weapon ? weapon.damage : 20) / 90));
+      if (lightsLit < FLASH_LIGHTS) {
+        const light = this.lights[this.nextLight++ % FLASH_LIGHTS];
+        light.position.set(mx, shooterFloor + 1.1, mz);
+        light.intensity = FLASH_BRIGHTNESS;
+        lightsLit++;
+      }
+    }
+    positionAttr.needsUpdate = colourAttr.needsUpdate = true;
+    this.tracers.geometry.setDrawRange(0, tracers * 2);
+    this.syncHitMarks(visible);
+    for (const shot of world.shots) if (shot.tick > this.lastFlashedTick) this.lastFlashedTick = shot.tick;
+    // a new world or a restored save starts the clock again
+    if (this.lastFlashedTick > world.tick) this.lastFlashedTick = -1;
+  }
+
+  private syncHitMarks(visible: (x: number, y: number) => boolean): void {
+    const world = this.view.world;
+    const q = this.view.cameraQuat;
+    let n = 0;
+    for (const shot of world.shots) {
+      if (n + 2 > MARKS_MAX) break;
+      if (!visible(shot.x1, shot.y1)) continue;
+      const age = world.tick - shot.tick;
+      const b = Math.max(0, 1 - age / MARK_TICKS);
+      const at = scratch.vec.set(mm(shot.x1), this.floorOf(shot.to, shot.x1, shot.y1) + (shot.hit ? 1.0 : 0.15), mm(shot.y1));
+      if (shot.hit) {
+        const size = 0.35 + age * 0.05;
+        const target = shot.to ? unitById(world, shot.to) : undefined;
+        const tint = target && target.kind === AGENT ? [1, 0.25, 0.2] : [1, 1, 1];
+        // an X: two thin bars at right angles, facing the screen
+        for (const angle of [Math.PI / 4, -Math.PI / 4]) {
+          scratch.quat.copy(q).multiply(scratch.quat2.setFromAxisAngle(Z_AXIS, angle));
+          this.hitMarks.setMatrixAt(n, scratch.matrix.compose(at, scratch.quat, scratch.scale.set(size, 0.07, 1)));
+          this.hitMarks.setColorAt(n++, scratch.color.setRGB(tint[0] * b, tint[1] * b, tint[2] * b));
+        }
+      } else {
+        const size = 0.12 + age * 0.03;
+        this.hitMarks.setMatrixAt(n, scratch.matrix.compose(at, q, scratch.scale.set(size, size, 1)));
+        this.hitMarks.setColorAt(n++, scratch.color.setRGB(0.6 * b, 0.55 * b, 0.45 * b));
+      }
+    }
+    this.hitMarks.count = n;
+    markInstancesChanged(this.hitMarks);
+  }
+
+  /** Start a muzzle flash at (x, y, z) metres, pointing along (dx, dz). */
+  private startFlash(x: number, y: number, z: number, dx: number, dz: number, size: number): void {
+    const i = this.nextFlash++ % FLASH_SPRITES;
+    this.flashData.set([x, y, z, dx, dz, size], i * 6);
+    this.flashAge[i] = 0;
+  }
+
+  /** Every frame: age the flashes and their lights, and turn the sprites to face the camera. */
+  animate(dt: number): void {
+    for (const light of this.lights) if (light.intensity > 0) light.intensity = Math.max(0, light.intensity - dt * (FLASH_BRIGHTNESS / FLASH_LIGHT_LIFE));
+    const q = this.view.cameraQuat;
+    const right = this.view.cameraRight;
+    const up = this.view.cameraUp;
+    const f = this.flashData;
+    let n = 0;
+    for (let i = 0; i < FLASH_SPRITES; i++) {
+      const age = this.flashAge[i];
+      if (age >= FLASH_LIFE) continue;
+      this.flashAge[i] = age + dt;
+      const k = i * 6;
+      const life = 1 - age / FLASH_LIFE;
+      const size = f[k + 5];
+      // a round glow at the muzzle, flickering a little
+      const flicker = 0.85 + (0.3 * ((i * 7919 + Math.floor(age * 240)) % 5)) / 4;
+      this.flashSprites.setMatrixAt(n, scratch.matrix.compose(scratch.pos.set(f[k], f[k + 1], f[k + 2]), q, scratch.scale.set(size * flicker, size * flicker, 1)));
+      this.flashSprites.setColorAt(n++, scratch.color.setRGB(1 * life, 0.85 * life, 0.55 * life));
+      // a short flare towards the target, turned to match its direction on screen
+      scratch.vec.set(f[k + 3], 0, f[k + 4]);
+      const angle = Math.atan2(scratch.vec.dot(up), scratch.vec.dot(right));
+      const length = size * 2.2;
+      scratch.pos.set(f[k] + f[k + 3] * length * 0.4, f[k + 1], f[k + 2] + f[k + 4] * length * 0.4);
+      scratch.quat.copy(q).multiply(scratch.quat2.setFromAxisAngle(Z_AXIS, angle));
+      this.flashSprites.setMatrixAt(n, scratch.matrix.compose(scratch.pos, scratch.quat, scratch.scale.set(length, size * 0.45, 1)));
+      this.flashSprites.setColorAt(n++, scratch.color.setRGB(1 * life, 0.7 * life, 0.3 * life));
+    }
+    this.flashSprites.count = n;
+    if (n) markInstancesChanged(this.flashSprites);
+  }
+}
