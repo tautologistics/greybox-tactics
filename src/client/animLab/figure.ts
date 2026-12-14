@@ -84,12 +84,26 @@ export class Figure {
     this.head.castShadow = true;
     this.group.add(this.head);
     const metal = new THREE.MeshStandardMaterial({ color: 0x303338, roughness: 0.5 });
+    // A rifle in its own space: +z along the barrel, +y up, the origin at the
+    // right hand on the pistol grip. The receiver sits above the hand, the
+    // stock runs back to the shoulder, the magazine hangs just ahead of the
+    // grip and the barrel reaches past the support hand on the foregrip.
     this.gun = new THREE.Group();
     const body = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.08, 0.45), metal);
-    body.position.z = 0.12;
+    body.position.set(0, 0.06, 0.12);
     this.gun.add(body);
+    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.09, 0.26), metal);
+    stock.position.set(0, 0.04, -0.23);
+    this.gun.add(stock);
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.09, 0.04), metal);
+    grip.position.set(0, 0.01, 0);
+    this.gun.add(grip);
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.22, 8), metal);
+    barrel.rotation.x = Math.PI / 2;
+    barrel.position.set(0, 0.07, 0.45);
+    this.gun.add(barrel);
     this.gunMag = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.16, 0.05), metal);
-    this.gunMag.position.set(0, -0.1, 0.12);
+    this.gunMag.position.set(0, -0.04, 0.12);
     this.gun.add(this.gunMag);
     this.group.add(this.gun);
     this.handMag = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.16, 0.05), metal);
@@ -141,8 +155,14 @@ export class Figure {
     this.head.position.copy(t.head);
     if (t.aim) {
       this.gun.visible = true;
+      // Orient from the aim and world up directly. (Object3D.lookAt takes a
+      // world-space point, and this figure sits inside its station's group,
+      // so lookAt turned the gun toward the scene's centre instead.)
+      const along = t.aim.clone().normalize();
+      const side = new THREE.Vector3().crossVectors(UP, along).normalize();
+      const up = new THREE.Vector3().crossVectors(along, side);
+      this.gun.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, up, along));
       this.gun.position.copy(wristR);
-      this.gun.lookAt(wristR.clone().add(t.aim));
       this.gunMag.visible = t.magIn !== false;
     } else this.gun.visible = false;
     this.handMag.visible = !!t.magInHand;

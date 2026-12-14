@@ -460,7 +460,7 @@ export class ShootStation extends Station {
   constructor(origin: THREE.Vector3) {
     super('Shoot and reload', origin);
     const post = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.8, 0.1), new THREE.MeshStandardMaterial({ color: 0x8a4a3a, roughness: 0.9 }));
-    post.position.set(0, 0.9, -6);
+    post.position.set(0, 0.9, -5);
     this.group.add(post);
   }
 
@@ -477,10 +477,11 @@ export class ShootStation extends Station {
     const lower = smoothWindow(c, 1.6, 2.0, 4.4, 4.8);
     const [chest, head] = torso(pelvis, this.facing, right, 0.12 * tune.lean, 0);
     const aim = this.facing.clone().add(new THREE.Vector3(0, -0.45 * lower, 0)).normalize();
-    // gun hand at the shoulder pocket; support hand on the foregrip
-    const grip = chest.clone().addScaledVector(right, 0.12).addScaledVector(this.facing, 0.22).add(new THREE.Vector3(0, -0.12 - 0.12 * lower, 0));
+    // gun hand on the pistol grip, far enough forward that the stock reaches
+    // back to the shoulder; support hand on the foregrip, within arm's reach
+    const grip = chest.clone().addScaledVector(right, 0.12).addScaledVector(this.facing, 0.26).add(new THREE.Vector3(0, -0.12 - 0.12 * lower, 0));
     grip.addScaledVector(right, -0.06 * lower);
-    const foregrip = grip.clone().addScaledVector(aim, 0.3);
+    const foregrip = grip.clone().addScaledVector(aim, 0.2);
     const magWell = grip.clone().addScaledVector(aim, 0.12).add(new THREE.Vector3(0, -0.14, 0));
     const pouch = pelvis.clone().addScaledVector(right, -0.16).addScaledVector(this.facing, 0.08).add(new THREE.Vector3(0, -0.02, 0));
     const handle = grip.clone().addScaledVector(aim, 0.05).add(new THREE.Vector3(0, 0.07, 0)).addScaledVector(right, -0.05);
@@ -556,13 +557,16 @@ function keyed(keys: [number, THREE.Vector3][], t: number): THREE.Vector3 {
   return keys[keys.length - 1][1].clone();
 }
 
+/** The stations side by side in a compact block, a little space between
+ *  them: the three loops one beside the other (walk, run, stairs), the ladder
+ *  and the shooter in a column beside them. Each loop runs along x, so laid
+ *  side by side along z with the ladder and shooter they fill about 15 m square. */
 export function makeStations(): Station[] {
-  const gap = 9;
   return [
-    new LoopStation('Walk', new THREE.Vector3(-2 * gap, 0, 0), new Track(4, 1.6), { speed: 1.4, stride: 0.7, duty: 0.62, lift: 0.06, bob: 0.025, kick: 0.5, reach: 0.12, crouch: 0.02 }, false),
-    new LoopStation('Run', new THREE.Vector3(-gap, 0, 0), new Track(5, 2.4), { speed: 4.2, stride: 1.25, duty: 0.38, lift: 0.1, bob: 0.04, kick: 1, reach: 0.12, crouch: 0.06 }, true),
-    new StairsStation(new THREE.Vector3(0, 0, 0)),
-    new LadderStation(new THREE.Vector3(gap, 0, 0)),
-    new ShootStation(new THREE.Vector3(2 * gap, 0, 0)),
+    new LoopStation('Walk', new THREE.Vector3(0, 0, -6.2), new Track(4, 1.6), { speed: 1.4, stride: 0.7, duty: 0.62, lift: 0.06, bob: 0.025, kick: 0.5, reach: 0.12, crouch: 0.02 }, false),
+    new LoopStation('Run', new THREE.Vector3(0, 0, -1), new Track(5, 2.4), { speed: 4.2, stride: 1.25, duty: 0.38, lift: 0.1, bob: 0.04, kick: 1, reach: 0.12, crouch: 0.06 }, true),
+    new StairsStation(new THREE.Vector3(0, 0, 4.8)),
+    new LadderStation(new THREE.Vector3(8.5, 0, -4.5)),
+    new ShootStation(new THREE.Vector3(8.5, 0, 4.5)),
   ];
 }

@@ -179,29 +179,33 @@ export function openAnimLab(): void {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x16171b);
   // the same camera rig and controls as the game view, allowed closer in
-  const rig = new CameraRig(0, 0);
-  rig.bounds = { minX: -26, maxX: 26, minZ: -10, maxZ: 10 };
+  const rig = new CameraRig(3, 0);
+  rig.bounds = { minX: -9, maxX: 14, minZ: -11, maxZ: 10 };
   rig.minDist = 1.5;
   rig.maxDist = 60;
   // low enough to watch the legs from the side
   rig.minPitch = (3 * Math.PI) / 180;
   rig.persp.near = 0.05;
-  rig.target.dist = rig.current.dist = 24;
+  rig.target.dist = rig.current.dist = 26;
   rig.target.yaw = rig.current.yaw = 0.35;
   rig.target.pitch = rig.current.pitch = (30 * Math.PI) / 180;
   const stopCamera = cameraInput(rig, canvas);
   scene.add(new THREE.HemisphereLight(0xdfe6f0, 0x30323a, 1.4));
   const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-  sun.position.set(8, 14, 6);
+  sun.position.set(11, 14, 6);
+  sun.target.position.set(3, 0, 0);
+  scene.add(sun.target);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 12, bottom: -12, near: 1, far: 50 });
+  Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 50 });
   scene.add(sun);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 30), new THREE.MeshStandardMaterial({ color: 0x2c2e34, roughness: 1 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(36, 30), new THREE.MeshStandardMaterial({ color: 0x2c2e34, roughness: 1 }));
   floor.rotation.x = -Math.PI / 2;
+  floor.position.x = 3;
   floor.receiveShadow = true;
   scene.add(floor);
-  const grid = new THREE.GridHelper(60, 60, 0x3a3d44, 0x26282d);
+  const grid = new THREE.GridHelper(30, 30, 0x3a3d44, 0x26282d);
+  grid.position.x = 3;
   grid.position.y = 0.002;
   scene.add(grid);
 
@@ -236,7 +240,7 @@ export function openAnimLab(): void {
     const [x, z] = rig.groundBehind(at.x, at.z, height);
     rig.jumpTo(x, z);
   };
-  button('All', () => focus(new THREE.Vector3(0, 0, 0), 0.9, 24));
+  button('All', () => focus(new THREE.Vector3(3, 0, 0), 0.9, 26));
   for (const station of stations) button(station.label, () => focus(station.origin, station.label === 'Ladder' ? 1.6 : 0.9, 7));
   const panelBtn = button('Settings', () => {
     panel.classList.toggle('hide');
