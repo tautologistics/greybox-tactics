@@ -243,6 +243,7 @@ const st = {
   renders: w.__renders, chips: w.document.querySelectorAll('#squadRow .chip').length,
   badges: [...w.document.querySelectorAll('.badge')].filter((b) => b.style.display !== 'none').length,
   edges: [...w.document.querySelectorAll('.edge')].filter((b) => b.style.display !== 'none').length,
+  stems: [...w.document.querySelectorAll('.stem')].filter((b) => b.style.display !== 'none').length,
   toast: w.document.getElementById('toast').textContent,
 };
 const gw = w.graybox.world;
@@ -437,6 +438,7 @@ if (st.stances < 2) errors.push('stance buttons or K did not set a stance');
 if (st.attacks < 1) errors.push('attack order was not issued');
 if (st.police < 3) errors.push('a due police report did not bring a squad');
 if (!st.policeToggle) errors.push('no police setting');
+if (st.badges && !st.stems) errors.push('agent numbers float with no line down to their agent');
 if (!st.wanted) errors.push('WANTED button did not show for a wanted agent');
 if (st.subgroupSel !== 2) errors.push('tapping an agent in a subgroup did not select the pair');
 if (st.views.join() !== 'true,true') errors.push(`camera bookmark V1 did not save and come back: ${st.views}`);

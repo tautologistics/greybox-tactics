@@ -2779,6 +2779,26 @@ function keyboardCamera(dt: number): void {
 const badgeLayer = $('badges');
 const badgePool: HTMLDivElement[] = [];
 const edgePool: HTMLDivElement[] = [];
+const stemPool: HTMLDivElement[] = [];
+/** How high each agent's number floats (metres), eased so it glides as the skyline changes. */
+const labelLift = new Map<number, number>();
+/** Tallest thing (metres) within a few tiles of a world point: buildings, roofs and the raised decks. */
+function skylineNear(x: number, z: number): number {
+  const m = world.map;
+  const cx = Math.floor(x);
+  const cz = Math.floor(z);
+  const deckH = Math.max(m.rail?.h ?? 0, m.skyway?.h ?? 0) / 10 + 1.2;
+  let top = 0;
+  for (let ty = Math.max(0, cz - LABEL_REACH); ty <= Math.min(m.h - 1, cz + LABEL_REACH); ty++) {
+    for (let tx = Math.max(0, cx - LABEL_REACH); tx <= Math.min(m.w - 1, cx + LABEL_REACH); tx++) {
+      const i = ty * m.w + tx;
+      if (m.blocked[i]) top = Math.max(top, (m.height[i] || 10) / 10);
+      else if (m.deck && m.deck[i]) top = Math.max(top, deckH);
+    }
+  }
+  return top;
+}
+const LABEL_REACH = 3;
 function poolGet(pool: HTMLDivElement[], i: number, cls: string, withArrow: boolean): HTMLDivElement {
   let el = pool[i];
   if (!el) {
@@ -2803,22 +2823,39 @@ function poolGet(pool: HTMLDivElement[], i: number, cls: string, withArrow: bool
 function drawOverlays(alpha: number): void {
   let bi = 0;
   let ei = 0;
+  let si = 0;
   const W = rig.w;
   const H = rig.h;
   const inset = 30;
   const topInset = 60;
   const ids = agentList();
-  const place = (x: number, z: number, label: string, cls: string, id: number | null): void => {
-    const p = rig.project(x, 1.15, z);
+  const place = (x: number, z: number, label: string, cls: string, id: number | null, foot = 0, top = 1.15): void => {
+    const p = rig.project(x, foot + 1.15, z);
     const behind = p.z > 1;
-    if (!behind && p.x > 0 && p.x < W && p.y > 0 && p.y < H) {
+    const q = cls === 'inc' ? p : rig.project(x, top, z);
+    if (!behind && q.z <= 1 && q.x > 0 && q.x < W && q.y > 0 && q.y < H) {
       if (cls === 'inc') return;
+      const sel = id !== null && selected.has(id);
       const b = poolGet(badgePool, bi++, 'badge', false);
       b.style.display = 'block';
-      b.style.left = `${p.x}px`;
-      b.style.top = `${p.y}px`;
+      b.style.left = `${q.x}px`;
+      b.style.top = `${q.y}px`;
       b.textContent = label;
-      b.classList.toggle('sel', id !== null && selected.has(id));
+      b.classList.toggle('sel', sel);
+      // a faint line from the number down toward the agent's head, fading out just short of it
+      const head = rig.project(x, foot + 1.9, z);
+      const dx = head.x - q.x;
+      const dy = head.y - q.y;
+      const len = Math.hypot(dx, dy) - 8;
+      if (len > 6 && head.z <= 1) {
+        const st = poolGet(stemPool, si++, 'stem', false);
+        st.style.display = 'block';
+        st.style.left = `${q.x}px`;
+        st.style.top = `${q.y}px`;
+        st.style.height = `${len}px`;
+        st.style.transform = `rotate(${Math.atan2(dy, dx) - Math.PI / 2}rad)`;
+        st.classList.toggle('sel', sel);
+      }
       return;
     }
     let dx = p.x - W / 2;
@@ -2845,11 +2882,18 @@ function drawOverlays(alpha: number): void {
     if (u.kind !== AGENT) return;
     const x = mm(prev[i * 2] + (u.x - prev[i * 2]) * alpha);
     const z = mm(prev[i * 2 + 1] + (u.y - prev[i * 2 + 1]) * alpha);
-    place(x, z, String(ids.indexOf(u.id) + 1), '', u.id);
+    const foot = standY(world.map, u.layer, prev[i * 2] + (u.x - prev[i * 2]) * alpha, prev[i * 2 + 1] + (u.y - prev[i * 2 + 1]) * alpha);
+    // float the number just clear of the local skyline, or a little over the agent's head
+    const want = Math.max(foot + 2.6, skylineNear(x, z) + 1.4);
+    const was = labelLift.get(u.id);
+    const lift = was === undefined ? want : was + (want - was) * 0.12;
+    labelLift.set(u.id, lift);
+    place(x, z, String(ids.indexOf(u.id) + 1), '', u.id, foot, lift);
   });
   for (const inc of knownIncidents()) place(inc.x, inc.z, inc.echo ? '?' : '!', 'inc', null);
   for (let i = bi; i < badgePool.length; i++) badgePool[i].style.display = 'none';
   for (let i = ei; i < edgePool.length; i++) edgePool[i].style.display = 'none';
+  for (let i = si; i < stemPool.length; i++) stemPool[i].style.display = 'none';
 }
 
 function updatePuck(): void {

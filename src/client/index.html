@@ -95,6 +95,8 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
 #badges { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
 .badge { position: absolute; transform: translate(-50%, -100%); font-size: 11px; font-weight: 700; color: #111; background: #cfd0d4; border-radius: 6px; padding: 0 5px; line-height: 16px; }
 .badge.sel { background: var(--acc); }
+.stem { position: absolute; width: 1px; transform-origin: 0 0; pointer-events: none; background: linear-gradient(to bottom, rgba(214, 216, 222, 0.55), rgba(214, 216, 222, 0)); }
+.stem.sel { background: linear-gradient(to bottom, rgba(31, 182, 255, 0.7), rgba(31, 182, 255, 0)); }
 .edge { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: var(--bg2); border: 1px solid var(--acc);
   display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; pointer-events: auto; cursor: pointer; }
 .edge.inc { border-color: var(--red); color: var(--red); }
