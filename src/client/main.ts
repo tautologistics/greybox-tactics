@@ -2171,6 +2171,8 @@ let panSamples: { t: number; dx: number; dz: number }[] = [];
 let lastTap = { t: 0, id: -1 as number | null };
 let mouseIn = false;
 let spaceHeld = false;
+/** Ctrl (or Cmd) as the keyboard last reported it: a fallback for browsers whose pointer events drop the flag. */
+let ctrlHeld = false;
 let spacePanned = false;
 /** The order press came from Ctrl+click (a plain click on an agent still toggles it). */
 let ctrlOrder = false;
@@ -2299,7 +2301,10 @@ canvas.addEventListener('pointerdown', (e) => {
     ctrlOrder = false;
     // Ctrl (or Cmd+Shift) with agents selected gives orders, like the right button:
     // click to send, drag to set the facing and, further out, the width
-    const orderMod = e.button === 0 && !spaceHeld && selected.size > 0 && (e.ctrlKey || (e.metaKey && e.shiftKey));
+    // (on a Mac, Ctrl+click is also the system's right click: some browsers report it as the
+    // right button, some as the left with the flag set, and some drop the flag, so all three count)
+    const ctrl = e.ctrlKey || ctrlHeld;
+    const orderMod = (e.button === 0 || e.button === 2) && !spaceHeld && selected.size > 0 && (ctrl || (e.metaKey && e.shiftKey));
     if (orderMod) {
       mode = 'rightPending';
       ctrlOrder = true;
@@ -2373,6 +2378,14 @@ canvas.addEventListener('pointermove', (e) => {
   }
   const p = ptrs.get(e.pointerId);
   if (!p) return;
+  // the button came up where we never heard it (a Mac's Ctrl+click menu can swallow the release):
+  // finish the order there rather than leave it stuck to the pointer
+  if (p.type === 'mouse' && e.buttons === 0 && (mode === 'rightPending' || mode === 'facing')) {
+    p.x = e.clientX;
+    p.y = e.clientY;
+    finishPointer(e, false);
+    return;
+  }
   const lx = p.x;
   const ly = p.y;
   p.x = e.clientX;
@@ -2527,7 +2540,12 @@ function finishPointer(e: PointerEvent, cancelled: boolean): void {
   canvas.style.cursor = spaceHeld ? 'grab' : '';
 }
 canvas.addEventListener('pointerup', (e) => finishPointer(e, false));
-canvas.addEventListener('pointercancel', (e) => finishPointer(e, true));
+canvas.addEventListener('pointercancel', (e) => {
+  // a mouse order in progress survives the browser cancelling the pointer (a Mac's Ctrl+click
+  // menu can): it finishes when the button is seen up again
+  if (e.pointerType === 'mouse' && (mode === 'rightPending' || mode === 'facing')) return;
+  finishPointer(e, true);
+});
 canvas.addEventListener('pointerleave', (e) => {
   if (e.pointerType === 'mouse') mouseIn = false;
 });
@@ -2584,6 +2602,7 @@ window.addEventListener('keydown', (e) => {
   const tgt = e.target as HTMLElement;
   if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'SELECT')) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  ctrlHeld = e.key === 'Control' || e.ctrlKey;
   if (e.metaKey || e.ctrlKey) return;
   held.add(e.code);
   if (e.repeat) return;
@@ -2736,6 +2755,7 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('keyup', (e) => {
   held.delete(e.code);
+  if (e.key === 'Control' || !e.ctrlKey) ctrlHeld = false;
   if (e.code === 'Space' && spaceHeld) {
     spaceHeld = false;
     if (mode !== 'pan') canvas.style.cursor = '';
@@ -2745,6 +2765,7 @@ window.addEventListener('keyup', (e) => {
 window.addEventListener('blur', () => {
   held.clear();
   spaceHeld = false;
+  ctrlHeld = false;
   canvas.style.cursor = '';
 });
 

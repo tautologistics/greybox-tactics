@@ -52,7 +52,8 @@ try { w.eval(js); } catch (e) { errors.push('eval: ' + e.stack); }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const canvas = w.document.getElementById('view');
 function ptr(type, target, x, y, o = {}) {
-  const e = new w.MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: o.button ?? 0, shiftKey: !!o.shift, altKey: !!o.alt, ctrlKey: !!o.ctrl, metaKey: !!o.meta });
+  const held = type === 'pointerup' || type === 'pointercancel' ? 0 : [1, 4, 2][o.button ?? 0];
+  const e = new w.MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: o.button ?? 0, buttons: o.buttons ?? held, shiftKey: !!o.shift, altKey: !!o.alt, ctrlKey: !!o.ctrl, metaKey: !!o.meta });
   Object.defineProperty(e, 'pointerId', { value: o.id ?? 1 });
   Object.defineProperty(e, 'pointerType', { value: o.type ?? 'mouse' });
   target.dispatchEvent(e);
@@ -136,7 +137,34 @@ console.log(JSON.stringify({ordersAfterMouse, ordersAfterTouch, yaw0, yaw1, pitc
   ptr('pointerdown', canvas, 520, 380, { ctrl: true, shift: true, id: 33 }); ptr('pointerup', canvas, 520, 380, { ctrl: true, shift: true, id: 33 });
   const ch = w.graybox.world.log[w.graybox.world.log.length - 1];
   const ctrlHold = ch.t === 'move' && !!ch.hold;
-  console.log(JSON.stringify({ spacePan, ctrlPan, tilted, zoomed, ctrlDrag, ctrlHold }));
+  // how a Mac's Ctrl+click can arrive: as the right button with Ctrl set, with the release
+  // swallowed by the system menu (cancelled, then seen as a move with no button down), or with
+  // the flag missing from the pointer while the keyboard says Ctrl is down
+  const macDrag = (down, finish) => {
+    const n0 = w.graybox.world.log.length;
+    down();
+    ptr('pointermove', canvas, 540, 420, { id: 34, button: 2 });
+    ptr('pointermove', canvas, 740, 470, { id: 34, button: 2 });
+    finish();
+    const c = w.graybox.world.log[w.graybox.world.log.length - 1];
+    return w.graybox.world.log.length > n0 && c.t === 'move' && c.fx !== undefined;
+  };
+  const macCtrl = [
+    macDrag(() => ptr('pointerdown', canvas, 500, 400, { ctrl: true, button: 2, id: 34 }), () => ptr('pointerup', canvas, 740, 470, { ctrl: true, button: 2, id: 34 })),
+    macDrag(() => ptr('pointerdown', canvas, 500, 400, { ctrl: true, button: 2, id: 34 }), () => {
+      ptr('pointercancel', canvas, 740, 470, { id: 34 });
+      ptr('pointermove', canvas, 742, 471, { id: 34, buttons: 0 });
+    }),
+    macDrag(() => {
+      w.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Control', code: 'ControlLeft', ctrlKey: true, bubbles: true }));
+      ptr('pointerdown', canvas, 500, 400, { id: 34 });
+    }, () => {
+      ptr('pointerup', canvas, 740, 470, { id: 34 });
+      w.dispatchEvent(new w.KeyboardEvent('keyup', { key: 'Control', code: 'ControlLeft', bubbles: true }));
+    }),
+  ];
+  console.log(JSON.stringify({ spacePan, ctrlPan, tilted, zoomed, ctrlDrag, ctrlHold, macCtrl }));
+  if (macCtrl.some((ok) => !ok)) errors.push('a Mac-style Ctrl+drag did not send a move with facing: ' + JSON.stringify(macCtrl));
   if (!ctrlDrag) errors.push('Ctrl+drag with a selection did not send a move with facing: ' + JSON.stringify(cd));
   if (!ctrlHold) errors.push('Ctrl+Shift+click did not make a hold point: ' + JSON.stringify(ch));
   if (spacePan < 1) errors.push('Space+drag did not pan');
