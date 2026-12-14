@@ -52,7 +52,7 @@ const spring = (part: 'body' | 'hands', partLabel: string): Slider[] => [
   },
 ];
 
-const scale = (key: 'lean' | 'armSwing' | 'bob' | 'lift' | 'stride' | 'recoil', label: string, hint: string, max = 3): Slider => ({
+const scale = (key: 'lean' | 'armSwing' | 'armLoop' | 'bob' | 'lift' | 'kick' | 'reach' | 'crouch' | 'stride' | 'recoil', label: string, hint: string, max = 3): Slider => ({
   label,
   hint,
   min: 0,
@@ -65,10 +65,14 @@ const scale = (key: 'lean' | 'armSwing' | 'bob' | 'lift' | 'stride' | 'recoil', 
 const SLIDERS: Slider[] = [
   ...spring('body', 'Body'),
   ...spring('hands', 'Hands'),
-  scale('lean', 'Torso lean', 'Forward lean with speed and inward lean on bends.'),
+  scale('lean', 'Lean', 'Torso lean forward with speed, and the whole body tipping into bends.'),
   scale('armSwing', 'Arm swing', 'How far the arms swing against the legs.'),
+  scale('armLoop', 'Arm loop', 'How far the hands go round a loop (forward high, back low) instead of a straight line.'),
   scale('bob', 'Pelvis bob', 'How much the hips rise and fall each step.'),
   scale('lift', 'Step height', 'How high each foot lifts while swinging.'),
+  scale('kick', 'Heel kick', 'How high and far back the heel comes up as the foot leaves the ground.'),
+  scale('reach', 'Foot reach', 'How far the foot reaches out past its landing spot before coming down.'),
+  scale('crouch', 'Knee bend', 'How low the hips sit, bending the knees.'),
   scale('stride', 'Stride length', 'Length of each step; the pace changes to keep the same speed.', 2),
   scale('recoil', 'Recoil', 'How hard each shot kicks the hands and chest.', 4),
   {

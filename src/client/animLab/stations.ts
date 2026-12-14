@@ -22,6 +22,14 @@ export interface LabTune {
   bob: number;
   /** Foot lift per step, 1 = as designed. */
   lift: number;
+  /** Heel kick at the start of each swing, 1 = as designed. */
+  kick: number;
+  /** How far a foot reaches ahead before landing, 1 = as designed. */
+  reach: number;
+  /** Bent knees (pelvis below standing), 1 = as designed. */
+  crouch: number;
+  /** How far the hands go round a loop instead of straight forward and back, 1 = as designed. */
+  armLoop: number;
   /** Stride length, 1 = as designed. */
   stride: number;
   /** Time scale for every station: 0.25 is slow motion. */
@@ -42,6 +50,10 @@ export const LAB_DEFAULTS: LabTune = {
   armSwing: 1,
   bob: 1,
   lift: 1,
+  kick: 1,
+  reach: 1,
+  crouch: 1,
+  armLoop: 1,
   stride: 1,
   timeScale: 1,
   kneeLimit: 150,
@@ -65,6 +77,10 @@ export abstract class Station {
   };
   /** Set by a station that jumped its figure, so springs don't fly across. */
   protected teleported = true;
+  /** Where the body is along its path this frame. The springs work on each
+   *  part's place relative to this point, so a figure moving at a steady speed
+   *  doesn't trail behind its feet; they smooth the bob, sway, lean and kicks. */
+  protected readonly root = new THREE.Vector3();
 
   readonly label: string;
   readonly origin: THREE.Vector3;
@@ -88,18 +104,20 @@ export abstract class Station {
 
   update(dt: number, tune: LabTune): void {
     const raw = this.targets(dt, tune);
+    const root = this.root;
+    const rel = (p: THREE.Vector3): THREE.Vector3 => p.clone().sub(root);
     const s = this.springs;
     if (this.teleported) {
-      s.pelvis.reset(raw.pelvis);
-      s.chest.reset(raw.chest);
-      s.head.reset(raw.head);
-      s.handL.reset(raw.handL);
-      s.handR.reset(raw.handR);
+      s.pelvis.reset(rel(raw.pelvis));
+      s.chest.reset(raw.chest.clone().sub(raw.pelvis));
+      s.head.reset(raw.head.clone().sub(raw.chest));
+      s.handL.reset(rel(raw.handL));
+      s.handR.reset(rel(raw.handR));
       this.teleported = false;
     }
     // the chest and head keep their offsets from the pelvis while springing,
     // so a lagging pelvis doesn't stretch the spine
-    const pelvis = s.pelvis.update(raw.pelvis, dt, tune.body).clone();
+    const pelvis = s.pelvis.update(rel(raw.pelvis), dt, tune.body).clone().add(root);
     const chestOffset = s.chest.update(raw.chest.clone().sub(raw.pelvis), dt, tune.body).clone().setLength(BODY.spine);
     const chest = pelvis.clone().add(chestOffset);
     const headOffset = s.head.update(raw.head.clone().sub(raw.chest), dt, tune.body).clone().setLength(BODY.neck);
@@ -110,8 +128,8 @@ export abstract class Station {
         pelvis,
         chest,
         head: chest.clone().add(headOffset),
-        handL: s.handL.update(raw.handL, dt, tune.hands).clone(),
-        handR: s.handR.update(raw.handR, dt, tune.hands).clone(),
+        handL: s.handL.update(rel(raw.handL), dt, tune.hands).clone().add(root),
+        handR: s.handR.update(rel(raw.handR), dt, tune.hands).clone().add(root),
       },
       tune.kneeLimit,
       tune.elbowLimit,
@@ -140,14 +158,16 @@ class Track {
     return 2 * this.straight + 2 * Math.PI * this.radius;
   }
 
-  /** Position and heading `s` metres round the loop. The first straight runs
-   *  along +x at z = -radius, centred on x = 0. */
-  at(s: number): { pos: THREE.Vector3; heading: THREE.Vector3; turn: number } {
+  /** Position and heading `s` metres round the loop, and on the bends the
+   *  curvature (1 / radius) and the unit direction to the bend's centre. The
+   *  first straight runs along +x at z = -radius, centred on x = 0. */
+  at(s: number): { pos: THREE.Vector3; heading: THREE.Vector3; turn: number; inward: THREE.Vector3 } {
     const L = this.length;
     let d = ((s % L) + L) % L;
     const half = this.straight / 2;
     const arc = Math.PI * this.radius;
-    if (d < this.straight) return { pos: new THREE.Vector3(-half + d, 0, -this.radius), heading: new THREE.Vector3(1, 0, 0), turn: 0 };
+    const none = new THREE.Vector3();
+    if (d < this.straight) return { pos: new THREE.Vector3(-half + d, 0, -this.radius), heading: new THREE.Vector3(1, 0, 0), turn: 0, inward: none };
     d -= this.straight;
     if (d < arc) {
       const a = -Math.PI / 2 + d / this.radius;
@@ -155,16 +175,18 @@ class Track {
         pos: new THREE.Vector3(half + Math.cos(a) * this.radius, 0, Math.sin(a) * this.radius),
         heading: new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)),
         turn: 1 / this.radius,
+        inward: new THREE.Vector3(-Math.cos(a), 0, -Math.sin(a)),
       };
     }
     d -= arc;
-    if (d < this.straight) return { pos: new THREE.Vector3(half - d, 0, this.radius), heading: new THREE.Vector3(-1, 0, 0), turn: 0 };
+    if (d < this.straight) return { pos: new THREE.Vector3(half - d, 0, this.radius), heading: new THREE.Vector3(-1, 0, 0), turn: 0, inward: none };
     d -= this.straight;
     const a = Math.PI / 2 + d / this.radius;
     return {
       pos: new THREE.Vector3(-half + Math.cos(a) * this.radius, 0, Math.sin(a) * this.radius),
       heading: new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)),
       turn: 1 / this.radius,
+      inward: new THREE.Vector3(-Math.cos(a), 0, -Math.sin(a)),
     };
   }
 }
@@ -205,26 +227,44 @@ export class LoopStation extends Station {
       duty: this.gait.duty,
       lift: this.gait.lift * tune.lift,
       bob: this.gait.bob * tune.bob,
+      kick: this.gait.kick * tune.kick,
+      reach: this.gait.reach * tune.reach,
+      crouch: this.gait.crouch * tune.crouch,
     };
     this.distance += gait.speed * dt;
-    const { pos, heading, turn } = this.track.at(this.distance);
+    const { pos, heading, turn, inward } = this.track.at(this.distance);
     pos.y = this.ground.height(pos.x, pos.z);
+    this.root.copy(pos);
     const pelvis = this.walker.update(dt, pos, heading, gait, this.ground);
     const right = new THREE.Vector3().crossVectors(heading, UP).normalize();
-    // lean forward into speed and inward on the bends (left turns: centre on the left)
+    // Banking: on a bend the whole body tips toward the bend's centre from the
+    // feet up, by the angle that balances the turn (tan = v^2 / (g r)), scaled
+    // down as people tend to. The pelvis moves inward; the torso keeps the line.
+    const bank = tune.lean * 0.7 * Math.atan((gait.speed * gait.speed * turn) / 9.8);
+    pelvis.addScaledVector(inward, (pelvis.y - pos.y) * Math.tan(bank));
+    // lean forward into speed
     const forward = tune.lean * (0.04 + 0.025 * gait.speed);
-    const side = -tune.lean * Math.atan((gait.speed * gait.speed * turn) / 9.8) * 0.6;
-    const [chest, head] = torso(pelvis, heading, right, forward, side);
-    // each arm swings against its leg: the left hand is furthest back as the left foot lands
-    const swingPhase = Math.cos(2 * Math.PI * (this.walker.phase - (1 - gait.duty)));
-    const swing = tune.armSwing * (this.running ? 0.28 : 0.2) * swingPhase;
-    const hand = (side: number, along: number): THREE.Vector3 => {
-      const shoulder = chest.clone().addScaledVector(right, side * BODY.shoulderHalf);
-      if (this.running) {
-        // elbows bent near square: hands about waist high, close to the body
-        return shoulder.addScaledVector(UP, -0.42).addScaledVector(heading, 0.12 + along).addScaledVector(right, -side * 0.05);
-      }
-      return shoulder.addScaledVector(UP, -0.55).addScaledVector(heading, along).addScaledVector(right, side * 0.04);
+    const sideways = inward.dot(right) < 0 ? -bank : bank;
+    const [chest, head] = torso(pelvis, heading, right, forward, sideways);
+    // Arms swing opposite the legs: the left hand is furthest back as the left
+    // foot lands. Each hand goes round a loop rather than straight forward and
+    // back: higher in front, lower behind, crossing a little toward the middle
+    // as it comes forward.
+    const theta = 2 * Math.PI * (this.walker.phase - (1 - gait.duty));
+    const swing = tune.armSwing * (this.running ? 0.24 : 0.2);
+    const shape = this.running
+      ? { drop: 0.4, ahead: 0.12, rise: 0.14, cup: 0.05, loop: 0.07, cross: 0.07 }
+      : { drop: 0.56, ahead: 0, rise: 0.02, cup: 0.05, loop: 0.025, cross: 0.03 };
+    const hand = (side: number, angle: number): THREE.Vector3 => {
+      // f: -1 hand fully back, 1 fully forward
+      const f = -Math.cos(angle);
+      const loop = tune.armLoop * shape.loop * Math.sin(angle);
+      const up = shape.rise * f * tune.armSwing + shape.cup * f * f + loop;
+      return chest
+        .clone()
+        .addScaledVector(right, side * (BODY.shoulderHalf + 0.04) - side * shape.cross * Math.max(0, f) * tune.armSwing)
+        .addScaledVector(UP, -shape.drop + up)
+        .addScaledVector(heading, shape.ahead + swing * f);
     };
     return {
       pelvis,
@@ -233,8 +273,8 @@ export class LoopStation extends Station {
       facing: heading,
       footL: this.walker.feet[0].at.clone(),
       footR: this.walker.feet[1].at.clone(),
-      handL: hand(-1, -swing),
-      handR: hand(1, swing),
+      handL: hand(-1, theta),
+      handR: hand(1, theta + Math.PI),
     };
   }
 }
@@ -309,7 +349,7 @@ export class StairsStation extends LoopStation {
   constructor(origin: THREE.Vector3) {
     const track = new Track(7, 1.6);
     const stairs = new Stairs(-2.4, 2.4, -1.6, 0.6);
-    super('Stairs', origin, track, { speed: 1.3, stride: 0.7, duty: 0.62, lift: 0.1, bob: 0.025 }, false, stairs);
+    super('Stairs', origin, track, { speed: 1.3, stride: 0.7, duty: 0.62, lift: 0.08, bob: 0.025, kick: 0.4, reach: 0.1, crouch: 0.02 }, false, stairs);
     this.stairs = stairs;
     this.group.add(stairs.mesh());
   }
@@ -519,8 +559,8 @@ function keyed(keys: [number, THREE.Vector3][], t: number): THREE.Vector3 {
 export function makeStations(): Station[] {
   const gap = 9;
   return [
-    new LoopStation('Walk', new THREE.Vector3(-2 * gap, 0, 0), new Track(4, 1.6), { speed: 1.4, stride: 0.7, duty: 0.62, lift: 0.08, bob: 0.03 }, false),
-    new LoopStation('Run', new THREE.Vector3(-gap, 0, 0), new Track(5, 2.4), { speed: 4.2, stride: 1.25, duty: 0.38, lift: 0.22, bob: 0.05 }, true),
+    new LoopStation('Walk', new THREE.Vector3(-2 * gap, 0, 0), new Track(4, 1.6), { speed: 1.4, stride: 0.7, duty: 0.62, lift: 0.06, bob: 0.025, kick: 0.5, reach: 0.12, crouch: 0.02 }, false),
+    new LoopStation('Run', new THREE.Vector3(-gap, 0, 0), new Track(5, 2.4), { speed: 4.2, stride: 1.25, duty: 0.38, lift: 0.1, bob: 0.04, kick: 1, reach: 0.12, crouch: 0.06 }, true),
     new StairsStation(new THREE.Vector3(0, 0, 0)),
     new LadderStation(new THREE.Vector3(gap, 0, 0)),
     new ShootStation(new THREE.Vector3(2 * gap, 0, 0)),

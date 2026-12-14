@@ -345,23 +345,29 @@ Settings > Animation lab, or opening the page with `#animlab` at the end of its 
 
 Five grey stick figures (about 1.8 m tall) each do one thing, in a row 9 m apart:
 - Walk: a loop of two 4 m straights and 1.6 m half circles at 1.4 m/s.
-- Run: a 5 m by 2.4 m loop at 4.2 m/s, feet on the ground 38% of each stride (62% walking), elbows bent, hands near the waist.
+- Run: a 5 m by 2.4 m loop at 4.2 m/s, feet on the ground 38% of each stride (62% walking).
 - Stairs: a loop whose first straight crosses four steps up (0.17 m rise, 0.3 m tread), a landing and four down. On the stairs the figure slows to half speed and takes one tread per step, easing in and out over a metre; each foot lands in the middle of a tread.
 - Ladder: a 3 m ladder against a wall, rungs every 0.3 m. One hand and the opposite foot move up two rungs together, then the other pair; four moves up, a pause, four down, a pause, again.
 - Shoot and reload: in a fighting stance aiming at a post 6 m off, three shots (each kicks the hands up and back and the chest back), then the gun dips, the support hand goes to the magazine well, takes the magazine out, goes to a belt pouch, puts a new one in, racks the handle and goes back to the foregrip. 6 s per cycle.
 
-How a figure is posed each frame: the station says where the pelvis, chest, head, hands and feet should be; springs make the body and hands follow those points instead of jumping to them; two-bone IK places the knees and elbows (bending toward a pole point, never folding past the bend limit, stopping short when a target is out of reach). The gait decides when each foot lifts (a foot swings while its share of the stride is not on the ground), where it lands (ahead of the body by half a stride plus what the body covers during the swing, on the ground's height), how high it lifts, and the pelvis height from the planted feet with a rise and fall each step.
+How a figure is posed each frame: the station says where the pelvis, chest, head, hands and feet should be; springs make the body and hands follow those points instead of jumping to them; two-bone IK places the knees and elbows (bending toward a pole point, never folding past the bend limit, stopping short when a target is out of reach). The springs act on each part's place relative to the point the figure is at on its path, so a figure moving at a steady speed doesn't trail behind its feet; they smooth the bob, sway, lean and kicks.
+
+The gait decides when each foot lifts (a foot swings while its share of the stride is not on the ground) and where it lands (ahead of the body by half a stride plus what the body covers during the swing, on the ground's height). A swinging foot follows a curve, not a straight line: it leaves the ground going up and a little back (the heel kick), travels forward high, reaches a little past its landing spot and comes down onto it. Stepping up onto a stair adds the rise to the curve so the toe clears the edge. The pelvis sits a little below standing height (bent knees, more when running) and rises and falls each step: walking, it is highest with the planted foot under it; running, it is lowest then and highest while both feet are off the ground.
+
+The hands swing opposite the legs (a hand is furthest back as the foot on its side lands) and go round a loop rather than straight forward and back: forward on a higher path, back on a lower one, crossing a little toward the middle as they come forward. Running hands are near the waist with the elbows bent and the loop larger.
+
+On a bend the whole body tips toward the bend's centre from the feet up, by 70% of the angle that balances the turn (tan = speed² / (9.8 × radius)): the pelvis moves inward and the torso keeps the same line.
 
 Panel sliders (defaults in brackets; kept in the browser between visits, not part of Tuning or the replay):
 - Body speed (3 Hz), damping (0.7), anticipation (0.5): the spring on the pelvis, chest and head. Damping below 1 overshoots and wobbles, 1 settles without overshoot, above 1 is slow. Anticipation above 1 leads the motion, below 0 winds up the other way first.
 - Hands speed (5 Hz), damping (0.6), anticipation (1).
-- Torso lean (1), Arm swing (1), Pelvis bob (1), Step height (1), Stride length (1), Recoil (1): multipliers on the designed values.
+- Lean (forward lean with speed and the tip into bends), Arm swing, Arm loop, Pelvis bob, Step height, Heel kick, Foot reach, Knee bend, Stride length, Recoil: multipliers on the designed values, all 1.
 - Knee bend limit (150°), Elbow bend limit (155°): the furthest each joint may fold.
 - Time scale (1): slow motion below 1.
 
 Buttons: Back to game; All and one per station to point the camera there (drag to orbit, wheel or pinch to zoom); Settings to show or hide the panel; Show or hide joint markers; Reset all; Copy settings (the values as text, to paste into a message).
 
-Why: Chris, 2026-12-14: "a couple different stations on the test platform or test area, each one doing a type of engagement with the environment, walking, climbing up steps, climbing up a ladder, running, reloading. And if there's a dialogue or a way to then mess with the parameters, such as the the dampening of joints and the weights or the springs on them ... Think of it as a spike or proof of concept." The springs are the second-order system (speed, damping, anticipation) common in procedural animation, so each slider has one plain meaning.
+Why: Chris, 2026-12-14: "a couple different stations on the test platform or test area, each one doing a type of engagement with the environment, walking, climbing up steps, climbing up a ladder, running, reloading. And if there's a dialogue or a way to then mess with the parameters, such as the the dampening of joints and the weights or the springs on them ... Think of it as a spike or proof of concept." The springs are the second-order system (speed, damping, anticipation) common in procedural animation, so each slider has one plain meaning. Swing curve, arm loop and banking, Chris after the first look: walking "looks really stiff-legged and stilted"; a foot should go "from the rear to the front position, and not just be a direct line, because it's more like shuffling, but instead be given a direction or an arc"; running arms looked "like a choo-choo train ... the hand movement needs to be more of a circular, not just forward, back"; on corners "the whole body should lean in to counteract the centripetal forces."
 
 Code: src/client/animLab/lab.ts (openAnimLab, the sliders), stations.ts (the five stations, LAB_DEFAULTS), gait.ts (Walker), springs.ts (SpringPoint), ik.ts (solveTwoBone), figure.ts (Figure, BODY); src/client/loop.ts (runFrame skips while `game.lab`).
 
