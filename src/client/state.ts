@@ -63,7 +63,6 @@ export const game = {
   awareKey: '' as string,
   zoneKey: 0 as number,
   lootDrops: [] as Drop[],
-  lootAgent: 0 as number,
   /** Location order waiting for its tap (0 = none). */
   dutyArmed: 0 as number,
   /** A location order being dragged out: centre in metres, radius in mm. */

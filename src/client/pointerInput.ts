@@ -6,13 +6,13 @@
 import { type Ptr, game, type Mode } from './state.ts';
 import { $ } from './dom.ts';
 import { rig, selected, scene, canvas } from './stage.ts';
-import { slotOffsets } from '../sim/index.ts';
+import { slotOffsets, unitById, vehicleById } from '../sim/index.ts';
 import { previewFor, orderAt, inMap, wantQueue, orderMove, DUTY_DEFAULT_R, giveDuty, DUTY_MIN_R, DUTY_MAX_R } from './orders.ts';
 import { rangePlace } from './worldSetup.ts';
 import { pickAgent, toggleSelected, setSelection, withGroup, focusSelection, selectInRect } from './selection.ts';
 import { lootAtSpot, openLoot } from './lootPanel.ts';
 import { settings } from './settings.ts';
-import { boardTap } from './boarding.ts';
+import { boardTap, enterCar } from './boarding.ts';
 import { refreshButtons } from './controls.ts';
 
 
@@ -108,10 +108,27 @@ export function endDutyDrag(): void {
   game.dutyPreview = null;
 }
 
+/** If this agent rides a car and agents on foot are selected, send them to climb in. */
+function enterTappedCar(riderId: number): boolean {
+  const rider = unitById(game.world, riderId);
+  if (!rider || rider.ride <= 0) return false;
+  const onFoot = [...selected].some((id) => {
+    const unit = unitById(game.world, id);
+    return !!unit && unit.hp > 0 && !unit.ride;
+  });
+  const car = onFoot ? vehicleById(game.world, rider.ride) : undefined;
+  if (!car) return false;
+  enterCar(car);
+  return true;
+}
+
 export function tapAt(x: number, y: number, add: boolean, radius: number): void {
   if (rangePlace(x, y)) return;
   const id = pickAgent(x, y, radius);
   const now = performance.now();
+  // Riders are picked where their car is, so a tap on an occupied squad car lands on a
+  // rider. With agents on foot selected, that tap means "get in", not "select the riders".
+  if (id !== null && !add && enterTappedCar(id)) return;
   if (id !== null) {
     if (add) toggleSelected(id);
     else setSelection(withGroup(id));

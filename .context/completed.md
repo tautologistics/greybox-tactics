@@ -1,5 +1,13 @@
 # Completed
 
+- 2026-12-14: Group pick-up and joining an occupied car (Chris). The pick-up
+  list considers every selected agent on foot (every agent if none selected):
+  each gun goes to the agent with room it suits best (fills a range band the
+  agent lacks, then long guns to good aim and shotguns to poor aim, then
+  lightest load, then nearest); Pick up all shares the spot out, heaviest guns
+  placed first, one loot command per agent. Rows say which agent takes each.
+  Tapping a squad car whose riders are picked, with agents on foot selected,
+  sends those agents in instead of selecting the riders. Smoke covers both.
 - 2026-12-14: Pick-up list is tap-to-take (Chris chose it over tick boxes).
   Tapping guns or a body lists every shown gun within 1.5 m of that spot, even
   one; tapping a row sends the nearest (selected) agent for it; Pick up all at

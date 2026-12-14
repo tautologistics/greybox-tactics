@@ -405,8 +405,13 @@ st.stanceRow = w.document.querySelectorAll('[data-stance].on').length;
     gw.vision.seen[carTile(car)] = 1;
     gw.vision.version++;
   }
+  // all but one get in first; the last one then joins them by tapping the occupied car
+  // an earlier step leaves an agent held, and held agents stay put until released
+  for (const u of ag4) u.hold = 0;
+  const firstIn = ag4.slice(0, Math.min(3, ag4.length - 1));
+  const late = ag4[firstIn.length];
   w.graybox.selected.clear();
-  for (const u of ag4) w.graybox.selected.add(u.id);
+  for (const u of firstIn) w.graybox.selected.add(u.id);
   w.graybox.rig.target.x = car.x / 1000;
   w.graybox.rig.target.z = car.y / 1000;
   Object.assign(w.graybox.rig.target, { pitch: 1.5, dist: 40 });
@@ -424,12 +429,27 @@ st.stanceRow = w.document.querySelectorAll('[data-stance].on').length;
     const ec = gw.log[gw.log.length - 1];
     st.enterCmd = ec.t;
     if (ec.t !== 'enter') errors.push('tapping a car did not send the squad in: ' + ec.t);
-    for (const u of ag4) { u.x = car.x; u.y = car.y; u.path = []; u.moving = false; u.legs = []; }
-    if (w.graybox.paused) w.document.getElementById('pauseBtn').click();
-    // generous waits: on a busy CI machine jsdom frames come slowly
-    for (let i = 0; i < 60 && car.riders.length < ag4.length; i++) await sleep(50);
+    const climbIn = async (units) => {
+      for (const u of units) { u.x = car.x; u.y = car.y; u.path = []; u.moving = false; u.legs = []; }
+      if (w.graybox.paused) w.document.getElementById('pauseBtn').click();
+      // generous waits: on a busy CI machine jsdom frames come slowly
+      for (let i = 0; i < 60 && units.some((u) => u.ride !== car.id); i++) await sleep(50);
+    };
+    const carState = () => JSON.stringify({ burn: car.burn, wreck: car.wreck, mode: car.mode, tick: gw.tick, paused: w.graybox.paused, agents: ag4.map((u) => [u.hp, u.board, u.ride, u.hold, u.moving, Math.round(Math.hypot(u.x - car.x, u.y - car.y))]) });
+    await climbIn(firstIn);
+    if (car.riders.length !== firstIn.length) errors.push('agents did not climb into the car: ' + car.riders.length + ' ' + carState());
+    // an agent on foot tapping the occupied car (where its riders are picked) climbs in too
+    w.graybox.selected.clear();
+    w.graybox.selected.add(late.id);
+    const riderAt = w.graybox.rig.project(car.x / 1000, 0.45, car.y / 1000);
+    ptr('pointerdown', canvas, riderAt.x, riderAt.y, { id: 46 }); ptr('pointerup', canvas, riderAt.x, riderAt.y, { id: 46 });
+    const joinCmd = gw.log[gw.log.length - 1];
+    st.joinCmd = [joinCmd.t, joinCmd.ids?.join(), w.graybox.selected.has(late.id)];
+    if (joinCmd.t !== 'enter' || joinCmd.ids?.[0] !== late.id) errors.push('tapping an occupied car did not send the selected agent in: ' + st.joinCmd);
+    await climbIn([late]);
     st.riders = car.riders.length;
-    if (car.riders.length !== Math.min(4, ag4.length)) errors.push('agents did not climb into the car: ' + car.riders.length + ' ' + JSON.stringify({ burn: car.burn, wreck: car.wreck, mode: car.mode, tick: gw.tick, paused: w.graybox.paused, agents: ag4.map((u) => [u.hp, u.board, u.ride, Math.round(Math.hypot(u.x - car.x, u.y - car.y))]) }));
+    if (car.riders.length !== firstIn.length + 1) errors.push('the late agent did not climb into the occupied car: ' + car.riders.length + ' ' + carState());
+    for (const u of [...firstIn, late]) w.graybox.selected.add(u.id);
     const exitBtn = w.document.getElementById('exitBtn');
     for (let i = 0; i < 40 && exitBtn.hidden; i++) await sleep(50);
     if (exitBtn.hidden) errors.push('no Exit car button while riding');
@@ -643,6 +663,13 @@ if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stan
   for (const k of [0, 2, 3]) gw.drops.push({ id: gw.nextDrop++, from: body.id, weapon: k, ammo: 5, x: body.x, y: body.y, tick: gw.tick });
   // a loose gun a metre off belongs to the same spot
   gw.drops.push({ id: gw.nextDrop++, from: 0, weapon: 1, ammo: 5, x: body.x + 1000, y: body.y, tick: gw.tick });
+  // two agents selected, the first with no free slot: the second must take the guns
+  const other = gw.units.find((u) => u.kind === 0 && u.hp > 0 && !u.ride && u.id !== a.id);
+  const savedKit = [...a.inv];
+  a.inv = [0, 1, 2, 3];
+  w.graybox.selected.clear();
+  w.graybox.selected.add(a.id);
+  if (other) w.graybox.selected.add(other.id);
   const list = w.graybox.lootAtSpot(body.x / 1000, body.y / 1000);
   // the guns the list offers are also drawn on the ground
   await sleep(120);
@@ -656,19 +683,23 @@ if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stan
   const oneId = firstRow ? Number(firstRow.dataset.drop) : -1;
   firstRow?.click();
   const oneCmd = gw.log[gw.log.length - 1];
-  const oneSent = oneCmd.t === 'loot' && oneCmd.drops.length === 1 && oneCmd.drops[0] === oneId;
+  const oneSent = oneCmd.t === 'loot' && oneCmd.drops.length === 1 && oneCmd.drops[0] === oneId && oneCmd.ids[0] !== a.id;
   const closedAfterOne = !d.getElementById('lootSheet').classList.contains('open');
   // Pick up all sends one agent for everything that fits
   w.graybox.openLoot(list);
+  const logBefore = gw.log.length;
   d.getElementById('lootAllBtn').click();
-  const allCmd = gw.log[gw.log.length - 1];
-  const allSent = allCmd.t === 'loot' ? allCmd.drops.length : 0;
+  const allCmds = gw.log.slice(logBefore).filter((c) => c.t === 'loot');
+  const allSent = allCmds.reduce((n, c) => n + c.drops.length, 0);
+  const fullAgentSent = allCmds.some((c) => c.ids[0] === a.id);
+  a.inv = savedKit;
   const closed = !d.getElementById('lootSheet').classList.contains('open');
-  console.log(JSON.stringify({ loot: { open, rows, allLabel, oneSent, closedAfterOne, allSent, closed, drawn } }));
+  console.log(JSON.stringify({ loot: { open, rows, allLabel, oneSent, closedAfterOne, allSent, fullAgentSent, closed, drawn } }));
   if (list.length !== 4 || !open || rows !== 4) errors.push('tapping guns on the ground did not list the four at that spot: ' + list.length + ' ' + rows);
   if (drawn < list.length) errors.push('weapons at a spot were not drawn on the ground: ' + drawn + ' of ' + list.length);
   if (!oneSent || !closedAfterOne) errors.push('tapping a weapon in the list did not send an agent for it');
   if (allSent < 1 || !closed) errors.push('Pick up all did not send an agent');
+  if (fullAgentSent) errors.push('Pick up all sent the agent with no free slot');
   gw.drops.length = 0;
   for (const u of gw.units) {
     u.pickup = 0;

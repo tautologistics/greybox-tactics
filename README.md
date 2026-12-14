@@ -82,8 +82,9 @@ The in-game `?` button lists every control. Short version:
   range. The agent chips show the gun in hand.
 - **Pick-up list:** tap guns on the ground or the body they lie by (agents
   selected or not) to list everything at that spot. Tap a gun to send the
-  nearest agent for it, or Pick up all to have one agent fetch everything it
-  can carry, in turn. Settings can turn off picking up by
+  selected agent it suits best who has room for it, or Pick up all to share
+  out everything that fits. Suits best means: fills a range the agent has no
+  gun for, then long guns to good shots, then the lightest load. Settings can turn off picking up by
   walking over guns, so agents take only what you send them for.
 - **Wanted level:** hurting people raises up to four stars. From two stars
   police come in bigger, better-armed squads and keep sending more after you;
