@@ -116,10 +116,15 @@ The in-game `?` button lists every control. Short version:
   after about 18 s. They hunt anyone they see shooting, agents included, then
   leave a quiet scene. Toggle in Settings. A WANTED button counts down while any agent is wanted.
   Police have a suspicion meter like the gangs': an agent they saw while wanted
-  stays known by sight until the meter cools out of their view, and Pursue
-  agents (guns up, closing in) make them suspicious; Engage agents carrying
-  openly don't (Tuning > Police > Awareness), and Covert agents pass unnoticed.
-  The AWARE badge shows POLICE when it's them.
+  stays known by sight, and Pursue agents (guns up, closing in) make them
+  suspicious; Engage agents carrying openly don't (Tuning > Police >
+  Awareness), and Covert agents pass unnoticed. Recognition wears off: once the
+  wanted level is back to 0, about 45 s after they came to know the agents the
+  meter starts to drain even while they watch, half again as fast while every
+  agent on foot is Covert. Agents treat officers as a threat only while wanted
+  or while an officer is going after them (shooting at an agent, or out
+  hunting agents its squad knows); being recognised alone is no reason to open
+  fire. The AWARE badge shows POLICE when it's them.
 - **Mission:** each city has a target (gold ring, gold diamond on the minimap)
   held by three guards. Take it down, then get every agent still standing into
   the green ring at extraction. The objective bar under the speed buttons, or

@@ -3,10 +3,11 @@
 // gang.
 
 import { STAT_EFFECT } from '../content/agents.ts';
-import { AWARE, REACTION, SQUAD_LINK, STANCES, UNIT_TYPES, ZONE } from '../content/combat.ts';
+import { AWARE, POLICE_AWARE, REACTION, SQUAD_LINK, STANCES, UNIT_TYPES, ZONE } from '../content/combat.ts';
 import type { EventKind } from '../content/events.ts';
 import { senseIncident } from './civilians.ts';
 import { COVERT } from './cover.ts';
+import { wantedLevel } from './police.ts';
 import { chasePoint } from './gangs.ts';
 import { clearLine, floorOf, isEnemy, viewBonus } from './lineOfFire.ts';
 import { statDelta } from './loadout.ts';
@@ -94,13 +95,28 @@ export function watchful(world: World, group: number): boolean {
   return false;
 }
 
-/** Drain each squad's meter once it has stopped hunting and nobody sees the agents. */
+/**
+ * Drain each squad's meter once it has stopped hunting and nobody sees the
+ * agents. Police recognition also wears off while they watch, once the wanted
+ * level is back to 0 and POLICE_AWARE.forget has passed since they came to know the agents,
+ * faster while the whole squad is Covert.
+ */
 export function coolHeat(world: World): void {
   if (!world.heat.length) return;
   const hunting = new Set<number>();
   for (const unit of world.units) if ((unit.kind === HOSTILE || unit.kind === POLICE) && unit.hp > 0 && unit.alert) hunting.add(unit.group);
+  // an active wanted level (any agent wanted, or points not yet drained) holds every face in memory
+  const anyWanted = wantedLevel(world) > 0;
+  let allCovert = true;
+  for (const unit of world.units) if (unit.kind === AGENT && unit.hp > 0 && !unit.ride && unit.stance !== COVERT) allCovert = false;
+  const policeDrain = allCovert ? idiv(AWARE.decay * POLICE_AWARE.covertForget, 100) : AWARE.decay;
   for (const heat of world.heat) {
     if (!heat.meter) continue;
+    if (heat.knownAt !== undefined && !anyWanted && world.tick - heat.knownAt > POLICE_AWARE.forget) {
+      heat.meter = Math.max(0, heat.meter - policeDrain);
+      if (!heat.meter) heat.knownAt = undefined; // a stranger again
+      continue;
+    }
     if (hunting.has(heat.group) && heat.meter >= AWARE.know) continue;
     if (world.tick - heat.seen > AWARE.hold) heat.meter = Math.max(0, heat.meter - AWARE.decay);
   }

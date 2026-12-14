@@ -230,7 +230,8 @@ export const AWARE = {
  * Police awareness, on the same meter as a gang's (AWARE: know, suspect, hold,
  * decay, investigate). An officer who sees an agent who is wanted (fired
  * lately) fills the squad's meter at once: from then on the squad knows those
- * agents by sight, wanted or not, until the meter drains out of sight. Agents
+ * agents by sight, wanted or not, until the meter drains (out of sight, or
+ * after `forget` once nobody is wanted). Agents
  * in Pursue stance (closing in, guns up) fill it while watched, slowly at
  * the edge of view and fast up close; Engage agents only at readyPct of that
  * (0: carrying openly is no crime here); Covert agents pass for people on the
@@ -241,6 +242,15 @@ export const POLICE_AWARE = {
   gainFar: 15,
   gainNear: 60,
   readyPct: 0,
+  /**
+   * Recognition wears off (Chris, 2026-12-14): once the wanted level is 0 and this
+   * many ticks have passed since the squad came to know the agents (saw one
+   * wanted, or its meter filled), the meter drains by AWARE.decay a tick even
+   * while officers can see them, so the agents become strangers again.
+   */
+  forget: 900,
+  /** Drain speed, percent of normal, while every agent on foot is Covert. */
+  covertForget: 150,
 };
 
 /** Gangs on the street. Distances mm, speeds mm per tick, times ticks. */

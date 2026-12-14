@@ -80,6 +80,8 @@ addTunable('Police', 'Response', 'POLICE', POLICE_RESPONSE, 'scene', 'm', 'Fresh
 addTunable('Police', 'Awareness', 'POLICE_AWARE', POLICE_AWARE, 'gainFar', 'pts', 'Suspicion per look, far', 'Meter added per look at a Pursue agent at the edge of sight. Covert agents add nothing. Thresholds and cooling are the gangs\' (Gangs > Awareness).');
 addTunable('Police', 'Awareness', 'POLICE_AWARE', POLICE_AWARE, 'gainNear', 'pts', 'Suspicion per look, close', 'Meter added per look at a Pursue agent right next to them.');
 addTunable('Police', 'Awareness', 'POLICE_AWARE', POLICE_AWARE, 'readyPct', '%', 'Suspicion of Engage agents', 'How suspicious police get of Engage agents, percent of Pursue. 0: carrying openly is no crime.');
+addTunable('Police', 'Awareness', 'POLICE_AWARE', POLICE_AWARE, 'forget', 's', 'Recognition wears off after', 'Once the wanted level is back to 0, police start to forget the agents\' faces this long after they came to know them, even while watching them.');
+addTunable('Police', 'Awareness', 'POLICE_AWARE', POLICE_AWARE, 'covertForget', '%', 'Forgetting speed in Covert', 'How fast that recognition fades while every agent on foot is Covert, percent of normal.');
 addTunable('Police', 'Wanted', 'POLICE', POLICE_RESPONSE, 'wanted', 's', 'Wanted for', 'Anyone seen firing is wanted this long. Gangs also recognise a Covert agent who fired within this time.');
 addTunable('Police', 'Wanted', 'POLICE', POLICE_RESPONSE, 'search', 's', 'Gives up the hunt after', 'How long officers hunt a wanted unit they have lost sight of.');
 addTunable('Police', 'Wanted', 'cop', cop, 'spot', 'm', 'Sight range', 'How far an officer notices a wanted agent in Engage stance.');

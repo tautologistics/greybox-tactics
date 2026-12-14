@@ -29,6 +29,7 @@ export function hashWorld(world: World): string {
     hasher.int(heat.y);
     hasher.int(heat.fed);
     hasher.int(heat.told ?? -1);
+    hasher.int(heat.knownAt ?? -1);
   }
   hasher.int(world.posture[0]);
   hasher.int(world.posture[1]);

@@ -22,9 +22,24 @@ export function isEnemy(world: World, shooter: Unit, target: Unit): boolean {
   if (target.ride > 0 && !vehicleById(world, target.ride)) return false;
   // police go after anyone seen shooting, and those wanted fight back
   if (shooter.kind === POLICE) return target.kind !== POLICE && (policeFoe(world, target) || policeKnows(world, shooter.group, target));
+  // agents fight police only while wanted, or when an officer is going after
+  // them: shooting at an agent, or out hunting agents its squad recognises
+  // (Chris, 2026-12-14: recognition alone is no reason to open fire)
+  if (target.kind === POLICE && shooter.kind === AGENT) return policeFoe(world, shooter) || policeEngaging(world, target, shooter);
   if (target.kind === POLICE) return policeFoe(world, shooter) || policeKnows(world, target.group, shooter);
   if (shooter.kind === HOSTILE && target.kind === AGENT) return (world.posture[0] !== 0 || shooter.alert > 0) && knowsAgent(world, shooter.group, target);
   return shooter.kind === AGENT && target.kind === HOSTILE;
+}
+
+/** The officer is going after agents: shooting at one, or alerted and hunting
+ *  agents its squad knows by sight. */
+export function policeEngaging(world: World, officer: Unit, agent: Unit): boolean {
+  if (!officer.alert) return false;
+  if (officer.target) {
+    const aim = world.units.find((unit) => unit.id === officer.target);
+    if (aim && aim.kind === AGENT) return true;
+  }
+  return policeKnows(world, officer.group, agent);
 }
 
 /** An agent in a car may shoot: a passenger, or the driver once it has stopped. */

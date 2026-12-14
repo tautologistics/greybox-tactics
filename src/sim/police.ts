@@ -278,7 +278,12 @@ export function policeWatch(world: World, unit: Unit): void {
   const wanted = spotWanted(world, unit);
   if (wanted) {
     if (wanted.kind === AGENT) {
-      heat.meter = AWARE.max;
+      // seen wanted: known by sight, starting the clock again; merely
+      // recognised: the squad goes after it, but that doesn't renew recognition
+      if (policeFoe(world, wanted)) {
+        heat.meter = AWARE.max;
+        heat.knownAt = world.tick;
+      }
       heat.seen = world.tick;
       heat.x = wanted.x;
       heat.y = wanted.y;
@@ -311,7 +316,10 @@ export function policeWatch(world: World, unit: Unit): void {
   if (world.tick - heat.fed < 4 && heat.fed) return;
   heat.fed = world.tick;
   heat.meter = Math.min(AWARE.max, heat.meter + gain);
-  if (heat.meter >= AWARE.max) alertGroup(world, unit.group, sus.x, sus.y);
+  if (heat.meter >= AWARE.max) {
+    heat.knownAt = world.tick;
+    alertGroup(world, unit.group, sus.x, sus.y);
+  }
 }
 
 export function policeThink(world: World, unit: Unit): void {

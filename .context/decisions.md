@@ -548,3 +548,10 @@ them. Stances are now Covert, Engage (the default) and Pursue.
   target is down. Tests that move agents by hand call `setPost`.
 - Effective ranges: pistol 12 m, SMG 10 m, long rifle 28 m, shotgun 7 m,
   machine pistol 8 m. Starting numbers; prone is an idea for later.
+
+## 2026-12-14 Police as a threat; recognition wears off
+- Chris: "Engagement with police would be if there's an active, like, wanted level, or a police the actor actively engages... I'd also like to have a cooldown period on police recognition of observed agents... being in covert mode should accelerate that a little bit."
+- Agents count an officer as an enemy only while that agent is wanted (policeFoe), or while the officer is going after agents: shooting at one, or alert with its squad knowing the agent (policeEngaging in lineOfFire.ts). Recognition alone (policeKnows) no longer makes agents open fire. Police still shoot agents they know by sight; gang/police relations unchanged.
+- Heat.knownAt marks when a police squad came to know the agents (saw one wanted, or the meter filled). Seeing a recognised but not wanted agent alerts the squad but no longer refills the meter, so recognition can lapse.
+- coolHeat: once wantedLevel is 0 and POLICE_AWARE.forget (900 ticks, 45 s) has passed since knownAt, the meter drains by AWARE.decay per tick even in view; POLICE_AWARE.covertForget (150%) while every agent on foot is Covert. knownAt clears when the meter hits 0. Both tunable.
+- Took "active wanted level" to mean the squad's wanted level (wantedLevel > 0) for the forgetting clock, and the agent's own wanted time for who agents may fire on. Engage stance itself left alone: Chris is still thinking it over.

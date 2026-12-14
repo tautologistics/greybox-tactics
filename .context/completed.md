@@ -184,3 +184,4 @@
   wall-aware slots, Hungarian assignment, arrive-together pacing, civilians,
   practice alerts, snapshot/restore, replays, sim CLI, 23 tests.
 - 2026-12-12: Feasibility and technology plan (`feasibility-and-tech-plan.md`).
+- 2026-12-14: Agents fight police only while wanted or when an officer is going after them; police recognition wears off after 45 s with no wanted level, faster in Covert (test/policeRecognition.test.ts).
