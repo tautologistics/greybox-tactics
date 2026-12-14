@@ -43,8 +43,13 @@ export interface LabTune {
     lean: number;
   };
   shoot: {
-    /** Strength of each shot's kick on the hands and chest, 1 = as designed. */
-    recoil: number;
+    /** Each shot's push straight back along the barrel: speed given to the
+     *  chest (and with it the shoulder and seated stock), m/s. */
+    kickBack: number;
+    /** Each shot's tip of the muzzle up, pivoting on the butt: peak angle,
+     *  degrees. Separate from the push back because a long, heavy gun rises
+     *  less than a pistol for the same push; each gun can have its own pair. */
+    muzzleRise: number;
     /** Lean of the torso into the gun, 1 = as designed. */
     lean: number;
   };
@@ -63,7 +68,7 @@ export const LAB_DEFAULTS: LabTune = {
   run: { speed: 4.2, stride: 1.25, duty: 0.38, lift: 0.12, bob: 0.04, kick: 1, reach: 0.12, crouch: 0.06, ...UPPER },
   stairs: { speed: 1.3, stride: 0.7, duty: 0.62, lift: 0.08, bob: 0.025, kick: 0.4, reach: 0.1, crouch: 0.02, ...UPPER },
   ladder: { speed: 1.1, lean: 1 },
-  shoot: { recoil: 1, lean: 1 },
+  shoot: { kickBack: 0.9, muzzleRise: 6, lean: 1 },
 };
 
 /** A deep copy of the defaults, to edit. */
@@ -511,7 +516,6 @@ export class LadderStation extends Station {
 
 /** When the three shots go off in each cycle, seconds. */
 const SHOT_TIMES = [0.6, 0.95, 1.3];
-/** Peak muzzle rise from one shot at Recoil 1, radians (about 6 degrees). */
 const MUZZLE_RISE = 0.1;
 
 /** How far the shooter's body turns right of the target, radians. */
@@ -544,7 +548,7 @@ export class ShootStation extends Station {
     for (let i = 0; i < SHOT_TIMES.length; i++) {
       if (c >= SHOT_TIMES[i] && this.shotsFired === i) {
         this.shotsFired++;
-        this.kick(new THREE.Vector3(), this.facing.clone().multiplyScalar(-0.9 * tune.shoot.recoil));
+        this.kick(new THREE.Vector3(), this.facing.clone().multiplyScalar(-tune.shoot.kickBack));
       }
     }
     // A bladed stance: the body turned 30 degrees to the right of the target,
@@ -559,7 +563,7 @@ export class ShootStation extends Station {
     // Each shot also tips the muzzle up and back down, pivoting on the butt in
     // the shoulder: a quick rise peaking 60 ms after the shot.
     const sinceShot = this.shotsFired > 0 ? c - SHOT_TIMES[this.shotsFired - 1] : 99;
-    const rise = tune.shoot.recoil * MUZZLE_RISE * (sinceShot / 0.06) * Math.exp(1 - sinceShot / 0.06);
+    const rise = THREE.MathUtils.degToRad(tune.shoot.muzzleRise) * (sinceShot / 0.06) * Math.exp(1 - sinceShot / 0.06);
     const aim = this.facing.clone().add(new THREE.Vector3(0, Math.tan(rise) - 0.45 * lower, 0)).normalize();
     // Aiming, the stock's butt sits against the front of the right shoulder
     // and the gun hand is wherever that puts the pistol grip. Lowered for the

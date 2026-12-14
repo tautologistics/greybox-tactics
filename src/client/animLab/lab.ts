@@ -100,7 +100,8 @@ const GROUPS: { title: string; station?: string; sliders: Slider[] }[] = [
     title: 'Shoot and reload',
     station: 'Shoot and reload',
     sliders: [
-      num('Recoil', 'How hard each shot kicks the hands and chest (1 = as designed).', 0, 4, 0.05, (t) => t.shoot.recoil, (t, v) => (t.shoot.recoil = v)),
+      num('Push back', 'Each shot\'s push straight back along the barrel, moving shoulder and gun together (m/s).', 0, 4, 0.05, (t) => t.shoot.kickBack, (t, v) => (t.shoot.kickBack = v)),
+      num('Muzzle rise', 'How far each shot tips the muzzle up, pivoting on the stock (degrees at the peak).', 0, 30, 0.5, (t) => t.shoot.muzzleRise, (t, v) => (t.shoot.muzzleRise = v)),
       num('Lean', 'Torso lean into the gun (1 = as designed).', 0, 3, 0.05, (t) => t.shoot.lean, (t, v) => (t.shoot.lean = v)),
     ],
   },

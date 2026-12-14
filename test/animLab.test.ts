@@ -127,7 +127,8 @@ describe('lab stations', () => {
 
   it('keeps the stock at the shoulder through the shots, pushes back along the barrel and lifts the muzzle', () => {
     const tune = freshTune();
-    tune.shoot.recoil = 4;
+    tune.shoot.kickBack = 3.6;
+    tune.shoot.muzzleRise = 24;
     const shoot = find(makeStations(), 'Shoot and reload');
     const fig = shoot.figure as unknown as { joints: THREE.Mesh[]; gun: THREE.Group };
     let startZ = 0;
