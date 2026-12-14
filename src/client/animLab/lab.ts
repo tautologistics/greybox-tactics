@@ -10,6 +10,7 @@ import { CameraRig } from '../camera.ts';
 import { wheelCamera } from '../wheelCamera.ts';
 import { game } from '../state.ts';
 import { freshTune, type LabTune, makeStations, type Station } from './stations.ts';
+import { WORKINGS_KEY } from './workings.ts';
 
 // v2: settings grouped per animation; the older flat save is not read
 const STORE_KEY = 'greybox.animLab.v2';
@@ -65,6 +66,8 @@ const move = (k: MoveKey): Slider[] => [
   num('Time on the ground', 'Share of each stride a foot is planted. Above 0.5 walks (both feet down for a moment); below 0.5 runs (both feet off the ground).', 0.2, 0.8, 0.01, (t) => t[k].duty, (t, v) => (t[k].duty = v)),
   num('Foot lift (m)', 'How high the swinging foot is carried; the heel kick and the pass under the body scale from it.', 0, 0.4, 0.01, (t) => t[k].lift, (t, v) => (t[k].lift = v)),
   num('Heel kick', 'How high the heel comes up behind just after the foot leaves the ground: 0 lifts straight up, 1 is a runner\'s kick.', 0, 2, 0.05, (t) => t[k].kick, (t, v) => (t[k].kick = v)),
+  num('Foot loop', 'How far the foot circles back behind the hips as the heel comes up, before coming through (1 = as designed; 0 comes straight forward under an arch).', 0, 3, 0.05, (t) => t[k].footLoop, (t, v) => (t[k].footLoop = v)),
+  num('Hips forward (m)', 'How far ahead of the middle of each foot\'s time on the ground the hips are carried: feet land this much closer.', -0.2, 0.3, 0.01, (t) => t[k].hipLead, (t, v) => (t[k].hipLead = v)),
   num('Foot reach', 'How far the foot reaches past its landing spot before coming down, as a share of a step.', 0, 0.5, 0.01, (t) => t[k].reach, (t, v) => (t[k].reach = v)),
   num('Knee bend (m)', 'How far the hips sit below standing, bending the knees.', 0, 0.3, 0.01, (t) => t[k].crouch, (t, v) => (t[k].crouch = v)),
   num('Hip bob (m)', 'How far the hips rise and fall each step.', 0, 0.15, 0.005, (t) => t[k].bob, (t, v) => (t[k].bob = v)),
@@ -145,6 +148,10 @@ const STYLE = `
 #animLab .row label { display: flex; justify-content: space-between; }
 #animLab .row input { width: 100%; }
 #animLab .row p { margin: 2px 0 0; font-size: 11px; color: #8a909a; }
+#animLab .key { position: absolute; left: 8px; bottom: 8px; max-width: 330px; background: rgba(30,31,36,.92); border: 1px solid #3a3d44; border-radius: 12px; padding: 8px 10px; font-size: 12px; pointer-events: none; }
+#animLab .key div { display: flex; gap: 8px; align-items: baseline; margin: 2px 0; }
+#animLab .key span { flex: 0 0 auto; width: 14px; height: 4px; border-radius: 2px; transform: translateY(-2px); }
+@media (max-width: 640px) { #animLab .key { bottom: auto; top: 96px; max-width: 60%; } }
 @media (max-width: 640px) { #animLab .panel { left: 8px; width: auto; top: auto; height: 45%; } }
 `;
 
@@ -298,6 +305,28 @@ export function openAnimLab(): void {
     stepOnce = true;
   });
   stepBtn.title = 'Pause and move on one frame (a 60th of a second of animation)';
+  const workingsBtn = button('Show workings', () => {
+    tune.showWorkings = !tune.showWorkings;
+    save();
+    showWorkings();
+  });
+  workingsBtn.title = 'Draw how each pose is worked out: paths, springs, joint steering and limits';
+  const key = document.createElement('div');
+  key.className = 'key';
+  for (const [colour, text] of WORKINGS_KEY) {
+    const line = document.createElement('div');
+    const swatch = document.createElement('span');
+    swatch.style.background = colour;
+    line.append(swatch, text);
+    key.appendChild(line);
+  }
+  root.appendChild(key);
+  const showWorkings = (): void => {
+    workingsBtn.textContent = tune.showWorkings ? 'Hide workings' : 'Show workings';
+    workingsBtn.classList.toggle('on', tune.showWorkings);
+    key.style.display = tune.showWorkings ? '' : 'none';
+  };
+  showWorkings();
   const panelBtn = button('Settings', () => {
     panel.classList.toggle('hide');
     panelBtn.classList.toggle('on', !panel.classList.contains('hide'));

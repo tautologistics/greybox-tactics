@@ -157,4 +157,43 @@ describe('lab stations', () => {
     expect(sideways).toBeLessThan(0.01);
     expect(rise).toBeGreaterThan(0.2);
   });
+
+  it('keeps a swinging foot within the leg\'s reach, knee bent, walking and running', () => {
+    for (const name of ['Walk', 'Run']) {
+      const tune = freshTune();
+      const station = find(makeStations(), name);
+      const walker = (station as unknown as { walker: { feet: { swinging: boolean }[] } }).walker;
+      let worstMiss = 0;
+      let bentMidSwing = 180;
+      for (let i = 0; i < 240; i++) {
+        station.update(1 / 60, tune);
+        const legs = station.figure.solved.slice(0, 2);
+        legs.forEach((leg, side) => {
+          if (!walker.feet[side].swinging) return;
+          worstMiss = Math.max(worstMiss, leg.end.distanceTo(leg.target));
+          bentMidSwing = Math.min(bentMidSwing, leg.interior);
+        });
+      }
+      // the foot goes where it is sent, and the knee folds as it comes through
+      expect(worstMiss).toBeLessThan(0.03);
+      expect(bentMidSwing).toBeLessThan(name === 'Run' ? 80 : 125);
+    }
+  });
+
+  it('draws the workings when asked and nothing when not', () => {
+    const tune = freshTune();
+    const run = find(makeStations(), 'Run');
+    for (let i = 0; i < 60; i++) run.update(1 / 60, tune);
+    expect(run.workings.group.visible).toBe(false);
+    tune.showWorkings = true;
+    for (let i = 0; i < 60; i++) run.update(1 / 60, tune);
+    expect(run.workings.group.visible).toBe(true);
+    let drawn = 0;
+    run.workings.group.traverse((o) => {
+      if (o instanceof THREE.Line && o.geometry.drawRange.count > 0) drawn++;
+    });
+    // four paths and the springs, steering and plumb lines
+    expect(drawn).toBeGreaterThanOrEqual(5);
+  });
 });
+

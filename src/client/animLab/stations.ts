@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { BODY, Figure, FOREGRIP, type PoseTargets, seatedGrip } from './figure.ts';
 import { type GaitTune, type Ground, Walker } from './gait.ts';
 import { SpringPoint, type SpringTune } from './springs.ts';
+import { Workings } from './workings.ts';
 
 /** A walking or running figure's settings: its gait in real units, and the
  *  upper body as multipliers (1 = as designed). */
@@ -33,6 +34,8 @@ export interface LabTune {
   /** Furthest an elbow may fold, degrees. */
   elbowLimit: number;
   showJoints: boolean;
+  /** Draw how each pose is worked out: paths, springs, joint steering and limits. */
+  showWorkings: boolean;
   walk: MoveTune;
   run: MoveTune;
   stairs: MoveTune;
@@ -64,9 +67,10 @@ export const LAB_DEFAULTS: LabTune = {
   kneeLimit: 150,
   elbowLimit: 155,
   showJoints: true,
-  walk: { speed: 1.4, stride: 0.7, duty: 0.62, lift: 0.06, bob: 0.025, kick: 0.5, reach: 0.12, crouch: 0.02, ...UPPER },
-  run: { speed: 4.2, stride: 1.25, duty: 0.38, lift: 0.12, bob: 0.04, kick: 1, reach: 0.12, crouch: 0.06, ...UPPER },
-  stairs: { speed: 1.3, stride: 0.7, duty: 0.62, lift: 0.08, bob: 0.025, kick: 0.4, reach: 0.1, crouch: 0.02, ...UPPER },
+  showWorkings: false,
+  walk: { speed: 1.4, stride: 0.7, duty: 0.62, lift: 0.06, bob: 0.025, kick: 0.5, reach: 0.12, crouch: 0.02, footLoop: 1, hipLead: 0.05, ...UPPER },
+  run: { speed: 4.2, stride: 1.25, duty: 0.38, lift: 0.12, bob: 0.03, kick: 1, reach: 0.08, crouch: 0.08, footLoop: 1, hipLead: 0.12, ...UPPER },
+  stairs: { speed: 1.3, stride: 0.7, duty: 0.62, lift: 0.08, bob: 0.025, kick: 0.4, reach: 0.1, crouch: 0.02, footLoop: 1, hipLead: 0, ...UPPER },
   ladder: { speed: 1.1, lean: 1 },
   shoot: { kickBack: 0.9, muzzleRise: 6, lean: 1 },
 };
@@ -83,6 +87,9 @@ const UP = new THREE.Vector3(0, 1, 0);
 export abstract class Station {
   readonly group = new THREE.Group();
   readonly figure = new Figure();
+  readonly workings = new Workings();
+  /** The chest as last drawn, where a shot's push arrow starts. */
+  private lastChest = new THREE.Vector3();
   private readonly springs = {
     pelvis: new SpringPoint(),
     chest: new SpringPoint(),
@@ -105,6 +112,17 @@ export abstract class Station {
     this.origin = origin;
     this.group.position.copy(origin);
     this.group.add(this.figure.group);
+    this.group.add(this.workings.group);
+  }
+
+  /** Where each swinging foot will land, for the workings overlay. */
+  protected plannedLandings(): THREE.Vector3[] {
+    return [];
+  }
+
+  /** Floor height under a point, for the workings' plumb line. */
+  protected floorAt(_at: THREE.Vector3): number {
+    return 0;
   }
 
   /** Where the parts should be this frame, in the station's own space. */
@@ -115,6 +133,7 @@ export abstract class Station {
     this.springs.handL.kick(hands);
     this.springs.handR.kick(hands);
     this.springs.chest.kick(chest);
+    this.workings.kick(this.lastChest, chest);
   }
 
   update(dt: number, tune: LabTune): void {
@@ -136,19 +155,28 @@ export abstract class Station {
     const chestOffset = s.chest.update(raw.chest.clone().sub(raw.pelvis), dt, tune.body).clone().setLength(BODY.spine);
     const chest = pelvis.clone().add(chestOffset);
     const headOffset = s.head.update(raw.head.clone().sub(raw.chest), dt, tune.body).clone().setLength(BODY.neck);
+    const head = chest.clone().add(headOffset);
+    const handL = s.handL.update(rel(raw.handL), dt, tune.hands).clone().add(root);
+    const handR = s.handR.update(rel(raw.handR), dt, tune.hands).clone().add(root);
     this.figure.showJoints(tune.showJoints);
-    this.figure.pose(
-      {
-        ...raw,
-        pelvis,
-        chest,
-        head: chest.clone().add(headOffset),
-        handL: s.handL.update(rel(raw.handL), dt, tune.hands).clone().add(root),
-        handR: s.handR.update(rel(raw.handR), dt, tune.hands).clone().add(root),
-      },
-      tune.kneeLimit,
-      tune.elbowLimit,
-    );
+    this.figure.pose({ ...raw, pelvis, chest, head, handL, handR }, tune.kneeLimit, tune.elbowLimit);
+    this.lastChest.copy(chest);
+    this.workings.show(tune.showWorkings);
+    this.workings.update(dt, {
+      springs: [
+        [raw.pelvis, pelvis],
+        // the chest and head spring on their offsets, so aim them from the
+        // sprung part below, as the springs do
+        [pelvis.clone().add(raw.chest.clone().sub(raw.pelvis)), chest],
+        [chest.clone().add(raw.head.clone().sub(raw.chest)), head],
+        [raw.handL, handL],
+        [raw.handR, handR],
+      ],
+      limbs: this.figure.solved,
+      landings: this.plannedLandings(),
+      pelvis,
+      floor: this.floorAt(pelvis),
+    });
   }
 }
 
@@ -247,6 +275,14 @@ export class LoopStation extends Station {
     this.group.add(trackLine(track));
   }
 
+  protected override plannedLandings(): THREE.Vector3[] {
+    return this.walker.feet.map((foot) => (foot.swinging ? foot.target.clone() : null)).filter((p): p is THREE.Vector3 => p !== null);
+  }
+
+  protected override floorAt(at: THREE.Vector3): number {
+    return this.ground.height(at.x, at.z);
+  }
+
   /** How much to scale speed and stride at this point of the loop (1 = as
    *  set), how far ahead of the path to carry the hips (metres) and how much
    *  more to lean the torso forward (radians). */
@@ -309,6 +345,8 @@ export class LoopStation extends Station {
       facing: heading,
       footL: this.walker.feet[0].at.clone(),
       footR: this.walker.feet[1].at.clone(),
+      footPitchL: this.walker.feet[0].pitch,
+      footPitchR: this.walker.feet[1].pitch,
       handL: hand(-1, theta),
       handR: hand(1, theta + Math.PI),
     };

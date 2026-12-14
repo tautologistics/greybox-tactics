@@ -40,6 +40,10 @@ export interface PoseTargets {
   facing: THREE.Vector3;
   footL: THREE.Vector3;
   footR: THREE.Vector3;
+  /** Each foot's heel raised this many radians (negative: toe raised);
+   *  left out, flat. */
+  footPitchL?: number;
+  footPitchR?: number;
   handL: THREE.Vector3;
   handR: THREE.Vector3;
   kneePoleL?: THREE.Vector3;
@@ -61,6 +65,19 @@ export interface PoseTargets {
 
 const UP = new THREE.Vector3(0, 1, 0);
 
+/** A drawn foot, from the ankle: the toe 16 cm ahead and 6.4 cm down, the heel
+ *  5 cm behind; the sole is 8 cm below the ankle. */
+export const FOOT = { toe: 0.16, heel: 0.05, sole: 0.064 };
+
+/** Where a point of the foot is, from the ankle, with the heel raised by
+ *  `pitch` radians (negative: toe raised): rotated about the ankle's
+ *  side-to-side axis. Returns [forward, up]. */
+export function footPoint(forward: number, up: number, pitch: number): [number, number] {
+  const c = Math.cos(pitch);
+  const s = Math.sin(pitch);
+  return [forward * c + up * s, -forward * s + up * c];
+}
+
 /** The pistol grip's place with the stock's butt against the front of the
  *  right shoulder (4 cm ahead of the joint, 3 cm in toward the chest, 2 cm
  *  down) and the gun pointing `along`. */
@@ -75,12 +92,30 @@ export function seatedGrip(shoulderR: THREE.Vector3, right: THREE.Vector3, along
 /** How far ahead of the pistol grip the support hand holds the foregrip. */
 export const FOREGRIP = 0.2;
 
+/** How one limb was solved in the last pose, for drawing the workings. */
+export interface LimbSolve {
+  root: THREE.Vector3;
+  middle: THREE.Vector3;
+  end: THREE.Vector3;
+  /** Where the hand or ankle was asked to go. */
+  target: THREE.Vector3;
+  /** The point the knee or elbow was steered toward. */
+  pole: THREE.Vector3;
+  /** Angle inside the knee or elbow, degrees: 180 straight. */
+  interior: number;
+  /** Furthest the joint may fold, degrees (180 - interior at the limit). */
+  limit: number;
+}
+
 /** One drawn figure. */
 export class Figure {
   readonly group = new THREE.Group();
   private readonly segments: THREE.Mesh[] = [];
   private readonly joints: THREE.Mesh[] = [];
   private readonly head: THREE.Mesh;
+  /** The four limbs as the last pose solved them: left leg, right leg, left
+   *  arm, right arm. */
+  readonly solved: LimbSolve[] = [];
   private readonly gun: THREE.Group;
   private readonly gunMag: THREE.Mesh;
   private readonly handMag: THREE.Mesh;
@@ -90,8 +125,8 @@ export class Figure {
   constructor(colour = 0xb8bcc4) {
     const limb = new THREE.MeshStandardMaterial({ color: colour, roughness: 0.8 });
     const joint = new THREE.MeshStandardMaterial({ color: 0xe0a040, roughness: 0.6 });
-    // thighs, shins, feet, spine, neck, shoulders, hips, upper arms, forearms
-    for (let i = 0; i < 14; i++) {
+    // thighs, shins, feet (top and sole), spine, neck, shoulders, hips, upper arms, forearms
+    for (let i = 0; i < 16; i++) {
       const mesh = new THREE.Mesh(this.segmentGeo, limb);
       mesh.castShadow = true;
       this.segments.push(mesh);
@@ -152,8 +187,10 @@ export class Figure {
     const kneePole = (hip: THREE.Vector3): THREE.Vector3 => hip.clone().addScaledVector(t.facing, 1).add(new THREE.Vector3(0, -0.3, 0));
     const elbowPole = (shoulder: THREE.Vector3, side: number): THREE.Vector3 =>
       shoulder.clone().addScaledVector(t.facing, -0.6).addScaledVector(right, 0.4 * side).add(new THREE.Vector3(0, -0.5, 0));
-    const [kneeL, footEndL] = solveTwoBone(hipL, ankleL, t.kneePoleL ?? kneePole(hipL), BODY.thigh, BODY.shin, kneeLimit);
-    const [kneeR, footEndR] = solveTwoBone(hipR, ankleR, t.kneePoleR ?? kneePole(hipR), BODY.thigh, BODY.shin, kneeLimit);
+    const poleKL = t.kneePoleL ?? kneePole(hipL);
+    const poleKR = t.kneePoleR ?? kneePole(hipR);
+    const [kneeL, footEndL] = solveTwoBone(hipL, ankleL, poleKL, BODY.thigh, BODY.shin, kneeLimit);
+    const [kneeR, footEndR] = solveTwoBone(hipR, ankleR, poleKR, BODY.thigh, BODY.shin, kneeLimit);
     let handL = t.handL;
     let handR = t.handR;
     if (t.aim && t.seated) {
@@ -162,10 +199,36 @@ export class Figure {
       handR = t.handR.clone().lerp(grip, t.seated);
       handL = t.handL.clone().lerp(grip.addScaledVector(along, FOREGRIP), t.seated);
     }
-    const [elbowL, wristL] = solveTwoBone(shoulderL, handL, t.elbowPoleL ?? elbowPole(shoulderL, -1), BODY.upperArm, BODY.forearm, elbowLimit);
-    const [elbowR, wristR] = solveTwoBone(shoulderR, handR, t.elbowPoleR ?? elbowPole(shoulderR, 1), BODY.upperArm, BODY.forearm, elbowLimit);
-    const toeL = footEndL.clone().addScaledVector(t.facing, 0.16).add(new THREE.Vector3(0, -BODY.ankle * 0.8, 0));
-    const toeR = footEndR.clone().addScaledVector(t.facing, 0.16).add(new THREE.Vector3(0, -BODY.ankle * 0.8, 0));
+    const poleEL = t.elbowPoleL ?? elbowPole(shoulderL, -1);
+    const poleER = t.elbowPoleR ?? elbowPole(shoulderR, 1);
+    const [elbowL, wristL] = solveTwoBone(shoulderL, handL, poleEL, BODY.upperArm, BODY.forearm, elbowLimit);
+    const [elbowR, wristR] = solveTwoBone(shoulderR, handR, poleER, BODY.upperArm, BODY.forearm, elbowLimit);
+    const limb = (root: THREE.Vector3, middle: THREE.Vector3, end: THREE.Vector3, target: THREE.Vector3, pole: THREE.Vector3, limit: number): LimbSolve => ({
+      root,
+      middle,
+      end,
+      target: target.clone(),
+      pole,
+      interior: (root.clone().sub(middle).angleTo(end.clone().sub(middle)) * 180) / Math.PI,
+      limit,
+    });
+    this.solved.length = 0;
+    this.solved.push(
+      limb(hipL, kneeL, footEndL, ankleL, poleKL, kneeLimit),
+      limb(hipR, kneeR, footEndR, ankleR, poleKR, kneeLimit),
+      limb(shoulderL, elbowL, wristL, handL, poleEL, elbowLimit),
+      limb(shoulderR, elbowR, wristR, handR, poleER, elbowLimit),
+    );
+    // the foot from the ankle: top of the foot down to the toes, and the sole
+    // from heel to toes, tipped by the foot's pitch
+    const footAt = (ankle: THREE.Vector3, forward: number, up: number, pitch: number): THREE.Vector3 => {
+      const [f, u] = footPoint(forward, up, pitch);
+      return ankle.clone().addScaledVector(t.facing, f).addScaledVector(UP, u);
+    };
+    const toeL = footAt(footEndL, FOOT.toe, -FOOT.sole, t.footPitchL ?? 0);
+    const toeR = footAt(footEndR, FOOT.toe, -FOOT.sole, t.footPitchR ?? 0);
+    const heelL = footAt(footEndL, -FOOT.heel, -FOOT.sole, t.footPitchL ?? 0);
+    const heelR = footAt(footEndR, -FOOT.heel, -FOOT.sole, t.footPitchR ?? 0);
     const pairs: [THREE.Vector3, THREE.Vector3, number][] = [
       [hipL, kneeL, 0.06],
       [kneeL, footEndL, 0.05],
@@ -173,6 +236,8 @@ export class Figure {
       [kneeR, footEndR, 0.05],
       [footEndL, toeL, 0.035],
       [footEndR, toeR, 0.035],
+      [heelL, toeL, 0.03],
+      [heelR, toeR, 0.03],
       [t.pelvis, t.chest, 0.09],
       [t.chest, t.head, 0.04],
       [shoulderL, shoulderR, 0.05],

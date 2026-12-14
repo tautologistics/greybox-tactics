@@ -1,11 +1,12 @@
 // Foot placement for walking and running: each foot stays planted on the
-// ground until its turn to step, then swings along a curve (heel up and back
-// first, then forward and down, like half a water drop) to a spot ahead of
-// where the body will be. The body's height bobs with the steps and rises or
-// sinks with the ground under the feet, so stairs need no special motion.
+// ground until its turn to step (the heel peeling up over the toes at the end),
+// then swings round a loop drawn relative to the hips (heel up behind, through
+// under the body, out ahead and back down) to a spot ahead of where the body
+// will be. The body's height bobs with the steps and rises or sinks with the
+// ground under the feet, so stairs need no special motion.
 
 import * as THREE from 'three';
-import { BODY } from './figure.ts';
+import { BODY, FOOT, footPoint } from './figure.ts';
 
 /** The floor a walker treads on. */
 export interface Ground {
@@ -38,6 +39,14 @@ export interface GaitTune {
   reach: number;
   /** How far the pelvis sits below standing height, metres: bent knees. */
   crouch: number;
+  /** How far behind the hips the foot circles as it comes up, before coming
+   *  through, as a multiple of the designed amount (1). 0 brings it straight
+   *  forward under an arch. */
+  footLoop: number;
+  /** How far ahead of the middle of the planted foot's stance the hips are
+   *  carried, metres: feet land this much closer, so the body is over or ahead
+   *  of the foot that bears it. */
+  hipLead: number;
 }
 
 interface Foot {
@@ -48,9 +57,23 @@ interface Foot {
   /** Where the current swing will land, chosen at lift-off. */
   target: THREE.Vector3;
   swinging: boolean;
-  /** Where the foot is drawn this frame. */
+  /** Where the foot is drawn this frame (the ground under the ankle). */
   at: THREE.Vector3;
+  /** At lift-off, where the foot was from the body's ground point. */
+  fromRel: THREE.Vector3;
+  /** Heel raised this many radians (negative: toe raised). */
+  pitch: number;
+  /** The heel's raise at lift-off, to carry on smoothly into the swing. */
+  fromPitch: number;
+  /** The floor height the foot left from (its ankle may be higher, the heel
+   *  having peeled up). */
+  fromFloor: number;
 }
+
+/** How far the heel has come up by the moment the foot leaves the ground. */
+const TOE_OFF = 0.5;
+/** Share of the stance, from its end, over which the heel peels up. */
+const HEEL_PEEL = 0.35;
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -64,7 +87,7 @@ export class Walker {
     const right = new THREE.Vector3().crossVectors(heading, UP).normalize();
     const make = (side: number): Foot => {
       const at = start.clone().addScaledVector(right, side * BODY.hipHalf);
-      return { planted: at.clone(), stance: 0.5, from: at.clone(), target: at.clone(), swinging: false, at };
+      return { planted: at.clone(), stance: 0.5, from: at.clone(), target: at.clone(), swinging: false, at, fromRel: new THREE.Vector3(), pitch: 0, fromPitch: 0, fromFloor: at.y };
     };
     this.feet = [make(-1), make(1)];
   }
@@ -82,7 +105,12 @@ export class Walker {
       const local = (((this.phase + i * 0.5) % 1) + 1) % 1;
       const swingingNow = local < swing && tune.speed > 0.01;
       const wasSwinging = foot.swinging;
-      if (swingingNow && !wasSwinging) foot.from.copy(foot.at);
+      if (swingingNow && !wasSwinging) {
+        foot.from.copy(foot.at);
+        foot.fromRel.subVectors(foot.at, body).setY(0);
+        foot.fromPitch = foot.pitch;
+        foot.fromFloor = foot.planted.y;
+      }
       foot.swinging = swingingNow;
       // Land ahead of where the body will be when the foot comes down by half
       // the ground the body covers while the foot is planted (duty x stride),
@@ -92,7 +120,7 @@ export class Walker {
       const timeLeft = swingingNow ? ((swing - local) * cycleLength) / Math.max(0.01, tune.speed) : 0;
       const landing = body
         .clone()
-        .addScaledVector(heading, tune.speed * timeLeft + tune.stride * tune.duty * (swingingNow ? 1 : 0))
+        .addScaledVector(heading, tune.speed * timeLeft + (tune.stride * tune.duty - tune.hipLead) * (swingingNow ? 1 : 0))
         .addScaledVector(right, (i === 0 ? -1 : 1) * BODY.hipHalf);
       landing.y = ground.height(landing.x, landing.z);
       ground.snap?.(landing, heading, this.feet[1 - i].at);
@@ -103,15 +131,38 @@ export class Walker {
       else if (swingingNow && Math.abs(landing.y - foot.target.y) < 1e-6) foot.target.copy(landing);
       if (swingingNow) landing.copy(foot.target);
       if (swingingNow) {
-        const t = local / swing;
-        swingCurve(foot.from, landing, heading, Math.min(1, 0.5 * t + 0.5 * t * t * (3 - 2 * t)), tune, foot.at);
+        const u = local / swing;
+        // where the body will be when this foot lands, so the loop (drawn
+        // relative to the body) ends exactly on the landing spot
+        const bodyAtLanding = body.clone().addScaledVector(heading, tune.speed * timeLeft).setY(0);
+        const toRel = landing.clone().setY(0).sub(bodyAtLanding);
+        swingLoop(u, foot, toRel, landing.y, heading, tune);
+        foot.at.add(new THREE.Vector3(body.x, 0, body.z));
         foot.planted.copy(landing);
       } else {
         // the last swing frame can stop just short of the landing: finish it
         if (wasSwinging) foot.at.copy(foot.planted);
         foot.stance = tune.speed > 0.01 ? (local - swing) / Math.max(0.01, 1 - swing) : 0.5;
         // standing still: feet settle under the hips
-        if (tune.speed <= 0.01) foot.at.lerp(landing, Math.min(1, dt * 4));
+        if (tune.speed <= 0.01) {
+          foot.planted.lerp(landing, Math.min(1, dt * 4));
+          foot.at.copy(foot.planted);
+          foot.pitch = 0;
+        } else {
+          // The heel lands a little toe-up and rolls flat; at the end of the
+          // stance it peels up, pivoting on the toes, so the ankle rises and
+          // moves forward before the foot leaves the ground.
+          const roll = smooth(foot.stance / 0.15);
+          const peel = TOE_OFF * smooth((foot.stance - (1 - HEEL_PEEL)) / HEEL_PEEL);
+          foot.pitch = landingPitch(tune) * (1 - roll) + peel;
+          const [toeF, toeU] = [FOOT.toe, -FOOT.sole];
+          const [nowF, nowU] = footPoint(toeF, toeU, peel);
+          // the toe stays where it was with the foot flat
+          foot.at
+            .copy(foot.planted)
+            .addScaledVector(heading, toeF - nowF)
+            .addScaledVector(UP, toeU - nowU);
+        }
       }
     }
     // Walking vaults over the planted leg, so the pelvis is highest mid-stance;
@@ -126,10 +177,24 @@ export class Walker {
     const floor = (standsOn(this.feet[0]) + standsOn(this.feet[1])) / 2;
     const pelvis = body.clone();
     pelvis.y = Math.max(floor, ground.height(body.x, body.z)) + BODY.stand - tune.crouch + tune.bob * (2 * rise - 1);
-    // never higher than the legs reach
-    const lowestFoot = Math.min(this.feet[0].at.y, this.feet[1].at.y);
-    pelvis.y = Math.min(pelvis.y, lowestFoot + (BODY.thigh + BODY.shin) * 0.97 + BODY.ankle);
+    // Never higher than the legs reach: each foot on the ground, or coming
+    // down onto it, must be within reach of its hip, so the hips drop a little
+    // while the feet are far apart (a walk's lowest point is with both down).
+    const leg = (BODY.thigh + BODY.shin) * 0.97;
+    this.feet.forEach((foot, i) => {
+      if (foot.swinging && this.swingShare(i, tune) < 0.6) return;
+      const hip = body.clone().addScaledVector(right, (i === 0 ? -1 : 1) * BODY.hipHalf);
+      const apart = Math.hypot(foot.at.x - hip.x, foot.at.z - hip.z);
+      pelvis.y = Math.min(pelvis.y, foot.at.y + BODY.ankle + Math.sqrt(Math.max(0, leg * leg - apart * apart)));
+    });
     return pelvis;
+  }
+
+  /** How far through its swing foot `i` is, 0 to 1 (0 when planted). */
+  private swingShare(i: number, tune: GaitTune): number {
+    const local = (((this.phase + i * 0.5) % 1) + 1) % 1;
+    const swing = 1 - tune.duty;
+    return local < swing ? local / swing : 0;
   }
 
   /** Put both feet under the body at once (after a jump back to the start). */
@@ -146,34 +211,51 @@ export class Walker {
   }
 }
 
-/** Where a swinging foot is, `t` (0 to 1) of the way from lift-off to landing.
- *  The foot passes through three set points between lift-off and landing, so
- *  their heights are what you see (a single cubic curve stays well below its
- *  control points, which kept the running foot low):
- *  - a quarter of the way: the heel kicked up behind, high when running
- *    (kick 1), barely when walking; the foot has hardly moved forward yet;
- *  - half way: brought through under the body, still high;
- *  - three quarters: reached a little past the landing spot, low, before it
- *    comes back and down onto it.
- *  A climb to a higher landing (a stair) is added from the first point on so
- *  the toe clears the edge; a drop to a lower one keeps the foot high until
- *  it has passed the edge it leaves. */
-function swingCurve(from: THREE.Vector3, to: THREE.Vector3, heading: THREE.Vector3, t: number, tune: GaitTune, out: THREE.Vector3): void {
-  const climb = Math.max(0, to.y - from.y);
-  const drop = Math.max(0, from.y - to.y);
-  const along = (share: number): THREE.Vector3 => from.clone().lerp(to, share);
-  const kicked = along(0.12 - 0.1 * tune.kick).addScaledVector(UP, tune.lift * (0.5 + 3 * tune.kick * tune.kick) + climb * 0.6);
-  kicked.y = Math.max(kicked.y, from.y + tune.lift * (0.5 + 3 * tune.kick * tune.kick) + climb * 0.6);
-  const through = along(0.5).addScaledVector(UP, tune.lift * (1 + 1.5 * tune.kick) + climb);
-  through.y = Math.max(through.y, Math.max(from.y, to.y) + tune.lift * (1 + 1.5 * tune.kick));
-  const reached = to
-    .clone()
-    .addScaledVector(heading, tune.reach * tune.stride)
-    .addScaledVector(UP, tune.lift * 0.6 + drop * 0.7);
-  CURVE.points = [from, kicked, through, reached, to];
-  CURVE.getPoint(Math.max(0, Math.min(1, t)), out);
+/** The foot's pitch as it comes down: a walking heel lands toe-up, a running
+ *  foot nearly flat. */
+function landingPitch(tune: GaitTune): number {
+  return tune.duty >= 0.5 ? -0.25 : -0.05;
 }
 
-/** One curve object reused for every swing (centripetal: no loops or overshoot
- *  between close points). */
-const CURVE = new THREE.CatmullRomCurve3([], false, 'centripetal');
+/** 0 below 0, 1 above 1, eased between. */
+function smooth(x: number): number {
+  const k = Math.min(1, Math.max(0, x));
+  return k * k * (3 - 2 * k);
+}
+
+/** Where a swinging foot is, `u` (0 to 1) of the way from lift-off to landing,
+ *  written into `foot.at` as an offset from the body's ground point (height
+ *  absolute), with its pitch. The path is a loop drawn relative to the hips,
+ *  as a runner's foot moves seen from the side:
+ *  - it starts where it left the ground, behind the body, and eases forward;
+ *  - early on it hangs back and rises: the heel comes up behind (Foot loop
+ *    for how far back, Heel kick for how high), peaking about a third of the
+ *    way through when kicking hard, half way when not;
+ *  - late on it goes out past the landing spot (Foot reach) and comes back
+ *    onto it, so it lands moving back under the body, not stabbing forward.
+ *  Drawn in the world (the old way), the foot stayed near where it lifted off
+ *  while the body ran on, so it trailed out of the leg's reach behind and was
+ *  thrown out of reach ahead: straight-legged kicks.
+ *  A climb to a higher landing (a stair) is made early so the toe clears the
+ *  edge; a drop to a lower one is made late, once past the edge it leaves. */
+function swingLoop(u: number, foot: Foot, toRel: THREE.Vector3, toY: number, heading: THREE.Vector3, tune: GaitTune): void {
+  const across = (1 - Math.cos(Math.PI * u)) / 2;
+  const early = (Math.sin(Math.PI * u) * (1 - u) * (1 - u)) / 0.4;
+  const late = (Math.sin(Math.PI * u) * u * u) / 0.4;
+  const back = tune.footLoop * 0.05 * tune.stride * tune.kick;
+  const ahead = tune.reach * tune.stride;
+  foot.at
+    .copy(foot.fromRel)
+    .lerp(toRel, across)
+    .addScaledVector(heading, ahead * late - back * early);
+  const fromY = foot.fromFloor;
+  const ramp = toY > fromY ? smooth(u / 0.5) : smooth((u - 0.5) / 0.5);
+  const height = tune.lift * (1 + 2 * tune.kick);
+  const peakAt = Math.pow(u, 1 / (1 + 0.5 * tune.kick));
+  // the heel's peel at lift-off carries into the swing and fades early
+  const peeled = (foot.from.y - fromY) * (1 - smooth(u / 0.4));
+  foot.at.y = fromY + (toY - fromY) * ramp + height * Math.sin(Math.PI * peakAt) + peeled;
+  // onto or off a step, clear the higher floor over the middle of the swing
+  if (Math.abs(toY - fromY) > 0.01 && u > 0.15 && u < 0.85) foot.at.y = Math.max(foot.at.y, Math.max(fromY, toY) + tune.lift);
+  foot.pitch = foot.fromPitch * (1 - smooth((u - 0.3) / 0.6)) + landingPitch(tune) * smooth((u - 0.3) / 0.6);
+}
