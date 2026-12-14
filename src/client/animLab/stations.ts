@@ -301,10 +301,13 @@ export class LoopStation extends Station {
     this.distance += gait.speed * dt;
     const { pos, heading, turn, inward } = this.track.at(this.distance);
     pos.y = this.ground.height(pos.x, pos.z);
-    // the springs follow the root sideways only: the floor height steps at
-    // each stair edge, and a stepping root would make the body jump with it
-    this.root.set(pos.x, 0, pos.z);
-    const pelvis = this.walker.update(dt, pos, heading, gait, this.ground);
+    // The springs follow the root sideways, and up and down only along the
+    // ground's smooth body line where it has one (stairs): the floor height
+    // steps at each stair edge, and a stepping root would make the body jump
+    // with it, while a root left at floor level had the hips lag the climb
+    // and descent by several centimetres, the feet left hanging short.
+    this.root.set(pos.x, this.ground.bodyHeight ? this.ground.bodyHeight(pos.x, pos.z) : 0, pos.z);
+    const pelvis = this.walker.update(dt, pos, heading, gait, this.ground, pace.lead);
     const right = new THREE.Vector3().crossVectors(heading, UP).normalize();
     // Banking: on a bend the whole body tips toward the bend's centre from the
     // feet up. The angle comes from physics, the one that balances the turn
@@ -318,7 +321,6 @@ export class LoopStation extends Station {
     if (turn > 0) this.inward.copy(inward);
     pelvis.addScaledVector(this.inward, (pelvis.y - pos.y) * Math.tan(bank));
     // lean forward into speed
-    pelvis.addScaledVector(heading, pace.lead);
     const forward = tune.lean * (0.04 + 0.035 * gait.speed + pace.lean);
     const sideways = this.inward.dot(right) < 0 ? -bank : bank;
     const [chest, head] = torso(pelvis, heading, right, forward, sideways);
@@ -394,6 +396,20 @@ class Stairs implements Ground {
     return this.level(x) * this.rise;
   }
 
+  /** A straight line through the middle of each tread, up one flight and
+   *  down the other, level on the landing and the floor: the body rises and
+   *  sinks along it steadily, as people's hips do on stairs, rather than by a
+   *  tread at a time as the feet land (which jumped the hips 17 cm at each
+   *  footfall and, going down, held them up on the higher tread while the
+   *  front leg reached down straight). */
+  bodyHeight(x: number, z: number): number {
+    if (Math.abs(z - this.z) > this.halfWidth) return 0;
+    const top = this.steps + 1;
+    const up = Math.min(top, Math.max(0, (x - this.x0) / this.tread + 0.5));
+    const down = Math.min(top, Math.max(0, (this.x1 - x) / this.tread + 0.5));
+    return Math.min(up, down) * this.rise;
+  }
+
   snap(foot: THREE.Vector3, heading: THREE.Vector3, other: THREE.Vector3): void {
     if (Math.abs(foot.z - this.z) > this.halfWidth) return;
     this.centre(foot);
@@ -435,6 +451,13 @@ class Stairs implements Ground {
   }
 }
 
+/** On a flight: how far ahead of the path the hips are carried (m), and
+ *  the torso's extra forward lean going up and going down (radians, before
+ *  the Lean setting). */
+const STAIR_LEAD = 0.12;
+const STAIR_LEAN_UP = 0.12;
+const STAIR_LEAN_DOWN = 0.07;
+
 export class StairsStation extends LoopStation {
   private readonly stairs: Stairs;
 
@@ -464,10 +487,11 @@ export class StairsStation extends LoopStation {
     const onStairs = 1 - k * k * (3 - 2 * k);
     const scale = 1 + onStairs * (st.tread / Math.max(0.05, stride) - 1);
     // On a flight the feet land on tread centres a little ahead of where the
-    // path is, which left the hips behind the feet; carry them forward, and
-    // going up lean into the climb as people do.
+    // path is, which left the hips behind the feet; carry them forward over
+    // the next step, and lean the torso forward from the hips both ways, a
+    // little more going up than down, as people do.
     const climbing = toUp <= toDown;
-    return { speed: 1 + onStairs * (0.5 - 1), stride: scale, lead: onStairs * 0.12, lean: climbing ? onStairs * 0.15 : 0 };
+    return { speed: 1 + onStairs * (0.5 - 1), stride: scale, lead: onStairs * STAIR_LEAD, lean: onStairs * (climbing ? STAIR_LEAN_UP : STAIR_LEAN_DOWN) };
   }
 }
 

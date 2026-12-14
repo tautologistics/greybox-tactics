@@ -15,6 +15,10 @@ export interface Ground {
   /** Move a planned footfall to a sensible spot (the middle of a stair tread,
    *  not the one the other foot stands on). */
   snap?(foot: THREE.Vector3, heading: THREE.Vector3, other: THREE.Vector3): void;
+  /** Height to carry the body at, where it differs from the floor under it:
+   *  on stairs a smooth line up or down the flight, so the hips rise or sink
+   *  steadily with each step instead of jumping a tread at a time. */
+  bodyHeight?(x: number, z: number): number;
 }
 
 /** How a walker moves, from the lab's sliders and the station. */
@@ -68,6 +72,9 @@ interface Foot {
   /** The floor height the foot left from (its ankle may be higher, the heel
    *  having peeled up). */
   fromFloor: number;
+  /** The heel's raise as this foot came down (negative: toe up), rolled flat
+   *  early in the stance. */
+  landPitch: number;
 }
 
 /** How far the heel has come up by the moment the foot leaves the ground. */
@@ -87,14 +94,15 @@ export class Walker {
     const right = new THREE.Vector3().crossVectors(heading, UP).normalize();
     const make = (side: number): Foot => {
       const at = start.clone().addScaledVector(right, side * BODY.hipHalf);
-      return { planted: at.clone(), stance: 0.5, from: at.clone(), target: at.clone(), swinging: false, at, fromRel: new THREE.Vector3(), pitch: 0, fromPitch: 0, fromFloor: at.y };
+      return { planted: at.clone(), stance: 0.5, from: at.clone(), target: at.clone(), swinging: false, at, fromRel: new THREE.Vector3(), pitch: 0, fromPitch: 0, fromFloor: at.y, landPitch: 0 };
     };
     this.feet = [make(-1), make(1)];
   }
 
   /** Move the feet for a body at `body` (on the ground) heading `heading`, and
-   *  return the pelvis position to use. */
-  update(dt: number, body: THREE.Vector3, heading: THREE.Vector3, tune: GaitTune, ground: Ground): THREE.Vector3 {
+   *  return the pelvis position to use, carried `lead` metres ahead of the
+   *  body (the feet still land from the body). */
+  update(dt: number, body: THREE.Vector3, heading: THREE.Vector3, tune: GaitTune, ground: Ground, lead = 0): THREE.Vector3 {
     const cycleLength = Math.max(0.2, tune.stride * 2);
     this.phase += (tune.speed * dt) / cycleLength;
     const right = new THREE.Vector3().crossVectors(heading, UP).normalize();
@@ -154,7 +162,7 @@ export class Walker {
           // moves forward before the foot leaves the ground.
           const roll = smooth(foot.stance / 0.15);
           const peel = TOE_OFF * smooth((foot.stance - (1 - HEEL_PEEL)) / HEEL_PEEL);
-          foot.pitch = landingPitch(tune) * (1 - roll) + peel;
+          foot.pitch = foot.landPitch * (1 - roll) + peel;
           const [toeF, toeU] = [FOOT.toe, -FOOT.sole];
           const [nowF, nowU] = footPoint(toeF, toeU, peel);
           // the toe stays where it was with the foot flat
@@ -175,15 +183,32 @@ export class Walker {
     // where it will land, so a foot lifted high doesn't lift the hips too.
     const standsOn = (foot: Foot): number => (foot.swinging ? foot.target.y : foot.at.y);
     const floor = (standsOn(this.feet[0]) + standsOn(this.feet[1])) / 2;
-    const pelvis = body.clone();
-    pelvis.y = Math.max(floor, ground.height(body.x, body.z)) + BODY.stand - tune.crouch + tune.bob * (2 * rise - 1);
+    const pelvis = body.clone().addScaledVector(heading, lead);
+    const carriedAt = ground.bodyHeight ? ground.bodyHeight(pelvis.x, pelvis.z) : Math.max(floor, ground.height(body.x, body.z));
+    pelvis.y = carriedAt + BODY.stand - tune.crouch + tune.bob * (2 * rise - 1);
     // Never higher than the legs reach: each foot on the ground, or coming
     // down onto it, must be within reach of its hip, so the hips drop a little
     // while the feet are far apart (a walk's lowest point is with both down).
     const leg = (BODY.thigh + BODY.shin) * 0.97;
     this.feet.forEach((foot, i) => {
+      // Stepping down, the leg standing on the higher tread bends to lower
+      // the body before the swinging foot touches, as people do going down
+      // stairs: ease the hips down over the second half of that swing to where
+      // the leg will reach the lower tread from where the hips will be then.
+      // Left to the rule below (from 0.6 of the swing, from the foot's place
+      // that moment) the hips dropped late and quickly and the springs left
+      // the landing foot hanging short of the tread.
+      if (foot.swinging && foot.target.y < foot.fromFloor - 0.01) {
+        const share = this.swingShare(i, tune);
+        const ahead = (1 - share) * swing * cycleLength;
+        const hipThen = pelvis.clone().addScaledVector(heading, ahead).addScaledVector(right, (i === 0 ? -1 : 1) * BODY.hipHalf);
+        const apart = Math.hypot(foot.target.x - hipThen.x, foot.target.z - hipThen.z);
+        const reach = foot.target.y + BODY.ankle + Math.sqrt(Math.max(0, leg * leg - apart * apart));
+        pelvis.y -= smooth((share - 0.35) / 0.5) * Math.max(0, pelvis.y - reach);
+        return;
+      }
       if (foot.swinging && this.swingShare(i, tune) < 0.6) return;
-      const hip = body.clone().addScaledVector(right, (i === 0 ? -1 : 1) * BODY.hipHalf);
+      const hip = pelvis.clone().addScaledVector(right, (i === 0 ? -1 : 1) * BODY.hipHalf);
       const apart = Math.hypot(foot.at.x - hip.x, foot.at.z - hip.z);
       pelvis.y = Math.min(pelvis.y, foot.at.y + BODY.ankle + Math.sqrt(Math.max(0, leg * leg - apart * apart)));
     });
@@ -254,8 +279,21 @@ function swingLoop(u: number, foot: Foot, toRel: THREE.Vector3, toY: number, hea
   const peakAt = Math.pow(u, 1 / (1 + 0.5 * tune.kick));
   // the heel's peel at lift-off carries into the swing and fades early
   const peeled = (foot.from.y - fromY) * (1 - smooth(u / 0.4));
-  foot.at.y = fromY + (toY - fromY) * ramp + height * Math.sin(Math.PI * peakAt) + peeled;
-  // onto or off a step, clear the higher floor over the middle of the swing
-  if (Math.abs(toY - fromY) > 0.01 && u > 0.15 && u < 0.85) foot.at.y = Math.max(foot.at.y, Math.max(fromY, toY) + tune.lift);
-  foot.pitch = foot.fromPitch * (1 - smooth((u - 0.3) / 0.6)) + landingPitch(tune) * smooth((u - 0.3) / 0.6);
+  if (toY > fromY + 0.01) {
+    // Up a step: rise early to Foot lift above the new tread, so the toe
+    // clears its edge, carry over at that height and set down onto it. The
+    // flat-ground arc on top of the climb lifted the knee far too high.
+    foot.at.y = fromY + (toY + tune.lift - fromY) * smooth(u / 0.45) - tune.lift * smooth((u - 0.7) / 0.3) + peeled;
+  } else if (toY < fromY - 0.01) {
+    // Down a step: the foot only has to clear the tread the other foot stands
+    // on, which is lower than where it left, so it barely lifts (half Foot
+    // lift), goes forward and drops late, once past that tread's edge. The
+    // flat-ground arc lifted it well above where it left: a climbing knee
+    // while going down.
+    foot.at.y = fromY + 0.5 * tune.lift * Math.sin(Math.PI * u) + (toY - fromY) * smooth((u - 0.4) / 0.6) + peeled;
+  } else foot.at.y = fromY + (toY - fromY) * ramp + height * Math.sin(Math.PI * peakAt) + peeled;
+  // A foot stepping down lands flat (people put the forefoot down first going
+  // down stairs, never the heel); otherwise heel first, a little toe-up.
+  foot.landPitch = toY < fromY - 0.01 ? 0 : landingPitch(tune);
+  foot.pitch = foot.fromPitch * (1 - smooth((u - 0.3) / 0.6)) + foot.landPitch * smooth((u - 0.3) / 0.6);
 }

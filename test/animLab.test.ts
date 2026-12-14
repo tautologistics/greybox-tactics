@@ -181,6 +181,36 @@ describe('lab stations', () => {
     }
   });
 
+  it('on the stairs leans forward both ways and keeps both feet on their treads', () => {
+    const tune = freshTune();
+    const station = find(makeStations(), 'Stairs');
+    const track = (station as unknown as { track: { at(d: number): { pos: THREE.Vector3; heading: THREE.Vector3 } }; distance: number });
+    let leastLeanUp = 90;
+    let leastLeanDown = 90;
+    let worstMiss = 0;
+    for (let i = 0; i < 60 * 30; i++) {
+      station.update(1 / 60, tune);
+      if (i < 120) continue;
+      const { pos, heading } = track.track.at(track.distance);
+      // only on the two flights (the straight across the stairs runs along +x)
+      const onUp = pos.x > -2.3 && pos.x < -1.3 && heading.x > 0.9;
+      const onDown = pos.x > 1.3 && pos.x < 2.3 && heading.x > 0.9;
+      if (!onUp && !onDown) continue;
+      const joints = (station.figure as unknown as { joints: THREE.Mesh[] }).joints;
+      const pelvis = joints[0].position.clone().add(joints[1].position).multiplyScalar(0.5);
+      const chest = joints[6].position.clone().add(joints[7].position).multiplyScalar(0.5);
+      const lean = THREE.MathUtils.radToDeg(Math.atan2(chest.clone().sub(pelvis).dot(heading), chest.y - pelvis.y));
+      if (onUp) leastLeanUp = Math.min(leastLeanUp, lean);
+      else leastLeanDown = Math.min(leastLeanDown, lean);
+      for (const leg of station.figure.solved.slice(0, 2)) worstMiss = Math.max(worstMiss, leg.end.distanceTo(leg.target));
+    }
+    // the torso tips forward from the hips going up and going down, never back
+    expect(leastLeanUp).toBeGreaterThan(8);
+    expect(leastLeanDown).toBeGreaterThan(5);
+    // the hips lower before a foot steps down, so it reaches the lower tread
+    expect(worstMiss).toBeLessThan(0.01);
+  });
+
   it('draws the workings when asked and nothing when not', () => {
     const tune = freshTune();
     const run = find(makeStations(), 'Run');
