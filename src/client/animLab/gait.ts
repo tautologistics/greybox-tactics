@@ -84,11 +84,15 @@ export class Walker {
       const wasSwinging = foot.swinging;
       if (swingingNow && !wasSwinging) foot.from.copy(foot.at);
       foot.swinging = swingingNow;
-      // land half a stride ahead of where the body will be when the foot comes down
+      // Land ahead of where the body will be when the foot comes down by half
+      // the ground the body covers while the foot is planted (duty x stride),
+      // so the foot passes under the hips mid-stance. Half a stride, as
+      // before, put a running foot down far in front and left the hips
+      // trailing over the back foot.
       const timeLeft = swingingNow ? ((swing - local) * cycleLength) / Math.max(0.01, tune.speed) : 0;
       const landing = body
         .clone()
-        .addScaledVector(heading, tune.speed * timeLeft + tune.stride * 0.5 * (swingingNow ? 1 : 0))
+        .addScaledVector(heading, tune.speed * timeLeft + tune.stride * tune.duty * (swingingNow ? 1 : 0))
         .addScaledVector(right, (i === 0 ? -1 : 1) * BODY.hipHalf);
       landing.y = ground.height(landing.x, landing.z);
       ground.snap?.(landing, heading, this.feet[1 - i].at);

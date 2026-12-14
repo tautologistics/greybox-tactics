@@ -274,7 +274,7 @@ export class LoopStation extends Station {
     pelvis.addScaledVector(this.inward, (pelvis.y - pos.y) * Math.tan(bank));
     // lean forward into speed
     pelvis.addScaledVector(heading, pace.lead);
-    const forward = tune.lean * (0.04 + 0.025 * gait.speed + pace.lean);
+    const forward = tune.lean * (0.04 + 0.035 * gait.speed + pace.lean);
     const sideways = this.inward.dot(right) < 0 ? -bank : bank;
     const [chest, head] = torso(pelvis, heading, right, forward, sideways);
     // Arms swing opposite the legs: the left hand is furthest back as the left
