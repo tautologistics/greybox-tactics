@@ -6,7 +6,7 @@ import { BACK_TO_POST, DUTY, HEIGHT, SQUAD_LINK, STANCES } from '../content/comb
 import { squadSees } from './awareness.ts';
 import { advanceOn, rangeAt, seekCover, seekShot } from './cover.ts';
 import { chasePoint } from './gangs.ts';
-import { canHit, clearLine, fireClear, fireLine, floorOf, isEnemy } from './lineOfFire.ts';
+import { canHit, clearLine, fireClear, fireLine, floorOf, isEnemy, shotPath } from './lineOfFire.ts';
 import { longestReach } from './loadout.ts';
 import { tileOf } from './map.ts';
 import { dist } from './math.ts';
@@ -15,13 +15,12 @@ import { ringPoint } from './orders.ts';
 import { boardThink, railThink, stopHere } from './riding.ts';
 import { unitById } from './spawning.ts';
 import { AGENT, DUTY_FIRE, DUTY_GUARD, DUTY_PATROL, HOSTILE, setPost, type Unit } from './unit.ts';
-import { tileLine } from './vision.ts';
 import type { World } from './worldState.ts';
 
 /** Can the unit land a shot on the spot (x, y) from where it stands, with some gun it carries? */
 export function spotClear(world: World, unit: Unit, x: number, y: number): boolean {
   if (dist(unit.x, unit.y, x, y) > longestReach(unit)) return false;
-  if (unit.layer) return tileLine(world.map, tileOf(unit.x), tileOf(unit.y), tileOf(x), tileOf(y), floorOf(world, unit) + HEIGHT.eye, HEIGHT.eye);
+  if (unit.layer) return shotPath(world.map, unit.x, unit.y, floorOf(world, unit) + HEIGHT.fire, x, y, HEIGHT.fire);
   return fireLine(world.map, tileOf(unit.x), tileOf(unit.y), tileOf(x), tileOf(y));
 }
 

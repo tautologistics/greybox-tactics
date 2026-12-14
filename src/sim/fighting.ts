@@ -7,7 +7,7 @@ import { alertGroup, hearShot } from './awareness.ts';
 import { carDamage } from './carDamage.ts';
 import { addEvent } from './civilians.ts';
 import { coverAgainst, hitChance, rangeAt } from './cover.ts';
-import { canHit, fireClear, isEnemy } from './lineOfFire.ts';
+import { canHit, fireClear, fireLean, isEnemy } from './lineOfFire.ts';
 import { bestWeapon, dropWeapons, longestReach, startReload, topUp } from './loadout.ts';
 import { tileOf } from './map.ts';
 import { dist, idiv, normalize } from './math.ts';
@@ -176,7 +176,9 @@ export function shoot(world: World, unit: Unit, target: Unit): void {
     x1 += nextInt(world.rng, 2401) - 1200;
     y1 += nextInt(world.rng, 2401) - 1200;
   }
-  world.shots.push({ tick: world.tick, from: unit.id, to: target.id, x0: unit.x, y0: unit.y, x1, y1, hit: hit ? 1 : 0, weapon: unit.weapon });
+  // the round leaves from where the gun is: leaning out, if that is how the line is clear
+  fireClear(world, unit, target);
+  world.shots.push({ tick: world.tick, from: unit.id, to: target.id, x0: unit.x + fireLean.x, y0: unit.y + fireLean.y, x1, y1, hit: hit ? 1 : 0, weapon: unit.weapon });
   target.supp = Math.min(SUPPRESS.max, target.supp + shotSuppress(wk));
   if (hit) applyDamage(world, target, unit, burstGuard(world, target, hitDamage(world, wk, target, unit)));
   else {

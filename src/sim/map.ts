@@ -14,8 +14,9 @@ export interface GameMap {
   blocked: Uint8Array;
   /** Height in decimetres for blocked tiles. */
   height: Uint8Array;
-  /** 1 = a low obstacle (crate, car, low wall): blocks walking but not sight or
-   *  fire, and gives half cover. Missing = no low obstacles. */
+  /** 1 = a low obstacle (crate, car, low wall): blocks walking but not sight,
+   *  blocks fire only away from both ends (lineOfFire.ts shotPath), and gives
+   *  half cover. Missing = no low obstacles. */
   low?: Uint8Array;
   /** Spawn tile (a street intersection). */
   spawnX: number;

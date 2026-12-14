@@ -11,6 +11,9 @@
 //   without one it carries its gun at a low ready; unarmed, its arms swing;
 // - each shot it fires (world.shots) kicks the body and tips the muzzle,
 //   with the held gun's lab recoil; the game's own flash and tracer still draw;
+// - firing from behind a crate or low wall it is crouched behind, it crouches
+//   so the gun just clears it; firing around a corner (the sim's shot leaves
+//   from beside it), it leans out that way and holds it a moment;
 // - reloading, the gun dips and the support hand goes to the magazine;
 // - dead, it falls limp (view/ragdoll.ts), pushed back by the shot that
 //   killed it or knocked down by the car that hit it, onto, off and against
@@ -24,7 +27,7 @@
 import * as THREE from 'three';
 import { WEAPONS } from '../../content/combat.ts';
 import type { Unit, World } from '../../sim/index.ts';
-import { AGENT, DRIVEN, ONE, TICK_HZ, type Vehicle } from '../../sim/index.ts';
+import { AGENT, DRIVEN, ONE, TICK_HZ, tileOf, type Vehicle } from '../../sim/index.ts';
 import { BODY, type PoseTargets, seatedGrip, type Skeleton } from '../animLab/figure.ts';
 import { type GaitTune, type Ground, Walker } from '../animLab/gait.ts';
 import { labGun } from '../animLab/labWeapons.ts';
@@ -61,6 +64,7 @@ const BLADE = Math.PI / 6;
 const BLADE_PISTOL = Math.PI / 12;
 
 const UP = new THREE.Vector3(0, 1, 0);
+const ZERO = new THREE.Vector3();
 
 /** What a unit is doing this frame, as the figure needs it. */
 interface Drive {
@@ -74,7 +78,24 @@ interface Drive {
   gunId: string | null;
   reloading: boolean;
   floor: (x: number, z: number) => number;
+  /** How far to lower the hips (m) to fire over low cover; 0 standing. */
+  crouch: number;
 }
+
+/** Firing over low cover: the gun (about this high standing, m) is brought
+ *  down to this far above the cover's top, the hips lowered at most this
+ *  much, and not at all for less than the least (a car is fired over
+ *  standing). */
+const GUN_HEIGHT = 1.4;
+const GUN_CLEARS = 0.2;
+const CROUCH_MOST = 0.55;
+const CROUCH_LEAST = 0.1;
+/** Leaning out: share of the sim's lean the body moves (the rest is the
+ *  arms and gun reaching), and how long it stays out after a shot (s). */
+const LEAN_SHOWN = 0.6;
+const LEAN_HOLD = 1.2;
+/** How fast a crouch or lean eases in and out (share per second). */
+const POSTURE_RATE = 6;
 
 /** One unit's animated figure: a lab station whose targets come from play. */
 class LiveFigure extends Station {
@@ -89,6 +110,13 @@ class LiveFigure extends Station {
   /** A shot went off this frame: kick once the targets are set. */
   private shotPending = false;
   private fresh = true;
+  /** Hips lowered now (m), eased toward the drive's crouch. */
+  private crouchNow = 0;
+  /** Where it last leaned out to fire from (m, along the ground), for how
+   *  much longer (s), and how far out it is now. */
+  private readonly leanWant = new THREE.Vector3();
+  private leanHold = 0;
+  private readonly leanNow = new THREE.Vector3();
   /** Set once it has died: its limp body, and where the unit lay when it fell. */
   ragdoll: Ragdoll | null = null;
   readonly lyingAt = new THREE.Vector3();
@@ -120,6 +148,12 @@ class LiveFigure extends Station {
       this.heading.normalize();
     }
     this.last.copy(drive.at);
+    if (dt > 0) {
+      const ease = Math.min(1, dt * POSTURE_RATE);
+      this.crouchNow += (drive.crouch - this.crouchNow) * ease;
+      this.leanHold -= dt;
+      this.leanNow.lerp(this.leanHold > 0 ? this.leanWant : ZERO, ease);
+    }
     if (drive.gunId !== this.gunId) {
       this.gunId = drive.gunId;
       if (drive.gunId) this.figure.setGun(labGun(drive.gunId).model);
@@ -160,9 +194,14 @@ class LiveFigure extends Station {
   }
   private drawnAtRest = false;
 
-  /** It fired: kick and tip the muzzle as the held gun's lab recoil says. */
-  fired(): void {
+  /** It fired (from `lean` off where it stands, m, if it leaned out): kick
+   *  and tip the muzzle as the held gun's lab recoil says, and lean out. */
+  fired(lean: THREE.Vector3): void {
     this.shotPending = true;
+    if (lean.lengthSq() > 1e-4) {
+      this.leanWant.copy(lean).multiplyScalar(LEAN_SHOWN);
+      this.leanHold = LEAN_HOLD;
+    }
   }
 
   protected targets(dt: number, tune: LabTune): PoseTargets {
@@ -173,8 +212,8 @@ class LiveFigure extends Station {
     const moving = this.speed > STILL_BELOW;
     // the lab's gait at the speed the unit actually goes: the stride scales
     // with speed (within reason) so the feet keep up with the ground covered
-    const gait: GaitTune = { ...g, speed: moving ? this.speed : 0, stride: g.stride * Math.min(1.4, Math.max(0.5, this.speed / g.speed)) };
-    const at = drive.at;
+    const gait: GaitTune = { ...g, speed: moving ? this.speed : 0, stride: g.stride * Math.min(1.4, Math.max(0.5, this.speed / g.speed)), crouch: g.crouch + this.crouchNow };
+    const at = drive.at.clone().add(this.leanNow);
     this.root.set(at.x, at.y, at.z);
     const heading = this.heading;
     const pelvis = this.walker.update(dt, at.clone(), heading, gait, ground);
@@ -335,6 +374,7 @@ export class LiveFigures {
         gunId: unit.weapon >= 0 ? (WEAPONS[unit.weapon]?.id ?? null) : null,
         reloading: unit.reloading > 0,
         floor,
+        crouch: target ? crouchOver(map, unit, target) : 0,
       },
       dt,
       this.tune,
@@ -360,7 +400,7 @@ export class LiveFigures {
         // never drawn alive: stand it where it lies, then let it fall
         this.laidOut++;
         const facing = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
-        figure.step({ at, facing, aimAt: null, gunId: null, reloading: false, floor }, 0, this.tune);
+        figure.step({ at, facing, aimAt: null, gunId: null, reloading: false, floor, crouch: 0 }, 0, this.tune);
         const turn = ((unit.id * 2654435761) % 360) * (Math.PI / 180);
         figure.fall({ push: facing.clone().applyAxisAngle(UP, turn).multiplyScalar(UNSEEN_PUSH), knock: new THREE.Vector3() }, at, solids);
         figure.ragdoll!.settle();
@@ -393,7 +433,10 @@ export class LiveFigures {
   finish(world: World): void {
     for (const shot of world.shots) {
       if (shot.tick <= this.shotsTick) continue;
-      this.figures.get(shot.from)?.fired();
+      const figure = this.figures.get(shot.from);
+      if (!figure) continue;
+      const shooter = world.units.find((unit) => unit.id === shot.from);
+      figure.fired(shooter ? new THREE.Vector3((shot.x0 - shooter.x) / 1000, 0, (shot.y0 - shooter.y) / 1000) : ZERO);
     }
     for (const shot of world.shots) this.shotsTick = Math.max(this.shotsTick, shot.tick);
     for (const [id, figure] of this.figures) if (!this.used.has(id)) this.drop(id, figure);
@@ -462,4 +505,39 @@ function deathBlow(world: World, unit: Unit, from: THREE.Vector3): DeathBlow {
   const aside = new THREE.Vector3(unit.x / 1000 - from.x, 0, unit.y / 1000 - from.z);
   if (aside.lengthSq() > 1e-4) knock.addScaledVector(aside.normalize(), CAR_THROW);
   return { push: new THREE.Vector3(), knock };
+}
+
+/** How far to lower the hips (m) for a unit firing at `target` over the
+ *  crate or low wall it is tucked behind (the sim gives it half cover
+ *  against its target and it is standing still), so the gun clears the top;
+ *  0 when it isn't, or the cover is too tall to fire over crouched (a car). */
+function crouchOver(map: World['map'], unit: Unit, target: Unit): number {
+  if (unit.cover !== 1 || unit.moving || unit.layer || unit.ride) return 0;
+  const top = lowCoverTop(map, tileOf(unit.x), tileOf(unit.y), tileOf(target.x), tileOf(target.y));
+  if (!top) return 0;
+  const drop = Math.min(CROUCH_MOST, GUN_HEIGHT - (top / 10 + GUN_CLEARS));
+  return drop >= CROUCH_LEAST ? drop : 0;
+}
+
+/** Height (decimetres) of the tallest crate, low wall or parked car beside
+ *  tile (tx, ty) on the side toward tile (sx, sy): the tiles the sim's cover
+ *  looks at (cover.ts coverAgainst). 0 if none. */
+function lowCoverTop(map: World['map'], tx: number, ty: number, sx: number, sy: number): number {
+  const dx = sx - tx;
+  const dy = sy - ty;
+  const ax = Math.abs(dx);
+  const ay = Math.abs(dy);
+  const stx = ax * 2 >= ay ? Math.sign(dx) : 0;
+  const sty = ay * 2 >= ax ? Math.sign(dy) : 0;
+  let top = 0;
+  for (const [x, y] of [
+    [tx + stx, ty + sty],
+    [tx + stx, ty],
+    [tx, ty + sty],
+  ]) {
+    if ((x === tx && y === ty) || x < 0 || y < 0 || x >= map.w || y >= map.h) continue;
+    const i = y * map.w + x;
+    if (map.blocked[i] && map.low && map.low[i]) top = Math.max(top, map.height[i]);
+  }
+  return top;
 }

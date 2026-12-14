@@ -1,17 +1,30 @@
 // Line of fire: who counts as an enemy, whether a shot can get from one person
-// to another past walls, roofs, raised decks and passing trains, and the
-// height advantage of shooting from above.
+// to another past buildings, roof edges, raised walkways, crates, cars and
+// passing trains, and the height advantage of shooting from above.
+//
+// A shot is a straight line from the shooter's gun to the target's chest
+// (HEIGHT.fire above each one's floor), followed exactly through every map
+// tile it crosses, the two ends' own tiles included: on a roof, that is the
+// roof itself, so a shooter back from the edge can't fire down steeply past
+// it. Each tile it crosses stops it if the line passes below the tile's top
+// there. Crates, low walls and cars next to either end don't: the person
+// behind one fires over it, or is fired at over it, and it gives them half
+// cover instead (cover.ts). On the street a shooter may lean out to one side
+// to fire around a corner, and a target that is itself firing can be hit
+// leaning out the same way. All integer arithmetic: positions in mm, heights
+// in decimetres.
 
 import { HEIGHT } from '../content/combat.ts';
 import { rangeAt } from './cover.ts';
 import { longestReach } from './loadout.ts';
-import { type GameMap, isBlocked, layerHeight, tileOf } from './map.ts';
-import { dist, idiv } from './math.ts';
+import { CAR_HEIGHT, type GameMap, isBlocked, layerHeight, TILE, tileCenter, tileOf } from './map.ts';
+import { VEHICLE } from '../content/vehicles.ts';
+import { dist, idiv, normalize, ONE } from './math.ts';
 import { gangRecognises } from './gangs.ts';
 import { policeFoe, policeKnows, policeRecognises } from './police.ts';
 import { type Mover, TRAIN, trainsAt } from './transit.ts';
 import { AGENT, CIVILIAN, HOSTILE, POLICE, type Unit } from './unit.ts';
-import { vehicleById } from './vehicle.ts';
+import { onCar, vehicleById } from './vehicle.ts';
 import { tileLine } from './vision.ts';
 import type { World } from './worldState.ts';
 
@@ -122,39 +135,247 @@ export function trainBlocks(world: World, shooter: Unit, target: Unit): boolean 
   return false;
 }
 
-/**
- * Line of fire between two tiles, letting either end lean one tile sideways
- * (around a corner or over a wall edge). A unit tucked against a wall can
- * shoot and be shot this way, and the wall then gives it full cover.
- */
-export function fireLine(map: GameMap, ax: number, ay: number, bx: number, by: number): boolean {
-  if (tileLine(map, ax, ay, bx, by)) return true;
-  const dx = bx - ax;
-  const dy = by - ay;
-  const side = (dx < 0 ? -dx : dx) >= (dy < 0 ? -dy : dy);
-  const ox = side ? 0 : 1;
-  const oy = side ? 1 : 0;
-  for (let i = -1; i <= 1; i++) {
-    const lax = ax + ox * i;
-    const lay = ay + oy * i;
-    if (i !== 0 && isBlocked(map, lax, lay)) continue;
-    for (let j = -1; j <= 1; j++) {
-      if (i === 0 && j === 0) continue;
-      const lbx = bx + ox * j;
-      const lby = by + oy * j;
-      if (j !== 0 && isBlocked(map, lbx, lby)) continue;
-      if (tileLine(map, lax, lay, lbx, lby)) return true;
+/** A position on a line, as the fraction `num / den` of the way along. */
+interface Along {
+  num: number;
+  den: number;
+}
+
+/** The line, at `at` of the way from height `ha` to `hb`, passes below `top`. */
+function below(ha: number, hb: number, at: Along, top: number): boolean {
+  return (ha - top) * at.den + (hb - ha) * at.num < 0;
+}
+
+/** The line, at `at` of the way from height `ha` to `hb`, is at or above `level`. */
+function atOrAbove(ha: number, hb: number, at: Along, level: number): boolean {
+  return (ha - level) * at.den + (hb - ha) * at.num >= 0;
+}
+
+/** Crates, low walls and parked cars within this many tiles of either end
+ *  (either way, diagonals too) don't stop a shot: the person there is
+ *  crouched behind it, firing over it or being fired at over it (a car is
+ *  two tiles across). */
+const OVER_NEAR = 2;
+
+/** The tile stops a line that runs from `from` to `to` of the way along,
+ *  rising or falling from height `ha` to `hb` overall: a building, roof or
+ *  pillar the line passes below the top of; a crate, low wall or parked car
+ *  likewise unless it is within OVER_NEAR tiles of an end (tiles (ax, ay) and (bx, by)); a
+ *  raised walkway's deck the line passes through. Off the map stops it. */
+function tileStops(map: GameMap, tx: number, ty: number, from: Along, to: Along, ha: number, hb: number, ax: number, ay: number, bx: number, by: number): boolean {
+  if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) return true;
+  const i = ty * map.w + tx;
+  if (map.blocked[i]) {
+    if (map.low && map.low[i]) {
+      const nearA = Math.abs(tx - ax) <= OVER_NEAR && Math.abs(ty - ay) <= OVER_NEAR;
+      const nearB = Math.abs(tx - bx) <= OVER_NEAR && Math.abs(ty - by) <= OVER_NEAR;
+      if (nearA || nearB) return false;
     }
+    const top = map.height[i];
+    if (ha === hb) return ha < top;
+    return below(ha, hb, from, top) || below(ha, hb, to, top);
+  }
+  if (map.deck && map.deck[i] && map.roof && map.roof[i]) {
+    // through the deck's thickness: one end of this stretch at or above its
+    // underside and the other at or below its top (or one inside it)
+    const top = layerHeight(map, map.roof[i]);
+    const under = top - HEIGHT.deck;
+    const fromAbove = atOrAbove(ha, hb, from, under);
+    const toAbove = atOrAbove(ha, hb, to, under);
+    const fromOver = !below(ha, hb, from, top + 1);
+    const toOver = !below(ha, hb, to, top + 1);
+    return (fromAbove || toAbove) && !(fromOver && toOver);
   }
   return false;
 }
 
-/** A clear line of fire from shooter to target (walls, levels and train carriages). */
+/**
+ * A shot's straight path from (ax, ay) at height ha to (bx, by) at height hb
+ * (mm; decimetres above the ground) clears the map: buildings, roof edges,
+ * pillars, raised walkways, and crates, low walls and parked cars that aren't
+ * next to either end. Every tile the line crosses is checked, both ends'
+ * tiles included. Where it passes exactly through a tile corner it squeezes
+ * between the two tiles beside it unless both stop it.
+ */
+export function shotPath(map: GameMap, ax: number, ay: number, ha: number, bx: number, by: number, hb: number): boolean {
+  let tx = tileOf(ax);
+  let ty = tileOf(ay);
+  const endX = tileOf(bx);
+  const endY = tileOf(by);
+  const dx = bx - ax;
+  const dy = by - ay;
+  const sx = dx > 0 ? 1 : -1;
+  const sy = dy > 0 ? 1 : -1;
+  const adx = Math.abs(dx);
+  const ady = Math.abs(dy);
+  // the next tile edge across each way, as a distance (mm) along that axis
+  // from the start; the fraction of the way along is that over adx (or ady)
+  let edgeX = adx ? Math.abs((dx > 0 ? (tx + 1) * TILE : tx * TILE) - ax) : 0;
+  let edgeY = ady ? Math.abs((dy > 0 ? (ty + 1) * TILE : ty * TILE) - ay) : 0;
+  const startX = tx;
+  const startY = ty;
+  const from: Along = { num: 0, den: 1 };
+  const to: Along = { num: 0, den: 1 };
+  for (let guard = 0; guard < map.w + map.h + 4; guard++) {
+    const last = tx === endX && ty === endY;
+    // where the line leaves this tile: across x first, across y first, or exactly at a corner
+    let crossX = false;
+    let crossY = false;
+    if (last) {
+      to.num = 1;
+      to.den = 1;
+    } else if (!ady || (adx && edgeX * ady < edgeY * adx)) {
+      to.num = edgeX;
+      to.den = adx;
+      crossX = true;
+    } else if (!adx || edgeY * adx < edgeX * ady) {
+      to.num = edgeY;
+      to.den = ady;
+      crossY = true;
+    } else {
+      to.num = edgeX;
+      to.den = adx;
+      crossX = true;
+      crossY = true;
+    }
+    if (tileStops(map, tx, ty, from, to, ha, hb, startX, startY, endX, endY)) return false;
+    if (last) return true;
+    if (crossX && crossY) {
+      // a corner: blocked only if the tiles on both sides of it stop the line there
+      if (tileStops(map, tx + sx, ty, to, to, ha, hb, startX, startY, endX, endY) && tileStops(map, tx, ty + sy, to, to, ha, hb, startX, startY, endX, endY)) return false;
+    }
+    if (crossX) {
+      tx += sx;
+      edgeX += TILE;
+    }
+    if (crossY) {
+      ty += sy;
+      edgeY += TILE;
+    }
+    from.num = to.num;
+    from.den = to.den;
+  }
+  return true;
+}
+
+/** A car on the street (driving, or stopped without being parked into the
+ *  map) stands in the line from (ax, ay) at ha to (bx, by) at hb below its
+ *  roof. Cars someone at either end rides in, and cars either end is next to
+ *  (it fires over the bonnet, or is fired at over it), don't count. */
+export function carBlocks(world: World, ax: number, ay: number, ha: number, bx: number, by: number, hb: number, skipA: number, skipB: number): boolean {
+  const hl = VEHICLE.length >> 1;
+  const hw = VEHICLE.width >> 1;
+  const reach = hl + TILE;
+  const minX = Math.min(ax, bx) - reach;
+  const maxX = Math.max(ax, bx) + reach;
+  const minY = Math.min(ay, by) - reach;
+  const maxY = Math.max(ay, by) + reach;
+  for (const car of world.vehicles) {
+    if (car.x < minX || car.x > maxX || car.y < minY || car.y > maxY) continue;
+    if (car.cells.length || car.id === skipA || car.id === skipB) continue;
+    if (onCar(car, ax, ay, TILE) || onCar(car, bx, by, TILE)) continue;
+    // both ends in the car's own frame: along its length and across it
+    const a0 = idiv((ax - car.x) * car.fx + (ay - car.y) * car.fy, ONE);
+    const c0 = idiv((ax - car.x) * car.fy - (ay - car.y) * car.fx, ONE);
+    const a1 = idiv((bx - car.x) * car.fx + (by - car.y) * car.fy, ONE);
+    const c1 = idiv((bx - car.x) * car.fy - (by - car.y) * car.fx, ONE);
+    // the part of the line (in thousandths) inside the car's outline
+    let t0 = 0;
+    let t1 = 1000;
+    const slab = (start: number, delta: number, half: number): boolean => {
+      if (delta === 0) return start >= -half && start <= half;
+      let u0 = idiv((-half - start) * 1000, delta);
+      let u1 = idiv((half - start) * 1000, delta);
+      if (u0 > u1) [u0, u1] = [u1, u0];
+      t0 = Math.max(t0, u0);
+      t1 = Math.min(t1, u1);
+      return t0 <= t1;
+    };
+    if (!slab(a0, a1 - a0, hl) || !slab(c0, c1 - c0, hw)) continue;
+    const h0 = ha + idiv((hb - ha) * t0, 1000);
+    const h1 = ha + idiv((hb - ha) * t1, 1000);
+    if (Math.min(h0, h1) < CAR_HEIGHT) return true;
+  }
+  return false;
+}
+
+/** Where the last clear line fireClear found was fired from: the shooter's
+ *  offset (mm) from where it stands, 0 0 unless it leaned out. Set by each
+ *  call; read straight after (shoot), never kept between ticks. */
+export const fireLean = { x: 0, y: 0 };
+
+/** The ways to try a line on the street, leaning out or not: the shooter
+ *  standing, then leaning either side; then, if the target may lean (it is
+ *  firing itself), each of those against the target leaning either side.
+ *  -1, 0 and 1 for each end, along the line's left side. */
+const LEANS: [number, number][] = [
+  [0, 0],
+  [-1, 0],
+  [1, 0],
+  [0, -1],
+  [0, 1],
+  [-1, -1],
+  [-1, 1],
+  [1, -1],
+  [1, 1],
+];
+
+/** Some way of leaning (LEANS) gives a clear shot on the street from (ax, ay)
+ *  to (bx, by), both at fire height: the map's obstacles, and cars when
+ *  `world` is given. Each end leans out only to a spot on open ground. Sets
+ *  fireLean to the shooter's offset for the way found. */
+function leanedPath(map: GameMap, world: World | null, ax: number, ay: number, bx: number, by: number, targetLeans: boolean, skipA: number, skipB: number): boolean {
+  // the line's left side, HEIGHT.lean long (worked out once a lean is tried)
+  let lx = 0;
+  let ly = 0;
+  for (const [i, j] of LEANS) {
+    if (j !== 0 && !targetLeans) break;
+    if ((i !== 0 || j !== 0) && lx === 0 && ly === 0) {
+      const [ux, uy] = normalize(bx - ax, by - ay);
+      lx = idiv(-uy * HEIGHT.lean, ONE);
+      ly = idiv(ux * HEIGHT.lean, ONE);
+    }
+    const sx = ax + lx * i;
+    const sy = ay + ly * i;
+    const ex = bx + lx * j;
+    const ey = by + ly * j;
+    if (i !== 0 && isBlocked(map, tileOf(sx), tileOf(sy))) continue;
+    if (j !== 0 && isBlocked(map, tileOf(ex), tileOf(ey))) continue;
+    if (!shotPath(map, sx, sy, HEIGHT.fire, ex, ey, HEIGHT.fire)) continue;
+    if (world && carBlocks(world, sx, sy, HEIGHT.fire, ex, ey, HEIGHT.fire, skipA, skipB)) continue;
+    fireLean.x = sx - ax;
+    fireLean.y = sy - ay;
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Line of fire between two street tiles, for picking spots to shoot from
+ * (cover, guard spots): from tile centre to tile centre at fire height, either
+ * end leaning out. Cars on the street are left out (they move).
+ */
+export function fireLine(map: GameMap, ax: number, ay: number, bx: number, by: number): boolean {
+  return leanedPath(map, null, tileCenter(ax), tileCenter(ay), tileCenter(bx), tileCenter(by), true, 0, 0);
+}
+
+/** A clear line of fire from shooter to target, gun to chest: buildings, roof
+ *  edges, walkways, crates and cars (not those next to either end), train
+ *  carriages. On the street the shooter may lean out, and so may a target
+ *  that is firing too; across levels (roofs, walkways, trains) neither can.
+ *  Sets fireLean. */
 export function fireClear(world: World, shooter: Unit, target: Unit): boolean {
+  fireLean.x = 0;
+  fireLean.y = 0;
   if (trainBlocks(world, shooter, target)) return false;
-  // across levels there's no leaning round corners: the sloped line decides
-  if (shooter.layer || target.layer || shooter.ride < 0 || target.ride < 0) return clearLine(world, shooter, target);
-  return fireLine(world.map, tileOf(shooter.x), tileOf(shooter.y), tileOf(target.x), tileOf(target.y));
+  const skipA = shooter.ride > 0 ? shooter.ride : 0;
+  const skipB = target.ride > 0 ? target.ride : 0;
+  if (shooter.layer || target.layer || shooter.ride < 0 || target.ride < 0) {
+    const ha = floorOf(world, shooter) + HEIGHT.fire;
+    const hb = floorOf(world, target) + HEIGHT.fire;
+    return shotPath(world.map, shooter.x, shooter.y, ha, target.x, target.y, hb) && !carBlocks(world, shooter.x, shooter.y, ha, target.x, target.y, hb, skipA, skipB);
+  }
+  return leanedPath(world.map, world, shooter.x, shooter.y, target.x, target.y, target.target !== 0, skipA, skipB);
 }
 
 /** In weapon range with a clear line of fire. */

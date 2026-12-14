@@ -273,7 +273,7 @@ The map is a square grid of 1 m tiles, as wide and tall as the city size. Each t
 
 - **blocked**: 1 if nobody can stand there on the ground.
 - **height** in decimetres, for blocked tiles.
-- **low**: a blocked tile more than 0.6 m and at most 1.6 m tall is a low obstacle (crates, parked cars, low walls, hedges, ponds, stalls, benches). It blocks walking but not sight or fire, and gives half cover (**hard-coded** `LOW_MAX` 16 dm, src/sim/map.ts; the 0.6 m floor in src/sim/mapGen.ts, markLow).
+- **low**: a blocked tile more than 0.6 m and at most 1.6 m tall is a low obstacle (crates, parked cars, low walls, hedges, ponds, stalls, benches). It blocks walking but not sight; it blocks fire only when the shot passes below its top and it is more than 2 tiles from both ends (chapter 3, Line of fire), and it gives half cover (**hard-coded** `LOW_MAX` 16 dm, src/sim/map.ts; the 0.6 m floor in src/sim/mapGen.ts, markLow).
 - **opaque**: blocked and not low. Opaque tiles stop sight and fire. Note that rubble (0.6 m, see "Outer wall, spawn and connectivity") is not low, so it is opaque.
 - Optional layers: walkable roof id, stair landing id, raised deck flag, park flag, closed-street flag; plus per-block districts, landmarks, parked-car rectangles, and the railway and expressway lines.
 

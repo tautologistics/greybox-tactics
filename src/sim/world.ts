@@ -22,7 +22,7 @@ export { addEvent } from './civilians.ts';
 export { heatOf, watchful, awareness } from './awareness.ts';
 export type { Awareness } from './awareness.ts';
 export { coverAgainst, hitChance } from './cover.ts';
-export { fireLine, fireClear } from './lineOfFire.ts';
+export { fireLine, fireClear, fireLean, shotPath, carBlocks } from './lineOfFire.ts';
 export { wantedLevel } from './police.ts';
 export { enemyRamp } from './fighting.ts';
 export { damageCar } from './carDamage.ts';

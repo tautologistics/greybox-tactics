@@ -386,8 +386,17 @@ export const SWITCH_TICKS = 8;
 export const COVER_PENALTY = [0, 25, 45];
 /** Height (decimetres; roofs are 3-20 m). */
 export const HEIGHT = {
-  /** Eye and gun height above the floor a unit stands on. */
+  /** Eye height above the floor a unit stands on (what it can see). */
   eye: 17,
+  /** Height a shot leaves from and is aimed at, above the floor a unit stands
+   *  on: a shouldered gun and the chest it is aimed at. A standing person
+   *  fires over a crate or low wall (7 to 12) but not a parked car (15). */
+  fire: 14,
+  /** A shooter leans out this far (mm) to one side to fire around a corner
+   *  or past an edge. */
+  lean: 700,
+  /** A raised walkway's deck stops a shot this deep (decimetres) below its top. */
+  deck: 4,
   /** A shooter at least this much higher than its target has the high ground. */
   rise: 30,
   /** High ground: accuracy bonus (points) and extra weapon range (percent);

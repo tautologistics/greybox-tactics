@@ -244,4 +244,51 @@ describe('animated figures in play', () => {
     expect(lying.pelvis.x - before.x).toBeGreaterThan(0.5);
     expect(before.z - lying.pelvis.z).toBeGreaterThan(0.8);
   });
+  it('crouches behind a crate it fires over, and stands behind a car', () => {
+    for (const [height, crouched] of [
+      [9, true],
+      [15, false],
+    ] as const) {
+      const w = range();
+      const live = new LiveFigures(new THREE.Scene());
+      const agent = w.units.find((u) => u.kind === AGENT)!;
+      // everyone else out of the way; a crate (or car) just east of the agent
+      for (const other of w.units) if (other !== agent) other.hp = 0;
+      const tx = Math.floor(agent.x / 1000) + 1;
+      const ty = Math.floor(agent.y / 1000);
+      const i = ty * w.map.w + tx;
+      w.map.blocked[i] = 1;
+      w.map.low![i] = 1;
+      w.map.height[i] = height;
+      issue(w, { t: 'place', what: 'gang', x: agent.x + 12000, y: agent.y });
+      issue(w, { t: 'posture', side: 0, level: 2 });
+      let lowest = 9;
+      play(w, live, 160, () => {
+        const pelvis = (live as unknown as Figs).figures.get(agent.id)?.figure.lastSkeleton?.pelvis;
+        if (pelvis && agent.target && agent.cover === 1 && !agent.moving) lowest = Math.min(lowest, pelvis.y);
+      });
+      expect(lowest).toBeLessThan(9);
+      // standing hips are about 0.95 m up; over a 0.9 m crate they come down about 0.3 m
+      if (crouched) expect(lowest).toBeLessThan(0.75);
+      else expect(lowest).toBeGreaterThan(0.8);
+    }
+  });
+
+  it('leans out the way its shot left from, then back', () => {
+    const w = range();
+    const live = new LiveFigures(new THREE.Scene());
+    const agent = w.units.find((u) => u.kind === AGENT)!;
+    play(w, live, 20);
+    const fig = (live as unknown as Figs).figures.get(agent.id)!;
+    const stood = fig.figure.lastSkeleton!.chest.clone();
+    // a shot that left from 0.7 m north (-y) of where it stands
+    w.shots.push({ tick: w.tick + 1, from: agent.id, to: 0, x0: agent.x, y0: agent.y - 700, x1: agent.x + 10000, y1: agent.y - 700, hit: 0, weapon: 2 });
+    let most = 0;
+    play(w, live, 12, () => {
+      most = Math.max(most, stood.z - fig.figure.lastSkeleton!.chest.z);
+    });
+    expect(most).toBeGreaterThan(0.25);
+    play(w, live, 60);
+    expect(Math.abs(stood.z - fig.figure.lastSkeleton!.chest.z)).toBeLessThan(0.1);
+  });
 });
