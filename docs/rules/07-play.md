@@ -2,7 +2,7 @@
 
 This chapter covers what a game is: the eliminate-and-extract mission, the campaign mission number that scales enemy strength, and how a city is built from the player's settings. It then documents every field of the Settings sheet, the Tuning panel and its presets, the testing ground, and every player-facing control and display: selection, orders by mouse, touch and keyboard, the camera, pause and speed, the on-contact pause, the minimap, status buttons and toasts, the loot panel, the squad sheet and sound.
 
-Source: src/sim/mission.ts, src/sim/spawning.ts, src/sim/worldState.ts, src/sim/fighting.ts (enemyRamp), src/sim/orders.ts (place, posture, clear), src/client/settings.ts, src/client/settingsSheet.ts, src/client/worldSetup.ts, src/client/tuning.ts, src/client/sheets.ts, src/client/pointerInput.ts, src/client/keyboard.ts, src/client/controls.ts, src/client/orders.ts, src/client/selection.ts, src/client/camera.ts, src/client/cameraControls.ts, src/client/cameraViews.ts, src/client/loop.ts, src/client/minimap.ts, src/client/status.ts, src/client/missionHud.ts, src/client/overlays.ts, src/client/lootPanel.ts, src/client/squadSheet.ts, src/client/sound.ts, src/client/index.html.
+Source: src/sim/mission.ts, src/sim/spawning.ts, src/sim/worldState.ts, src/sim/fighting.ts (enemyRamp), src/sim/orders.ts (place, posture, clear), src/client/settings.ts, src/client/settingsSheet.ts, src/client/worldSetup.ts, src/client/tuning.ts, src/client/sheets.ts, src/client/pointerInput.ts, src/client/keyboard.ts, src/client/controls.ts, src/client/orders.ts, src/client/selection.ts, src/client/camera.ts, src/client/wheelCamera.ts, src/client/cameraControls.ts, src/client/cameraViews.ts, src/client/loop.ts, src/client/minimap.ts, src/client/status.ts, src/client/missionHud.ts, src/client/overlays.ts, src/client/lootPanel.ts, src/client/squadSheet.ts, src/client/sound.ts, src/client/index.html.
 
 A note on marks for client code: values buried in client files (camera speeds, gesture timings) are marked **hard-coded** with the client file and function, the same way as sim literals.
 
@@ -365,11 +365,13 @@ Panel sliders (defaults in brackets; kept in the browser between visits, not par
 - Knee bend limit (150°), Elbow bend limit (155°): the furthest each joint may fold.
 - Time scale (1): slow motion below 1.
 
-Buttons: Back to game; All and one per station to point the camera there (drag to orbit, wheel or pinch to zoom); Settings to show or hide the panel; Show or hide joint markers; Reset all; Copy settings (the values as text, to paste into a message).
+The camera is the game's camera rig with the game's controls (7.11): the wheel and trackpad do the same as in the game and follow the same Settings (scroll tilts or zooms, sideways scroll and Shift+scroll rotate, Ctrl or Cmd+scroll zooms, Alt+scroll the other of tilt and zoom); W A S D or the arrows pan, Q and E rotate, R and F tilt; two fingers pan, pinch and twist. Dragging with any mouse button or one finger pans; Shift+drag or Alt+drag orbits (rotate and tilt). Unlike the game it comes as close as 1.5 m (the game: 6 m) and tilts down to 3° (the game: 12°) to watch the legs from the side, and stays within the stations' area.
 
-Why: Chris, 2026-12-14: "a couple different stations on the test platform or test area, each one doing a type of engagement with the environment, walking, climbing up steps, climbing up a ladder, running, reloading. And if there's a dialogue or a way to then mess with the parameters, such as the the dampening of joints and the weights or the springs on them ... Think of it as a spike or proof of concept." The springs are the second-order system (speed, damping, anticipation) common in procedural animation, so each slider has one plain meaning. Swing curve, arm loop and banking, Chris after the first look: walking "looks really stiff-legged and stilted"; a foot should go "from the rear to the front position, and not just be a direct line, because it's more like shuffling, but instead be given a direction or an arc"; running arms looked "like a choo-choo train ... the hand movement needs to be more of a circular, not just forward, back"; on corners "the whole body should lean in to counteract the centripetal forces."
+Buttons: Back to game; All and one per station to centre the camera there; Settings to show or hide the panel; Show or hide joint markers; Reset all; Copy settings (the values as text, to paste into a message).
 
-Code: src/client/animLab/lab.ts (openAnimLab, the sliders), stations.ts (the five stations, LAB_DEFAULTS), gait.ts (Walker), springs.ts (SpringPoint), ik.ts (solveTwoBone), figure.ts (Figure, BODY); src/client/loop.ts (runFrame skips while `game.lab`).
+Why: Chris, 2026-12-14: "a couple different stations on the test platform or test area, each one doing a type of engagement with the environment, walking, climbing up steps, climbing up a ladder, running, reloading. And if there's a dialogue or a way to then mess with the parameters, such as the the dampening of joints and the weights or the springs on them ... Think of it as a spike or proof of concept." The springs are the second-order system (speed, damping, anticipation) common in procedural animation, so each slider has one plain meaning. Swing curve, arm loop and banking, Chris after the first look: walking "looks really stiff-legged and stilted"; a foot should go "from the rear to the front position, and not just be a direct line, because it's more like shuffling, but instead be given a direction or an arc"; running arms looked "like a choo-choo train ... the hand movement needs to be more of a circular, not just forward, back"; on corners "the whole body should lean in to counteract the centripetal forces." Camera: "The sim view is missing some of the camera controls (e.g. scrolling to rotate) that the other views have"
+
+Code: src/client/animLab/lab.ts (openAnimLab, the sliders, cameraInput), src/client/wheelCamera.ts (wheel and trackpad, shared with the game view), src/client/camera.ts (CameraRig minDist, maxDist, minPitch), stations.ts (the five stations, LAB_DEFAULTS), gait.ts (Walker), springs.ts (SpringPoint), ik.ts (solveTwoBone), figure.ts (Figure, BODY); src/client/loop.ts (runFrame skips while `game.lab`).
 
 ## 7.9 Selection
 
@@ -511,7 +513,7 @@ Zoom:
 - + / − buttons: 0.7 x / 1/0.7 x distance, about the screen centre. Keys: 0.75 x.
 - Pinch (touch), Ctrl/Cmd + wheel, trackpad pinch: zoom at the pointer, keeping the ground point under it fixed.
 
-Wheel (src/client/pointerInput.ts, wheel handler):
+Wheel (src/client/wheelCamera.ts, wheelCamera; the animation lab uses the same):
 
 | Input | Wheel tilts (default) | Wheel zooms setting |
 |---|---|---|
@@ -550,7 +552,7 @@ Orthographic: O or the setting. The orthographic view's size follows the distanc
 
 Why: "Target point, yaw, pitch ... and distance, eased toward targets; direct manipulation (drag, pinch, twist) moves target and view together so the ground stays under the finger. Perspective by default, orthographic toggle. Every camera action has a touch path and a keyboard path." (decisions, 2026-12-12, Camera: one rig, many inputs). Focus height: "Focus and follow centre agents at their real height" (completed.md, 2026-12-14). Bookmarks: decisions, 2026-12-13, Controls (queue #8).
 
-Code: src/client/camera.ts (CameraRig), src/client/cameraControls.ts (puck, minimap input), src/client/cameraViews.ts (jumpCameraTo, saveView, goView, previousView), src/client/controls.ts (zoom, Top, Iso, N, Follow), src/client/keyboard.ts (keyboardCamera), src/client/pointerInput.ts, src/client/status.ts (pushHistory), src/client/selection.ts (focusSelection).
+Code: src/client/camera.ts (CameraRig), src/client/cameraControls.ts (puck, minimap input), src/client/cameraViews.ts (jumpCameraTo, saveView, goView, previousView), src/client/controls.ts (zoom, Top, Iso, N, Follow), src/client/keyboard.ts (keyboardCamera), src/client/pointerInput.ts, src/client/wheelCamera.ts (wheelCamera), src/client/status.ts (pushHistory), src/client/selection.ts (focusSelection).
 
 ## 7.12 Pause, speed and frame stepping
 

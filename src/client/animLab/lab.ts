@@ -6,7 +6,8 @@
 // it is open, and nothing here touches the sim.
 
 import * as THREE from 'three';
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { CameraRig } from '../camera.ts';
+import { wheelCamera } from '../wheelCamera.ts';
 import { game } from '../state.ts';
 import { LAB_DEFAULTS, type LabTune, makeStations, type Station } from './stations.ts';
 
@@ -177,11 +178,18 @@ export function openAnimLab(): void {
   renderer.shadowMap.enabled = true;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x16171b);
-  const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 200);
-  camera.position.set(0, 9, 16);
-  const controls = new OrbitControls(camera, canvas);
-  controls.target.set(0, 0.9, 0);
-  controls.enableDamping = true;
+  // the same camera rig and controls as the game view, allowed closer in
+  const rig = new CameraRig(0, 0);
+  rig.bounds = { minX: -26, maxX: 26, minZ: -10, maxZ: 10 };
+  rig.minDist = 1.5;
+  rig.maxDist = 60;
+  // low enough to watch the legs from the side
+  rig.minPitch = (3 * Math.PI) / 180;
+  rig.persp.near = 0.05;
+  rig.target.dist = rig.current.dist = 24;
+  rig.target.yaw = rig.current.yaw = 0.35;
+  rig.target.pitch = rig.current.pitch = (30 * Math.PI) / 180;
+  const stopCamera = cameraInput(rig, canvas);
   scene.add(new THREE.HemisphereLight(0xdfe6f0, 0x30323a, 1.4));
   const sun = new THREE.DirectionalLight(0xffffff, 1.6);
   sun.position.set(8, 14, 6);
@@ -222,13 +230,14 @@ export function openAnimLab(): void {
     return b;
   };
   button('Back to game', () => close?.());
-  const focus = (at: THREE.Vector3, distance: number): void => {
-    const offset = camera.position.clone().sub(controls.target).setLength(distance);
-    controls.target.copy(at);
-    camera.position.copy(at).add(offset);
+  // centre a point `height` up (a figure's middle) at `distance`
+  const focus = (at: THREE.Vector3, height: number, distance: number): void => {
+    rig.target.dist = distance;
+    const [x, z] = rig.groundBehind(at.x, at.z, height);
+    rig.jumpTo(x, z);
   };
-  button('All', () => focus(new THREE.Vector3(0, 0.9, 0), 20));
-  for (const station of stations) button(station.label, () => focus(station.origin.clone().setY(station.label === 'Ladder' ? 1.6 : 0.9), 6));
+  button('All', () => focus(new THREE.Vector3(0, 0, 0), 0.9, 24));
+  for (const station of stations) button(station.label, () => focus(station.origin, station.label === 'Ladder' ? 1.6 : 0.9, 7));
   const panelBtn = button('Settings', () => {
     panel.classList.toggle('hide');
     panelBtn.classList.toggle('on', !panel.classList.contains('hide'));
@@ -305,27 +314,50 @@ export function openAnimLab(): void {
     const w = window.innerWidth;
     const hgt = window.innerHeight;
     renderer.setSize(w, hgt, false);
-    camera.aspect = w / hgt;
-    camera.updateProjectionMatrix();
+    rig.resize(w, hgt);
   };
   resize();
   window.addEventListener('resize', resize);
+  // keys move the camera as in the game: W A S D or arrows pan, Q E rotate, R F tilt
+  const held = new Set<string>();
   const onKey = (event: KeyboardEvent): void => {
     if (event.key === 'Escape') close?.();
+    else if ((event.target as HTMLElement)?.tagName !== 'INPUT' && !event.metaKey && !event.ctrlKey) held.add(event.code);
   };
+  const onKeyUp = (event: KeyboardEvent): void => {
+    held.delete(event.code);
+  };
+  const onBlur = (): void => held.clear();
   window.addEventListener('keydown', onKey);
+  window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', onBlur);
+  const stepKeys = (dt: number): void => {
+    const pan = rig.target.dist * 1.1 * dt;
+    let right = 0;
+    let forward = 0;
+    if (held.has('KeyW') || held.has('ArrowUp')) forward += pan;
+    if (held.has('KeyS') || held.has('ArrowDown')) forward -= pan;
+    if (held.has('KeyA') || held.has('ArrowLeft')) right -= pan;
+    if (held.has('KeyD') || held.has('ArrowRight')) right += pan;
+    if (right || forward) rig.panRelative(right, forward);
+    if (held.has('KeyQ')) rig.rotate(1.8 * dt);
+    if (held.has('KeyE')) rig.rotate(-1.8 * dt);
+    if (held.has('KeyR')) rig.tilt(1.2 * dt);
+    if (held.has('KeyF')) rig.tilt(-1.2 * dt);
+  };
 
   let frame = 0;
   let last = performance.now();
   const tmp = new THREE.Vector3();
   const tick = (now: number): void => {
-    const dt = Math.min(0.05, (now - last) / 1000) * tune.timeScale;
+    const real = Math.min(0.05, (now - last) / 1000);
     last = now;
-    for (const station of stations) station.update(dt, tune);
-    controls.update();
-    renderer.render(scene, camera);
+    for (const station of stations) station.update(real * tune.timeScale, tune);
+    stepKeys(real);
+    rig.update(real);
+    renderer.render(scene, rig.camera);
     stations.forEach((station, i) => {
-      tmp.copy(station.origin).setY(station.label === 'Ladder' ? 3.8 : 2.3).project(camera);
+      tmp.copy(station.origin).setY(station.label === 'Ladder' ? 3.8 : 2.3).project(rig.camera);
       const tag = tags[i];
       tag.style.display = tmp.z < 1 ? '' : 'none';
       tag.style.left = `${((tmp.x + 1) / 2) * window.innerWidth}px`;
@@ -339,7 +371,9 @@ export function openAnimLab(): void {
     cancelAnimationFrame(frame);
     window.removeEventListener('resize', resize);
     window.removeEventListener('keydown', onKey);
-    controls.dispose();
+    window.removeEventListener('keyup', onKeyUp);
+    window.removeEventListener('blur', onBlur);
+    stopCamera();
     scene.traverse((obj) => {
       if (obj instanceof THREE.Mesh || obj instanceof THREE.Line) {
         obj.geometry.dispose();
@@ -353,5 +387,73 @@ export function openAnimLab(): void {
     game.paused = wasPaused;
     game.lastT = performance.now();
     close = null;
+  };
+}
+
+/** Mouse, touch and wheel on the lab's view, as in the game: drag pans (any
+ *  button, or one finger), Shift+drag or Alt+drag orbits (rotate and tilt),
+ *  two fingers pan, pinch to zoom and twist to rotate, and the wheel does what
+ *  it does in the game. Returns a function that removes the listeners. */
+function cameraInput(rig: CameraRig, canvas: HTMLCanvasElement): () => void {
+  const pointers = new Map<number, { x: number; y: number }>();
+  let orbit = false;
+  let pair: { mx: number; my: number; d: number; a: number } | null = null;
+  const twoFingers = (): { mx: number; my: number; d: number; a: number } | null => {
+    const [a, b] = [...pointers.values()];
+    if (!a || !b) return null;
+    return { mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, d: Math.max(10, Math.hypot(b.x - a.x, b.y - a.y)), a: Math.atan2(b.y - a.y, b.x - a.x) };
+  };
+  const down = (event: PointerEvent): void => {
+    canvas.setPointerCapture(event.pointerId);
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    orbit = event.shiftKey || event.altKey;
+    pair = twoFingers();
+    rig.vx = rig.vz = 0;
+    event.preventDefault();
+  };
+  const move = (event: PointerEvent): void => {
+    const p = pointers.get(event.pointerId);
+    if (!p) return;
+    const lx = p.x;
+    const ly = p.y;
+    p.x = event.clientX;
+    p.y = event.clientY;
+    if (pointers.size >= 2) {
+      const now = twoFingers();
+      if (!now || !pair) return;
+      rig.panScreen(pair.mx, pair.my, now.mx, now.my);
+      rig.zoomAt(now.mx, now.my, pair.d / now.d, true);
+      let da = now.a - pair.a;
+      if (da > Math.PI) da -= Math.PI * 2;
+      if (da < -Math.PI) da += Math.PI * 2;
+      rig.rotateAround(now.mx, now.my, da);
+      pair = now;
+    } else if (orbit) {
+      rig.rotate(-(p.x - lx) * 0.008, true);
+      rig.tilt((p.y - ly) * 0.006, true);
+    } else rig.panScreen(lx, ly, p.x, p.y);
+  };
+  const up = (event: PointerEvent): void => {
+    pointers.delete(event.pointerId);
+    pair = twoFingers();
+  };
+  const wheel = (event: WheelEvent): void => {
+    event.preventDefault();
+    wheelCamera(rig, event);
+  };
+  const menu = (event: Event): void => event.preventDefault();
+  canvas.addEventListener('pointerdown', down);
+  canvas.addEventListener('pointermove', move);
+  canvas.addEventListener('pointerup', up);
+  canvas.addEventListener('pointercancel', up);
+  canvas.addEventListener('wheel', wheel, { passive: false });
+  canvas.addEventListener('contextmenu', menu);
+  return () => {
+    canvas.removeEventListener('pointerdown', down);
+    canvas.removeEventListener('pointermove', move);
+    canvas.removeEventListener('pointerup', up);
+    canvas.removeEventListener('pointercancel', up);
+    canvas.removeEventListener('wheel', wheel);
+    canvas.removeEventListener('contextmenu', menu);
   };
 }

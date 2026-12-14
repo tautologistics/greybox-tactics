@@ -35,6 +35,11 @@ export class CameraRig {
   w = 1;
   h = 1;
   bounds = { minX: 0, maxX: 128, minZ: 0, maxZ: 128 };
+  /** Closest and furthest the camera may be from what it looks at, metres. */
+  minDist = DIST_MIN;
+  maxDist = DIST_MAX;
+  /** Lowest the camera may tilt, radians above the ground. */
+  minPitch = PITCH_MIN;
   readonly fov = 40;
 
   constructor(x: number, z: number) {
@@ -84,8 +89,8 @@ export class CameraRig {
     const bounds = this.bounds;
     this.target.x = Math.min(bounds.maxX, Math.max(bounds.minX, this.target.x));
     this.target.z = Math.min(bounds.maxZ, Math.max(bounds.minZ, this.target.z));
-    this.target.pitch = Math.min(PITCH_MAX, Math.max(PITCH_MIN, this.target.pitch));
-    this.target.dist = Math.min(DIST_MAX, Math.max(DIST_MIN, this.target.dist));
+    this.target.pitch = Math.min(PITCH_MAX, Math.max(this.minPitch, this.target.pitch));
+    this.target.dist = Math.min(this.maxDist, Math.max(this.minDist, this.target.dist));
   }
 
   apply(): void {
@@ -181,7 +186,7 @@ export class CameraRig {
   /** Zoom keeping the ground point under (sx, sy) fixed. factor < 1 zooms in. */
   zoomAt(sx: number, sy: number, factor: number, direct = false): void {
     const point = this.groundAt(sx, sy);
-    const nd = Math.min(DIST_MAX, Math.max(DIST_MIN, this.target.dist * factor));
+    const nd = Math.min(this.maxDist, Math.max(this.minDist, this.target.dist * factor));
     const zoomRatio = nd / this.target.dist;
     this.target.dist = nd;
     if (point) {
@@ -225,7 +230,7 @@ export class CameraRig {
   }
 
   tilt(dPitch: number, direct = false): void {
-    this.target.pitch = Math.min(PITCH_MAX, Math.max(PITCH_MIN, this.target.pitch + dPitch));
+    this.target.pitch = Math.min(PITCH_MAX, Math.max(this.minPitch, this.target.pitch + dPitch));
     if (direct) {
       this.current.pitch = this.target.pitch;
       this.apply();
