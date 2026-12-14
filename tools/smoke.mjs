@@ -476,6 +476,7 @@ if (st.stances < 2) errors.push('stance buttons or K did not set a stance');
 if (st.attacks < 1) errors.push('attack order was not issued');
 if (st.police < 3) errors.push('a due police report did not bring a squad');
 if (!st.policeToggle) errors.push('no police setting');
+if (w.document.getElementById('sFog').value !== 'explored') errors.push('fog of war does not default to Explored: ' + w.document.getElementById('sFog').value);
 if (st.badges && !st.stems) errors.push('agent numbers float with no line down to their agent');
 if (!st.wanted) errors.push('WANTED button did not show for a wanted agent');
 if (st.subgroupSel !== 2) errors.push('tapping an agent in a subgroup did not select the pair');

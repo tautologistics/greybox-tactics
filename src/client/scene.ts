@@ -436,6 +436,15 @@ export class Scene {
     return !!w.vision.vis[Math.floor(y / 1000) * w.map.w + Math.floor(x / 1000)];
   }
 
+  /** The city's own life (passers-by, traffic, the dead, empty cars) shows wherever the map does:
+   *  everywhere, or once explored when unexplored ground is hidden. Only living police and gangs
+   *  need the squad's sight. */
+  private shownAt(x: number, y: number): boolean {
+    if (this.fogMode !== 'explored' && this.fogMode !== 'full') return true;
+    const w = this.world;
+    return !!w.vision.seen[Math.floor(y / 1000) * w.map.w + Math.floor(x / 1000)];
+  }
+
   setWorld(w: World): void {
     this.world = w;
     // clear map group
@@ -904,8 +913,8 @@ export class Scene {
           }
         }
       } else if (u.kind === HOSTILE) {
-        // hostiles are intel: shown only while the squad can see them
-        if (fogged && !this.visAt(u.x, u.y)) continue;
+        // hostiles are intel: shown only while the squad can see them; the dead stay where they fell
+        if (dead ? !this.shownAt(u.x, u.y) : fogged && !this.visAt(u.x, u.y)) continue;
         this.tmpQ.setFromEuler(this.tmpE.set(0, yaw, dead ? Math.PI / 2 : 0, "YXZ"));
         this.tmpM.compose(this.tmpP.set(x, ly + (dead ? 0.36 : 0), z), this.tmpQ, this.tmpS.set(1, 1, 1));
         this.hostMesh.setMatrixAt(hi, this.tmpM);
@@ -917,7 +926,7 @@ export class Scene {
         const heat = dead || u.alert ? 0 : (w.heat.find((t) => t.group === u.group)?.meter ?? 0);
         if (heat > 0) bi = this.awareMark(bi, x, z, heat);
       } else if (u.kind === POLICE) {
-        if (fogged && !this.visAt(u.x, u.y)) continue;
+        if (dead ? !this.shownAt(u.x, u.y) : fogged && !this.visAt(u.x, u.y)) continue;
         if (!this.copMesh || pi >= this.copCap) {
           this.growCops(pi);
         }
@@ -929,8 +938,8 @@ export class Scene {
         if (!dead && (u.hp < u.maxHp || u.supp >= SUPP_SHOW)) bi = this.bar(bi, x, z, u.hp / u.maxHp, false, u.cover);
         if (!dead && u.supp >= SUPP_SHOW) bi = this.suppMark(bi, x, z, u.supp);
       } else if (u.kind === CIVILIAN) {
-        // civilians only where the squad can see now
-        if ((this.fogMode === 'explored' || this.fogMode === 'full') && !this.visAt(u.x, u.y)) continue;
+        // passers-by wherever the map shows
+        if (!this.shownAt(u.x, u.y)) continue;
         // lying down when dead; a paramedic's sheet shows pale. Fire crews red, paramedics white.
         this.tmpQ.setFromEuler(this.tmpE.set(0, yaw, dead ? Math.PI / 2 : 0, "YXZ"));
         this.tmpM.compose(this.tmpP.set(x, dead ? 0.25 : 0, z), this.tmpQ, this.tmpS.set(1, 1, 1));
@@ -1495,8 +1504,11 @@ export class Scene {
       const iy = py + (v.y - py) * alpha;
       const t = Math.floor(iy / 1000) * m.w + Math.floor(ix / 1000);
       const ours = v.riders.length > 0 && v.role === 0;
+      // a police or gang car with its crew aboard is intel: in sight only; every other car
+      // (traffic, fire and ambulance, parked, empty, wrecked) wherever the map shows
+      const manned = (v.role === 1 || v.role === 2) && v.riders.length > 0 && !v.wreck;
       if (!ours) {
-        if (v.mode === 0 ? hide && !w.vision.seen[t] : this.fogMode !== 'off' && !w.vision.vis[t]) continue;
+        if (manned ? this.fogMode !== 'off' && !w.vision.vis[t] : hide && !w.vision.seen[t]) continue;
       }
       const yaw = Math.atan2(v.fx, v.fy);
       this.tmpQ.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);

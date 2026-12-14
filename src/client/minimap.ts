@@ -259,8 +259,9 @@ export class Minimap {
           g.strokeRect(x - 5, y - 5, 10, 10);
         }
       } else if (u.kind === HOSTILE || u.kind === POLICE) {
-        // enemies and police only while in sight, unless fog is off
-        if (this.fogMode !== 'off' && !vis) continue;
+        // enemies and police only while in sight, unless fog is off; the dead stay on explored ground
+        const hideUnseen = this.fogMode === 'explored' || this.fogMode === 'full';
+        if (u.hp > 0 ? this.fogMode !== 'off' && !vis : hideUnseen && !w.vision.seen[Math.floor(u.y / 1000) * m.w + Math.floor(u.x / 1000)]) continue;
         if (u.kind === POLICE) g.fillStyle = u.hp <= 0 ? '#28324a' : '#4d9dff';
         else g.fillStyle = u.hp <= 0 ? '#5a3030' : '#ff3b3b';
         g.beginPath();
@@ -270,7 +271,7 @@ export class Minimap {
         g.closePath();
         g.fill();
       } else {
-        if ((this.fogMode === 'explored' || this.fogMode === 'full') && !w.vision.vis[Math.floor(u.y / 1000) * m.w + Math.floor(u.x / 1000)]) continue;
+        if ((this.fogMode === 'explored' || this.fogMode === 'full') && !w.vision.seen[Math.floor(u.y / 1000) * m.w + Math.floor(u.x / 1000)]) continue;
         g.fillStyle = '#7d7f86';
         g.fillRect(x - 1, y - 1, 2, 2);
       }

@@ -82,6 +82,8 @@ interface Settings {
   invertRotate: boolean;
   /** How fog of war is shown (the sim always tracks what the squad has seen). */
   fogMode: FogMode;
+  /** Set once saved settings have moved to the Explored fog default. */
+  fogDefault2: boolean;
   stats: boolean;
   civs: number;
   /** City size in metres (square). */
@@ -134,7 +136,8 @@ const DEFAULTS: Settings = {
   wheelTilt: true,
   invertTilt: true,
   invertRotate: true,
-  fogMode: 'intel',
+  fogMode: 'explored',
+  fogDefault2: true,
   stats: false,
   civs: 60,
   mapSize: 192,
@@ -163,7 +166,15 @@ const KEY = 'graybox-tactics.settings.v1';
 function loadSettings(): Settings {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return { ...DEFAULTS, ...JSON.parse(raw) };
+    if (raw) {
+      const got = JSON.parse(raw);
+      // the default fog became Explored (Dec 2026): settings saved before then move to it once
+      if (!got.fogDefault2) {
+        got.fogMode = 'explored';
+        got.fogDefault2 = true;
+      }
+      return { ...DEFAULTS, ...got };
+    }
   } catch {
     /* storage may be unavailable */
   }
@@ -1159,11 +1170,13 @@ function carAt(x: number, z: number): Vehicle | null {
   return null;
 }
 
+/** Drawn and pickable: as the scene shows cars (a crewed police or gang car only in sight). */
 function carShown(v: Vehicle): boolean {
-  if (settings.fogMode === 'off' || settings.fogMode === 'intel') return v.mode === PARKED || v.riders.length > 0 || visTile(v.x, v.y);
+  if (v.riders.length > 0 && v.role === 0) return true;
   const m = world.map;
   const i = Math.floor(v.y / 1000) * m.w + Math.floor(v.x / 1000);
-  return v.riders.length > 0 || (v.mode === PARKED ? !!world.vision.seen[i] : !!world.vision.vis[i]);
+  if ((v.role === 1 || v.role === 2) && v.riders.length > 0 && !v.wreck) return settings.fogMode === 'off' || !!world.vision.vis[i];
+  return (settings.fogMode !== 'explored' && settings.fogMode !== 'full') || !!world.vision.seen[i];
 }
 
 function visTile(x: number, y: number): boolean {
@@ -1896,7 +1909,7 @@ bindCheck('sInvTilt', 'invertTilt');
 bindCheck('sInvRot', 'invertRotate');
 $('sFog').addEventListener('change', (e) => {
   const v = (e.target as HTMLSelectElement).value as FogMode;
-  settings.fogMode = FOG_MODES.includes(v) ? v : 'intel';
+  settings.fogMode = FOG_MODES.includes(v) ? v : 'explored';
   saveSettings();
   scene.fogMode = mini.fogMode = settings.fogMode;
   scene.updateFog();
@@ -3228,7 +3241,7 @@ function frame(now: number): void {
 
 rig.useOrtho = settings.ortho;
 scene.xray = settings.xray;
-if (!FOG_MODES.includes(settings.fogMode)) settings.fogMode = 'intel';
+if (!FOG_MODES.includes(settings.fogMode)) settings.fogMode = 'explored';
 scene.fogMode = mini.fogMode = settings.fogMode;
 resize();
 newWorld(settings.seed);
