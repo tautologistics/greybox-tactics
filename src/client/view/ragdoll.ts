@@ -2,16 +2,41 @@
 // figure becomes a weight that falls under gravity, held together only by its
 // bones (sticks of fixed length), so with nothing holding it up the knees
 // buckle and it drops where it stood. The shot that killed it pushes the upper
-// body away from the shooter. The floor stops each point; nothing else does
-// (walls, cars and other bodies are passed through). Once it lies still it
-// stops moving for good and is drawn from where it came to rest.
+// body away from the shooter; a car that ran it down sweeps its legs along.
+// Each point stops on whatever solid is under it (the ground, a roof, a
+// crate, a parked car, a raised walkway) and is held out of the sides of
+// solids it runs into, so a body killed at a roof edge slumps over it and
+// falls off, and one thrown at a wall ends against it. Moving cars and other
+// bodies are passed through. Once it lies still it stops moving for good and
+// is drawn from where it came to rest.
 //
 // The usual position-based scheme ("Verlet" points and stick constraints, as
 // in many games' ragdolls): no masses or torques to tune, stable at a fixed
 // small step, and cheap for the 19 points of a figure. View only.
 
 import * as THREE from 'three';
+import { type GameMap, layerHeight } from '../../sim/index.ts';
 import { BODY, type Skeleton } from '../animLab/figure.ts';
+
+/** The solid on the 1 m tile under a point (x, z in metres): the height of its
+ *  top in metres, 0 for open ground. Positive: a solid block from the ground
+ *  up (a building, a crate, a parked car). Negative: minus the top of a slab
+ *  that can be passed under (a raised walkway). A number, not an object, as
+ *  it is asked for every point several times a step. */
+export type SolidAt = (x: number, z: number) => number;
+
+/** The map's solids as they are now (parked cars are in the map while parked). */
+export function mapSolids(map: GameMap): SolidAt {
+  return (x, z) => {
+    const tx = Math.floor(x);
+    const tz = Math.floor(z);
+    if (tx < 0 || tz < 0 || tx >= map.w || tz >= map.h) return 0;
+    const i = tz * map.w + tx;
+    if (map.blocked[i]) return map.height[i] / 10;
+    if (map.deck && map.deck[i] && map.roof && map.roof[i]) return -layerHeight(map, map.roof[i]) / 10;
+    return 0;
+  };
+}
 
 /** The points that move; the pelvis and chest are the middles of the hips and
  *  of the shoulders, worked out after each step. */
@@ -48,7 +73,16 @@ const ELBOW_FOLD = 30;
  *  long since it fell, whichever comes first. */
 const STILL_SPEED = 0.05;
 const STILL_FOR = 0.4;
-const SETTLE_BY = 5;
+/** Long enough to fall from the tallest roofs (about 3 s from 40 m) and land. */
+const SETTLE_BY = 8;
+/** A point that was this close above a solid's top (m) the step before is
+ *  coming down onto it; lower than that, it ran into its side. */
+const ON_TOP = 0.05;
+/** A car's knock (m/s) as each part takes it: it lands on the legs, so the
+ *  feet go out from under the body and it turns over. */
+const KNOCK_SHARE: Partial<Record<Point, number>> = { ankleL: 1, ankleR: 1, toeL: 1, toeR: 1, heelL: 1, heelR: 1, kneeL: 1, kneeR: 1, hipL: 0.75, hipR: 0.75, shoulderL: 0.45, shoulderR: 0.45, elbowL: 0.45, elbowR: 0.45, wristL: 0.4, wristR: 0.4, head: 0.35 };
+/** Upward share of a car's knock on the legs (the bonnet lifts them). */
+const KNOCK_LIFT = 0.6;
 
 interface Stick {
   a: number;
@@ -64,7 +98,7 @@ export class Ragdoll {
   private readonly prev: THREE.Vector3[];
   private readonly radius: number[];
   private readonly sticks: Stick[] = [];
-  private readonly floor: (x: number, z: number) => number;
+  private readonly solidAt: SolidAt;
   private left = 0;
   private age = 0;
   private stillFor = 0;
@@ -72,9 +106,10 @@ export class Ragdoll {
   settled = false;
 
   /** Start from the figure as last drawn, moving at `velocity` (m/s), with a
-   *  shot's push `push` (m/s, along the ground) on the upper body. */
-  constructor(from: Skeleton, velocity: THREE.Vector3, push: THREE.Vector3, floor: (x: number, z: number) => number) {
-    this.floor = floor;
+   *  shot's push `push` (m/s, along the ground) on the upper body and a car's
+   *  `knock` (m/s, along the ground) mostly on the legs. */
+  constructor(from: Skeleton, velocity: THREE.Vector3, push: THREE.Vector3, solidAt: SolidAt, knock: THREE.Vector3 = new THREE.Vector3()) {
+    this.solidAt = solidAt;
     this.at = POINTS.map((name) => from[name].clone());
     this.radius = POINTS.map((name) => RADIUS[name] ?? RADIUS_LIMB);
     const i = (name: Point): number => POINTS.indexOf(name);
@@ -119,10 +154,14 @@ export class Ragdoll {
       stick(p('elbow'), p('wrist'));
       atLeast(p('shoulder'), p('wrist'), fold(BODY.upperArm, BODY.forearm, ELBOW_FOLD));
     }
-    // starting speeds: the body's own, the shot's push, the knees giving way
+    // starting speeds: the body's own, the shot's push, a car's knock, the knees giving way
     const forward = this.forward();
+    const lift = knock.length() * KNOCK_LIFT;
     this.prev = POINTS.map((name, k) => {
       const v = velocity.clone().addScaledVector(push, PUSH_SHARE[name] ?? 0);
+      const knocked = KNOCK_SHARE[name] ?? 0;
+      v.addScaledVector(knock, knocked);
+      v.y += lift * knocked;
       if (name === 'kneeL' || name === 'kneeR') v.addScaledVector(forward, KNEE_GIVE);
       return this.at[k].clone().addScaledVector(v, -STEP);
     });
@@ -192,25 +231,44 @@ export class Ragdoll {
         at[s.a].add(d);
         at[s.b].sub(d);
       }
-      this.onFloor(false);
+      this.collide(false);
     }
-    this.onFloor(true);
+    this.collide(true);
     for (let k = 0; k < at.length; k++) fastest = Math.max(fastest, at[k].distanceTo(prev[k]) / STEP);
     this.age += STEP;
     this.stillFor = fastest < STILL_SPEED ? this.stillFor + STEP : 0;
     if ((this.age > 0.3 && this.stillFor >= STILL_FOR) || this.age >= SETTLE_BY) this.settled = true;
   }
 
-  /** Keep every point on or above the floor; with `grip` (once a step),
-   *  points on it also lose speed along it and stop moving down. */
-  private onFloor(grip: boolean): void {
+  /** Keep every point out of the solids: one that ran into a solid's side is
+   *  put back outside it (on the side it came from, its own thickness off);
+   *  one coming down on a top, or on the ground, stays on it. With `grip`
+   *  (once a step), points lying on something also lose speed along it and
+   *  stop moving down. A point already inside a solid at the step's start (an
+   *  arm through a wall as it died) is left to pass through, rather than be
+   *  thrown out to a far face or onto a roof. */
+  private collide(grip: boolean): void {
     for (let k = 0; k < this.at.length; k++) {
       const p = this.at[k];
-      const ground = this.floor(p.x, p.z) + this.radius[k];
+      const q = this.prev[k];
+      const r = this.radius[k];
+      let solid = this.solidAt(p.x, p.z);
+      if (solid > 0 && p.y < solid && q.y < solid - ON_TOP) {
+        // into its side: back out across the face it crossed
+        const px = Math.floor(p.x);
+        const qx = Math.floor(q.x);
+        const pz = Math.floor(p.z);
+        const qz = Math.floor(q.z);
+        if (px !== qx) p.x = px > qx ? px - r : px + 1 + r;
+        if (pz !== qz) p.z = pz > qz ? pz - r : pz + 1 + r;
+        solid = this.solidAt(p.x, p.z);
+      }
+      const top = Math.abs(solid);
+      const under = top > 0 && q.y >= top - ON_TOP ? top : 0;
+      const ground = under + r;
       if (p.y > ground + (grip ? 0.005 : 0)) continue;
       p.y = Math.max(p.y, ground);
       if (!grip) continue;
-      const q = this.prev[k];
       q.x = p.x - (p.x - q.x) * FLOOR_KEEP;
       q.z = p.z - (p.z - q.z) * FLOOR_KEEP;
       if (q.y < p.y) q.y = p.y;

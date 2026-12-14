@@ -117,4 +117,5 @@
 - **Per-gun recoil** (Chris, 2026-12-14): each weapon carries its own Push back and Muzzle rise for the animation (a long rifle rises less than a pistol for the same push), tuned by hand rather than derived from length and mass. Needs the game's figures animated with the lab's rig; the two values would sit with each weapon's client-side look, not in the sim.
 - **Weapon workbench** (Chris, 2026-12-14): a version of the animation lab's shooter for tuning weapon physics and balance: per-gun recoil and spread, hole groups on a target at set ranges, perhaps compared against the game's hit chance (src/sim/cover.ts). For now the lab's shooter cycles the five guns, each with its own recoil and Spread.
 
-- Lying bodies as one mesh: merge a settled body's segments into one geometry (or instance them), since 24 bodies at ~30 meshes each add draw calls. Also let bodies collide with walls and each other.
+- Lying bodies as one mesh: merge a settled body's segments into one geometry (or instance them), since 24 bodies at ~30 meshes each add draw calls. Also let bodies collide with each other and with moving cars (walls, roofs, crates and parked cars are done).
+- Piercing rounds (Chris, 2026-12-14, "for another task much later on"): projectiles that go through thin surfaces (car doors, crates, thin walls) and can hit what's behind, losing damage per surface.

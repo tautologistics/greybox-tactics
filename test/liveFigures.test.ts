@@ -1,11 +1,13 @@
 // The animated figures in play: they walk where the units go, aim at their
-// targets, stay whole, and fall limp when they die.
+// targets, stay whole, and fall limp when they die, onto, off and against
+// what is around them.
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { AGENT, createWorld, issue, step, type World } from '../src/sim/index.ts';
+import { AGENT, createWorld, DRIVEN, issue, makeVehicle, step, type World } from '../src/sim/index.ts';
 import { LiveFigures, MAX_BODIES, MAX_LIVE } from '../src/client/view/liveFigures.ts';
 import { unitPose } from '../src/client/view/units.ts';
 import { BODY, type Skeleton } from '../src/client/animLab/figure.ts';
+import { Ragdoll, type SolidAt } from '../src/client/view/ragdoll.ts';
 
 function range(seed = 7): World {
   return createWorld({ seed, size: 80, hostiles: 0, civilians: 0, mission: false, lookouts: false, hideouts: 0, incidents: false, traffic: 0 });
@@ -144,5 +146,102 @@ describe('animated figures in play', () => {
     expect(figs.has(agent.id)).toBe(false);
     play(w, live, 1);
     expect(figs.get(agent.id)!.figure.lastSkeleton!.head.distanceTo(lying.head)).toBeLessThan(1e-6);
+  });
+  /** A standing figure as drawn in play, moved so its pelvis is over (x, z)
+   *  with its feet at height y. */
+  function standingAt(x: number, y: number, z: number): Skeleton {
+    const w = range();
+    const live = new LiveFigures(new THREE.Scene());
+    const agent = w.units.find((u) => u.kind === AGENT)!;
+    play(w, live, 20);
+    const stood = (live as unknown as Figs).figures.get(agent.id)!.figure.lastSkeleton!;
+    const by = new THREE.Vector3(x - stood.pelvis.x, y, z - stood.pelvis.z);
+    return Object.fromEntries(Object.entries(stood).map(([name, at]) => [name, at.clone().add(by)])) as unknown as Skeleton;
+  }
+  const still = new THREE.Vector3();
+  const points = (p: Skeleton): THREE.Vector3[] => Object.values(p);
+
+  it('slumps over a roof edge and falls off it to the street', () => {
+    // a 10 m roof for x < 20; shot from the roof toward the edge, 0.25 m in
+    const roof: SolidAt = (x) => (x < 20 ? 10 : 0);
+    const body = new Ragdoll(standingAt(19.75, 10, 5), still, new THREE.Vector3(1.4, 0, 0), roof);
+    body.settle();
+    const lying = body.skeleton();
+    whole(lying);
+    for (const p of points(lying)) expect(p.y).toBeLessThan(0.5);
+    // down on the street side, not through the building
+    for (const p of points(lying)) expect(p.x).toBeGreaterThan(19.9);
+  });
+
+  it('lies on the roof when it falls away from the edge', () => {
+    const roof: SolidAt = (x) => (x < 20 ? 10 : 0);
+    const body = new Ragdoll(standingAt(17, 10, 5), still, new THREE.Vector3(-1.4, 0, 0), roof);
+    body.settle();
+    const lying = body.skeleton();
+    for (const p of points(lying)) expect(p.y).toBeGreaterThan(10);
+    expect(lying.head.y).toBeLessThan(10.3);
+  });
+
+  it('ends against a wall it is knocked into, not inside it', () => {
+    // a 6 m wall from x = 6 on; standing 0.5 m off it, knocked hard at it
+    const wall: SolidAt = (x) => (x >= 6 ? 6 : 0);
+    const body = new Ragdoll(standingAt(5.5, 0, 5), still, new THREE.Vector3(3, 0, 0), wall, new THREE.Vector3(2, 0, 0));
+    body.settle();
+    const lying = body.skeleton();
+    whole(lying);
+    for (const p of points(lying)) expect(p.x).toBeLessThan(6.01);
+    expect(lying.pelvis.y).toBeLessThan(0.6);
+  });
+
+  it('drapes over a crate it falls across', () => {
+    // a 0.9 m crate tile just behind it
+    const crate: SolidAt = (x, z) => (x >= 6 && x < 7 && z >= 4 && z < 6 ? 0.9 : 0);
+    const body = new Ragdoll(standingAt(5.6, 0, 5), still, new THREE.Vector3(1.8, 0, 0), crate);
+    body.settle();
+    const lying = body.skeleton();
+    whole(lying);
+    const onCrate = points(lying).filter((p) => p.x >= 6 && p.x < 7);
+    for (const p of onCrate) expect(p.y).toBeGreaterThan(0.85);
+  });
+
+  it('goes down hard when a car hits it: swept off its feet and thrown along', () => {
+    const open: SolidAt = () => 0;
+    const from = standingAt(5, 0, 5);
+    const body = new Ragdoll(from, still, still, open, new THREE.Vector3(4, 0, 1.5));
+    let highest = 0;
+    for (let t = 0; t < 600 && !body.settled; t++) {
+      body.step(1 / 60);
+      highest = Math.max(highest, body.skeleton().ankleL.y);
+    }
+    const lying = body.skeleton();
+    whole(lying);
+    expect(lying.head.y).toBeLessThan(0.3);
+    expect(lying.pelvis.distanceTo(from.pelvis)).toBeGreaterThan(1.2);
+    // the feet went up off the road
+    expect(highest).toBeGreaterThan(0.15);
+  });
+  it('throws a body the way a car ran it down, to where the sim put it', () => {
+    const w = range();
+    const live = new LiveFigures(new THREE.Scene());
+    const agent = w.units.find((u) => u.kind === AGENT)!;
+    play(w, live, 20);
+    const fig = (live as unknown as Figs).figures.get(agent.id)!;
+    const before = fig.figure.lastSkeleton!.pelvis.clone();
+    // a car driving east (+x) at 7 m/s hits it; the sim throws it 2 m north (-y)
+    // (no one drives it, so the sim would stop it: hold its speed)
+    const car = makeVehicle(900, agent.x - 1500, agent.y, 1, DRIVEN);
+    Object.defineProperty(car, 'speed', { get: () => 350, set: () => {} });
+    w.vehicles.push(car);
+    agent.hp = 0;
+    agent.y -= 2000;
+    play(w, live, 1);
+    w.vehicles.splice(w.vehicles.indexOf(car), 1);
+    play(w, live, 120);
+    const lying = fig.figure.lastSkeleton!;
+    whole(lying);
+    expect(lying.head.y).toBeLessThan(0.3);
+    // along the car's way and off to the side it was thrown
+    expect(lying.pelvis.x - before.x).toBeGreaterThan(0.5);
+    expect(before.z - lying.pelvis.z).toBeGreaterThan(0.8);
   });
 });

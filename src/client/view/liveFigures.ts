@@ -13,7 +13,9 @@
 //   with the held gun's lab recoil; the game's own flash and tracer still draw;
 // - reloading, the gun dips and the support hand goes to the magazine;
 // - dead, it falls limp (view/ragdoll.ts), pushed back by the shot that
-//   killed it, and stays lying where it came to rest.
+//   killed it or knocked down by the car that hit it, onto, off and against
+//   the roofs, buildings, crates and parked cars around it, and stays lying
+//   where it came to rest.
 // The settings are the lab's as saved in this browser (springs, walk and run
 // gaits, each gun's recoil), so tuning in the lab shows up here.
 // Only the MAX_LIVE living units nearest the view centre are drawn this way
@@ -22,13 +24,13 @@
 import * as THREE from 'three';
 import { WEAPONS } from '../../content/combat.ts';
 import type { Unit, World } from '../../sim/index.ts';
-import { AGENT } from '../../sim/index.ts';
+import { AGENT, DRIVEN, ONE, TICK_HZ, type Vehicle } from '../../sim/index.ts';
 import { BODY, type PoseTargets, seatedGrip, type Skeleton } from '../animLab/figure.ts';
 import { type GaitTune, type Ground, Walker } from '../animLab/gait.ts';
 import { labGun } from '../animLab/labWeapons.ts';
 import { loadTune } from '../animLab/savedTune.ts';
 import { type LabTune, Station, torso } from '../animLab/stations.ts';
-import { DEATH_PUSH, Ragdoll } from './ragdoll.ts';
+import { DEATH_PUSH, mapSolids, Ragdoll, type SolidAt } from './ragdoll.ts';
 import { standY } from '../height.ts';
 import type { UnitPose } from './units.ts';
 
@@ -135,10 +137,10 @@ class LiveFigure extends Station {
 
   /** It died: from here its body falls limp, starting from how it was last
    *  drawn (or standing at `at`, for one never drawn alive). */
-  fall(push: THREE.Vector3, at: THREE.Vector3, floor: (x: number, z: number) => number): void {
+  fall(blow: DeathBlow, at: THREE.Vector3, solids: SolidAt): void {
     const from = this.figure.lastSkeleton;
     if (!from) return;
-    this.ragdoll = new Ragdoll(from, this.velocity(), push, floor);
+    this.ragdoll = new Ragdoll(from, this.velocity(), blow.push, solids, blow.knock);
     this.lyingAt.copy(at);
   }
 
@@ -312,7 +314,10 @@ export class LiveFigures {
     const layer = unit.layer;
     const floor = (fx: number, fz: number): number => (layer ? standY(map, layer, fx * 1000, fz * 1000) : 0);
     const at = new THREE.Vector3(pose.x, pose.floor, pose.z);
-    if (unit.hp <= 0) return this.driveBody(world, unit, figure, at, floor, dt, colour, pose.yaw);
+    // a body lies where the sim has it, not where the smoothing has got to:
+    // a car's hit puts the unit metres aside at once, and the body is thrown
+    // there rather than slid
+    if (unit.hp <= 0) return this.driveBody(world, unit, figure, at.set(unit.x / 1000, pose.floor, unit.y / 1000), floor, dt, colour, pose.yaw);
     if (figure?.ragdoll) {
       // alive again (or another unit with its id): start over
       this.drop(unit.id, figure);
@@ -342,13 +347,14 @@ export class LiveFigures {
    *  (a few a frame; false until its turn, so it stays a box till then). */
   private driveBody(world: World, unit: Unit, existing: LiveFigure | undefined, at: THREE.Vector3, floor: (x: number, z: number) => number, dt: number, colour: number, yaw: number): boolean {
     let figure = existing;
+    const solids = mapSolids(world.map);
     if (!figure || (!figure.ragdoll && !figure.figure.lastSkeleton)) {
       const rest = this.atRest.get(unit.id);
       if (!rest && this.laidOut >= LAY_OUT_PER_FRAME) return false;
       figure = figure ?? this.add(unit.id);
       if (rest) {
         figure.figure.drawSkeleton(rest.points);
-        figure.fall(new THREE.Vector3(), rest.at, floor);
+        figure.fall(NO_BLOW, rest.at, solids);
         figure.ragdoll!.settled = true;
       } else {
         // never drawn alive: stand it where it lies, then let it fall
@@ -356,10 +362,10 @@ export class LiveFigures {
         const facing = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
         figure.step({ at, facing, aimAt: null, gunId: null, reloading: false, floor }, 0, this.tune);
         const turn = ((unit.id * 2654435761) % 360) * (Math.PI / 180);
-        figure.fall(facing.clone().applyAxisAngle(UP, turn).multiplyScalar(UNSEEN_PUSH), at, floor);
+        figure.fall({ push: facing.clone().applyAxisAngle(UP, turn).multiplyScalar(UNSEEN_PUSH), knock: new THREE.Vector3() }, at, solids);
         figure.ragdoll!.settle();
       }
-    } else if (!figure.ragdoll) figure.fall(killingPush(world, unit), at, floor);
+    } else if (!figure.ragdoll) figure.fall(deathBlow(world, unit, figure.figure.lastSkeleton?.pelvis ?? at), at, solids);
     this.used.add(unit.id);
     figure.figure.setColour(colour, 0);
     figure.lie(at, dt);
@@ -410,15 +416,50 @@ export class LiveFigures {
   }
 }
 
-/** The push (m/s along the ground) of the latest hit on this unit still in
- *  the shot list: away from the shooter, harder for a harder-hitting gun.
- *  None if it died some other way (a blast, a car). */
-function killingPush(world: World, unit: Unit): THREE.Vector3 {
+/** What a body falls with: a shot's push on the upper body and a car's
+ *  knock mostly on the legs (m/s). */
+interface DeathBlow {
+  push: THREE.Vector3;
+  knock: THREE.Vector3;
+}
+const NO_BLOW: DeathBlow = { push: new THREE.Vector3(), knock: new THREE.Vector3() };
+
+/** A car's knock: this share of the car's speed along the way it drives,
+ *  and this speed (m/s) toward where the sim threw the person, to one side. */
+const CAR_CARRY = 0.6;
+const CAR_THROW = 2.5;
+/** A driven car this close (m) to where someone died with no shot on them
+ *  ran them down. */
+const CAR_NEAR = 4;
+
+/** How this unit was killed, for how its body falls: the latest hit on it
+ *  still in the shot list pushes it away from the shooter, harder for a
+ *  harder-hitting gun; with no shot, a driven car close by knocked it down
+ *  (the sim's run-over throws the person aside, toward `at` from `from`,
+ *  where it was last drawn). Neither (a blast): it just drops. */
+function deathBlow(world: World, unit: Unit, from: THREE.Vector3): DeathBlow {
   let shot: World['shots'][number] | undefined;
   for (const s of world.shots) if (s.to === unit.id && s.hit && (!shot || s.tick >= shot.tick)) shot = s;
-  if (!shot) return new THREE.Vector3();
-  const away = new THREE.Vector3(shot.x1 - shot.x0, 0, shot.y1 - shot.y0);
-  if (away.lengthSq() < 1) return new THREE.Vector3();
-  const damage = WEAPONS[shot.weapon]?.damage ?? 0;
-  return away.normalize().multiplyScalar(DEATH_PUSH.base + DEATH_PUSH.perDamage * damage);
+  if (shot) {
+    const away = new THREE.Vector3(shot.x1 - shot.x0, 0, shot.y1 - shot.y0);
+    if (away.lengthSq() < 1) return NO_BLOW;
+    const damage = WEAPONS[shot.weapon]?.damage ?? 0;
+    return { push: away.normalize().multiplyScalar(DEATH_PUSH.base + DEATH_PUSH.perDamage * damage), knock: new THREE.Vector3() };
+  }
+  let car: Vehicle | undefined;
+  let nearest = CAR_NEAR;
+  for (const c of world.vehicles) {
+    if (c.mode !== DRIVEN || c.speed <= 0) continue;
+    const away = Math.hypot(c.x / 1000 - from.x, c.y / 1000 - from.z);
+    if (away < nearest) {
+      nearest = away;
+      car = c;
+    }
+  }
+  if (!car) return NO_BLOW;
+  const carSpeed = (car.speed * TICK_HZ) / 1000;
+  const knock = new THREE.Vector3(car.fx / ONE, 0, car.fy / ONE).multiplyScalar(carSpeed * CAR_CARRY);
+  const aside = new THREE.Vector3(unit.x / 1000 - from.x, 0, unit.y / 1000 - from.z);
+  if (aside.lengthSq() > 1e-4) knock.addScaledVector(aside.normalize(), CAR_THROW);
+  return { push: new THREE.Vector3(), knock };
 }
