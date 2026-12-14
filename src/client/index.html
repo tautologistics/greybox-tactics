@@ -32,6 +32,7 @@ button.on { border-color: var(--acc); color: #fff; background: rgba(31, 182, 255
 button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
 .row { display: flex; gap: 6px; flex-wrap: wrap; }
 #top { top: calc(8px + var(--sat)); left: calc(8px + var(--sal)); right: calc(8px + var(--sar)); display: flex; justify-content: space-between; gap: 8px; }
+#viewPick { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; height: 40px; padding: 0 6px; cursor: pointer; }
 #clock { align-self: center; color: var(--mut); font-variant-numeric: tabular-nums; padding: 0 6px; min-width: 52px; }
 #wantedBtn { border-color: #4d9dff; color: #cfe4ff; background: rgba(77, 157, 255, 0.18); font-weight: 600; letter-spacing: 0.05em; }
 #awareBtn { font-weight: 600; letter-spacing: 0.05em; border-color: #e0a030; color: #ffe2a8; background: linear-gradient(90deg, rgba(224, 160, 48, 0.45) var(--fill, 0%), rgba(224, 160, 48, 0.12) var(--fill, 0%)); }
@@ -200,6 +201,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
     <span id="clock">0:00</span>
   </div>
   <div class="row">
+    <select id="viewPick"></select>
     <button id="zoneBtn" title="An agent is inside a guarded zone" style="display:none">KEEP OUT</button>
     <button id="awareBtn" title="How aware the gangs are of your squad: tap to look at them" style="display:none"><span id="awareText"></span></button>
     <button id="wantedBtn" title="Police are after your squad: tap to look at the nearest officer you can see" style="display:none">WANTED <span id="wantedStars"></span> <span id="wantedTime"></span></button>
@@ -507,8 +509,6 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
     </div>
     <div class="row" style="margin-top:8px">
       <button id="tuneOpenBtn">Tune behaviour</button>
-      <button id="rangeOpenBtn" title="A small empty block to set up fights: place gangs, police and civilians, set how they behave, pause, step and reset">Testing ground</button>
-      <button id="animLabBtn" title="An experiment apart from the game: stick figures walking, running, climbing and reloading, with sliders for the springs and joint limits">Animation lab</button>
     </div>
     <h2 style="margin-top:14px">Test events at the view centre</h2>
     <div class="row">

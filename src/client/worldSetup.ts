@@ -15,7 +15,8 @@ import { toast } from './status.ts';
 import { closeSheets, openSheet } from './sheets.ts';
 import { trainUnder } from './boarding.ts';
 import { orderAt, inMap } from './orders.ts';
-import { openAnimLab } from './animLab/lab.ts';
+import { closeAnimLab, openAnimLab } from './animLab/lab.ts';
+import { fillViewPicker, type View } from './viewPicker.ts';
 
 export function newWorld(seed: number): void {
   if (game.rangeMode) newRange(seed);
@@ -96,6 +97,29 @@ export function enterRange(on: boolean): void {
     setPaused(true);
     toast('Testing ground: pick Gang, Police, Civilians or Car, then tap the map to place them. Set how each side behaves below.', 6000);
   } else toast(`City ${settings.seed}`);
+  syncViewPick();
+}
+
+/** The view showing now. */
+function currentView(): View {
+  return game.lab ? 'lab' : game.rangeMode ? 'range' : 'city';
+}
+
+/** Show the current view in the top bar's picker. */
+function syncViewPick(): void {
+  ($('viewPick') as HTMLSelectElement).value = currentView();
+}
+
+/** Switch to a view picked in the top bar or the lab's bar. */
+export function switchView(view: View): void {
+  if (view === 'lab') {
+    closeSheets();
+    openAnimLab({ picker: (select) => fillViewPicker(select, 'lab', switchView), closed: syncViewPick });
+    return;
+  }
+  closeAnimLab();
+  if (game.rangeMode !== (view === 'range')) enterRange(view === 'range');
+  syncViewPick();
 }
 
 export function rangeSteps(steps: number): void {
@@ -191,10 +215,6 @@ export function setupWorldSetup(): void {
     const min = $('range').classList.toggle('min');
     $('rangeMin').textContent = min ? '▸' : '▾';
   });
-  $('rangeOpenBtn').addEventListener('click', () => enterRange(true));
-  $('animLabBtn').addEventListener('click', () => {
-    closeSheets();
-    openAnimLab();
-  });
-  if (location.hash === '#animlab') openAnimLab();
+  fillViewPicker($('viewPick') as HTMLSelectElement, currentView(), switchView);
+  if (location.hash === '#animlab') switchView('lab');
 }

@@ -140,6 +140,7 @@ const STYLE = `
 #animLab .labels div { position: absolute; transform: translate(-50%, -100%); pointer-events: none; font-size: 12px; color: #9aa0aa; white-space: nowrap; }
 #animLab .bar { position: absolute; left: 8px; top: 8px; display: flex; flex-wrap: wrap; gap: 6px; max-width: calc(100% - 16px); }
 #animLab button { background: #2a2c32; color: inherit; border: 1px solid #3a3d44; border-radius: 8px; padding: 6px 10px; font: inherit; cursor: pointer; }
+#animLab select.views { background: #2a2c32; color: inherit; border: 1px solid #3a3d44; border-radius: 8px; padding: 6px 8px; font: inherit; cursor: pointer; }
 #animLab button.on { border-color: #6aa2ff; }
 #animLab .panel { position: absolute; right: 8px; top: 52px; bottom: 8px; width: 280px; overflow: auto; background: rgba(30,31,36,.92); border: 1px solid #3a3d44; border-radius: 12px; padding: 10px 12px; }
 #animLab .panel.hide { display: none; }
@@ -159,8 +160,21 @@ const STYLE = `
 
 let close: (() => void) | null = null;
 
+/** How the lab hooks into the game's view switching: `picker` fills the
+ *  lab's own copy of the view picker (the lab covers the game's top bar),
+ *  and `closed` is told when the lab closes. */
+export interface LabHooks {
+  picker?: (select: HTMLSelectElement) => void;
+  closed?: () => void;
+}
+
+/** Close the lab if it is open. */
+export function closeAnimLab(): void {
+  close?.();
+}
+
 /** Open the lab over the game. Does nothing if it is already open. */
-export function openAnimLab(): void {
+export function openAnimLab(hooks: LabHooks = {}): void {
   if (close) return;
   const wasPaused = game.paused;
   game.lab = true;
@@ -254,6 +268,12 @@ export function openAnimLab(): void {
     return b;
   };
   button('Back to game', () => close?.());
+  if (hooks.picker) {
+    const select = document.createElement('select');
+    select.className = 'views';
+    hooks.picker(select);
+    bar.appendChild(select);
+  }
   // centre a point `height` up (a figure's middle) at `distance`
   const focus = (at: THREE.Vector3, height: number, distance: number): void => {
     rig.target.dist = distance;
@@ -538,6 +558,7 @@ export function openAnimLab(): void {
     game.paused = wasPaused;
     game.lastT = performance.now();
     close = null;
+    hooks.closed?.();
   };
 }
 

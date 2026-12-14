@@ -186,11 +186,12 @@ console.log(JSON.stringify({ordersAfterMouse, ordersAfterTouch, yaw0, yaw1, pitc
 for (const [k, c] of [['w','KeyW'],['q','KeyQ'],['r','KeyR'],['1','Digit1'],['2','Digit2'],['0','Digit0'],['z','KeyZ'],['c','KeyC'],['g','KeyG'],['t','KeyT'],[' ','Space'],['l','KeyL'],['j','KeyJ'],['Backspace','Backspace'],['p','KeyP'],['.','Period'],[',','Comma'],['o','KeyO'],['m','KeyM'],['h','KeyH'],['k','KeyK'],['?','Slash'],['Escape','Escape'],['+','Equal'],['-','Minus'],['Escape','Escape']]) key(k, c);
 key('p', 'KeyP');
 // all buttons
-for (const b of w.document.querySelectorAll('button')) { if (b.id === 'replayBtn' || b.id === 'rangeOpenBtn' || b.id === 'animLabBtn' || b.id === 'muteBtn' || b.classList.contains('presetBtn')) continue; b.click(); }
+for (const b of w.document.querySelectorAll('button')) { if (b.id === 'replayBtn' || b.id === 'muteBtn' || b.classList.contains('presetBtn')) continue; b.click(); }
 await sleep(300);
 // the animation lab opens over the game, animates, and closes back to it
 {
-  w.document.getElementById('animLabBtn').click();
+  const pick = (view) => { const sel = w.document.getElementById('viewPick'); sel.value = view; sel.dispatchEvent(new w.Event('change')); };
+  pick('lab');
   const lab = w.document.getElementById('animLab');
   if (!lab) errors.push('Animation lab did not open');
   else {
@@ -200,6 +201,16 @@ await sleep(300);
     [...lab.querySelectorAll('button')].find((b) => b.textContent === 'Reset all')?.click();
     [...lab.querySelectorAll('button')].find((b) => b.textContent === 'Back to game')?.click();
     if (w.document.getElementById('animLab')) errors.push('Animation lab did not close');
+    if (w.document.getElementById('viewPick').value !== 'city') errors.push('view picker did not go back to City after the lab closed');
+    // the lab's own copy of the picker switches back to the city too
+    pick('lab');
+    const labPick = w.document.querySelector('#animLab select.views');
+    if (!labPick || labPick.value !== 'lab') errors.push('Animation lab has no view picker showing the lab');
+    else {
+      labPick.value = 'city';
+      labPick.dispatchEvent(new w.Event('change'));
+      if (w.document.getElementById('animLab')) errors.push('picking City in the lab did not close it');
+    }
   }
 }
 // quick sound controls beside the speed buttons mirror Settings > Sound and Volume
@@ -770,9 +781,9 @@ if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stan
 // testing ground: place squads by tapping, set postures, step, reset, leave
 {
   const d = w.document;
-  d.getElementById('rangeOpenBtn').click();
+  { const sel = d.getElementById('viewPick'); sel.value = 'range'; sel.dispatchEvent(new w.Event('change')); }
   const g = w.graybox;
-  const rg = { show: d.getElementById('range').classList.contains('show'), size: g.world.map.w, paused: g.paused };
+  const rg = { show: d.getElementById('range').classList.contains('show') && d.getElementById('viewPick').value === 'range', size: g.world.map.w, paused: g.paused };
   const agent = g.world.units.find((u) => u.kind === 0);
   Object.assign(g.rig.target, { x: agent.x / 1000 + 20, z: agent.y / 1000, pitch: 1.5, dist: 40 });
   Object.assign(g.rig.current, { x: agent.x / 1000 + 20, z: agent.y / 1000, pitch: 1.5, dist: 40 });
@@ -796,7 +807,7 @@ if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stan
   rg.cleared = kinds(2);
   rg.count = d.getElementById('rangeCount').textContent;
   d.getElementById('rangeLeave').click();
-  rg.left = !d.getElementById('range').classList.contains('show') && g.world.map.w >= 128;
+  rg.left = !d.getElementById('range').classList.contains('show') && g.world.map.w >= 128 && d.getElementById('viewPick').value === 'city';
   console.log(JSON.stringify(rg));
   if (!rg.show || rg.size !== 80 || !rg.paused) errors.push('testing ground did not open: ' + JSON.stringify(rg));
   if (rg.gang !== 4 || rg.police !== 4) errors.push('tapping did not place a gang and a police squad: ' + JSON.stringify(rg));
