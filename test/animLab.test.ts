@@ -124,4 +124,36 @@ describe('lab stations', () => {
     // in front of the shoulder, along the aim (the station faces -z)
     expect(butt.z).toBeLessThan(shoulderR.z);
   });
+
+  it('keeps the stock at the shoulder through the shots, pushes back along the barrel and lifts the muzzle', () => {
+    const tune = freshTune();
+    tune.shoot.recoil = 4;
+    const shoot = find(makeStations(), 'Shoot and reload');
+    const fig = shoot.figure as unknown as { joints: THREE.Mesh[]; gun: THREE.Group };
+    let startZ = 0;
+    let startX = 0;
+    let back = 0;
+    let sideways = 0;
+    let rise = 0;
+    for (let i = 1; i <= 96; i++) {
+      shoot.update(1 / 60, tune);
+      const butt = new THREE.Vector3(0, GUN_BUTT.up, -GUN_BUTT.back).applyQuaternion(fig.gun.quaternion).add(fig.gun.position);
+      const shoulderR = fig.joints[7].position;
+      if (i === 35) {
+        startZ = shoulderR.z;
+        startX = shoulderR.x;
+      }
+      if (i > 35) {
+        // shots at 0.6 s onward: the stock never leaves the shoulder
+        expect(butt.distanceTo(shoulderR)).toBeLessThan(0.08);
+        back = Math.max(back, shoulderR.z - startZ);
+        sideways = Math.max(sideways, Math.abs(shoulderR.x - startX));
+        const along = new THREE.Vector3(0, 0, 1).applyQuaternion(fig.gun.quaternion);
+        rise = Math.max(rise, along.y);
+      }
+    }
+    expect(back).toBeGreaterThan(0.05);
+    expect(sideways).toBeLessThan(0.01);
+    expect(rise).toBeGreaterThan(0.2);
+  });
 });

@@ -48,6 +48,11 @@ export interface PoseTargets {
   elbowPoleR?: THREE.Vector3;
   /** Where the gun points; left out, no gun is drawn. */
   aim?: THREE.Vector3;
+  /** How firmly the stock is in the right shoulder, 0 to 1. At 1 the hands go
+   *  where the gun puts them, the gun being placed from the shoulder as it is
+   *  this frame, so the stock moves with the shoulder (a shot's push included)
+   *  instead of the hands moving on their own and driving it into the body. */
+  seated?: number;
   /** The gun's magazine is in it (false while reloading). */
   magIn?: boolean;
   /** A spare magazine in the left hand. */
@@ -55,6 +60,20 @@ export interface PoseTargets {
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
+
+/** The pistol grip's place with the stock's butt against the front of the
+ *  right shoulder (4 cm ahead of the joint, 3 cm in toward the chest, 2 cm
+ *  down) and the gun pointing `along`. */
+export function seatedGrip(shoulderR: THREE.Vector3, right: THREE.Vector3, along: THREE.Vector3): THREE.Vector3 {
+  const ahead = new THREE.Vector3(along.x, 0, along.z).normalize();
+  const butt = shoulderR.clone().addScaledVector(ahead, 0.04).addScaledVector(right, -0.03).addScaledVector(UP, -0.02);
+  const side = new THREE.Vector3().crossVectors(UP, along).normalize();
+  const gunUp = new THREE.Vector3().crossVectors(along, side);
+  return butt.addScaledVector(gunUp, -GUN_BUTT.up).addScaledVector(along, GUN_BUTT.back);
+}
+
+/** How far ahead of the pistol grip the support hand holds the foregrip. */
+export const FOREGRIP = 0.2;
 
 /** One drawn figure. */
 export class Figure {
@@ -135,8 +154,16 @@ export class Figure {
       shoulder.clone().addScaledVector(t.facing, -0.6).addScaledVector(right, 0.4 * side).add(new THREE.Vector3(0, -0.5, 0));
     const [kneeL, footEndL] = solveTwoBone(hipL, ankleL, t.kneePoleL ?? kneePole(hipL), BODY.thigh, BODY.shin, kneeLimit);
     const [kneeR, footEndR] = solveTwoBone(hipR, ankleR, t.kneePoleR ?? kneePole(hipR), BODY.thigh, BODY.shin, kneeLimit);
-    const [elbowL, wristL] = solveTwoBone(shoulderL, t.handL, t.elbowPoleL ?? elbowPole(shoulderL, -1), BODY.upperArm, BODY.forearm, elbowLimit);
-    const [elbowR, wristR] = solveTwoBone(shoulderR, t.handR, t.elbowPoleR ?? elbowPole(shoulderR, 1), BODY.upperArm, BODY.forearm, elbowLimit);
+    let handL = t.handL;
+    let handR = t.handR;
+    if (t.aim && t.seated) {
+      const along = t.aim.clone().normalize();
+      const grip = seatedGrip(shoulderR, right, along);
+      handR = t.handR.clone().lerp(grip, t.seated);
+      handL = t.handL.clone().lerp(grip.addScaledVector(along, FOREGRIP), t.seated);
+    }
+    const [elbowL, wristL] = solveTwoBone(shoulderL, handL, t.elbowPoleL ?? elbowPole(shoulderL, -1), BODY.upperArm, BODY.forearm, elbowLimit);
+    const [elbowR, wristR] = solveTwoBone(shoulderR, handR, t.elbowPoleR ?? elbowPole(shoulderR, 1), BODY.upperArm, BODY.forearm, elbowLimit);
     const toeL = footEndL.clone().addScaledVector(t.facing, 0.16).add(new THREE.Vector3(0, -BODY.ankle * 0.8, 0));
     const toeR = footEndR.clone().addScaledVector(t.facing, 0.16).add(new THREE.Vector3(0, -BODY.ankle * 0.8, 0));
     const pairs: [THREE.Vector3, THREE.Vector3, number][] = [

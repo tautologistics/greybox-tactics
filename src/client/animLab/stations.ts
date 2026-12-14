@@ -4,7 +4,7 @@
 // this frame; springs then smooth those targets and IK solves the limbs.
 
 import * as THREE from 'three';
-import { BODY, Figure, GUN_BUTT, type PoseTargets } from './figure.ts';
+import { BODY, Figure, FOREGRIP, type PoseTargets, seatedGrip } from './figure.ts';
 import { type GaitTune, type Ground, Walker } from './gait.ts';
 import { SpringPoint, type SpringTune } from './springs.ts';
 
@@ -509,6 +509,11 @@ export class LadderStation extends Station {
   }
 }
 
+/** When the three shots go off in each cycle, seconds. */
+const SHOT_TIMES = [0.6, 0.95, 1.3];
+/** Peak muzzle rise from one shot at Recoil 1, radians (about 6 degrees). */
+const MUZZLE_RISE = 0.1;
+
 /** How far the shooter's body turns right of the target, radians. */
 const BLADE = Math.PI / 6;
 
@@ -533,6 +538,15 @@ export class ShootStation extends Station {
       this.shotsFired = 0;
     }
     const c = this.clock;
+    // Three shots. Each pushes the chest, and with it the right shoulder and
+    // the seated stock, straight back along the barrel; the muzzle's rise is
+    // separate, below.
+    for (let i = 0; i < SHOT_TIMES.length; i++) {
+      if (c >= SHOT_TIMES[i] && this.shotsFired === i) {
+        this.shotsFired++;
+        this.kick(new THREE.Vector3(), this.facing.clone().multiplyScalar(-0.9 * tune.shoot.recoil));
+      }
+    }
     // A bladed stance: the body turned 30 degrees to the right of the target,
     // so the left shoulder is forward and the left hand can reach the foregrip
     // while the stock sits in the right shoulder.
@@ -542,16 +556,19 @@ export class ShootStation extends Station {
     // reloading: gun tipped down and in, torso upright; aiming: leaning into the gun
     const lower = smoothWindow(c, 1.6, 2.0, 4.4, 4.8);
     const [chest, head] = torso(pelvis, body, right, 0.12 * tune.shoot.lean, 0);
-    const aim = this.facing.clone().add(new THREE.Vector3(0, -0.45 * lower, 0)).normalize();
-    // Aiming, the stock's butt sits against the front of the right shoulder,
-    // a little in toward the chest, and the gun hand is wherever that puts the
-    // pistol grip. Lowered for the reload, the grip comes down in front of the chest.
+    // Each shot also tips the muzzle up and back down, pivoting on the butt in
+    // the shoulder: a quick rise peaking 60 ms after the shot.
+    const sinceShot = this.shotsFired > 0 ? c - SHOT_TIMES[this.shotsFired - 1] : 99;
+    const rise = tune.shoot.recoil * MUZZLE_RISE * (sinceShot / 0.06) * Math.exp(1 - sinceShot / 0.06);
+    const aim = this.facing.clone().add(new THREE.Vector3(0, Math.tan(rise) - 0.45 * lower, 0)).normalize();
+    // Aiming, the stock's butt sits against the front of the right shoulder
+    // and the gun hand is wherever that puts the pistol grip. Lowered for the
+    // reload, the grip comes down in front of the chest.
     const shoulderR = chest.clone().addScaledVector(right, BODY.shoulderHalf);
-    const butt = shoulderR.addScaledVector(this.facing, 0.04).addScaledVector(right, -0.03).add(new THREE.Vector3(0, -0.02, 0));
-    const aimedGrip = butt.addScaledVector(UP, -GUN_BUTT.up).addScaledVector(this.facing, GUN_BUTT.back);
+    const aimedGrip = seatedGrip(shoulderR, right, aim);
     const loweredGrip = chest.clone().addScaledVector(right, 0.06).addScaledVector(this.facing, 0.26).add(new THREE.Vector3(0, -0.24, 0));
     const grip = aimedGrip.lerp(loweredGrip, lower);
-    const foregrip = grip.clone().addScaledVector(aim, 0.2);
+    const foregrip = grip.clone().addScaledVector(aim, FOREGRIP);
     const magWell = grip.clone().addScaledVector(aim, 0.12).add(new THREE.Vector3(0, -0.14, 0));
     const pouch = pelvis.clone().addScaledVector(right, -0.16).addScaledVector(this.facing, 0.08).add(new THREE.Vector3(0, -0.02, 0));
     const handle = grip.clone().addScaledVector(aim, 0.05).add(new THREE.Vector3(0, 0.07, 0)).addScaledVector(right, -0.05);
@@ -572,15 +589,6 @@ export class ShootStation extends Station {
       [this.cycle, foregrip],
     ];
     const handL = keyed(keys, c);
-    // three shots, each kicking the hands up and back and rocking the chest
-    const shotTimes = [0.6, 0.95, 1.3];
-    for (let i = 0; i < shotTimes.length; i++) {
-      if (c >= shotTimes[i] && this.shotsFired === i) {
-        this.shotsFired++;
-        const push = tune.shoot.recoil;
-        this.kick(new THREE.Vector3(0, 1.6 * push, 0).addScaledVector(this.facing, -1.2 * push), this.facing.clone().multiplyScalar(-0.5 * push));
-      }
-    }
     return {
       pelvis,
       chest,
@@ -596,6 +604,7 @@ export class ShootStation extends Station {
       elbowPoleR: chest.clone().addScaledVector(right, 0.7).add(new THREE.Vector3(0, -0.6, 0.2)),
       elbowPoleL: chest.clone().addScaledVector(right, -0.4).add(new THREE.Vector3(0, -0.8, 0)),
       aim,
+      seated: 1 - lower,
       magIn: c < 2.3 || c >= 3.7,
       magInHand: c >= 3.05 && c < 3.7,
     };
