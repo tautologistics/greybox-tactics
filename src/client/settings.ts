@@ -37,6 +37,8 @@ export interface Settings {
   /** Eliminate a guarded target, then extract. */
   mission: boolean;
   lookouts: boolean;
+  /** Draw the nearest living people as the animation lab's figures (experiment). */
+  animFigures: boolean;
   /** When a fight starts: pause, drop to quarter speed, or carry on. */
   onContact: 'pause' | 'slow' | 'off';
   /** Fade buildings between the camera and the squad. */
@@ -89,6 +91,7 @@ export const DEFAULTS: Settings = {
   police: true,
   mission: true,
   lookouts: true,
+  animFigures: true,
   onContact: 'off',
   xray: true,
   miniTurn: true,

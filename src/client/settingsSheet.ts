@@ -47,6 +47,7 @@ export function syncSettingsForm(): void {
   ($('sHideouts') as HTMLSelectElement).value = String(settings.hideouts);
   ($('sSize') as HTMLSelectElement).value = String(settings.mapSize);
   ($('sMiniLarge') as HTMLInputElement).checked = settings.miniLarge;
+  ($('sAnimFigures') as HTMLInputElement).checked = settings.animFigures;
   ($('sSeed') as HTMLInputElement).value = String(settings.seed);
   ($('sLevel') as HTMLInputElement).value = String(settings.level);
 }
@@ -173,6 +174,7 @@ export function setupSettingsSheet(): void {
     saveSettings();
   });
   bindCheck('sMiniLarge', 'miniLarge', () => sizeMinimap());
+  bindCheck('sAnimFigures', 'animFigures');
   $('zoneBtn').addEventListener('click', () => {
     const z = zoneAlarm(game.world).zone;
     if (z) jumpCameraTo(z.x / 1000, z.y / 1000);

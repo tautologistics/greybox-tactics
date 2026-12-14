@@ -3,6 +3,10 @@
 ## Open from the refactor (2026-12-14)
 - The view split and renames are checked by tests and the jsdom smoke run
   only; they still need a look in a real browser.
+- The smoke run's pick-up list check (tools/smoke.mjs) failed once in two
+  runs with 3 of 4 guns listed: lootAtSpot hides drops the squad can't see,
+  and where the agent stands by then depends on timing. Make it place the
+  drops in sight, or turn fog off for that check.
 
 Current milestones: M1 Senses and awareness (finishing), M2 Combat core (first
 slice done), M3 Verticality (rooftops done). See `roadmap.md`.

@@ -12,9 +12,7 @@ import { game } from '../state.ts';
 import { LAB_GUNS, labGun } from './labWeapons.ts';
 import { freshTune, heldGun, type LabTune, makeStations, type Station } from './stations.ts';
 import { WORKINGS_KEY } from './workings.ts';
-
-// v2: settings grouped per animation; the older flat save is not read
-const STORE_KEY = 'greybox.animLab.v2';
+import { loadTune, STORE_KEY } from './savedTune.ts';
 
 interface Slider {
   label: string;
@@ -111,28 +109,6 @@ const GROUPS: { title: string; station?: string; sliders: Slider[] }[] = [
     ],
   },
 ];
-
-function loadTune(): LabTune {
-  const tune = freshTune();
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORE_KEY) ?? 'null') as Record<string, unknown> | null;
-    // copy only known keys, group by group, so an older or partial save can't break the lab
-    if (saved) mergeKnown(tune as unknown as Record<string, unknown>, saved);
-  } catch {
-    // a bad or missing save just means defaults
-  }
-  return tune;
-}
-
-/** Copy into `into` the values of `from` whose keys and types match, one level of groups deep. */
-function mergeKnown(into: Record<string, unknown>, from: Record<string, unknown>): void {
-  for (const key of Object.keys(into)) {
-    const have = into[key];
-    const got = from[key];
-    if (typeof have === 'object' && have && typeof got === 'object' && got) mergeKnown(have as Record<string, unknown>, got as Record<string, unknown>);
-    else if (typeof have === typeof got) into[key] = got;
-  }
-}
 
 const STYLE = `
 #animLab { position: fixed; inset: 0; z-index: 30; background: #16171b; color: #d8dbe0; font: 13px system-ui, sans-serif; }

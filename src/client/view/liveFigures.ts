@@ -1,0 +1,316 @@
+// Animated figures in play (animation-test branch, an experiment): the
+// animation lab's stick figures stand in for the game's box figures, driven
+// by what each unit is doing. The sim is untouched; this only reads it.
+//
+// For each unit drawn this way, every frame:
+// - where it is and how fast it moves come from its smoothed position, so
+//   the legs walk or run at the speed it actually covers (run from 2.6 m/s);
+// - it faces the way it moves, or the way the sim faces it when standing;
+// - with a target it aims at the target's chest: a long gun seated in the
+//   shoulder, a pistol held out in both hands, as in the lab's shooter;
+//   without one it carries its gun at a low ready; unarmed, its arms swing;
+// - each shot it fires (world.shots) kicks the body and tips the muzzle,
+//   with the held gun's lab recoil; the game's own flash and tracer still draw;
+// - reloading, the gun dips and the support hand goes to the magazine.
+// The settings are the lab's as saved in this browser (springs, walk and run
+// gaits, each gun's recoil), so tuning in the lab shows up here.
+// Only the MAX_LIVE units nearest the view centre are drawn this way (agents
+// first); the rest, and the dead, stay boxes.
+
+import * as THREE from 'three';
+import { WEAPONS } from '../../content/combat.ts';
+import type { Unit, World } from '../../sim/index.ts';
+import { AGENT } from '../../sim/index.ts';
+import { BODY, type PoseTargets, seatedGrip } from '../animLab/figure.ts';
+import { type GaitTune, type Ground, Walker } from '../animLab/gait.ts';
+import { labGun } from '../animLab/labWeapons.ts';
+import { loadTune } from '../animLab/savedTune.ts';
+import { type LabTune, Station, torso } from '../animLab/stations.ts';
+import { standY } from '../height.ts';
+import type { UnitPose } from './units.ts';
+
+/** Most units drawn as animated figures at once. */
+export const MAX_LIVE = 40;
+/** From this speed (m/s) the run's settings drive the legs, below it the walk's. */
+const RUN_FROM = 2.6;
+/** Below this speed (m/s) the figure stands still. */
+const STILL_BELOW = 0.15;
+/** Height on a target the gun points at: chest height on a person. */
+const AIM_HEIGHT = 1.3;
+/** A jump further than this in one frame (boarding, a new city) puts the
+ *  figure straight there instead of springing across. */
+const JUMP = 1.5;
+/** How the body turns: share of the way to the new heading per second. */
+const TURN_RATE = 10;
+/** The body turned this far right of the target for a long gun (left
+ *  shoulder forward), and for a pistol held out in both hands. */
+const BLADE = Math.PI / 6;
+const BLADE_PISTOL = Math.PI / 12;
+
+const UP = new THREE.Vector3(0, 1, 0);
+
+/** What a unit is doing this frame, as the figure needs it. */
+interface Drive {
+  /** On the floor under it. */
+  at: THREE.Vector3;
+  /** The way the sim faces it (on the ground, unit length). */
+  facing: THREE.Vector3;
+  /** Where it aims, or null with no target. */
+  aimAt: THREE.Vector3 | null;
+  /** The lab gun for its weapon, or null unarmed. */
+  gunId: string | null;
+  reloading: boolean;
+  floor: (x: number, z: number) => number;
+}
+
+/** One unit's animated figure: a lab station whose targets come from play. */
+class LiveFigure extends Station {
+  private walker: Walker;
+  private readonly heading = new THREE.Vector3(0, 0, 1);
+  private readonly last = new THREE.Vector3();
+  private speed = 0;
+  private drive: Drive | null = null;
+  private gunId: string | null = null;
+  /** Seconds since its last shot (large: none lately). */
+  private sinceShot = 99;
+  /** A shot went off this frame: kick once the targets are set. */
+  private shotPending = false;
+  private fresh = true;
+
+  constructor() {
+    super('live', new THREE.Vector3());
+    this.walker = new Walker(new THREE.Vector3(), this.heading);
+    this.workings.show(false);
+  }
+
+  /** Set what the unit is doing, then pose it `dt` seconds of play on. */
+  step(drive: Drive, dt: number, tune: LabTune): void {
+    if (this.fresh || drive.at.distanceTo(this.last) > JUMP) {
+      // a new figure, or one that jumped: stand it there, facing its way
+      this.heading.copy(drive.facing);
+      this.walker = new Walker(drive.at.clone(), this.heading);
+      this.teleported = true;
+      this.last.copy(drive.at);
+      this.speed = 0;
+      this.fresh = false;
+    }
+    if (dt > 0) {
+      const moved = new THREE.Vector3().subVectors(drive.at, this.last).setY(0);
+      // eased, so a stop-start between sim ticks doesn't stutter the gait
+      this.speed += (moved.length() / dt - this.speed) * Math.min(1, dt * 8);
+      const want = this.speed > STILL_BELOW && moved.lengthSq() > 1e-8 ? moved.normalize() : drive.facing;
+      this.heading.lerp(want, Math.min(1, dt * TURN_RATE)).setY(0);
+      if (this.heading.lengthSq() < 1e-6) this.heading.copy(want);
+      this.heading.normalize();
+    }
+    this.last.copy(drive.at);
+    if (drive.gunId !== this.gunId) {
+      this.gunId = drive.gunId;
+      if (drive.gunId) this.figure.setGun(labGun(drive.gunId).model);
+    }
+    this.drive = drive;
+    this.sinceShot += dt;
+    // paused: hold the pose (the springs need time to move)
+    if (dt > 0 || this.teleported) this.update(Math.max(dt, 1e-4), tune);
+  }
+
+  /** It fired: kick and tip the muzzle as the held gun's lab recoil says. */
+  fired(): void {
+    this.shotPending = true;
+  }
+
+  protected targets(dt: number, tune: LabTune): PoseTargets {
+    const drive = this.drive!;
+    const ground: Ground = { height: drive.floor };
+    const running = this.speed >= RUN_FROM;
+    const g = running ? tune.run : tune.walk;
+    const moving = this.speed > STILL_BELOW;
+    // the lab's gait at the speed the unit actually goes: the stride scales
+    // with speed (within reason) so the feet keep up with the ground covered
+    const gait: GaitTune = { ...g, speed: moving ? this.speed : 0, stride: g.stride * Math.min(1.4, Math.max(0.5, this.speed / g.speed)) };
+    const at = drive.at;
+    this.root.set(at.x, at.y, at.z);
+    const heading = this.heading;
+    const pelvis = this.walker.update(dt, at.clone(), heading, gait, ground);
+    const gun = this.gunId ? labGun(this.gunId) : null;
+    const long = gun?.model.stock ?? false;
+    // the upper body faces the target when aiming, else the way it goes
+    const aimFlat = drive.aimAt ? new THREE.Vector3(drive.aimAt.x - at.x, 0, drive.aimAt.z - at.z) : null;
+    if (aimFlat && aimFlat.lengthSq() > 1e-4) aimFlat.normalize();
+    const look = aimFlat && aimFlat.lengthSq() > 0.5 ? aimFlat : heading;
+    const body = gun && aimFlat ? look.clone().applyAxisAngle(UP, -(long ? BLADE : BLADE_PISTOL)) : look.clone();
+    const right = new THREE.Vector3().crossVectors(body, UP).normalize();
+    const lean = gun && aimFlat ? 0.04 * tune.shoot.lean + 0.02 * this.speed : g.lean * (0.04 + 0.035 * this.speed);
+    const [chest, head] = torso(pelvis, body, right, lean, 0);
+    const base: PoseTargets = {
+      pelvis,
+      chest,
+      head,
+      facing: heading,
+      footL: this.walker.feet[0].at.clone(),
+      footR: this.walker.feet[1].at.clone(),
+      footPitchL: this.walker.feet[0].pitch,
+      footPitchR: this.walker.feet[1].pitch,
+      handL: new THREE.Vector3(),
+      handR: new THREE.Vector3(),
+    };
+    if (!gun) return { ...base, ...this.swingingArms(chest, heading, right, running, tune) };
+
+    const settings = tune.shoot.guns[gun.id] ?? gun.defaults;
+    if (this.shotPending) {
+      this.shotPending = false;
+      this.sinceShot = 0;
+      const back = (aimFlat ?? heading).clone().multiplyScalar(-settings.kickBack);
+      if (long) this.kick(new THREE.Vector3(), back);
+      else this.kick(back, back.clone().multiplyScalar(0.15));
+    }
+    // each shot's quick muzzle rise, peaking 60 ms after it
+    const t = this.sinceShot / 0.06;
+    const rise = THREE.MathUtils.degToRad(settings.muzzleRise) * t * Math.exp(1 - t);
+    const shoulderR = chest.clone().addScaledVector(right, BODY.shoulderHalf);
+    const elbowPoleR = chest.clone().addScaledVector(right, 0.7).add(new THREE.Vector3(0, -0.6, 0));
+    const elbowPoleL = chest.clone().addScaledVector(right, -0.4).add(new THREE.Vector3(0, -0.8, 0));
+    if (drive.aimAt && aimFlat && !drive.reloading) {
+      const heldOut = chest.clone().addScaledVector(look, 0.46).addScaledVector(UP, 0.1);
+      const from = long ? shoulderR : heldOut;
+      const aim = drive.aimAt.clone().sub(from).normalize();
+      aim.y += Math.tan(rise);
+      aim.normalize();
+      const grip = long ? seatedGrip(shoulderR, right, aim) : heldOut;
+      const support = long ? grip.clone().addScaledVector(aim, gun.model.foregrip) : grip.clone().addScaledVector(right, -0.04).add(new THREE.Vector3(0, -0.03, 0));
+      return { ...base, handR: grip, handL: support, aim, seated: long ? 1 : 0, elbowPoleR, elbowPoleL };
+    }
+    // carried at a low ready: in front, pointing ahead and down; reloading,
+    // the support hand goes to the magazine
+    const aim = heading.clone().addScaledVector(UP, -0.7).normalize();
+    const grip = chest.clone().addScaledVector(heading, 0.24).addScaledVector(right, 0.08).addScaledVector(UP, -0.26);
+    const magAt = new THREE.Vector3(...gun.model.mag.at);
+    const support = drive.reloading
+      ? grip.clone().addScaledVector(aim, magAt.z).addScaledVector(UP, magAt.y - 0.1)
+      : long
+        ? grip.clone().addScaledVector(aim, gun.model.foregrip)
+        : grip.clone().addScaledVector(right, -0.05).addScaledVector(UP, -0.02);
+    return { ...base, handR: grip, handL: support, aim, seated: 0, magIn: !drive.reloading, elbowPoleR, elbowPoleL };
+  }
+
+  /** Unarmed: the arms swing opposite the legs, as on the lab's loops. */
+  private swingingArms(chest: THREE.Vector3, heading: THREE.Vector3, right: THREE.Vector3, running: boolean, tune: LabTune): { handL: THREE.Vector3; handR: THREE.Vector3 } {
+    const g = running ? tune.run : tune.walk;
+    const theta = 2 * Math.PI * (this.walker.phase - (1 - g.duty));
+    const swing = this.speed > STILL_BELOW ? g.armSwing * (running ? 0.24 : 0.2) : 0;
+    const shape = running ? { drop: 0.4, ahead: 0.12, rise: 0.14, cup: 0.05 } : { drop: 0.56, ahead: 0, rise: 0.02, cup: 0.05 };
+    const hand = (side: number, angle: number): THREE.Vector3 => {
+      const f = swing ? -Math.cos(angle) : 0;
+      const up = shape.rise * f * g.armSwing + shape.cup * f * f;
+      return chest
+        .clone()
+        .addScaledVector(right, side * (BODY.shoulderHalf + 0.04))
+        .addScaledVector(UP, -shape.drop + up)
+        .addScaledVector(heading, (swing ? shape.ahead : 0) + swing * f);
+    };
+    return { handL: hand(-1, theta), handR: hand(1, theta + Math.PI) };
+  }
+
+  /** Free its meshes. */
+  dispose(): void {
+    this.group.traverse((obj) => {
+      if (obj instanceof THREE.Mesh || obj instanceof THREE.Line) {
+        obj.geometry.dispose();
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of mats) m.dispose();
+      }
+    });
+  }
+}
+
+/** The animated figures in the scene, one per unit drawn that way. */
+export class LiveFigures {
+  private readonly figures = new Map<number, LiveFigure>();
+  private readonly scene: THREE.Scene;
+  private tune: LabTune = loadTune();
+  /** The last sim tick whose shots were read. */
+  private shotsTick = -1;
+  private chosen = new Set<number>();
+  private used = new Set<number>();
+
+  constructor(scene: THREE.Scene) {
+    this.scene = scene;
+  }
+
+  /** Pick which units are drawn this way this frame: living ones, agents
+   *  first, then the nearest to (x, z) in scene metres. Re-reads the lab's
+   *  saved settings now and then, so a change in the lab shows. */
+  choose(world: World, shown: (unit: Unit) => boolean, x: number, z: number): Set<number> {
+    const candidates = world.units.filter((unit) => unit.hp > 0 && shown(unit));
+    candidates.sort((a, b) => {
+      if ((a.kind === AGENT) !== (b.kind === AGENT)) return a.kind === AGENT ? -1 : 1;
+      const da = (a.x / 1000 - x) ** 2 + (a.y / 1000 - z) ** 2;
+      const db = (b.x / 1000 - x) ** 2 + (b.y / 1000 - z) ** 2;
+      return da - db;
+    });
+    this.chosen = new Set(candidates.slice(0, MAX_LIVE).map((unit) => unit.id));
+    this.used = new Set();
+    return this.chosen;
+  }
+
+  /** Pose this unit's figure; true if it is drawn this way. */
+  drive(world: World, unit: Unit, pose: UnitPose, dt: number, colour: number, emissive: number): boolean {
+    if (!this.chosen.has(unit.id)) return false;
+    let figure = this.figures.get(unit.id);
+    if (!figure) {
+      figure = new LiveFigure();
+      figure.figure.showJoints(false);
+      this.figures.set(unit.id, figure);
+      this.scene.add(figure.group);
+    }
+    this.used.add(unit.id);
+    figure.figure.setColour(colour, emissive);
+    const target = unit.target ? world.units.find((other) => other.id === unit.target && other.hp > 0) : undefined;
+    const map = world.map;
+    const layer = unit.layer;
+    figure.step(
+      {
+        at: new THREE.Vector3(pose.x, pose.floor, pose.z),
+        facing: new THREE.Vector3(Math.sin(pose.yaw), 0, Math.cos(pose.yaw)),
+        aimAt: target ? new THREE.Vector3(target.x / 1000, (target.layer ? standY(map, target.layer, target.x, target.y) : 0) + AIM_HEIGHT, target.y / 1000) : null,
+        gunId: unit.weapon >= 0 ? (WEAPONS[unit.weapon]?.id ?? null) : null,
+        reloading: unit.reloading > 0,
+        floor: (fx, fz) => (layer ? standY(map, layer, fx * 1000, fz * 1000) : 0),
+      },
+      dt,
+      this.tune,
+    );
+    return true;
+  }
+
+  /** After the units: kick the figures that fired since last time, and drop
+   *  figures no longer drawn this way. */
+  finish(world: World): void {
+    for (const shot of world.shots) {
+      if (shot.tick <= this.shotsTick) continue;
+      this.figures.get(shot.from)?.fired();
+    }
+    for (const shot of world.shots) this.shotsTick = Math.max(this.shotsTick, shot.tick);
+    for (const [id, figure] of this.figures) {
+      if (this.used.has(id)) continue;
+      this.scene.remove(figure.group);
+      figure.dispose();
+      this.figures.delete(id);
+    }
+  }
+
+  /** Read the lab's saved settings again (after the lab closes). */
+  reloadTune(): void {
+    this.tune = loadTune();
+  }
+
+  /** Remove every figure (a new world). */
+  clear(): void {
+    for (const figure of this.figures.values()) {
+      this.scene.remove(figure.group);
+      figure.dispose();
+    }
+    this.figures.clear();
+    this.shotsTick = -1;
+  }
+}

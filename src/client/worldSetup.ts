@@ -114,7 +114,14 @@ function syncViewPick(): void {
 export function switchView(view: View): void {
   if (view === 'lab') {
     closeSheets();
-    openAnimLab({ picker: (select) => fillViewPicker(select, 'lab', switchView), closed: syncViewPick });
+    openAnimLab({
+      picker: (select) => fillViewPicker(select, 'lab', switchView),
+      closed: () => {
+        syncViewPick();
+        // the animated figures in play use the lab's settings
+        scene.reloadFigureTune();
+      },
+    });
     return;
   }
   closeAnimLab();

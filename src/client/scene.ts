@@ -128,6 +128,16 @@ export class Scene {
     this.rebuildUnits();
   }
 
+  /** Draw the nearest living people as the animation lab's figures (experiment). */
+  set animatedFigures(on: boolean) {
+    this.figures.animated = on;
+  }
+
+  /** Read the lab's saved settings again for the animated figures. */
+  reloadFigureTune(): void {
+    this.figures.live.reloadTune();
+  }
+
   /** Call when agents join or leave the squad. */
   rebuildUnits(): void {
     this.figures.rebuild();
@@ -155,8 +165,8 @@ export class Scene {
    * planAll (while paused): every agent's route, waypoints and destination show, not only
    * the selection's.
    */
-  syncUnits(prev: Float64Array, alpha: number, selected: Set<number>, showPaths: boolean, planAll = false): void {
-    this.figures.sync(prev, alpha, selected);
+  syncUnits(prev: Float64Array, alpha: number, selected: Set<number>, showPaths: boolean, planAll = false, animDt = 0, focusX = 0, focusZ = 0): void {
+    this.figures.sync(prev, alpha, selected, animDt, focusX, focusZ);
     this.routes.sync(prev, alpha, selected, showPaths, planAll);
     this.gunfire.sync();
     this.drops.sync();
