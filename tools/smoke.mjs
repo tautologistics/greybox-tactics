@@ -163,7 +163,15 @@ console.log(JSON.stringify({ordersAfterMouse, ordersAfterTouch, yaw0, yaw1, pitc
       w.dispatchEvent(new w.KeyboardEvent('keyup', { key: 'Control', code: 'ControlLeft', bubbles: true }));
     }),
   ];
-  console.log(JSON.stringify({ spacePan, ctrlPan, tilted, zoomed, ctrlDrag, ctrlHold, macCtrl }));
+  // press and hold the left button, then drag: a move with facing, no Ctrl needed
+  const nHold = w.graybox.world.log.length;
+  ptr('pointerdown', canvas, 500, 400, { id: 35 });
+  await sleep(450);
+  ptr('pointermove', canvas, 560, 420, { id: 35 }); ptr('pointermove', canvas, 740, 470, { id: 35 }); ptr('pointerup', canvas, 740, 470, { id: 35 });
+  const hd = w.graybox.world.log[w.graybox.world.log.length - 1];
+  const holdDrag = w.graybox.world.log.length > nHold && hd.t === 'move' && hd.fx !== undefined;
+  console.log(JSON.stringify({ spacePan, ctrlPan, tilted, zoomed, ctrlDrag, ctrlHold, macCtrl, holdDrag }));
+  if (!holdDrag) errors.push('holding the left button then dragging did not send a move with facing: ' + JSON.stringify(hd));
   if (macCtrl.some((ok) => !ok)) errors.push('a Mac-style Ctrl+drag did not send a move with facing: ' + JSON.stringify(macCtrl));
   if (!ctrlDrag) errors.push('Ctrl+drag with a selection did not send a move with facing: ' + JSON.stringify(cd));
   if (!ctrlHold) errors.push('Ctrl+Shift+click did not make a hold point: ' + JSON.stringify(ch));
@@ -400,7 +408,7 @@ st.stanceRow = w.document.querySelectorAll('[data-stance].on').length;
     const ec = gw.log[gw.log.length - 1];
     st.enterCmd = ec.t;
     if (ec.t !== 'enter') errors.push('tapping a car did not send the squad in: ' + ec.t);
-    for (const u of ag4) { u.x = car.x; u.y = car.y; u.path = []; u.moving = false; }
+    for (const u of ag4) { u.x = car.x; u.y = car.y; u.path = []; u.moving = false; u.legs = []; }
     if (w.graybox.paused) w.document.getElementById('pauseBtn').click();
     for (let i = 0; i < 30 && car.riders.length < ag4.length; i++) await sleep(50);
     st.riders = car.riders.length;

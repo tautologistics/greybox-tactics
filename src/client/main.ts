@@ -2164,6 +2164,8 @@ const ptrs = new Map<number, Ptr>();
 let mode: Mode = 'none';
 let boxAdd = false;
 let longTimer = 0;
+/** How long the left mouse button is held still before a press turns into a facing drag. */
+const MOUSE_HOLD_MS = 350;
 let orderPoint: [number, number, number] | null = null;
 let orderQueue = false;
 let multiBase: { mx: number; my: number; d: number; a: number } | null = null;
@@ -2315,6 +2317,16 @@ canvas.addEventListener('pointerdown', (e) => {
       canvas.style.cursor = 'grabbing';
     } else if (e.button === 0 && e.altKey) mode = 'orbit';
     else if (e.button === 0) mode = boxArmed ? 'box' : dutyArmed ? beginDutyDrag(p.x0, p.y0) : 'tap';
+    // press and hold the left button still, with agents selected and not on an agent:
+    // the press becomes the destination and dragging sets the facing and spread, as on touch
+    clearTimeout(longTimer);
+    if (mode === 'tap' && selected.size > 0 && pickAgent(p.x0, p.y0, 18) === null) {
+      const shift = e.shiftKey;
+      longTimer = window.setTimeout(() => {
+        if (mode !== 'tap' || Math.hypot(p.x - p.x0, p.y - p.y0) > 5) return;
+        beginFacing(p.x0, p.y0, shift);
+      }, MOUSE_HOLD_MS);
+    }
     else if (e.button === 1) mode = e.shiftKey ? 'orbit' : 'pan';
     else if (e.button === 2) mode = selected.size ? 'rightPending' : 'pan';
     if (mode === 'pan') follow = false;
