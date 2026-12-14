@@ -196,6 +196,8 @@ After checking every agent:
 
 Why: "A Covert agent passes for someone on the street, except to a watchful squad, whose meter fills while it watches one" (code comment, hostileWatch). Chris asked for "covert agents who don't draw attention unless a scenario has lookouts" (decisions.md, 2026-12-13, Awareness as a per-gang meter).
 
+Why, confirmed 2026-12-14: Covert means weapons concealed. Police ignore it, gangs on site (a guarded compound) escalate, and ordinary street gangs do not recognise Covert agents. Chris: "No, only on-site gangs." A real disguise that would also fool gangs is a later idea (.context/ideas.md).
+
 Code: src/sim/gangs.ts hostileWatch; src/sim/awareness.ts watchful, knowsAgent; src/sim/lineOfFire.ts viewBonus, clearLine.
 
 ## The awareness meter

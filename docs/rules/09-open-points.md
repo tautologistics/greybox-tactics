@@ -56,6 +56,5 @@ list. Found 2026-12-14.
 - Code comments: lookout "a rifleman" (it's a machine pistol); `arrivalCar` "along the road grid" (straight-line); `threatPosedBy` value range; `advanceOn` "never past effective range" (half of it) (ch. 2, 4, 6).
 
 ## Design questions
-- **Covert and street gangs.** Covert agents pass ordinary gang squads unnoticed today. Gangs with a lookout grow suspicious, and a guarded compound attacks. Should ordinary gangs also recognise Covert agents? (Chris, 2026-12-14: Covert means weapons concealed; police ignore it; on-site gangs escalate.)
 - **Covert on patrol** never stops to fight or fires (ch. 2.10).
 - **Engage** is left as it is while Chris thinks it over (2026-12-14).

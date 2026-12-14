@@ -565,7 +565,7 @@ them. Stances are now Covert, Engage (the default) and Pursue.
 
 ## 2026-12-14 Covert means weapons concealed (for now)
 - Chris: "for right now, covert just means weapons concealed, not drawing any attention from police, but on-site enemy gangs or rival agents would escalate." Later: distinguish a real disguise from simply showing no threat.
-- Today: police ignore Covert; guarded-compound gangs escalate (outer rings suspicious, core attacks on sight); street gangs ignore Covert unless a lookout makes them watchful. Asked Chris whether street gangs should also recognise Covert agents.
+- Today: police ignore Covert; guarded-compound gangs escalate (outer rings suspicious, core attacks on sight); street gangs ignore Covert unless a lookout makes them watchful. Asked Chris whether street gangs should also recognise Covert agents: "No, only on-site gangs." Current behaviour stands (see docs/rules/04-gangs.md Noticing agents).
 
 ## 2026-12-14 README is an overview; spelling is "grey"
 - Chris: the README "should probably be collapsed in favor of this full game mechanics documentation... a high-level description of what this whole game repo is intended to be. Like an RTS squad-based tactics game engine", and fix "gray" to "grey".
