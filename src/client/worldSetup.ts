@@ -1,0 +1,194 @@
+// Starting a game: a new city from a seed, or the testing ground, where the
+// player places gangs, police, civilians and cars by hand. Testing-ground
+// placements are kept so Reset can replay them.
+
+import { game } from './state.ts';
+import { createWorld, agents, issue, type Command, TRAFFIC, AGENT, HOSTILE, POLICE, CIVILIAN, step, POSTURES, enemyRamp } from '../sim/index.ts';
+import { settings, saveSettings } from './settings.ts';
+import { trafficFor } from '../content/vehicles.ts';
+import { $ } from './dom.ts';
+import { downSeen, incidentsHeard, carried, seenIncidents, scene, mini, rig, history, selected } from './stage.ts';
+import { snapshotPrev, updateObjective } from './missionHud.ts';
+import { subgroup } from './selection.ts';
+import { buildSquadChips, refreshButtons, setPaused } from './controls.ts';
+import { toast } from './status.ts';
+import { closeSheets, openSheet } from './sheets.ts';
+import { trainUnder } from './boarding.ts';
+import { orderAt, inMap } from './orders.ts';
+
+export function newWorld(seed: number): void {
+  if (game.rangeMode) newRange(seed);
+  else game.world = createWorld({ seed, squad: settings.squad, civilians: settings.civs, incidents: settings.incidents, size: settings.mapSize, hostiles: settings.hostiles, police: settings.police, mission: settings.mission, level: settings.level, lookouts: settings.lookouts, hideouts: settings.hideouts, autoPickup: settings.autoPickup, arrivals: settings.arrivals, ems: settings.ems, corrupt: settings.corrupt, traffic: settings.traffic ? trafficFor(settings.mapSize) * settings.traffic : 0 });
+  $('range').classList.toggle('show', game.rangeMode);
+  downSeen.clear();
+  game.lastShotHeard = -1;
+  incidentsHeard.clear();
+  game.lastHurtSeen = -1;
+  game.lastFightTick = -100000;
+  game.missionSeen = game.world.mission ? game.world.mission.state : -1;
+  $('resultSheet').classList.remove('open');
+  carried.clear();
+  game.squadsSeen = 0;
+  snapshotPrev();
+  game.acc = 0;
+  seenIncidents.clear();
+  scene.setWorld(game.world);
+  mini.setWorld(game.world);
+  const m = game.world.map;
+  rig.bounds = { minX: 0, maxX: m.w, minZ: 0, maxZ: m.h };
+  const sx = m.spawnX + 0.5;
+  const sz = m.spawnY + 0.5;
+  rig.t.x = rig.c.x = sx;
+  rig.t.z = rig.c.z = sz;
+  history.length = 0;
+  game.views = [null, null, null];
+  document.querySelectorAll('.viewBtn').forEach((b) => b.classList.remove('set'));
+  subgroup.clear();
+  selected.clear();
+  for (const a of agents(game.world)) selected.add(a.id);
+  game.follow = false;
+  buildSquadChips();
+  refreshButtons();
+  updateObjective();
+  if (game.world.mission) toast(`Mission ${game.world.opts.level}: eliminate the target (gold ring), then get every agent to the green beacon. M or the objective bar jumps there.`, 6000);
+}
+
+export function newRange(seed: number): void {
+  game.world = createWorld({ seed, squad: settings.squad, civilians: 0, incidents: false, size: 80, hostiles: 0, police: true, dispatch: false, rail: true, mission: false, level: settings.level, lookouts: false, hideouts: 0, autoPickup: settings.autoPickup, arrivals: false, ems: false, corrupt: settings.corrupt, traffic: 0 });
+  for (const c of game.rangeSetup) issue(game.world, { ...c });
+  game.rangeArm = null;
+  syncRange();
+}
+
+/** Do a testing-ground order now, and keep it for Reset. */
+export function rangeDo(c: Command): void {
+  game.rangeSetup.push(c);
+  issue(game.world, { ...c });
+  snapshotPrev();
+  scene.rebuildUnits();
+  syncRange();
+}
+
+export function syncRange(): void {
+  if (!game.rangeMode) return;
+  document.querySelectorAll<HTMLButtonElement>('[data-place]').forEach((b) => b.classList.toggle('on', b.dataset.place === game.rangeArm));
+  document.querySelectorAll<HTMLButtonElement>('[data-posture]').forEach((b) => {
+    const [side, lv] = b.dataset.posture!.split(':').map(Number);
+    b.classList.toggle('on', game.world.posture[side] === lv);
+  });
+  $('rangeCorrupt').classList.toggle('on', game.world.opts.corrupt);
+  $('rangeLv').textContent = `Mission ${game.world.opts.level}`;
+  $('rangePause').textContent = game.paused ? '▶' : '❚❚';
+  $('rangePause').classList.toggle('on', game.paused);
+  const n = (k: number): number => game.world.units.filter((u) => u.kind === k && u.hp > 0).length;
+  const cars = game.world.vehicles.filter((v) => v.mode === TRAFFIC && v.role === 0).length;
+  const copCars = game.world.vehicles.filter((v) => v.role === 1 && !v.wreck).length;
+  $('rangeCount').textContent = `Agents ${n(AGENT)} · gang ${n(HOSTILE)} · police ${n(POLICE)} · police cars ${copCars} · civilians ${n(CIVILIAN)} · cars ${cars}`;
+}
+
+export function enterRange(on: boolean): void {
+  game.rangeMode = on;
+  game.rangeArm = null;
+  closeSheets();
+  newWorld(on ? game.world.opts.seed : settings.seed);
+  if (on) {
+    setPaused(true);
+    toast('Testing ground: pick Gang, Police, Civilians or Car, then tap the map to place them. Set how each side behaves below.', 6000);
+  } else toast(`City ${settings.seed}`);
+}
+
+export function rangeSteps(n: number): void {
+  if (!game.paused) setPaused(true);
+  for (let i = 0; i < n; i++) {
+    snapshotPrev();
+    step(game.world);
+  }
+  game.acc = 0;
+  syncRange();
+}
+
+/** In the testing ground with a kind picked: place it at the tapped point. True if it did. */
+export function rangePlace(x: number, y: number): boolean {
+  if (!game.rangeMode || !game.rangeArm) return false;
+  // gang or police tapped onto a train: aboard it, off at its next stop
+  const tr = game.rangeArm === 'gang' || game.rangeArm === 'police' ? trainUnder(x, y) : null;
+  if (tr) {
+    rangeDo({ t: 'place', what: game.rangeArm, x: Math.round(tr.x), y: Math.round(tr.y), train: tr.lane ?? 0 });
+    toast(`${game.rangeArm === 'gang' ? 'Gang' : 'Police'} aboard that train: they get off at its next stop`);
+    return true;
+  }
+  const g = orderAt(x, y);
+  if (!g || !inMap(g.x, g.z)) return true;
+  const what = game.rangeArm;
+  const before = game.world.vehicles.length;
+  rangeDo({ t: 'place', what, x: Math.round(g.x * 1000), y: Math.round(g.z * 1000) });
+  if (what === 'car' && game.world.vehicles.length === before) toast('Cars go on an open street, away from other cars');
+  if (what === 'copcar') toast(game.world.vehicles.length === before ? 'No street to drive in on near there' : 'A police car is on its way with four officers; they get out there and stay until cleared');
+  return true;
+}
+
+/** Start-up wiring for this part of the interface; main.ts runs each part's in turn. */
+export function setupWorldSetup(): void {
+  for (const [side, id] of [[0, 'gangPosture'], [1, 'policePosture']] as const) {
+    const row = $(id);
+    POSTURES[side].forEach((name, lv) => {
+      const b = document.createElement('button');
+      b.textContent = name;
+      b.dataset.posture = `${side}:${lv}`;
+      b.title =
+        side === 0
+          ? ['Gangs never start a fight; they answer only when shot at', 'Gangs behave as in the city', 'Every gang squad goes after the nearest agent'][lv]
+          : ['No squads are called in, and officers act only when shot at', 'Police behave as in the city', 'Officers fire on any agent or gang member they see, and go after the agents'][lv];
+      b.addEventListener('click', () => rangeDo({ t: 'posture', side, level: lv }));
+      row.appendChild(b);
+    });
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-place]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const what = b.dataset.place as 'gang' | 'police' | 'civ' | 'car' | 'copcar';
+      game.rangeArm = game.rangeArm === what ? null : what;
+      syncRange();
+      if (game.rangeArm) toast('Tap the map to place');
+    }),
+  );
+  document.querySelectorAll<HTMLButtonElement>('[data-clear]').forEach((b) =>
+    b.addEventListener('click', () => rangeDo({ t: 'clear', what: b.dataset.clear as 'gang' | 'police' | 'civ' | 'car' })),
+  );
+  $('rangePause').addEventListener('click', () => {
+    setPaused(!game.paused);
+    syncRange();
+  });
+  $('rangeStep').addEventListener('click', () => rangeSteps(1));
+  $('rangeStep10').addEventListener('click', () => rangeSteps(10));
+  $('rangeReset').addEventListener('click', () => {
+    newWorld(game.world.opts.seed);
+    toast('Reset to how you set it up');
+  });
+  $('rangeEmpty').addEventListener('click', () => {
+    game.rangeSetup = [];
+    newWorld(game.world.opts.seed);
+    toast('Empty testing ground');
+  });
+  for (const [id, d] of [['rangeLvDown', -1], ['rangeLvUp', 1]] as const) {
+    $(id).addEventListener('click', () => {
+      settings.level = Math.max(1, Math.min(99, settings.level + d));
+      saveSettings();
+      newWorld(game.world.opts.seed);
+      const r = enemyRamp(game.world);
+      toast(`Enemies as in mission ${settings.level}: toughness ${r.toughness}%, damage ${r.damage}%`);
+    });
+  }
+  $('rangeCorrupt').addEventListener('click', () => {
+    settings.corrupt = !settings.corrupt;
+    saveSettings();
+    newWorld(game.world.opts.seed);
+    toast(settings.corrupt ? 'Corrupt police: cops side with the gangs against your agents' : 'Honest police: cops and gangs fight once guns are out');
+  });
+  $('rangeTune').addEventListener('click', () => openSheet('tuneSheet'));
+  $('rangeLeave').addEventListener('click', () => enterRange(false));
+  $('rangeMin').addEventListener('click', () => {
+    const min = $('range').classList.toggle('min');
+    $('rangeMin').textContent = min ? '▸' : '▾';
+  });
+  $('rangeOpenBtn').addEventListener('click', () => enterRange(true));
+}

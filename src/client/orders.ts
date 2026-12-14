@@ -1,0 +1,222 @@
+// Giving orders: where a tap lands (roof or ground), move orders with
+// formation, facing and waypoints, attack, stance, location duties (fire here,
+// guard, patrol), hold and stop. Each becomes a sim command through issue().
+
+import { rig, selected, SPACINGS, scene } from './stage.ts';
+import { roofTop } from './height.ts';
+import { game } from './state.ts';
+import { type MoveCmd, type MovePlan, planMove, HOSTILE, POLICE, issue, unitById, AGENT } from '../sim/index.ts';
+import { settings } from './settings.ts';
+import { mm } from './scene.ts';
+import { toast } from './status.ts';
+import { $ } from './dom.ts';
+import { WEAPONS, STANCES } from '../content/combat.ts';
+import { refreshButtons, setRoute } from './controls.ts';
+import { carAt, enterCar } from './boarding.ts';
+import { bodyLoot, openLoot, pickup } from './lootPanel.ts';
+import { agentList } from './selection.ts';
+
+/** Where an order lands: the top of an accessible roof under the pointer, else the ground. */
+export function orderAt(sx: number, sy: number) {
+  return rig.pointAt(sx, sy, (x, z) => roofTop(game.world.map, x, z));
+}
+
+export function inMap(x: number, z: number): boolean {
+  return x >= 0 && z >= 0 && x < game.world.map.w && z < game.world.map.h;
+}
+
+export function makeCmd(x: number, z: number, facing?: [number, number], queue = false, hold = false): MoveCmd {
+  const cmd: MoveCmd = {
+    t: 'move',
+    ids: [...selected].sort((a, b) => a - b),
+    x: Math.round(x * 1000),
+    y: Math.round(z * 1000),
+    formation: game.formation,
+    spacing: facing && game.facingSpacing ? game.facingSpacing : SPACINGS[game.spacingIdx],
+    together: game.together,
+  };
+  if (queue) cmd.queue = true;
+  if (hold) cmd.hold = true;
+  if (facing) {
+    cmd.fx = Math.round(facing[0] * 1024);
+    cmd.fy = Math.round(facing[1] * 1024);
+  }
+  return cmd;
+}
+
+export function previewFor(x: number, z: number, facing?: [number, number], queue = false): MovePlan | null {
+  const c = makeCmd(x, z, facing, queue);
+  return planMove(game.world, c.ids, c.x, c.y, c.formation, c.spacing, c.fx, c.fy, queue);
+}
+
+/** Whether the next order adds a waypoint. Shift (mouse) or route mode (touch). */
+export function wantQueue(shift: boolean): boolean {
+  if (shift) return true;
+  if (game.routeArmed) return !game.routeFresh;
+  return false;
+}
+
+/** A living hostile the squad can see near a ground point (metres), or null. */
+export function hostileNear(x: number, z: number, reach = 1.6): number | null {
+  let best: number | null = null;
+  let bd = reach * reach;
+  for (const u of game.world.units) {
+    if ((u.kind !== HOSTILE && u.kind !== POLICE) || u.hp <= 0) continue;
+    if (settings.fogMode !== 'off' && !game.world.vision.vis[Math.floor(u.y / 1000) * game.world.map.w + Math.floor(u.x / 1000)]) continue;
+    const d = (mm(u.x) - x) ** 2 + (mm(u.y) - z) ** 2;
+    if (d < bd) {
+      bd = d;
+      best = u.id;
+    }
+  }
+  return best;
+}
+
+/** A dropped weapon the squad can see near a ground point (metres), or null. */
+export function dropNear(x: number, z: number, reach = 1.2): number | null {
+  let best: number | null = null;
+  let bd = reach * reach;
+  for (const d of game.world.drops) {
+    if (settings.fogMode !== 'off' && !game.world.vision.vis[Math.floor(d.y / 1000) * game.world.map.w + Math.floor(d.x / 1000)]) continue;
+    const dd = (mm(d.x) - x) ** 2 + (mm(d.y) - z) ** 2;
+    if (dd < bd) {
+      bd = dd;
+      best = d.id;
+    }
+  }
+  return best;
+}
+
+export function attack(target: number): void {
+  if (selected.size === 0) return;
+  issue(game.world, { t: 'attack', ids: [...selected].sort((a, b) => a - b), target });
+  const t = unitById(game.world, target)!;
+  scene.flashMarker(mm(t.x), mm(t.y));
+  toast(`Attack: ${WEAPONS[t.weapon]?.label ?? 'armed'} ${t.kind === POLICE ? 'officer' : 'hostile'}`);
+}
+
+export function setStance(s: number): void {
+  game.stance = s;
+  if (selected.size) issue(game.world, { t: 'stance', ids: [...selected].sort((a, b) => a - b), stance: s });
+  refreshButtons();
+  toast(`${STANCES[s].label}${selected.size ? '' : ' (select agents to apply)'}`);
+}
+
+export const DUTY_NAMES = ['', 'Fire here', 'Guard', 'Patrol'];
+
+/** Ring a plain tap gives each order, in mm; a press-and-drag sets it instead. */
+export const DUTY_DEFAULT_R = [0, 3000, 10000, 10000];
+
+export const DUTY_MIN_R = 2000;
+
+export const DUTY_MAX_R = 40000;
+
+export function armDuty(d: number): void {
+  if (!selected.size) {
+    toast('Select agents first');
+    return;
+  }
+  game.dutyArmed = game.dutyArmed === d ? 0 : d;
+  if (game.dutyArmed) {
+    game.boxArmed = false;
+    if (game.routeArmed) setRoute(false);
+  }
+  refreshButtons();
+  const hint = [
+    '',
+    'Fire here: tap a spot or a target, or press and drag to widen the zone',
+    'Guard: tap the post, or press there and drag out the ring',
+    'Patrol: tap the centre, or press there and drag out the ring',
+  ];
+  toast(game.dutyArmed ? hint[game.dutyArmed] : `${DUTY_NAMES[d]} cancelled`);
+}
+
+export function giveDuty(x: number, z: number, radius = 0): void {
+  const d = game.dutyArmed;
+  const r = radius || DUTY_DEFAULT_R[d];
+  game.dutyArmed = 0;
+  refreshButtons();
+  // fire here on a target aims at where it stands
+  const h = d === 1 ? hostileNear(x, z) : null;
+  const t = h !== null ? unitById(game.world, h) : undefined;
+  const px = t ? t.x : Math.round(x * 1000);
+  const py = t ? t.y : Math.round(z * 1000);
+  issue(game.world, {
+    t: 'duty',
+    ids: [...selected].sort((a, b) => a - b),
+    duty: d,
+    x: px,
+    y: py,
+    r,
+  });
+  scene.flashMarker(mm(px), mm(py));
+  toast(`${DUTY_NAMES[d]}: ${Math.round(r / 1000)} m ${d === 1 ? 'zone' : 'ring'}${game.paused ? ' (paused: press ▶ to carry on)' : ''}`);
+}
+
+export function order(x: number, z: number, facing?: [number, number], queue = false): void {
+  if (selected.size === 0 || !inMap(x, z)) return;
+  if (game.dutyArmed) return giveDuty(x, z);
+  if (!facing && !queue) {
+    const car = carAt(x, z);
+    if (car) return enterCar(car);
+    const h = hostileNear(x, z);
+    if (h !== null) return attack(h);
+    const loot = bodyLoot(x, z);
+    if (loot.length > 1) return openLoot(loot);
+    if (loot.length === 1) return pickup(loot[0].id);
+  }
+  if (game.routeArmed) game.routeFresh = false;
+  if ([...selected].some((id) => (unitById(game.world, id)?.ride ?? 0) < 0)) toast('Riders get off at the station nearest there, then walk');
+  const hold = game.holdPtArmed || game.holdMod;
+  game.holdMod = false;
+  const plan = previewFor(x, z, facing, queue);
+  issue(game.world, makeCmd(x, z, facing, queue, hold));
+  if (hold) {
+    game.holdPtArmed = false;
+    refreshButtons();
+    toast(queue ? 'Hold point: they wait there until you release them' : 'Hold point: they stop there and wait for release');
+  }
+  scene.flashMarker(x, z);
+  game.previewHold = 0.9;
+  scene.setPreview(plan, !!facing);
+}
+
+/** Hold or release the selection; with nobody selected, release everyone held. */
+export function toggleHold(): void {
+  const alive = (id: number) => {
+    const u = unitById(game.world, id);
+    return !!u && u.hp > 0 && u.kind === AGENT;
+  };
+  let ids = [...selected].filter(alive);
+  if (!ids.length) {
+    ids = agentList().filter((id) => alive(id) && unitById(game.world, id)!.hold);
+    if (!ids.length) return toast('Select agents to hold them in place');
+  }
+  ids.sort((a, b) => a - b);
+  const anyHeld = ids.some((id) => unitById(game.world, id)!.hold);
+  issue(game.world, { t: 'hold', ids, on: !anyHeld });
+  toast(anyHeld ? `Released ${ids.length}` : `Holding ${ids.length}: give orders, they wait until you release them`);
+  refreshButtons();
+}
+
+export function armHoldPoint(): void {
+  game.holdPtArmed = !game.holdPtArmed;
+  refreshButtons();
+  if (game.holdPtArmed) toast('Hold point: the next point you send them to, they wait there until released');
+}
+
+export function syncHoldBtn(): void {
+  if (!game.world) return;
+  const ids = [...selected];
+  const held = ids.length
+    ? ids.some((id) => unitById(game.world, id)?.hold)
+    : agentList().some((id) => unitById(game.world, id)?.hold);
+  const b = $('holdBtn');
+  const label = held ? 'Release' : 'Hold';
+  if (b.textContent !== label) b.textContent = label;
+  b.classList.toggle('on', held);
+}
+
+export function stopSelected(): void {
+  if (selected.size) issue(game.world, { t: 'stop', ids: [...selected].sort((a, b) => a - b) });
+}

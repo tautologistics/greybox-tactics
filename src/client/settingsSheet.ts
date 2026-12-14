@@ -1,0 +1,225 @@
+// The settings sheet and the buttons that start over: every setting's control,
+// the place name under the minimap, and new city, restart and replay.
+
+import { $ } from './dom.ts';
+import { settings, type Settings, saveSettings } from './settings.ts';
+import { game } from './state.ts';
+import { rig, scene, mini, sound, MAX_AGENTS } from './stage.ts';
+import { landmarkAt, DISTRICTS, districtAt, LANDMARKS, zoneAlarm, issue, AGENT, makeReplay } from '../sim/index.ts';
+import { type FogMode, FOG_MODES } from './scene.ts';
+import { makeEvent, nearestAware, toast, nearestOfficer } from './status.ts';
+import { closeSheets } from './sheets.ts';
+import { takeLoot } from './lootPanel.ts';
+import { jump } from './cameraViews.ts';
+import { jumpToObjective, snapshotPrev } from './missionHud.ts';
+import { newWorld } from './worldSetup.ts';
+import { setPaused, buildSquadChips, refreshButtons } from './controls.ts';
+import { agentList } from './selection.ts';
+import { changes } from './tuning.ts';
+
+export function syncSettingsForm(): void {
+  ($('sLeftMove') as HTMLInputElement).checked = settings.leftMove;
+  ($('sPaths') as HTMLInputElement).checked = settings.paths;
+  ($('sOrtho') as HTMLInputElement).checked = settings.ortho;
+  ($('sEdge') as HTMLInputElement).checked = settings.edge;
+  ($('sWheelPan') as HTMLInputElement).checked = settings.wheelPan;
+  ($('sWheelTilt') as HTMLInputElement).checked = settings.wheelTilt;
+  ($('sInvTilt') as HTMLInputElement).checked = settings.invertTilt;
+  ($('sInvRot') as HTMLInputElement).checked = settings.invertRotate;
+  ($('sFog') as HTMLSelectElement).value = settings.fogMode;
+  ($('sStats') as HTMLInputElement).checked = settings.stats;
+  ($('sInc') as HTMLInputElement).checked = settings.incidents;
+  ($('sPolice') as HTMLInputElement).checked = settings.police;
+  ($('sMission') as HTMLInputElement).checked = settings.mission;
+  ($('sLookouts') as HTMLInputElement).checked = settings.lookouts;
+  ($('sAutoPickup') as HTMLInputElement).checked = settings.autoPickup;
+  ($('sArrivals') as HTMLInputElement).checked = settings.arrivals;
+  ($('sCorrupt') as HTMLInputElement).checked = settings.corrupt;
+  ($('sEms') as HTMLInputElement).checked = settings.ems;
+  ($('sSound') as HTMLInputElement).checked = settings.sound;
+  ($('sVolume') as HTMLInputElement).value = String(settings.volume);
+  ($('sXray') as HTMLInputElement).checked = settings.xray;
+  ($('sMiniTurn') as HTMLInputElement).checked = settings.miniTurn;
+  ($('sContact') as HTMLSelectElement).value = settings.onContact;
+  ($('sCivs') as HTMLSelectElement).value = String(settings.civs);
+  ($('sHostiles') as HTMLSelectElement).value = String(settings.hostiles);
+  ($('sTraffic') as HTMLSelectElement).value = String(settings.traffic);
+  ($('sHideouts') as HTMLSelectElement).value = String(settings.hideouts);
+  ($('sSize') as HTMLSelectElement).value = String(settings.mapSize);
+  ($('sMiniLarge') as HTMLInputElement).checked = settings.miniLarge;
+  ($('sSeed') as HTMLInputElement).value = String(settings.seed);
+  ($('sLevel') as HTMLInputElement).value = String(settings.level);
+}
+
+export const bindCheck = (id: string, key: keyof Settings, after?: () => void): void => {
+  $(id).addEventListener('change', (e) => {
+    (settings as unknown as Record<string, boolean>)[key] = (e.target as HTMLInputElement).checked;
+    saveSettings();
+    after?.();
+  });
+};
+
+/** The district and landmark under the middle of the view, under the minimap. */
+export function showPlace(): void {
+  const m = game.world.map;
+  const tx = Math.floor(rig.c.x);
+  const tz = Math.floor(rig.c.z);
+  let text = '';
+  if (m.districts && tx >= 0 && tz >= 0 && tx < m.w && tz < m.h) {
+    const lm = landmarkAt(m, tx, tz);
+    text = DISTRICTS[districtAt(m, tx, tz)] + (lm ? ` · ${LANDMARKS[lm.kind]}` : '');
+  }
+  if (text === game.placeShown) return;
+  game.placeShown = text;
+  $('place').textContent = text;
+}
+
+export function sizeMinimap(): void {
+  const el = $<HTMLCanvasElement>('mini');
+  const small = window.innerWidth < 480;
+  el.classList.toggle('small', small);
+  el.classList.toggle('large', !small && settings.miniLarge);
+  const px = small ? 192 : settings.miniLarge ? 440 : 296;
+  if (el.width !== px) el.width = el.height = px;
+}
+
+/** Start-up wiring for this part of the interface; main.ts runs each part's in turn. */
+export function setupSettingsSheet(): void {
+  bindCheck('sLeftMove', 'leftMove');
+  bindCheck('sPaths', 'paths');
+  bindCheck('sOrtho', 'ortho', () => (rig.useOrtho = settings.ortho));
+  bindCheck('sEdge', 'edge');
+  bindCheck('sWheelPan', 'wheelPan');
+  bindCheck('sWheelTilt', 'wheelTilt');
+  bindCheck('sInvTilt', 'invertTilt');
+  bindCheck('sInvRot', 'invertRotate');
+  $('sFog').addEventListener('change', (e) => {
+    const v = (e.target as HTMLSelectElement).value as FogMode;
+    settings.fogMode = FOG_MODES.includes(v) ? v : 'explored';
+    saveSettings();
+    scene.fogMode = mini.fogMode = settings.fogMode;
+    scene.updateFog();
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-event]').forEach((b) =>
+    b.addEventListener('click', () => {
+      makeEvent(Number(b.dataset.event), rig.t.x, rig.t.z);
+      closeSheets();
+    }),
+  );
+  bindCheck('sStats', 'stats');
+  bindCheck('sInc', 'incidents');
+  bindCheck('sPolice', 'police');
+  bindCheck('sMission', 'mission');
+  bindCheck('sLookouts', 'lookouts');
+  bindCheck('sAutoPickup', 'autoPickup');
+  bindCheck('sArrivals', 'arrivals');
+  bindCheck('sCorrupt', 'corrupt');
+  bindCheck('sEms', 'ems');
+  bindCheck('sSound', 'sound', () => {
+    sound.setEnabled(settings.sound);
+    if (settings.sound) sound.unlock();
+  });
+  $('sVolume').addEventListener('input', (e) => {
+    settings.volume = Math.max(0, Math.min(100, Number((e.target as HTMLInputElement).value) || 0));
+    sound.setVolume(settings.volume / 100);
+    saveSettings();
+  });
+  $('lootTakeBtn').addEventListener('click', takeLoot);
+  bindCheck('sXray', 'xray', () => (scene.xray = settings.xray));
+  bindCheck('sMiniTurn', 'miniTurn');
+  $('sContact').addEventListener('change', (e) => {
+    const v = (e.target as HTMLSelectElement).value;
+    settings.onContact = v === 'slow' || v === 'off' ? v : 'pause';
+    saveSettings();
+  });
+  $('sSize').addEventListener('change', (e) => {
+    settings.mapSize = Number((e.target as HTMLSelectElement).value) || 192;
+    saveSettings();
+  });
+  bindCheck('sMiniLarge', 'miniLarge', () => sizeMinimap());
+  $('zoneBtn').addEventListener('click', () => {
+    const z = zoneAlarm(game.world).zone;
+    if (z) jump(z.x / 1000, z.y / 1000);
+  });
+  $('awareBtn').addEventListener('click', () => {
+    const o = nearestAware();
+    if (o) jump(o.x, o.z);
+    else toast('They are out of sight');
+  });
+  $('wantedBtn').addEventListener('click', () => {
+    const o = nearestOfficer();
+    if (o) jump(o.x, o.z);
+    else toast('No officers in sight');
+  });
+  $('sCivs').addEventListener('change', (e) => {
+    settings.civs = Number((e.target as HTMLSelectElement).value);
+    saveSettings();
+  });
+  $('sHostiles').addEventListener('change', (e) => {
+    settings.hostiles = Number((e.target as HTMLSelectElement).value);
+    saveSettings();
+  });
+  $('sHideouts').addEventListener('change', (e) => {
+    settings.hideouts = Math.max(0, Math.min(8, Number((e.target as HTMLSelectElement).value) || 0));
+    saveSettings();
+  });
+  $('sTraffic').addEventListener('change', (e) => {
+    const v = Number((e.target as HTMLSelectElement).value);
+    settings.traffic = v === 0 || v === 2 ? v : 1;
+    saveSettings();
+  });
+  $('sLevel').addEventListener('change', (e) => {
+    settings.level = Math.max(1, Math.min(99, Math.floor(Number((e.target as HTMLInputElement).value) || 1)));
+    saveSettings();
+  });
+  $('sSeed').addEventListener('change', (e) => {
+    const v = Math.max(1, Math.min(999999, Math.floor(Number((e.target as HTMLInputElement).value) || 1)));
+    settings.seed = v;
+    saveSettings();
+  });
+  $('objective').addEventListener('click', jumpToObjective);
+  $('againBtn').addEventListener('click', () => {
+    closeSheets();
+    newWorld(game.world.opts.seed);
+    setPaused(false);
+  });
+  $('nextCityBtn').addEventListener('click', () => {
+    if ($('nextCityBtn').dataset.won) {
+      settings.level = Math.min(99, game.world.opts.level + 1);
+      saveSettings();
+    }
+    closeSheets();
+    $('newCityBtn').click();
+    setPaused(false);
+  });
+  $('restartBtn').addEventListener('click', () => {
+    newWorld(settings.seed);
+    closeSheets();
+    toast(`City ${settings.seed}`);
+  });
+  $('newCityBtn').addEventListener('click', () => {
+    settings.seed = 1 + Math.floor(Math.random() * 999998);
+    saveSettings();
+    newWorld(settings.seed);
+    closeSheets();
+    toast(`City ${settings.seed}`);
+  });
+  $('addAgentBtn').addEventListener('click', () => {
+    if (agentList().length >= MAX_AGENTS) return toast(`Up to ${MAX_AGENTS} agents`);
+    const m = game.world.map;
+    issue(game.world, { t: 'spawn', kind: AGENT, x: (m.spawnX * 1000) + 500, y: (m.spawnY * 1000) + 500 });
+    snapshotPrev();
+    scene.rebuildUnits();
+    buildSquadChips();
+    refreshButtons();
+    toast(`Agent ${agentList().length} added at the start point`);
+  });
+  $('replayBtn').addEventListener('click', () => {
+    const tuned = changes();
+    const text = JSON.stringify(Object.keys(tuned).length ? { ...makeReplay(game.world), tuning: tuned } : makeReplay(game.world));
+    navigator.clipboard?.writeText(text).then(
+      () => toast(`Replay copied (${game.world.log.length} orders)`),
+      () => toast('Copy was blocked by the browser'),
+    );
+  });
+}

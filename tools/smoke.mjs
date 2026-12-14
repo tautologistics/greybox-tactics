@@ -391,7 +391,17 @@ st.stanceRow = w.document.querySelectorAll('[data-stance].on').length;
   if (st.traffic < 4) errors.push('no traffic on the streets');
   const ag4 = gw.units.filter((u) => u.kind === 0 && u.hp > 0);
   // the nearest parked car on explored ground (fog hides the rest)
-  const car = gw.vehicles.filter((v) => v.mode === 0 && gw.vision.seen[Math.floor(v.y / 1000) * gw.map.w + Math.floor(v.x / 1000)]).sort((p, q) => Math.hypot(p.x - ag4[0].x, p.y - ag4[0].y) - Math.hypot(q.x - ag4[0].x, q.y - ag4[0].y))[0];
+  // (a random city may have none explored yet: then reveal the nearest one's spot)
+  const carTile = (v) => Math.floor(v.y / 1000) * gw.map.w + Math.floor(v.x / 1000);
+  const byNear = (p, q) => Math.hypot(p.x - ag4[0].x, p.y - ag4[0].y) - Math.hypot(q.x - ag4[0].x, q.y - ag4[0].y);
+  // only plain civilian cars take passengers (police and gang cars, wrecks and burning ones do not)
+  const parked = gw.vehicles.filter((v) => v.mode === 0 && !v.role && !v.wreck && !v.burn).sort(byNear);
+  const car = parked.find((v) => gw.vision.seen[carTile(v)]) ?? parked[0];
+  if (!gw.vision.seen[carTile(car)]) {
+    for (const c of car.cells) gw.vision.seen[c] = 1;
+    gw.vision.seen[carTile(car)] = 1;
+    gw.vision.version++;
+  }
   w.graybox.selected.clear();
   for (const u of ag4) w.graybox.selected.add(u.id);
   w.graybox.rig.t.x = car.x / 1000;
@@ -417,7 +427,7 @@ st.stanceRow = w.document.querySelectorAll('[data-stance].on').length;
     st.riders = car.riders.length;
     if (car.riders.length !== Math.min(4, ag4.length)) errors.push('agents did not climb into the car: ' + car.riders.length);
     const exitBtn = w.document.getElementById('exitBtn');
-    await sleep(60);
+    for (let i = 0; i < 10 && exitBtn.hidden; i++) await sleep(50);
     if (exitBtn.hidden) errors.push('no Exit car button while riding');
     exitBtn.click();
     st.afterExit = [car.mode, car.riders.length, car.cells.length];

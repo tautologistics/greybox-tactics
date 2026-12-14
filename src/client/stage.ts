@@ -1,0 +1,49 @@
+// The pieces every part of the interface shares: the canvas, the 3D scene, the
+// camera rig, sound, the minimap and the current selection.
+
+import { $ } from './dom.ts';
+import { Scene } from './scene.ts';
+import { CameraRig } from './camera.ts';
+import { Sound } from './sound.ts';
+import { Minimap } from './minimap.ts';
+import { settings } from './settings.ts';
+
+
+export const SPACINGS = [1000, 1500, 2200];
+
+export const SPACING_NAMES = ['Tight', 'Normal', 'Loose'];
+
+export const SPEEDS = [0.25, 0.5, 1, 2];
+
+export const MAX_AGENTS = 12;
+
+export const selected = new Set<number>();
+
+export const seenIncidents = new Set<number>();
+
+/** Units already reported as down. */
+export const downSeen = new Set<number>();
+
+export const carried = new Map<number, number>();
+
+export const history: { x: number; z: number; yaw: number; pitch: number; dist: number }[] = [];
+
+export const canvas = $<HTMLCanvasElement>('view');
+
+export const scene = new Scene(canvas);
+
+export const rig = new CameraRig(64, 64);
+
+export const sound = new Sound();
+
+export const incidentsHeard = new Set<number>();
+
+export const mini = new Minimap($<HTMLCanvasElement>('mini'));
+
+/** Start-up wiring for this part of the interface; main.ts runs each part's in turn. */
+export function setupStage(): void {
+  sound.setVolume(settings.volume / 100);
+  sound.setEnabled(settings.sound);
+  // browsers allow sound only once the page has been touched
+  for (const ev of ['pointerdown', 'keydown'] as const) window.addEventListener(ev, () => sound.unlock(), { capture: true });
+}

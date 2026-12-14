@@ -1,0 +1,313 @@
+// The HUD's own controls: formation buttons, the squad chips (tap, drag,
+// subgroup and weapon), pause and speed, and the row of order buttons.
+
+import { type Formation, unitById, FORMATIONS, slotOffsets } from '../sim/index.ts';
+import { $ } from './dom.ts';
+import { selected, canvas, scene, SPACING_NAMES, rig, SPACINGS } from './stage.ts';
+import { orderAt, inMap, previewFor, order, syncHoldBtn, stopSelected, toggleHold, armHoldPoint, setStance, armDuty } from './orders.ts';
+import { game } from './state.ts';
+import { toast, jumpToAlert } from './status.ts';
+import { agentList, toggleSelected, setSelection, withGroup, focusSelection, setSubgroup, subgroup, refreshSubgroups } from './selection.ts';
+import { AGENT_BUILDS } from '../content/agents.ts';
+import { SUBGROUPS } from './groups.ts';
+import { sizeMinimap } from './settingsSheet.ts';
+import { syncRange } from './worldSetup.ts';
+import { back } from './cameraViews.ts';
+import { exitSelected } from './boarding.ts';
+import { PITCH_MAX, PITCH_ISO } from './camera.ts';
+
+
+export const formIcons: Record<Formation, string> = {} as Record<Formation, string>;
+
+export const formRow = $('formRow');
+
+export const formKeys: Record<Formation, string> = { line: 'Z', wedge: 'X', column: 'C', box: 'V', spread: 'B' };
+
+export const chipTaps = new Map<number, number>();
+
+/** Run fn with only this agent selected, then put the selection back. */
+export function asOnly<T>(id: number, fn: () => T): T {
+  const was = [...selected];
+  selected.clear();
+  selected.add(id);
+  try {
+    return fn();
+  } finally {
+    selected.clear();
+    for (const k of was) selected.add(k);
+  }
+}
+
+/**
+ * Drag an agent's button onto the map to send just that agent there (or at an
+ * enemy, car or body there, as a tap would), leaving the selection as it was.
+ * A ghost of the button follows the pointer with the route previewed under it.
+ */
+export function chipDrag(e: PointerEvent, id: number, b: HTMLElement, started: () => void): void {
+  const x0 = e.clientX;
+  const y0 = e.clientY;
+  let ghost: HTMLDivElement | null = null;
+  const overMap = (x: number, y: number): boolean => document.elementFromPoint(x, y) === canvas;
+  const move = (ev: PointerEvent): void => {
+    if (ev.pointerId !== e.pointerId) return;
+    if (!ghost) {
+      if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 14) return;
+      started();
+      ghost = document.createElement('div');
+      ghost.className = 'chipGhost';
+      ghost.textContent = b.textContent?.replace(/\D.*$/, '') || '?';
+      document.body.appendChild(ghost);
+    }
+    ghost.style.left = `${ev.clientX}px`;
+    ghost.style.top = `${ev.clientY}px`;
+    const g = overMap(ev.clientX, ev.clientY) ? orderAt(ev.clientX, ev.clientY) : null;
+    const u = unitById(game.world, id);
+    if (g && inMap(g.x, g.z) && u && u.hp > 0) scene.setPreview(asOnly(id, () => previewFor(g.x, g.z)), false);
+    else scene.setPreview(null, false);
+  };
+  const up = (ev: PointerEvent): void => {
+    if (ev.pointerId !== e.pointerId) return;
+    document.removeEventListener('pointermove', move);
+    document.removeEventListener('pointerup', up);
+    document.removeEventListener('pointercancel', up);
+    if (!ghost) return;
+    ghost.remove();
+    scene.setPreview(null, false);
+    // the click that follows the release is the drag's, not a tap
+    const swallow = (c: Event): void => c.stopImmediatePropagation();
+    b.addEventListener('click', swallow, { capture: true, once: true });
+    setTimeout(() => b.removeEventListener('click', swallow, { capture: true }), 60);
+    const u = unitById(game.world, id);
+    if (ev.type === 'pointercancel' || !overMap(ev.clientX, ev.clientY)) return;
+    if (!u || u.hp <= 0) return toast('That agent is down');
+    const g = orderAt(ev.clientX, ev.clientY);
+    if (!g || !inMap(g.x, g.z)) return;
+    asOnly(id, () => order(g.x, g.z));
+    refreshButtons();
+  };
+  document.addEventListener('pointermove', move);
+  document.addEventListener('pointerup', up);
+  document.addEventListener('pointercancel', up);
+}
+
+export function buildSquadChips(): void {
+  const row = $('squadRow');
+  row.innerHTML = '';
+  agentList().forEach((id, i) => {
+    const b = document.createElement('button');
+    b.className = 'chip agentChip';
+    b.dataset.id = String(id);
+    b.textContent = String(i + 1);
+    const role = AGENT_BUILDS[unitById(game.world, id)?.build ?? -1]?.label;
+    b.title = `Agent ${i + 1}${role ? `, ${role}` : ''} (${i + 1 <= 9 ? i + 1 : ''})`;
+    let lp = 0;
+    let longFired = false;
+    b.addEventListener('pointerdown', (e) => {
+      longFired = false;
+      lp = window.setTimeout(() => {
+        longFired = true;
+        toggleSelected(id);
+      }, 420);
+      e.stopPropagation();
+      chipDrag(e, id, b, () => {
+        clearTimeout(lp);
+        longFired = true; // a drag is not a tap
+      });
+    });
+    const cancel = (): void => clearTimeout(lp);
+    b.addEventListener('pointerleave', cancel);
+    b.addEventListener('pointercancel', cancel);
+    b.addEventListener('pointerup', cancel);
+    b.addEventListener('click', (e) => {
+      if (longFired) return;
+      if (e.shiftKey || e.ctrlKey || e.metaKey) return toggleSelected(id);
+      const now = performance.now();
+      const last = chipTaps.get(id) ?? 0;
+      chipTaps.set(id, now);
+      setSelection(withGroup(id));
+      if (now - last < 350) focusSelection();
+    });
+    const wrap = document.createElement('span');
+    wrap.className = 'chipWrap';
+    const sg = document.createElement('button');
+    sg.className = 'sgBtn';
+    sg.dataset.id = String(id);
+    sg.addEventListener('pointerdown', (e) => e.stopPropagation());
+    sg.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setSubgroup([id], ((subgroup.get(id) ?? 0) + 1) % (SUBGROUPS + 1));
+    });
+    wrap.append(b, sg);
+    row.appendChild(wrap);
+  });
+  const all = document.createElement('button');
+  all.className = 'chip';
+  all.id = 'allChip';
+  all.textContent = 'All';
+  all.title = 'Select all agents (0)';
+  let lastAll = 0;
+  all.addEventListener('click', () => {
+    const now = performance.now();
+    setSelection(agentList());
+    if (now - lastAll < 350) focusSelection();
+    lastAll = now;
+  });
+  row.appendChild(all);
+  const bar = document.createElement('span');
+  bar.id = 'groupBar';
+  row.appendChild(bar);
+  refreshSubgroups();
+}
+
+export function syncExitBtn(): void {
+  const rides = [...selected].map((id) => unitById(game.world, id)?.ride ?? 0).filter((r) => r);
+  const label = !rides.length ? '' : rides.every((r) => r < 0) ? 'Get off' : 'Exit car';
+  if (label !== game.exitShown) {
+    game.exitShown = label;
+    $('exitBtn').hidden = !label;
+    if (label) $('exitBtn').textContent = label;
+  }
+}
+
+export function refreshButtons(): void {
+  document.querySelectorAll<HTMLButtonElement>('#formRow button').forEach((b) =>
+    b.classList.toggle('on', b.dataset.form === game.formation),
+  );
+  document.querySelectorAll<HTMLButtonElement>('#squadRow .chip').forEach((b) => {
+    if (b.id === 'allChip') b.classList.toggle('on', selected.size > 0 && selected.size === agentList().length);
+    else b.classList.toggle('on', selected.has(Number(b.dataset.id)));
+  });
+  const sel = [...selected].map((id) => unitById(game.world, id)).filter((u) => u && u.hp > 0);
+  if (sel.length && sel.every((u) => u!.stance === sel[0]!.stance)) game.stance = sel[0]!.stance;
+  document.querySelectorAll<HTMLButtonElement>('[data-stance]').forEach((b) =>
+    b.classList.toggle('on', Number(b.dataset.stance) === game.stance),
+  );
+  $('spacingBtn').textContent = SPACING_NAMES[game.spacingIdx];
+  $('togetherBtn').classList.toggle('on', game.together);
+  $('followBtn').classList.toggle('on', game.follow);
+  $('boxBtn').classList.toggle('on', game.boxArmed);
+  $('routeBtn').classList.toggle('on', game.routeArmed);
+  $('holdPtBtn').classList.toggle('on', game.holdPtArmed);
+  syncHoldBtn();
+  $('fireBtn').classList.toggle('on', game.dutyArmed === 1);
+  $('guardBtn').classList.toggle('on', game.dutyArmed === 2);
+  $('patrolBtn').classList.toggle('on', game.dutyArmed === 3);
+  $('pausedBar').classList.toggle('show', game.paused);
+  syncExitBtn();
+  $('pauseBtn').classList.toggle('on', game.paused);
+  $('pauseBtn').textContent = game.paused ? '▶' : '❚❚';
+  $('pauseBtn').setAttribute('aria-label', game.paused ? 'Resume' : 'Pause');
+  document.querySelectorAll<HTMLButtonElement>('[data-speed]').forEach((b) =>
+    b.classList.toggle('on', Number(b.dataset.speed) === game.speed),
+  );
+  sizeMinimap();
+}
+
+export function setPaused(p: boolean): void {
+  game.paused = p;
+  refreshButtons();
+  syncRange();
+  toast(game.paused ? 'Paused. Orders still work, and every agent\'s route and destination show until you go on.' : `Running at ${game.speed}×`);
+}
+
+export function setSpeed(s: number): void {
+  game.speed = s;
+  if (game.paused) game.paused = false;
+  refreshButtons();
+}
+
+export function setRoute(on: boolean): void {
+  game.routeArmed = on;
+  game.routeFresh = on;
+  refreshButtons();
+  toast(on ? 'Route: first tap starts a route, each tap after adds a waypoint' : 'Route off');
+}
+
+/** Start-up wiring for this part of the interface; main.ts runs each part's in turn. */
+export function setupControls(): void {
+  for (const f of FORMATIONS) {
+    const offs = slotOffsets(f, 4, 1000);
+    const xs = offs.map((o) => o.r);
+    const ys = offs.map((o) => -o.f);
+    const minx = Math.min(...xs);
+    const maxx = Math.max(...xs);
+    const miny = Math.min(...ys);
+    const maxy = Math.max(...ys);
+    const sx = maxx - minx || 1;
+    const sy = maxy - miny || 1;
+    const dots = offs
+      .map((o, i) => {
+        const cx = 3 + ((xs[i] - minx) / sx) * 20 + (maxx === minx ? 10 : 0);
+        const cy = 3 + ((ys[i] - miny) / sy) * 12 + (maxy === miny ? 6 : 0);
+        return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="2.4" fill="currentColor"/>`;
+      })
+      .join('');
+    formIcons[f] = `<svg viewBox="0 0 26 18" aria-hidden="true">${dots}</svg>`;
+  }
+  for (const f of FORMATIONS) {
+    const b = document.createElement('button');
+    b.className = 'fbtn';
+    b.dataset.form = f;
+    b.title = `${f[0].toUpperCase() + f.slice(1)} (${formKeys[f]})`;
+    b.setAttribute('aria-label', f);
+    b.innerHTML = formIcons[f];
+    b.addEventListener('click', () => {
+      game.formation = f;
+      refreshButtons();
+      toast(`Formation: ${f}`);
+    });
+    formRow.appendChild(b);
+  }
+  $('pauseBtn').addEventListener('click', () => setPaused(!game.paused));
+  document.querySelectorAll<HTMLButtonElement>('[data-speed]').forEach((b) =>
+    b.addEventListener('click', () => setSpeed(Number(b.dataset.speed))),
+  );
+  $('alertBtn').addEventListener('click', jumpToAlert);
+  $('backBtn').addEventListener('click', back);
+  $('focusBtn').addEventListener('click', focusSelection);
+  $('followBtn').addEventListener('click', () => {
+    game.follow = !game.follow && selected.size > 0;
+    rig.vx = rig.vz = 0;
+    refreshButtons();
+  });
+  $('boxBtn').addEventListener('click', () => {
+    game.boxArmed = !game.boxArmed;
+    refreshButtons();
+    if (game.boxArmed) toast('Drag to draw a selection box');
+  });
+  $('stopBtn').addEventListener('click', stopSelected);
+  $('holdBtn').addEventListener('click', toggleHold);
+  $('holdPtBtn').addEventListener('click', armHoldPoint);
+  $('exitBtn').addEventListener('click', exitSelected);
+  document.querySelectorAll<HTMLButtonElement>('[data-stance]').forEach((b) =>
+    b.addEventListener('click', () => setStance(Number(b.dataset.stance))),
+  );
+  $('routeBtn').addEventListener('click', () => setRoute(!game.routeArmed));
+  $('fireBtn').addEventListener('click', () => armDuty(1));
+  $('guardBtn').addEventListener('click', () => armDuty(2));
+  $('patrolBtn').addEventListener('click', () => armDuty(3));
+  $('resumeBtn').addEventListener('click', () => setPaused(false));
+  $('spacingBtn').addEventListener('click', () => {
+    game.spacingIdx = (game.spacingIdx + 1) % SPACINGS.length;
+    refreshButtons();
+  });
+  $('togetherBtn').addEventListener('click', () => {
+    game.together = !game.together;
+    refreshButtons();
+    toast(game.together ? 'Arrive together: on' : 'Arrive together: off');
+  });
+  $('zoomIn').addEventListener('click', () => rig.zoomAt(rig.w / 2, rig.h / 2, 0.7));
+  $('zoomOut').addEventListener('click', () => rig.zoomAt(rig.w / 2, rig.h / 2, 1 / 0.7));
+  $('topBtn').addEventListener('click', () => {
+    rig.t.pitch = PITCH_MAX;
+  });
+  $('isoBtn').addEventListener('click', () => {
+    rig.t.pitch = PITCH_ISO;
+    const q = Math.PI / 2;
+    rig.t.yaw = Math.round((rig.t.yaw - Math.PI / 4) / q) * q + Math.PI / 4;
+  });
+  $('northBtn').addEventListener('click', () => {
+    const tau = Math.PI * 2;
+    rig.t.yaw = Math.round(rig.t.yaw / tau) * tau;
+  });
+}
