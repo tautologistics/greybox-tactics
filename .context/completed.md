@@ -1,5 +1,11 @@
 # Completed
 
+- 2026-12-14: Focus and follow centre agents at their real height (Chris: on a
+  roof they showed near the top of a tilted view). The rig still orbits a
+  ground point; `CameraRig.groundBehind` aims at the ground behind the raised
+  point, `height / tan(pitch)` further from the camera. Height is the agent's
+  floor (roof, walkway, stair) or the train floor for riders, plus half a
+  figure. Camera test checks it at three tilts.
 - 2026-12-14: Group pick-up and joining an occupied car (Chris). The pick-up
   list considers every selected agent on foot (every agent if none selected):
   each gun goes to the agent with room it suits best (fills a range band the

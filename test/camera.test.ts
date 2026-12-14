@@ -21,6 +21,20 @@ describe('camera rig', () => {
     expect(p.y).toBeCloseTo(380, 3);
   });
 
+  it('aiming behind a raised point puts that point in the middle of the screen', () => {
+    for (const pitch of [PITCH_ISO, (55 * Math.PI) / 180, PITCH_MAX]) {
+      const r = rig();
+      r.target.pitch = pitch;
+      r.target.yaw = 1.1;
+      const [x, z] = r.groundBehind(70, 60, 24);
+      r.jumpTo(x, z);
+      settle(r);
+      const p = r.project(70, 24, 60);
+      expect(p.x).toBeCloseTo(400, 1);
+      expect(p.y).toBeCloseTo(300, 1);
+    }
+  });
+
   it('pan keeps the grabbed ground point under the finger', () => {
     const r = rig();
     const g = r.groundAt(400, 300)!;

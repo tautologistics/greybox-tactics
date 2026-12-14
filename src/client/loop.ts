@@ -16,7 +16,7 @@ import { snapshotPrev, watchMission, updateObjective } from './missionHud.ts';
 import { syncRange } from './worldSetup.ts';
 import { syncHoldBtn } from './orders.ts';
 import { keyboardCamera } from './keyboard.ts';
-import { selectionCentre, agentList } from './selection.ts';
+import { selectionAimPoint, agentList } from './selection.ts';
 import { drawOverlays, updatePuck } from './overlays.ts';
 import { showPlace } from './settingsSheet.ts';
 import { intelShown } from './visibility.ts';
@@ -140,10 +140,10 @@ export function runFrame(now: number): void {
 
   keyboardCamera(dt);
   if (game.follow) {
-    const cell = selectionCentre();
-    if (cell) {
-      rig.target.x = cell[0];
-      rig.target.z = cell[1];
+    const aim = selectionAimPoint();
+    if (aim) {
+      rig.target.x = aim[0];
+      rig.target.z = aim[1];
     } else game.follow = false;
   }
   rig.update(dt);

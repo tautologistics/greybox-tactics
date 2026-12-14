@@ -232,6 +232,19 @@ export class CameraRig {
     }
   }
 
+  /**
+   * The ground point to aim at so that a point `height` metres up at (x, z) sits in the
+   * middle of the screen. The rig always looks at a ground point; a raised point appears
+   * centred when the ground point is behind it along the view, `height / tan(pitch)`
+   * further from the camera. Uses the target yaw and pitch, where the camera is heading.
+   */
+  groundBehind(x: number, z: number, height: number): [number, number] {
+    if (height <= 0) return [x, z];
+    const reach = height / Math.tan(this.target.pitch);
+    // the camera sits at +(sin yaw, cos yaw) from what it looks at, so away from it is minus that
+    return [x - reach * Math.sin(this.target.yaw), z - reach * Math.cos(this.target.yaw)];
+  }
+
   jumpTo(x: number, z: number, dist?: number): void {
     this.vx = this.vz = 0;
     this.target.x = x;

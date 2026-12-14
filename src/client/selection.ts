@@ -2,31 +2,52 @@
 // selected together.
 
 import { selected, rig, scene, mini } from './stage.ts';
-import { unitById, agents, AGENT } from '../sim/index.ts';
+import { type Unit, unitById, agents, AGENT } from '../sim/index.ts';
 import { game } from './state.ts';
-import { mm } from './view/kit.ts';
+import { FIGURE_HEIGHT, mm } from './view/kit.ts';
 import { jumpCameraTo } from './cameraViews.ts';
 import { standY } from './height.ts';
 import { refreshButtons } from './controls.ts';
 import { SUBGROUPS, SUBGROUP_COLORS } from './groups.ts';
 
-export function selectionCentre(): [number, number] | null {
+/** Height (metres) of a unit's middle as drawn: on its roof or walkway, or aboard a train. */
+function bodyHeight(unit: Unit): number {
+  const rail = game.world.map.rail;
+  // train riders are drawn as the carriage, whose floor is about a metre above the track bed
+  const floor = unit.ride < 0 && rail ? rail.height / 10 + 1 : standY(game.world.map, unit.layer, unit.x, unit.y);
+  return floor + FIGURE_HEIGHT / 2;
+}
+
+/** The selection's centre in scene metres: [x, z, height above the ground]. */
+export function selectionCentre(): [number, number, number] | null {
   let x = 0;
   let z = 0;
+  let height = 0;
   let count = 0;
   for (const id of selected) {
     const unit = unitById(game.world, id);
     if (!unit) continue;
     x += mm(unit.x);
     z += mm(unit.y);
+    height += bodyHeight(unit);
     count++;
   }
-  return count ? [x / count, z / count] : null;
+  return count ? [x / count, z / count, height / count] : null;
+}
+
+/**
+ * The ground point the camera should aim at to centre the selection on screen. Agents
+ * up on a roof, walkway or train would otherwise show well above the middle of a tilted
+ * view, because the camera aims at the ground under them.
+ */
+export function selectionAimPoint(): [number, number] | null {
+  const centre = selectionCentre();
+  return centre ? rig.groundBehind(centre[0], centre[1], centre[2]) : null;
 }
 
 export function focusSelection(): void {
-  const cell = selectionCentre();
-  if (cell) jumpCameraTo(cell[0], cell[1], Math.min(rig.target.dist, 40));
+  const aim = selectionAimPoint();
+  if (aim) jumpCameraTo(aim[0], aim[1], Math.min(rig.target.dist, 40));
 }
 
 export function agentList(): number[] {
