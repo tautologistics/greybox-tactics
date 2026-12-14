@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { HEIGHT } from '../src/content/combat.ts';
 import { carBlocks, createWorld, fireClear, fireLean, type GameMap, makeVehicle, PARKED, shotPath, TRAFFIC } from '../src/sim/index.ts';
-import { fireLine } from '../src/sim/lineOfFire.ts';
+import { fireLine, missStops } from '../src/sim/lineOfFire.ts';
 
 const F = HEIGHT.fire;
 
@@ -122,6 +122,41 @@ describe('line of fire', () => {
     expect(fireClear(w, a, hiding)).toBe(false);
     hiding.target = a.id;
     expect(fireClear(w, a, hiding)).toBe(true);
+  });
+
+  it('a pillar hides who stands behind it until they lean out, and then the round goes where they lean', () => {
+    const w = createWorld({ seed: 1, agents: 1, civilians: 0, incidents: false, size: 64 });
+    w.map = openMap(30, 30);
+    w.vehicles = [];
+    block(w.map, 15, 10, 15, 10, 40); // a pillar, one tile, 4 m tall
+    const [a] = w.units;
+    a.x = mm(15.5);
+    a.y = mm(3.5);
+    a.layer = 0;
+    a.ride = 0;
+    // straight behind it, keeping its head down: no line, leaning or not
+    const hiding = { ...a, id: 999, x: mm(15.5), y: mm(11.5), target: 0 };
+    expect(fireClear(w, a, hiding)).toBe(false);
+    // fighting back, it leans out past the pillar's side: that is where it can be hit
+    hiding.target = a.id;
+    expect(fireClear(w, a, hiding)).toBe(true);
+    expect(Math.abs(fireLean.tx) + Math.abs(fireLean.ty)).toBeGreaterThan(600);
+    // and from there it has its own line out past the pillar
+    expect(fireClear(w, hiding, a)).toBe(true);
+    expect(Math.abs(fireLean.x) + Math.abs(fireLean.y)).toBeGreaterThan(600);
+  });
+
+  it('a miss stops on the face of the pillar it flies into', () => {
+    const m = openMap(30, 30);
+    block(m, 15, 10, 15, 10, 40);
+    const end = { x: 0, y: 0 };
+    missStops(m, mm(15.5), mm(3.5), mm(15.5), mm(14.5), end);
+    expect(end.x).toBe(mm(15.5));
+    expect(end.y).toBeGreaterThan(mm(9.9));
+    expect(end.y).toBeLessThan(mm(10));
+    // one that misses the pillar flies on
+    missStops(m, mm(13.5), mm(3.5), mm(13.5), mm(14.5), end);
+    expect(end.y).toBe(mm(14.5));
   });
 
   it('the street-tile check used to pick spots leans both ways too', () => {

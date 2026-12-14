@@ -7,7 +7,7 @@ import { alertGroup, hearShot } from './awareness.ts';
 import { carDamage } from './carDamage.ts';
 import { addEvent } from './civilians.ts';
 import { coverAgainst, hitChance, rangeAt } from './cover.ts';
-import { canHit, fireClear, fireLean, isEnemy } from './lineOfFire.ts';
+import { canHit, fireClear, fireLean, isEnemy, missStops } from './lineOfFire.ts';
 import { bestWeapon, dropWeapons, longestReach, startReload, topUp } from './loadout.ts';
 import { tileOf } from './map.ts';
 import { dist, idiv, normalize } from './math.ts';
@@ -154,6 +154,9 @@ export function applyDamage(world: World, target: Unit, src: Unit, dmg: number):
   }
 }
 
+/** Where a miss stops (missStops writes it; read straight after). */
+const missEnd = { x: 0, y: 0 };
+
 export function shoot(world: World, unit: Unit, target: Unit): void {
   const wk = WEAPONS[unit.weapon];
   let chance = hitChance(world, unit, target);
@@ -170,15 +173,26 @@ export function shoot(world: World, unit: Unit, target: Unit): void {
   unit.busyTick = world.tick;
   if (unit.kind !== POLICE) unit.wanted = world.tick + POLICE_RESPONSE.wanted;
   if (!unit.moving || unit.hold) [unit.fx, unit.fy] = normalize(target.x - unit.x, target.y - unit.y);
-  let x1 = target.x;
-  let y1 = target.y;
+  // the round leaves from where the gun is and goes to where the target's body
+  // is: either leaning out, if that is how the line is clear
+  fireClear(world, unit, target);
+  const lx = fireLean.tx;
+  const ly = fireLean.ty;
+  let x1 = target.x + lx;
+  let y1 = target.y + ly;
+  const x0 = unit.x + fireLean.x;
+  const y0 = unit.y + fireLean.y;
   if (!hit) {
     x1 += nextInt(world.rng, 2401) - 1200;
     y1 += nextInt(world.rng, 2401) - 1200;
+    // on the street a miss stops in the pillar, wall or crate it flies into
+    if (!unit.layer && !target.layer && unit.ride >= 0 && target.ride >= 0) {
+      missStops(world.map, x0, y0, x1, y1, missEnd);
+      x1 = missEnd.x;
+      y1 = missEnd.y;
+    }
   }
-  // the round leaves from where the gun is: leaning out, if that is how the line is clear
-  fireClear(world, unit, target);
-  world.shots.push({ tick: world.tick, from: unit.id, to: target.id, x0: unit.x + fireLean.x, y0: unit.y + fireLean.y, x1, y1, hit: hit ? 1 : 0, weapon: unit.weapon });
+  world.shots.push({ tick: world.tick, from: unit.id, to: target.id, x0, y0, x1, y1, lx, ly, hit: hit ? 1 : 0, weapon: unit.weapon });
   target.supp = Math.min(SUPPRESS.max, target.supp + shotSuppress(wk));
   if (hit) applyDamage(world, target, unit, burstGuard(world, target, hitDamage(world, wk, target, unit)));
   else {
@@ -221,7 +235,7 @@ export function fireAtSpot(world: World, unit: Unit): boolean {
   const sc = DUTY.splash;
   const x1 = unit.dutyX + nextInt(world.rng, sc + 1) - (sc >> 1);
   const y1 = unit.dutyY + nextInt(world.rng, sc + 1) - (sc >> 1);
-  world.shots.push({ tick: world.tick, from: unit.id, to: 0, x0: unit.x, y0: unit.y, x1, y1, hit: 0, weapon: unit.weapon });
+  world.shots.push({ tick: world.tick, from: unit.id, to: 0, x0: unit.x, y0: unit.y, x1, y1, lx: 0, ly: 0, hit: 0, weapon: unit.weapon });
   for (const other of world.units) {
     if (other.hp <= 0 || (other.kind !== HOSTILE && other.kind !== POLICE) || dist(other.x, other.y, x1, y1) > sc) continue;
     other.supp = Math.min(SUPPRESS.max, other.supp + shotSuppress(wk));

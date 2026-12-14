@@ -635,3 +635,10 @@ them. Stances are now Covert, Engage (the default) and Pursue.
 - fireLine (spot picking: cover, guard spots) now uses the same path between tile centres, both ends leaning, without moving cars. spotClear from a roof uses shotPath.
 - Measured: about the same cost per tick (0.092 vs 0.094 ms in a 2-squad skirmish), fireLine ~1.8x slower per call (supercover visits more tiles). Random pairs within 20 tiles in the 192 m city: 18360 of 40000 clear before, 14706 after. Fights run a little longer (19269 vs 18434 ticks over 12 skirmishes); balance tests still pass.
 - Crouch (client only): with a target, still, half cover from a low tile toward the target, lower the hips (gait crouch) so the gun is 0.2 m above the cover, at most 0.55, none under 0.1 (stands behind cars). A two-feet crouch stands in for a kneel. Lean (client): 0.6 of the shot's origin offset, held 1.2 s after the last leaned shot.
+
+## 2026-12-14 Pillars: rounds go where the body is; full lean shown; misses stop at the pillar
+- Chris, in the testing ground: agents behind pillars "shooting straight through them still, and also getting hit ... nobody leaning around the pillars at all".
+- Probe (agent held behind a 4 m one-tile pillar, gang on the far side): every line was already blocked straight and cleared only by leaning; the sim was right. What looked wrong: the round was drawn to the target's standing spot (behind the pillar) even when the line reached it leaning out, the figure showed only 0.6 of the 0.7 m lean (0.42 m, still behind a 0.5 m half-width), and misses flew on through the pillar.
+- fireLean now also holds the target's lean (tx, ty). shoot() aims the round at the target's leaned spot and records it on the shot (lx, ly); the client leans a figure out when a shot reaches it leaning, as well as when it fires leaning.
+- Client shows the whole lean (LEAN_SHOWN removed).
+- A miss on the street whose path runs into the map stops at the face it meets (missStops: halving search with shotPath, 10 steps). Only the landing point of misses changes; which units can hit whom is unchanged.

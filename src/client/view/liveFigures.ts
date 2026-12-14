@@ -90,9 +90,10 @@ const GUN_HEIGHT = 1.4;
 const GUN_CLEARS = 0.2;
 const CROUCH_MOST = 0.55;
 const CROUCH_LEAST = 0.1;
-/** Leaning out: share of the sim's lean the body moves (the rest is the
- *  arms and gun reaching), and how long it stays out after a shot (s). */
-const LEAN_SHOWN = 0.6;
+/** Leaning out: how long the body stays out (s) after it fires leaning out,
+ *  or is fired at leaning out. The body moves the whole of the sim's lean,
+ *  since that is where the sim says it is: where its rounds leave from and
+ *  incoming rounds land, clear of the pillar or corner beside it. */
 const LEAN_HOLD = 1.2;
 /** How fast a crouch or lean eases in and out (share per second). */
 const POSTURE_RATE = 6;
@@ -198,10 +199,15 @@ class LiveFigure extends Station {
    *  and tip the muzzle as the held gun's lab recoil says, and lean out. */
   fired(lean: THREE.Vector3): void {
     this.shotPending = true;
-    if (lean.lengthSq() > 1e-4) {
-      this.leanWant.copy(lean).multiplyScalar(LEAN_SHOWN);
-      this.leanHold = LEAN_HOLD;
-    }
+    this.leanOut(lean);
+  }
+
+  /** Lean out to `lean` off where it stands (m), if that is anywhere, and
+   *  stay out a while: it fired from there, or was fired at there. */
+  leanOut(lean: THREE.Vector3): void {
+    if (lean.lengthSq() <= 1e-4) return;
+    this.leanWant.copy(lean);
+    this.leanHold = LEAN_HOLD;
   }
 
   protected targets(dt: number, tune: LabTune): PoseTargets {
@@ -433,6 +439,8 @@ export class LiveFigures {
   finish(world: World): void {
     for (const shot of world.shots) {
       if (shot.tick <= this.shotsTick) continue;
+      // a target fired at leaning out (it is fighting back from behind cover) is shown out there
+      this.figures.get(shot.to)?.leanOut(new THREE.Vector3(shot.lx / 1000, 0, shot.ly / 1000));
       const figure = this.figures.get(shot.from);
       if (!figure) continue;
       const shooter = world.units.find((unit) => unit.id === shot.from);

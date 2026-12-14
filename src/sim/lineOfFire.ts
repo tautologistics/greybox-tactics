@@ -258,6 +258,32 @@ export function shotPath(map: GameMap, ax: number, ay: number, ha: number, bx: n
   return true;
 }
 
+/** How many halvings missStops takes to find where a round stops (a round
+ *  a few dozen metres long is placed to within a few centimetres). */
+const STOP_STEPS = 10;
+
+/** Where a missed round from (ax, ay) towards (bx, by), both at fire height
+ *  on the street, stops: (bx, by) if nothing on the map is in the way, else
+ *  the farthest point along it with a clear path, which is on the face of
+ *  the pillar, wall or crate it hits. Written to `out`. */
+export function missStops(map: GameMap, ax: number, ay: number, bx: number, by: number, out: { x: number; y: number }): void {
+  out.x = bx;
+  out.y = by;
+  if (shotPath(map, ax, ay, HEIGHT.fire, bx, by, HEIGHT.fire)) return;
+  // the clear part of a straight path only grows towards its start
+  let clear = 0;
+  let blocked = 1024;
+  for (let step = 0; step < STOP_STEPS; step++) {
+    const mid = (clear + blocked) >> 1;
+    const x = ax + idiv((bx - ax) * mid, 1024);
+    const y = ay + idiv((by - ay) * mid, 1024);
+    if (shotPath(map, ax, ay, HEIGHT.fire, x, y, HEIGHT.fire)) clear = mid;
+    else blocked = mid;
+  }
+  out.x = ax + idiv((bx - ax) * clear, 1024);
+  out.y = ay + idiv((by - ay) * clear, 1024);
+}
+
 /** A car on the street (driving, or stopped without being parked into the
  *  map) stands in the line from (ax, ay) at ha to (bx, by) at hb below its
  *  roof. Cars someone at either end rides in, and cars either end is next to
@@ -299,10 +325,12 @@ export function carBlocks(world: World, ax: number, ay: number, ha: number, bx: 
   return false;
 }
 
-/** Where the last clear line fireClear found was fired from: the shooter's
- *  offset (mm) from where it stands, 0 0 unless it leaned out. Set by each
- *  call; read straight after (shoot), never kept between ticks. */
-export const fireLean = { x: 0, y: 0 };
+/** The last clear line fireClear found: where it was fired from, as the
+ *  shooter's offset (mm) from where it stands (x, y), and where it reached
+ *  the target, as the target's offset (tx, ty); 0 for an end that didn't lean
+ *  out. Set by each call; read straight after (shoot), never kept between
+ *  ticks. */
+export const fireLean = { x: 0, y: 0, tx: 0, ty: 0 };
 
 /** The ways to try a line on the street, leaning out or not: the shooter
  *  standing, then leaning either side; then, if the target may lean (it is
@@ -345,6 +373,8 @@ function leanedPath(map: GameMap, world: World | null, ax: number, ay: number, b
     if (world && carBlocks(world, sx, sy, HEIGHT.fire, ex, ey, HEIGHT.fire, skipA, skipB)) continue;
     fireLean.x = sx - ax;
     fireLean.y = sy - ay;
+    fireLean.tx = ex - bx;
+    fireLean.ty = ey - by;
     return true;
   }
   return false;
@@ -367,6 +397,8 @@ export function fireLine(map: GameMap, ax: number, ay: number, bx: number, by: n
 export function fireClear(world: World, shooter: Unit, target: Unit): boolean {
   fireLean.x = 0;
   fireLean.y = 0;
+  fireLean.tx = 0;
+  fireLean.ty = 0;
   if (trainBlocks(world, shooter, target)) return false;
   const skipA = shooter.ride > 0 ? shooter.ride : 0;
   const skipB = target.ride > 0 ? target.ride : 0;

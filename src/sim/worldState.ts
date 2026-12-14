@@ -31,6 +31,10 @@ export interface Shot {
   y0: number;
   x1: number;
   y1: number;
+  /** Where the target was leaning out to when the line reached it: its
+   *  offset (mm) from where it stands, 0 0 if it wasn't (the round aims there). */
+  lx: number;
+  ly: number;
   hit: number;
   weapon: number;
 }
