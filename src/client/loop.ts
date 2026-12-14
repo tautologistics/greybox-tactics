@@ -231,7 +231,8 @@ export function runFrame(now: number): void {
   $('alertBtn').classList.toggle('hot', known.length > 0);
   scene.updateFog();
 
-  scene.syncUnits(game.prev, alpha, selected, settings.paths, game.paused);
+  scene.animatedFigures = settings.animFigures;
+  scene.syncUnits(game.prev, alpha, selected, settings.paths, game.paused, game.paused ? 0 : dt * game.speed, rig.target.x, rig.target.z);
   scene.syncVehicles(game.prevCars, alpha, selected);
   scene.syncTransit(alpha, selected);
   scene.updateDuties(selected, game.dutyPreview);

@@ -16,7 +16,11 @@ import { SUBGROUP_HEX } from '../groups.ts';
 import { standY } from '../height.ts';
 import { figureShown } from '../visibility.ts';
 import { ACCENT, FIGURE_HEIGHT, HOLD, UNIT_SCALE, emptyInstances, groundRing, markInstancesChanged, mergeGeometries, mm, scratch, type ViewState } from './kit.ts';
+import { LiveFigures } from './liveFigures.ts';
 import { OverheadMarks, PINNED_SHOWS_AT } from './overheadMarks.ts';
+
+/** An animated figure is about twice a box's height, so its marks go up by the difference. */
+const LIVE_MARKS_LIFT = 0.9;
 
 /** Where a unit is this frame, in scene metres. */
 export interface UnitPose {
@@ -152,6 +156,10 @@ export class UnitFigures {
   private agentDeadMat = new THREE.MeshLambertMaterial({ color: 0x5a5a5a });
   private crowds: Record<number, Crowd>;
   readonly marks: OverheadMarks;
+  /** The animation lab's figures standing in for the nearest boxes (experiment). */
+  readonly live: LiveFigures;
+  /** Draw the nearest living units as animated figures. */
+  animated = true;
 
   private view: ViewState;
 
@@ -172,11 +180,13 @@ export class UnitFigures {
       [CIVILIAN]: new Crowd(scene, civilian, new THREE.MeshLambertMaterial({ color: 0xffffff }), 64),
     };
     this.marks = new OverheadMarks(view);
+    this.live = new LiveFigures(scene);
   }
 
   /** Make one figure and ring per agent, and room for every fighter's marks. Call when the squad changes. */
   rebuild(): void {
     const world = this.view.world;
+    this.live.clear();
     for (const agent of this.agents) this.view.scene.remove(agent.body, agent.ring);
     this.agents = [];
     for (const unit of world.units) {
@@ -189,13 +199,17 @@ export class UnitFigures {
     this.marks.reserve(world.units.filter((other) => other.kind === AGENT || other.kind === HOSTILE).length);
   }
 
-  /** Draw every unit for this frame. prev holds each unit's [x, y] from the previous tick; alpha is 0..1 between ticks. */
-  sync(prev: Float64Array, alpha: number, selected: Set<number>): void {
+  /** Draw every unit for this frame. prev holds each unit's [x, y] from the previous tick; alpha is 0..1 between ticks.
+   *  animDt is the seconds of play since the last frame (0 while paused); focusX, focusZ the view's centre, where
+   *  animated figures are drawn nearest. */
+  sync(prev: Float64Array, alpha: number, selected: Set<number>, animDt = 0, focusX = 0, focusZ = 0): void {
     const world = this.view.world;
     const mode = this.view.fogMode;
     if (this.agents.length !== world.units.filter((other) => other.kind === AGENT).length) this.rebuild();
     for (const crowd of Object.values(this.crowds)) crowd.begin();
     this.marks.begin();
+    if (this.animated) this.live.choose(world, (unit) => figureShown(world, mode, unit), focusX, focusZ);
+    else this.live.choose(world, () => false, 0, 0);
     let agentIndex = 0;
     for (let i = 0; i < world.units.length; i++) {
       const unit = world.units[i];
@@ -207,15 +221,21 @@ export class UnitFigures {
       }
       if (!shown) continue;
       const pose = unitPose(world, unit, i, prev, alpha);
-      if (agent) this.drawAgent(agent, unit, pose, selected.has(unit.id));
-      else this.drawInCrowd(unit, pose);
+      const isSelected = selected.has(unit.id);
+      const colour = agent ? (isSelected ? 0xffffff : 0xd8d8d8) : (LOOKS[unit.kind]?.colour(unit, world) ?? 0x8a8a8a);
+      const animated = unit.hp > 0 && this.live.drive(world, unit, pose, animDt, colour, agent && isSelected ? 0x0a3d5c : 0);
+      if (agent) this.drawAgent(agent, unit, pose, isSelected, animated);
+      else this.drawInCrowd(unit, pose, animated);
     }
+    this.live.finish(world);
     for (const crowd of Object.values(this.crowds)) crowd.end();
     this.marks.end();
   }
 
-  private drawAgent(agent: AgentFigure, unit: Unit, pose: UnitPose, selected: boolean): void {
+  private drawAgent(agent: AgentFigure, unit: Unit, pose: UnitPose, selected: boolean, animated: boolean): void {
     const dead = unit.hp <= 0;
+    // an animated figure stands in for the box; the ring and marks stay
+    agent.body.visible = !animated;
     agent.body.position.set(pose.x, pose.floor + (dead ? 0.36 : 0), pose.z);
     agent.body.rotation.set(0, pose.yaw, dead ? Math.PI / 2 : 0, 'YXZ');
     agent.body.material = dead ? this.agentDeadMat : selected ? this.agentSelectedMat : this.agentMat;
@@ -227,22 +247,31 @@ export class UnitFigures {
     ringMat.opacity = selected || unit.hold ? 1 : subgroup ? 0.9 : 0.55;
     if (dead) return;
     // agents always show their health and ammo: the player manages them
-    this.marks.over(pose.x, pose.floor, pose.z).health(unit.hp / unit.maxHp, selected, unit.cover);
+    this.marks.over(pose.x, pose.floor + (animated ? LIVE_MARKS_LIFT : 0), pose.z).health(unit.hp / unit.maxHp, selected, unit.cover);
     if (unit.weapon >= 0) this.marks.ammo(unit);
     if (unit.supp >= PINNED_SHOWS_AT) this.marks.pinned(unit.supp);
   }
 
-  private drawInCrowd(unit: Unit, pose: UnitPose): void {
+  private drawInCrowd(unit: Unit, pose: UnitPose, animated: boolean): void {
     const look = LOOKS[unit.kind];
     const crowd = this.crowds[unit.kind];
     if (!look || !crowd) return;
     const dead = unit.hp <= 0;
+    if (animated) {
+      if (look.marks) this.crowdMarks(unit, pose.x, pose.floor + LIVE_MARKS_LIFT, pose.z);
+      return;
+    }
     scratch.quat.setFromEuler(scratch.euler.set(0, pose.yaw, dead ? Math.PI / 2 : 0, 'YXZ'));
     crowd.add(scratch.matrix.compose(scratch.pos.set(pose.x, pose.floor + (dead ? look.lyingLift : 0), pose.z), scratch.quat, UNIT_SCALE), look.colour(unit, this.view.world));
     if (dead || !look.marks) return;
+    this.crowdMarks(unit, pose.x, pose.floor, pose.z);
+  }
+
+  /** A fighter's marks over (x, y, z): only when something is happening to it. */
+  private crowdMarks(unit: Unit, x: number, y: number, z: number): void {
     // others show a health bar only when something is happening to them, to keep crowds readable
     const pinned = unit.supp >= PINNED_SHOWS_AT;
-    this.marks.over(pose.x, pose.floor, pose.z);
+    this.marks.over(x, y, z);
     if (unit.hp < unit.maxHp || unit.cover || pinned) this.marks.health(unit.hp / unit.maxHp, false, unit.cover);
     if (pinned) this.marks.pinned(unit.supp);
     const suspicion = unit.kind === HOSTILE ? suspicionOf(unit, this.view.world) : 0;

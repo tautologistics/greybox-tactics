@@ -123,9 +123,12 @@ export class Figure {
   private readonly metal = new THREE.MeshStandardMaterial({ color: 0x303338, roughness: 0.5 });
   private readonly segmentGeo = new THREE.CylinderGeometry(1, 1, 1, 8);
   private readonly jointGeo = new THREE.SphereGeometry(1, 10, 8);
+  /** The body's material, shared by limbs and head. */
+  private readonly limb: THREE.MeshStandardMaterial;
 
   constructor(colour = 0xb8bcc4) {
     const limb = new THREE.MeshStandardMaterial({ color: colour, roughness: 0.8 });
+    this.limb = limb;
     const joint = new THREE.MeshStandardMaterial({ color: 0xe0a040, roughness: 0.6 });
     // thighs, shins, feet (top and sole), spine, neck, shoulders, hips, upper arms, forearms
     for (let i = 0; i < 16; i++) {
@@ -148,6 +151,12 @@ export class Figure {
     this.gunMag = new THREE.Mesh();
     this.handMag = new THREE.Mesh();
     this.setGun(this.model);
+  }
+
+  /** Colour the body (the game tints figures by side and state). */
+  setColour(colour: number, emissive = 0): void {
+    this.limb.color.setHex(colour);
+    this.limb.emissive.setHex(emissive);
   }
 
   /** Draw this gun: its parts in the gun's own space (+z along the barrel,

@@ -188,7 +188,7 @@ export abstract class Station {
 }
 
 /** A torso leaning `forward` and `side` radians from upright: chest and head. */
-function torso(pelvis: THREE.Vector3, facing: THREE.Vector3, sideDir: THREE.Vector3, forward: number, side: number): [THREE.Vector3, THREE.Vector3] {
+export function torso(pelvis: THREE.Vector3, facing: THREE.Vector3, sideDir: THREE.Vector3, forward: number, side: number): [THREE.Vector3, THREE.Vector3] {
   const up = UP.clone().addScaledVector(facing, Math.tan(forward)).addScaledVector(sideDir, Math.tan(side)).normalize();
   const chest = pelvis.clone().addScaledVector(up, BODY.spine);
   const head = chest.clone().addScaledVector(UP.clone().lerp(up, 0.5).normalize(), BODY.neck);
