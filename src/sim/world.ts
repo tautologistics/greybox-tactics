@@ -2698,8 +2698,11 @@ function railThink(w: World, u: Unit): void {
 }
 
 function placeRider(w: World, u: Unit, lane: number, t: TrainState): void {
-  // the same carriage all the way, though the front one changes when a train turns round
-  const k = t.leg ? TRAIN.cars - 1 - (u.id & 1) : u.id & 1;
+  // the same carriage all the way, though the front one changes when a train turns round;
+  // a squad rides together, in the carriage of its first member aboard (lowest id)
+  let lead = u.id;
+  for (const o of w.units) if (o.ride === u.ride && o.kind === u.kind && o.group === u.group && o.hp > 0 && o.id < lead) lead = o.id;
+  const k = t.leg ? TRAIN.cars - 1 - (lead & 1) : lead & 1;
   const c = carriageAt(w.map, lane, t, k);
   u.x = c.x;
   u.y = c.y;

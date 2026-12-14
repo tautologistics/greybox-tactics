@@ -148,8 +148,9 @@ describe('riding trains', () => {
     expect(us.every((u) => u.ride === us[0].ride)).toBe(true);
     const st = trainState(m, lane, w.tick)!;
     expect(st.ahead.length).toBeGreaterThan(0);
-    // riders go with the train
+    // riders go with the train, the squad together in one carriage
     for (let i = 0; i < 40; i++) step(w);
+    expect(us.every((u) => u.x === us[0].x && u.y === us[0].y)).toBe(true);
     expect(us.every((u) => Math.abs((m.rail!.vert ? u.x : u.y) - (m.rail!.c * 1000 + (lane === 0 ? 2000 : 4000))) < 10)).toBe(true);
     // sent to beyond the last station ahead: off there, then on foot to the spot
     const last = trainState(m, lane, w.tick)!.ahead.at(-1)!;

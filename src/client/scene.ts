@@ -828,6 +828,8 @@ export class Scene {
       const dead = u.hp <= 0;
       const ly = u.layer ? standY(w.map, u.layer, ix, iy) : 0;
       this.baseY = ly;
+      // aboard a train, the carriage stands for them (tinted red or blue while in sight), as for agents
+      if (u.ride < 0 && u.kind !== AGENT && !dead) continue;
       if (u.kind === AGENT) {
         const v = this.agentViews[ai++];
         const sel = selected.has(u.id);
