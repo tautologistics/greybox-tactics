@@ -2801,25 +2801,43 @@ const badgeLayer = $('badges');
 const badgePool: HTMLDivElement[] = [];
 const edgePool: HTMLDivElement[] = [];
 const stemPool: HTMLDivElement[] = [];
-/** How high each agent's number floats (metres), eased so it glides as the skyline changes. */
+/** How high each agent's number floats (metres), eased so it glides rather than bobs. */
 const labelLift = new Map<number, number>();
-/** Tallest thing (metres) within a few tiles of a world point: buildings, roofs and the raised decks. */
+let labelClock = 0;
+/** Tiles per side of a skyline cell, and how far (tiles) an agent's number looks for the tallest thing. */
+const SKY_CELL = 8;
+const LABEL_REACH = 32;
+/** Seconds the floating numbers take to settle most of the way to a new height. */
+const LABEL_EASE = 2.5;
+let skyMap: { m: unknown; nx: number; ny: number; top: Float32Array } | null = null;
+/** Tallest thing (metres) within a wide radius of a world point: buildings and the raised decks, by coarse cells. */
 function skylineNear(x: number, z: number): number {
   const m = world.map;
-  const cx = Math.floor(x);
-  const cz = Math.floor(z);
-  const deckH = Math.max(m.rail?.h ?? 0, m.skyway?.h ?? 0) / 10 + 1.2;
-  let top = 0;
-  for (let ty = Math.max(0, cz - LABEL_REACH); ty <= Math.min(m.h - 1, cz + LABEL_REACH); ty++) {
-    for (let tx = Math.max(0, cx - LABEL_REACH); tx <= Math.min(m.w - 1, cx + LABEL_REACH); tx++) {
-      const i = ty * m.w + tx;
-      if (m.blocked[i]) top = Math.max(top, (m.height[i] || 10) / 10);
-      else if (m.deck && m.deck[i]) top = Math.max(top, deckH);
+  if (!skyMap || skyMap.m !== m) {
+    const nx = Math.ceil(m.w / SKY_CELL);
+    const ny = Math.ceil(m.h / SKY_CELL);
+    const top = new Float32Array(nx * ny);
+    const deckH = Math.max(m.rail?.h ?? 0, m.skyway?.h ?? 0) / 10 + 1.2;
+    for (let ty = 0; ty < m.h; ty++) {
+      for (let tx = 0; tx < m.w; tx++) {
+        const i = ty * m.w + tx;
+        const h = m.blocked[i] ? (m.height[i] || 10) / 10 : m.deck && m.deck[i] ? deckH : 0;
+        const c = Math.floor(ty / SKY_CELL) * nx + Math.floor(tx / SKY_CELL);
+        if (h > top[c]) top[c] = h;
+      }
     }
+    skyMap = { m, nx, ny, top };
   }
-  return top;
+  const { nx, ny, top } = skyMap;
+  const r = Math.ceil(LABEL_REACH / SKY_CELL);
+  const cx = Math.floor(x / SKY_CELL);
+  const cz = Math.floor(z / SKY_CELL);
+  let best = 0;
+  for (let cy = Math.max(0, cz - r); cy <= Math.min(ny - 1, cz + r); cy++) {
+    for (let c = Math.max(0, cx - r); c <= Math.min(nx - 1, cx + r); c++) best = Math.max(best, top[cy * nx + c]);
+  }
+  return best;
 }
-const LABEL_REACH = 3;
 function poolGet(pool: HTMLDivElement[], i: number, cls: string, withArrow: boolean): HTMLDivElement {
   let el = pool[i];
   if (!el) {
@@ -2845,6 +2863,10 @@ function drawOverlays(alpha: number): void {
   let bi = 0;
   let ei = 0;
   let si = 0;
+  const now = performance.now();
+  const dt = labelClock ? Math.min(0.25, (now - labelClock) / 1000) : 0;
+  labelClock = now;
+  const ease = 1 - Math.exp(-dt / LABEL_EASE);
   const W = rig.w;
   const H = rig.h;
   const inset = 30;
@@ -2853,9 +2875,12 @@ function drawOverlays(alpha: number): void {
   const place = (x: number, z: number, label: string, cls: string, id: number | null, foot = 0, top = 1.15): void => {
     const p = rig.project(x, foot + 1.15, z);
     const behind = p.z > 1;
-    const q = cls === 'inc' ? p : rig.project(x, top, z);
-    if (!behind && q.z <= 1 && q.x > 0 && q.x < W && q.y > 0 && q.y < H) {
+    if (!behind && p.x > 0 && p.x < W && p.y > 0 && p.y < H) {
       if (cls === 'inc') return;
+      // the number floats high over the agent; when that is above the screen's top, it waits at the edge
+      const up = rig.project(x, top, z);
+      const q = up.z <= 1 ? up : rig.project(x, foot + 2.6, z);
+      if (q.y < 22) q.y = 22;
       const sel = id !== null && selected.has(id);
       const b = poolGet(badgePool, bi++, 'badge', false);
       b.style.display = 'block';
@@ -2907,7 +2932,7 @@ function drawOverlays(alpha: number): void {
     // float the number just clear of the local skyline, or a little over the agent's head
     const want = Math.max(foot + 2.6, skylineNear(x, z) + 1.4);
     const was = labelLift.get(u.id);
-    const lift = was === undefined ? want : was + (want - was) * 0.12;
+    const lift = was === undefined ? want : was + (want - was) * ease;
     labelLift.set(u.id, lift);
     place(x, z, String(ids.indexOf(u.id) + 1), '', u.id, foot, lift);
   });
