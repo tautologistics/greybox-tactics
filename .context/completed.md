@@ -1,5 +1,9 @@
 # Completed
 
+- 2026-12-14: Animation lab (Settings > Animation lab, or #animlab): five
+  stick figures walking, running, on stairs, on a ladder and shooting then
+  reloading, with sliders for springs, joint limits and gait
+  (test/animLab.test.ts).
 - 2026-12-14: Remembered Covert agents aren't shot at beyond recognition range;
   gangs hunting a noise and police at a scene see only 60% as far; police hold
   fire some of the time near bystanders, gangs don't (test/distraction.test.ts).

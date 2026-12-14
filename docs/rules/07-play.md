@@ -213,6 +213,7 @@ Buttons on the sheet:
 - Copy replay: copies to the clipboard the world options, tick count, every logged command and the state hash, plus the changed Tuning values if any; toast "Replay copied (N orders)" or "Copy was blocked by the browser".
 - Tune behaviour: opens the Tuning panel (7.6); the label shows "(N changed)" when values differ from built-in.
 - Testing ground: enters the testing ground (7.8).
+- Animation lab: opens the animation lab, an experiment apart from the game (7.8, end).
 - Test events at the view centre: Gunfire, Explosion, Alarm, Police siren. Each makes a real event (a logged sim command) at the point the camera looks at, closes the sheet, and toasts "<kind> made here". These events behave like any other: police are called for kinds that call them.
 
 Why: fog default: "Default fog is Explored (Intel second in the list); saved settings move to it once (fogDefault2)" (decisions, 2026-12-14, Fog shows the city's life); earlier "Fog styles to compare; default keeps the city alive" (decisions, 2026-12-12). Wheel: "Chris asked for a modifier to grab-pan with a mouse and for the wheel to tilt ... A setting puts the wheel back on zoom" (decisions, 2026-12-12). Inverted scroll: "Scroll tilt and rotate inverted by default (Chris), with invertTilt / invertRotate settings" (decisions, 2026-12-13). Large minimap default (decisions, 2026-12-12, Bigger default city and sight). Contact default: see 7.13.
@@ -337,6 +338,32 @@ A count line, refreshed every 10 ticks, shows living agents, gang members, offic
 Why: "Testing ground (Chris: a small skirmish area to test tactics and balance, control gangs and police, tune their mode and aggressiveness, pause, adjust, reset; the opposite of a headless run) ... Placement, posture and clearing are sim commands (place/posture/clear), so they're logged and replayable; Reset rebuilds the same seed and re-issues them" (decisions, 2026-12-13). "Testing ground has only what's placed (Chris: police cars showed up on their own from the firefight and interfered; 'I want to be able to control exactly what actors are engaged or added') ... WorldOptions.dispatch (default true; the testing ground passes false)" (decisions, 2026-12-13). The railway: "Chris: one elevated rail with 2 platforms with stairs, to test interactions with trains" (decisions, 2026-12-13).
 
 Code: src/client/worldSetup.ts (newRange, rangeDo, syncRange, enterRange, rangeSteps, rangePlace, setupWorldSetup), src/sim/orders.ts (applyPlace, applyClear, posture), src/sim/worldState.ts (POSTURES), src/sim/gangs.ts (huntNearestAgents), src/sim/police.ts (wantedBy, reportTrouble, spotWanted, policeWatch), src/sim/awareness.ts (alertGroup), src/sim/lineOfFire.ts (isEnemy).
+
+### Animation lab (experiment)
+
+Settings > Animation lab, or opening the page with `#animlab` at the end of its address, shows a separate full-screen scene over the game. It is a spike to see how far simple procedural animation gets; nothing in it is part of the game or the sim, and the game's units are still drawn as before. While it is open the game is paused and not drawn, and game keys do nothing; "Back to game" or Esc closes it and puts the pause back as it was.
+
+Five grey stick figures (about 1.8 m tall) each do one thing, in a row 9 m apart:
+- Walk: a loop of two 4 m straights and 1.6 m half circles at 1.4 m/s.
+- Run: a 5 m by 2.4 m loop at 4.2 m/s, feet on the ground 38% of each stride (62% walking), elbows bent, hands near the waist.
+- Stairs: a loop whose first straight crosses four steps up (0.17 m rise, 0.3 m tread), a landing and four down. On the stairs the figure slows to half speed and takes one tread per step, easing in and out over a metre; each foot lands in the middle of a tread.
+- Ladder: a 3 m ladder against a wall, rungs every 0.3 m. One hand and the opposite foot move up two rungs together, then the other pair; four moves up, a pause, four down, a pause, again.
+- Shoot and reload: in a fighting stance aiming at a post 6 m off, three shots (each kicks the hands up and back and the chest back), then the gun dips, the support hand goes to the magazine well, takes the magazine out, goes to a belt pouch, puts a new one in, racks the handle and goes back to the foregrip. 6 s per cycle.
+
+How a figure is posed each frame: the station says where the pelvis, chest, head, hands and feet should be; springs make the body and hands follow those points instead of jumping to them; two-bone IK places the knees and elbows (bending toward a pole point, never folding past the bend limit, stopping short when a target is out of reach). The gait decides when each foot lifts (a foot swings while its share of the stride is not on the ground), where it lands (ahead of the body by half a stride plus what the body covers during the swing, on the ground's height), how high it lifts, and the pelvis height from the planted feet with a rise and fall each step.
+
+Panel sliders (defaults in brackets; kept in the browser between visits, not part of Tuning or the replay):
+- Body speed (3 Hz), damping (0.7), anticipation (0.5): the spring on the pelvis, chest and head. Damping below 1 overshoots and wobbles, 1 settles without overshoot, above 1 is slow. Anticipation above 1 leads the motion, below 0 winds up the other way first.
+- Hands speed (5 Hz), damping (0.6), anticipation (1).
+- Torso lean (1), Arm swing (1), Pelvis bob (1), Step height (1), Stride length (1), Recoil (1): multipliers on the designed values.
+- Knee bend limit (150°), Elbow bend limit (155°): the furthest each joint may fold.
+- Time scale (1): slow motion below 1.
+
+Buttons: Back to game; All and one per station to point the camera there (drag to orbit, wheel or pinch to zoom); Settings to show or hide the panel; Show or hide joint markers; Reset all; Copy settings (the values as text, to paste into a message).
+
+Why: Chris, 2026-12-14: "a couple different stations on the test platform or test area, each one doing a type of engagement with the environment, walking, climbing up steps, climbing up a ladder, running, reloading. And if there's a dialogue or a way to then mess with the parameters, such as the the dampening of joints and the weights or the springs on them ... Think of it as a spike or proof of concept." The springs are the second-order system (speed, damping, anticipation) common in procedural animation, so each slider has one plain meaning.
+
+Code: src/client/animLab/lab.ts (openAnimLab, the sliders), stations.ts (the five stations, LAB_DEFAULTS), gait.ts (Walker), springs.ts (SpringPoint), ik.ts (solveTwoBone), figure.ts (Figure, BODY); src/client/loop.ts (runFrame skips while `game.lab`).
 
 ## 7.9 Selection
 

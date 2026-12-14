@@ -1,0 +1,160 @@
+// A jointed stick figure for the animation lab: fixed bone lengths, a pose
+// worked out each frame from where the pelvis, chest, head, hands and feet
+// should be (the arms and legs by two-bone IK), drawn as grey segments with
+// the joints marked.
+
+import * as THREE from 'three';
+import { solveTwoBone } from './ik.ts';
+
+/** Bone lengths and widths in metres: a person about 1.8 m tall. */
+export const BODY = {
+  thigh: 0.45,
+  shin: 0.45,
+  /** Ankle above the sole. */
+  ankle: 0.08,
+  /** Pelvis to the base of the neck. */
+  spine: 0.52,
+  /** Base of the neck to the middle of the head. */
+  neck: 0.22,
+  hipHalf: 0.1,
+  shoulderHalf: 0.19,
+  upperArm: 0.3,
+  forearm: 0.28,
+  /** Pelvis height standing straight. */
+  stand: 0.96,
+};
+
+/** Where the solver should put each part this frame, in world space. Poles
+ *  are the points knees and elbows bend toward; left out, knees bend forward
+ *  and elbows back and out. */
+export interface PoseTargets {
+  pelvis: THREE.Vector3;
+  chest: THREE.Vector3;
+  head: THREE.Vector3;
+  /** The way the hips face (unit vector on the ground). */
+  facing: THREE.Vector3;
+  footL: THREE.Vector3;
+  footR: THREE.Vector3;
+  handL: THREE.Vector3;
+  handR: THREE.Vector3;
+  kneePoleL?: THREE.Vector3;
+  kneePoleR?: THREE.Vector3;
+  elbowPoleL?: THREE.Vector3;
+  elbowPoleR?: THREE.Vector3;
+  /** Where the gun points; left out, no gun is drawn. */
+  aim?: THREE.Vector3;
+  /** The gun's magazine is in it (false while reloading). */
+  magIn?: boolean;
+  /** A spare magazine in the left hand. */
+  magInHand?: boolean;
+}
+
+const UP = new THREE.Vector3(0, 1, 0);
+
+/** One drawn figure. */
+export class Figure {
+  readonly group = new THREE.Group();
+  private readonly segments: THREE.Mesh[] = [];
+  private readonly joints: THREE.Mesh[] = [];
+  private readonly head: THREE.Mesh;
+  private readonly gun: THREE.Group;
+  private readonly gunMag: THREE.Mesh;
+  private readonly handMag: THREE.Mesh;
+  private readonly segmentGeo = new THREE.CylinderGeometry(1, 1, 1, 8);
+  private readonly jointGeo = new THREE.SphereGeometry(1, 10, 8);
+
+  constructor(colour = 0xb8bcc4) {
+    const limb = new THREE.MeshStandardMaterial({ color: colour, roughness: 0.8 });
+    const joint = new THREE.MeshStandardMaterial({ color: 0xe0a040, roughness: 0.6 });
+    // thighs, shins, feet, spine, neck, shoulders, hips, upper arms, forearms
+    for (let i = 0; i < 14; i++) {
+      const mesh = new THREE.Mesh(this.segmentGeo, limb);
+      mesh.castShadow = true;
+      this.segments.push(mesh);
+      this.group.add(mesh);
+    }
+    for (let i = 0; i < 12; i++) {
+      const mesh = new THREE.Mesh(this.jointGeo, joint);
+      mesh.scale.setScalar(0.035);
+      this.joints.push(mesh);
+      this.group.add(mesh);
+    }
+    this.head = new THREE.Mesh(this.jointGeo, limb);
+    this.head.scale.set(0.1, 0.12, 0.1);
+    this.head.castShadow = true;
+    this.group.add(this.head);
+    const metal = new THREE.MeshStandardMaterial({ color: 0x303338, roughness: 0.5 });
+    this.gun = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.08, 0.45), metal);
+    body.position.z = 0.12;
+    this.gun.add(body);
+    this.gunMag = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.16, 0.05), metal);
+    this.gunMag.position.set(0, -0.1, 0.12);
+    this.gun.add(this.gunMag);
+    this.group.add(this.gun);
+    this.handMag = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.16, 0.05), metal);
+    this.group.add(this.handMag);
+  }
+
+  /** Show or hide the orange joint markers. */
+  showJoints(on: boolean): void {
+    for (const mesh of this.joints) mesh.visible = on;
+  }
+
+  /** Solve the limbs for these targets and place every part. */
+  pose(t: PoseTargets, kneeLimit: number, elbowLimit: number): void {
+    const right = new THREE.Vector3().crossVectors(t.facing, UP).normalize();
+    const hipL = t.pelvis.clone().addScaledVector(right, -BODY.hipHalf);
+    const hipR = t.pelvis.clone().addScaledVector(right, BODY.hipHalf);
+    const shoulderL = t.chest.clone().addScaledVector(right, -BODY.shoulderHalf);
+    const shoulderR = t.chest.clone().addScaledVector(right, BODY.shoulderHalf);
+    const ankleL = t.footL.clone().add(new THREE.Vector3(0, BODY.ankle, 0));
+    const ankleR = t.footR.clone().add(new THREE.Vector3(0, BODY.ankle, 0));
+    const kneePole = (hip: THREE.Vector3): THREE.Vector3 => hip.clone().addScaledVector(t.facing, 1).add(new THREE.Vector3(0, -0.3, 0));
+    const elbowPole = (shoulder: THREE.Vector3, side: number): THREE.Vector3 =>
+      shoulder.clone().addScaledVector(t.facing, -0.6).addScaledVector(right, 0.4 * side).add(new THREE.Vector3(0, -0.5, 0));
+    const [kneeL, footEndL] = solveTwoBone(hipL, ankleL, t.kneePoleL ?? kneePole(hipL), BODY.thigh, BODY.shin, kneeLimit);
+    const [kneeR, footEndR] = solveTwoBone(hipR, ankleR, t.kneePoleR ?? kneePole(hipR), BODY.thigh, BODY.shin, kneeLimit);
+    const [elbowL, wristL] = solveTwoBone(shoulderL, t.handL, t.elbowPoleL ?? elbowPole(shoulderL, -1), BODY.upperArm, BODY.forearm, elbowLimit);
+    const [elbowR, wristR] = solveTwoBone(shoulderR, t.handR, t.elbowPoleR ?? elbowPole(shoulderR, 1), BODY.upperArm, BODY.forearm, elbowLimit);
+    const toeL = footEndL.clone().addScaledVector(t.facing, 0.16).add(new THREE.Vector3(0, -BODY.ankle * 0.8, 0));
+    const toeR = footEndR.clone().addScaledVector(t.facing, 0.16).add(new THREE.Vector3(0, -BODY.ankle * 0.8, 0));
+    const pairs: [THREE.Vector3, THREE.Vector3, number][] = [
+      [hipL, kneeL, 0.06],
+      [kneeL, footEndL, 0.05],
+      [hipR, kneeR, 0.06],
+      [kneeR, footEndR, 0.05],
+      [footEndL, toeL, 0.035],
+      [footEndR, toeR, 0.035],
+      [t.pelvis, t.chest, 0.09],
+      [t.chest, t.head, 0.04],
+      [shoulderL, shoulderR, 0.05],
+      [hipL, hipR, 0.06],
+      [shoulderL, elbowL, 0.045],
+      [elbowL, wristL, 0.04],
+      [shoulderR, elbowR, 0.045],
+      [elbowR, wristR, 0.04],
+    ];
+    for (let i = 0; i < pairs.length; i++) placeSegment(this.segments[i], ...pairs[i]);
+    const marks = [hipL, hipR, kneeL, kneeR, footEndL, footEndR, shoulderL, shoulderR, elbowL, elbowR, wristL, wristR];
+    for (let i = 0; i < marks.length; i++) this.joints[i].position.copy(marks[i]);
+    this.head.position.copy(t.head);
+    if (t.aim) {
+      this.gun.visible = true;
+      this.gun.position.copy(wristR);
+      this.gun.lookAt(wristR.clone().add(t.aim));
+      this.gunMag.visible = t.magIn !== false;
+    } else this.gun.visible = false;
+    this.handMag.visible = !!t.magInHand;
+    if (t.magInHand) this.handMag.position.copy(wristL);
+  }
+}
+
+/** Stretch a unit cylinder from a to b, `radius` thick. */
+function placeSegment(mesh: THREE.Mesh, a: THREE.Vector3, b: THREE.Vector3, radius: number): void {
+  const along = new THREE.Vector3().subVectors(b, a);
+  const length = Math.max(1e-4, along.length());
+  mesh.position.copy(a).addScaledVector(along, 0.5);
+  mesh.quaternion.setFromUnitVectors(UP, along.divideScalar(length));
+  mesh.scale.set(radius, length, radius);
+}

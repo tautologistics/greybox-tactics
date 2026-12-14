@@ -15,6 +15,7 @@ import { toast } from './status.ts';
 import { closeSheets, openSheet } from './sheets.ts';
 import { trainUnder } from './boarding.ts';
 import { orderAt, inMap } from './orders.ts';
+import { openAnimLab } from './animLab/lab.ts';
 
 export function newWorld(seed: number): void {
   if (game.rangeMode) newRange(seed);
@@ -191,4 +192,9 @@ export function setupWorldSetup(): void {
     $('rangeMin').textContent = min ? '▸' : '▾';
   });
   $('rangeOpenBtn').addEventListener('click', () => enterRange(true));
+  $('animLabBtn').addEventListener('click', () => {
+    closeSheets();
+    openAnimLab();
+  });
+  if (location.hash === '#animlab') openAnimLab();
 }

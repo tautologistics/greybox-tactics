@@ -186,8 +186,22 @@ console.log(JSON.stringify({ordersAfterMouse, ordersAfterTouch, yaw0, yaw1, pitc
 for (const [k, c] of [['w','KeyW'],['q','KeyQ'],['r','KeyR'],['1','Digit1'],['2','Digit2'],['0','Digit0'],['z','KeyZ'],['c','KeyC'],['g','KeyG'],['t','KeyT'],[' ','Space'],['l','KeyL'],['j','KeyJ'],['Backspace','Backspace'],['p','KeyP'],['.','Period'],[',','Comma'],['o','KeyO'],['m','KeyM'],['h','KeyH'],['k','KeyK'],['?','Slash'],['Escape','Escape'],['+','Equal'],['-','Minus'],['Escape','Escape']]) key(k, c);
 key('p', 'KeyP');
 // all buttons
-for (const b of w.document.querySelectorAll('button')) { if (b.id === 'replayBtn' || b.id === 'rangeOpenBtn' || b.id === 'muteBtn' || b.classList.contains('presetBtn')) continue; b.click(); }
+for (const b of w.document.querySelectorAll('button')) { if (b.id === 'replayBtn' || b.id === 'rangeOpenBtn' || b.id === 'animLabBtn' || b.id === 'muteBtn' || b.classList.contains('presetBtn')) continue; b.click(); }
 await sleep(300);
+// the animation lab opens over the game, animates, and closes back to it
+{
+  w.document.getElementById('animLabBtn').click();
+  const lab = w.document.getElementById('animLab');
+  if (!lab) errors.push('Animation lab did not open');
+  else {
+    await sleep(200);
+    for (const s of lab.querySelectorAll('input[type=range]')) { s.value = s.max; s.dispatchEvent(new w.Event('input')); }
+    await sleep(100);
+    [...lab.querySelectorAll('button')].find((b) => b.textContent === 'Reset all')?.click();
+    [...lab.querySelectorAll('button')].find((b) => b.textContent === 'Back to game')?.click();
+    if (w.document.getElementById('animLab')) errors.push('Animation lab did not close');
+  }
+}
 // quick sound controls beside the speed buttons mirror Settings > Sound and Volume
 let soundCheck = null;
 {

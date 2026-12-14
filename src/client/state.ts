@@ -31,6 +31,8 @@ export const game = {
   stance: 1 as number,
   speed: 1 as number,
   paused: false as boolean,
+  /** The animation lab is open over the game: skip the game's frame. */
+  lab: false as boolean,
   acc: 0 as number,
   follow: false as boolean,
   boxArmed: false as boolean,

@@ -55,6 +55,7 @@ export function setupKeyboard(): void {
   window.addEventListener('keydown', (event) => {
     const tgt = event.target as HTMLElement;
     if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'SELECT')) return;
+    if (game.lab) return;
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     game.ctrlHeld = event.key === 'Control' || event.ctrlKey;
     if (event.metaKey || event.ctrlKey) return;

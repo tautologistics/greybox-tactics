@@ -111,6 +111,13 @@ export function playSounds(): void {
 }
 
 export function runFrame(now: number): void {
+  if (game.lab) {
+    // the animation lab draws its own scene; keep the clock current so the
+    // game doesn't jump when it closes
+    game.lastT = now;
+    requestAnimationFrame(runFrame);
+    return;
+  }
   const dt = Math.min(0.1, (now - game.lastT) / 1000);
   game.lastT = now;
   game.fps = game.fps * 0.95 + (dt > 0 ? 1 / dt : 60) * 0.05;
