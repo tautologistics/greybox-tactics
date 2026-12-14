@@ -1,3 +1,6 @@
+// Core sim: maths, pathfinding, formations, determinism, the purity rules
+// that keep the sim free of browser and floating-point state, and the basic
+// rules of senses, combat, cover, loot, police, missions and the city.
 import { AWARE, LOOKOUT, POLICE_RESPONSE, SUPPRESS, UNIT_TYPES, WEAPONS } from '../src/content/combat.ts';
 import { AGENT_BUILDS, capacity } from '../src/content/agents.ts';
 import { readFileSync, readdirSync } from 'node:fs';

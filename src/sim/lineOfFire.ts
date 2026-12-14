@@ -47,7 +47,7 @@ export function viewBonus(floor: number): number {
   return Math.min(HEIGHT.viewMax, idiv(floor, HEIGHT.viewPer));
 }
 
-/** True when a stands high enough above b to have the high ground. */
+/** True when the shooter stands high enough above the target to have the high ground. */
 export function hasHighGround(world: World, shooter: Unit, target: Unit): boolean {
   return floorOf(world, shooter) - floorOf(world, target) >= HEIGHT.rise;
 }
@@ -66,7 +66,7 @@ export function carriages(world: World): Mover[] {
   return carsMemo.cars;
 }
 
-/** A carriage's body (3 m tall on the deck) stands in the line of fire from a to b.
+/** A carriage's body (3 m tall on the deck) stands in the line of fire from shooter to target.
  *  Those aboard that carriage shoot out of it and are shot through it. */
 export function trainBlocks(world: World, shooter: Unit, target: Unit): boolean {
   const cars = carriages(world);
@@ -134,7 +134,7 @@ export function fireLine(map: GameMap, ax: number, ay: number, bx: number, by: n
   return false;
 }
 
-/** A clear line of fire from a to b (walls, levels and train carriages). */
+/** A clear line of fire from shooter to target (walls, levels and train carriages). */
 export function fireClear(world: World, shooter: Unit, target: Unit): boolean {
   if (trainBlocks(world, shooter, target)) return false;
   // across levels there's no leaning round corners: the sloped line decides

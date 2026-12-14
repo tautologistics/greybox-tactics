@@ -507,3 +507,16 @@ longer only in sight. Non-agents show a health bar when hurt, in cover or pinned
 (police used to skip the cover case). The view is split into parts under
 `src/client/view/` sharing one `ViewState` (world, fog mode, camera
 orientation) and one set of scratch maths objects (`kit.ts`).
+
+## 2026-12-14 Naming and comments
+Chris's rule: names and code say what and how; comments say why, or give the
+higher-level picture. Every file opens with a block comment on its purpose.
+Short names kept on purpose: `x`/`y`/`z` coordinates, `i`/`j` loop counters,
+`w`/`h` for rectangle width and height in map building, `a`/`b` in sort
+comparators, and textbook notation in `math.ts`, `rng.ts` and `assign.ts`
+(the Hungarian method's `u`, `v`, `p`). Everything else gets a word.
+Content tables are used by their own name (`POLICE_RESPONSE.x`), not a
+one-letter alias. Renames go through the TypeScript language service so they
+stay safe across files. Road geometry numbers in `roadNetwork.ts` are named
+from `TILE` and `ROAD_WIDTH` rather than written as millimetre literals.
+

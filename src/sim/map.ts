@@ -94,8 +94,8 @@ export function landmarkAt(map: GameMap, tx: number, ty: number): Landmark | und
   return undefined;
 }
 
-/** A raised line along a whole street: vert = runs north-south; c = the
- *  street's first road column (or row); h = deck height in decimetres;
+/** A raised line along a whole street: vert = runs north-south; road = the
+ *  street's first road column (or row); height = deck height in decimetres;
  *  stations: platforms along it, first and last tile (rail only), on the east
  *  (or south) side or the other. A station has a platform on each side; each
  *  is its own entry, and only the train on the track beside it stops there

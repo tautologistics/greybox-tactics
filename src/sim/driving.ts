@@ -243,7 +243,7 @@ export function fleeIncidents(world: World, car: Vehicle): void {
     car.fleeX = inc.x;
     car.fleeY = inc.y;
     // heading towards it: turn round now
-    // the way it is moving now (v.h is where its route ends up, maybe round a corner)
+    // the way it is moving now (car.heading is where its route ends up, maybe round a corner)
     const now = Math.abs(car.fy) > Math.abs(car.fx) ? (car.fy < 0 ? 0 : 2) : car.fx > 0 ? 1 : 3;
     const toward = (inc.x - car.x) * HEADING_DX[now] + (inc.y - car.y) * HEADING_DY[now] > 0;
     if (fresh && toward) turnRound(car);

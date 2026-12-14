@@ -1,3 +1,4 @@
+// Hold: held agents and hold points on a route wait until released.
 import { describe, expect, it } from 'vitest';
 import {
   AGENT,

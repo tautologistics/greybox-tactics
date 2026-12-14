@@ -174,7 +174,7 @@ export function onCar(car: Vehicle, x: number, y: number, pad = 0): boolean {
   return along <= (VEHICLE.length >> 1) + pad && lat <= (VEHICLE.width >> 1) + pad;
 }
 
-/** Put n traffic cars on random lanes, away from the squad's spawn and each other. */
+/** Put this many traffic cars on random lanes, away from the squad's spawn and each other. */
 export function spawnTraffic(world: World, count: number): void {
   const [columns, rows] = roadNodes(world.map);
   if (columns < 2 || rows < 2) return;
@@ -258,8 +258,6 @@ export function unstamp(world: World, car: Vehicle): void {
 export function vehicleById(world: World, id: number): Vehicle | undefined {
   return world.vehicles.find((car) => car.id === id);
 }
-
-// ---------------------------------------------------------------- driving
 
 /** A walkable spot beside a car for the i-th person getting out. */
 export function exitSpot(world: World, car: Vehicle, i: number): [number, number] {

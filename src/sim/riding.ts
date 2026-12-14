@@ -179,7 +179,7 @@ export function trainRiders(world: World): void {
   }
 }
 
-/** Put n of a kind aboard the train on one track, to get off at platform k and
+/** Put count units of a kind aboard the train on one track, to get off at a station and
  *  walk on to (x, y) (or stay on the platform with no goal). */
 export function boardSquad(world: World, kind: number, count: number, group: number, lane: number, station: number, x: number, y: number, goal: boolean): Unit[] {
   const map = world.map;
@@ -376,5 +376,3 @@ export function unloadCar(world: World, car: Vehicle): void {
     }
   }
 }
-
-// ---------------------------------------------------------------- emergency services

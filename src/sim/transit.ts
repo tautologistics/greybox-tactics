@@ -8,7 +8,7 @@ import { ROAD_WIDTH, TILE, type GameMap, type Transit } from './map.ts';
 export interface Mover {
   x: number;
   y: number;
-  h: number;
+  heading: number;
   /** Which train or car (stable while it runs), for drawing. */
   id: number;
   paint: number;
@@ -33,10 +33,10 @@ function heading(line: Transit, lane: number): number {
 
 function makeMover(line: Transit, lane: number, along: number, id: number, paint: number): Mover {
   const across = laneAt(line, lane);
-  return line.vert ? { x: across, y: along, h: heading(line, lane), id, paint } : { x: along, y: across, h: heading(line, lane), id, paint };
+  return line.vert ? { x: across, y: along, heading: heading(line, lane), id, paint } : { x: along, y: across, heading: heading(line, lane), id, paint };
 }
 
-/** How far along its run (mm) a train is at time t of its cycle, or -1 while it is off the map. */
+/** How far along its run (mm) a train is at this time in its cycle, or -1 while it is off the map. */
 function trainProgress(stops: number[], end: number, time: number): number {
   const speed = TRAIN.speed;
   let pos = 0;
@@ -164,7 +164,7 @@ export function trainState(map: GameMap, lane: number, tick: number): TrainState
   };
 }
 
-/** Where a carriage of a train (k from the front) is. */
+/** Where a carriage of a train (counted from the front) is. */
 export function carriageAt(map: GameMap, lane: number, train: TrainState, carriage: number): Mover {
   const line = map.rail!;
   const dir = lane === 0 ? 1 : -1;
@@ -179,7 +179,7 @@ export function carriageAt(map: GameMap, lane: number, train: TrainState, carria
     const shiftMm = idivT((laneAt(line, 1 - lane) - laneAt(line, lane)) * train.shift, 1000);
     if (line.vert) mv.x += shiftMm;
     else mv.y += shiftMm;
-    if (train.shift >= 500) mv.h = (mv.h + 2) & 3;
+    if (train.shift >= 500) mv.heading = (mv.heading + 2) & 3;
   }
   mv.lane = lane;
   return mv;

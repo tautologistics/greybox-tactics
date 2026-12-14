@@ -130,13 +130,13 @@ export function zoneAlarm(world: World): { level: number; zone: Zone | null } {
   return { level, zone };
 }
 
-/** Is t inside u's fire or guard zone? */
+/** Is the target inside the unit's fire or guard zone? */
 export function inZone(unit: Unit, target: Unit): boolean {
   return dist(target.x, target.y, unit.dutyX, unit.dutyY) <= unit.dutyR;
 }
 
 /** Fire here: the nearest hostile or officer in the zone, alerted or not; failing
- *  that, whoever is shooting at u if its stance fires at will; else none (and
+ *  that, whoever is shooting at the unit if its stance fires at will; else none (and
  *  combat fires at the spot itself). */
 export function zoneTarget(world: World, unit: Unit): Unit | null {
   let best: Unit | null = null;

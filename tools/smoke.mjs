@@ -393,10 +393,13 @@ st.stanceRow = w.document.querySelectorAll('[data-stance].on').length;
   // the nearest parked car on explored ground (fog hides the rest)
   // (a random city may have none explored yet: then reveal the nearest one's spot)
   const carTile = (v) => Math.floor(v.y / 1000) * gw.map.w + Math.floor(v.x / 1000);
-  const byNear = (p, q) => Math.hypot(p.x - ag4[0].x, p.y - ag4[0].y) - Math.hypot(q.x - ag4[0].x, q.y - ag4[0].y);
-  // only plain civilian cars take passengers (police and gang cars, wrecks and burning ones do not)
-  const parked = gw.vehicles.filter((v) => v.mode === 0 && !v.role && !v.wreck && !v.burn).sort(byNear);
-  const car = parked.find((v) => gw.vision.seen[carTile(v)]) ?? parked[0];
+  // The scene has a gunfight going by now, and a car caught in it can be set
+  // alight before the squad climbs in, so pick the one furthest from anyone
+  // who might shoot. Only plain civilian cars take passengers.
+  const shooters = gw.units.filter((u) => u.hp > 0 && (u.kind === 2 || u.kind === 3));
+  const safety = (v) => Math.min(Infinity, ...shooters.map((u) => Math.hypot(u.x - v.x, u.y - v.y)));
+  const parked = gw.vehicles.filter((v) => v.mode === 0 && !v.role && !v.wreck && !v.burn).sort((p, q) => safety(q) - safety(p));
+  const car = parked[0];
   if (!gw.vision.seen[carTile(car)]) {
     for (const c of car.cells) gw.vision.seen[c] = 1;
     gw.vision.seen[carTile(car)] = 1;
@@ -426,7 +429,7 @@ st.stanceRow = w.document.querySelectorAll('[data-stance].on').length;
     // generous waits: on a busy CI machine jsdom frames come slowly
     for (let i = 0; i < 60 && car.riders.length < ag4.length; i++) await sleep(50);
     st.riders = car.riders.length;
-    if (car.riders.length !== Math.min(4, ag4.length)) errors.push('agents did not climb into the car: ' + car.riders.length);
+    if (car.riders.length !== Math.min(4, ag4.length)) errors.push('agents did not climb into the car: ' + car.riders.length + ' ' + JSON.stringify({ burn: car.burn, wreck: car.wreck, mode: car.mode, tick: gw.tick, paused: w.graybox.paused, agents: ag4.map((u) => [u.hp, u.board, u.ride, Math.round(Math.hypot(u.x - car.x, u.y - car.y))]) }));
     const exitBtn = w.document.getElementById('exitBtn');
     for (let i = 0; i < 40 && exitBtn.hidden; i++) await sleep(50);
     if (exitBtn.hidden) errors.push('no Exit car button while riding');

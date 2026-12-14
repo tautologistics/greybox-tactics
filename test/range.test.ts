@@ -1,3 +1,4 @@
+// The testing ground and mission strength: fight pace, enemy numbers, squad link range.
 import { describe, expect, it } from 'vitest';
 import { VEHICLE } from '../src/content/vehicles.ts';
 import { SQUAD_LINK } from '../src/content/combat.ts';

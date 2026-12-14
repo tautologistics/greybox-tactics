@@ -17,21 +17,21 @@ import { AGENT, DUTY_FIRE, DUTY_GUARD, DUTY_PATROL, HOSTILE, type Unit } from '.
 import { tileLine } from './vision.ts';
 import type { World } from './worldState.ts';
 
-/** Can u land a shot on the spot (x, y) from where it stands, with some gun it carries? */
+/** Can the unit land a shot on the spot (x, y) from where it stands, with some gun it carries? */
 export function spotClear(world: World, unit: Unit, x: number, y: number): boolean {
   if (dist(unit.x, unit.y, x, y) > longestReach(unit)) return false;
   if (unit.layer) return tileLine(world.map, tileOf(unit.x), tileOf(unit.y), tileOf(x), tileOf(y), floorOf(world, unit) + HEIGHT.eye, HEIGHT.eye);
   return fireLine(world.map, tileOf(unit.x), tileOf(unit.y), tileOf(x), tileOf(y));
 }
 
-/** A shot this unit could take at t, whoever t is. */
+/** A shot this unit could take at the target, whoever the target is. */
 export function canShoot(world: World, unit: Unit, target: Unit): boolean {
   if (target.hp <= 0 || unit.weapon < 0) return false;
   if (dist(unit.x, unit.y, target.x, target.y) > rangeAt(world, unit, target, longestReach(unit))) return false;
   return fireClear(world, unit, target);
 }
 
-/** Location orders. Returns true when the order has decided what u does this tick. */
+/** Location orders. Returns true when the order has decided what the unit does this tick. */
 export function dutyThink(world: World, unit: Unit): boolean {
   if (unit.duty === DUTY_FIRE) {
     // stay put while the spot (or something in the zone) can be shot at; else close in

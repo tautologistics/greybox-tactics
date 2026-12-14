@@ -38,14 +38,10 @@ export function lookoutThink(world: World, unit: Unit): void {
   }
 }
 
-// ---------------------------------------------------------------- mission
-
 /** The target's guards and hideout gangs hold their ground rather than walking the streets. */
 export function holdsPost(world: World, unit: Unit): boolean {
   return zoneOf(world, unit.group) !== undefined;
 }
-
-// ---------------------------------------------------------------- guarded zones
 
 /** Agents a gang member is shooting at this tick (derived from state, so not saved). */
 export const gangTargets = new WeakMap<World, { tick: number; ids: Set<number> }>();
@@ -290,8 +286,6 @@ export function hostileThink(world: World, unit: Unit): void {
   }
   if (dist(unit.x, unit.y, unit.lastX, unit.lastY) > 2500) chasePoint(world, unit, unit.lastX, unit.lastY);
 }
-
-// ---------------------------------------------------------------- police
 
 /** Gangs that know the agents pass word to squads nearby; word arrives after a delay. */
 export function gangWord(world: World): void {

@@ -159,7 +159,7 @@ export function agentSight(agent: Unit): number {
   return UNIT_TYPES[0].spot + STAT_EFFECT.sight * statDelta(agent, 'sight') * TILE;
 }
 
-/** u sees h, or a squadmate within the squad link does (and tells the others). */
+/** The unit sees the hostile, or a squadmate within the squad link does (and tells the others). */
 export function squadSees(world: World, unit: Unit, hostile: Unit): boolean {
   const distance = dist(unit.x, unit.y, hostile.x, hostile.y);
   if (distance <= agentSight(unit) && clearLine(world, unit, hostile)) return true;

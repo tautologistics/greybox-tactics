@@ -320,5 +320,3 @@ export function crossings(map: GameMap): [number, number][] {
 export function allAgents(world: World): Unit[] {
   return world.units.filter((unit) => unit.kind === AGENT);
 }
-
-// ---------------------------------------------------------------- orders

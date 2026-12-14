@@ -86,14 +86,14 @@ export function toggleSelected(id: number): void {
 // subgroups: agents tagged 1..SUBGROUPS are selected together
 export const subgroup = new Map<number, number>();
 
-/** Living agents in subgroup g. */
+/** Living agents in a subgroup. */
 export function groupMembers(group: number): number[] {
   return agentList().filter((agentId) => subgroup.get(agentId) === group && isAlive(agentId));
 }
 
 export const groupTaps = new Map<number, number>();
 
-/** Select subgroup g; a second tap soon after brings the camera to it. */
+/** Select a subgroup; a second tap soon after brings the camera to it. */
 export function pickGroup(group: number): void {
   const ids = groupMembers(group);
   if (!ids.length) return;

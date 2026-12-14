@@ -1,3 +1,4 @@
+// Vehicles: parking, traffic, stopping for people, driving and riding.
 import { describe, expect, it } from 'vitest';
 import {
   AGENT,

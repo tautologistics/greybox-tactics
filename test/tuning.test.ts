@@ -1,3 +1,4 @@
+// The tuning panel's list: values show, change, reset and apply correctly.
 import { describe, expect, it } from 'vitest';
 import { AWARE, POLICE_RESPONSE } from '../src/content/combat.ts';
 import { ACTORS, TUNABLES, applyChanges, changes, defaultValue, rawValue, resetOne, setShown, displayValue } from '../src/client/tuning.ts';

@@ -1,3 +1,4 @@
+// How hostile squads notice agents: stance, lookouts, suspicion, going to look.
 import { describe, expect, it } from 'vitest';
 import { AWARE, STANCES } from '../src/content/combat.ts';
 import { EVENT_KINDS } from '../src/content/events.ts';

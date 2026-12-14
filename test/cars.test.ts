@@ -1,3 +1,4 @@
+// Cars in a fight: damage, running people over, drive-bys and arriving by car.
 import { describe, expect, it } from 'vitest';
 import { VEHICLE, GANG_BACKUP } from '../src/content/vehicles.ts';
 import { AWARE, STANCES } from '../src/content/combat.ts';

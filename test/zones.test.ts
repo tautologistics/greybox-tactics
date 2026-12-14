@@ -1,3 +1,4 @@
+// Guarded zones: alert levels by depth, attacking intruders, not chasing far.
 import { describe, expect, it } from 'vitest';
 import { STANCES, ZONE } from '../src/content/combat.ts';
 import {

@@ -163,8 +163,6 @@ export function runOvers(world: World): void {
   }
 }
 
-// ---------------------------------------------------------------- arriving by car
-
 /** Gunfire close to (x, y) lately: crews hold back. */
 export function gunfireNear(world: World, x: number, y: number): boolean {
   const gun = 0; // EVENT_KINDS[0] is gunfire

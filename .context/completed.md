@@ -1,5 +1,14 @@
 # Completed
 
+- 2026-12-14: Refactor Chris asked for: `world.ts` split into 21 sim files by
+  system; `main.ts` and `scene.ts` split (client parts and `src/client/view/`);
+  map split into 6 files and cars into 3; nothing over about 490 lines. One
+  visibility rule for every actor (`src/client/visibility.ts`). About 1,500
+  vague or one-letter names renamed with the TypeScript rename service, plus
+  property renames (Transit road/height, Vehicle heading, camera rig
+  target/current, path heap fields). Every source and test file opens with a
+  comment on what it is for. Car smoke test now picks the car furthest from
+  any gunman, since a car in the crossfire could catch fire first.
 - 2026-12-13: Balance tooling: shared harness `tools/balance-lib.ts`; the
   report gains a busy-city section (arrivals, EMS, traffic: win%, peak stars,
   officers down, bystanders hurt, EMS calls) and a busy-city mission, plus

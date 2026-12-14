@@ -224,5 +224,3 @@ export function updateIncidents(world: World): void {
     if (tile) addEvent(world, kind, tileCenter(tile[0]), tileCenter(tile[1]));
   }
 }
-
-// ---------------------------------------------------------------- combat

@@ -1,3 +1,4 @@
+// The raised railway and expressway, and units riding trains.
 import { describe, expect, it } from 'vitest';
 import { AGENT, RAIL_HEIGHT, ROAD_WIDTH, SKYWAY_HEIGHT, TRAIN, createWorld, generateMap, hashWorld, isRoad, issue, restore, skyCarsAt, snapshot, step, tileCenter, tileOf, trainState, trainsAt } from '../src/sim/index.ts';
 
@@ -68,8 +69,8 @@ describe('raised railway and expressway', () => {
         expect(moved).toBeLessThanOrEqual(TRAIN.speed);
         // a train standing still is at a station: the middle of the train at its middle
         if (moved === 0 && c.id % 10 === 0) {
-          const front = along(c.x, c.y) - (c.h === 1 || c.h === 2 ? 1 : -1) * ((TRAIN.carLength + TRAIN.gap) >> 1);
-          const ln = c.h === 1 || c.h === 2 ? 0 : 1;
+          const front = along(c.x, c.y) - (c.heading === 1 || c.heading === 2 ? 1 : -1) * ((TRAIN.carLength + TRAIN.gap) >> 1);
+          const ln = c.heading === 1 || c.heading === 2 ? 0 : 1;
           // only at a platform beside its own track
           const k = stations.findIndex((s, i) => Math.abs(s - front) < 1000 && r.stations[i].east === (ln === 1));
           expect(k).toBeGreaterThanOrEqual(0);

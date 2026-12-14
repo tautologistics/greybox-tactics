@@ -181,10 +181,13 @@ export interface Unit {
   gawkAt: number;
 }
 
+// Location orders (see dutyThink in squad.ts). Numbers rather than strings
+// because they live in hashed, snapshotted unit state.
+/** No location order. */
 export const DUTY_NONE = 0;
-
+/** Hold position and keep firing on a spot, closing in only if it is out of reach. */
 export const DUTY_FIRE = 1;
-
+/** Stand round a post and go after enemies inside its radius, then return. */
 export const DUTY_GUARD = 2;
-
+/** Walk a ring of eight points round a spot, stopping to fight. */
 export const DUTY_PATROL = 3;

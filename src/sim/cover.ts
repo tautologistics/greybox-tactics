@@ -41,7 +41,7 @@ export function coverAgainst(map: GameMap, tx: number, ty: number, sx: number, s
   return cover;
 }
 
-/** Chance (0-100) that u's next shot at t hits. */
+/** Chance (0-100) that the unit's next shot at the target hits. */
 export function hitChance(world: World, unit: Unit, target: Unit, weapon = unit.weapon): number {
   const wk = WEAPONS[weapon];
   const distance = dist(unit.x, unit.y, target.x, target.y);
@@ -57,7 +57,7 @@ export function hitChance(world: World, unit: Unit, target: Unit, weapon = unit.
   return acc < 5 ? 5 : acc > 95 ? 95 : acc;
 }
 
-/** Cover t has against fire from u, across levels. */
+/** Cover the target has against fire from the unit, across levels. */
 export function coverFrom(world: World, target: Unit, unit: Unit, high: boolean): number {
   const map = world.map;
   const tx = tileOf(target.x);
@@ -94,7 +94,7 @@ export function spotTaken(world: World, unit: Unit, x: number, y: number): boole
 
 /**
  * Standing in the open in a fight: step to the nearest tile within a few metres
- * that has cover against t and still a clear shot at it. Returns true if it set off.
+ * that has cover against the target and still a clear shot at it. Returns true if it set off.
  */
 export function seekCover(world: World, unit: Unit, target: Unit): boolean {
   if ((world.tick + unit.id) % 20 !== 0 || unit.weapon < 0 || unit.layer) return false;

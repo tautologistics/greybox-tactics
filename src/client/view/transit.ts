@@ -117,7 +117,7 @@ export class RaisedTransit {
     }
   }
 
-  /** Tint for the carriage at v: who rides it, as far as the squad can see. */
+  /** Tint for a carriage: who rides it, as far as the squad can see. */
   private carriageTint(carriage: Mover, selected: Set<number>): number {
     const world = this.view.world;
     if (this.view.fogMode !== 'off' && !inSquadSight(world, carriage.x, carriage.y)) return NO_TINT;
@@ -161,8 +161,8 @@ export class RaisedTransit {
       const y = was.y + (mover.y - was.y) * alpha;
       if (!raisedMoverShown(this.view.world, this.view.fogMode, line, x, y)) continue;
       if (count >= meshes[0].instanceMatrix.count) break;
-      // h is the mover's heading in quarter turns
-      scratch.quat.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, ((2 - mover.h) * Math.PI) / 2);
+      // heading is in quarter turns, 0 north
+      scratch.quat.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, ((2 - mover.heading) * Math.PI) / 2);
       scratch.matrix.compose(scratch.pos.set(mm(x), height, mm(y)), scratch.quat, UNIT_SCALE);
       const cs = colours(mover);
       meshes.forEach((mesh, meshIndex) => {

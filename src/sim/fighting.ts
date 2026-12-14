@@ -60,7 +60,7 @@ export function pickTarget(world: World, unit: Unit): Unit | null {
   return best;
 }
 
-/** How dangerous t is to u: firepower per second, more if it is shooting at u
+/** How dangerous the target is to the unit: firepower per second, more if it is shooting at the unit
  *  or nearly dead (one more hit removes its gun from the fight). */
 export function threatPosedBy(target: Unit, unit: Unit): number {
   if (target.weapon < 0) return 0;
@@ -235,8 +235,6 @@ export function fireAtSpot(world: World, unit: Unit): boolean {
   gunNoise(world, unit);
   return true;
 }
-
-// ---------------------------------------------------------------- car damage
 
 /** Someone down who a paramedic should see to: hurt civilians and officers, and the dead (not agents). */
 export function casualty(unit: Unit): boolean {

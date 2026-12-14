@@ -1,3 +1,5 @@
+// The simulation's public surface. The client and tools import the sim only
+// through this file, so anything left out here stays internal to the sim.
 export * from './math.ts';
 export * from './rng.ts';
 export * from './map.ts';

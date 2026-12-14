@@ -238,7 +238,7 @@ export const RING = [
   [-1000, 0], [-707, -707], [0, -1000], [707, -707],
 ];
 
-/** A walkable street-level point near (x, y) + direction k scaled to r. */
+/** A walkable street-level point near (x, y) plus ring direction index, scaled to radius. */
 export function ringPoint(world: World, x: number, y: number, index: number, radius: number): [number, number] {
   const [dx, dy] = RING[index & 7];
   const px = Math.max(0, Math.min(world.map.w * TILE - 1, x + idiv(dx * radius, 1000)));
@@ -369,5 +369,3 @@ export function issue(world: World, command: Command): void {
   world.log.push(stamped);
   applyCommand(world, stamped);
 }
-
-// ---------------------------------------------------------------- tick

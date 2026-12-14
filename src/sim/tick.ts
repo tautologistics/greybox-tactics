@@ -78,5 +78,3 @@ export function stepWorld(world: World): void {
   if (world.tick % VISION_EVERY === 0) refreshVision(world);
   world.tick++;
 }
-
-// ---------------------------------------------------------------- state

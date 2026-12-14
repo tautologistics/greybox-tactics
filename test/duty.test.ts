@@ -1,3 +1,4 @@
+// Location orders: fire on a spot, guard a post, patrol a ring.
 import { describe, expect, it } from 'vitest';
 import { DUTY, STANCES } from '../src/content/combat.ts';
 import {

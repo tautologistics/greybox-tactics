@@ -152,7 +152,7 @@ export function planLanes(map: GameMap, seed: number, nx: number, ny: number, si
   let rows = 0;
   while (rows * period + ROAD_WIDTH <= map.h - 1) rows++;
   const open = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < map.w && y < map.h && !map.closed![y * map.w + x];
-  // the street from crossing (k, l) to the next one right (or down) is open
+  // the street from crossing (col, row) to the next one right (or down) is open
   const linkOpen = (col: number, row: number, vert: boolean): boolean => {
     const k2 = vert ? col : col + 1;
     const l2 = vert ? row + 1 : row;
@@ -165,7 +165,7 @@ export function planLanes(map: GameMap, seed: number, nx: number, ny: number, si
   const market = (i: number, j: number): boolean => i >= 0 && j >= 0 && i < nx && j < ny && dk[j * nx + i] === MARKET && !merged[j * nx + i];
   let blocks = 0;
   for (let block = 0; block < nx * ny; block++) if (dk[block] === MARKET) blocks++;
-  // candidates: vertical street k between blocks k-1 and k from crossing l to l+1, and across likewise
+  // candidates: the vertical street at column col, between blocks col-1 and col, from crossing row to row+1, and across likewise
   const cands: [boolean, number, number][] = [];
   for (let row = 0; row < rows; row++)
     for (let col = 1; col < columns; col++) {

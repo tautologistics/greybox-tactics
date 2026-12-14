@@ -215,7 +215,7 @@ export class CameraRig {
       const sin = Math.sin(dYaw);
       const dx = this.target.x - point.x;
       const dz = this.target.z - point.z;
-      // rotating the camera by dYaw around p moves the target the same way
+      // rotating the camera by dYaw around the point moves the target the same way
       this.target.x = point.x + dx * cos + dz * sin;
       this.target.z = point.z - dx * sin + dz * cos;
       this.current.x = this.target.x;

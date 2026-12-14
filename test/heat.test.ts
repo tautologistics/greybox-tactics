@@ -1,3 +1,4 @@
+// Police wanted level, and gangs passing word of the squad to each other.
 import { describe, expect, it } from 'vitest';
 import { POLICE_HEAT, GANG_WORD, AWARE } from '../src/content/combat.ts';
 import {

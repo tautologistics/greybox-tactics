@@ -114,8 +114,6 @@ export function policeHeat(world: World): void {
   callSquad(world, hot.x, hot.y);
 }
 
-// ---------------------------------------------------------------- gang word
-
 /** Centre of a hostile squad's living members, or null if none are left. */
 export function groupCentre(world: World, group: number): [number, number] | null {
   let x = 0;
