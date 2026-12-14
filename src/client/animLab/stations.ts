@@ -193,10 +193,19 @@ class Track {
 
 const FLAT: Ground = { height: () => 0 };
 
+/** Share of the physics balancing angle a figure tips into a bend. */
+const CORNER_LEAN = 0.35;
+/** Seconds for the tilt into and out of a bend to mostly settle. */
+const BANK_EASE = 0.3;
+
 /** Walks or runs a loop. Also the base for the stairs station. */
 export class LoopStation extends Station {
   protected distance = 0;
   protected readonly walker: Walker;
+  /** Current side tilt into a bend, radians; eases toward the target. */
+  private bank = 0;
+  /** Toward the centre of the last bend, so the tilt can ease out after it. */
+  private readonly inward = new THREE.Vector3();
 
   protected readonly track: Track;
   protected readonly gait: GaitTune;
@@ -238,13 +247,19 @@ export class LoopStation extends Station {
     const pelvis = this.walker.update(dt, pos, heading, gait, this.ground);
     const right = new THREE.Vector3().crossVectors(heading, UP).normalize();
     // Banking: on a bend the whole body tips toward the bend's centre from the
-    // feet up, by the angle that balances the turn (tan = v^2 / (g r)), scaled
-    // down as people tend to. The pelvis moves inward; the torso keeps the line.
-    const bank = tune.lean * 0.7 * Math.atan((gait.speed * gait.speed * turn) / 9.8);
-    pelvis.addScaledVector(inward, (pelvis.y - pos.y) * Math.tan(bank));
+    // feet up. The angle comes from physics, the one that balances the turn
+    // (tan = v^2 / (g r)), scaled to a third because a full balancing lean
+    // looked far too much. It eases in and out over about a third of a second
+    // instead of snapping, because the bend starts and ends abruptly.
+    const target = tune.lean * CORNER_LEAN * Math.atan((gait.speed * gait.speed * turn) / 9.8);
+    this.bank += (target - this.bank) * (1 - Math.exp(-dt / BANK_EASE));
+    const bank = this.bank;
+    // `inward` is zero on straights, so the side to tip to is kept from the bend
+    if (turn > 0) this.inward.copy(inward);
+    pelvis.addScaledVector(this.inward, (pelvis.y - pos.y) * Math.tan(bank));
     // lean forward into speed
     const forward = tune.lean * (0.04 + 0.025 * gait.speed);
-    const sideways = inward.dot(right) < 0 ? -bank : bank;
+    const sideways = this.inward.dot(right) < 0 ? -bank : bank;
     const [chest, head] = torso(pelvis, heading, right, forward, sideways);
     // Arms swing opposite the legs: the left hand is furthest back as the left
     // foot lands. Each hand goes round a loop rather than straight forward and
@@ -316,14 +331,25 @@ class Stairs implements Ground {
     return this.level(x) * this.rise;
   }
 
-  snap(foot: THREE.Vector3): void {
+  snap(foot: THREE.Vector3, heading: THREE.Vector3, other: THREE.Vector3): void {
     if (Math.abs(foot.z - this.z) > this.halfWidth) return;
+    this.centre(foot);
+    // one tread per step: a foot planned onto the tread the other foot is on
+    // (the body slowed down while it swung) goes on to the next one instead
+    if (foot.y > 0 && Math.abs(foot.y - other.y) < this.rise / 2 && Math.abs(foot.x - other.x) < this.tread / 2) {
+      foot.x += Math.sign(heading.x) * this.tread;
+      this.centre(foot);
+    }
+    foot.y = this.height(foot.x, foot.z);
+  }
+
+  /** Move x to the middle of the tread under it, so no foot hangs off an edge. */
+  private centre(foot: THREE.Vector3): void {
     const lvl = this.level(foot.x);
-    if (lvl < 1 || lvl > this.steps) return;
-    // the middle of the tread it would land on, so no foot hangs off an edge
-    const fromStart = foot.x - this.x0;
-    const centre = fromStart < (this.x1 - this.x0) / 2 ? this.x0 + (lvl - 0.5) * this.tread : this.x1 - (lvl - 0.5) * this.tread;
-    foot.x = centre;
+    if (lvl >= 1 && lvl <= this.steps) {
+      const fromStart = foot.x - this.x0;
+      foot.x = fromStart < (this.x1 - this.x0) / 2 ? this.x0 + (lvl - 0.5) * this.tread : this.x1 - (lvl - 0.5) * this.tread;
+    }
     foot.y = this.height(foot.x, foot.z);
   }
 
@@ -422,12 +448,16 @@ export class LadderStation extends Station {
       if (k % 2 === parity) return { y: (from + 2 * ease) * this.rungGap, out: Math.sin(Math.PI * t) * 0.12 };
       return { y: from * this.rungGap, out: 0 };
     };
-    // pair 0: right hand and left foot; pair 1: left hand and right foot
+    // pair 0: right hand and left foot; pair 1: left hand and right foot. The
+    // lower hand and the lower foot move, so each foot passes the other and
+    // both legs climb; a higher foot moving would leave the other far below.
     const hR = rung(5, 0);
-    const fL = rung(1, 0);
+    const fL = rung(0, 0);
     const hL = rung(6, 1);
-    const fR = rung(0, 1);
-    const pelvis = new THREE.Vector3(0, 0.15 + 0.3 * u + 0.82, 0.42);
+    const fR = rung(1, 1);
+    // The hips ride on the feet: pushing up with the stepping leg lifts them,
+    // so neither leg is ever stretched past its length.
+    const pelvis = new THREE.Vector3(0, (fL.y + fR.y) / 2 + 0.7, 0.42);
     const right = new THREE.Vector3().crossVectors(this.facing, UP).normalize();
     const [chest, head] = torso(pelvis, this.facing, right, 0.08 * tune.lean, 0);
     const foot = (side: number, at: { y: number; out: number }): THREE.Vector3 => new THREE.Vector3(side * 0.13, at.y, 0.18 + at.out);
