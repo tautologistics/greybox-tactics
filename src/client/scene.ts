@@ -1401,8 +1401,11 @@ export class Scene {
     // carriages carrying agents: their colour, or the accent while selected
     // (riders stand at their carriage's middle); gang or police aboard tint it red or blue
     const riders = w.units.filter((u) => u.ride < 0 && u.hp > 0);
+    const fog = this.fogMode !== 'off';
     const tint = (v: Mover): number => {
       let col = -1;
+      // who rides a carriage is only known where the squad can see it
+      if (fog && !w.vision.vis[Math.floor(v.y / 1000) * m.w + Math.floor(v.x / 1000)]) return col;
       for (const u of riders) {
         if (Math.abs(u.x - v.x) > 1500 || Math.abs(u.y - v.y) > 1500) continue;
         if (u.kind === AGENT) {
@@ -1412,7 +1415,6 @@ export class Scene {
       }
       return col;
     };
-    const fog = this.fogMode !== 'off';
     const put = (list: Mover[], before: Mover[], h: number, meshes: THREE.InstancedMesh[], paint: (v: Mover) => number[]): void => {
       const was = new Map(before.map((v) => [v.id, v]));
       let n = 0;
@@ -1422,8 +1424,8 @@ export class Scene {
         const y = p.y + (v.y - p.y) * alpha;
         const tx = Math.floor(x / 1000);
         const ty = Math.floor(y / 1000);
+        // elevated traffic runs above the rooftops, in plain sight from anywhere, so fog never hides it
         if (tx < 0 || ty < 0 || tx >= m.w || ty >= m.h) continue;
-        if (fog && !w.vision.vis[ty * m.w + tx]) continue;
         if (n >= meshes[0].instanceMatrix.count) break;
         this.tmpQ.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, ((2 - v.h) * Math.PI) / 2);
         this.tmpM.compose(this.tmpP.set(mm(x), h, mm(y)), this.tmpQ, this.tmpS.set(1, 1, 1));

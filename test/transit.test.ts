@@ -93,6 +93,34 @@ describe('raised railway and expressway', () => {
     // same tick, same answer
     expect(skyCarsAt(m, 999)).toEqual(skyCarsAt(m, 999));
   });
+
+  it('drives expressway cars smoothly end to end, never popping in mid-road', () => {
+    const m = generateMap(12345, 192, 192);
+    const s = m.skyway!;
+    const len = (s.vert ? m.h : m.w) * 1000;
+    const along = (c: { x: number; y: number }): number => (s.vert ? c.y : c.x);
+    const inside = (a: number): boolean => a >= 0 && a < len;
+    const reach = new Map<number, [number, number]>();
+    let prev = new Map(skyCarsAt(m, 0).map((c) => [c.id, c]));
+    for (let tick = 1; tick < 2000; tick++) {
+      const now = skyCarsAt(m, tick);
+      for (const c of now) {
+        const a = along(c);
+        const p = prev.get(c.id);
+        expect(p).toBeDefined();
+        const b = along(p!);
+        // a car that is on the map now was on the map, or just off its edge, a tick ago
+        if (inside(a) && Math.abs(a - b) < len / 2) expect(Math.abs(a - b)).toBeLessThanOrEqual(1000);
+        if (inside(a) && Math.abs(a - b) >= len / 2) expect(inside(b)).toBe(false);
+        const r = reach.get(c.id) ?? [len, 0];
+        if (inside(a)) reach.set(c.id, [Math.min(r[0], a), Math.max(r[1], a)]);
+      }
+      prev = new Map(now.map((c) => [c.id, c]));
+    }
+    // every car covers the whole length of the road, not one block of it
+    expect(reach.size).toBeGreaterThan(4);
+    for (const [lo, hi] of reach.values()) expect(hi - lo).toBeGreaterThan(len - 2000);
+  });
 });
 
 describe('riding trains', () => {
