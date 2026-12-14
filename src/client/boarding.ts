@@ -15,34 +15,34 @@ import { carShown, raisedMoverShown } from './visibility.ts';
 export function carAt(x: number, z: number): Vehicle | null {
   const px = x * 1000;
   const pz = z * 1000;
-  for (const v of game.world.vehicles) {
-    if (v.mode !== PARKED && v.mode !== TRAFFIC && !v.riders.length) continue;
+  for (const car of game.world.vehicles) {
+    if (car.mode !== PARKED && car.mode !== TRAFFIC && !car.riders.length) continue;
     // wrecks, burning cars and police or gang cars can't be taken
-    if (v.wreck || v.burn || v.role !== CAR_ORDINARY) continue;
-    if (!carShown(game.world, settings.fogMode, v)) continue;
-    const ax = Math.abs(v.fx) > Math.abs(v.fy);
+    if (car.wreck || car.burn || car.role !== CAR_ORDINARY) continue;
+    if (!carShown(game.world, settings.fogMode, car)) continue;
+    const ax = Math.abs(car.fx) > Math.abs(car.fy);
     const hx = (ax ? 2000 : 1000) + 500;
     const hz = (ax ? 1000 : 2000) + 500;
-    if (Math.abs(px - v.x) <= hx && Math.abs(pz - v.y) <= hz) {
+    if (Math.abs(px - car.x) <= hx && Math.abs(pz - car.y) <= hz) {
       // a car the whole selection already rides: that's a drive, not a climb
-      if ([...selected].every((id) => unitById(game.world, id)?.ride === v.id)) return null;
-      return v;
+      if ([...selected].every((id) => unitById(game.world, id)?.ride === car.id)) return null;
+      return car;
     }
   }
   return null;
 }
 
-export function enterCar(v: Vehicle): void {
+export function enterCar(car: Vehicle): void {
   const ids = [...selected].filter((id) => {
-    const u = unitById(game.world, id);
-    return u && u.hp > 0 && u.kind === AGENT && !u.ride;
+    const unit = unitById(game.world, id);
+    return unit && unit.hp > 0 && unit.kind === AGENT && !unit.ride;
   });
   if (!ids.length) return;
-  const free = 4 - v.riders.length;
+  const free = 4 - car.riders.length;
   if (free <= 0) return toast('That car is full');
-  issue(game.world, { t: 'enter', ids: ids.sort((a, b) => a - b), vehicle: v.id });
-  scene.flashMarker(v.x / 1000, v.y / 1000);
-  toast(ids.length > free ? `Getting in: ${free} seats, the rest wait beside it` : v.mode === TRAFFIC ? 'Taking that car' : 'Getting in');
+  issue(game.world, { t: 'enter', ids: ids.sort((a, b) => a - b), vehicle: car.id });
+  scene.flashMarker(car.x / 1000, car.y / 1000);
+  toast(ids.length > free ? `Getting in: ${free} seats, the rest wait beside it` : car.mode === TRAFFIC ? 'Taking that car' : 'Getting in');
 }
 
 export function exitSelected(): void {
@@ -57,20 +57,20 @@ export function exitSelected(): void {
 
 /** A train carriage under the screen point, if the view draws it. */
 export function trainUnder(sx: number, sy: number): Mover | null {
-  const m = game.world.map;
-  const r = m.rail;
-  if (!r) return null;
-  const cars = trainsAt(m, game.world.tick).filter((c) => raisedMoverShown(game.world, settings.fogMode, r, c.x, c.y));
+  const map = game.world.map;
+  const line = map.rail;
+  if (!line) return null;
+  const cars = trainsAt(map, game.world.tick).filter((c) => raisedMoverShown(game.world, settings.fogMode, line, c.x, c.y));
   if (!cars.length) return null;
-  const top = r.h / 10 + 2.9;
-  const inside = (c: Mover, x: number, z: number): boolean => {
-    const along = Math.abs((r.vert ? z * 1000 - c.y : x * 1000 - c.x));
-    const across = Math.abs((r.vert ? x * 1000 - c.x : z * 1000 - c.y));
+  const top = line.h / 10 + 2.9;
+  const inside = (carriage: Mover, x: number, z: number): boolean => {
+    const along = Math.abs((line.vert ? z * 1000 - carriage.y : x * 1000 - carriage.x));
+    const across = Math.abs((line.vert ? x * 1000 - carriage.x : z * 1000 - carriage.y));
     return along <= 4700 && across <= 1300;
   };
-  const g = rig.pointAt(sx, sy, (x, z) => (cars.some((c) => inside(c, x, z)) ? top : roofTop(m, x, z)));
-  if (!g || g.y < top - 0.05) return null;
-  return cars.find((c) => inside(c, g.x, g.z)) ?? null;
+  const ground = rig.pointAt(sx, sy, (x, z) => (cars.some((c) => inside(c, x, z)) ? top : roofTop(map, x, z)));
+  if (!ground || ground.y < top - 0.05) return null;
+  return cars.find((c) => inside(c, ground.x, ground.z)) ?? null;
 }
 
 /**
@@ -80,39 +80,39 @@ export function trainUnder(sx: number, sy: number): Mover | null {
  * they're on it, they step straight on. Riders tapping their own train do nothing.
  */
 export function boardTap(sx: number, sy: number): boolean {
-  const c = trainUnder(sx, sy);
-  if (!c) return false;
-  const m = game.world.map;
-  const r = m.rail!;
-  const lane = c.lane ?? 0;
-  const us = [...selected].map((id) => unitById(game.world, id)).filter((u): u is Unit => !!u && u.hp > 0 && u.kind === AGENT && !u.ride);
+  const carriage = trainUnder(sx, sy);
+  if (!carriage) return false;
+  const map = game.world.map;
+  const line = map.rail!;
+  const lane = carriage.lane ?? 0;
+  const us = [...selected].map((id) => unitById(game.world, id)).filter((unit): unit is Unit => !!unit && unit.hp > 0 && unit.kind === AGENT && !unit.ride);
   if (!us.length) return true;
-  const cx = us.reduce((a, u) => a + u.x, 0) / us.length;
-  const cy = us.reduce((a, u) => a + u.y, 0) / us.length;
-  const mid = (k: number): number => r.stations[k].b0 + r.stations[k].b1;
+  const cx = us.reduce((a, unit) => a + unit.x, 0) / us.length;
+  const cy = us.reduce((a, unit) => a + unit.y, 0) / us.length;
+  const mid = (k: number): number => line.stations[k].b0 + line.stations[k].b1;
   // only the platforms beside that train's track
-  const ks = r.stations.map((_, k) => k).filter((k) => servesLane(r.stations[k], lane));
+  const ks = line.stations.map((_, k) => k).filter((k) => servesLane(line.stations[k], lane));
   if (!ks.length) {
     toast('That train has no platform on its side');
     return true;
   }
   const far = (k: number): number => {
-    const d = r.stations[k].door;
-    return Math.hypot((d % m.w) * 1000 + 500 - cx, Math.floor(d / m.w) * 1000 + 500 - cy);
+    const d = line.stations[k].door;
+    return Math.hypot((d % map.w) * 1000 + 500 - cx, Math.floor(d / map.w) * 1000 + 500 - cy);
   };
   // the end of the line that way takes nobody on
   // (a short line's trains turn round there and come back, so every stop takes riders)
-  const last = r.shuttle ? -1 : ks.reduce((a, k) => ((lane === 0 ? mid(k) > mid(a) : mid(k) < mid(a)) ? k : a), ks[0]);
+  const last = line.shuttle ? -1 : ks.reduce((a, k) => ((lane === 0 ? mid(k) > mid(a) : mid(k) < mid(a)) ? k : a), ks[0]);
   const near = ks.reduce((a, k) => (far(k) < far(a) ? k : a), ks[0]);
   let best = -1;
   for (const k of ks) if ((k !== last || ks.length === 1) && (best < 0 || far(k) < far(best))) best = k;
-  issue(game.world, { t: 'board', ids: us.map((u) => u.id).sort((a, b) => a - b), station: best, lane });
-  const d = r.stations[best].door;
-  scene.flashMarker((d % m.w) + 0.5, Math.floor(d / m.w) + 0.5);
-  const t = trainState(m, lane, game.world.tick);
-  const onIt = us.every((u) => u.layer === r.stations[best].roof);
+  issue(game.world, { t: 'board', ids: us.map((unit) => unit.id).sort((a, b) => a - b), station: best, lane });
+  const d = line.stations[best].door;
+  scene.flashMarker((d % map.w) + 0.5, Math.floor(d / map.w) + 0.5);
+  const train = trainState(map, lane, game.world.tick);
+  const onIt = us.every((unit) => unit.layer === line.stations[best].roof);
   const msg =
-    t?.stop === best && onIt
+    train?.stop === best && onIt
       ? 'Boarding'
       : near === last && near !== best
         ? 'That train ends at the station nearest them, so they head back one station to catch the next one going that way'

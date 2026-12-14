@@ -4,7 +4,7 @@
 import { type Formation, unitById, FORMATIONS, slotOffsets } from '../sim/index.ts';
 import { $ } from './dom.ts';
 import { selected, canvas, scene, SPACING_NAMES, rig, SPACINGS } from './stage.ts';
-import { orderAt, inMap, previewFor, order, syncHoldBtn, stopSelected, toggleHold, armHoldPoint, setStance, armDuty } from './orders.ts';
+import { orderAt, inMap, previewFor, orderMove, syncHoldBtn, stopSelected, toggleHold, armHoldPoint, setStance, armDuty } from './orders.ts';
 import { game } from './state.ts';
 import { toast, jumpToAlert } from './status.ts';
 import { agentList, toggleSelected, setSelection, withGroup, focusSelection, setSubgroup, subgroup, refreshSubgroups } from './selection.ts';
@@ -12,7 +12,7 @@ import { AGENT_BUILDS } from '../content/agents.ts';
 import { SUBGROUPS } from './groups.ts';
 import { sizeMinimap } from './settingsSheet.ts';
 import { syncRange } from './worldSetup.ts';
-import { back } from './cameraViews.ts';
+import { previousView } from './cameraViews.ts';
 import { exitSelected } from './boarding.ts';
 import { PITCH_MAX, PITCH_ISO } from './camera.ts';
 
@@ -43,13 +43,13 @@ export function asOnly<T>(id: number, fn: () => T): T {
  * enemy, car or body there, as a tap would), leaving the selection as it was.
  * A ghost of the button follows the pointer with the route previewed under it.
  */
-export function chipDrag(e: PointerEvent, id: number, b: HTMLElement, started: () => void): void {
-  const x0 = e.clientX;
-  const y0 = e.clientY;
+export function chipDrag(event: PointerEvent, id: number, b: HTMLElement, started: () => void): void {
+  const x0 = event.clientX;
+  const y0 = event.clientY;
   let ghost: HTMLDivElement | null = null;
   const overMap = (x: number, y: number): boolean => document.elementFromPoint(x, y) === canvas;
   const move = (ev: PointerEvent): void => {
-    if (ev.pointerId !== e.pointerId) return;
+    if (ev.pointerId !== event.pointerId) return;
     if (!ghost) {
       if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 14) return;
       started();
@@ -60,13 +60,13 @@ export function chipDrag(e: PointerEvent, id: number, b: HTMLElement, started: (
     }
     ghost.style.left = `${ev.clientX}px`;
     ghost.style.top = `${ev.clientY}px`;
-    const g = overMap(ev.clientX, ev.clientY) ? orderAt(ev.clientX, ev.clientY) : null;
-    const u = unitById(game.world, id);
-    if (g && inMap(g.x, g.z) && u && u.hp > 0) scene.setPreview(asOnly(id, () => previewFor(g.x, g.z)), false);
+    const ground = overMap(ev.clientX, ev.clientY) ? orderAt(ev.clientX, ev.clientY) : null;
+    const unit = unitById(game.world, id);
+    if (ground && inMap(ground.x, ground.z) && unit && unit.hp > 0) scene.setPreview(asOnly(id, () => previewFor(ground.x, ground.z)), false);
     else scene.setPreview(null, false);
   };
   const up = (ev: PointerEvent): void => {
-    if (ev.pointerId !== e.pointerId) return;
+    if (ev.pointerId !== event.pointerId) return;
     document.removeEventListener('pointermove', move);
     document.removeEventListener('pointerup', up);
     document.removeEventListener('pointercancel', up);
@@ -77,12 +77,12 @@ export function chipDrag(e: PointerEvent, id: number, b: HTMLElement, started: (
     const swallow = (c: Event): void => c.stopImmediatePropagation();
     b.addEventListener('click', swallow, { capture: true, once: true });
     setTimeout(() => b.removeEventListener('click', swallow, { capture: true }), 60);
-    const u = unitById(game.world, id);
+    const unit = unitById(game.world, id);
     if (ev.type === 'pointercancel' || !overMap(ev.clientX, ev.clientY)) return;
-    if (!u || u.hp <= 0) return toast('That agent is down');
-    const g = orderAt(ev.clientX, ev.clientY);
-    if (!g || !inMap(g.x, g.z)) return;
-    asOnly(id, () => order(g.x, g.z));
+    if (!unit || unit.hp <= 0) return toast('That agent is down');
+    const ground = orderAt(ev.clientX, ev.clientY);
+    if (!ground || !inMap(ground.x, ground.z)) return;
+    asOnly(id, () => orderMove(ground.x, ground.z));
     refreshButtons();
   };
   document.addEventListener('pointermove', move);
@@ -94,33 +94,33 @@ export function buildSquadChips(): void {
   const row = $('squadRow');
   row.innerHTML = '';
   agentList().forEach((id, i) => {
-    const b = document.createElement('button');
-    b.className = 'chip agentChip';
-    b.dataset.id = String(id);
-    b.textContent = String(i + 1);
+    const button = document.createElement('button');
+    button.className = 'chip agentChip';
+    button.dataset.id = String(id);
+    button.textContent = String(i + 1);
     const role = AGENT_BUILDS[unitById(game.world, id)?.build ?? -1]?.label;
-    b.title = `Agent ${i + 1}${role ? `, ${role}` : ''} (${i + 1 <= 9 ? i + 1 : ''})`;
+    button.title = `Agent ${i + 1}${role ? `, ${role}` : ''} (${i + 1 <= 9 ? i + 1 : ''})`;
     let lp = 0;
     let longFired = false;
-    b.addEventListener('pointerdown', (e) => {
+    button.addEventListener('pointerdown', (event) => {
       longFired = false;
       lp = window.setTimeout(() => {
         longFired = true;
         toggleSelected(id);
       }, 420);
-      e.stopPropagation();
-      chipDrag(e, id, b, () => {
+      event.stopPropagation();
+      chipDrag(event, id, button, () => {
         clearTimeout(lp);
         longFired = true; // a drag is not a tap
       });
     });
     const cancel = (): void => clearTimeout(lp);
-    b.addEventListener('pointerleave', cancel);
-    b.addEventListener('pointercancel', cancel);
-    b.addEventListener('pointerup', cancel);
-    b.addEventListener('click', (e) => {
+    button.addEventListener('pointerleave', cancel);
+    button.addEventListener('pointercancel', cancel);
+    button.addEventListener('pointerup', cancel);
+    button.addEventListener('click', (event) => {
       if (longFired) return;
-      if (e.shiftKey || e.ctrlKey || e.metaKey) return toggleSelected(id);
+      if (event.shiftKey || event.ctrlKey || event.metaKey) return toggleSelected(id);
       const now = performance.now();
       const last = chipTaps.get(id) ?? 0;
       chipTaps.set(id, now);
@@ -132,12 +132,12 @@ export function buildSquadChips(): void {
     const sg = document.createElement('button');
     sg.className = 'sgBtn';
     sg.dataset.id = String(id);
-    sg.addEventListener('pointerdown', (e) => e.stopPropagation());
-    sg.addEventListener('click', (e) => {
-      e.stopPropagation();
+    sg.addEventListener('pointerdown', (event) => event.stopPropagation());
+    sg.addEventListener('click', (event) => {
+      event.stopPropagation();
       setSubgroup([id], ((subgroup.get(id) ?? 0) + 1) % (SUBGROUPS + 1));
     });
-    wrap.append(b, sg);
+    wrap.append(button, sg);
     row.appendChild(wrap);
   });
   const all = document.createElement('button');
@@ -170,17 +170,17 @@ export function syncExitBtn(): void {
 }
 
 export function refreshButtons(): void {
-  document.querySelectorAll<HTMLButtonElement>('#formRow button').forEach((b) =>
-    b.classList.toggle('on', b.dataset.form === game.formation),
+  document.querySelectorAll<HTMLButtonElement>('#formRow button').forEach((button) =>
+    button.classList.toggle('on', button.dataset.form === game.formation),
   );
-  document.querySelectorAll<HTMLButtonElement>('#squadRow .chip').forEach((b) => {
-    if (b.id === 'allChip') b.classList.toggle('on', selected.size > 0 && selected.size === agentList().length);
-    else b.classList.toggle('on', selected.has(Number(b.dataset.id)));
+  document.querySelectorAll<HTMLButtonElement>('#squadRow .chip').forEach((button) => {
+    if (button.id === 'allChip') button.classList.toggle('on', selected.size > 0 && selected.size === agentList().length);
+    else button.classList.toggle('on', selected.has(Number(button.dataset.id)));
   });
-  const sel = [...selected].map((id) => unitById(game.world, id)).filter((u) => u && u.hp > 0);
-  if (sel.length && sel.every((u) => u!.stance === sel[0]!.stance)) game.stance = sel[0]!.stance;
-  document.querySelectorAll<HTMLButtonElement>('[data-stance]').forEach((b) =>
-    b.classList.toggle('on', Number(b.dataset.stance) === game.stance),
+  const sel = [...selected].map((id) => unitById(game.world, id)).filter((unit) => unit && unit.hp > 0);
+  if (sel.length && sel.every((unit) => unit!.stance === sel[0]!.stance)) game.stance = sel[0]!.stance;
+  document.querySelectorAll<HTMLButtonElement>('[data-stance]').forEach((button) =>
+    button.classList.toggle('on', Number(button.dataset.stance) === game.stance),
   );
   $('spacingBtn').textContent = SPACING_NAMES[game.spacingIdx];
   $('togetherBtn').classList.toggle('on', game.together);
@@ -197,8 +197,8 @@ export function refreshButtons(): void {
   $('pauseBtn').classList.toggle('on', game.paused);
   $('pauseBtn').textContent = game.paused ? '▶' : '❚❚';
   $('pauseBtn').setAttribute('aria-label', game.paused ? 'Resume' : 'Pause');
-  document.querySelectorAll<HTMLButtonElement>('[data-speed]').forEach((b) =>
-    b.classList.toggle('on', Number(b.dataset.speed) === game.speed),
+  document.querySelectorAll<HTMLButtonElement>('[data-speed]').forEach((button) =>
+    button.classList.toggle('on', Number(button.dataset.speed) === game.speed),
   );
   sizeMinimap();
 }
@@ -227,8 +227,8 @@ export function setRoute(on: boolean): void {
 export function setupControls(): void {
   for (const f of FORMATIONS) {
     const offs = slotOffsets(f, 4, 1000);
-    const xs = offs.map((o) => o.r);
-    const ys = offs.map((o) => -o.f);
+    const xs = offs.map((offset) => offset.r);
+    const ys = offs.map((offset) => -offset.f);
     const minx = Math.min(...xs);
     const maxx = Math.max(...xs);
     const miny = Math.min(...ys);
@@ -236,7 +236,7 @@ export function setupControls(): void {
     const sx = maxx - minx || 1;
     const sy = maxy - miny || 1;
     const dots = offs
-      .map((o, i) => {
+      .map((offset, i) => {
         const cx = 3 + ((xs[i] - minx) / sx) * 20 + (maxx === minx ? 10 : 0);
         const cy = 3 + ((ys[i] - miny) / sy) * 12 + (maxy === miny ? 6 : 0);
         return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="2.4" fill="currentColor"/>`;
@@ -245,25 +245,25 @@ export function setupControls(): void {
     formIcons[f] = `<svg viewBox="0 0 26 18" aria-hidden="true">${dots}</svg>`;
   }
   for (const f of FORMATIONS) {
-    const b = document.createElement('button');
-    b.className = 'fbtn';
-    b.dataset.form = f;
-    b.title = `${f[0].toUpperCase() + f.slice(1)} (${formKeys[f]})`;
-    b.setAttribute('aria-label', f);
-    b.innerHTML = formIcons[f];
-    b.addEventListener('click', () => {
+    const button = document.createElement('button');
+    button.className = 'fbtn';
+    button.dataset.form = f;
+    button.title = `${f[0].toUpperCase() + f.slice(1)} (${formKeys[f]})`;
+    button.setAttribute('aria-label', f);
+    button.innerHTML = formIcons[f];
+    button.addEventListener('click', () => {
       game.formation = f;
       refreshButtons();
       toast(`Formation: ${f}`);
     });
-    formRow.appendChild(b);
+    formRow.appendChild(button);
   }
   $('pauseBtn').addEventListener('click', () => setPaused(!game.paused));
-  document.querySelectorAll<HTMLButtonElement>('[data-speed]').forEach((b) =>
-    b.addEventListener('click', () => setSpeed(Number(b.dataset.speed))),
+  document.querySelectorAll<HTMLButtonElement>('[data-speed]').forEach((button) =>
+    button.addEventListener('click', () => setSpeed(Number(button.dataset.speed))),
   );
   $('alertBtn').addEventListener('click', jumpToAlert);
-  $('backBtn').addEventListener('click', back);
+  $('backBtn').addEventListener('click', previousView);
   $('focusBtn').addEventListener('click', focusSelection);
   $('followBtn').addEventListener('click', () => {
     game.follow = !game.follow && selected.size > 0;
@@ -279,8 +279,8 @@ export function setupControls(): void {
   $('holdBtn').addEventListener('click', toggleHold);
   $('holdPtBtn').addEventListener('click', armHoldPoint);
   $('exitBtn').addEventListener('click', exitSelected);
-  document.querySelectorAll<HTMLButtonElement>('[data-stance]').forEach((b) =>
-    b.addEventListener('click', () => setStance(Number(b.dataset.stance))),
+  document.querySelectorAll<HTMLButtonElement>('[data-stance]').forEach((button) =>
+    button.addEventListener('click', () => setStance(Number(button.dataset.stance))),
   );
   $('routeBtn').addEventListener('click', () => setRoute(!game.routeArmed));
   $('fireBtn').addEventListener('click', () => armDuty(1));

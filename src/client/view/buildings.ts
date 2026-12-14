@@ -141,18 +141,18 @@ export class Buildings {
   build(map: GameMap, carTiles: Set<number>, group: THREE.Group): void {
     const boxes = mergeIntoBoxes(map, carTiles);
     this.boxes = boxes;
-    this.shade = boxes.map((b) => {
-      const metres = b.z / 10;
+    this.shade = boxes.map((box) => {
+      const metres = box.z / 10;
       return metres < 1.6 ? 0.42 : 0.5 + Math.min(0.35, metres / 60);
     });
     this.fogState = new Int8Array(boxes.length).fill(-1);
-    this.climbable = boxes.map((b) => !!(map.roof && map.roof[b.y * map.w + b.x]));
-    this.inPark = boxes.map((b) => !!(map.park && map.park[b.y * map.w + b.x]));
-    this.tint = boxes.map((b) => {
-      const landmark = landmarkAt(map, b.x, b.y);
-      if (landmark && landmark.kind === CONTAINER_YARD) return CONTAINER_PAINT[(b.x * 7 + b.y * 13) % CONTAINER_PAINT.length];
-      if (landmark && b.z >= 30) return LANDMARK_TINT;
-      return DISTRICT_TINT[districtAt(map, b.x, b.y)] ?? DISTRICT_TINT[0];
+    this.climbable = boxes.map((box) => !!(map.roof && map.roof[box.y * map.w + box.x]));
+    this.inPark = boxes.map((box) => !!(map.park && map.park[box.y * map.w + box.x]));
+    this.tint = boxes.map((box) => {
+      const landmark = landmarkAt(map, box.x, box.y);
+      if (landmark && landmark.kind === CONTAINER_YARD) return CONTAINER_PAINT[(box.x * 7 + box.y * 13) % CONTAINER_PAINT.length];
+      if (landmark && box.z >= 30) return LANDMARK_TINT;
+      return DISTRICT_TINT[districtAt(map, box.x, box.y)] ?? DISTRICT_TINT[0];
     });
     this.drawnAsGhost = new Uint8Array(boxes.length);
     this.inTheWay = new Uint8Array(boxes.length);
@@ -185,10 +185,10 @@ export class Buildings {
 
   /** Solid matrix for building i: zero size while unseen or drawn as a ghost. */
   private placeSolid(i: number): void {
-    const b = this.boxes[i];
+    const box = this.boxes[i];
     const show = this.fogState[i] > UNSEEN && !this.drawnAsGhost[i];
-    const size = show ? scratch.scale.set(b.w, b.z / 10, b.h) : ZERO_SCALE;
-    this.solidMesh.setMatrixAt(i, scratch.matrix.compose(scratch.pos.set(b.x, 0, b.y), scratch.quat.identity(), size));
+    const size = show ? scratch.scale.set(box.w, box.z / 10, box.h) : ZERO_SCALE;
+    this.solidMesh.setMatrixAt(i, scratch.matrix.compose(scratch.pos.set(box.x, 0, box.y), scratch.quat.identity(), size));
   }
 
   /**
@@ -201,12 +201,12 @@ export class Buildings {
     const vision = this.view.world.vision;
     const colour = new THREE.Color();
     let changed = false;
-    this.boxes.forEach((b, i) => {
+    this.boxes.forEach((box, i) => {
       let state = IN_SIGHT;
       if (hideUnseen) {
         state = UNSEEN;
-        for (let y = b.y; y < b.y + b.h && state < IN_SIGHT; y++) {
-          for (let x = b.x; x < b.x + b.w; x++) {
+        for (let y = box.y; y < box.y + box.h && state < IN_SIGHT; y++) {
+          for (let x = box.x; x < box.x + box.w; x++) {
             const tile = y * map.w + x;
             if (vision.vis[tile]) {
               state = IN_SIGHT;
@@ -255,27 +255,27 @@ export class Buildings {
     if (!world || !this.boxes.length) return;
     const targets: number[] = [];
     if (enabled) {
-      const agents = world.units.filter((u) => u.kind === AGENT && u.hp > 0);
-      for (const u of world.units) {
-        if (u.hp <= 0) continue;
-        let keepInView = u.kind === AGENT;
-        if (!keepInView && (u.kind === HOSTILE || u.kind === POLICE) && inSquadSight(world, u.x, u.y))
-          keepInView = agents.some((a) => Math.abs(a.x - u.x) < FIGHT_RANGE && Math.abs(a.y - u.y) < FIGHT_RANGE);
+      const agents = world.units.filter((other) => other.kind === AGENT && other.hp > 0);
+      for (const unit of world.units) {
+        if (unit.hp <= 0) continue;
+        let keepInView = unit.kind === AGENT;
+        if (!keepInView && (unit.kind === HOSTILE || unit.kind === POLICE) && inSquadSight(world, unit.x, unit.y))
+          keepInView = agents.some((a) => Math.abs(a.x - unit.x) < FIGHT_RANGE && Math.abs(a.y - unit.y) < FIGHT_RANGE);
         if (!keepInView) continue;
-        const x = u.x / 1000;
-        const z = u.y / 1000;
-        targets.push(x, (u.layer ? standY(world.map, u.layer, x, z) : 0) + 1.0, z);
+        const x = unit.x / 1000;
+        const z = unit.y / 1000;
+        targets.push(x, (unit.layer ? standY(world.map, unit.layer, x, z) : 0) + 1.0, z);
       }
     }
     const eye = camera.getWorldPosition(scratch.pos);
     const [ex, ey, ez] = [eye.x, eye.y, eye.z];
     for (let i = 0; i < this.boxes.length; i++) {
-      const b = this.boxes[i];
-      const top = b.z / 10;
+      const box = this.boxes[i];
+      const top = box.z / 10;
       let blocks = 0;
       if (targets.length && this.fogState[i] > UNSEEN && top >= SEE_THROUGH_MIN_HEIGHT) {
         for (let p = 0; p < targets.length && !blocks; p += 3) {
-          if (segHitsBox(ex, ey, ez, targets[p], targets[p + 1], targets[p + 2], b.x, 0, b.y, b.x + b.w, top, b.y + b.h)) blocks = 1;
+          if (segHitsBox(ex, ey, ez, targets[p], targets[p + 1], targets[p + 2], box.x, 0, box.y, box.x + box.w, top, box.y + box.h)) blocks = 1;
         }
       }
       this.inTheWay[i] = blocks;
@@ -310,8 +310,8 @@ export class Buildings {
         if (!wantGhost) this.fading.delete(i);
         continue;
       }
-      const b = this.boxes[i];
-      this.ghostMesh.setMatrixAt(n, scratch.matrix.compose(scratch.pos.set(b.x, 0, b.y), scratch.quat.identity(), scratch.scale.set(b.w, b.z / 10, b.h)));
+      const box = this.boxes[i];
+      this.ghostMesh.setMatrixAt(n, scratch.matrix.compose(scratch.pos.set(box.x, 0, box.y), scratch.quat.identity(), scratch.scale.set(box.w, box.z / 10, box.h)));
       this.solidMesh.getColorAt(i, scratch.color);
       this.ghostMesh.setColorAt(n, scratch.color);
       this.ghostOpacity.setX(n, (1 - (1 - GHOST_OPACITY) * smoothstep(out)) * smoothstep(reveal));

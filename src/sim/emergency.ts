@@ -2,7 +2,7 @@
 // cars, from the call to the crew driving away.
 
 import { EMS, PAINT_AMBULANCE, PAINT_FIRE, VEHICLE } from '../content/vehicles.ts';
-import { unsafe } from './carDamage.ts';
+import { gunfireNear } from './carDamage.ts';
 import { casualty } from './fighting.ts';
 import { nearestWalkable, tileCenter, tileOf } from './map.ts';
 import { dist, idiv, normalize } from './math.ts';
@@ -13,184 +13,184 @@ import { AGENT_SPEED, CIVILIAN, type Unit } from './unit.ts';
 import { PARKED, type Vehicle, arrivalCar, unstamp, vehicleById, CAR_AMBULANCE, CAR_FIRE } from './vehicle.ts';
 import type { EmsCall, World } from './worldState.ts';
 
-export function crewOf(w: World, c: EmsCall): Unit[] {
+export function crewOf(world: World, call: EmsCall): Unit[] {
   const out: Unit[] = [];
-  for (const u of w.units) if (u.job && u.group === -c.car) out.push(u);
+  for (const unit of world.units) if (unit.job && unit.group === -call.car) out.push(unit);
   return out;
 }
 
 /** Calls in, vehicles out, crews at work, and home again. */
-export function emsStep(w: World): void {
+export function emsStep(world: World): void {
   const E = EMS;
-  if (w.opts.ems && w.tick % 10 === 0) {
+  if (world.opts.ems && world.tick % 10 === 0) {
     // new calls: a burning car, or people down away from any open call
-    for (const v of w.vehicles) {
-      if (!v.burn || v.wreck || w.calls.some((c) => c.kind === 1 && c.target === v.id)) continue;
-      w.calls.push({ kind: 1, target: v.id, x: v.x, y: v.y, state: 0, due: w.tick + E.fireDelay, car: 0, work: 0, since: 0 });
+    for (const otherCar of world.vehicles) {
+      if (!otherCar.burn || otherCar.wreck || world.calls.some((call) => call.kind === 1 && call.target === otherCar.id)) continue;
+      world.calls.push({ kind: 1, target: otherCar.id, x: otherCar.x, y: otherCar.y, state: 0, due: world.tick + E.fireDelay, car: 0, work: 0, since: 0 });
     }
-    for (const u of w.units) {
-      if (!casualty(u)) continue;
-      if (w.calls.some((c) => c.kind === 2 && c.state < 3 && dist(c.x, c.y, u.x, u.y) <= E.scene)) continue;
-      w.calls.push({ kind: 2, target: 0, x: u.x, y: u.y, state: 0, due: w.tick + E.ambulanceDelay, car: 0, work: 0, since: 0 });
+    for (const unit of world.units) {
+      if (!casualty(unit)) continue;
+      if (world.calls.some((call) => call.kind === 2 && call.state < 3 && dist(call.x, call.y, unit.x, unit.y) <= E.scene)) continue;
+      world.calls.push({ kind: 2, target: 0, x: unit.x, y: unit.y, state: 0, due: world.tick + E.ambulanceDelay, car: 0, work: 0, since: 0 });
     }
   }
-  for (let i = 0; i < w.calls.length; i++) {
-    const c = w.calls[i];
-    if (c.state === 0) {
-      if (w.tick < c.due) continue;
-      const fireOut = c.kind === 1 && (() => {
-        const v = vehicleById(w, c.target);
-        return !v || !v.burn || v.wreck;
+  for (let i = 0; i < world.calls.length; i++) {
+    const call = world.calls[i];
+    if (call.state === 0) {
+      if (world.tick < call.due) continue;
+      const fireOut = call.kind === 1 && (() => {
+        const car = vehicleById(world, call.target);
+        return !car || !car.burn || car.wreck;
       })();
       if (fireOut) {
-        w.calls.splice(i--, 1);
+        world.calls.splice(i--, 1);
         continue;
       }
       let out = 0;
-      for (const q of w.calls) if (q.state === 1 || q.state === 2) out++;
-      if (out >= E.max || unsafe(w, c.x, c.y)) {
-        c.due = w.tick + 40;
+      for (const call of world.calls) if (call.state === 1 || call.state === 2) out++;
+      if (out >= E.max || gunfireNear(world, call.x, call.y)) {
+        call.due = world.tick + 40;
         continue;
       }
-      const car = arrivalCar(w, c.x, c.y, VEHICLE.arriveFrom, c.kind === 1 ? CAR_FIRE : CAR_AMBULANCE, c.kind === 1 ? PAINT_FIRE : PAINT_AMBULANCE);
+      const car = arrivalCar(world, call.x, call.y, VEHICLE.arriveFrom, call.kind === 1 ? CAR_FIRE : CAR_AMBULANCE, call.kind === 1 ? PAINT_FIRE : PAINT_AMBULANCE);
       if (!car) {
-        w.calls.splice(i--, 1);
+        world.calls.splice(i--, 1);
         continue;
       }
-      c.car = car.id;
-      c.state = 1;
-      c.since = w.tick;
-      for (const u of crewCar(w, car, CIVILIAN, E.crew, -car.id)) {
-        u.job = c.kind;
-        u.maxSpeed = u.speed = AGENT_SPEED;
+      call.car = car.id;
+      call.state = 1;
+      call.since = world.tick;
+      for (const unit of crewCar(world, car, CIVILIAN, E.crew, -car.id)) {
+        unit.job = call.kind;
+        unit.maxSpeed = unit.speed = AGENT_SPEED;
       }
       continue;
     }
-    if (c.state === 1) continue; // driving: unloadCar moves it on
-    const crew = crewOf(w, c).filter((u) => u.hp > 0);
-    const car = vehicleById(w, c.car);
-    if (c.state === 2) {
-      let done = !crew.length || w.tick - c.since > E.maxOnScene;
-      if (!done && c.kind === 1) done = fightFire(w, c, crew);
-      else if (!done) done = treat(w, c, crew);
+    if (call.state === 1) continue; // driving: unloadCar moves it on
+    const crew = crewOf(world, call).filter((other) => other.hp > 0);
+    const car = vehicleById(world, call.car);
+    if (call.state === 2) {
+      let done = !crew.length || world.tick - call.since > E.maxOnScene;
+      if (!done && call.kind === 1) done = fightFire(world, call, crew);
+      else if (!done) done = tendCasualties(world, call, crew);
       if (done) {
-        c.state = 3;
-        c.since = w.tick;
-        for (const u of crew) {
-          u.goalX = u.x;
-          u.goalY = u.y;
+        call.state = 3;
+        call.since = world.tick;
+        for (const unit of crew) {
+          unit.goalX = unit.x;
+          unit.goalY = unit.y;
         }
       }
       continue;
     }
     // leaving: linger, then walk back to the vehicle and drive off together
-    if (w.tick - c.since < E.linger) continue;
+    if (world.tick - call.since < E.linger) continue;
     const home = !car || car.wreck || car.burn;
     let aboard = true;
-    for (const u of crew) {
+    for (const unit of crew) {
       if (home) break;
-      if (dist(u.x, u.y, car.x, car.y) > VEHICLE.board) {
+      if (dist(unit.x, unit.y, car.x, car.y) > VEHICLE.board) {
         aboard = false;
-        if (!u.moving) {
-          const [tx, ty] = nearestWalkable(w.map, tileOf(car.x), tileOf(car.y));
-          routeUnit(w, u, tileCenter(tx), tileCenter(ty));
-          u.speed = u.maxSpeed;
+        if (!unit.moving) {
+          const [tx, ty] = nearestWalkable(world.map, tileOf(car.x), tileOf(car.y));
+          routeUnit(world, unit, tileCenter(tx), tileCenter(ty));
+          unit.speed = unit.maxSpeed;
         }
       }
     }
-    if (!aboard && w.tick - c.since < E.linger + 600) continue;
+    if (!aboard && world.tick - call.since < E.linger + 600) continue;
     // off they go (the fallen stay, like anyone else)
-    const ids = new Set(crew.map((u) => u.id));
-    w.units = w.units.filter((u) => !ids.has(u.id));
+    const ids = new Set(crew.map((other) => other.id));
+    world.units = world.units.filter((other) => !ids.has(other.id));
     if (car && !car.wreck && !car.burn) {
-      if (car.mode === PARKED) unstamp(w, car);
-      w.vehicles = w.vehicles.filter((v) => v !== car);
+      if (car.mode === PARKED) unstamp(world, car);
+      world.vehicles = world.vehicles.filter((v) => v !== car);
     }
-    w.calls.splice(i--, 1);
+    world.calls.splice(i--, 1);
   }
 }
 
 /** Firefighters close in and spray; true once the fire is out (or it blew). */
-export function fightFire(w: World, c: EmsCall, crew: Unit[]): boolean {
-  const v = vehicleById(w, c.target);
-  if (!v || !v.burn || v.wreck) return true;
-  if (unsafe(w, v.x, v.y)) return false;
-  for (const u of crew) {
-    const d = dist(u.x, u.y, v.x, v.y);
+export function fightFire(world: World, call: EmsCall, crew: Unit[]): boolean {
+  const car = vehicleById(world, call.target);
+  if (!car || !car.burn || car.wreck) return true;
+  if (gunfireNear(world, car.x, car.y)) return false;
+  for (const unit of crew) {
+    const d = dist(unit.x, unit.y, car.x, car.y);
     if (d <= EMS.sprayReach) {
-      if (u.moving) stopHere(u);
-      [u.fx, u.fy] = normalize(v.x - u.x, v.y - u.y);
-      c.work++;
-    } else if (!u.moving) {
-      const [tx, ty] = nearestWalkable(w.map, tileOf(v.x + idiv((u.x - v.x) * 2, 3)), tileOf(v.y + idiv((u.y - v.y) * 2, 3)));
-      routeUnit(w, u, tileCenter(tx), tileCenter(ty));
-      u.speed = u.maxSpeed;
+      if (unit.moving) stopHere(unit);
+      [unit.fx, unit.fy] = normalize(car.x - unit.x, car.y - unit.y);
+      call.work++;
+    } else if (!unit.moving) {
+      const [tx, ty] = nearestWalkable(world.map, tileOf(car.x + idiv((unit.x - car.x) * 2, 3)), tileOf(car.y + idiv((unit.y - car.y) * 2, 3)));
+      routeUnit(world, unit, tileCenter(tx), tileCenter(ty));
+      unit.speed = unit.maxSpeed;
     }
   }
-  if (c.work < EMS.douse) return false;
+  if (call.work < EMS.douse) return false;
   // out in time: a burnt-out shell, no blast
-  v.burn = 0;
-  v.wreck = 1;
-  v.wreckAt = w.tick;
-  v.hp = 0;
+  car.burn = 0;
+  car.wreck = 1;
+  car.wreckAt = world.tick;
+  car.hp = 0;
   return true;
 }
 
 /** Paramedics go to each casualty in turn; true once all near the call are seen to. */
-export function treat(w: World, c: EmsCall, crew: Unit[]): boolean {
-  if (unsafe(w, c.x, c.y)) return false;
+export function tendCasualties(world: World, call: EmsCall, crew: Unit[]): boolean {
+  if (gunfireNear(world, call.x, call.y)) return false;
   const left: Unit[] = [];
-  for (const u of w.units) if (casualty(u) && dist(u.x, u.y, c.x, c.y) <= EMS.scene) left.push(u);
+  for (const unit of world.units) if (casualty(unit) && dist(unit.x, unit.y, call.x, call.y) <= EMS.scene) left.push(unit);
   if (!left.length) return true;
   for (const m of crew) {
-    let t = m.care ? unitById(w, m.care) : undefined;
-    if (!t || !casualty(t)) {
+    let target = m.care ? unitById(world, m.care) : undefined;
+    if (!target || !casualty(target)) {
       m.care = 0;
       let bd = Infinity;
-      t = undefined;
-      for (const x of left) {
-        if (crew.some((o) => o !== m && o.care === x.id)) continue;
-        const d = dist(m.x, m.y, x.x, x.y);
+      target = undefined;
+      for (const other of left) {
+        if (crew.some((o) => o !== m && o.care === other.id)) continue;
+        const d = dist(m.x, m.y, other.x, other.y);
         if (d < bd) {
           bd = d;
-          t = x;
+          target = other;
         }
       }
-      if (!t) continue;
-      m.care = t.id;
+      if (!target) continue;
+      m.care = target.id;
       m.careT = 0;
     }
-    if (dist(m.x, m.y, t.x, t.y) > EMS.tendReach) {
+    if (dist(m.x, m.y, target.x, target.y) > EMS.tendReach) {
       if (!m.moving) {
-        const [tx, ty] = nearestWalkable(w.map, tileOf(t.x), tileOf(t.y));
-        routeUnit(w, m, tileCenter(tx), tileCenter(ty));
+        const [tx, ty] = nearestWalkable(world.map, tileOf(target.x), tileOf(target.y));
+        routeUnit(world, m, tileCenter(tx), tileCenter(ty));
         m.speed = m.maxSpeed;
       }
       continue;
     }
     if (m.moving) stopHere(m);
-    [m.fx, m.fy] = normalize(t.x - m.x, t.y - m.y);
+    [m.fx, m.fy] = normalize(target.x - m.x, target.y - m.y);
     if (++m.careT < EMS.tend) continue;
     // patched up, or covered over
-    t.tended = 1;
-    if (t.hp > 0) t.hp = t.maxHp;
+    target.tended = 1;
+    if (target.hp > 0) target.hp = target.maxHp;
     m.care = 0;
   }
   return false;
 }
 
 /** Put a squad into a car bringing it. */
-export function crewCar(w: World, v: Vehicle, kind: number, n: number, group: number): Unit[] {
-  v.group = group;
+export function crewCar(world: World, car: Vehicle, kind: number, n: number, group: number): Unit[] {
+  car.group = group;
   const out: Unit[] = [];
   for (let k = 0; k < n; k++) {
-    const u = addUnit(w, kind, v.x, v.y);
-    u.group = group;
-    u.ride = v.id;
-    u.x = v.x;
-    u.y = v.y;
-    v.riders.push(u.id);
-    out.push(u);
+    const unit = addUnit(world, kind, car.x, car.y);
+    unit.group = group;
+    unit.ride = car.id;
+    unit.x = car.x;
+    unit.y = car.y;
+    car.riders.push(unit.id);
+    out.push(unit);
   }
   return out;
 }

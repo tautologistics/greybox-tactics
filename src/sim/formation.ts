@@ -50,16 +50,16 @@ export function slotOffsets(kind: Formation, n: number, spacing: number): Offset
   }
   // centre forward offsets on zero so the order point is the formation centre
   let sum = 0;
-  for (const o of out) sum += o.f;
+  for (const offset of out) sum += offset.f;
   const mean = idiv(sum, n);
-  for (const o of out) o.f -= mean;
+  for (const offset of out) offset.f -= mean;
   return out;
 }
 
 /** World positions (mm) of ideal slots. (fx, fy) is a facing of length ONE. */
 export function placeSlots(offs: Offset[], cx: number, cy: number, fx: number, fy: number): [number, number][] {
   // right vector = (-fy, fx)
-  return offs.map((o) => [cx + idiv(o.r * -fy + o.f * fx, ONE), cy + idiv(o.r * fx + o.f * fy, ONE)]);
+  return offs.map((offset) => [cx + idiv(offset.r * -fy + offset.f * fx, ONE), cy + idiv(offset.r * fx + offset.f * fy, ONE)]);
 }
 
 /**
@@ -69,7 +69,7 @@ export function placeSlots(offs: Offset[], cx: number, cy: number, fx: number, f
  * at least minSep mm between slots where possible. Returns slots in order.
  */
 export function legalizeSlots(
-  m: GameMap,
+  map: GameMap,
   cx: number,
   cy: number,
   slots: [number, number][],
@@ -77,28 +77,28 @@ export function legalizeSlots(
   minSep = 900,
   layer = 0,
 ): [number, number][] {
-  const [ctx, cty] = nearestWalkable(m, tileOf(cx), tileOf(cy), layer);
+  const [ctx, cty] = nearestWalkable(map, tileOf(cx), tileOf(cy), layer);
   // BFS order of tiles around the centre (connected to it)
   const limit = Math.max(64, slots.length * 40);
   const order: number[] = [];
   const seen = new Set<number>();
-  const start = cty * m.w + ctx;
+  const start = cty * map.w + ctx;
   seen.add(start);
   order.push(start);
   for (let h = 0; h < order.length && order.length < limit; h++) {
     const c = order[h];
-    const x = c % m.w;
-    const y = (c - x) / m.w;
+    const x = c % map.w;
+    const y = (c - x) / map.w;
     const nb = [x + 1, y, x - 1, y, x, y + 1, x, y - 1];
     for (let k = 0; k < 8; k += 2) {
-      if (isBlocked(m, nb[k], nb[k + 1], layer)) continue;
-      const n = nb[k + 1] * m.w + nb[k];
+      if (isBlocked(map, nb[k], nb[k + 1], layer)) continue;
+      const n = nb[k + 1] * map.w + nb[k];
       if (seen.has(n)) continue;
       seen.add(n);
       order.push(n);
     }
   }
-  const centreBlocked = isBlocked(m, tileOf(cx), tileOf(cy), layer);
+  const centreBlocked = isBlocked(map, tileOf(cx), tileOf(cy), layer);
   const anchorX = centreBlocked ? tileCenter(ctx) : cx;
   const anchorY = centreBlocked ? tileCenter(cty) : cy;
   const sep2 = minSep * minSep;
@@ -116,8 +116,8 @@ export function legalizeSlots(
   slots.forEach(([sx, sy], i) => {
     const tx = tileOf(sx);
     const ty = tileOf(sy);
-    if (isBlocked(m, tx, ty, layer) || !seen.has(ty * m.w + tx)) return;
-    if (!segmentClear(m, anchorX, anchorY, sx, sy, r, layer)) return;
+    if (isBlocked(map, tx, ty, layer) || !seen.has(ty * map.w + tx)) return;
+    if (!segmentClear(map, anchorX, anchorY, sx, sy, r, layer)) return;
     if (!farEnough(sx, sy, sep2)) return;
     placed.push([sx, sy]);
     out[i] = [sx, sy];
@@ -129,8 +129,8 @@ export function legalizeSlots(
     let bestD = Infinity;
     for (const sep of [sep2, 1]) {
       for (const c of order) {
-        const x = tileCenter(c % m.w);
-        const y = tileCenter(Math.floor(c / m.w));
+        const x = tileCenter(c % map.w);
+        const y = tileCenter(Math.floor(c / map.w));
         if (!farEnough(x, y, sep)) continue;
         const dx = x - sx;
         const dy = y - sy;
@@ -143,7 +143,7 @@ export function legalizeSlots(
       if (best >= 0) break;
     }
     if (best < 0) best = start;
-    const p: [number, number] = [tileCenter(best % m.w), tileCenter(Math.floor(best / m.w))];
+    const p: [number, number] = [tileCenter(best % map.w), tileCenter(Math.floor(best / map.w))];
     placed.push(p);
     out[i] = p;
   });

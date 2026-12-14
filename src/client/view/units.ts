@@ -54,24 +54,24 @@ interface CrowdLook {
 /** How close a gang member's group is to recognising the agents (0 when it already has, or isn't looking). */
 function suspicionOf(unit: Unit, world: World): number {
   if (unit.alert) return 0;
-  return world.heat.find((h) => h.group === unit.group)?.meter ?? 0;
+  return world.heat.find((heat) => heat.group === unit.group)?.meter ?? 0;
 }
 
 const LOOKS: Record<number, CrowdLook> = {
   // rooftop lookouts read orange so a sniper on a roof stands out
   [HOSTILE]: {
-    colour: (u) => (u.hp <= 0 ? 0x4a2626 : u.post ? (u.alert ? 0xff8a2a : 0xd2763a) : u.alert ? 0xff3b3b : 0xc85050),
+    colour: (unit) => (unit.hp <= 0 ? 0x4a2626 : unit.post ? (unit.alert ? 0xff8a2a : 0xd2763a) : unit.alert ? 0xff3b3b : 0xc85050),
     lyingLift: 0.36,
     marks: true,
   },
   [POLICE]: {
-    colour: (u) => (u.hp <= 0 ? 0x1d2a4a : u.alert ? 0x6fb0ff : 0x3d6fd8),
+    colour: (unit) => (unit.hp <= 0 ? 0x1d2a4a : unit.alert ? 0x6fb0ff : 0x3d6fd8),
     lyingLift: 0.36,
     marks: true,
   },
   // fire crews red, paramedics white; a body a paramedic has tended shows a pale sheet
   [CIVILIAN]: {
-    colour: (u) => (u.hp <= 0 ? (u.tended ? 0xd8d6c8 : 0x4a4646) : u.job === 1 ? 0xc8401e : u.job === 2 ? 0xeef4f4 : 0x8a8a8a),
+    colour: (unit) => (unit.hp <= 0 ? (unit.tended ? 0xd8d6c8 : 0x4a4646) : unit.job === 1 ? 0xc8401e : unit.job === 2 ? 0xeef4f4 : 0x8a8a8a),
     lyingLift: 0.25,
     marks: false,
   },
@@ -179,21 +179,21 @@ export class UnitFigures {
     const world = this.view.world;
     for (const a of this.agents) this.view.scene.remove(a.body, a.ring);
     this.agents = [];
-    for (const u of world.units) {
-      if (u.kind !== AGENT) continue;
+    for (const unit of world.units) {
+      if (unit.kind !== AGENT) continue;
       const body = new THREE.Mesh(this.figureGeometry, this.agentMat);
       const ring = groundRing(0.48, 0.62, 0xbfbfbf, 0.9);
       this.view.scene.add(body, ring);
-      this.agents.push({ id: u.id, body, ring });
+      this.agents.push({ id: unit.id, body, ring });
     }
-    this.marks.reserve(world.units.filter((u) => u.kind === AGENT || u.kind === HOSTILE).length);
+    this.marks.reserve(world.units.filter((other) => other.kind === AGENT || other.kind === HOSTILE).length);
   }
 
   /** Draw every unit for this frame. prev holds each unit's [x, y] from the previous tick; alpha is 0..1 between ticks. */
   sync(prev: Float64Array, alpha: number, selected: Set<number>): void {
     const world = this.view.world;
     const mode = this.view.fogMode;
-    if (this.agents.length !== world.units.filter((u) => u.kind === AGENT).length) this.rebuild();
+    if (this.agents.length !== world.units.filter((other) => other.kind === AGENT).length) this.rebuild();
     for (const crowd of Object.values(this.crowds)) crowd.begin();
     this.marks.begin();
     let agentIndex = 0;

@@ -2,7 +2,7 @@
 // line-of-sight smoothing into millimetre waypoints. Ties break on tile index
 // so results are identical on every runtime.
 
-import { idx, isBlocked, segmentClear, tileCenter, type GameMap } from './map.ts';
+import { tileIndex, isBlocked, segmentClear, tileCenter, type GameMap } from './map.ts';
 import { isqrt } from './math.ts';
 
 const ORTHO = 10;
@@ -101,7 +101,7 @@ export interface PathStats {
  * connect to tiles of the same roof. Pass groundOnly to keep off roofs.
  */
 export function findPath(
-  m: GameMap,
+  map: GameMap,
   sx: number,
   sy: number,
   gx: number,
@@ -112,15 +112,15 @@ export function findPath(
   goalLayer = 0,
   groundOnly = false,
 ): number[] | null {
-  if (!m.roof) startLayer = goalLayer = 0;
+  if (!map.roof) startLayer = goalLayer = 0;
   if (groundOnly) goalLayer = 0;
-  if (isBlocked(m, gx, gy, goalLayer) || isBlocked(m, sx, sy, startLayer)) return null;
-  const N = m.w * m.h;
-  const start = idx(m, sx, sy) + (startLayer ? N : 0);
-  const goal = idx(m, gx, gy) + (goalLayer ? N : 0);
+  if (isBlocked(map, gx, gy, goalLayer) || isBlocked(map, sx, sy, startLayer)) return null;
+  const N = map.w * map.h;
+  const start = tileIndex(map, sx, sy) + (startLayer ? N : 0);
+  const goal = tileIndex(map, gx, gy) + (goalLayer ? N : 0);
   if (start === goal) return [start];
-  const roofs = !!m.roof && !groundOnly;
-  ensureScratch(m.roof ? 2 * N : N);
+  const roofs = !!map.roof && !groundOnly;
+  ensureScratch(map.roof ? 2 * N : N);
   gen++;
   const heap = new Heap();
   gScore[start] = 0;
@@ -148,24 +148,24 @@ export function findPath(
     }
     const up = cur >= N;
     const t = up ? cur - N : cur;
-    const cx = t % m.w;
-    const cy = (t - cx) / m.w;
+    const cx = t % map.w;
+    const cy = (t - cx) / map.w;
     const cg = gScore[cur];
     // which roof this node is on (a landing node on the roof plane takes its roof)
-    const layer = up ? m.roof![t] || m.stair![t] : 0;
+    const layer = up ? map.roof![t] || map.stair![t] : 0;
     const base = up ? N : 0;
     for (let d = 0; d < 16; d += 2) {
       const dx = DIRS[d];
       const dy = DIRS[d + 1];
       const nx = cx + dx;
       const ny = cy + dy;
-      if (isBlocked(m, nx, ny, layer)) continue;
+      if (isBlocked(map, nx, ny, layer)) continue;
       const diag = dx !== 0 && dy !== 0;
-      if (diag && (isBlocked(m, cx + dx, cy, layer) || isBlocked(m, cx, cy + dy, layer))) continue; // no corner cutting
-      visit(cur, ny * m.w + nx + base, cg + (diag ? DIAG : ORTHO), nx, ny);
+      if (diag && (isBlocked(map, cx + dx, cy, layer) || isBlocked(map, cx, cy + dy, layer))) continue; // no corner cutting
+      visit(cur, ny * map.w + nx + base, cg + (diag ? DIAG : ORTHO), nx, ny);
     }
     // stairs: a landing links the ground and its roof
-    if (roofs && m.stair![t]) visit(cur, up ? t : t + N, cg + CLIMB, cx, cy);
+    if (roofs && map.stair![t]) visit(cur, up ? t : t + N, cg + CLIMB, cx, cy);
   }
   if (stats) stats.expanded = expanded;
   if (closedStamp[goal] !== gen) return null;
@@ -176,11 +176,11 @@ export function findPath(
 }
 
 /** The layer a findPath node is on (0 = ground, else the roof id). */
-export function nodeLayer(m: GameMap, node: number): number {
-  const N = m.w * m.h;
+export function nodeLayer(map: GameMap, node: number): number {
+  const N = map.w * map.h;
   if (node < N) return 0;
   const t = node - N;
-  return m.roof![t] || m.stair![t];
+  return map.roof![t] || map.stair![t];
 }
 
 /**
@@ -190,7 +190,7 @@ export function nodeLayer(m: GameMap, node: number): number {
  * with a waypoint on each stair landing, so nothing cuts across a level change.
  */
 export function smoothPath(
-  m: GameMap,
+  map: GameMap,
   startX: number,
   startY: number,
   tiles: number[],
@@ -198,7 +198,7 @@ export function smoothPath(
   goalY: number,
   r: number,
 ): number[] {
-  const N = m.w * m.h;
+  const N = map.w * map.h;
   const out: number[] = [];
   let ax = startX;
   let ay = startY;
@@ -207,12 +207,12 @@ export function smoothPath(
     // a run ends where the plane changes (or at the end)
     if (i < tiles.length && tiles[i] >= N === tiles[from] >= N) continue;
     const run = tiles.slice(from, i);
-    const layer = nodeLayer(m, run[run.length - 1]);
+    const layer = nodeLayer(map, run[run.length - 1]);
     const last = i === tiles.length;
     const endT = run[run.length - 1] % N;
-    const ex = last ? goalX : tileCenter(endT % m.w);
-    const ey = last ? goalY : tileCenter((endT - (endT % m.w)) / m.w);
-    smoothRun(m, ax, ay, run.map((n) => n % N), ex, ey, r, layer, out);
+    const ex = last ? goalX : tileCenter(endT % map.w);
+    const ey = last ? goalY : tileCenter((endT - (endT % map.w)) / map.w);
+    smoothRun(map, ax, ay, run.map((n) => n % N), ex, ey, r, layer, out);
     ax = ex;
     ay = ey;
     from = i;
@@ -221,7 +221,7 @@ export function smoothPath(
 }
 
 function smoothRun(
-  m: GameMap,
+  map: GameMap,
   startX: number,
   startY: number,
   tiles: number[],
@@ -234,8 +234,8 @@ function smoothRun(
   const pts: number[] = [];
   for (let i = 1; i < tiles.length - 1; i++) {
     const t = tiles[i];
-    const tx = t % m.w;
-    pts.push(tileCenter(tx), tileCenter((t - tx) / m.w));
+    const tx = t % map.w;
+    pts.push(tileCenter(tx), tileCenter((t - tx) / map.w));
   }
   pts.push(goalX, goalY);
   let ax = startX;
@@ -245,7 +245,7 @@ function smoothRun(
   while (i < n) {
     // advance j while the anchor can see point j
     let j = i;
-    while (j + 1 < n && segmentClear(m, ax, ay, pts[2 * (j + 1)], pts[2 * (j + 1) + 1], r, layer)) j++;
+    while (j + 1 < n && segmentClear(map, ax, ay, pts[2 * (j + 1)], pts[2 * (j + 1) + 1], r, layer)) j++;
     out.push(pts[2 * j], pts[2 * j + 1]);
     ax = pts[2 * j];
     ay = pts[2 * j + 1];

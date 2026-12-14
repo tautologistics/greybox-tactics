@@ -23,17 +23,17 @@ export const TRAIN = { speed: 500, dwell: 160, layover: 300, cars: 2, carLength:
 export const SKYWAY = { speed: 650, every: 26000 };
 
 /** Lane centres across the deck: the first runs with the street (south or east), the second against it. */
-function laneAt(t: Transit, lane: number): number {
-  return t.c * TILE + (lane === 0 ? 2000 : (ROAD_WIDTH - 2) * TILE);
+function laneAt(line: Transit, lane: number): number {
+  return line.c * TILE + (lane === 0 ? 2000 : (ROAD_WIDTH - 2) * TILE);
 }
 
-function heading(t: Transit, lane: number): number {
-  return t.vert ? (lane === 0 ? 2 : 0) : lane === 0 ? 1 : 3;
+function heading(line: Transit, lane: number): number {
+  return line.vert ? (lane === 0 ? 2 : 0) : lane === 0 ? 1 : 3;
 }
 
-function place(t: Transit, lane: number, along: number, id: number, paint: number): Mover {
-  const a = laneAt(t, lane);
-  return t.vert ? { x: a, y: along, h: heading(t, lane), id, paint } : { x: along, y: a, h: heading(t, lane), id, paint };
+function makeMover(line: Transit, lane: number, along: number, id: number, paint: number): Mover {
+  const a = laneAt(line, lane);
+  return line.vert ? { x: a, y: along, h: heading(line, lane), id, paint } : { x: along, y: a, h: heading(line, lane), id, paint };
 }
 
 /** How far along its run (mm) a train is at time t of its cycle, or -1 while it is off the map. */
@@ -81,14 +81,14 @@ export function servesLane(s: { east: boolean }, lane: number): boolean {
 
 /** A short line's stops for one track, as distance from where its run starts,
  *  and how long the run takes from start to end. */
-function shuttleRun(m: GameMap, lane: number): { order: { k: number; at: number }[]; ticks: number; lo: number; len: number } {
-  const t = m.rail!;
+function shuttleRun(map: GameMap, lane: number): { order: { k: number; at: number }[]; ticks: number; lo: number; len: number } {
+  const line = map.rail!;
   const T = TRAIN;
-  const len = (t.vert ? m.h : m.w) * TILE;
+  const len = (line.vert ? map.h : map.w) * TILE;
   const train = T.cars * T.carLength + (T.cars - 1) * T.gap;
   // the whole train stays on the map: buffers a metre in from each end
   const lo = (train >> 1) + 1000;
-  const order = t.stations
+  const order = line.stations
     .map((s, k) => ({ k, s, at: (lane === 0 ? stationMid(s) : len - stationMid(s)) - lo }))
     .filter((o) => servesLane(o.s, lane))
     .map(({ k, at }) => ({ k, at }))
@@ -99,13 +99,13 @@ function shuttleRun(m: GameMap, lane: number): { order: { k: number; at: number 
 
 /** Ticks a short line's train spends on one track, turning round at the end
  *  included: both tracks' runs take this long, so each always has one train. */
-export function shuttleHalf(m: GameMap): number {
-  return Math.max(shuttleRun(m, 0).ticks, shuttleRun(m, 1).ticks) + TRAIN.turn;
+export function shuttleHalf(map: GameMap): number {
+  return Math.max(shuttleRun(map, 0).ticks, shuttleRun(map, 1).ticks) + TRAIN.turn;
 }
 
-function shuttleState(m: GameMap, lane: number, tick: number): TrainState {
-  const half = shuttleHalf(m);
-  const { order, lo, len } = shuttleRun(m, lane);
+function shuttleState(map: GameMap, lane: number, tick: number): TrainState {
+  const half = shuttleHalf(map);
+  const { order, lo, len } = shuttleRun(map, lane);
   const cyc = Math.floor(tick / half);
   const tt = tick % half;
   let p = trainProgress(
@@ -117,7 +117,7 @@ function shuttleState(m: GameMap, lane: number, tick: number): TrainState {
   if (p < 0) p = len - 2 * lo;
   const turning = tt - (half - TRAIN.turn);
   const here = order.find((o) => o.at === p);
-  const other = shuttleRun(m, 1 - lane).order.map((o) => o.k);
+  const other = shuttleRun(map, 1 - lane).order.map((o) => o.k);
   return {
     run: cyc,
     centre: lane === 0 ? lo + p : len - lo - p,
@@ -131,18 +131,18 @@ function shuttleState(m: GameMap, lane: number, tick: number): TrainState {
 }
 
 /** The train on one track (0 runs with the street, 1 against it), or null while it is off the map. */
-export function trainState(m: GameMap, lane: number, tick: number): TrainState | null {
-  const t = m.rail;
-  if (!t) return null;
-  if (t.shuttle) return shuttleState(m, lane, tick);
-  const len = (t.vert ? m.h : m.w) * TILE;
+export function trainState(map: GameMap, lane: number, tick: number): TrainState | null {
+  const line = map.rail;
+  if (!line) return null;
+  if (line.shuttle) return shuttleState(map, lane, tick);
+  const len = (line.vert ? map.h : map.w) * TILE;
   const T = TRAIN;
   const train = T.cars * T.carLength + (T.cars - 1) * T.gap;
   const lead = (train >> 1) + 2000;
   const end = len + 2 * lead;
   // stations in the order this train meets them, as distance along its run
   // only the platforms beside this track: east (or south) for the second
-  const order = t.stations
+  const order = line.stations
     .map((s, k) => ({ k, s, at: (lane === 0 ? stationMid(s) : len - stationMid(s)) + lead }))
     .filter((o) => servesLane(o.s, lane))
     .map(({ k, at }) => ({ k, at }))
@@ -167,20 +167,20 @@ export function trainState(m: GameMap, lane: number, tick: number): TrainState |
 }
 
 /** Where a carriage of a train (k from the front) is. */
-export function carriageAt(m: GameMap, lane: number, s: TrainState, k: number): Mover {
+export function carriageAt(map: GameMap, lane: number, s: TrainState, k: number): Mover {
   const T = TRAIN;
-  const r = m.rail!;
+  const line = map.rail!;
   const dir = lane === 0 ? 1 : -1;
   // carriages either side of the train's middle, which stops at each station's middle
   const along = s.centre + ((dir * (T.cars - 1 - 2 * k) * (T.carLength + T.gap)) >> 1);
-  if (!r.shuttle) return { ...place(r, lane, along, lane * 100000 + s.run * 10 + k, k === 0 ? 1 : 0), lane };
+  if (!line.shuttle) return { ...makeMover(line, lane, along, lane * 100000 + s.run * 10 + k, k === 0 ? 1 : 0), lane };
   // a short line's two trains keep their ids; turned round, the front carriage is the other one
   const phys = s.leg ? T.cars - 1 - k : k;
-  const mv = place(r, lane, along, 200000 + s.train * 10 + phys, k === 0 ? 1 : 0);
+  const mv = makeMover(line, lane, along, 200000 + s.train * 10 + phys, k === 0 ? 1 : 0);
   if (s.shift) {
     // sliding across to the other track at the buffers, turning as it goes
-    const d = idivT((laneAt(r, 1 - lane) - laneAt(r, lane)) * s.shift, 1000);
-    if (r.vert) mv.x += d;
+    const d = idivT((laneAt(line, 1 - lane) - laneAt(line, lane)) * s.shift, 1000);
+    if (line.vert) mv.x += d;
     else mv.y += d;
     if (s.shift >= 500) mv.h = (mv.h + 2) & 3;
   }
@@ -193,34 +193,34 @@ function idivT(a: number, b: number): number {
 }
 
 /** The train carriages on the map at this tick: one train per track, each way. */
-export function trainsAt(m: GameMap, tick: number): Mover[] {
+export function trainsAt(map: GameMap, tick: number): Mover[] {
   const out: Mover[] = [];
   for (const lane of [0, 1]) {
-    const s = trainState(m, lane, tick);
+    const s = trainState(map, lane, tick);
     if (!s) continue;
-    for (let k = 0; k < TRAIN.cars; k++) out.push(carriageAt(m, lane, s, k));
+    for (let k = 0; k < TRAIN.cars; k++) out.push(carriageAt(map, lane, s, k));
   }
   return out;
 }
 
 /** Cars on the expressway at this tick, both ways. */
-export function skyCarsAt(m: GameMap, tick: number): Mover[] {
-  const t = m.skyway;
-  if (!t) return [];
-  const len = (t.vert ? m.h : m.w) * TILE;
+export function skyCarsAt(map: GameMap, tick: number): Mover[] {
+  const line = map.skyway;
+  if (!line) return [];
+  const len = (line.vert ? map.h : map.w) * TILE;
   const loop = len + 20000;
   const n = Math.max(1, Math.floor(len / SKYWAY.every));
   const gap = Math.floor(loop / n);
   const out: Mover[] = [];
   for (const lane of [0, 1]) {
     for (let i = 0; i < n; i++) {
-      const jitter = ((i * 7919 + lane * 104729 + m.seed) >>> 0) % 9000;
+      const jitter = ((i * 7919 + lane * 104729 + map.seed) >>> 0) % 9000;
       const run = i * gap + jitter + tick * SKYWAY.speed;
       const p = (run % loop) - 10000;
       const along = lane === 0 ? p : len - p;
       // a new paint each time round, as if it were another car
       const lap = Math.floor(run / loop);
-      out.push(place(t, lane, along, lane * 1000 + i, (i * 3 + lap * 5 + lane) % 6));
+      out.push(makeMover(line, lane, along, lane * 1000 + i, (i * 3 + lap * 5 + lane) % 6));
     }
   }
   return out;

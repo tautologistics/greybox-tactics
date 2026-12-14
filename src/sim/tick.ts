@@ -6,11 +6,11 @@ import { carFires, runOvers, setRams } from './carDamage.ts';
 import { civilianThink, gawkers, updateIncidents } from './civilians.ts';
 import type { Command } from './commands.ts';
 import { emsStep } from './emergency.ts';
-import { combat } from './fighting.ts';
-import { allies, gangBackup, gangWord, hostileThink, hunt } from './gangs.ts';
+import { resolveCombat } from './fighting.ts';
+import { joinCorruptAllies, gangBackup, gangWord, hostileThink, huntNearestAgents } from './gangs.ts';
 import { pickups } from './loadout.ts';
 import { updateMission } from './mission.ts';
-import { checkProgress, moveUnit, pace, pushOutOfWalls, separate, updateLayer } from './movement.ts';
+import { checkProgress, moveUnit, paceToArriveTogether, pushOutOfWalls, separate, updateLayer } from './movement.ts';
 import { applyCommand } from './orders.ts';
 import { arrivals, dispatchPolice, policeHeat, policeThink } from './police.ts';
 import { trainRiders } from './riding.ts';
@@ -28,55 +28,55 @@ export const INCIDENT_EVERY = 500; // 25 s
 export const VISION_EVERY = 4; // 5 Hz
 
 /** Advance one tick. */
-export function step(w: World): void {
+export function stepWorld(world: World): void {
   // scheduled commands (replays, scenarios)
-  if (w.queue.length) {
-    const due = w.queue.filter((c) => (c.tick ?? 0) <= w.tick);
+  if (world.queue.length) {
+    const due = world.queue.filter((command) => (command.tick ?? 0) <= world.tick);
     if (due.length) {
-      w.queue = w.queue.filter((c) => (c.tick ?? 0) > w.tick);
-      for (const c of due) {
-        w.log.push({ ...c, tick: w.tick } as Command);
-        applyCommand(w, c);
+      world.queue = world.queue.filter((command) => (command.tick ?? 0) > world.tick);
+      for (const command of due) {
+        world.log.push({ ...command, tick: world.tick } as Command);
+        applyCommand(world, command);
       }
     }
   }
   // Reset after commands so live issue() and replayed commands see the same budget.
-  w.stats.pathsThisTick = 0;
-  gawkers(w);
-  for (const u of w.units) if (u.kind === CIVILIAN) civilianThink(w, u);
-  policeHeat(w);
-  dispatchPolice(w);
-  hunt(w);
-  allies(w);
-  for (const u of w.units) if (u.kind === HOSTILE && u.hp > 0) hostileThink(w, u);
-  coolHeat(w);
-  gangWord(w);
+  world.stats.pathsThisTick = 0;
+  gawkers(world);
+  for (const unit of world.units) if (unit.kind === CIVILIAN) civilianThink(world, unit);
+  policeHeat(world);
+  dispatchPolice(world);
+  huntNearestAgents(world);
+  joinCorruptAllies(world);
+  for (const unit of world.units) if (unit.kind === HOSTILE && unit.hp > 0) hostileThink(world, unit);
+  coolHeat(world);
+  gangWord(world);
   // a squad can leave the map mid-loop, so walk a copy
-  for (const u of w.units.filter((v) => v.kind === POLICE && v.hp > 0)) policeThink(w, u);
-  for (const u of w.units) if (u.kind === AGENT && u.hp > 0) agentThink(w, u);
-  pace(w);
-  setRams(w);
-  stepVehicles(w);
-  trainRiders(w);
-  runOvers(w);
-  arrivals(w);
-  carFires(w);
-  gangBackup(w);
-  emsStep(w);
-  for (const u of w.units) {
-    if (u.ride) continue;
-    moveUnit(u);
-    updateLayer(w.map, u);
+  for (const unit of world.units.filter((other) => other.kind === POLICE && other.hp > 0)) policeThink(world, unit);
+  for (const unit of world.units) if (unit.kind === AGENT && unit.hp > 0) agentThink(world, unit);
+  paceToArriveTogether(world);
+  setRams(world);
+  stepVehicles(world);
+  trainRiders(world);
+  runOvers(world);
+  arrivals(world);
+  carFires(world);
+  gangBackup(world);
+  emsStep(world);
+  for (const unit of world.units) {
+    if (unit.ride) continue;
+    moveUnit(unit);
+    updateLayer(world.map, unit);
   }
-  separate(w);
-  for (const u of w.units) if (!u.ride) pushOutOfWalls(w.map, u);
-  for (const u of w.units) checkProgress(w, u);
-  combat(w);
-  pickups(w);
-  updateIncidents(w);
-  updateMission(w);
-  if (w.tick % VISION_EVERY === 0) refreshVision(w);
-  w.tick++;
+  separate(world);
+  for (const unit of world.units) if (!unit.ride) pushOutOfWalls(world.map, unit);
+  for (const unit of world.units) checkProgress(world, unit);
+  resolveCombat(world);
+  pickups(world);
+  updateIncidents(world);
+  updateMission(world);
+  if (world.tick % VISION_EVERY === 0) refreshVision(world);
+  world.tick++;
 }
 
 // ---------------------------------------------------------------- state

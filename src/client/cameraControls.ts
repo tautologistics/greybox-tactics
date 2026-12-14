@@ -18,26 +18,26 @@ export function setupCameraControls(): void {
     let lx = 0;
     let ly = 0;
     let moved = 0;
-    puck.addEventListener('pointerdown', (e) => {
-      id = e.pointerId;
-      lx = e.clientX;
-      ly = e.clientY;
+    puck.addEventListener('pointerdown', (event) => {
+      id = event.pointerId;
+      lx = event.clientX;
+      ly = event.clientY;
       moved = 0;
       puck.setPointerCapture(id);
-      e.preventDefault();
+      event.preventDefault();
     });
-    puck.addEventListener('pointermove', (e) => {
-      if (e.pointerId !== id) return;
-      const dx = e.clientX - lx;
-      const dy = e.clientY - ly;
-      lx = e.clientX;
-      ly = e.clientY;
+    puck.addEventListener('pointermove', (event) => {
+      if (event.pointerId !== id) return;
+      const dx = event.clientX - lx;
+      const dy = event.clientY - ly;
+      lx = event.clientX;
+      ly = event.clientY;
       moved += Math.abs(dx) + Math.abs(dy);
       rig.rotate(-dx * 0.014, true);
       rig.tilt(-dy * 0.012, true);
     });
-    const end = (e: PointerEvent): void => {
-      if (e.pointerId !== id) return;
+    const end = (event: PointerEvent): void => {
+      if (event.pointerId !== id) return;
       id = -1;
       if (moved < 6) {
         // tap: toggle between top-down and isometric
@@ -52,8 +52,8 @@ export function setupCameraControls(): void {
   {
     const el = $('mini');
     let down = false;
-    const go = (e: PointerEvent, first: boolean): void => {
-      const [x, z] = mini.toWorld(e.clientX, e.clientY);
+    const go = (event: PointerEvent, first: boolean): void => {
+      const [x, z] = mini.toWorld(event.clientX, event.clientY);
       if (first) pushHistory();
       game.follow = false;
       rig.vx = rig.vz = 0;
@@ -64,14 +64,14 @@ export function setupCameraControls(): void {
         rig.c.z = rig.t.z;
       }
     };
-    el.addEventListener('pointerdown', (e) => {
+    el.addEventListener('pointerdown', (event) => {
       down = true;
-      el.setPointerCapture(e.pointerId);
-      go(e, true);
+      el.setPointerCapture(event.pointerId);
+      go(event, true);
       refreshButtons();
-      e.preventDefault();
+      event.preventDefault();
     });
-    el.addEventListener('pointermove', (e) => down && go(e, false));
+    el.addEventListener('pointermove', (event) => down && go(event, false));
     const up = (): void => {
       down = false;
       game.miniHeld = false;

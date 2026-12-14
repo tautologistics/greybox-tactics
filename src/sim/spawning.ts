@@ -5,7 +5,7 @@
 import { AGENT_BUILDS } from '../content/agents.ts';
 import { DEFAULT_STANCE, LOOKOUT, PACE } from '../content/combat.ts';
 import { refreshVision } from './awareness.ts';
-import { applyBuild, arm, fullMags } from './loadout.ts';
+import { applyBuild, equipNextWeapon, fullMags } from './loadout.ts';
 import { type GameMap, ROAD_PERIOD, ROAD_WIDTH, generateMap, isBlocked, isRoad, nearestWalkable, tileCenter, tileOf } from './map.ts';
 import { ONE, dist, normalize } from './math.ts';
 import { makeZones, setupMission } from './mission.ts';
@@ -97,12 +97,12 @@ export function makeUnit(id: number, kind: number, x: number, y: number): Unit {
   };
 }
 
-export function randomWalkableTile(w: World, cx: number, cy: number, radiusTiles: number): [number, number] | null {
-  const m = w.map;
+export function randomWalkableTile(world: World, cx: number, cy: number, radiusTiles: number): [number, number] | null {
+  const map = world.map;
   for (let tries = 0; tries < 12; tries++) {
-    const x = cx - radiusTiles + nextInt(w.rng, radiusTiles * 2 + 1);
-    const y = cy - radiusTiles + nextInt(w.rng, radiusTiles * 2 + 1);
-    if (!isBlocked(m, x, y)) return [x, y];
+    const x = cx - radiusTiles + nextInt(world.rng, radiusTiles * 2 + 1);
+    const y = cy - radiusTiles + nextInt(world.rng, radiusTiles * 2 + 1);
+    if (!isBlocked(map, x, y)) return [x, y];
   }
   return null;
 }
@@ -121,7 +121,7 @@ export function createWorld(o: WorldOptions): World {
     mission: o.mission ?? false,
     level: Math.max(0, Math.min(99, Math.floor(o.level ?? 0))),
     lookouts: o.lookouts ?? false,
-    squad: (o.squad ?? []).filter((q) => AGENT_BUILDS[q.build]).slice(0, 12),
+    squad: (o.squad ?? []).filter((member) => AGENT_BUILDS[member.build]).slice(0, 12),
     traffic: Math.max(0, Math.min(200, o.traffic ?? 0)),
     arrivals: o.arrivals ?? false,
     ems: o.ems ?? false,
@@ -131,7 +131,7 @@ export function createWorld(o: WorldOptions): World {
   };
   if (opts.squad.length) opts.agents = opts.squad.length;
   const map = generateMap(opts.seed, opts.size, opts.size, { rail: opts.rail });
-  const w: World = {
+  const world: World = {
     opts,
     map,
     tick: 0,
@@ -170,80 +170,80 @@ export function createWorld(o: WorldOptions): World {
     calls: [],
     posture: [1, 1],
   };
-  w.vehicles = parkedFromMap(w);
-  if (opts.traffic) spawnTraffic(w, opts.traffic);
+  world.vehicles = parkedFromMap(world);
+  if (opts.traffic) spawnTraffic(world, opts.traffic);
   // agents in a tight block at spawn
   const sx = tileCenter(map.spawnX);
   const sy = tileCenter(map.spawnY);
   for (let i = 0; i < opts.agents; i++) {
     const col = i % 4;
     const row = Math.floor(i / 4);
-    const a = addUnit(w, AGENT, sx + (col - 1) * 1000 - 500, sy + row * 1000 - 500);
-    if (opts.squad[i]) applyBuild(a, opts.squad[i]);
+    const agent = addUnit(world, AGENT, sx + (col - 1) * 1000 - 500, sy + row * 1000 - 500);
+    if (opts.squad[i]) applyBuild(agent, opts.squad[i]);
   }
   for (let i = 0; i < opts.civilians; i++) {
-    const t = randomWalkableTile(w, map.spawnX, map.spawnY, opts.size <= 128 ? 50 : (opts.size >> 1) - 4);
-    if (t) addUnit(w, CIVILIAN, tileCenter(t[0]), tileCenter(t[1]));
+    const tile = randomWalkableTile(world, map.spawnX, map.spawnY, opts.size <= 128 ? 50 : (opts.size >> 1) - 4);
+    if (tile) addUnit(world, CIVILIAN, tileCenter(tile[0]), tileCenter(tile[1]));
   }
-  spawnHostiles(w);
-  if (opts.mission) setupMission(w);
-  makeZones(w);
-  if (opts.lookouts) postLookouts(w);
-  refreshVision(w);
-  return w;
+  spawnHostiles(world);
+  if (opts.mission) setupMission(world);
+  makeZones(world);
+  if (opts.lookouts) postLookouts(world);
+  refreshVision(world);
+  return world;
 }
 
-export function addUnit(w: World, kind: number, x: number, y: number): Unit {
-  const [tx, ty] = nearestWalkable(w.map, tileOf(x), tileOf(y));
-  const px = isBlocked(w.map, tileOf(x), tileOf(y)) ? tileCenter(tx) : x;
-  const py = isBlocked(w.map, tileOf(x), tileOf(y)) ? tileCenter(ty) : y;
-  const u = makeUnit(w.nextId++, kind, px, py);
-  if (kind === CIVILIAN) u.idle = nextInt(w.rng, 60);
-  else arm(w, u);
-  w.units.push(u);
-  return u;
+export function addUnit(world: World, kind: number, x: number, y: number): Unit {
+  const [tx, ty] = nearestWalkable(world.map, tileOf(x), tileOf(y));
+  const px = isBlocked(world.map, tileOf(x), tileOf(y)) ? tileCenter(tx) : x;
+  const py = isBlocked(world.map, tileOf(x), tileOf(y)) ? tileCenter(ty) : y;
+  const unit = makeUnit(world.nextId++, kind, px, py);
+  if (kind === CIVILIAN) unit.idle = nextInt(world.rng, 60);
+  else equipNextWeapon(world, unit);
+  world.units.push(unit);
+  return unit;
 }
 
-export function unitById(w: World, id: number): Unit | undefined {
+export function unitById(world: World, id: number): Unit | undefined {
   // ids are dense and increasing; units are never removed in this prototype
-  const u = w.units[id - 1];
-  if (u && u.id === id) return u;
+  const unit = world.units[id - 1];
+  if (unit && unit.id === id) return unit;
   // police squads leave the map, so ids stay sorted but not dense
   let lo = 0;
-  let hi = w.units.length - 1;
+  let hi = world.units.length - 1;
   while (lo <= hi) {
     const mid = (lo + hi) >> 1;
-    const v = w.units[mid];
-    if (v.id === id) return v;
-    if (v.id < id) lo = mid + 1;
+    const other = world.units[mid];
+    if (other.id === id) return other;
+    if (other.id < id) lo = mid + 1;
     else hi = mid - 1;
   }
   return undefined;
 }
 
 /** Place hostile squads of four at road crossings well away from the agents. */
-export function spawnHostiles(w: World): void {
-  const m = w.map;
-  const n = w.opts.hostiles;
+export function spawnHostiles(world: World): void {
+  const map = world.map;
+  const n = world.opts.hostiles;
   if (n <= 0) return;
   const spots: [number, number][] = [];
-  for (let y = ROAD_PERIOD; y < m.h - 8; y += ROAD_PERIOD) {
-    for (let x = ROAD_PERIOD; x < m.w - 8; x += ROAD_PERIOD) {
+  for (let y = ROAD_PERIOD; y < map.h - 8; y += ROAD_PERIOD) {
+    for (let x = ROAD_PERIOD; x < map.w - 8; x += ROAD_PERIOD) {
       const cx = x + (ROAD_WIDTH >> 1);
       const cy = y + (ROAD_WIDTH >> 1);
-      if (isRoad(cx, cy, m) && dist(cx, cy, m.spawnX, m.spawnY) >= 45) spots.push([cx, cy]);
+      if (isRoad(cx, cy, map) && dist(cx, cy, map.spawnX, map.spawnY) >= 45) spots.push([cx, cy]);
     }
   }
   if (spots.length === 0) return;
   let group = 1;
   for (let made = 0; made < n; group++) {
-    const k = nextInt(w.rng, spots.length);
+    const k = nextInt(world.rng, spots.length);
     const [cx, cy] = spots[k];
     spots.splice(k, 1);
     for (let i = 0; i < 4 && made < n; i++, made++) {
-      const u = addUnit(w, HOSTILE, tileCenter(cx) + ((i & 1) * 2 - 1) * 900, tileCenter(cy) + ((i >> 1) * 2 - 1) * 900);
-      u.group = group;
-      u.idle = 40 + nextInt(w.rng, 200);
+      const unit = addUnit(world, HOSTILE, tileCenter(cx) + ((i & 1) * 2 - 1) * 900, tileCenter(cy) + ((i >> 1) * 2 - 1) * 900);
+      unit.group = group;
+      unit.idle = 40 + nextInt(world.rng, 200);
     }
     if (spots.length === 0) break;
   }
@@ -254,27 +254,27 @@ export function spawnHostiles(w: World): void {
  * accessible roof to where the group starts (one lookout per roof). They hold
  * the roof edge that overlooks the street, see further, and raise their group.
  */
-export function postLookouts(w: World): void {
-  const m = w.map;
-  if (!m.roofs || !m.roof || !m.roofs.length) return;
+export function postLookouts(world: World): void {
+  const map = world.map;
+  if (!map.roofs || !map.roof || !map.roofs.length) return;
   const starts = new Map<number, Unit>();
-  for (const u of w.units) if (u.kind === HOSTILE && u.group && !starts.has(u.group)) starts.set(u.group, u);
+  for (const unit of world.units) if (unit.kind === HOSTILE && unit.group && !starts.has(unit.group)) starts.set(unit.group, unit);
   const used = new Set<number>();
   const groups = [...starts.keys()].sort((a, b) => a - b);
   const L = LOOKOUT;
   for (let gi = 0; gi < groups.length; gi++) {
     if (gi % L.every !== 0) continue;
     const g = groups[gi];
-    const s = starts.get(g)!;
-    const sx = tileOf(s.x);
-    const sy = tileOf(s.y);
+    const shooter = starts.get(g)!;
+    const sx = tileOf(shooter.x);
+    const sy = tileOf(shooter.y);
     let best = -1;
     let bd = L.reach * L.reach + 1;
-    for (let y = Math.max(0, sy - L.reach); y <= Math.min(m.h - 1, sy + L.reach); y++) {
-      for (let x = Math.max(0, sx - L.reach); x <= Math.min(m.w - 1, sx + L.reach); x++) {
-        const i = y * m.w + x;
-        const r = m.roof[i];
-        if (!r || used.has(r) || m.roofs[r - 1].walk || m.roofs[r - 1].height < L.minHeight) continue;
+    for (let y = Math.max(0, sy - L.reach); y <= Math.min(map.h - 1, sy + L.reach); y++) {
+      for (let x = Math.max(0, sx - L.reach); x <= Math.min(map.w - 1, sx + L.reach); x++) {
+        const i = y * map.w + x;
+        const r = map.roof[i];
+        if (!r || used.has(r) || map.roofs[r - 1].walk || map.roofs[r - 1].height < L.minHeight) continue;
         const d = (x - sx) * (x - sx) + (y - sy) * (y - sy);
         if (d < bd) {
           bd = d;
@@ -283,42 +283,42 @@ export function postLookouts(w: World): void {
       }
     }
     if (best < 0) continue;
-    const rid = m.roof[best];
+    const rid = map.roof[best];
     used.add(rid);
-    const u = makeUnit(w.nextId++, HOSTILE, tileCenter(best % m.w), tileCenter(Math.floor(best / m.w)));
-    arm(w, u);
-    u.weapon = L.weapon;
-    u.inv = [L.weapon];
-    u.group = g;
-    u.layer = rid;
-    u.post = 1;
-    u.postX = u.x;
-    u.postY = u.y;
+    const unit = makeUnit(world.nextId++, HOSTILE, tileCenter(best % map.w), tileCenter(Math.floor(best / map.w)));
+    equipNextWeapon(world, unit);
+    unit.weapon = L.weapon;
+    unit.inv = [L.weapon];
+    unit.group = g;
+    unit.layer = rid;
+    unit.post = 1;
+    unit.postX = unit.x;
+    unit.postY = unit.y;
     // face the squad's start: the street the roof overlooks
-    const [fx, fy] = normalize(s.x - u.x, s.y - u.y);
+    const [fx, fy] = normalize(shooter.x - unit.x, shooter.y - unit.y);
     if (fx || fy) {
-      u.fx = fx;
-      u.fy = fy;
+      unit.fx = fx;
+      unit.fy = fy;
     }
-    u.maxSpeed = u.speed = PACE.patrol;
-    w.units.push(u);
+    unit.maxSpeed = unit.speed = PACE.patrol;
+    world.units.push(unit);
   }
 }
 
 /** Road crossings (tile centres) of the map. */
-export function crossings(m: GameMap): [number, number][] {
+export function crossings(map: GameMap): [number, number][] {
   const out: [number, number][] = [];
-  for (let y = ROAD_PERIOD; y < m.h - 8; y += ROAD_PERIOD) {
-    for (let x = ROAD_PERIOD; x < m.w - 8; x += ROAD_PERIOD) {
+  for (let y = ROAD_PERIOD; y < map.h - 8; y += ROAD_PERIOD) {
+    for (let x = ROAD_PERIOD; x < map.w - 8; x += ROAD_PERIOD) {
       // a crossing swallowed by a park is no crossing
-      if (isRoad(x + (ROAD_WIDTH >> 1), y + (ROAD_WIDTH >> 1), m)) out.push([x + (ROAD_WIDTH >> 1), y + (ROAD_WIDTH >> 1)]);
+      if (isRoad(x + (ROAD_WIDTH >> 1), y + (ROAD_WIDTH >> 1), map)) out.push([x + (ROAD_WIDTH >> 1), y + (ROAD_WIDTH >> 1)]);
     }
   }
   return out;
 }
 
-export function agents(w: World): Unit[] {
-  return w.units.filter((u) => u.kind === AGENT);
+export function allAgents(world: World): Unit[] {
+  return world.units.filter((unit) => unit.kind === AGENT);
 }
 
 // ---------------------------------------------------------------- orders

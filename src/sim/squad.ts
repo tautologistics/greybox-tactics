@@ -4,9 +4,9 @@
 import { DUTY, HEIGHT, SQUAD_LINK, STANCES } from '../content/combat.ts';
 import { squadSees } from './awareness.ts';
 import { rangeAt, seekCover } from './cover.ts';
-import { chase } from './gangs.ts';
+import { chasePoint } from './gangs.ts';
 import { canHit, clearLine, fireClear, fireLine, floorOf, isEnemy } from './lineOfFire.ts';
-import { reach } from './loadout.ts';
+import { longestReach } from './loadout.ts';
 import { tileOf } from './map.ts';
 import { dist } from './math.ts';
 import { inZone } from './mission.ts';
@@ -18,139 +18,139 @@ import { tileLine } from './vision.ts';
 import type { World } from './worldState.ts';
 
 /** Can u land a shot on the spot (x, y) from where it stands, with some gun it carries? */
-export function spotClear(w: World, u: Unit, x: number, y: number): boolean {
-  if (dist(u.x, u.y, x, y) > reach(u)) return false;
-  if (u.layer) return tileLine(w.map, tileOf(u.x), tileOf(u.y), tileOf(x), tileOf(y), floorOf(w, u) + HEIGHT.eye, HEIGHT.eye);
-  return fireLine(w.map, tileOf(u.x), tileOf(u.y), tileOf(x), tileOf(y));
+export function spotClear(world: World, unit: Unit, x: number, y: number): boolean {
+  if (dist(unit.x, unit.y, x, y) > longestReach(unit)) return false;
+  if (unit.layer) return tileLine(world.map, tileOf(unit.x), tileOf(unit.y), tileOf(x), tileOf(y), floorOf(world, unit) + HEIGHT.eye, HEIGHT.eye);
+  return fireLine(world.map, tileOf(unit.x), tileOf(unit.y), tileOf(x), tileOf(y));
 }
 
 /** A shot this unit could take at t, whoever t is. */
-export function canShoot(w: World, u: Unit, t: Unit): boolean {
-  if (t.hp <= 0 || u.weapon < 0) return false;
-  if (dist(u.x, u.y, t.x, t.y) > rangeAt(w, u, t, reach(u))) return false;
-  return fireClear(w, u, t);
+export function canShoot(world: World, unit: Unit, target: Unit): boolean {
+  if (target.hp <= 0 || unit.weapon < 0) return false;
+  if (dist(unit.x, unit.y, target.x, target.y) > rangeAt(world, unit, target, longestReach(unit))) return false;
+  return fireClear(world, unit, target);
 }
 
 /** Location orders. Returns true when the order has decided what u does this tick. */
-export function dutyThink(w: World, u: Unit): boolean {
-  if (u.duty === DUTY_FIRE) {
+export function dutyThink(world: World, unit: Unit): boolean {
+  if (unit.duty === DUTY_FIRE) {
     // stay put while the spot (or something in the zone) can be shot at; else close in
-    const t = u.target ? unitById(w, u.target) : undefined;
-    const ok = (t && canShoot(w, u, t)) || spotClear(w, u, u.dutyX, u.dutyY);
+    const target = unit.target ? unitById(world, unit.target) : undefined;
+    const ok = (target && canShoot(world, unit, target)) || spotClear(world, unit, unit.dutyX, unit.dutyY);
     if (ok) {
-      if (u.moving && u.chasing) stopHere(u);
-      u.chasing = 0;
-    } else if (!u.moving && (w.tick + u.id) % 20 === 0) chase(w, u, u.dutyX, u.dutyY);
+      if (unit.moving && unit.chasing) stopHere(unit);
+      unit.chasing = 0;
+    } else if (!unit.moving && (world.tick + unit.id) % 20 === 0) chasePoint(world, unit, unit.dutyX, unit.dutyY);
     return true;
   }
-  if (u.duty === DUTY_GUARD) {
-    const t = u.target ? unitById(w, u.target) : undefined;
-    if (t && t.hp > 0 && canShoot(w, u, t)) {
-      if (u.moving && u.chasing) stopHere(u);
-      u.chasing = 0;
+  if (unit.duty === DUTY_GUARD) {
+    const target = unit.target ? unitById(world, unit.target) : undefined;
+    if (target && target.hp > 0 && canShoot(world, unit, target)) {
+      if (unit.moving && unit.chasing) stopHere(unit);
+      unit.chasing = 0;
       return true;
     }
-    const away = dist(u.x, u.y, u.dutyX, u.dutyY);
-    if ((w.tick + u.id) % 10 !== 0) return true;
-    if (away <= u.dutyR + DUTY.leash) {
+    const away = dist(unit.x, unit.y, unit.dutyX, unit.dutyY);
+    if ((world.tick + unit.id) % 10 !== 0) return true;
+    if (away <= unit.dutyR + DUTY.leash) {
       // go after the nearest enemy in the guarded area that you can see
       let best: Unit | null = null;
       let bd = Infinity;
-      for (const h of w.units) {
-        if (h.hp <= 0 || !isEnemy(w, u, h) || !inZone(u, h)) continue;
-        const d = dist(u.x, u.y, h.x, h.y);
-        if (d < bd && clearLine(w, u, h)) {
-          best = h;
+      for (const hostile of world.units) {
+        if (hostile.hp <= 0 || !isEnemy(world, unit, hostile) || !inZone(unit, hostile)) continue;
+        const d = dist(unit.x, unit.y, hostile.x, hostile.y);
+        if (d < bd && clearLine(world, unit, hostile)) {
+          best = hostile;
           bd = d;
         }
       }
       if (best) {
-        chase(w, u, best.x, best.y);
+        chasePoint(world, unit, best.x, best.y);
         return true;
       }
     }
     // nothing to fight: back to the post
-    if (away > 1500 && (!u.moving || u.chasing)) {
-      chase(w, u, u.dutyX, u.dutyY);
-      u.chasing = 0;
+    if (away > 1500 && (!unit.moving || unit.chasing)) {
+      chasePoint(world, unit, unit.dutyX, unit.dutyY);
+      unit.chasing = 0;
     }
     return true;
   }
-  if (u.duty === DUTY_PATROL) {
-    if (u.target) {
+  if (unit.duty === DUTY_PATROL) {
+    if (unit.target) {
       // a fight: stop and have it out, then walk on
-      if (u.moving) stopHere(u);
-      u.dutyT = w.tick;
+      if (unit.moving) stopHere(unit);
+      unit.dutyT = world.tick;
       return true;
     }
-    if (u.moving || w.tick - u.dutyT < DUTY.resume || (w.tick + u.id) % 5 !== 0) return true;
-    const [cx, cy] = ringPoint(w, u.dutyX, u.dutyY, u.dutyLeg, u.dutyR);
+    if (unit.moving || world.tick - unit.dutyT < DUTY.resume || (world.tick + unit.id) % 5 !== 0) return true;
+    const [cx, cy] = ringPoint(world, unit.dutyX, unit.dutyY, unit.dutyLeg, unit.dutyR);
     // at (or stuck short of) the current point: on to the next one
-    if (dist(u.x, u.y, cx, cy) < 2500 || u.dutyT === -1) u.dutyLeg = (u.dutyLeg + 1) & 7;
-    const [px, py] = ringPoint(w, u.dutyX, u.dutyY, u.dutyLeg, u.dutyR);
-    chase(w, u, px, py);
-    u.chasing = 0;
+    if (dist(unit.x, unit.y, cx, cy) < 2500 || unit.dutyT === -1) unit.dutyLeg = (unit.dutyLeg + 1) & 7;
+    const [px, py] = ringPoint(world, unit.dutyX, unit.dutyY, unit.dutyLeg, unit.dutyR);
+    chasePoint(world, unit, px, py);
+    unit.chasing = 0;
     // a point it can't reach counts as passed next time round
-    u.dutyT = u.moving ? -1000 : -1;
+    unit.dutyT = unit.moving ? -1000 : -1;
     return true;
   }
   return false;
 }
 
-export function agentThink(w: World, u: Unit): void {
-  if (u.ride || u.hold) return;
-  if (u.board) return boardThink(w, u);
-  if (u.rail) return railThink(w, u);
-  if (u.duty && dutyThink(w, u)) return;
-  if (u.focus) {
+export function agentThink(world: World, unit: Unit): void {
+  if (unit.ride || unit.hold) return;
+  if (unit.board) return boardThink(world, unit);
+  if (unit.rail) return railThink(world, unit);
+  if (unit.duty && dutyThink(world, unit)) return;
+  if (unit.focus) {
     // attack order: close in until there is a clear shot
-    const f = unitById(w, u.focus);
-    if (!f || f.hp <= 0) {
-      u.focus = 0;
-      if (u.chasing) stopHere(u);
-      u.chasing = 0;
-    } else if (canHit(w, u, f)) {
-      if (u.chasing === 2) {
-        if (!u.moving) u.chasing = 0;
+    const other = unitById(world, unit.focus);
+    if (!other || other.hp <= 0) {
+      unit.focus = 0;
+      if (unit.chasing) stopHere(unit);
+      unit.chasing = 0;
+    } else if (canHit(world, unit, other)) {
+      if (unit.chasing === 2) {
+        if (!unit.moving) unit.chasing = 0;
       } else {
-        if (u.chasing && u.moving) stopHere(u);
-        u.chasing = 0;
-        if (!u.moving && STANCES[u.stance].seekCover) seekCover(w, u, f);
+        if (unit.chasing && unit.moving) stopHere(unit);
+        unit.chasing = 0;
+        if (!unit.moving && STANCES[unit.stance].seekCover) seekCover(world, unit, other);
       }
-    } else if ((!u.moving || u.chasing) && (w.tick + u.id) % 20 === 0) chase(w, u, f.x, f.y);
+    } else if ((!unit.moving || unit.chasing) && (world.tick + unit.id) % 20 === 0) chasePoint(world, unit, other.x, other.y);
     return;
   }
-  if (u.chasing === 2) {
-    if (!u.moving) u.chasing = 0;
+  if (unit.chasing === 2) {
+    if (!unit.moving) unit.chasing = 0;
     return;
   }
-  if (u.chasing) {
-    const t = u.target ? unitById(w, u.target) : undefined;
-    if (t && canHit(w, u, t)) stopHere(u);
-    if (!u.moving) u.chasing = 0;
+  if (unit.chasing) {
+    const target = unit.target ? unitById(world, unit.target) : undefined;
+    if (target && canHit(world, unit, target)) stopHere(unit);
+    if (!unit.moving) unit.chasing = 0;
     return;
   }
-  if (!u.moving && u.target && STANCES[u.stance].seekCover) {
-    const t = unitById(w, u.target);
-    if (t && t.hp > 0 && seekCover(w, u, t)) return;
+  if (!unit.moving && unit.target && STANCES[unit.stance].seekCover) {
+    const target = unitById(world, unit.target);
+    if (target && target.hp > 0 && seekCover(world, unit, target)) return;
   }
-  if (u.moving || (w.tick + u.id) % 10 !== 0) return;
-  const cur = u.target ? unitById(w, u.target) : undefined;
-  if (cur && cur.hp > 0 && canHit(w, u, cur)) return;
-  if (assistThink(w, u)) return;
-  if (!STANCES[u.stance].chase) return;
+  if (unit.moving || (world.tick + unit.id) % 10 !== 0) return;
+  const cur = unit.target ? unitById(world, unit.target) : undefined;
+  if (cur && cur.hp > 0 && canHit(world, unit, cur)) return;
+  if (assistThink(world, unit)) return;
+  if (!STANCES[unit.stance].chase) return;
   // aggressive and idle: close in on the nearest hostile the squad can see
   let best: Unit | null = null;
   let bd = Infinity;
-  for (const h of w.units) {
-    if (h.kind !== HOSTILE || h.hp <= 0) continue;
-    const d = dist(u.x, u.y, h.x, h.y);
-    if (d < bd && squadSees(w, u, h)) {
-      best = h;
+  for (const hostile of world.units) {
+    if (hostile.kind !== HOSTILE || hostile.hp <= 0) continue;
+    const d = dist(unit.x, unit.y, hostile.x, hostile.y);
+    if (d < bd && squadSees(world, unit, hostile)) {
+      best = hostile;
       bd = d;
     }
   }
-  if (best) chase(w, u, best.x, best.y);
+  if (best) chasePoint(world, unit, best.x, best.y);
 }
 
 /**
@@ -159,30 +159,30 @@ export function agentThink(w: World, u: Unit): void {
  * Ready and Aggressive do it at once; Covert only once the squad is under fire.
  * Location orders and train trips keep an agent where it was told to be.
  */
-export function assistThink(w: World, u: Unit): boolean {
+export function assistThink(world: World, unit: Unit): boolean {
   const r = SQUAD_LINK.radius;
-  if (r <= 0 || u.duty || u.weapon < 0) return false;
-  if (!STANCES[u.stance].fireAtWill && (w.squadHurtTick < 0 || w.tick - w.squadHurtTick > 200)) return false;
+  if (r <= 0 || unit.duty || unit.weapon < 0) return false;
+  if (!STANCES[unit.stance].fireAtWill && (world.squadHurtTick < 0 || world.tick - world.squadHurtTick > 200)) return false;
   let best: Unit | null = null;
   let bd = Infinity;
-  const consider = (e: Unit | undefined): void => {
-    if (!e || e.hp <= 0 || e.ride || !isEnemy(w, u, e)) return;
-    const d = dist(u.x, u.y, e.x, e.y);
+  const consider = (enemy: Unit | undefined): void => {
+    if (!enemy || enemy.hp <= 0 || enemy.ride || !isEnemy(world, unit, enemy)) return;
+    const d = dist(unit.x, unit.y, enemy.x, enemy.y);
     if (d < bd) {
-      best = e;
+      best = enemy;
       bd = d;
     }
   };
-  for (const a of w.units) {
-    if (a.kind !== AGENT || a === u || a.hp <= 0 || dist(a.x, a.y, u.x, u.y) > r) continue;
-    const busy = w.tick - a.busyTick <= SQUAD_LINK.recent;
-    const hit = w.tick - a.hurtTick <= SQUAD_LINK.recent;
+  for (const agent of world.units) {
+    if (agent.kind !== AGENT || agent === unit || agent.hp <= 0 || dist(agent.x, agent.y, unit.x, unit.y) > r) continue;
+    const busy = world.tick - agent.busyTick <= SQUAD_LINK.recent;
+    const hit = world.tick - agent.hurtTick <= SQUAD_LINK.recent;
     if (!busy && !hit) continue;
-    if (busy && a.target) consider(unitById(w, a.target));
-    if (hit) for (const e of w.units) if (e.target === a.id && e.kind !== AGENT) consider(e);
+    if (busy && agent.target) consider(unitById(world, agent.target));
+    if (hit) for (const foe of world.units) if (foe.target === agent.id && foe.kind !== AGENT) consider(foe);
   }
   if (!best) return false;
-  const e: Unit = best;
-  chase(w, u, e.x, e.y);
-  return u.chasing === 1;
+  const foe: Unit = best;
+  chasePoint(world, unit, foe.x, foe.y);
+  return unit.chasing === 1;
 }

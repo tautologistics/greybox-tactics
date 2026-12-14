@@ -15,14 +15,14 @@ export interface Vision {
   version: number;
 }
 
-export function makeVision(m: GameMap): Vision {
-  return { vis: new Uint8Array(m.w * m.h), seen: new Uint8Array(m.w * m.h), version: 0 };
+export function makeVision(map: GameMap): Vision {
+  return { vis: new Uint8Array(map.w * map.h), seen: new Uint8Array(map.w * map.h), version: 0 };
 }
 
 /** Eye height (decimetres) above the floor; matches HEIGHT.eye in the combat data. */
 export const EYE = 17;
 
-function ray(m: GameMap, v: Vision, x0: number, y0: number, x1: number, y1: number, r2: number, floor: number): void {
+function castSightRay(map: GameMap, vision: Vision, x0: number, y0: number, x1: number, y1: number, r2: number, floor: number): void {
   let x = x0;
   let y = y0;
   const dx = Math.abs(x1 - x0);
@@ -31,15 +31,15 @@ function ray(m: GameMap, v: Vision, x0: number, y0: number, x1: number, y1: numb
   const sy = y0 < y1 ? 1 : -1;
   let err = dx + dy;
   for (;;) {
-    if (!inBounds(m, x, y)) return;
+    if (!inBounds(map, x, y)) return;
     const ddx = x - x0;
     const ddy = y - y0;
     if (ddx * ddx + ddy * ddy > r2) return;
-    const i = y * m.w + x;
-    v.vis[i] = 1;
-    v.seen[i] = 1;
+    const i = y * map.w + x;
+    vision.vis[i] = 1;
+    vision.seen[i] = 1;
     // from a roof, only buildings taller than the roof block the view
-    if ((x !== x0 || y !== y0) && isOpaque(m, i) && m.height[i] > floor) return;
+    if ((x !== x0 || y !== y0) && isOpaque(map, i) && map.height[i] > floor) return;
     if (x === x1 && y === y1) return;
     const e2 = 2 * err;
     if (e2 >= dy) {
@@ -58,8 +58,8 @@ function ray(m: GameMap, v: Vision, x0: number, y0: number, x1: number, y1: numb
  * viewer's floor height in decimetres (0 = ground, the default) and `extra`
  * each viewer's extra view radius in tiles (from a roof).
  */
-export function updateVision(m: GameMap, v: Vision, viewers: number[], radius = VIEW_TILES, floors?: number[], extra?: number[]): void {
-  v.vis.fill(0);
+export function updateVision(map: GameMap, vision: Vision, viewers: number[], radius = VIEW_TILES, floors?: number[], extra?: number[]): void {
+  vision.vis.fill(0);
   for (let k = 0; k < viewers.length; k += 2) {
     const x0 = viewers[k];
     const y0 = viewers[k + 1];
@@ -67,13 +67,13 @@ export function updateVision(m: GameMap, v: Vision, viewers: number[], radius = 
     const R = radius + (extra ? extra[k >> 1] : 0);
     const r2 = R * R;
     for (let d = -R; d <= R; d++) {
-      ray(m, v, x0, y0, x0 + d, y0 - R, r2, floor);
-      ray(m, v, x0, y0, x0 + d, y0 + R, r2, floor);
-      ray(m, v, x0, y0, x0 - R, y0 + d, r2, floor);
-      ray(m, v, x0, y0, x0 + R, y0 + d, r2, floor);
+      castSightRay(map, vision, x0, y0, x0 + d, y0 - R, r2, floor);
+      castSightRay(map, vision, x0, y0, x0 + d, y0 + R, r2, floor);
+      castSightRay(map, vision, x0, y0, x0 - R, y0 + d, r2, floor);
+      castSightRay(map, vision, x0, y0, x0 + R, y0 + d, r2, floor);
     }
   }
-  v.version++;
+  vision.version++;
 }
 
 /**
@@ -81,8 +81,8 @@ export function updateVision(m: GameMap, v: Vision, viewers: number[], radius = 
  * (decimetres above the ground) the line rises or falls between the two, and a
  * tile blocks only if it stands at least as tall as the line where it crosses.
  */
-export function tileLine(m: GameMap, x0: number, y0: number, x1: number, y1: number, h0 = EYE, h1 = EYE): boolean {
-  if (h0 !== EYE || h1 !== EYE) return slopedLine(m, x0, y0, x1, y1, h0, h1);
+export function tileLine(map: GameMap, x0: number, y0: number, x1: number, y1: number, h0 = EYE, h1 = EYE): boolean {
+  if (h0 !== EYE || h1 !== EYE) return slopedLine(map, x0, y0, x1, y1, h0, h1);
   let x = x0;
   let y = y0;
   const dx = Math.abs(x1 - x0);
@@ -92,7 +92,7 @@ export function tileLine(m: GameMap, x0: number, y0: number, x1: number, y1: num
   let err = dx + dy;
   for (;;) {
     if (x === x1 && y === y1) return true;
-    if ((x !== x0 || y !== y0) && (!inBounds(m, x, y) || isOpaque(m, y * m.w + x))) return false;
+    if ((x !== x0 || y !== y0) && (!inBounds(map, x, y) || isOpaque(map, y * map.w + x))) return false;
     const e2 = 2 * err;
     if (e2 >= dy) {
       err += dy;
@@ -105,7 +105,7 @@ export function tileLine(m: GameMap, x0: number, y0: number, x1: number, y1: num
   }
 }
 
-function slopedLine(m: GameMap, x0: number, y0: number, x1: number, y1: number, h0: number, h1: number): boolean {
+function slopedLine(map: GameMap, x0: number, y0: number, x1: number, y1: number, h0: number, h1: number): boolean {
   let x = x0;
   let y = y0;
   const dx = Math.abs(x1 - x0);
@@ -117,10 +117,10 @@ function slopedLine(m: GameMap, x0: number, y0: number, x1: number, y1: number, 
   for (let k = 0; ; ) {
     if (x === x1 && y === y1) return true;
     if (x !== x0 || y !== y0) {
-      if (!inBounds(m, x, y)) return false;
-      const i = y * m.w + x;
+      if (!inBounds(map, x, y)) return false;
+      const i = y * map.w + x;
       const h = h0 + Math.trunc(((h1 - h0) * k) / steps);
-      if (isOpaque(m, i) && m.height[i] >= h) return false;
+      if (isOpaque(map, i) && map.height[i] >= h) return false;
     }
     const e2 = 2 * err;
     let moved = false;

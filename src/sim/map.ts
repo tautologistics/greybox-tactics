@@ -74,17 +74,17 @@ export interface Landmark {
 }
 
 /** The district at a tile (Downtown on a map without districts). */
-export function districtAt(m: GameMap, tx: number, ty: number): number {
-  if (!m.districts) return DOWNTOWN;
-  const nx = Math.ceil(m.w / ROAD_PERIOD);
+export function districtAt(map: GameMap, tx: number, ty: number): number {
+  if (!map.districts) return DOWNTOWN;
+  const nx = Math.ceil(map.w / ROAD_PERIOD);
   const i = Math.min(nx - 1, Math.max(0, Math.floor(tx / ROAD_PERIOD)));
-  const j = Math.min(Math.ceil(m.h / ROAD_PERIOD) - 1, Math.max(0, Math.floor(ty / ROAD_PERIOD)));
-  return m.districts[j * nx + i];
+  const j = Math.min(Math.ceil(map.h / ROAD_PERIOD) - 1, Math.max(0, Math.floor(ty / ROAD_PERIOD)));
+  return map.districts[j * nx + i];
 }
 
 /** The landmark covering a tile, or undefined. */
-export function landmarkAt(m: GameMap, tx: number, ty: number): Landmark | undefined {
-  for (const l of m.landmarks ?? []) if (tx >= l.x && ty >= l.y && tx < l.x + l.w && ty < l.y + l.h) return l;
+export function landmarkAt(map: GameMap, tx: number, ty: number): Landmark | undefined {
+  for (const landmark of map.landmarks ?? []) if (tx >= landmark.x && ty >= landmark.y && tx < landmark.x + landmark.w && ty < landmark.y + landmark.h) return landmark;
   return undefined;
 }
 
@@ -118,38 +118,38 @@ export interface RoofInfo {
   station?: boolean;
 }
 
-export function idx(m: GameMap, x: number, y: number): number {
-  return y * m.w + x;
+export function tileIndex(map: GameMap, x: number, y: number): number {
+  return y * map.w + x;
 }
 
-export function inBounds(m: GameMap, x: number, y: number): boolean {
-  return x >= 0 && y >= 0 && x < m.w && y < m.h;
+export function inBounds(map: GameMap, x: number, y: number): boolean {
+  return x >= 0 && y >= 0 && x < map.w && y < map.h;
 }
 
 /**
  * Blocked for a unit on `layer`: 0 = the ground, otherwise a roof id (walkable
  * on that roof's tiles and its stair landings).
  */
-export function isBlocked(m: GameMap, x: number, y: number, layer = 0): boolean {
-  if (!inBounds(m, x, y)) return true;
-  const i = y * m.w + x;
-  if (layer === 0) return m.blocked[i] === 1;
-  return !m.roof || (m.roof[i] !== layer && m.stair![i] !== layer);
+export function isBlocked(map: GameMap, x: number, y: number, layer = 0): boolean {
+  if (!inBounds(map, x, y)) return true;
+  const i = y * map.w + x;
+  if (layer === 0) return map.blocked[i] === 1;
+  return !map.roof || (map.roof[i] !== layer && map.stair![i] !== layer);
 }
 
 /** The layer a goal point is on: the roof id if it's on a walkable roof or a
  *  raised walkway (a point under a walkway counts as on it), else the ground. */
-export function layerAt(m: GameMap, x: number, y: number): number {
+export function layerAt(map: GameMap, x: number, y: number): number {
   const tx = Math.floor(x / TILE);
   const ty = Math.floor(y / TILE);
-  if (!m.roof || !inBounds(m, tx, ty)) return 0;
-  const i = ty * m.w + tx;
-  return m.blocked[i] || (m.deck && m.deck[i]) ? m.roof[i] : 0;
+  if (!map.roof || !inBounds(map, tx, ty)) return 0;
+  const i = ty * map.w + tx;
+  return map.blocked[i] || (map.deck && map.deck[i]) ? map.roof[i] : 0;
 }
 
 /** Height in decimetres of the floor a unit on `layer` stands on (0 = ground). */
-export function layerHeight(m: GameMap, layer: number): number {
-  return layer && m.roofs ? m.roofs[layer - 1].height : 0;
+export function layerHeight(map: GameMap, layer: number): number {
+  return layer && map.roofs ? map.roofs[layer - 1].height : 0;
 }
 
 export function tileOf(mm: number): number {
@@ -160,22 +160,22 @@ export function tileCenter(t: number): number {
   return t * TILE + TILE / 2;
 }
 
-function fill(m: GameMap, x0: number, y0: number, w: number, h: number, hgt: number): void {
+function fillArea(map: GameMap, x0: number, y0: number, w: number, h: number, hgt: number): void {
   for (let y = y0; y < y0 + h; y++) {
     for (let x = x0; x < x0 + w; x++) {
-      if (!inBounds(m, x, y)) continue;
-      m.blocked[y * m.w + x] = 1;
-      m.height[y * m.w + x] = hgt;
+      if (!inBounds(map, x, y)) continue;
+      map.blocked[y * map.w + x] = 1;
+      map.height[y * map.w + x] = hgt;
     }
   }
 }
 
-function clear(m: GameMap, x0: number, y0: number, w: number, h: number): void {
+function clearArea(map: GameMap, x0: number, y0: number, w: number, h: number): void {
   for (let y = y0; y < y0 + h; y++) {
     for (let x = x0; x < x0 + w; x++) {
-      if (!inBounds(m, x, y)) continue;
-      m.blocked[y * m.w + x] = 0;
-      m.height[y * m.w + x] = 0;
+      if (!inBounds(map, x, y)) continue;
+      map.blocked[y * map.w + x] = 0;
+      map.height[y * map.w + x] = 0;
     }
   }
 }
@@ -184,9 +184,9 @@ export const ROAD_PERIOD = 26;
 export const ROAD_WIDTH = 6;
 
 /** A street tile. Pass the map to leave out streets closed by merged blocks and parks. */
-export function isRoad(x: number, y: number, m?: GameMap): boolean {
+export function isRoad(x: number, y: number, map?: GameMap): boolean {
   if (!(x % ROAD_PERIOD < ROAD_WIDTH || y % ROAD_PERIOD < ROAD_WIDTH)) return false;
-  if (m && m.closed && x >= 0 && y >= 0 && x < m.w && y < m.h && m.closed[y * m.w + x]) return false;
+  if (map && map.closed && x >= 0 && y >= 0 && x < map.w && y < map.h && map.closed[y * map.w + x]) return false;
   return true;
 }
 
@@ -307,8 +307,8 @@ function planMerges(seed: number, nx: number, ny: number, si: number, sj: number
 }
 
 /** A park: lawns, scattered trees, hedges, a pond, benches, and paths kept open across it. */
-function park(m: GameMap, rng: RngState, x: number, y: number, w: number, h: number): void {
-  for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) if (inBounds(m, xx, yy)) m.park![yy * m.w + xx] = 1;
+function buildPark(map: GameMap, rng: RngState, x: number, y: number, w: number, h: number): void {
+  for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) if (inBounds(map, xx, yy)) map.park![yy * map.w + xx] = 1;
   // two paths through the middle (kept clear), so nothing below may sit on them
   const px = x + (w >> 1) - 1;
   const py = y + (h >> 1) - 1;
@@ -324,15 +324,15 @@ function park(m: GameMap, rng: RngState, x: number, y: number, w: number, h: num
       const cx = Math.min(xx - qx, qx + pw - 1 - xx);
       const cy = Math.min(yy - qy, qy + ph - 1 - yy);
       if (cx + cy < 1 || onPath(xx, yy) || xx >= x + w - 1 || yy >= y + h - 1) continue;
-      fill(m, xx, yy, 1, 1, 7);
+      fillArea(map, xx, yy, 1, 1, 7);
     }
   // trees: tall, block sight, cover
   const trees = Math.floor((w * h) / 45);
   for (let i = 0; i < trees; i++) {
     const tx = x + 1 + nextInt(rng, w - 2);
     const ty = y + 1 + nextInt(rng, h - 2);
-    if (onPath(tx, ty) || m.blocked[ty * m.w + tx]) continue;
-    fill(m, tx, ty, 1, 1, 45 + nextInt(rng, 30));
+    if (onPath(tx, ty) || map.blocked[ty * map.w + tx]) continue;
+    fillArea(map, tx, ty, 1, 1, 45 + nextInt(rng, 30));
   }
   // low hedges and benches: half cover
   const hedges = 3 + nextInt(rng, 3);
@@ -344,7 +344,7 @@ function park(m: GameMap, rng: RngState, x: number, y: number, w: number, h: num
     for (let k = 0; k < len; k++) {
       const tx = hx + (horiz ? k : 0);
       const ty = hy + (horiz ? 0 : k);
-      if (!onPath(tx, ty) && !m.blocked[ty * m.w + tx]) fill(m, tx, ty, 1, 1, 10);
+      if (!onPath(tx, ty) && !map.blocked[ty * map.w + tx]) fillArea(map, tx, ty, 1, 1, 10);
     }
   }
 }
@@ -359,30 +359,30 @@ const LOTS = [
   /* Industrial */ { depth: 2, split: 12, alleys: [3, 3, 4], lo: 40, hi: 100, hollow: 4, notch: 0 },
 ];
 
-function building(m: GameMap, rng: RngState, x: number, y: number, w: number, h: number, d: number): void {
+function building(map: GameMap, rng: RngState, x: number, y: number, w: number, h: number, d: number): void {
   const L = LOTS[d];
   // industrial lots are sometimes open yards: a fence of crates and a few stacks inside
-  if (d === INDUSTRIAL && w >= 8 && h >= 8 && nextInt(rng, 3) === 0) return yard(m, rng, x, y, w, h);
+  if (d === INDUSTRIAL && w >= 8 && h >= 8 && nextInt(rng, 3) === 0) return buildYard(map, rng, x, y, w, h);
   const hgt = L.lo + nextInt(rng, L.hi - L.lo + 1);
   // downtown towers often stand on a lower podium, set back from its edge
   if (d === DOWNTOWN && w >= 8 && h >= 8 && nextInt(rng, 2) === 0) {
-    fill(m, x, y, w, h, 40 + nextInt(rng, 21));
-    fill(m, x + 2, y + 2, w - 4, h - 4, hgt);
+    fillArea(map, x, y, w, h, 40 + nextInt(rng, 21));
+    fillArea(map, x + 2, y + 2, w - 4, h - 4, hgt);
     return;
   }
-  fill(m, x, y, w, h, hgt);
+  fillArea(map, x, y, w, h, hgt);
   // Some larger buildings are hollow with one door: interiors to path through.
   if (w >= 9 && h >= 9 && nextInt(rng, 6) < L.hollow) {
-    clear(m, x + 1, y + 1, w - 2, h - 2);
+    clearArea(map, x + 1, y + 1, w - 2, h - 2);
     // a pillar or two inside; warehouses get a row of them
     if (d === INDUSTRIAL) {
-      for (let py = y + 3; py < y + h - 2; py += 4) for (let px = x + 3; px < x + w - 2; px += 4) fill(m, px, py, 1, 1, hgt);
-    } else if (w >= 11 && h >= 11) fill(m, x + (w >> 1), y + (h >> 1), 1, 1, hgt);
+      for (let py = y + 3; py < y + h - 2; py += 4) for (let px = x + 3; px < x + w - 2; px += 4) fillArea(map, px, py, 1, 1, hgt);
+    } else if (w >= 11 && h >= 11) fillArea(map, x + (w >> 1), y + (h >> 1), 1, 1, hgt);
     const side = nextInt(rng, 4);
-    if (side === 0) clear(m, x + (w >> 1) - 1, y, 2, 1);
-    else if (side === 1) clear(m, x + (w >> 1) - 1, y + h - 1, 2, 1);
-    else if (side === 2) clear(m, x, y + (h >> 1) - 1, 1, 2);
-    else clear(m, x + w - 1, y + (h >> 1) - 1, 1, 2);
+    if (side === 0) clearArea(map, x + (w >> 1) - 1, y, 2, 1);
+    else if (side === 1) clearArea(map, x + (w >> 1) - 1, y + h - 1, 2, 1);
+    else if (side === 2) clearArea(map, x, y + (h >> 1) - 1, 1, 2);
+    else clearArea(map, x + w - 1, y + (h >> 1) - 1, 1, 2);
     return;
   }
   // a corner cut out: an L-shaped building, a nook on the street
@@ -391,54 +391,54 @@ function building(m: GameMap, rng: RngState, x: number, y: number, w: number, h:
     const ch = 2 + nextInt(rng, Math.max(1, (h >> 1) - 1));
     const right = nextInt(rng, 2) === 0;
     const down = nextInt(rng, 2) === 0;
-    clear(m, right ? x + w - cw : x, down ? y + h - ch : y, cw, ch);
+    clearArea(map, right ? x + w - cw : x, down ? y + h - ch : y, cw, ch);
   }
 }
 
 /** An open industrial yard: low crates along the edge with gaps, a few stacks inside. */
-function yard(m: GameMap, rng: RngState, x: number, y: number, w: number, h: number): void {
+function buildYard(map: GameMap, rng: RngState, x: number, y: number, w: number, h: number): void {
   for (let k = 0; k < w; k++) {
-    if (nextInt(rng, 3) !== 0) fill(m, x + k, y, 1, 1, 12);
-    if (nextInt(rng, 3) !== 0) fill(m, x + k, y + h - 1, 1, 1, 12);
+    if (nextInt(rng, 3) !== 0) fillArea(map, x + k, y, 1, 1, 12);
+    if (nextInt(rng, 3) !== 0) fillArea(map, x + k, y + h - 1, 1, 1, 12);
   }
   for (let k = 1; k < h - 1; k++) {
-    if (nextInt(rng, 3) !== 0) fill(m, x, y + k, 1, 1, 12);
-    if (nextInt(rng, 3) !== 0) fill(m, x + w - 1, y + k, 1, 1, 12);
+    if (nextInt(rng, 3) !== 0) fillArea(map, x, y + k, 1, 1, 12);
+    if (nextInt(rng, 3) !== 0) fillArea(map, x + w - 1, y + k, 1, 1, 12);
   }
   const stacks = 1 + ((w * h) >> 5);
   for (let i = 0; i < stacks; i++) {
     const sw = 1 + nextInt(rng, 2);
     const sh = 1 + nextInt(rng, 2);
-    fill(m, x + 2 + nextInt(rng, Math.max(1, w - 3 - sw)), y + 2 + nextInt(rng, Math.max(1, h - 3 - sh)), sw, sh, nextInt(rng, 2) ? 12 : 26);
+    fillArea(map, x + 2 + nextInt(rng, Math.max(1, w - 3 - sw)), y + 2 + nextInt(rng, Math.max(1, h - 3 - sh)), sw, sh, nextInt(rng, 2) ? 12 : 26);
   }
 }
 
-function splitLot(m: GameMap, rng: RngState, x: number, y: number, w: number, h: number, depth: number, d: number): void {
+function splitLot(map: GameMap, rng: RngState, x: number, y: number, w: number, h: number, depth: number, d: number): void {
   const L = LOTS[d];
   const canSplitW = w >= L.split;
   const canSplitH = h >= L.split;
   const min = L.split >> 1;
   if (depth >= L.depth || (!canSplitW && !canSplitH) || (depth >= 2 && nextInt(rng, 2) === 0)) {
-    building(m, rng, x, y, w, h, d);
+    building(map, rng, x, y, w, h, d);
     return;
   }
   const alley = L.alleys[nextInt(rng, L.alleys.length)];
   if ((canSplitW && w >= h) || !canSplitH) {
     const cut = min + nextInt(rng, Math.max(1, w - 2 * min - alley + 1));
-    splitLot(m, rng, x, y, cut, h, depth + 1, d);
-    splitLot(m, rng, x + cut + alley, y, w - cut - alley, h, depth + 1, d);
+    splitLot(map, rng, x, y, cut, h, depth + 1, d);
+    splitLot(map, rng, x + cut + alley, y, w - cut - alley, h, depth + 1, d);
   } else {
     const cut = min + nextInt(rng, Math.max(1, h - 2 * min - alley + 1));
-    splitLot(m, rng, x, y, w, cut, depth + 1, d);
-    splitLot(m, rng, x, y + cut + alley, w, h - cut - alley, depth + 1, d);
+    splitLot(map, rng, x, y, w, cut, depth + 1, d);
+    splitLot(map, rng, x, y + cut + alley, w, h - cut - alley, depth + 1, d);
   }
 }
 
-function plaza(m: GameMap, rng: RngState, x: number, y: number, w: number, h: number): void {
+function buildPlaza(map: GameMap, rng: RngState, x: number, y: number, w: number, h: number): void {
   // pillars on a loose grid and a couple of low walls
   for (let py = y + 3; py < y + h - 2; py += 5) {
     for (let px = x + 3; px < x + w - 2; px += 5) {
-      if (nextInt(rng, 3) !== 0) fill(m, px, py, 1, 1, 40);
+      if (nextInt(rng, 3) !== 0) fillArea(map, px, py, 1, 1, 40);
     }
   }
   const walls = 2 + nextInt(rng, 2);
@@ -447,11 +447,11 @@ function plaza(m: GameMap, rng: RngState, x: number, y: number, w: number, h: nu
     const len = 4 + nextInt(rng, 5);
     const wx = x + 1 + nextInt(rng, Math.max(1, w - (horiz ? len : 1) - 2));
     const wy = y + 1 + nextInt(rng, Math.max(1, h - (horiz ? 1 : len) - 2));
-    fill(m, wx, wy, horiz ? len : 1, horiz ? 1 : len, 10);
+    fillArea(map, wx, wy, horiz ? len : 1, horiz ? 1 : len, 10);
   }
   // the monument in the middle: tall, blocks sight
-  clear(m, x + (w >> 1) - 2, y + (h >> 1) - 2, 4, 4);
-  fill(m, x + (w >> 1) - 1, y + (h >> 1) - 1, 2, 2, 140);
+  clearArea(map, x + (w >> 1) - 2, y + (h >> 1) - 2, 4, 4);
+  fillArea(map, x + (w >> 1) - 1, y + (h >> 1) - 1, 2, 2, 140);
 }
 
 /** Smallest city (blocks) to get an arcology and a container yard. */
@@ -461,11 +461,11 @@ export const LANDMARK_BLOCKS = 25;
  * The arcology: one huge hollow tower filling a downtown block, a hall inside
  * on a grid of columns, low counters for cover and a door in every wall.
  */
-function arcology(m: GameMap, rng: RngState, x: number, y: number, w: number, h: number): void {
+function arcology(map: GameMap, rng: RngState, x: number, y: number, w: number, h: number): void {
   const H = 250;
-  fill(m, x, y, w, h, H);
-  clear(m, x + 1, y + 1, w - 2, h - 2);
-  for (let py = y + 4; py < y + h - 3; py += 4) for (let px = x + 4; px < x + w - 3; px += 4) fill(m, px, py, 1, 1, H);
+  fillArea(map, x, y, w, h, H);
+  clearArea(map, x + 1, y + 1, w - 2, h - 2);
+  for (let py = y + 4; py < y + h - 3; py += 4) for (let px = x + 4; px < x + w - 3; px += 4) fillArea(map, px, py, 1, 1, H);
   // counters and planters: low cover across the hall
   const n = 3 + nextInt(rng, 3);
   for (let i = 0; i < n; i++) {
@@ -476,18 +476,18 @@ function arcology(m: GameMap, rng: RngState, x: number, y: number, w: number, h:
     for (let k = 0; k < len; k++) {
       const tx = cx + (horiz ? k : 0);
       const ty = cy + (horiz ? 0 : k);
-      if (!m.blocked[ty * m.w + tx]) fill(m, tx, ty, 1, 1, 11);
+      if (!map.blocked[ty * map.w + tx]) fillArea(map, tx, ty, 1, 1, 11);
     }
   }
   // doors, two wide, in the middle of each wall (and the tiles inside them kept clear)
-  clear(m, x + (w >> 1) - 1, y, 2, 2);
-  clear(m, x + (w >> 1) - 1, y + h - 2, 2, 2);
-  clear(m, x, y + (h >> 1) - 1, 2, 2);
-  clear(m, x + w - 2, y + (h >> 1) - 1, 2, 2);
+  clearArea(map, x + (w >> 1) - 1, y, 2, 2);
+  clearArea(map, x + (w >> 1) - 1, y + h - 2, 2, 2);
+  clearArea(map, x, y + (h >> 1) - 1, 2, 2);
+  clearArea(map, x + w - 2, y + (h >> 1) - 1, 2, 2);
 }
 
 /** A container yard: rows of shipping containers, one or two high, with lanes between. */
-function containerYard(m: GameMap, rng: RngState, x: number, y: number, w: number, h: number): void {
+function containerYard(map: GameMap, rng: RngState, x: number, y: number, w: number, h: number): void {
   const across = w >= h;
   const long = across ? w : h;
   const wide = across ? h : w;
@@ -495,37 +495,37 @@ function containerYard(m: GameMap, rng: RngState, x: number, y: number, w: numbe
   for (let r = 1; r + 2 <= wide - 1; r += 4) {
     for (let t = 1; t + 5 <= long - 1; ) {
       const hgt = nextInt(rng, 3) === 0 ? 52 : 26;
-      if (across) fill(m, x + t, y + r, 5, 2, hgt);
-      else fill(m, x + r, y + t, 2, 5, hgt);
+      if (across) fillArea(map, x + t, y + r, 5, 2, hgt);
+      else fillArea(map, x + r, y + t, 2, 5, hgt);
       t += 5 + (nextInt(rng, 3) === 0 ? 3 : 1);
     }
   }
 }
 
 /** Market lanes: a street between two market blocks closed to traffic and set with stalls. */
-function marketLane(m: GameMap, rng: RngState, vert: boolean, x: number, y: number, len: number): void {
+function marketLane(map: GameMap, rng: RngState, vert: boolean, x: number, y: number, len: number): void {
   // two rows of stalls along the lane, an aisle two wide down the middle, the ends left open
   for (const off of [1, ROAD_WIDTH - 2]) {
     for (let t = 1; t + 2 < len; ) {
       const sl = 1 + nextInt(rng, 2);
       if (nextInt(rng, 4) !== 0) {
-        if (vert) fill(m, x + off, y + t, 1, sl, 12);
-        else fill(m, x + t, y + off, sl, 1, 12);
+        if (vert) fillArea(map, x + off, y + t, 1, sl, 12);
+        else fillArea(map, x + t, y + off, sl, 1, 12);
       }
       t += sl + 1 + nextInt(rng, 2);
     }
   }
 }
 
-function clutter(m: GameMap, rng: RngState): void {
+function clutter(map: GameMap, rng: RngState): void {
   // crates and parked cars go against the curb (the first two tiles of a road),
   // clear of the lanes and the crossings, so traffic can drive past them
-  const count = Math.floor((m.w * m.h) / 220);
+  const count = Math.floor((map.w * map.h) / 220);
   const cars: number[] = [];
   for (let i = 0; i < count; i++) {
-    const x = 1 + nextInt(rng, m.w - 2);
-    const y = 1 + nextInt(rng, m.h - 2);
-    if (!isRoad(x, y, m)) continue;
+    const x = 1 + nextInt(rng, map.w - 2);
+    const y = 1 + nextInt(rng, map.h - 2);
+    if (!isRoad(x, y, map)) continue;
     const kind = nextInt(rng, 4);
     const px = x % ROAD_PERIOD;
     const py = y % ROAD_PERIOD;
@@ -539,21 +539,21 @@ function clutter(m: GameMap, rng: RngState): void {
     let ok = true;
     for (let yy = cy; yy < cy + h && ok; yy++)
       for (let xx = cx; xx < cx + w && ok; xx++) {
-        if (!inBounds(m, xx, yy) || xx < 1 || yy < 1 || !isRoad(xx, yy, m) || m.blocked[yy * m.w + xx]) ok = false;
+        if (!inBounds(map, xx, yy) || xx < 1 || yy < 1 || !isRoad(xx, yy, map) || map.blocked[yy * map.w + xx]) ok = false;
         else if ((onV && yy % ROAD_PERIOD < ROAD_WIDTH) || (!onV && xx % ROAD_PERIOD < ROAD_WIDTH)) ok = false;
       }
     if (!ok) continue;
-    fill(m, cx, cy, w, h, kind === 0 ? 10 : CAR_HEIGHT);
+    fillArea(map, cx, cy, w, h, kind === 0 ? 10 : CAR_HEIGHT);
     if (kind !== 0) cars.push(cx, cy, w, h);
   }
-  m.cars = cars;
+  map.cars = cars;
   // sidewalk furniture against building walls (planters, bins, barriers): low
   // cover along the streets, never in front of an alley or a door
-  const n = Math.floor((m.w * m.h) / 140);
+  const n = Math.floor((map.w * map.h) / 140);
   for (let i = 0; i < n; i++) {
-    const x = 1 + nextInt(rng, m.w - 2);
-    const y = 1 + nextInt(rng, m.h - 2);
-    if (isRoad(x, y, m) || isBlocked(m, x, y)) continue;
+    const x = 1 + nextInt(rng, map.w - 2);
+    const y = 1 + nextInt(rng, map.h - 2);
+    if (isRoad(x, y, map) || isBlocked(map, x, y)) continue;
     const px = x % ROAD_PERIOD;
     const py = y % ROAD_PERIOD;
     // which side the road is on; the building wall must be on the other side
@@ -569,40 +569,40 @@ function clutter(m: GameMap, rng: RngState): void {
     for (let k = 0; k < len && ok; k++) {
       const tx = x + (wy !== 0 ? k : 0);
       const ty = y + (wx !== 0 ? k : 0);
-      if (isBlocked(m, tx, ty) || !isBlocked(m, tx + wx, ty + wy)) ok = false;
+      if (isBlocked(map, tx, ty) || !isBlocked(map, tx + wx, ty + wy)) ok = false;
     }
-    if (ok) fill(m, x, y, wy !== 0 ? len : 1, wx !== 0 ? len : 1, 9);
+    if (ok) fillArea(map, x, y, wy !== 0 ? len : 1, wx !== 0 ? len : 1, 9);
   }
 }
 
 /** Make every walkable tile reachable from spawn; unreachable pockets become rubble. */
-function enforceConnectivity(m: GameMap): void {
-  const seen = new Uint8Array(m.w * m.h);
-  const queue = new Int32Array(m.w * m.h);
+function enforceConnectivity(map: GameMap): void {
+  const seen = new Uint8Array(map.w * map.h);
+  const queue = new Int32Array(map.w * map.h);
   let head = 0;
   let tail = 0;
-  const s = idx(m, m.spawnX, m.spawnY);
+  const s = tileIndex(map, map.spawnX, map.spawnY);
   seen[s] = 1;
   queue[tail++] = s;
   while (head < tail) {
     const c = queue[head++];
-    const cx = c % m.w;
-    const cy = (c - cx) / m.w;
+    const cx = c % map.w;
+    const cy = (c - cx) / map.w;
     const nb = [cx + 1, cy, cx - 1, cy, cx, cy + 1, cx, cy - 1];
     for (let k = 0; k < 8; k += 2) {
       const nx = nb[k];
       const ny = nb[k + 1];
-      if (isBlocked(m, nx, ny)) continue;
-      const n = ny * m.w + nx;
+      if (isBlocked(map, nx, ny)) continue;
+      const n = ny * map.w + nx;
       if (seen[n]) continue;
       seen[n] = 1;
       queue[tail++] = n;
     }
   }
-  for (let i = 0; i < m.w * m.h; i++) {
-    if (!m.blocked[i] && !seen[i]) {
-      m.blocked[i] = 1;
-      m.height[i] = 6;
+  for (let i = 0; i < map.w * map.h; i++) {
+    if (!map.blocked[i] && !seen[i]) {
+      map.blocked[i] = 1;
+      map.height[i] = 6;
     }
   }
 }
@@ -623,15 +623,15 @@ interface Lane {
  * streets, the spawn crossing all of its own, and no edge street is taken.
  * Own random stream.
  */
-function planLanes(m: GameMap, seed: number, nx: number, ny: number, si: number, sj: number, merged: Uint8Array): Lane[] {
+function planLanes(map: GameMap, seed: number, nx: number, ny: number, si: number, sj: number, merged: Uint8Array): Lane[] {
   const rng = seedRng((seed ^ 0x1a9e_5a11) >>> 0);
   const P = ROAD_PERIOD;
-  const dk = m.districts!;
+  const dk = map.districts!;
   let K = 0;
-  while (K * P + ROAD_WIDTH <= m.w - 1) K++;
+  while (K * P + ROAD_WIDTH <= map.w - 1) K++;
   let L = 0;
-  while (L * P + ROAD_WIDTH <= m.h - 1) L++;
-  const open = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < m.w && y < m.h && !m.closed![y * m.w + x];
+  while (L * P + ROAD_WIDTH <= map.h - 1) L++;
+  const open = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < map.w && y < map.h && !map.closed![y * map.w + x];
   // the street from crossing (k, l) to the next one right (or down) is open
   const linkOpen = (k: number, l: number, vert: boolean): boolean => {
     const k2 = vert ? k : k + 1;
@@ -665,7 +665,7 @@ function planLanes(m: GameMap, seed: number, nx: number, ny: number, si: number,
     const x = vert ? k * P : k * P + ROAD_WIDTH;
     const y = vert ? l * P + ROAD_WIDTH : l * P;
     const len = P - ROAD_WIDTH;
-    for (let yy = y; yy < y + (vert ? len : ROAD_WIDTH); yy++) for (let xx = x; xx < x + (vert ? ROAD_WIDTH : len); xx++) if (inBounds(m, xx, yy)) m.closed![yy * m.w + xx] = 1;
+    for (let yy = y; yy < y + (vert ? len : ROAD_WIDTH); yy++) for (let xx = x; xx < x + (vert ? ROAD_WIDTH : len); xx++) if (inBounds(map, xx, yy)) map.closed![yy * map.w + xx] = 1;
     out.push({ vert, x, y, len });
   }
   return out;
@@ -711,7 +711,7 @@ export interface MapExtras {
 }
 
 export function generateMap(seed: number, w = 128, h = 128, extras: MapExtras = {}): GameMap {
-  const m: GameMap = {
+  const map: GameMap = {
     w,
     h,
     seed,
@@ -731,22 +731,22 @@ export function generateMap(seed: number, w = 128, h = 128, extras: MapExtras = 
   const si = mid / ROAD_PERIOD;
   const sj = midY / ROAD_PERIOD;
   const dk = planDistricts(seed, nx, ny, si, sj);
-  m.districts = dk;
-  m.landmarks = [];
+  map.districts = dk;
+  map.landmarks = [];
   const merges = planMerges(seed, nx, ny, si, sj, dk);
   const merged = new Uint8Array(nx * ny);
-  m.closed = new Uint8Array(w * h);
-  m.park = new Uint8Array(w * h);
+  map.closed = new Uint8Array(w * h);
+  map.park = new Uint8Array(w * h);
   for (const mg of merges) {
     for (let j = mg.j; j < mg.j + mg.bh; j++) for (let i = mg.i; i < mg.i + mg.bw; i++) merged[j * nx + i] = 1;
     const P = ROAD_PERIOD;
     const mark = (x0: number, y0: number, x1: number, y1: number): void => {
-      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (inBounds(m, x, y)) m.closed![y * w + x] = 1;
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (inBounds(map, x, y)) map.closed![y * w + x] = 1;
     };
     if (mg.bw === 2) mark((mg.i + 1) * P, mg.j * P + ROAD_WIDTH, (mg.i + 1) * P + ROAD_WIDTH, (mg.j + mg.bh) * P);
     if (mg.bh === 2) mark(mg.i * P + ROAD_WIDTH, (mg.j + 1) * P, (mg.i + mg.bw) * P, (mg.j + 1) * P + ROAD_WIDTH);
   }
-  const lanes = planLanes(m, seed, nx, ny, si, sj, merged);
+  const lanes = planLanes(map, seed, nx, ny, si, sj, merged);
   const special = planSpecials(seed, nx, ny, si, sj, dk, merged, merges);
   // blocks between roads
   let plazaPlaced = false;
@@ -763,17 +763,17 @@ export function generateMap(seed: number, w = 128, h = 128, extras: MapExtras = 
       const b = (by / ROAD_PERIOD) * nx + bx / ROAD_PERIOD;
       const centre = bx === mid && by === midY;
       if (b === special.arcology) {
-        arcology(m, rng, x0, y0, bw, bh);
-        m.landmarks.push({ kind: ARCOLOGY, x: x0, y: y0, w: bw, h: bh });
+        arcology(map, rng, x0, y0, bw, bh);
+        map.landmarks.push({ kind: ARCOLOGY, x: x0, y: y0, w: bw, h: bh });
       } else if (b === special.yard) {
-        containerYard(m, rng, x0, y0, bw, bh);
-        m.landmarks.push({ kind: CONTAINER_YARD, x: x0, y: y0, w: bw, h: bh });
+        containerYard(map, rng, x0, y0, bw, bh);
+        map.landmarks.push({ kind: CONTAINER_YARD, x: x0, y: y0, w: bw, h: bh });
       } else if (!plazaPlaced && (centre || nextInt(rng, 9) === 0)) {
-        plaza(m, rng, x0, y0, bw, bh);
+        buildPlaza(map, rng, x0, y0, bw, bh);
         plazaPlaced = true;
-        m.landmarks.push({ kind: CIVIC_SQUARE, x: x0, y: y0, w: bw, h: bh });
+        map.landmarks.push({ kind: CIVIC_SQUARE, x: x0, y: y0, w: bw, h: bh });
       } else {
-        splitLot(m, rng, x0, y0, bw, bh, 0, dk[b]);
+        splitLot(map, rng, x0, y0, bw, bh, 0, dk[b]);
       }
     }
   }
@@ -785,47 +785,47 @@ export function generateMap(seed: number, w = 128, h = 128, extras: MapExtras = 
     const y0 = mg.j * ROAD_PERIOD + ROAD_WIDTH + 1;
     const x1 = Math.min((mg.i + mg.bw) * ROAD_PERIOD - 1, w - 2);
     const y1 = Math.min((mg.j + mg.bh) * ROAD_PERIOD - 1, h - 2);
-    if (mg.park) park(m, rng, x0, y0, x1 - x0, y1 - y0);
+    if (mg.park) buildPark(map, rng, x0, y0, x1 - x0, y1 - y0);
     else if (k === special.yardMerge) {
-      containerYard(m, rng, x0, y0, x1 - x0, y1 - y0);
-      m.landmarks.push({ kind: CONTAINER_YARD, x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
-    } else splitLot(m, rng, x0, y0, x1 - x0, y1 - y0, 0, dk[mg.j * nx + mg.i]);
+      containerYard(map, rng, x0, y0, x1 - x0, y1 - y0);
+      map.landmarks.push({ kind: CONTAINER_YARD, x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+    } else splitLot(map, rng, x0, y0, x1 - x0, y1 - y0, 0, dk[mg.j * nx + mg.i]);
   }
   for (let k = 0; k < lanes.length; k++) {
     const l = lanes[k];
-    marketLane(m, rng, l.vert, l.x, l.y, l.len);
-    if (k === 0) m.landmarks.push({ kind: NIGHT_MARKET, x: l.x, y: l.y, w: l.vert ? ROAD_WIDTH : l.len, h: l.vert ? l.len : ROAD_WIDTH });
+    marketLane(map, rng, l.vert, l.x, l.y, l.len);
+    if (k === 0) map.landmarks.push({ kind: NIGHT_MARKET, x: l.x, y: l.y, w: l.vert ? ROAD_WIDTH : l.len, h: l.vert ? l.len : ROAD_WIDTH });
   }
 
-  clutter(m, rng);
+  clutter(map, rng);
 
   // outer wall
-  fill(m, 0, 0, w, 1, 40);
-  fill(m, 0, h - 1, w, 1, 40);
-  fill(m, 0, 0, 1, h, 40);
-  fill(m, w - 1, 0, 1, h, 40);
+  fillArea(map, 0, 0, w, 1, 40);
+  fillArea(map, 0, h - 1, w, 1, 40);
+  fillArea(map, 0, 0, 1, h, 40);
+  fillArea(map, w - 1, 0, 1, h, 40);
 
   // spawn at the intersection nearest the centre, kept clear
-  m.spawnX = mid + (ROAD_WIDTH >> 1);
-  m.spawnY = midY + (ROAD_WIDTH >> 1);
-  clear(m, m.spawnX - 2, m.spawnY - 2, 5, 5);
+  map.spawnX = mid + (ROAD_WIDTH >> 1);
+  map.spawnY = midY + (ROAD_WIDTH >> 1);
+  clearArea(map, map.spawnX - 2, map.spawnY - 2, 5, 5);
 
-  enforceConnectivity(m);
+  enforceConnectivity(map);
   // keep only cars that came through whole (the spawn clearing and the wall can cut one)
-  const all = m.cars ?? [];
+  const all = map.cars ?? [];
   const kept: number[] = [];
   for (let i = 0; i < all.length; i += 4) {
     let whole = true;
     for (let y = all[i + 1]; y < all[i + 1] + all[i + 3] && whole; y++)
       for (let x = all[i]; x < all[i] + all[i + 2] && whole; x++)
-        if (!m.blocked[y * w + x] || m.height[y * w + x] !== CAR_HEIGHT) whole = false;
+        if (!map.blocked[y * w + x] || map.height[y * w + x] !== CAR_HEIGHT) whole = false;
     if (whole) kept.push(all[i], all[i + 1], all[i + 2], all[i + 3]);
   }
-  m.cars = kept;
-  markLow(m);
-  markRoofs(m);
-  addWalkways(m, nx * ny, !!extras.rail);
-  return m;
+  map.cars = kept;
+  markLow(map);
+  markRoofs(map);
+  addWalkways(map, nx * ny, !!extras.rail);
+  return map;
 }
 
 /** Chance (percent) that a building with a solid, square-ish roof gets stairs up. */
@@ -835,39 +835,39 @@ export const ROOF_ACCESS_PCT = 44;
  * Give some buildings walkable roofs with a stair beside them (two on big
  * ones). Uses its own random stream, so the streets come out as before.
  */
-function markRoofs(m: GameMap): void {
-  const n = m.w * m.h;
+function markRoofs(map: GameMap): void {
+  const n = map.w * map.h;
   const roof = new Uint16Array(n);
   const stair = new Uint16Array(n);
   const roofs: RoofInfo[] = [];
-  const rng = seedRng((m.seed ^ 0x700f_5eed) >>> 0);
+  const rng = seedRng((map.seed ^ 0x700f_5eed) >>> 0);
   const comp = new Int32Array(n).fill(-1);
   const queue = new Int32Array(n);
   for (let s = 0; s < n; s++) {
-    if (comp[s] >= 0 || !m.blocked[s] || (m.low && m.low[s]) || m.height[s] < 30) continue;
+    if (comp[s] >= 0 || !map.blocked[s] || (map.low && map.low[s]) || map.height[s] < 30) continue;
     // one building: connected blocked tiles of the same height
-    const hgt = m.height[s];
+    const hgt = map.height[s];
     let head = 0;
     let tail = 0;
     queue[tail++] = s;
     comp[s] = s;
-    let x0 = m.w;
-    let y0 = m.h;
+    let x0 = map.w;
+    let y0 = map.h;
     let x1 = -1;
     let y1 = -1;
     while (head < tail) {
       const c = queue[head++];
-      const cx = c % m.w;
-      const cy = (c - cx) / m.w;
+      const cx = c % map.w;
+      const cy = (c - cx) / map.w;
       if (cx < x0) x0 = cx;
       if (cx > x1) x1 = cx;
       if (cy < y0) y0 = cy;
       if (cy > y1) y1 = cy;
       const nb = [cx + 1, cy, cx - 1, cy, cx, cy + 1, cx, cy - 1];
       for (let k = 0; k < 8; k += 2) {
-        if (!inBounds(m, nb[k], nb[k + 1])) continue;
-        const q = nb[k + 1] * m.w + nb[k];
-        if (comp[q] >= 0 || !m.blocked[q] || m.height[q] !== hgt) continue;
+        if (!inBounds(map, nb[k], nb[k + 1])) continue;
+        const q = nb[k + 1] * map.w + nb[k];
+        if (comp[q] >= 0 || !map.blocked[q] || map.height[q] !== hgt) continue;
         comp[q] = s;
         queue[tail++] = q;
       }
@@ -882,17 +882,17 @@ function markRoofs(m: GameMap): void {
     const cands: number[] = [];
     for (let k = 0; k < tail; k++) {
       const c = queue[k];
-      const cx = c % m.w;
-      const cy = (c - cx) / m.w;
+      const cx = c % map.w;
+      const cy = (c - cx) / map.w;
       const nb = [cx + 1, cy, cx - 1, cy, cx, cy + 1, cx, cy - 1];
       for (let j = 0; j < 8; j += 2) {
         const gx = nb[j];
         const gy = nb[j + 1];
-        if (isBlocked(m, gx, gy) || isRoad(gx, gy, m)) continue;
-        const g = gy * m.w + gx;
+        if (isBlocked(map, gx, gy) || isRoad(gx, gy, map)) continue;
+        const g = gy * map.w + gx;
         if (stair[g] || cands.includes(g)) continue;
         let near = false;
-        for (let yy = gy - 1; yy <= gy + 1 && !near; yy++) for (let xx = gx - 1; xx <= gx + 1; xx++) if (inBounds(m, xx, yy) && stair[yy * m.w + xx]) near = true;
+        for (let yy = gy - 1; yy <= gy + 1 && !near; yy++) for (let xx = gx - 1; xx <= gx + 1; xx++) if (inBounds(map, xx, yy) && stair[yy * map.w + xx]) near = true;
         if (!near) cands.push(g);
       }
     }
@@ -906,7 +906,7 @@ function markRoofs(m: GameMap): void {
       let best = -1;
       let bestD = -1;
       for (const c of cands) {
-        const d = dist(c % m.w, Math.floor(c / m.w), first % m.w, Math.floor(first / m.w));
+        const d = dist(c % map.w, Math.floor(c / map.w), first % map.w, Math.floor(first / map.w));
         if (d > bestD) {
           bestD = d;
           best = c;
@@ -919,9 +919,9 @@ function markRoofs(m: GameMap): void {
     roofs.push({ height: hgt, landings });
   }
   if (roofs.length === 0) return;
-  m.roof = roof;
-  m.stair = stair;
-  m.roofs = roofs;
+  map.roof = roof;
+  map.stair = stair;
+  map.roofs = roofs;
 }
 
 /** Footbridges between facing buildings: deck height (decimetres) at most,
@@ -944,62 +944,62 @@ export const PILLAR_EVERY = 12;
  * wall, and a stair beside each head. A walkway always crosses a street,
  * never runs along one. Own random stream, so nothing else moves.
  */
-function addWalkways(m: GameMap, blocks: number, forceRail = false): void {
-  const n = m.w * m.h;
-  const rng = seedRng((m.seed ^ 0x0b71_d6e5) >>> 0);
-  if (!m.roof) {
-    m.roof = new Uint16Array(n);
-    m.stair = new Uint16Array(n);
-    m.roofs = [];
+function addWalkways(map: GameMap, blocks: number, forceRail = false): void {
+  const n = map.w * map.h;
+  const rng = seedRng((map.seed ^ 0x0b71_d6e5) >>> 0);
+  if (!map.roof) {
+    map.roof = new Uint16Array(n);
+    map.stair = new Uint16Array(n);
+    map.roofs = [];
   }
-  const roof = m.roof;
-  const stair = m.stair!;
-  const roofs = m.roofs!;
+  const roof = map.roof;
+  const stair = map.stair!;
+  const roofs = map.roofs!;
   const deck = new Uint8Array(n);
   const used = new Uint8Array(n); // walkways keep a few tiles apart
   const P = ROAD_PERIOD;
-  const K = Math.floor((m.w - 1 - ROAD_WIDTH) / P) + 1;
-  const L = Math.floor((m.h - 1 - ROAD_WIDTH) / P) + 1;
+  const K = Math.floor((map.w - 1 - ROAD_WIDTH) / P) + 1;
+  const L = Math.floor((map.h - 1 - ROAD_WIDTH) / P) + 1;
   type T = [number, number];
   interface Plan {
     decks: T[];
     heads: T[];
     landings: T[][]; // per head: the stair spots to choose from
   }
-  const open = (x: number, y: number): boolean => inBounds(m, x, y) && x > 0 && y > 0 && x < m.w - 1 && y < m.h - 1;
+  const open = (x: number, y: number): boolean => inBounds(map, x, y) && x > 0 && y > 0 && x < map.w - 1 && y < map.h - 1;
   const free = (x: number, y: number): boolean => {
-    const i = y * m.w + x;
+    const i = y * map.w + x;
     return !used[i] && !roof[i] && !stair[i] && !deck[i];
   };
-  const fits = (p: Plan): T[] | null => {
-    for (const [x, y] of p.decks) if (!open(x, y) || !isRoad(x, y, m) || !free(x, y)) return null;
-    for (const [x, y] of p.heads) if (!open(x, y) || isRoad(x, y, m) || m.blocked[y * m.w + x] || !free(x, y) || (m.park && m.park[y * m.w + x])) return null;
+  const fits = (plan: Plan): T[] | null => {
+    for (const [x, y] of plan.decks) if (!open(x, y) || !isRoad(x, y, map) || !free(x, y)) return null;
+    for (const [x, y] of plan.heads) if (!open(x, y) || isRoad(x, y, map) || map.blocked[y * map.w + x] || !free(x, y) || (map.park && map.park[y * map.w + x])) return null;
     const picks: T[] = [];
-    for (const opts of p.landings) {
-      const ok = opts.filter(([x, y]) => open(x, y) && !isRoad(x, y, m) && !m.blocked[y * m.w + x] && free(x, y));
+    for (const opts of plan.landings) {
+      const ok = opts.filter(([x, y]) => open(x, y) && !isRoad(x, y, map) && !map.blocked[y * map.w + x] && free(x, y));
       if (!ok.length) return null;
       picks.push(ok[nextInt(rng, ok.length)]);
     }
     return picks;
   };
-  const build = (p: Plan, picks: T[], hgt: number): void => {
+  const build = (plan: Plan, picks: T[], hgt: number): void => {
     const id = roofs.length + 1;
-    for (const [x, y] of p.decks) {
-      roof[y * m.w + x] = id;
-      deck[y * m.w + x] = 1;
+    for (const [x, y] of plan.decks) {
+      roof[y * map.w + x] = id;
+      deck[y * map.w + x] = 1;
     }
-    for (const [x, y] of p.heads) {
-      const i = y * m.w + x;
+    for (const [x, y] of plan.heads) {
+      const i = y * map.w + x;
       roof[i] = id;
-      m.blocked[i] = 1;
-      m.height[i] = hgt;
-      if (m.low) m.low[i] = 0;
+      map.blocked[i] = 1;
+      map.height[i] = hgt;
+      if (map.low) map.low[i] = 0;
     }
-    for (const [x, y] of picks) stair[y * m.w + x] = id;
-    for (const [x, y] of [...p.decks, ...p.heads, ...picks]) {
-      for (let yy = y - 3; yy <= y + 3; yy++) for (let xx = x - 3; xx <= x + 3; xx++) if (inBounds(m, xx, yy)) used[yy * m.w + xx] = 1;
+    for (const [x, y] of picks) stair[y * map.w + x] = id;
+    for (const [x, y] of [...plan.decks, ...plan.heads, ...picks]) {
+      for (let yy = y - 3; yy <= y + 3; yy++) for (let xx = x - 3; xx <= x + 3; xx++) if (inBounds(map, xx, yy)) used[yy * map.w + xx] = 1;
     }
-    roofs.push({ height: hgt, landings: picks.map(([x, y]) => y * m.w + x), walk: true });
+    roofs.push({ height: hgt, landings: picks.map(([x, y]) => y * map.w + x), walk: true });
   };
   // (across, along) to (x, y): a north-south street runs along y
   const at = (vert: boolean, a: number, b: number): T => (vert ? [a, b] : [b, a]);
@@ -1014,11 +1014,11 @@ function addWalkways(m: GameMap, blocks: number, forceRail = false): void {
   // pillars on the pavement; the railway has stations, platforms reached by stairs.
   if (blocks >= TRANSIT_MIN || forceRail) addTransit();
   function addTransit(): void {
-    const trng = seedRng((m.seed ^ 0x7a1_c0de) >>> 0);
+    const trng = seedRng((map.seed ^ 0x7a1_c0de) >>> 0);
     const whole = (vert: boolean, c: number): boolean => {
-      const len = vert ? m.h : m.w;
-      if (c + ROAD_WIDTH >= (vert ? m.w : m.h) - 1) return false;
-      for (let b = 1; b < len - 1; b++) for (let a = c; a < c + ROAD_WIDTH; a++) if (!isRoad(...at(vert, a, b), m)) return false;
+      const len = vert ? map.h : map.w;
+      if (c + ROAD_WIDTH >= (vert ? map.w : map.h) - 1) return false;
+      for (let b = 1; b < len - 1; b++) for (let a = c; a < c + ROAD_WIDTH; a++) if (!isRoad(...at(vert, a, b), map)) return false;
       return true;
     };
     const pick = (vert: boolean): number => {
@@ -1035,40 +1035,40 @@ function addWalkways(m: GameMap, blocks: number, forceRail = false): void {
     }
     const skyC = forceRail ? -1 : pick(!railVert);
     const line = (vert: boolean, c: number, h: number): Transit => {
-      const len = vert ? m.h : m.w;
+      const len = vert ? map.h : map.w;
       // nothing else raised along this street
       for (let b = 0; b < len; b++) {
         for (let a = c - 2; a <= c + ROAD_WIDTH + 1; a++) {
           const [x, y] = at(vert, a, b);
-          if (inBounds(m, x, y)) used[y * m.w + x] = 1;
+          if (inBounds(map, x, y)) used[y * map.w + x] = 1;
         }
       }
       return { vert, c, h, stations: [] };
     };
-    const pillars = (t: Transit): void => {
-      const len = t.vert ? m.h : m.w;
+    const pillars = (line: Transit): void => {
+      const len = line.vert ? map.h : map.w;
       for (let b = PILLAR_EVERY >> 1; b < len - 1; b += PILLAR_EVERY) {
-        for (const a of [t.c - 1, t.c + ROAD_WIDTH]) {
-          const [x, y] = at(t.vert, a, b);
+        for (const a of [line.c - 1, line.c + ROAD_WIDTH]) {
+          const [x, y] = at(line.vert, a, b);
           if (!open(x, y)) continue;
-          const i = y * m.w + x;
-          if (isRoad(x, y, m) || m.blocked[i] || roof[i] || stair[i] || deck[i] || (m.park && m.park[i])) continue;
-          m.blocked[i] = 1;
-          m.height[i] = t.h;
-          if (m.low) m.low[i] = 0;
+          const i = y * map.w + x;
+          if (isRoad(x, y, map) || map.blocked[i] || roof[i] || stair[i] || deck[i] || (map.park && map.park[i])) continue;
+          map.blocked[i] = 1;
+          map.height[i] = line.h;
+          if (map.low) map.low[i] = 0;
         }
       }
     };
     const clearGround = ([x, y]: T): boolean => {
-      const i = y * m.w + x;
-      return open(x, y) && !isRoad(x, y, m) && !m.blocked[i] && !roof[i] && !stair[i];
+      const i = y * map.w + x;
+      return open(x, y) && !isRoad(x, y, map) && !map.blocked[i] && !roof[i] && !stair[i];
     };
     if (railC >= 0) {
       const t = line(railVert, railC, RAIL_HEIGHT);
       // stations every other block (every block on the testing ground): a
       // platform on each side over the pavement and the kerb lane, beside its own
       // track, a stair head at each end and a stair beyond it
-      const segs = Math.floor(((railVert ? m.h : m.w) - 1 - ROAD_WIDTH) / P);
+      const segs = Math.floor(((railVert ? map.h : map.w) - 1 - ROAD_WIDTH) / P);
       for (let l = forceRail ? 0 : 1; l < segs; l += forceRail ? 1 : 2) {
         const first = nextInt(trng, 2) === 1;
         if (forceRail) {
@@ -1076,10 +1076,10 @@ function addWalkways(m: GameMap, blocks: number, forceRail = false): void {
           for (const pave of [railC - 1, railC + ROAD_WIDTH]) {
             for (let b = l * P + ROAD_WIDTH; b < (l + 1) * P; b++) {
               const [x, y] = at(railVert, pave, b);
-              const i = y * m.w + x;
-              if (open(x, y) && !isRoad(x, y, m) && m.blocked[i] && m.height[i] <= LOW_MAX && !(m.park && m.park[i]) && !roof[i]) {
-                m.blocked[i] = 0;
-                m.height[i] = 0;
+              const i = y * map.w + x;
+              if (open(x, y) && !isRoad(x, y, map) && map.blocked[i] && map.height[i] <= LOW_MAX && !(map.park && map.park[i]) && !roof[i]) {
+                map.blocked[i] = 0;
+                map.height[i] = 0;
               }
             }
           }
@@ -1094,7 +1094,7 @@ function addWalkways(m: GameMap, blocks: number, forceRail = false): void {
             const b0 = l * P + ROAD_WIDTH + 1 + cut;
             const b1 = (l + 1) * P - 2 - cut;
             const decks = [...rect(railVert, pave, pave, b0 + 1, b1 - 1), ...rect(railVert, kerb, kerb, b0, b1)];
-            if (decks.some(([x, y]) => !open(x, y) || (!isRoad(x, y, m) && m.blocked[y * m.w + x]) || (m.park && m.park[y * m.w + x]) || roof[y * m.w + x])) continue;
+            if (decks.some(([x, y]) => !open(x, y) || (!isRoad(x, y, map) && map.blocked[y * map.w + x]) || (map.park && map.park[y * map.w + x]) || roof[y * map.w + x])) continue;
             const heads = [at(railVert, pave, b0), at(railVert, pave, b1)];
             const lands = [at(railVert, pave, b0 - 1), at(railVert, pave, b1 + 1)];
             // the street is marked used, so check the ends here rather than with fits
@@ -1102,19 +1102,19 @@ function addWalkways(m: GameMap, blocks: number, forceRail = false): void {
             build({ decks, heads, landings: lands.map((x) => [x]) }, lands, RAIL_HEIGHT);
             roofs[roofs.length - 1].station = true;
             const [dx, dy] = at(railVert, kerb, (b0 + b1) >> 1);
-            t.stations.push({ b0, b1, east, roof: roofs.length, door: dy * m.w + dx });
+            t.stations.push({ b0, b1, east, roof: roofs.length, door: dy * map.w + dx });
             break;
           }
         }
       }
       pillars(t);
       if (forceRail) t.shuttle = true;
-      m.rail = t;
+      map.rail = t;
     }
     if (skyC >= 0) {
       const t = line(!railVert, skyC, SKYWAY_HEIGHT);
       pillars(t);
-      m.skyway = t;
+      map.skyway = t;
     }
   }
 
@@ -1124,9 +1124,9 @@ function addWalkways(m: GameMap, blocks: number, forceRail = false): void {
   // stair beside it.
   const face = (x: number, y: number): number => {
     if (!open(x, y)) return 0;
-    const i = y * m.w + x;
-    if (!m.blocked[i] || (m.low && m.low[i]) || (m.park && m.park[i]) || roof[i]) return 0;
-    return m.height[i];
+    const i = y * map.w + x;
+    if (!map.blocked[i] || (map.low && map.low[i]) || (map.park && map.park[i]) || roof[i]) return 0;
+    return map.height[i];
   };
   const cands: { vert: boolean; c: number; b: number; hgt: number }[] = [];
   for (const vert of [true, false]) {
@@ -1157,7 +1157,7 @@ function addWalkways(m: GameMap, blocks: number, forceRail = false): void {
   let made = 0;
   while (made < bridges && cands.length) {
     const { vert, c, b, hgt } = cands.splice(nextInt(rng, cands.length), 1)[0];
-    const p: Plan = {
+    const plan: Plan = {
       decks: rect(vert, c, c + ROAD_WIDTH - 1, b, b + 1),
       heads: [...rect(vert, c - 1, c - 1, b, b + 1), ...rect(vert, c + ROAD_WIDTH, c + ROAD_WIDTH, b, b + 1)],
       landings: [
@@ -1165,71 +1165,71 @@ function addWalkways(m: GameMap, blocks: number, forceRail = false): void {
         [at(vert, c + ROAD_WIDTH, b - 1), at(vert, c + ROAD_WIDTH, b + 2)],
       ],
     };
-    const picks = fits(p);
+    const picks = fits(plan);
     if (!picks) continue;
-    build(p, picks, hgt);
+    build(plan, picks, hgt);
     made++;
   }
-  if (deck.some((d) => d)) m.deck = deck;
+  if (deck.some((d) => d)) map.deck = deck;
   if (!roofs.length) {
-    m.roof = undefined;
-    m.stair = undefined;
-    m.roofs = undefined;
+    map.roof = undefined;
+    map.stair = undefined;
+    map.roofs = undefined;
   }
 }
 
 /** Obstacles up to this tall (decimetres) can be seen and shot over. */
 export const LOW_MAX = 16;
 
-function markLow(m: GameMap): void {
-  m.low = new Uint8Array(m.w * m.h);
-  for (let i = 0; i < m.w * m.h; i++) if (m.blocked[i] && m.height[i] <= LOW_MAX && m.height[i] > 6) m.low[i] = 1;
+function markLow(map: GameMap): void {
+  map.low = new Uint8Array(map.w * map.h);
+  for (let i = 0; i < map.w * map.h; i++) if (map.blocked[i] && map.height[i] <= LOW_MAX && map.height[i] > 6) map.low[i] = 1;
 }
 
 /** Blocks sight and fire: blocked and not a low obstacle. */
-export function isOpaque(m: GameMap, i: number): boolean {
-  return m.blocked[i] === 1 && !(m.low && m.low[i]);
+export function isOpaque(map: GameMap, i: number): boolean {
+  return map.blocked[i] === 1 && !(map.low && map.low[i]);
 }
 
 /**
  * Nearest walkable tile to (tx, ty) by Chebyshev rings, scanning in a fixed
  * order so ties resolve deterministically.
  */
-export function nearestWalkable(m: GameMap, tx: number, ty: number, layer = 0): [number, number] {
-  if (layer && !m.roofs?.[layer - 1]) layer = 0;
-  if (!isBlocked(m, tx, ty, layer)) return [tx, ty];
-  const maxR = Math.max(m.w, m.h);
+export function nearestWalkable(map: GameMap, tx: number, ty: number, layer = 0): [number, number] {
+  if (layer && !map.roofs?.[layer - 1]) layer = 0;
+  if (!isBlocked(map, tx, ty, layer)) return [tx, ty];
+  const maxR = Math.max(map.w, map.h);
   for (let r = 1; r < maxR; r++) {
     let best = -1;
     let bestD = Infinity;
     for (let y = ty - r; y <= ty + r; y++) {
       for (let x = tx - r; x <= tx + r; x++) {
         if (Math.max(Math.abs(x - tx), Math.abs(y - ty)) !== r) continue;
-        if (isBlocked(m, x, y, layer)) continue;
+        if (isBlocked(map, x, y, layer)) continue;
         const d = (x - tx) * (x - tx) + (y - ty) * (y - ty);
         if (d < bestD) {
           bestD = d;
-          best = y * m.w + x;
+          best = y * map.w + x;
         }
       }
     }
-    if (best >= 0) return [best % m.w, Math.floor(best / m.w)];
+    if (best >= 0) return [best % map.w, Math.floor(best / map.w)];
   }
-  return [m.spawnX, m.spawnY];
+  return [map.spawnX, map.spawnY];
 }
 
 /** True if a circle of radius r (mm) at (x, y) overlaps no blocked tile (square test). */
-export function circleFree(m: GameMap, x: number, y: number, r: number, layer = 0): boolean {
+export function circleFree(map: GameMap, x: number, y: number, r: number, layer = 0): boolean {
   const x0 = tileOf(x - r);
   const x1 = tileOf(x + r);
   const y0 = tileOf(y - r);
   const y1 = tileOf(y + r);
-  for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) if (isBlocked(m, tx, ty, layer)) return false;
+  for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) if (isBlocked(map, tx, ty, layer)) return false;
   return true;
 }
 
 /** True if a circle of radius r can sweep from (x0,y0) to (x1,y1) without touching walls. */
-export function segmentClear(m: GameMap, x0: number, y0: number, x1: number, y1: number, r: number, layer = 0): boolean {
+export function segmentClear(map: GameMap, x0: number, y0: number, x1: number, y1: number, r: number, layer = 0): boolean {
   const dx = x1 - x0;
   const dy = y1 - y0;
   const len = Math.max(Math.abs(dx), Math.abs(dy));
@@ -1237,7 +1237,7 @@ export function segmentClear(m: GameMap, x0: number, y0: number, x1: number, y1:
   for (let i = 0; i <= steps; i++) {
     const px = x0 + Math.trunc((dx * i) / steps);
     const py = y0 + Math.trunc((dy * i) / steps);
-    if (!circleFree(m, px, py, r, layer)) return false;
+    if (!circleFree(map, px, py, r, layer)) return false;
   }
   return true;
 }

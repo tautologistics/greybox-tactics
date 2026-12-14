@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AWARE, POLICE_RESPONSE } from '../src/content/combat.ts';
-import { ACTORS, TUNABLES, applyChanges, changes, defaultValue, rawValue, resetOne, setShown, shown } from '../src/client/tuning.ts';
+import { ACTORS, TUNABLES, applyChanges, changes, defaultValue, rawValue, resetOne, setShown, displayValue } from '../src/client/tuning.ts';
 
 describe('tuning list', () => {
   it('points every entry at a whole-number field, with unique ids and known actors', () => {
@@ -18,7 +18,7 @@ describe('tuning list', () => {
 
   it('shows everyday units and writes back the sim value live', () => {
     const hold = TUNABLES.find((t) => t.id === 'AWARE.hold')!;
-    expect(shown(hold, AWARE.hold)).toBe(2); // 40 ticks
+    expect(displayValue(hold, AWARE.hold)).toBe(2); // 40 ticks
     setShown(hold, 3.5);
     expect(AWARE.hold).toBe(70);
     const delay = TUNABLES.find((t) => t.id === 'POLICE.delay')!;

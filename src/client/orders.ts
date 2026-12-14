@@ -46,8 +46,8 @@ export function makeCmd(x: number, z: number, facing?: [number, number], queue =
 }
 
 export function previewFor(x: number, z: number, facing?: [number, number], queue = false): MovePlan | null {
-  const c = makeCmd(x, z, facing, queue);
-  return planMove(game.world, c.ids, c.x, c.y, c.formation, c.spacing, c.fx, c.fy, queue);
+  const move = makeCmd(x, z, facing, queue);
+  return planMove(game.world, move.ids, move.x, move.y, move.formation, move.spacing, move.fx, move.fy, queue);
 }
 
 /** Whether the next order adds a waypoint. Shift (mouse) or route mode (touch). */
@@ -61,13 +61,13 @@ export function wantQueue(shift: boolean): boolean {
 export function hostileNear(x: number, z: number, reach = 1.6): number | null {
   let best: number | null = null;
   let bd = reach * reach;
-  for (const u of game.world.units) {
-    if ((u.kind !== HOSTILE && u.kind !== POLICE) || u.hp <= 0) continue;
-    if (!intelShown(game.world, settings.fogMode, u.x, u.y)) continue;
-    const d = (mm(u.x) - x) ** 2 + (mm(u.y) - z) ** 2;
+  for (const unit of game.world.units) {
+    if ((unit.kind !== HOSTILE && unit.kind !== POLICE) || unit.hp <= 0) continue;
+    if (!intelShown(game.world, settings.fogMode, unit.x, unit.y)) continue;
+    const d = (mm(unit.x) - x) ** 2 + (mm(unit.y) - z) ** 2;
     if (d < bd) {
       bd = d;
-      best = u.id;
+      best = unit.id;
     }
   }
   return best;
@@ -77,23 +77,23 @@ export function hostileNear(x: number, z: number, reach = 1.6): number | null {
 export function dropNear(x: number, z: number, reach = 1.2): number | null {
   let best: number | null = null;
   let bd = reach * reach;
-  for (const d of game.world.drops) {
-    if (!intelShown(game.world, settings.fogMode, d.x, d.y)) continue;
-    const dd = (mm(d.x) - x) ** 2 + (mm(d.y) - z) ** 2;
+  for (const drop of game.world.drops) {
+    if (!intelShown(game.world, settings.fogMode, drop.x, drop.y)) continue;
+    const dd = (mm(drop.x) - x) ** 2 + (mm(drop.y) - z) ** 2;
     if (dd < bd) {
       bd = dd;
-      best = d.id;
+      best = drop.id;
     }
   }
   return best;
 }
 
-export function attack(target: number): void {
+export function orderAttack(target: number): void {
   if (selected.size === 0) return;
   issue(game.world, { t: 'attack', ids: [...selected].sort((a, b) => a - b), target });
-  const t = unitById(game.world, target)!;
-  scene.flashMarker(mm(t.x), mm(t.y));
-  toast(`Attack: ${WEAPONS[t.weapon]?.label ?? 'armed'} ${t.kind === POLICE ? 'officer' : 'hostile'}`);
+  const foe = unitById(game.world, target)!;
+  scene.flashMarker(mm(foe.x), mm(foe.y));
+  toast(`Attack: ${WEAPONS[foe.weapon]?.label ?? 'armed'} ${foe.kind === POLICE ? 'officer' : 'hostile'}`);
 }
 
 export function setStance(s: number): void {
@@ -139,9 +139,9 @@ export function giveDuty(x: number, z: number, radius = 0): void {
   refreshButtons();
   // fire here on a target aims at where it stands
   const h = d === 1 ? hostileNear(x, z) : null;
-  const t = h !== null ? unitById(game.world, h) : undefined;
-  const px = t ? t.x : Math.round(x * 1000);
-  const py = t ? t.y : Math.round(z * 1000);
+  const target = h !== null ? unitById(game.world, h) : undefined;
+  const px = target ? target.x : Math.round(x * 1000);
+  const py = target ? target.y : Math.round(z * 1000);
   issue(game.world, {
     t: 'duty',
     ids: [...selected].sort((a, b) => a - b),
@@ -154,14 +154,14 @@ export function giveDuty(x: number, z: number, radius = 0): void {
   toast(`${DUTY_NAMES[d]}: ${Math.round(r / 1000)} m ${d === 1 ? 'zone' : 'ring'}${game.paused ? ' (paused: press ▶ to carry on)' : ''}`);
 }
 
-export function order(x: number, z: number, facing?: [number, number], queue = false): void {
+export function orderMove(x: number, z: number, facing?: [number, number], queue = false): void {
   if (selected.size === 0 || !inMap(x, z)) return;
   if (game.dutyArmed) return giveDuty(x, z);
   if (!facing && !queue) {
     const car = carAt(x, z);
     if (car) return enterCar(car);
     const h = hostileNear(x, z);
-    if (h !== null) return attack(h);
+    if (h !== null) return orderAttack(h);
     const loot = bodyLoot(x, z);
     if (loot.length > 1) return openLoot(loot);
     if (loot.length === 1) return pickup(loot[0].id);
@@ -185,8 +185,8 @@ export function order(x: number, z: number, facing?: [number, number], queue = f
 /** Hold or release the selection; with nobody selected, release everyone held. */
 export function toggleHold(): void {
   const alive = (id: number) => {
-    const u = unitById(game.world, id);
-    return !!u && u.hp > 0 && u.kind === AGENT;
+    const unit = unitById(game.world, id);
+    return !!unit && unit.hp > 0 && unit.kind === AGENT;
   };
   let ids = [...selected].filter(alive);
   if (!ids.length) {

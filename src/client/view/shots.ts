@@ -145,7 +145,7 @@ export class Gunfire {
 
   private syncHitMarks(visible: (x: number, y: number) => boolean): void {
     const world = this.view.world;
-    const q = this.view.cameraQuat;
+    const quat = this.view.cameraQuat;
     let n = 0;
     for (const shot of world.shots) {
       if (n + 2 > MARKS_MAX) break;
@@ -159,13 +159,13 @@ export class Gunfire {
         const tint = target && target.kind === AGENT ? [1, 0.25, 0.2] : [1, 1, 1];
         // an X: two thin bars at right angles, facing the screen
         for (const angle of [Math.PI / 4, -Math.PI / 4]) {
-          scratch.quat.copy(q).multiply(scratch.quat2.setFromAxisAngle(Z_AXIS, angle));
+          scratch.quat.copy(quat).multiply(scratch.quat2.setFromAxisAngle(Z_AXIS, angle));
           this.hitMarks.setMatrixAt(n, scratch.matrix.compose(at, scratch.quat, scratch.scale.set(size, 0.07, 1)));
           this.hitMarks.setColorAt(n++, scratch.color.setRGB(tint[0] * b, tint[1] * b, tint[2] * b));
         }
       } else {
         const size = 0.12 + age * 0.03;
-        this.hitMarks.setMatrixAt(n, scratch.matrix.compose(at, q, scratch.scale.set(size, size, 1)));
+        this.hitMarks.setMatrixAt(n, scratch.matrix.compose(at, quat, scratch.scale.set(size, size, 1)));
         this.hitMarks.setColorAt(n++, scratch.color.setRGB(0.6 * b, 0.55 * b, 0.45 * b));
       }
     }
@@ -183,7 +183,7 @@ export class Gunfire {
   /** Every frame: age the flashes and their lights, and turn the sprites to face the camera. */
   animate(dt: number): void {
     for (const light of this.lights) if (light.intensity > 0) light.intensity = Math.max(0, light.intensity - dt * (FLASH_BRIGHTNESS / FLASH_LIGHT_LIFE));
-    const q = this.view.cameraQuat;
+    const quat = this.view.cameraQuat;
     const right = this.view.cameraRight;
     const up = this.view.cameraUp;
     const f = this.flashData;
@@ -197,14 +197,14 @@ export class Gunfire {
       const size = f[k + 5];
       // a round glow at the muzzle, flickering a little
       const flicker = 0.85 + (0.3 * ((i * 7919 + Math.floor(age * 240)) % 5)) / 4;
-      this.flashSprites.setMatrixAt(n, scratch.matrix.compose(scratch.pos.set(f[k], f[k + 1], f[k + 2]), q, scratch.scale.set(size * flicker, size * flicker, 1)));
+      this.flashSprites.setMatrixAt(n, scratch.matrix.compose(scratch.pos.set(f[k], f[k + 1], f[k + 2]), quat, scratch.scale.set(size * flicker, size * flicker, 1)));
       this.flashSprites.setColorAt(n++, scratch.color.setRGB(1 * life, 0.85 * life, 0.55 * life));
       // a short flare towards the target, turned to match its direction on screen
       scratch.vec.set(f[k + 3], 0, f[k + 4]);
       const angle = Math.atan2(scratch.vec.dot(up), scratch.vec.dot(right));
       const length = size * 2.2;
       scratch.pos.set(f[k] + f[k + 3] * length * 0.4, f[k + 1], f[k + 2] + f[k + 4] * length * 0.4);
-      scratch.quat.copy(q).multiply(scratch.quat2.setFromAxisAngle(Z_AXIS, angle));
+      scratch.quat.copy(quat).multiply(scratch.quat2.setFromAxisAngle(Z_AXIS, angle));
       this.flashSprites.setMatrixAt(n, scratch.matrix.compose(scratch.pos, scratch.quat, scratch.scale.set(length, size * 0.45, 1)));
       this.flashSprites.setColorAt(n++, scratch.color.setRGB(1 * life, 0.7 * life, 0.3 * life));
     }

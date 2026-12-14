@@ -19,15 +19,15 @@ import { intelShown } from './visibility.ts';
  * the tap, or the body a tapped drop fell from. Empty when there is none.
  */
 export function bodyLoot(x: number, z: number, reach = 1.6): Drop[] {
-  const seen = (d: Drop): boolean => intelShown(game.world, settings.fogMode, d.x, d.y);
+  const seen = (drop: Drop): boolean => intelShown(game.world, settings.fogMode, drop.x, drop.y);
   let from = 0;
   let bd = reach * reach;
-  for (const u of game.world.units) {
-    if (u.hp > 0 || !game.world.drops.some((d) => d.from === u.id)) continue;
-    const dd = (mm(u.x) - x) ** 2 + (mm(u.y) - z) ** 2;
+  for (const unit of game.world.units) {
+    if (unit.hp > 0 || !game.world.drops.some((d) => d.from === unit.id)) continue;
+    const dd = (mm(unit.x) - x) ** 2 + (mm(unit.y) - z) ** 2;
     if (dd < bd) {
       bd = dd;
-      from = u.id;
+      from = unit.id;
     }
   }
   if (!from) {
@@ -41,15 +41,15 @@ export function bodyLoot(x: number, z: number, reach = 1.6): Drop[] {
 }
 
 /** Who a pick-up list goes to: the selected agent nearest the body, else the nearest living agent. */
-export function looter(d: Drop): Unit | undefined {
-  const pool = agents(game.world).filter((u) => u.hp > 0 && !u.ride && (selected.size === 0 || selected.has(u.id)));
+export function looter(drop: Drop): Unit | undefined {
+  const pool = agents(game.world).filter((other) => other.hp > 0 && !other.ride && (selected.size === 0 || selected.has(other.id)));
   let best: Unit | undefined;
   let bd = Infinity;
-  for (const u of pool) {
-    const dd = (u.x - d.x) ** 2 + (u.y - d.y) ** 2;
+  for (const unit of pool) {
+    const dd = (unit.x - drop.x) ** 2 + (unit.y - drop.y) ** 2;
     if (dd < bd) {
       bd = dd;
-      best = u;
+      best = unit;
     }
   }
   return best;
@@ -57,48 +57,48 @@ export function looter(d: Drop): Unit | undefined {
 
 /** Open the pick-up list for the weapons by one body. */
 export function openLoot(drops: Drop[]): void {
-  const a = looter(drops[0]);
-  if (!a) {
+  const agent = looter(drops[0]);
+  if (!agent) {
     toast('Nobody free to pick these up');
     return;
   }
   game.lootDrops = drops;
-  game.lootAgent = a.id;
+  game.lootAgent = agent.id;
   renderLoot();
   openSheet('lootSheet');
 }
 
 export function renderLoot(): void {
-  const a = unitById(game.world, game.lootAgent);
+  const agent = unitById(game.world, game.lootAgent);
   const box = $('lootList');
   box.textContent = '';
-  if (!a) return;
-  const b = a.build >= 0 ? AGENT_BUILDS[a.build] : undefined;
-  $('lootWho').textContent = `${b ? b.label : 'Agent'} carries ${loadOf(a)} of ${capacityOf(a)} kg, ${a.inv.length} of ${CARRY_MAX} slots. Pick what to take; each pick is fetched in turn.`;
-  let kg = loadOf(a);
-  let n = a.inv.length;
-  const have = new Set(a.inv);
-  for (const d of game.lootDrops) {
-    const wk = WEAPONS[d.weapon];
+  if (!agent) return;
+  const build = agent.build >= 0 ? AGENT_BUILDS[agent.build] : undefined;
+  $('lootWho').textContent = `${build ? build.label : 'Agent'} carries ${loadOf(agent)} of ${capacityOf(agent)} kg, ${agent.inv.length} of ${CARRY_MAX} slots. Pick what to take; each pick is fetched in turn.`;
+  let kg = loadOf(agent);
+  let n = agent.inv.length;
+  const have = new Set(agent.inv);
+  for (const drop of game.lootDrops) {
+    const wk = WEAPONS[drop.weapon];
     const row = document.createElement('label');
     row.className = 'lootRow';
     const cb = document.createElement('input');
     cb.type = 'checkbox';
-    cb.dataset.drop = String(d.id);
+    cb.dataset.drop = String(drop.id);
     let why = '';
-    if (have.has(d.weapon)) why = 'already has one';
+    if (have.has(drop.weapon)) why = 'already has one';
     else if (n >= CARRY_MAX) why = 'no free slot';
-    else if (kg + wk.kg > capacityOf(a)) why = 'too heavy';
-    cb.disabled = why !== '' || !canCarry(a, d.weapon);
+    else if (kg + wk.kg > capacityOf(agent)) why = 'too heavy';
+    cb.disabled = why !== '' || !canCarry(agent, drop.weapon);
     // tick what fits, in order, so one press takes the sensible set
     if (!cb.disabled) {
       cb.checked = true;
       kg += wk.kg;
       n++;
-      have.add(d.weapon);
+      have.add(drop.weapon);
     }
     cb.addEventListener('change', renderLootCount);
-    row.append(cb, ` ${wk.label}: ${d.ammo} rounds, ${wk.kg} kg${why ? ` (${why})` : ''}`);
+    row.append(cb, ` ${wk.label}: ${drop.ammo} rounds, ${wk.kg} kg${why ? ` (${why})` : ''}`);
     box.append(row);
   }
   renderLootCount();
@@ -115,8 +115,8 @@ export function takeLoot(): void {
   closeSheets();
   if (!ids.length || !unitById(game.world, game.lootAgent)) return;
   issue(game.world, { t: 'loot', ids: [game.lootAgent], drops: ids });
-  const d = game.world.drops.find((v) => v.id === ids[0]);
-  if (d) scene.flashMarker(mm(d.x), mm(d.y));
+  const drop = game.world.drops.find((v) => v.id === ids[0]);
+  if (drop) scene.flashMarker(mm(drop.x), mm(drop.y));
   toast(`Fetching ${ids.length} weapon${ids.length > 1 ? 's' : ''}`);
 }
 

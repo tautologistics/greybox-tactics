@@ -12,18 +12,18 @@ export const kitKg = (kit: readonly number[]): number => kit.reduce((n, k) => n 
 export function renderSquadSheet(): void {
   const box = $('squadCards');
   box.innerHTML = '';
-  settings.squad.forEach((q, i) => {
-    const b = AGENT_BUILDS[q.build] ?? AGENT_BUILDS[0];
-    const kit = fitKit(q.build, q.kit ?? b.kit);
-    const cap = capacity(b);
+  settings.squad.forEach((member, i) => {
+    const build = AGENT_BUILDS[member.build] ?? AGENT_BUILDS[0];
+    const kit = fitKit(member.build, member.kit ?? build.kit);
+    const cap = capacity(build);
     const card = document.createElement('div');
     card.className = 'agentCard';
     const head = document.createElement('div');
     head.className = 'head';
-    head.innerHTML = `<b>Agent ${i + 1}: ${b.label}</b><span class="blurb">${b.blurb}</span>`;
+    head.innerHTML = `<b>Agent ${i + 1}: ${build.label}</b><span class="blurb">${build.blurb}</span>`;
     const pick = document.createElement('select');
     pick.setAttribute('aria-label', `Agent ${i + 1} build`);
-    AGENT_BUILDS.forEach((ob, j) => pick.add(new Option(ob.label, String(j), false, j === q.build)));
+    AGENT_BUILDS.forEach((ob, j) => pick.add(new Option(ob.label, String(j), false, j === member.build)));
     pick.addEventListener('change', () => {
       const nb = Number(pick.value);
       settings.squad[i] = { build: nb, kit: [...AGENT_BUILDS[nb].kit] };
@@ -35,7 +35,7 @@ export function renderSquadSheet(): void {
     const stats = document.createElement('div');
     stats.className = 'statRow';
     for (const k of STAT_KEYS) {
-      const v = b.stats[k];
+      const v = build.stats[k];
       const label = document.createElement('span');
       label.textContent = STAT_LABELS[k];
       const pips = document.createElement('div');
@@ -63,7 +63,7 @@ export function renderSquadSheet(): void {
       btn.title = on ? (kit[0] === k ? 'In hand: tap to drop' : 'Packed: tap to drop') : btn.disabled ? 'Too heavy for this agent with the rest of the kit' : 'Tap to pack';
       btn.addEventListener('click', () => {
         const next = on ? kit.filter((x) => x !== k) : [...kit, k];
-        settings.squad[i] = { build: q.build, kit: next };
+        settings.squad[i] = { build: member.build, kit: next };
         saveSettings();
         renderSquadSheet();
       });

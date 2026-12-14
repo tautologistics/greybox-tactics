@@ -80,11 +80,11 @@ export class OverheadMarks {
   /** Put one small mark beside the bar, `side` metres to its right on screen (negative: left). */
   private place(index: number, side: number, width: number, height: number, fillColour: number, backingW: number, backingH: number, backingColour = BACKING): void {
     const right = this.view.cameraRight;
-    const q = this.view.cameraQuat;
+    const quat = this.view.cameraQuat;
     scratch.pos.set(this.x + right.x * side, this.y + BAR_LIFT + right.y * side, this.z + right.z * side);
-    this.fill.setMatrixAt(index, scratch.matrix.compose(scratch.pos, q, scratch.scale.set(width, height, 1)));
+    this.fill.setMatrixAt(index, scratch.matrix.compose(scratch.pos, quat, scratch.scale.set(width, height, 1)));
     this.fill.setColorAt(index, scratch.color.setHex(fillColour));
-    this.backing.setMatrixAt(index, scratch.matrix.compose(scratch.pos, q, scratch.scale.set(backingW, backingH, 1)));
+    this.backing.setMatrixAt(index, scratch.matrix.compose(scratch.pos, quat, scratch.scale.set(backingW, backingH, 1)));
     this.backing.setColorAt(index, scratch.color.setHex(backingColour));
   }
 
@@ -94,13 +94,13 @@ export class OverheadMarks {
     const fillWidth = Math.max(0.001, BAR_WIDTH * fraction);
     // the backing stays centred; the fill shrinks towards the left end
     const right = this.view.cameraRight;
-    const q = this.view.cameraQuat;
+    const quat = this.view.cameraQuat;
     const y = this.y + BAR_LIFT;
-    this.backing.setMatrixAt(this.next, scratch.matrix.compose(scratch.pos.set(this.x, y, this.z), q, scratch.scale.set(BAR_WIDTH + 0.06, BAR_HEIGHT + 0.06, 1)));
+    this.backing.setMatrixAt(this.next, scratch.matrix.compose(scratch.pos.set(this.x, y, this.z), quat, scratch.scale.set(BAR_WIDTH + 0.06, BAR_HEIGHT + 0.06, 1)));
     this.backing.setColorAt(this.next, scratch.color.setHex(selected ? 0x0a3d5c : BACKING));
     const shift = -(BAR_WIDTH - fillWidth) / 2;
     scratch.pos.set(this.x + right.x * shift, y + right.y * shift, this.z + right.z * shift);
-    this.fill.setMatrixAt(this.next, scratch.matrix.compose(scratch.pos, q, scratch.scale.set(fillWidth, BAR_HEIGHT, 1)));
+    this.fill.setMatrixAt(this.next, scratch.matrix.compose(scratch.pos, quat, scratch.scale.set(fillWidth, BAR_HEIGHT, 1)));
     this.fill.setColorAt(this.next, scratch.color.setHSL(0.33 * fraction, 0.85, 0.5));
     this.next++;
     if (!cover) return;
@@ -122,13 +122,13 @@ export class OverheadMarks {
     }
     const fillWidth = Math.max(0.001, BAR_WIDTH * fraction);
     const right = this.view.cameraRight;
-    const q = this.view.cameraQuat;
+    const quat = this.view.cameraQuat;
     const y = this.y + BAR_LIFT - 0.12;
     const shift = -(BAR_WIDTH - fillWidth) / 2;
     scratch.pos.set(this.x + right.x * shift, y + right.y * shift, this.z + right.z * shift);
-    this.fill.setMatrixAt(this.next, scratch.matrix.compose(scratch.pos, q, scratch.scale.set(fillWidth, 0.05, 1)));
+    this.fill.setMatrixAt(this.next, scratch.matrix.compose(scratch.pos, quat, scratch.scale.set(fillWidth, 0.05, 1)));
     this.fill.setColorAt(this.next, scratch.color.setHex(colour));
-    this.backing.setMatrixAt(this.next, scratch.matrix.compose(scratch.pos.set(this.x, y, this.z), q, scratch.scale.set(BAR_WIDTH + 0.04, 0.09, 1)));
+    this.backing.setMatrixAt(this.next, scratch.matrix.compose(scratch.pos.set(this.x, y, this.z), quat, scratch.scale.set(BAR_WIDTH + 0.04, 0.09, 1)));
     this.backing.setColorAt(this.next, scratch.color.setHex(BACKING));
     this.next++;
   }

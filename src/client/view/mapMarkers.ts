@@ -54,7 +54,7 @@ export class MapMarkers {
     const beacon = this.extractBeacon;
     target.visible = extract.visible = beacon.visible = !!mission;
     if (!mission) return;
-    const i = world.units.findIndex((u) => u.id === mission.target);
+    const i = world.units.findIndex((other) => other.id === mission.target);
     const unit = i >= 0 ? world.units[i] : undefined;
     if (mission.state === MISSION_RUNNING && unit && unit.hp > 0) {
       let x = mission.postX;
@@ -82,7 +82,7 @@ export class MapMarkers {
     const world = this.view.world;
     let n = 0;
     for (const zone of world.zones) {
-      if (!world.units.some((u) => u.kind === HOSTILE && u.group === zone.group && u.hp > 0)) continue;
+      if (!world.units.some((other) => other.kind === HOSTILE && other.group === zone.group && other.hp > 0)) continue;
       if (!zoneShown(world, this.view.fogMode, zone)) continue;
       const radii = [ZONE.radius, (ZONE.radius * ZONE.warnPct) / 100, (ZONE.radius * ZONE.corePct) / 100];
       for (let k = 0; k < 3; k++) {

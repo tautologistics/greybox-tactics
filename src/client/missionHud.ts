@@ -6,7 +6,7 @@ import { MISSION_RUNNING, unitById, MISSION_EXTRACT, MISSION_WON, agents, EXTRAC
 import { settings } from './settings.ts';
 import { mm } from './view/kit.ts';
 import { toast } from './status.ts';
-import { jump } from './cameraViews.ts';
+import { jumpCameraTo } from './cameraViews.ts';
 import { rig } from './stage.ts';
 import { $ } from './dom.ts';
 import { setPaused } from './controls.ts';
@@ -17,9 +17,9 @@ export function objectiveAt(): [number, number] | null {
   const ms = game.world.mission;
   if (!ms) return null;
   if (ms.state === MISSION_RUNNING) {
-    const t = unitById(game.world, ms.target);
-    const seen = t && intelShown(game.world, settings.fogMode, t.x, t.y);
-    return seen && t ? [mm(t.x), mm(t.y)] : [mm(ms.postX), mm(ms.postY)];
+    const target = unitById(game.world, ms.target);
+    const seen = target && intelShown(game.world, settings.fogMode, target.x, target.y);
+    return seen && target ? [mm(target.x), mm(target.y)] : [mm(ms.postX), mm(ms.postY)];
   }
   return [mm(ms.ex), mm(ms.ey)];
 }
@@ -27,7 +27,7 @@ export function objectiveAt(): [number, number] | null {
 export function jumpToObjective(): void {
   const p = objectiveAt();
   if (!p) return toast('No mission in this city');
-  jump(p[0], p[1], Math.min(rig.t.dist, 50));
+  jumpCameraTo(p[0], p[1], Math.min(rig.t.dist, 50));
 }
 
 export function updateObjective(): void {
@@ -50,8 +50,8 @@ export function updateObjective(): void {
   el.className = `s${ms.state}`;
   // during extraction, count who is already there
   if (ms.state === MISSION_EXTRACT) {
-    const live = agents(game.world).filter((u) => u.hp > 0);
-    const there = live.filter((u) => Math.hypot(u.x - ms.ex, u.y - ms.ey) <= EXTRACT_RADIUS).length;
+    const live = agents(game.world).filter((unit) => unit.hp > 0);
+    const there = live.filter((unit) => Math.hypot(unit.x - ms.ex, unit.y - ms.ey) <= EXTRACT_RADIUS).length;
     $('objCount').textContent = `${there}/${live.length}`;
   } else $('objCount').textContent = '';
 }
@@ -68,7 +68,7 @@ export function watchMission(): void {
   }
   if (ms.state < MISSION_WON) return;
   const won = ms.state === MISSION_WON;
-  const live = agents(game.world).filter((u) => u.hp > 0).length;
+  const live = agents(game.world).filter((unit) => unit.hp > 0).length;
   const secs = Math.floor(ms.endTick / TICK_HZ);
   $('resultTitle').textContent = won ? 'Mission complete' : 'Mission failed';
   const lv = game.world.opts.level;

@@ -29,234 +29,234 @@ const STEP: Record<Unit, number> = { m: 0.5, s: 0.05, 'm/s': 0.1, '%': 1, pts: 1
 export const ACTORS = ['Gangs', 'Police', 'Agents', 'Everyone', 'Traffic', 'Weapons'];
 
 const list: Tunable[] = [];
-function add(actor: string, group: string, name: string, obj: object, key: string, unit: Unit, label: string, help: string, city = false): void {
+function addTunable(actor: string, group: string, name: string, obj: object, key: string, unit: Unit, label: string, help: string, city = false): void {
   list.push({ id: `${name}.${key}`, actor, group, label, help, obj: obj as Record<string, unknown>, key, unit, city });
 }
 
 // ---- gangs
 const gang = UNIT_TYPES[1];
-add('Gangs', 'Noticing', 'gang', gang, 'spot', 'm', 'Sight range', 'How far a gang member notices an agent in Ready stance. Covert and Aggressive scale it (see Agents > Stances).');
-add('Gangs', 'Noticing', 'GANG', GANG, 'closeNotice', 'm', 'Notice all round within', 'Closer than this, a gang member notices an agent whichever way it faces.');
-add('Gangs', 'Awareness', 'AWARE', AWARE, 'know', 'pts', 'Knows you on sight at', 'Meter level (out of 1000) from which the gang recognises Covert agents and attacks them.');
-add('Gangs', 'Awareness', 'AWARE', AWARE, 'suspect', 'pts', 'Suspicious at', 'Meter level from which the gang stops and its leader comes over to look.');
-add('Gangs', 'Awareness', 'AWARE', AWARE, 'gainFar', 'pts', 'Suspicion per look, far', 'Meter added per look (5 looks a second) at a Covert agent at the edge of sight, for watchful gangs.');
-add('Gangs', 'Awareness', 'AWARE', AWARE, 'gainNear', 'pts', 'Suspicion per look, close', 'Meter added per look at a Covert agent right next to them.');
-add('Gangs', 'Awareness', 'AWARE', AWARE, 'hold', 's', 'Memory before cooling', 'Out of sight this long before the meter starts to drain.');
-add('Gangs', 'Awareness', 'AWARE', AWARE, 'decay', 'pts/tick', 'Cooling rate', 'Meter drained per tick (20 a second) once the hunt is off and nobody sees you.');
-add('Gangs', 'Awareness', 'AWARE', AWARE, 'investigate', 'm', 'Comes to look until within', 'A suspicious squad walks over until this close to where it saw something.');
-add('Gangs', 'Hunting', 'GANG', GANG, 'search', 's', 'Gives up the hunt after', 'Hunting without seeing anyone this long sends the squad back to patrolling.');
-add('Gangs', 'Hunting', 'PACE', PACE, 'patrol', 'm/s', 'Patrol pace', 'Walking speed on patrol (police looking round use it too).');
-add('Gangs', 'Fighting', 'gang', gang, 'hp', 'hp', 'Health', 'Hit points of a gang member (next city).', true);
-add('Gangs', 'Fighting', 'gang', gang, 'tactics', '%', 'Target sense', '0 shoots whoever is closest; 100 picks the biggest threat in range.');
-add('Gangs', 'Guarded zones', 'ZONE', ZONE, 'radius', 'm', 'Zone radius', 'How far out a guarded zone (the target’s compound, gang hideouts) reaches.');
-add('Gangs', 'Guarded zones', 'ZONE', ZONE, 'warnPct', '%', 'Warning ring', 'Inner ring, as a share of the radius. Inside it suspicion fills faster still.');
-add('Gangs', 'Guarded zones', 'ZONE', ZONE, 'corePct', '%', 'Core', 'The heart of the zone, as a share of the radius. Inside it they attack on sight, Covert or not.');
-add('Gangs', 'Guarded zones', 'ZONE', ZONE, 'gainOuterPct', '%', 'Suspicion, outer ring', 'How fast suspicion fills in the outer ring, percent of normal (any defender watches, lookout or not).');
-add('Gangs', 'Guarded zones', 'ZONE', ZONE, 'gainWarnPct', '%', 'Suspicion, warning ring', 'How fast suspicion fills in the warning ring, percent of normal.');
-add('Gangs', 'Guarded zones', 'ZONE', ZONE, 'reachPct', '%', 'Sight inside the zone', 'How far defenders notice agents anywhere in their zone, percent of normal.');
-add('Gangs', 'Guarded zones', 'ZONE', ZONE, 'reactPct', '%', 'Reaction, set off in the core', 'Time to open fire when set off by an agent in the core, percent of normal.');
-add('Gangs', 'Guarded zones', 'ZONE', ZONE, 'huntPct', '%', 'Hunt length', 'How long defenders hunt before giving up, percent of the gang hunt time.');
-add('Gangs', 'Guarded zones', 'ZONE', ZONE, 'leash', 'm', 'Chase beyond the edge', 'Defenders never follow further than this past the zone’s edge.');
-add('Gangs', 'Lookouts', 'LOOKOUT', LOOKOUT, 'every', '', 'One lookout per this many squads', '1 gives every squad a lookout.', true);
-add('Gangs', 'Lookouts', 'LOOKOUT', LOOKOUT, 'reach', 'tiles', 'Roof search radius', 'Only roofs this close to where the squad starts.', true);
-add('Gangs', 'Lookouts', 'LOOKOUT', LOOKOUT, 'minHeight', 'dm', 'Lowest roof used', 'Roofs lower than this get no lookout.', true);
-add('Gangs', 'Lookouts', 'LOOKOUT', LOOKOUT, 'spotPct', '%', 'Height bonus on watch', 'Share of the roof-height sight bonus a lookout gets before it is alerted.');
-add('Gangs', 'Lookouts', 'LOOKOUT', LOOKOUT, 'aimPenalty', 'pts', 'Aim penalty', 'Hit chance taken off a lookout’s shots.');
-add('Gangs', 'Passing word', 'GANG_WORD', GANG_WORD, 'reach', 'm', 'Word reaches', 'Gang squads within this distance of a sighting hear about it (0 turns word off).');
-add('Gangs', 'Passing word', 'GANG_WORD', GANG_WORD, 'help', 'm', 'Come to help within', 'If the first gang is hunting, squads this close join the hunt.');
-add('Gangs', 'Passing word', 'GANG_WORD', GANG_WORD, 'delay', 's', 'Word takes', 'Time for word to get round.');
-add('Gangs', 'Passing word', 'GANG_WORD', GANG_WORD, 'meter', 'pts', 'Word gives awareness', 'Meter (out of 1000) a warned gang gets; 500 or more means it knows you on sight.');
-add('Gangs', 'Passing word', 'GANG_WORD', GANG_WORD, 'every', 's', 'Passes word at most every', 'How often one gang squad can spread the word.');
+addTunable('Gangs', 'Noticing', 'gang', gang, 'spot', 'm', 'Sight range', 'How far a gang member notices an agent in Ready stance. Covert and Aggressive scale it (see Agents > Stances).');
+addTunable('Gangs', 'Noticing', 'GANG', GANG, 'closeNotice', 'm', 'Notice all round within', 'Closer than this, a gang member notices an agent whichever way it faces.');
+addTunable('Gangs', 'Awareness', 'AWARE', AWARE, 'know', 'pts', 'Knows you on sight at', 'Meter level (out of 1000) from which the gang recognises Covert agents and attacks them.');
+addTunable('Gangs', 'Awareness', 'AWARE', AWARE, 'suspect', 'pts', 'Suspicious at', 'Meter level from which the gang stops and its leader comes over to look.');
+addTunable('Gangs', 'Awareness', 'AWARE', AWARE, 'gainFar', 'pts', 'Suspicion per look, far', 'Meter added per look (5 looks a second) at a Covert agent at the edge of sight, for watchful gangs.');
+addTunable('Gangs', 'Awareness', 'AWARE', AWARE, 'gainNear', 'pts', 'Suspicion per look, close', 'Meter added per look at a Covert agent right next to them.');
+addTunable('Gangs', 'Awareness', 'AWARE', AWARE, 'hold', 's', 'Memory before cooling', 'Out of sight this long before the meter starts to drain.');
+addTunable('Gangs', 'Awareness', 'AWARE', AWARE, 'decay', 'pts/tick', 'Cooling rate', 'Meter drained per tick (20 a second) once the hunt is off and nobody sees you.');
+addTunable('Gangs', 'Awareness', 'AWARE', AWARE, 'investigate', 'm', 'Comes to look until within', 'A suspicious squad walks over until this close to where it saw something.');
+addTunable('Gangs', 'Hunting', 'GANG', GANG, 'search', 's', 'Gives up the hunt after', 'Hunting without seeing anyone this long sends the squad back to patrolling.');
+addTunable('Gangs', 'Hunting', 'PACE', PACE, 'patrol', 'm/s', 'Patrol pace', 'Walking speed on patrol (police looking round use it too).');
+addTunable('Gangs', 'Fighting', 'gang', gang, 'hp', 'hp', 'Health', 'Hit points of a gang member (next city).', true);
+addTunable('Gangs', 'Fighting', 'gang', gang, 'tactics', '%', 'Target sense', '0 shoots whoever is closest; 100 picks the biggest threat in range.');
+addTunable('Gangs', 'Guarded zones', 'ZONE', ZONE, 'radius', 'm', 'Zone radius', 'How far out a guarded zone (the target’s compound, gang hideouts) reaches.');
+addTunable('Gangs', 'Guarded zones', 'ZONE', ZONE, 'warnPct', '%', 'Warning ring', 'Inner ring, as a share of the radius. Inside it suspicion fills faster still.');
+addTunable('Gangs', 'Guarded zones', 'ZONE', ZONE, 'corePct', '%', 'Core', 'The heart of the zone, as a share of the radius. Inside it they attack on sight, Covert or not.');
+addTunable('Gangs', 'Guarded zones', 'ZONE', ZONE, 'gainOuterPct', '%', 'Suspicion, outer ring', 'How fast suspicion fills in the outer ring, percent of normal (any defender watches, lookout or not).');
+addTunable('Gangs', 'Guarded zones', 'ZONE', ZONE, 'gainWarnPct', '%', 'Suspicion, warning ring', 'How fast suspicion fills in the warning ring, percent of normal.');
+addTunable('Gangs', 'Guarded zones', 'ZONE', ZONE, 'reachPct', '%', 'Sight inside the zone', 'How far defenders notice agents anywhere in their zone, percent of normal.');
+addTunable('Gangs', 'Guarded zones', 'ZONE', ZONE, 'reactPct', '%', 'Reaction, set off in the core', 'Time to open fire when set off by an agent in the core, percent of normal.');
+addTunable('Gangs', 'Guarded zones', 'ZONE', ZONE, 'huntPct', '%', 'Hunt length', 'How long defenders hunt before giving up, percent of the gang hunt time.');
+addTunable('Gangs', 'Guarded zones', 'ZONE', ZONE, 'leash', 'm', 'Chase beyond the edge', 'Defenders never follow further than this past the zone’s edge.');
+addTunable('Gangs', 'Lookouts', 'LOOKOUT', LOOKOUT, 'every', '', 'One lookout per this many squads', '1 gives every squad a lookout.', true);
+addTunable('Gangs', 'Lookouts', 'LOOKOUT', LOOKOUT, 'reach', 'tiles', 'Roof search radius', 'Only roofs this close to where the squad starts.', true);
+addTunable('Gangs', 'Lookouts', 'LOOKOUT', LOOKOUT, 'minHeight', 'dm', 'Lowest roof used', 'Roofs lower than this get no lookout.', true);
+addTunable('Gangs', 'Lookouts', 'LOOKOUT', LOOKOUT, 'spotPct', '%', 'Height bonus on watch', 'Share of the roof-height sight bonus a lookout gets before it is alerted.');
+addTunable('Gangs', 'Lookouts', 'LOOKOUT', LOOKOUT, 'aimPenalty', 'pts', 'Aim penalty', 'Hit chance taken off a lookout’s shots.');
+addTunable('Gangs', 'Passing word', 'GANG_WORD', GANG_WORD, 'reach', 'm', 'Word reaches', 'Gang squads within this distance of a sighting hear about it (0 turns word off).');
+addTunable('Gangs', 'Passing word', 'GANG_WORD', GANG_WORD, 'help', 'm', 'Come to help within', 'If the first gang is hunting, squads this close join the hunt.');
+addTunable('Gangs', 'Passing word', 'GANG_WORD', GANG_WORD, 'delay', 's', 'Word takes', 'Time for word to get round.');
+addTunable('Gangs', 'Passing word', 'GANG_WORD', GANG_WORD, 'meter', 'pts', 'Word gives awareness', 'Meter (out of 1000) a warned gang gets; 500 or more means it knows you on sight.');
+addTunable('Gangs', 'Passing word', 'GANG_WORD', GANG_WORD, 'every', 's', 'Passes word at most every', 'How often one gang squad can spread the word.');
 
 // ---- police
 const cop = UNIT_TYPES[2];
 const P = POLICE_RESPONSE;
-add('Police', 'Response', 'POLICE', P, 'delay', 's', 'Arrives after', 'From the first report of trouble to the squad stepping out of the car.');
-add('Police', 'Response', 'POLICE', P, 'squad', '', 'Officers per car', 'Officers in each squad.');
-add('Police', 'Response', 'POLICE', P, 'max', '', 'Most officers at once', 'No new squads while this many are on the streets.');
-add('Police', 'Response', 'POLICE', P, 'arriveMin', 'm', 'Car stops at least', 'The car stops at least this far from the scene, out of sight if it can.');
-add('Police', 'Response', 'POLICE', P, 'arriveMax', 'm', 'Car stops at most', 'And no further than this.');
-add('Police', 'Response', 'POLICE', P, 'stay', 's', 'Stays on a quiet scene', 'How long a squad looks round a quiet scene before leaving.');
-add('Police', 'Response', 'POLICE', P, 'scene', 'm', 'Fresh trouble keeps them within', 'New trouble this close to a squad on the scene keeps it there.');
-add('Police', 'Awareness', 'POLICE_AWARE', POLICE_AWARE, 'gainFar', 'pts', 'Suspicion per look, far', 'Meter added per look at an Aggressive agent at the edge of sight. Covert agents add nothing. Thresholds and cooling are the gangs\' (Gangs > Awareness).');
-add('Police', 'Awareness', 'POLICE_AWARE', POLICE_AWARE, 'gainNear', 'pts', 'Suspicion per look, close', 'Meter added per look at an Aggressive agent right next to them.');
-add('Police', 'Awareness', 'POLICE_AWARE', POLICE_AWARE, 'readyPct', '%', 'Suspicion of Ready agents', 'How suspicious police get of Ready agents, percent of Aggressive. 0: carrying openly is no crime.');
-add('Police', 'Wanted', 'POLICE', P, 'wanted', 's', 'Wanted for', 'Anyone seen firing is wanted this long. Gangs also recognise a Covert agent who fired within this time.');
-add('Police', 'Wanted', 'POLICE', P, 'search', 's', 'Gives up the hunt after', 'How long officers hunt a wanted unit they have lost sight of.');
-add('Police', 'Wanted', 'cop', cop, 'spot', 'm', 'Sight range', 'How far an officer notices a wanted agent in Ready stance.');
-add('Police', 'Crowd control', 'POLICE', P, 'cordon', 'm', 'Cordon radius', 'Officers keep bystanders this far back from a scene.');
-add('Police', 'Crowd control', 'POLICE', P, 'clearReach', 'm', 'Moves people within', 'Officers move along bystanders this close to them.');
-add('Police', 'Fighting', 'cop', cop, 'hp', 'hp', 'Health', 'Hit points of an officer (next squad).');
-add('Police', 'Fighting', 'cop', cop, 'tactics', '%', 'Target sense', '0 shoots whoever is closest; 100 picks the biggest threat in range.');
-add('Police', 'Wanted level', 'HEAT', POLICE_HEAT, 'hitCivilian', 'pts', 'Points per civilian hit', 'Wanted points an agent earns for each hit on a civilian.');
-add('Police', 'Wanted level', 'HEAT', POLICE_HEAT, 'killCivilian', 'pts', 'Points per civilian killed', 'Extra wanted points when the hit kills.');
-add('Police', 'Wanted level', 'HEAT', POLICE_HEAT, 'hitOfficer', 'pts', 'Points per officer hit', 'Wanted points for each hit on an officer.');
-add('Police', 'Wanted level', 'HEAT', POLICE_HEAT, 'killOfficer', 'pts', 'Points per officer killed', 'Extra wanted points when the hit kills an officer.');
-add('Police', 'Wanted level', 'HEAT', POLICE_HEAT, 'killGang', 'pts', 'Points per gang member killed', 'Extra wanted points for killing a gang member.');
-add('Police', 'Wanted level', 'HEAT_AT', POLICE_HEAT.at, '2', 'pts', '2 stars at', 'Wanted points that reach 2 stars.');
-add('Police', 'Wanted level', 'HEAT_AT', POLICE_HEAT.at, '3', 'pts', '3 stars at', 'Wanted points that reach 3 stars.');
-add('Police', 'Wanted level', 'HEAT_AT', POLICE_HEAT.at, '4', 'pts', '4 stars at', 'Wanted points that reach 4 stars.');
-add('Police', 'Wanted level', 'HEAT', POLICE_HEAT, 'cool', 's', 'Quiet before stars drain', 'With no agent wanted this long, the points start to drain.');
-add('Police', 'Wanted level', 'HEAT', POLICE_HEAT, 'drain', 'pts/tick', 'Drain rate', 'Points lost per tick (20 a second) once quiet.');
-add('Police', 'Escalation', 'HEAT_SQUAD', POLICE_HEAT.squad, '2', '', 'Squad size at 2 stars', 'Officers per car at 2 stars.');
-add('Police', 'Escalation', 'HEAT_MAX', POLICE_HEAT.max, '2', '', 'Most officers at 2 stars', 'Officers on the streets at once at 2 stars.');
-add('Police', 'Escalation', 'HEAT_DELAY', POLICE_HEAT.delay, '2', 's', 'Response time at 2 stars', 'From the call to the squad stepping out of the car.');
-add('Police', 'Escalation', 'HEAT_ARMOUR', POLICE_HEAT.armour, '2', 'hp', 'Armour at 2 stars', 'Extra health per officer.');
-add('Police', 'Escalation', 'HEAT_REINF', POLICE_HEAT.reinforce, '2', 's', 'Extra squad every, at 2 stars', 'While an agent is wanted, another squad is sent after them this often (0 = none).');
-add('Police', 'Escalation', 'HEAT_SQUAD', POLICE_HEAT.squad, '3', '', 'Squad size at 3 stars', 'Officers per car at 3 stars.');
-add('Police', 'Escalation', 'HEAT_MAX', POLICE_HEAT.max, '3', '', 'Most officers at 3 stars', 'Officers on the streets at once at 3 stars.');
-add('Police', 'Escalation', 'HEAT_DELAY', POLICE_HEAT.delay, '3', 's', 'Response time at 3 stars', 'From the call to the squad stepping out of the car.');
-add('Police', 'Escalation', 'HEAT_ARMOUR', POLICE_HEAT.armour, '3', 'hp', 'Armour at 3 stars', 'Extra health per officer.');
-add('Police', 'Escalation', 'HEAT_REINF', POLICE_HEAT.reinforce, '3', 's', 'Extra squad every, at 3 stars', 'While an agent is wanted, another squad is sent after them this often (0 = none).');
-add('Police', 'Escalation', 'HEAT_SQUAD', POLICE_HEAT.squad, '4', '', 'Squad size at 4 stars', 'Officers per car at 4 stars.');
-add('Police', 'Escalation', 'HEAT_MAX', POLICE_HEAT.max, '4', '', 'Most officers at 4 stars', 'Officers on the streets at once at 4 stars.');
-add('Police', 'Escalation', 'HEAT_DELAY', POLICE_HEAT.delay, '4', 's', 'Response time at 4 stars', 'From the call to the squad stepping out of the car.');
-add('Police', 'Escalation', 'HEAT_ARMOUR', POLICE_HEAT.armour, '4', 'hp', 'Armour at 4 stars', 'Extra health per officer.');
-add('Police', 'Escalation', 'HEAT_REINF', POLICE_HEAT.reinforce, '4', 's', 'Extra squad every, at 4 stars', 'While an agent is wanted, another squad is sent after them this often (0 = none).');
+addTunable('Police', 'Response', 'POLICE', P, 'delay', 's', 'Arrives after', 'From the first report of trouble to the squad stepping out of the car.');
+addTunable('Police', 'Response', 'POLICE', P, 'squad', '', 'Officers per car', 'Officers in each squad.');
+addTunable('Police', 'Response', 'POLICE', P, 'max', '', 'Most officers at once', 'No new squads while this many are on the streets.');
+addTunable('Police', 'Response', 'POLICE', P, 'arriveMin', 'm', 'Car stops at least', 'The car stops at least this far from the scene, out of sight if it can.');
+addTunable('Police', 'Response', 'POLICE', P, 'arriveMax', 'm', 'Car stops at most', 'And no further than this.');
+addTunable('Police', 'Response', 'POLICE', P, 'stay', 's', 'Stays on a quiet scene', 'How long a squad looks round a quiet scene before leaving.');
+addTunable('Police', 'Response', 'POLICE', P, 'scene', 'm', 'Fresh trouble keeps them within', 'New trouble this close to a squad on the scene keeps it there.');
+addTunable('Police', 'Awareness', 'POLICE_AWARE', POLICE_AWARE, 'gainFar', 'pts', 'Suspicion per look, far', 'Meter added per look at an Aggressive agent at the edge of sight. Covert agents add nothing. Thresholds and cooling are the gangs\' (Gangs > Awareness).');
+addTunable('Police', 'Awareness', 'POLICE_AWARE', POLICE_AWARE, 'gainNear', 'pts', 'Suspicion per look, close', 'Meter added per look at an Aggressive agent right next to them.');
+addTunable('Police', 'Awareness', 'POLICE_AWARE', POLICE_AWARE, 'readyPct', '%', 'Suspicion of Ready agents', 'How suspicious police get of Ready agents, percent of Aggressive. 0: carrying openly is no crime.');
+addTunable('Police', 'Wanted', 'POLICE', P, 'wanted', 's', 'Wanted for', 'Anyone seen firing is wanted this long. Gangs also recognise a Covert agent who fired within this time.');
+addTunable('Police', 'Wanted', 'POLICE', P, 'search', 's', 'Gives up the hunt after', 'How long officers hunt a wanted unit they have lost sight of.');
+addTunable('Police', 'Wanted', 'cop', cop, 'spot', 'm', 'Sight range', 'How far an officer notices a wanted agent in Ready stance.');
+addTunable('Police', 'Crowd control', 'POLICE', P, 'cordon', 'm', 'Cordon radius', 'Officers keep bystanders this far back from a scene.');
+addTunable('Police', 'Crowd control', 'POLICE', P, 'clearReach', 'm', 'Moves people within', 'Officers move along bystanders this close to them.');
+addTunable('Police', 'Fighting', 'cop', cop, 'hp', 'hp', 'Health', 'Hit points of an officer (next squad).');
+addTunable('Police', 'Fighting', 'cop', cop, 'tactics', '%', 'Target sense', '0 shoots whoever is closest; 100 picks the biggest threat in range.');
+addTunable('Police', 'Wanted level', 'HEAT', POLICE_HEAT, 'hitCivilian', 'pts', 'Points per civilian hit', 'Wanted points an agent earns for each hit on a civilian.');
+addTunable('Police', 'Wanted level', 'HEAT', POLICE_HEAT, 'killCivilian', 'pts', 'Points per civilian killed', 'Extra wanted points when the hit kills.');
+addTunable('Police', 'Wanted level', 'HEAT', POLICE_HEAT, 'hitOfficer', 'pts', 'Points per officer hit', 'Wanted points for each hit on an officer.');
+addTunable('Police', 'Wanted level', 'HEAT', POLICE_HEAT, 'killOfficer', 'pts', 'Points per officer killed', 'Extra wanted points when the hit kills an officer.');
+addTunable('Police', 'Wanted level', 'HEAT', POLICE_HEAT, 'killGang', 'pts', 'Points per gang member killed', 'Extra wanted points for killing a gang member.');
+addTunable('Police', 'Wanted level', 'HEAT_AT', POLICE_HEAT.at, '2', 'pts', '2 stars at', 'Wanted points that reach 2 stars.');
+addTunable('Police', 'Wanted level', 'HEAT_AT', POLICE_HEAT.at, '3', 'pts', '3 stars at', 'Wanted points that reach 3 stars.');
+addTunable('Police', 'Wanted level', 'HEAT_AT', POLICE_HEAT.at, '4', 'pts', '4 stars at', 'Wanted points that reach 4 stars.');
+addTunable('Police', 'Wanted level', 'HEAT', POLICE_HEAT, 'cool', 's', 'Quiet before stars drain', 'With no agent wanted this long, the points start to drain.');
+addTunable('Police', 'Wanted level', 'HEAT', POLICE_HEAT, 'drain', 'pts/tick', 'Drain rate', 'Points lost per tick (20 a second) once quiet.');
+addTunable('Police', 'Escalation', 'HEAT_SQUAD', POLICE_HEAT.squad, '2', '', 'Squad size at 2 stars', 'Officers per car at 2 stars.');
+addTunable('Police', 'Escalation', 'HEAT_MAX', POLICE_HEAT.max, '2', '', 'Most officers at 2 stars', 'Officers on the streets at once at 2 stars.');
+addTunable('Police', 'Escalation', 'HEAT_DELAY', POLICE_HEAT.delay, '2', 's', 'Response time at 2 stars', 'From the call to the squad stepping out of the car.');
+addTunable('Police', 'Escalation', 'HEAT_ARMOUR', POLICE_HEAT.armour, '2', 'hp', 'Armour at 2 stars', 'Extra health per officer.');
+addTunable('Police', 'Escalation', 'HEAT_REINF', POLICE_HEAT.reinforce, '2', 's', 'Extra squad every, at 2 stars', 'While an agent is wanted, another squad is sent after them this often (0 = none).');
+addTunable('Police', 'Escalation', 'HEAT_SQUAD', POLICE_HEAT.squad, '3', '', 'Squad size at 3 stars', 'Officers per car at 3 stars.');
+addTunable('Police', 'Escalation', 'HEAT_MAX', POLICE_HEAT.max, '3', '', 'Most officers at 3 stars', 'Officers on the streets at once at 3 stars.');
+addTunable('Police', 'Escalation', 'HEAT_DELAY', POLICE_HEAT.delay, '3', 's', 'Response time at 3 stars', 'From the call to the squad stepping out of the car.');
+addTunable('Police', 'Escalation', 'HEAT_ARMOUR', POLICE_HEAT.armour, '3', 'hp', 'Armour at 3 stars', 'Extra health per officer.');
+addTunable('Police', 'Escalation', 'HEAT_REINF', POLICE_HEAT.reinforce, '3', 's', 'Extra squad every, at 3 stars', 'While an agent is wanted, another squad is sent after them this often (0 = none).');
+addTunable('Police', 'Escalation', 'HEAT_SQUAD', POLICE_HEAT.squad, '4', '', 'Squad size at 4 stars', 'Officers per car at 4 stars.');
+addTunable('Police', 'Escalation', 'HEAT_MAX', POLICE_HEAT.max, '4', '', 'Most officers at 4 stars', 'Officers on the streets at once at 4 stars.');
+addTunable('Police', 'Escalation', 'HEAT_DELAY', POLICE_HEAT.delay, '4', 's', 'Response time at 4 stars', 'From the call to the squad stepping out of the car.');
+addTunable('Police', 'Escalation', 'HEAT_ARMOUR', POLICE_HEAT.armour, '4', 'hp', 'Armour at 4 stars', 'Extra health per officer.');
+addTunable('Police', 'Escalation', 'HEAT_REINF', POLICE_HEAT.reinforce, '4', 's', 'Extra squad every, at 4 stars', 'While an agent is wanted, another squad is sent after them this often (0 = none).');
 
 // ---- agents
 for (const st of STANCES) {
-  add('Agents', 'Stances', `stance.${st.id}`, st, 'speed', '%', `${st.label}: speed`, `Movement speed in ${st.label} stance, percent of full.`);
-  add('Agents', 'Stances', `stance.${st.id}`, st, 'noticed', '%', `${st.label}: noticed from`, `How far enemies notice an agent in ${st.label} stance, percent of their sight range.`);
-  add('Agents', 'Stances', `stance.${st.id}`, st, 'runOver', '', `${st.label}: runs people over`, `A driver in ${st.label} stance: 0 stops for anyone, 1 runs down gangs and police, 2 runs down anyone in the way.`);
+  addTunable('Agents', 'Stances', `stance.${st.id}`, st, 'speed', '%', `${st.label}: speed`, `Movement speed in ${st.label} stance, percent of full.`);
+  addTunable('Agents', 'Stances', `stance.${st.id}`, st, 'noticed', '%', `${st.label}: noticed from`, `How far enemies notice an agent in ${st.label} stance, percent of their sight range.`);
+  addTunable('Agents', 'Stances', `stance.${st.id}`, st, 'runOver', '', `${st.label}: runs people over`, `A driver in ${st.label} stance: 0 stops for anyone, 1 runs down gangs and police, 2 runs down anyone in the way.`);
 }
 const agent = UNIT_TYPES[0];
-add('Agents', 'Senses and fighting', 'agent', agent, 'spot', 'm', 'Closes in on enemies within', 'How far off an agent in Aggressive stance goes after an enemy it can see (the eyesight stat adjusts it).');
-add('Agents', 'Senses and fighting', 'agent', agent, 'tactics', '%', 'Target sense', '0 shoots whoever is closest; 100 picks the biggest threat in range.');
-add('Agents', 'Squad link', 'SQUAD_LINK', SQUAD_LINK, 'radius', 'm', 'Squad link range', 'Agents this close share what they see, and an idle one moves up to help a squadmate who is shooting or being shot. 0 turns it off.');
-add('Agents', 'Squad link', 'SQUAD_LINK', SQUAD_LINK, 'recent', 's', 'Counts as in a fight for', 'How long after a squadmate last fired or was hit the others still come to help.');
-add('Agents', 'Squad link', 'SQUAD_LINK', SQUAD_LINK, 'hear', 'm', 'Hear gunfire within', 'Idle agents turn towards enemy gunfire this close; Aggressive ones go to look.');
-add('Agents', 'Location orders', 'DUTY', DUTY, 'fireRadius', 'm', 'Fire here: zone on a tap', 'Zone size when Fire here is given with a plain tap.');
-add('Agents', 'Location orders', 'DUTY', DUTY, 'splash', 'm', 'Fire here: spread at a bare spot', 'Shots at an empty spot land this far round it and rattle anyone this close.');
-add('Agents', 'Location orders', 'DUTY', DUTY, 'guardRadius', 'm', 'Guard: ring on a tap', 'Guard ring size when given with a plain tap.');
-add('Agents', 'Location orders', 'DUTY', DUTY, 'leash', 'm', 'Guard: follows past the ring', 'How far past the ring a guard chases an intruder before going back.');
-add('Agents', 'Location orders', 'DUTY', DUTY, 'patrolRadius', 'm', 'Patrol: ring on a tap', 'Patrol ring size when given with a plain tap.');
-add('Agents', 'Location orders', 'DUTY', DUTY, 'resume', 's', 'Patrol: walks on after', 'Quiet time after a fight before a patrol walks on.');
+addTunable('Agents', 'Senses and fighting', 'agent', agent, 'spot', 'm', 'Closes in on enemies within', 'How far off an agent in Aggressive stance goes after an enemy it can see (the eyesight stat adjusts it).');
+addTunable('Agents', 'Senses and fighting', 'agent', agent, 'tactics', '%', 'Target sense', '0 shoots whoever is closest; 100 picks the biggest threat in range.');
+addTunable('Agents', 'Squad link', 'SQUAD_LINK', SQUAD_LINK, 'radius', 'm', 'Squad link range', 'Agents this close share what they see, and an idle one moves up to help a squadmate who is shooting or being shot. 0 turns it off.');
+addTunable('Agents', 'Squad link', 'SQUAD_LINK', SQUAD_LINK, 'recent', 's', 'Counts as in a fight for', 'How long after a squadmate last fired or was hit the others still come to help.');
+addTunable('Agents', 'Squad link', 'SQUAD_LINK', SQUAD_LINK, 'hear', 'm', 'Hear gunfire within', 'Idle agents turn towards enemy gunfire this close; Aggressive ones go to look.');
+addTunable('Agents', 'Location orders', 'DUTY', DUTY, 'fireRadius', 'm', 'Fire here: zone on a tap', 'Zone size when Fire here is given with a plain tap.');
+addTunable('Agents', 'Location orders', 'DUTY', DUTY, 'splash', 'm', 'Fire here: spread at a bare spot', 'Shots at an empty spot land this far round it and rattle anyone this close.');
+addTunable('Agents', 'Location orders', 'DUTY', DUTY, 'guardRadius', 'm', 'Guard: ring on a tap', 'Guard ring size when given with a plain tap.');
+addTunable('Agents', 'Location orders', 'DUTY', DUTY, 'leash', 'm', 'Guard: follows past the ring', 'How far past the ring a guard chases an intruder before going back.');
+addTunable('Agents', 'Location orders', 'DUTY', DUTY, 'patrolRadius', 'm', 'Patrol: ring on a tap', 'Patrol ring size when given with a plain tap.');
+addTunable('Agents', 'Location orders', 'DUTY', DUTY, 'resume', 's', 'Patrol: walks on after', 'Quiet time after a fight before a patrol walks on.');
 
 // ---- everyone
-add('Everyone', 'Fight length', 'FIGHT_PACE', FIGHT_PACE, 'toughness', '%', 'Toughness', 'Agents, gangs and police take this much punishment, percent of their health. Higher makes fights last longer.');
-add('Everyone', 'Fight length', 'FIGHT_PACE', FIGHT_PACE, 'agents', '%', 'Agents tougher still', 'Extra toughness for your agents on top, percent. Longer fights favour the bigger side, so this keeps a squad able to take on more than one gang.');
-add('Everyone', 'Fight length', 'FIGHT_PACE', FIGHT_PACE, 'damage', '%', 'Damage', 'Every weapon hit, percent of the weapon’s own damage (civilians too).');
-add('Everyone', 'Fight length', 'FIGHT_PACE', FIGHT_PACE, 'rate', '%', 'Fire rate', 'How fast every gun fires, percent of its own rate. Lower also spreads out suppression.');
-add('Everyone', 'Fight length', 'FIGHT_PACE', FIGHT_PACE, 'burst', '%', 'Agents: quick-kill guard from', 'Gunfire past this much of an agent’s health within one span does only the cut below. Lower makes a sudden death rarer.');
-add('Everyone', 'Fight length', 'FIGHT_PACE', FIGHT_PACE, 'burstOthers', '%', 'Gangs and police: guard from', 'The same guard for gang members and officers.');
-add('Everyone', 'Fight length', 'FIGHT_PACE', FIGHT_PACE, 'burstCut', '%', 'Damage past the guard', 'Percent of its damage a hit still does once the guard is passed. 100 turns the guard off.');
-add('Everyone', 'Fight length', 'FIGHT_PACE', FIGHT_PACE, 'span', 's', 'Guard span', 'How long the guard adds up hits before starting again.');
-add('Everyone', 'Mission ramp', 'ENEMY_RAMP', ENEMY_RAMP, 'toughness', '%', 'Enemy toughness, mission 1', 'How much punishment gang members and officers take in the first mission, percent of the usual. Lower makes them go down faster.');
-add('Everyone', 'Mission ramp', 'ENEMY_RAMP', ENEMY_RAMP, 'damage', '%', 'Enemy damage, mission 1', 'How hard their hits on your agents land in the first mission, percent of the usual.');
-add('Everyone', 'Mission ramp', 'ENEMY_RAMP', ENEMY_RAMP, 'step', '%', 'Added each mission', 'Both of the above rise by this much with every mission.');
-add('Everyone', 'Mission ramp', 'ENEMY_RAMP', ENEMY_RAMP, 'max', '%', 'Ceiling', 'Neither goes past this, however many missions.');
-add('Everyone', 'Reaction', 'REACTION', REACTION, 'base', 's', 'First-shot delay', 'Gang members and officers wait this long after first going on alert before they can fire.');
-add('Everyone', 'Reaction', 'REACTION', REACTION, 'spread', 's', 'Extra delay, up to', 'Some wait up to this much longer, so a squad doesn’t all open up at once.');
-add('Everyone', 'Suppression', 'SUPPRESS', SUPPRESS, 'decay', 'pts/tick', 'Fades by', 'Suppression lost per tick once the shooting stops (out of 100).');
-add('Everyone', 'Suppression', 'SUPPRESS', SUPPRESS, 'aim', 'pts', 'Aim lost when fully rattled', 'Hit chance lost at full suppression, less when partly rattled.');
-add('Everyone', 'Suppression', 'SUPPRESS', SUPPRESS, 'pin', 'pts', 'Pinned down at', 'At or above this, enemies stop pushing forward.');
-add('Everyone', 'High ground', 'HEIGHT', HEIGHT, 'rise', 'dm', 'Counts as high ground from', 'A shooter at least this much higher than its target has the high ground.');
-add('Everyone', 'High ground', 'HEIGHT', HEIGHT, 'aim', 'pts', 'Aim bonus', 'Hit chance added from the high ground.');
-add('Everyone', 'High ground', 'HEIGHT', HEIGHT, 'range', '%', 'Range bonus', 'Extra weapon range from the high ground, percent.');
-add('Everyone', 'High ground', 'HEIGHT', HEIGHT, 'viewPer', 'dm', 'One extra tile of sight per', 'Sight from a roof grows one tile per this much height.');
-add('Everyone', 'High ground', 'HEIGHT', HEIGHT, 'viewMax', 'tiles', 'Most extra sight', 'Cap on the extra sight from height.');
+addTunable('Everyone', 'Fight length', 'FIGHT_PACE', FIGHT_PACE, 'toughness', '%', 'Toughness', 'Agents, gangs and police take this much punishment, percent of their health. Higher makes fights last longer.');
+addTunable('Everyone', 'Fight length', 'FIGHT_PACE', FIGHT_PACE, 'agents', '%', 'Agents tougher still', 'Extra toughness for your agents on top, percent. Longer fights favour the bigger side, so this keeps a squad able to take on more than one gang.');
+addTunable('Everyone', 'Fight length', 'FIGHT_PACE', FIGHT_PACE, 'damage', '%', 'Damage', 'Every weapon hit, percent of the weapon’s own damage (civilians too).');
+addTunable('Everyone', 'Fight length', 'FIGHT_PACE', FIGHT_PACE, 'rate', '%', 'Fire rate', 'How fast every gun fires, percent of its own rate. Lower also spreads out suppression.');
+addTunable('Everyone', 'Fight length', 'FIGHT_PACE', FIGHT_PACE, 'burst', '%', 'Agents: quick-kill guard from', 'Gunfire past this much of an agent’s health within one span does only the cut below. Lower makes a sudden death rarer.');
+addTunable('Everyone', 'Fight length', 'FIGHT_PACE', FIGHT_PACE, 'burstOthers', '%', 'Gangs and police: guard from', 'The same guard for gang members and officers.');
+addTunable('Everyone', 'Fight length', 'FIGHT_PACE', FIGHT_PACE, 'burstCut', '%', 'Damage past the guard', 'Percent of its damage a hit still does once the guard is passed. 100 turns the guard off.');
+addTunable('Everyone', 'Fight length', 'FIGHT_PACE', FIGHT_PACE, 'span', 's', 'Guard span', 'How long the guard adds up hits before starting again.');
+addTunable('Everyone', 'Mission ramp', 'ENEMY_RAMP', ENEMY_RAMP, 'toughness', '%', 'Enemy toughness, mission 1', 'How much punishment gang members and officers take in the first mission, percent of the usual. Lower makes them go down faster.');
+addTunable('Everyone', 'Mission ramp', 'ENEMY_RAMP', ENEMY_RAMP, 'damage', '%', 'Enemy damage, mission 1', 'How hard their hits on your agents land in the first mission, percent of the usual.');
+addTunable('Everyone', 'Mission ramp', 'ENEMY_RAMP', ENEMY_RAMP, 'step', '%', 'Added each mission', 'Both of the above rise by this much with every mission.');
+addTunable('Everyone', 'Mission ramp', 'ENEMY_RAMP', ENEMY_RAMP, 'max', '%', 'Ceiling', 'Neither goes past this, however many missions.');
+addTunable('Everyone', 'Reaction', 'REACTION', REACTION, 'base', 's', 'First-shot delay', 'Gang members and officers wait this long after first going on alert before they can fire.');
+addTunable('Everyone', 'Reaction', 'REACTION', REACTION, 'spread', 's', 'Extra delay, up to', 'Some wait up to this much longer, so a squad doesn’t all open up at once.');
+addTunable('Everyone', 'Suppression', 'SUPPRESS', SUPPRESS, 'decay', 'pts/tick', 'Fades by', 'Suppression lost per tick once the shooting stops (out of 100).');
+addTunable('Everyone', 'Suppression', 'SUPPRESS', SUPPRESS, 'aim', 'pts', 'Aim lost when fully rattled', 'Hit chance lost at full suppression, less when partly rattled.');
+addTunable('Everyone', 'Suppression', 'SUPPRESS', SUPPRESS, 'pin', 'pts', 'Pinned down at', 'At or above this, enemies stop pushing forward.');
+addTunable('Everyone', 'High ground', 'HEIGHT', HEIGHT, 'rise', 'dm', 'Counts as high ground from', 'A shooter at least this much higher than its target has the high ground.');
+addTunable('Everyone', 'High ground', 'HEIGHT', HEIGHT, 'aim', 'pts', 'Aim bonus', 'Hit chance added from the high ground.');
+addTunable('Everyone', 'High ground', 'HEIGHT', HEIGHT, 'range', '%', 'Range bonus', 'Extra weapon range from the high ground, percent.');
+addTunable('Everyone', 'High ground', 'HEIGHT', HEIGHT, 'viewPer', 'dm', 'One extra tile of sight per', 'Sight from a roof grows one tile per this much height.');
+addTunable('Everyone', 'High ground', 'HEIGHT', HEIGHT, 'viewMax', 'tiles', 'Most extra sight', 'Cap on the extra sight from height.');
 
 // ---- traffic
 const V = VEHICLE;
-add('Traffic', 'Driving', 'VEHICLE', V, 'cruise', 'm/s', 'Cruising speed', 'Speed of traffic going about its business.');
-add('Traffic', 'Driving', 'VEHICLE', V, 'drive', 'm/s', 'Squad car speed', 'Speed of a car your agents drive.');
-add('Traffic', 'Driving', 'VEHICLE', V, 'board', 'm', 'Get in from', 'Agents get in once this close to the car.');
-add('Traffic', 'Stopping', 'VEHICLE', V, 'carAhead', 'm', 'Stops behind a car within', 'Traffic stops for a car this far ahead in its lane.');
-add('Traffic', 'Stopping', 'VEHICLE', V, 'footAhead', 'm', 'Stops for people within', 'Traffic stops for someone on foot this far ahead in its lane.');
-add('Traffic', 'Stopping', 'VEHICLE', V, 'waitPast', 's', 'Squeezes past after', 'A car stuck this long behind another car squeezes past it (never past people).');
-add('Traffic', 'Stopping', 'VEHICLE', V, 'turnAfter', 's', 'Turns round after', 'Held up this long by people in the road, a car turns round and goes another way.');
-add('Traffic', 'Stopping', 'VEHICLE', V, 'pastFor', 's', 'Squeezes past for', 'How long it ignores what is ahead while squeezing past.');
-add('Traffic', 'Fleeing', 'VEHICLE', V, 'flee', 'm/s', 'Fleeing speed', 'Speed of traffic getting away from trouble.');
-add('Traffic', 'Fleeing', 'VEHICLE', V, 'fearExtra', 'm', 'Scared from further by', 'Traffic flees trouble from this much further than people on foot.');
-add('Traffic', 'Fleeing', 'VEHICLE', V, 'fleeFor', 's', 'Flees for', 'How long a scared car keeps fleeing.');
-add('Traffic', 'Damage', 'VEHICLE', V, 'hp', 'hp', 'Car strength', 'How much gunfire, blasts and crashes a car takes (next city for parked cars).');
-add('Traffic', 'Damage', 'VEHICLE', V, 'burnAt', 'hp', 'Catches fire at', 'Strength left at which a car catches fire and everyone gets out.');
-add('Traffic', 'Damage', 'VEHICLE', V, 'burnFor', 's', 'Burns for', 'A burning car blows up after this long unless the fire crew puts it out.');
-add('Traffic', 'Damage', 'VEHICLE', V, 'blast', 'm', 'Blast radius', 'How far an exploding car hurts people and other cars.');
-add('Traffic', 'Damage', 'VEHICLE', V, 'blastDamage', 'hp', 'Blast damage', 'Damage to someone right beside an exploding car (less further out).');
-add('Traffic', 'Damage', 'VEHICLE', V, 'blastInside', 'hp', 'Blast damage inside', 'Damage to anyone still inside when the car blows (riders normally bail out once it catches fire).');
-add('Traffic', 'Damage', 'VEHICLE', V, 'blastCars', 'hp', 'Blast damage to cars', 'Damage an explosion does to cars close by (chain reactions).');
-add('Traffic', 'Damage', 'VEHICLE', V, 'passThrough', '%', 'Shots through to riders', 'Share of a shot at someone inside a car that reaches them; the car takes the rest.');
-add('Traffic', 'From the car', 'VEHICLE', V, 'driveBy', '%', 'Drive-by accuracy', 'Accuracy shooting from a moving car, percent of normal.');
-add('Traffic', 'From the car', 'VEHICLE', V, 'hitSpeed', 'm/s', 'Hurts from', 'Least speed at which a squad car hurts someone it hits.');
-add('Traffic', 'From the car', 'VEHICLE', V, 'hitDamage', '%', 'Hit damage', 'Damage per hit, as a percent of the car speed in mm per tick (at full speed 400, 28% is 112).');
-add('Traffic', 'Arrivals', 'VEHICLE', V, 'arriveFrom', 'm', 'Police and gang cars start', 'How far off a police or gang car starts on its way in.');
-add('Traffic', 'Arrivals', 'GANG_BACKUP', GANG_BACKUP, 'every', 's', 'Gang backup every', 'While a gang hunts you, another car of gang members comes this often (0 = never).');
-add('Traffic', 'Arrivals', 'GANG_BACKUP', GANG_BACKUP, 'max', '', 'Most gang backup cars', 'Gang backup cars in one city.');
-add('Traffic', 'Arrivals', 'GANG_BACKUP', GANG_BACKUP, 'squad', '', 'Gang members per car', 'How many gang members each backup car brings.');
-add('Traffic', 'Emergency services', 'EMS', EMS, 'fireDelay', 's', 'Fire engine sets off after', 'From a car catching fire to the fire engine setting off.');
-add('Traffic', 'Emergency services', 'EMS', EMS, 'douse', 's', 'Spraying to put a fire out', 'Seconds of spraying by one firefighter (two share it) to put a burning car out.');
-add('Traffic', 'Emergency services', 'EMS', EMS, 'sprayReach', 'm', 'Spray reach', 'Firefighters spray from this close.');
-add('Traffic', 'Emergency services', 'EMS', EMS, 'ambulanceDelay', 's', 'Ambulance sets off after', 'From someone going down to the ambulance setting off.');
-add('Traffic', 'Emergency services', 'EMS', EMS, 'tend', 's', 'Time with each casualty', 'How long a paramedic spends with each person before moving on.');
-add('Traffic', 'Emergency services', 'EMS', EMS, 'scene', 'm', 'Scene size', 'Casualties within this distance are seen to on one visit.');
-add('Traffic', 'Emergency services', 'EMS', EMS, 'safeReach', 'm', 'Wait while shooting within', 'Crews wait while there has been gunfire or a blast this close lately.');
-add('Traffic', 'Emergency services', 'EMS', EMS, 'safeFor', 's', 'Quiet needed', 'How long it must be quiet before crews go in.');
-add('Traffic', 'Emergency services', 'EMS', EMS, 'crew', '', 'Crew per vehicle', 'Firefighters or paramedics in each vehicle.');
-add('Traffic', 'Emergency services', 'EMS', EMS, 'max', '', 'Most out at once', 'Fire engines and ambulances out at the same time.');
-add('Everyone', 'Walking about', 'CROWD', CROWD, 'paceSpread', '%', 'Pace spread', 'People walk this much faster or slower than the usual pace, each their own.');
-add('Everyone', 'Walking about', 'CROWD', CROWD, 'errand', '%', 'Errands', 'Share of walks that go somewhere down the street on the sidewalk (the rest are short strolls).');
-add('Everyone', 'Walking about', 'CROWD', CROWD, 'errandMax', 'tiles', 'Longest errand', 'How far an errand can take someone.');
-add('Everyone', 'Walking about', 'CROWD', CROWD, 'pauseMore', 's', 'Pauses between walks', 'Up to this long standing about between walks.');
-add('Everyone', 'Onlookers', 'CROWD', CROWD, 'see', 'm', 'Seen from', 'Bodies, burning cars and fresh wrecks draw onlookers who see them from this far.');
-add('Everyone', 'Onlookers', 'CROWD', CROWD, 'chance', '%', 'Chance to come and look', 'Each check (every second), the chance someone who sees it walks over to look.');
-add('Everyone', 'Onlookers', 'CROWD', CROWD, 'coveredChance', '%', 'Chance for a covered body', 'The same once a paramedic has covered the body.');
-add('Everyone', 'Onlookers', 'CROWD', CROWD, 'cap', '', 'Most onlookers', 'Most people gathered round one sight.');
-add('Everyone', 'Onlookers', 'CROWD', CROWD, 'near', 'm', 'Keep back at least', 'Onlookers stand at least this far off.');
-add('Everyone', 'Onlookers', 'CROWD', CROWD, 'stay', 's', 'Stay at least', 'How long an onlooker stays, at least.');
-add('Everyone', 'Onlookers', 'CROWD', CROWD, 'again', 's', 'Before looking again', 'After looking, how long before the same person comes to look again.');
+addTunable('Traffic', 'Driving', 'VEHICLE', V, 'cruise', 'm/s', 'Cruising speed', 'Speed of traffic going about its business.');
+addTunable('Traffic', 'Driving', 'VEHICLE', V, 'drive', 'm/s', 'Squad car speed', 'Speed of a car your agents drive.');
+addTunable('Traffic', 'Driving', 'VEHICLE', V, 'board', 'm', 'Get in from', 'Agents get in once this close to the car.');
+addTunable('Traffic', 'Stopping', 'VEHICLE', V, 'carAhead', 'm', 'Stops behind a car within', 'Traffic stops for a car this far ahead in its lane.');
+addTunable('Traffic', 'Stopping', 'VEHICLE', V, 'footAhead', 'm', 'Stops for people within', 'Traffic stops for someone on foot this far ahead in its lane.');
+addTunable('Traffic', 'Stopping', 'VEHICLE', V, 'waitPast', 's', 'Squeezes past after', 'A car stuck this long behind another car squeezes past it (never past people).');
+addTunable('Traffic', 'Stopping', 'VEHICLE', V, 'turnAfter', 's', 'Turns round after', 'Held up this long by people in the road, a car turns round and goes another way.');
+addTunable('Traffic', 'Stopping', 'VEHICLE', V, 'pastFor', 's', 'Squeezes past for', 'How long it ignores what is ahead while squeezing past.');
+addTunable('Traffic', 'Fleeing', 'VEHICLE', V, 'flee', 'm/s', 'Fleeing speed', 'Speed of traffic getting away from trouble.');
+addTunable('Traffic', 'Fleeing', 'VEHICLE', V, 'fearExtra', 'm', 'Scared from further by', 'Traffic flees trouble from this much further than people on foot.');
+addTunable('Traffic', 'Fleeing', 'VEHICLE', V, 'fleeFor', 's', 'Flees for', 'How long a scared car keeps fleeing.');
+addTunable('Traffic', 'Damage', 'VEHICLE', V, 'hp', 'hp', 'Car strength', 'How much gunfire, blasts and crashes a car takes (next city for parked cars).');
+addTunable('Traffic', 'Damage', 'VEHICLE', V, 'burnAt', 'hp', 'Catches fire at', 'Strength left at which a car catches fire and everyone gets out.');
+addTunable('Traffic', 'Damage', 'VEHICLE', V, 'burnFor', 's', 'Burns for', 'A burning car blows up after this long unless the fire crew puts it out.');
+addTunable('Traffic', 'Damage', 'VEHICLE', V, 'blast', 'm', 'Blast radius', 'How far an exploding car hurts people and other cars.');
+addTunable('Traffic', 'Damage', 'VEHICLE', V, 'blastDamage', 'hp', 'Blast damage', 'Damage to someone right beside an exploding car (less further out).');
+addTunable('Traffic', 'Damage', 'VEHICLE', V, 'blastInside', 'hp', 'Blast damage inside', 'Damage to anyone still inside when the car blows (riders normally bail out once it catches fire).');
+addTunable('Traffic', 'Damage', 'VEHICLE', V, 'blastCars', 'hp', 'Blast damage to cars', 'Damage an explosion does to cars close by (chain reactions).');
+addTunable('Traffic', 'Damage', 'VEHICLE', V, 'passThrough', '%', 'Shots through to riders', 'Share of a shot at someone inside a car that reaches them; the car takes the rest.');
+addTunable('Traffic', 'From the car', 'VEHICLE', V, 'driveBy', '%', 'Drive-by accuracy', 'Accuracy shooting from a moving car, percent of normal.');
+addTunable('Traffic', 'From the car', 'VEHICLE', V, 'hitSpeed', 'm/s', 'Hurts from', 'Least speed at which a squad car hurts someone it hits.');
+addTunable('Traffic', 'From the car', 'VEHICLE', V, 'hitDamage', '%', 'Hit damage', 'Damage per hit, as a percent of the car speed in mm per tick (at full speed 400, 28% is 112).');
+addTunable('Traffic', 'Arrivals', 'VEHICLE', V, 'arriveFrom', 'm', 'Police and gang cars start', 'How far off a police or gang car starts on its way in.');
+addTunable('Traffic', 'Arrivals', 'GANG_BACKUP', GANG_BACKUP, 'every', 's', 'Gang backup every', 'While a gang hunts you, another car of gang members comes this often (0 = never).');
+addTunable('Traffic', 'Arrivals', 'GANG_BACKUP', GANG_BACKUP, 'max', '', 'Most gang backup cars', 'Gang backup cars in one city.');
+addTunable('Traffic', 'Arrivals', 'GANG_BACKUP', GANG_BACKUP, 'squad', '', 'Gang members per car', 'How many gang members each backup car brings.');
+addTunable('Traffic', 'Emergency services', 'EMS', EMS, 'fireDelay', 's', 'Fire engine sets off after', 'From a car catching fire to the fire engine setting off.');
+addTunable('Traffic', 'Emergency services', 'EMS', EMS, 'douse', 's', 'Spraying to put a fire out', 'Seconds of spraying by one firefighter (two share it) to put a burning car out.');
+addTunable('Traffic', 'Emergency services', 'EMS', EMS, 'sprayReach', 'm', 'Spray reach', 'Firefighters spray from this close.');
+addTunable('Traffic', 'Emergency services', 'EMS', EMS, 'ambulanceDelay', 's', 'Ambulance sets off after', 'From someone going down to the ambulance setting off.');
+addTunable('Traffic', 'Emergency services', 'EMS', EMS, 'tend', 's', 'Time with each casualty', 'How long a paramedic spends with each person before moving on.');
+addTunable('Traffic', 'Emergency services', 'EMS', EMS, 'scene', 'm', 'Scene size', 'Casualties within this distance are seen to on one visit.');
+addTunable('Traffic', 'Emergency services', 'EMS', EMS, 'safeReach', 'm', 'Wait while shooting within', 'Crews wait while there has been gunfire or a blast this close lately.');
+addTunable('Traffic', 'Emergency services', 'EMS', EMS, 'safeFor', 's', 'Quiet needed', 'How long it must be quiet before crews go in.');
+addTunable('Traffic', 'Emergency services', 'EMS', EMS, 'crew', '', 'Crew per vehicle', 'Firefighters or paramedics in each vehicle.');
+addTunable('Traffic', 'Emergency services', 'EMS', EMS, 'max', '', 'Most out at once', 'Fire engines and ambulances out at the same time.');
+addTunable('Everyone', 'Walking about', 'CROWD', CROWD, 'paceSpread', '%', 'Pace spread', 'People walk this much faster or slower than the usual pace, each their own.');
+addTunable('Everyone', 'Walking about', 'CROWD', CROWD, 'errand', '%', 'Errands', 'Share of walks that go somewhere down the street on the sidewalk (the rest are short strolls).');
+addTunable('Everyone', 'Walking about', 'CROWD', CROWD, 'errandMax', 'tiles', 'Longest errand', 'How far an errand can take someone.');
+addTunable('Everyone', 'Walking about', 'CROWD', CROWD, 'pauseMore', 's', 'Pauses between walks', 'Up to this long standing about between walks.');
+addTunable('Everyone', 'Onlookers', 'CROWD', CROWD, 'see', 'm', 'Seen from', 'Bodies, burning cars and fresh wrecks draw onlookers who see them from this far.');
+addTunable('Everyone', 'Onlookers', 'CROWD', CROWD, 'chance', '%', 'Chance to come and look', 'Each check (every second), the chance someone who sees it walks over to look.');
+addTunable('Everyone', 'Onlookers', 'CROWD', CROWD, 'coveredChance', '%', 'Chance for a covered body', 'The same once a paramedic has covered the body.');
+addTunable('Everyone', 'Onlookers', 'CROWD', CROWD, 'cap', '', 'Most onlookers', 'Most people gathered round one sight.');
+addTunable('Everyone', 'Onlookers', 'CROWD', CROWD, 'near', 'm', 'Keep back at least', 'Onlookers stand at least this far off.');
+addTunable('Everyone', 'Onlookers', 'CROWD', CROWD, 'stay', 's', 'Stay at least', 'How long an onlooker stays, at least.');
+addTunable('Everyone', 'Onlookers', 'CROWD', CROWD, 'again', 's', 'Before looking again', 'After looking, how long before the same person comes to look again.');
 
 // ---- weapons
 for (const wk of WEAPONS) {
   const g = wk.label;
   const n = `weapon.${wk.id}`;
-  add('Weapons', g, n, wk, 'range', 'm', 'Range', 'Furthest it can hit.');
-  add('Weapons', g, n, wk, 'damage', 'hp', 'Damage', 'Hit points per hit.');
-  add('Weapons', g, n, wk, 'cooldown', 's', 'Time between shots', 'Shorter fires faster.');
-  add('Weapons', g, n, wk, 'accuracy', '%', 'Hit chance up close', 'Hit chance at point blank, before other effects.');
-  add('Weapons', g, n, wk, 'falloff', 'pts', 'Hit chance lost per 10 m', 'How fast accuracy drops with distance.');
-  add('Weapons', g, n, wk, 'moving', 'pts', 'Hit chance lost on the move', 'Lost while the shooter is moving.');
-  if (wk.close !== undefined) add('Weapons', g, n, wk, 'close', 'pts', 'Clumsy up close by', 'Hit chance lost at point blank, fading out by 10 m.');
-  add('Weapons', g, n, wk, 'mag', '', 'Magazine', 'Rounds per magazine.');
-  add('Weapons', g, n, wk, 'reload', 's', 'Reload time', 'Time to reload.');
-  add('Weapons', g, n, wk, 'suppress', 'pts', 'Suppression per shot', 'Added to the target, hit or miss (out of 100).');
-  add('Weapons', g, n, wk, 'kg', 'kg', 'Weight', 'Counted against an agent’s carrying strength.');
+  addTunable('Weapons', g, n, wk, 'range', 'm', 'Range', 'Furthest it can hit.');
+  addTunable('Weapons', g, n, wk, 'damage', 'hp', 'Damage', 'Hit points per hit.');
+  addTunable('Weapons', g, n, wk, 'cooldown', 's', 'Time between shots', 'Shorter fires faster.');
+  addTunable('Weapons', g, n, wk, 'accuracy', '%', 'Hit chance up close', 'Hit chance at point blank, before other effects.');
+  addTunable('Weapons', g, n, wk, 'falloff', 'pts', 'Hit chance lost per 10 m', 'How fast accuracy drops with distance.');
+  addTunable('Weapons', g, n, wk, 'moving', 'pts', 'Hit chance lost on the move', 'Lost while the shooter is moving.');
+  if (wk.close !== undefined) addTunable('Weapons', g, n, wk, 'close', 'pts', 'Clumsy up close by', 'Hit chance lost at point blank, fading out by 10 m.');
+  addTunable('Weapons', g, n, wk, 'mag', '', 'Magazine', 'Rounds per magazine.');
+  addTunable('Weapons', g, n, wk, 'reload', 's', 'Reload time', 'Time to reload.');
+  addTunable('Weapons', g, n, wk, 'suppress', 'pts', 'Suppression per shot', 'Added to the target, hit or miss (out of 100).');
+  addTunable('Weapons', g, n, wk, 'kg', 'kg', 'Weight', 'Counted against an agent’s carrying strength.');
 }
 
 export const TUNABLES: readonly Tunable[] = list;
 
 /** Each entry's built-in value, in sim units. */
-const DEFAULTS = new Map<string, number>(list.map((t) => [t.id, t.obj[t.key] as number]));
+const DEFAULTS = new Map<string, number>(list.map((tunable) => [tunable.id, tunable.obj[tunable.key] as number]));
 
-export function rawValue(t: Tunable): number {
-  return t.obj[t.key] as number;
+export function rawValue(tunable: Tunable): number {
+  return tunable.obj[tunable.key] as number;
 }
-export function defaultValue(t: Tunable): number {
-  return DEFAULTS.get(t.id)!;
+export function defaultValue(tunable: Tunable): number {
+  return DEFAULTS.get(tunable.id)!;
 }
 /** Shown value of a sim value. */
-export function shown(t: Tunable, raw: number): number {
-  const v = raw / SCALE[t.unit];
+export function displayValue(tunable: Tunable, raw: number): number {
+  const v = raw / SCALE[tunable.unit];
   return Math.round(v * 1000) / 1000;
 }
-export function stepOf(t: Tunable): number {
-  return STEP[t.unit];
+export function displayStep(tunable: Tunable): number {
+  return STEP[tunable.unit];
 }
 /** Set from a shown value; stored as a whole number, never below zero. Returns the sim value. */
-export function setShown(t: Tunable, v: number): number {
-  const raw = Math.max(0, Math.round(v * SCALE[t.unit]));
-  t.obj[t.key] = raw;
+export function setShown(tunable: Tunable, v: number): number {
+  const raw = Math.max(0, Math.round(v * SCALE[tunable.unit]));
+  tunable.obj[tunable.key] = raw;
   return raw;
 }
-export function resetOne(t: Tunable): void {
-  t.obj[t.key] = defaultValue(t);
+export function resetOne(tunable: Tunable): void {
+  tunable.obj[tunable.key] = defaultValue(tunable);
 }
 
 /** Changed values only, by id, in sim units. */
 export function changes(): Record<string, number> {
   const out: Record<string, number> = {};
-  for (const t of list) if (rawValue(t) !== defaultValue(t)) out[t.id] = rawValue(t);
+  for (const tunable of list) if (rawValue(tunable) !== defaultValue(tunable)) out[tunable.id] = rawValue(tunable);
   return out;
 }
 
@@ -318,14 +318,14 @@ export const PRESETS: { id: string; label: string; help: string; pct: Record<str
 /** Put everything back, then apply a preset. Returns how many values it changed. */
 export function applyPreset(id: string): number {
   const p = PRESETS.find((q) => q.id === id);
-  for (const t of list) resetOne(t);
+  for (const tunable of list) resetOne(tunable);
   if (!p) return 0;
   let n = 0;
-  for (const t of list) {
-    const pc = p.pct[t.id];
+  for (const tunable of list) {
+    const pc = p.pct[tunable.id];
     if (pc === undefined) continue;
-    t.obj[t.key] = Math.max(0, Math.round((defaultValue(t) * pc) / 100));
-    if (rawValue(t) !== defaultValue(t)) n++;
+    tunable.obj[tunable.key] = Math.max(0, Math.round((defaultValue(tunable) * pc) / 100));
+    if (rawValue(tunable) !== defaultValue(tunable)) n++;
   }
   return n;
 }
@@ -333,12 +333,12 @@ export function applyPreset(id: string): number {
 /** Apply saved changes (unknown ids and bad values are skipped); everything else goes back to default. */
 export function applyChanges(saved: Record<string, unknown>): number {
   let n = 0;
-  for (const t of list) {
-    const v = saved[t.id];
+  for (const tunable of list) {
+    const v = saved[tunable.id];
     if (typeof v === 'number' && Number.isFinite(v) && v >= 0) {
-      t.obj[t.key] = Math.round(v);
+      tunable.obj[tunable.key] = Math.round(v);
       n++;
-    } else resetOne(t);
+    } else resetOne(tunable);
   }
   return n;
 }

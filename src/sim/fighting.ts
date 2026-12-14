@@ -8,7 +8,7 @@ import { carDamage } from './carDamage.ts';
 import { addEvent } from './civilians.ts';
 import { coverAgainst, hitChance, rangeAt } from './cover.ts';
 import { canHit, fireClear, isEnemy } from './lineOfFire.ts';
-import { bestWeapon, dropWeapons, reach, startReload, topUp } from './loadout.ts';
+import { bestWeapon, dropWeapons, longestReach, startReload, topUp } from './loadout.ts';
 import { tileOf } from './map.ts';
 import { dist, idiv, normalize } from './math.ts';
 import { inZone, zoneTarget } from './mission.ts';
@@ -22,38 +22,38 @@ import { AGENT, CIVILIAN, DUTY_FIRE, DUTY_GUARD, HOSTILE, POLICE, type Unit, typ
 import { onCar, vehicleById } from './vehicle.ts';
 import type { World } from './worldState.ts';
 
-export function pickTarget(w: World, u: Unit): Unit | null {
-  if ((u.kind === HOSTILE || u.kind === POLICE) && !u.alert) return null;
-  if (u.kind === AGENT && u.duty === DUTY_FIRE) return zoneTarget(w, u);
+export function pickTarget(world: World, unit: Unit): Unit | null {
+  if ((unit.kind === HOSTILE || unit.kind === POLICE) && !unit.alert) return null;
+  if (unit.kind === AGENT && unit.duty === DUTY_FIRE) return zoneTarget(world, unit);
   let zoneOnly = false;
-  if (u.kind === AGENT && !u.focus && !STANCES[u.stance].fireAtWill) {
+  if (unit.kind === AGENT && !unit.focus && !STANCES[unit.stance].fireAtWill) {
     // covert: hold fire unless the squad has been shot at in the last 10 s,
     // except at enemies inside an area you were told to guard
-    if (w.squadHurtTick < 0 || w.tick - w.squadHurtTick > 200) {
-      if (u.duty !== DUTY_GUARD) return null;
+    if (world.squadHurtTick < 0 || world.tick - world.squadHurtTick > 200) {
+      if (unit.duty !== DUTY_GUARD) return null;
       zoneOnly = true;
     }
   }
-  if (u.focus) {
-    const f = unitById(w, u.focus);
-    if (f && canHit(w, u, f)) return f;
+  if (unit.focus) {
+    const other = unitById(world, unit.focus);
+    if (other && canHit(world, unit, other)) return other;
   }
   // keep shooting the same target between re-evaluations so fire doesn't flicker
-  if (u.target && (w.tick + u.id) % 20 !== 0) {
-    const t = unitById(w, u.target);
-    if (t && canHit(w, u, t)) return t;
+  if (unit.target && (world.tick + unit.id) % 20 !== 0) {
+    const foe = unitById(world, unit.target);
+    if (foe && canHit(world, unit, foe)) return foe;
   }
-  const tactics = typeOf(u.kind).tactics;
+  const tactics = typeOf(unit.kind).tactics;
   let best: Unit | null = null;
   let bs = -Infinity;
-  const range = reach(u);
-  for (const t of w.units) {
-    if (t.hp <= 0 || !isEnemy(w, u, t) || (zoneOnly && !inZone(u, t))) continue;
-    const d = dist(u.x, u.y, t.x, t.y);
-    if (d > rangeAt(w, u, t, range) || !fireClear(w, u, t)) continue;
-    const s = tactics * threat(t, u) - idiv((100 - tactics) * d, 10);
+  const range = longestReach(unit);
+  for (const target of world.units) {
+    if (target.hp <= 0 || !isEnemy(world, unit, target) || (zoneOnly && !inZone(unit, target))) continue;
+    const d = dist(unit.x, unit.y, target.x, target.y);
+    if (d > rangeAt(world, unit, target, range) || !fireClear(world, unit, target)) continue;
+    const s = tactics * threatPosedBy(target, unit) - idiv((100 - tactics) * d, 10);
     if (s > bs) {
-      best = t;
+      best = target;
       bs = s;
     }
   }
@@ -62,12 +62,12 @@ export function pickTarget(w: World, u: Unit): Unit | null {
 
 /** How dangerous t is to u: firepower per second, more if it is shooting at u
  *  or nearly dead (one more hit removes its gun from the fight). */
-export function threat(t: Unit, u: Unit): number {
-  if (t.weapon < 0) return 0;
-  const wk = WEAPONS[t.weapon];
+export function threatPosedBy(target: Unit, unit: Unit): number {
+  if (target.weapon < 0) return 0;
+  const wk = WEAPONS[target.weapon];
   let v = idiv(wk.damage * 2000, wk.cooldown); // ~1500-2300
-  if (t.target === u.id) v += idiv(v, 2);
-  if (t.hp * 3 < t.maxHp) v += idiv(v, 3);
+  if (target.target === unit.id) v += idiv(v, 2);
+  if (target.hp * 3 < target.maxHp) v += idiv(v, 3);
   return v;
 }
 
@@ -83,8 +83,8 @@ export function shotSuppress(wk: { suppress: number }): number {
 }
 
 /** Enemy toughness and damage percent at this world's mission number (ENEMY_RAMP). */
-export function enemyRamp(w: World): { toughness: number; damage: number } {
-  const lv = w.opts.level ?? 0;
+export function enemyRamp(world: World): { toughness: number; damage: number } {
+  const lv = world.opts.level ?? 0;
   if (lv <= 0) return { toughness: 100, damage: 100 };
   const up = (lv - 1) * ENEMY_RAMP.step;
   return {
@@ -95,13 +95,13 @@ export function enemyRamp(w: World): { toughness: number; damage: number } {
 
 /** Hit points a weapon hit takes, with FIGHT_PACE applied (toughness only for
  *  fighters) and the mission's enemy ramp (enemies' toughness, their hits on agents). */
-export function hitDamage(w: World, wk: { damage: number }, t: Unit, src: Unit): number {
+export function hitDamage(world: World, wk: { damage: number }, target: Unit, src: Unit): number {
   let d = wk.damage * FIGHT_PACE.damage;
-  const ramp = enemyRamp(w);
-  if (t.kind === AGENT) {
+  const ramp = enemyRamp(world);
+  if (target.kind === AGENT) {
     d = idiv(d, Math.max(1, idiv(FIGHT_PACE.toughness * FIGHT_PACE.agents, 100)));
     if (src.kind === HOSTILE || src.kind === POLICE) d = idiv(d * ramp.damage, 100);
-  } else if (t.kind === HOSTILE || t.kind === POLICE) {
+  } else if (target.kind === HOSTILE || target.kind === POLICE) {
     d = idiv(d, Math.max(1, FIGHT_PACE.toughness));
     if (src.kind === AGENT) d = idiv(d * 100, Math.max(1, ramp.toughness));
   } else d = idiv(d, 100);
@@ -115,187 +115,187 @@ export function hitDamage(w: World, wk: { damage: number }, t: Unit, src: Unit):
  * still wins, but a full-health fighter goes down in a couple of seconds only
  * in rare cases.
  */
-export function burstGuard(w: World, t: Unit, dmg: number): number {
-  if (t.kind !== AGENT && t.kind !== HOSTILE && t.kind !== POLICE) return dmg;
-  if (w.tick - t.burstT >= FIGHT_PACE.span) {
-    t.burstT = w.tick;
-    t.burst = 0;
+export function burstGuard(world: World, target: Unit, dmg: number): number {
+  if (target.kind !== AGENT && target.kind !== HOSTILE && target.kind !== POLICE) return dmg;
+  if (world.tick - target.burstT >= FIGHT_PACE.span) {
+    target.burstT = world.tick;
+    target.burst = 0;
   }
-  const cap = idiv(t.maxHp * (t.kind === AGENT ? FIGHT_PACE.burst : FIGHT_PACE.burstOthers), 100);
-  const free = Math.max(0, Math.min(dmg, cap - t.burst));
+  const cap = idiv(target.maxHp * (target.kind === AGENT ? FIGHT_PACE.burst : FIGHT_PACE.burstOthers), 100);
+  const free = Math.max(0, Math.min(dmg, cap - target.burst));
   const over = dmg - free;
-  t.burst += dmg;
+  target.burst += dmg;
   return Math.max(1, free + idiv(over * FIGHT_PACE.burstCut, 100));
 }
 
-export function hurt(w: World, t: Unit, src: Unit, dmg: number): void {
+export function applyDamage(world: World, target: Unit, src: Unit, dmg: number): void {
   // aboard a train: the carriage stops most of it (and takes no harm)
-  if (t.ride < 0) dmg = Math.max(1, idiv(dmg * RAIL_RIDE.passThrough, 100));
-  if (t.ride > 0) {
+  if (target.ride < 0) dmg = Math.max(1, idiv(dmg * RAIL_RIDE.passThrough, 100));
+  if (target.ride > 0) {
     // the car takes most of it
-    const v = vehicleById(w, t.ride);
-    if (v && !v.wreck) {
+    const car = vehicleById(world, target.ride);
+    if (car && !car.wreck) {
       const pass = idiv(dmg * VEHICLE.passThrough, 100);
-      carDamage(w, v, dmg - pass, src);
+      carDamage(world, car, dmg - pass, src);
       dmg = pass;
     }
   }
-  t.hp = Math.max(0, t.hp - dmg);
-  t.hurtTick = w.tick;
-  if (t.kind === AGENT) w.squadHurtTick = w.tick;
-  if (t.kind === HOSTILE || t.kind === POLICE) alertGroup(w, t.group, src.x, src.y, src.kind === AGENT, true);
-  if (src.kind === AGENT && w.opts.police) earnWanted(w, t);
-  if (t.hp === 0) {
-    stopHere(t);
-    t.target = 0;
-    t.focus = 0;
-    t.chasing = 0;
-    t.pickup = 0;
-    dropWeapons(w, t);
+  target.hp = Math.max(0, target.hp - dmg);
+  target.hurtTick = world.tick;
+  if (target.kind === AGENT) world.squadHurtTick = world.tick;
+  if (target.kind === HOSTILE || target.kind === POLICE) alertGroup(world, target.group, src.x, src.y, src.kind === AGENT, true);
+  if (src.kind === AGENT && world.opts.police) earnWanted(world, target);
+  if (target.hp === 0) {
+    stopHere(target);
+    target.target = 0;
+    target.focus = 0;
+    target.chasing = 0;
+    target.pickup = 0;
+    dropWeapons(world, target);
   }
 }
 
-export function fire(w: World, u: Unit, t: Unit): void {
-  const wk = WEAPONS[u.weapon];
-  let chance = hitChance(w, u, t);
-  if (u.ride > 0) {
-    const car = vehicleById(w, u.ride);
+export function shoot(world: World, unit: Unit, target: Unit): void {
+  const wk = WEAPONS[unit.weapon];
+  let chance = hitChance(world, unit, target);
+  if (unit.ride > 0) {
+    const car = vehicleById(world, unit.ride);
     if (car && car.speed > 0) chance = idiv(chance * VEHICLE.driveBy, 100);
-  } else if (u.ride < 0) {
-    const t = trainState(w.map, -u.ride - 1, w.tick);
-    if (t && t.stop < 0) chance = idiv(chance * RAIL_RIDE.rideBy, 100);
+  } else if (unit.ride < 0) {
+    const train = trainState(world.map, -unit.ride - 1, world.tick);
+    if (train && train.stop < 0) chance = idiv(chance * RAIL_RIDE.rideBy, 100);
   }
-  const hit = nextInt(w.rng, 100) < chance;
-  u.cooldown = gunCooldown(wk);
-  u.ammo[u.weapon]--;
-  u.busyTick = w.tick;
-  if (u.kind !== POLICE) u.wanted = w.tick + POLICE_RESPONSE.wanted;
-  if (!u.moving || u.hold) [u.fx, u.fy] = normalize(t.x - u.x, t.y - u.y);
-  let x1 = t.x;
-  let y1 = t.y;
+  const hit = nextInt(world.rng, 100) < chance;
+  unit.cooldown = gunCooldown(wk);
+  unit.ammo[unit.weapon]--;
+  unit.busyTick = world.tick;
+  if (unit.kind !== POLICE) unit.wanted = world.tick + POLICE_RESPONSE.wanted;
+  if (!unit.moving || unit.hold) [unit.fx, unit.fy] = normalize(target.x - unit.x, target.y - unit.y);
+  let x1 = target.x;
+  let y1 = target.y;
   if (!hit) {
-    x1 += nextInt(w.rng, 2401) - 1200;
-    y1 += nextInt(w.rng, 2401) - 1200;
+    x1 += nextInt(world.rng, 2401) - 1200;
+    y1 += nextInt(world.rng, 2401) - 1200;
   }
-  w.shots.push({ tick: w.tick, from: u.id, to: t.id, x0: u.x, y0: u.y, x1, y1, hit: hit ? 1 : 0, weapon: u.weapon });
-  t.supp = Math.min(SUPPRESS.max, t.supp + shotSuppress(wk));
-  if (hit) hurt(w, t, u, burstGuard(w, t, hitDamage(w, wk, t, u)));
+  world.shots.push({ tick: world.tick, from: unit.id, to: target.id, x0: unit.x, y0: unit.y, x1, y1, hit: hit ? 1 : 0, weapon: unit.weapon });
+  target.supp = Math.min(SUPPRESS.max, target.supp + shotSuppress(wk));
+  if (hit) applyDamage(world, target, unit, burstGuard(world, target, hitDamage(world, wk, target, unit)));
   else {
-    if (t.kind === HOSTILE) alertGroup(w, t.group, u.x, u.y, u.kind === AGENT, true);
+    if (target.kind === HOSTILE) alertGroup(world, target.group, unit.x, unit.y, unit.kind === AGENT, true);
     // a stray round that lands on a car dents it
-    for (const v of w.vehicles) {
-      if (v.wreck || v.id === u.ride || !onCar(v, x1, y1, 200)) continue;
-      carDamage(w, v, wk.damage, u);
+    for (const otherCar of world.vehicles) {
+      if (otherCar.wreck || otherCar.id === unit.ride || !onCar(otherCar, x1, y1, 200)) continue;
+      carDamage(world, otherCar, wk.damage, unit);
       break;
     }
   }
-  gunNoise(w, u);
-  hearShot(w, u);
+  gunNoise(world, unit);
+  hearShot(world, unit);
 }
 
 /** Fire here with nothing to aim at: put a round into the spot. Rattles and
  *  alerts anyone near where it lands. False if no carried gun can reach it. */
-export function fireAtSpot(w: World, u: Unit): boolean {
-  if (!spotClear(w, u, u.dutyX, u.dutyY)) return false;
-  const d = dist(u.x, u.y, u.dutyX, u.dutyY);
-  if (WEAPONS[u.weapon].range < d) {
+export function fireAtSpot(world: World, unit: Unit): boolean {
+  if (!spotClear(world, unit, unit.dutyX, unit.dutyY)) return false;
+  const d = dist(unit.x, unit.y, unit.dutyX, unit.dutyY);
+  if (WEAPONS[unit.weapon].range < d) {
     // draw a gun that reaches, the fullest first
     let k = -1;
-    for (const g of u.inv) if (WEAPONS[g].range >= d && (k < 0 || u.ammo[g] > u.ammo[k])) k = g;
+    for (const g of unit.inv) if (WEAPONS[g].range >= d && (k < 0 || unit.ammo[g] > unit.ammo[k])) k = g;
     if (k < 0) return false;
-    u.weapon = k;
-    u.cooldown = SWITCH_TICKS;
+    unit.weapon = k;
+    unit.cooldown = SWITCH_TICKS;
     return true;
   }
-  if (u.ammo[u.weapon] <= 0) {
-    startReload(u, u.weapon);
+  if (unit.ammo[unit.weapon] <= 0) {
+    startReload(unit, unit.weapon);
     return true;
   }
-  const wk = WEAPONS[u.weapon];
-  u.cooldown = gunCooldown(wk);
-  u.ammo[u.weapon]--;
-  u.busyTick = w.tick;
-  u.wanted = w.tick + POLICE_RESPONSE.wanted;
-  if (!u.moving) [u.fx, u.fy] = normalize(u.dutyX - u.x, u.dutyY - u.y);
+  const wk = WEAPONS[unit.weapon];
+  unit.cooldown = gunCooldown(wk);
+  unit.ammo[unit.weapon]--;
+  unit.busyTick = world.tick;
+  unit.wanted = world.tick + POLICE_RESPONSE.wanted;
+  if (!unit.moving) [unit.fx, unit.fy] = normalize(unit.dutyX - unit.x, unit.dutyY - unit.y);
   const sc = DUTY.splash;
-  const x1 = u.dutyX + nextInt(w.rng, sc + 1) - (sc >> 1);
-  const y1 = u.dutyY + nextInt(w.rng, sc + 1) - (sc >> 1);
-  w.shots.push({ tick: w.tick, from: u.id, to: 0, x0: u.x, y0: u.y, x1, y1, hit: 0, weapon: u.weapon });
-  for (const v of w.units) {
-    if (v.hp <= 0 || (v.kind !== HOSTILE && v.kind !== POLICE) || dist(v.x, v.y, x1, y1) > sc) continue;
-    v.supp = Math.min(SUPPRESS.max, v.supp + shotSuppress(wk));
-    if (v.kind === HOSTILE) alertGroup(w, v.group, u.x, u.y);
+  const x1 = unit.dutyX + nextInt(world.rng, sc + 1) - (sc >> 1);
+  const y1 = unit.dutyY + nextInt(world.rng, sc + 1) - (sc >> 1);
+  world.shots.push({ tick: world.tick, from: unit.id, to: 0, x0: unit.x, y0: unit.y, x1, y1, hit: 0, weapon: unit.weapon });
+  for (const other of world.units) {
+    if (other.hp <= 0 || (other.kind !== HOSTILE && other.kind !== POLICE) || dist(other.x, other.y, x1, y1) > sc) continue;
+    other.supp = Math.min(SUPPRESS.max, other.supp + shotSuppress(wk));
+    if (other.kind === HOSTILE) alertGroup(world, other.group, unit.x, unit.y);
   }
   // Fire here on a car: rounds that land on it wear it down until it burns
-  for (const v of w.vehicles) {
-    if (v.wreck || v.id === u.ride || !onCar(v, x1, y1, sc >> 1)) continue;
-    carDamage(w, v, wk.damage, u);
+  for (const car of world.vehicles) {
+    if (car.wreck || car.id === unit.ride || !onCar(car, x1, y1, sc >> 1)) continue;
+    carDamage(world, car, wk.damage, unit);
     break;
   }
-  gunNoise(w, u);
+  gunNoise(world, unit);
   return true;
 }
 
 // ---------------------------------------------------------------- car damage
 
 /** Someone down who a paramedic should see to: hurt civilians and officers, and the dead (not agents). */
-export function casualty(u: Unit): boolean {
-  if (u.kind === AGENT || u.tended || u.ride || u.job) return false;
-  if (u.hp <= 0) return true;
-  return (u.kind === CIVILIAN || u.kind === POLICE) && u.hp < u.maxHp;
+export function casualty(unit: Unit): boolean {
+  if (unit.kind === AGENT || unit.tended || unit.ride || unit.job) return false;
+  if (unit.hp <= 0) return true;
+  return (unit.kind === CIVILIAN || unit.kind === POLICE) && unit.hp < unit.maxHp;
 }
 
 /** One gunfire event per burst and place, not one per shot. */
-export function gunNoise(w: World, u: Unit): void {
-  const wk = WEAPONS[u.weapon];
+export function gunNoise(world: World, unit: Unit): void {
+  const wk = WEAPONS[unit.weapon];
   if (wk.noise >= 0) {
     // one gunfire event per burst and place, not one per shot
-    for (const inc of w.incidents) {
-      if (inc.kind === wk.noise && w.tick - inc.tick < 30 && dist(inc.x, inc.y, u.x, u.y) < 12000) return;
+    for (const inc of world.incidents) {
+      if (inc.kind === wk.noise && world.tick - inc.tick < 30 && dist(inc.x, inc.y, unit.x, unit.y) < 12000) return;
     }
-    addEvent(w, wk.noise, u.x, u.y, u.kind !== POLICE);
+    addEvent(world, wk.noise, unit.x, unit.y, unit.kind !== POLICE);
   }
 }
 
-export function combat(w: World): void {
-  if (w.shots.length) w.shots = w.shots.filter((s) => w.tick - s.tick < 6);
-  for (const u of w.units) {
-    if (u.supp) u.supp = Math.max(0, u.supp - SUPPRESS.decay);
-    if (u.hp <= 0 || u.weapon < 0) continue;
-    if (u.cooldown > 0) {
-      u.cooldown--;
-      if (u.cooldown === 0 && u.reloading) {
-        u.ammo[u.reloading - 1] = WEAPONS[u.reloading - 1].mag;
-        u.reloading = 0;
+export function resolveCombat(world: World): void {
+  if (world.shots.length) world.shots = world.shots.filter((shot) => world.tick - shot.tick < 6);
+  for (const unit of world.units) {
+    if (unit.supp) unit.supp = Math.max(0, unit.supp - SUPPRESS.decay);
+    if (unit.hp <= 0 || unit.weapon < 0) continue;
+    if (unit.cooldown > 0) {
+      unit.cooldown--;
+      if (unit.cooldown === 0 && unit.reloading) {
+        unit.ammo[unit.reloading - 1] = WEAPONS[unit.reloading - 1].mag;
+        unit.reloading = 0;
       }
       // a top-up of a spare gun stops when a fight starts
-      if (u.reloading && u.reloading - 1 !== u.weapon && (w.tick + u.id) % 10 === 0 && pickTarget(w, u)) {
-        u.cooldown = 0;
-        u.reloading = 0;
+      if (unit.reloading && unit.reloading - 1 !== unit.weapon && (world.tick + unit.id) % 10 === 0 && pickTarget(world, unit)) {
+        unit.cooldown = 0;
+        unit.reloading = 0;
       }
       continue;
     }
-    const t = pickTarget(w, u);
-    u.target = t ? t.id : 0;
-    u.cover = t && !u.moving ? coverAgainst(w.map, tileOf(u.x), tileOf(u.y), tileOf(t.x), tileOf(t.y)) : 0;
+    const t = pickTarget(world, unit);
+    unit.target = t ? t.id : 0;
+    unit.cover = t && !unit.moving ? coverAgainst(world.map, tileOf(unit.x), tileOf(unit.y), tileOf(t.x), tileOf(t.y)) : 0;
     if (!t) {
-      if (u.duty === DUTY_FIRE && u.kind === AGENT && fireAtSpot(w, u)) continue;
-      if (w.tick - u.busyTick >= TOPUP_AFTER) topUp(u);
+      if (unit.duty === DUTY_FIRE && unit.kind === AGENT && fireAtSpot(world, unit)) continue;
+      if (world.tick - unit.busyTick >= TOPUP_AFTER) topUp(unit);
       continue;
     }
-    u.busyTick = w.tick;
-    const k = u.inv.length > 1 ? bestWeapon(w, u, t) : u.weapon;
-    if (u.ammo[u.weapon] <= 0 && (k < 0 || k === u.weapon)) {
+    unit.busyTick = world.tick;
+    const k = unit.inv.length > 1 ? bestWeapon(world, unit, t) : unit.weapon;
+    if (unit.ammo[unit.weapon] <= 0 && (k < 0 || k === unit.weapon)) {
       // hand gun empty and no loaded gun that reaches: reload (else draw that gun)
-      startReload(u, u.weapon);
+      startReload(unit, unit.weapon);
       continue;
     }
-    if (k >= 0 && k !== u.weapon) {
+    if (k >= 0 && k !== unit.weapon) {
       // swapping guns takes a moment
-      u.weapon = k;
-      u.cooldown = SWITCH_TICKS;
+      unit.weapon = k;
+      unit.cooldown = SWITCH_TICKS;
       continue;
     }
-    if (rangeAt(w, u, t, WEAPONS[u.weapon].range) >= dist(u.x, u.y, t.x, t.y)) fire(w, u, t);
+    if (rangeAt(world, unit, t, WEAPONS[unit.weapon].range) >= dist(unit.x, unit.y, t.x, t.y)) shoot(world, unit, t);
   }
 }

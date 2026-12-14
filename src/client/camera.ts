@@ -71,12 +71,12 @@ export class CameraRig {
     this.clampTarget();
     const k = 1 - Math.exp(-dt * 14);
     const c = this.c;
-    const t = this.t;
-    c.x += (t.x - c.x) * k;
-    c.z += (t.z - c.z) * k;
-    c.yaw += (t.yaw - c.yaw) * k;
-    c.pitch += (t.pitch - c.pitch) * k;
-    c.dist += (t.dist - c.dist) * k;
+    const state = this.t;
+    c.x += (state.x - c.x) * k;
+    c.z += (state.z - c.z) * k;
+    c.yaw += (state.yaw - c.yaw) * k;
+    c.pitch += (state.pitch - c.pitch) * k;
+    c.dist += (state.dist - c.dist) * k;
     this.apply();
   }
 
@@ -118,11 +118,11 @@ export class CameraRig {
   groundAt(sx: number, sy: number, out = new THREE.Vector3()): THREE.Vector3 | null {
     ndc.set((sx / this.w) * 2 - 1, -(sy / this.h) * 2 + 1);
     ray.setFromCamera(ndc, this.camera);
-    const p = ray.ray.intersectPlane(plane, hit);
-    if (!p) return null;
+    const point = ray.ray.intersectPlane(plane, hit);
+    if (!point) return null;
     // ignore hits absurdly far away (near the horizon)
-    if (p.distanceTo(new THREE.Vector3(this.c.x, 0, this.c.z)) > 600) return null;
-    return out.copy(p);
+    if (point.distanceTo(new THREE.Vector3(this.c.x, 0, this.c.z)) > 600) return null;
+    return out.copy(point);
   }
 
   /**
@@ -131,11 +131,11 @@ export class CameraRig {
    * y of the result is the surface height.
    */
   pointAt(sx: number, sy: number, top: (x: number, z: number) => number, maxH = 26, out = new THREE.Vector3()): THREE.Vector3 | null {
-    const g = this.groundAt(sx, sy, out);
-    if (!g) return null;
+    const ground = this.groundAt(sx, sy, out);
+    if (!ground) return null;
     const o = ray.ray.origin;
     const d = ray.ray.direction;
-    if (d.y > -1e-4) return g;
+    if (d.y > -1e-4) return ground;
     // walk the ray from where it drops below the tallest roof down to the ground
     const t0 = o.y > maxH ? (maxH - o.y) / d.y : 0;
     const t1 = -o.y / d.y;
@@ -149,7 +149,7 @@ export class CameraRig {
       const h = top(x, z);
       if (h > 0 && y <= h) return out.set(x, h, z);
     }
-    return out.set(g.x, 0, g.z);
+    return out.set(ground.x, 0, ground.z);
   }
 
   /** Move target and current together (direct manipulation). */
@@ -180,13 +180,13 @@ export class CameraRig {
 
   /** Zoom keeping the ground point under (sx, sy) fixed. factor < 1 zooms in. */
   zoomAt(sx: number, sy: number, factor: number, direct = false): void {
-    const p = this.groundAt(sx, sy);
+    const point = this.groundAt(sx, sy);
     const nd = Math.min(DIST_MAX, Math.max(DIST_MIN, this.t.dist * factor));
     const f = nd / this.t.dist;
     this.t.dist = nd;
-    if (p) {
-      this.t.x = p.x + (this.t.x - p.x) * f;
-      this.t.z = p.z + (this.t.z - p.z) * f;
+    if (point) {
+      this.t.x = point.x + (this.t.x - point.x) * f;
+      this.t.z = point.z + (this.t.z - point.z) * f;
     }
     if (direct) {
       this.c.dist = this.t.dist;
@@ -207,17 +207,17 @@ export class CameraRig {
 
   /** Rotate around a screen point (two-finger twist keeps the pivot under the fingers). */
   rotateAround(sx: number, sy: number, dYaw: number): void {
-    const p = this.groundAt(sx, sy);
+    const point = this.groundAt(sx, sy);
     this.t.yaw += dYaw;
     this.c.yaw = this.t.yaw;
-    if (p) {
+    if (point) {
       const cos = Math.cos(dYaw);
       const sin = Math.sin(dYaw);
-      const dx = this.t.x - p.x;
-      const dz = this.t.z - p.z;
+      const dx = this.t.x - point.x;
+      const dz = this.t.z - point.z;
       // rotating the camera by dYaw around p moves the target the same way
-      this.t.x = p.x + dx * cos + dz * sin;
-      this.t.z = p.z - dx * sin + dz * cos;
+      this.t.x = point.x + dx * cos + dz * sin;
+      this.t.z = point.z - dx * sin + dz * cos;
       this.c.x = this.t.x;
       this.c.z = this.t.z;
     }
@@ -269,14 +269,14 @@ export class CameraRig {
       [0, this.h],
     ];
     for (const [sx, sy] of corners) {
-      let p = this.groundAt(sx, sy);
+      let point = this.groundAt(sx, sy);
       // above the horizon: walk down the screen edge until the ground is hit
       let yy = sy;
-      while (!p && yy < this.h) {
+      while (!point && yy < this.h) {
         yy += this.h / 16;
-        p = this.groundAt(sx, Math.min(yy, this.h));
+        point = this.groundAt(sx, Math.min(yy, this.h));
       }
-      if (p) pts.push([p.x, p.z]);
+      if (point) pts.push([point.x, point.z]);
     }
     return pts;
   }

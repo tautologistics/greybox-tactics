@@ -20,29 +20,29 @@ import { arrivalCar, CAR_GANG } from './vehicle.ts';
 import type { Heat, World } from './worldState.ts';
 
 /** A lookout holds its roof: shoot what it can hit, otherwise go back to the post. */
-export function lookoutThink(w: World, u: Unit): void {
-  if (u.alert) {
-    const t = u.target ? unitById(w, u.target) : undefined;
-    if (t && canHit(w, u, t)) {
-      u.lastX = t.x;
-      u.lastY = t.y;
-      u.alertTick = w.tick;
-      if (u.moving) stopHere(u);
+export function lookoutThink(world: World, unit: Unit): void {
+  if (unit.alert) {
+    const target = unit.target ? unitById(world, unit.target) : undefined;
+    if (target && canHit(world, unit, target)) {
+      unit.lastX = target.x;
+      unit.lastY = target.y;
+      unit.alertTick = world.tick;
+      if (unit.moving) stopHere(unit);
       return;
     }
-    if (w.tick - u.alertTick > GANG.search) u.alert = 0;
+    if (world.tick - unit.alertTick > GANG.search) unit.alert = 0;
   }
-  if (u.moving || (w.tick + u.id) % 20 !== 0) return;
-  if (dist(u.x, u.y, u.postX, u.postY) > 1500) {
-    if (routeUnit(w, u, u.postX, u.postY)) u.speed = u.maxSpeed;
+  if (unit.moving || (world.tick + unit.id) % 20 !== 0) return;
+  if (dist(unit.x, unit.y, unit.postX, unit.postY) > 1500) {
+    if (routeUnit(world, unit, unit.postX, unit.postY)) unit.speed = unit.maxSpeed;
   }
 }
 
 // ---------------------------------------------------------------- mission
 
 /** The target's guards and hideout gangs hold their ground rather than walking the streets. */
-export function holdsPost(w: World, u: Unit): boolean {
-  return zoneOf(w, u.group) !== undefined;
+export function holdsPost(world: World, unit: Unit): boolean {
+  return zoneOf(world, unit.group) !== undefined;
 }
 
 // ---------------------------------------------------------------- guarded zones
@@ -50,33 +50,33 @@ export function holdsPost(w: World, u: Unit): boolean {
 /** Agents a gang member is shooting at this tick (derived from state, so not saved). */
 export const gangTargets = new WeakMap<World, { tick: number; ids: Set<number> }>();
 
-export function gangFighting(w: World, a: Unit): boolean {
-  let c = gangTargets.get(w);
-  if (!c || c.tick !== w.tick) {
+export function gangFighting(world: World, agent: Unit): boolean {
+  let c = gangTargets.get(world);
+  if (!c || c.tick !== world.tick) {
     const ids = new Set<number>();
-    for (const u of w.units) if (u.kind === HOSTILE && u.hp > 0 && u.alert && u.target) ids.add(u.target);
-    c = { tick: w.tick, ids };
-    gangTargets.set(w, c);
+    for (const unit of world.units) if (unit.kind === HOSTILE && unit.hp > 0 && unit.alert && unit.target) ids.add(unit.target);
+    c = { tick: world.tick, ids };
+    gangTargets.set(world, c);
   }
-  return c.ids.has(a.id);
+  return c.ids.has(agent.id);
 }
 
 /** Corrupt police: officers and gang members who come across the other side fighting
  *  the agents join in against them. */
-export function allies(w: World): void {
-  if (!w.opts.corrupt || w.tick % 10 !== 0) return;
+export function joinCorruptAllies(world: World): void {
+  if (!world.opts.corrupt || world.tick % 10 !== 0) return;
   const R = ALLY_REACH;
   const done = new Set<number>();
-  for (const u of w.units) {
-    if (u.hp <= 0 || !u.alert || !u.target || (u.kind !== POLICE && u.kind !== HOSTILE)) continue;
-    const t = unitById(w, u.target);
-    if (!t || t.kind !== AGENT || t.hp <= 0) continue;
-    const other = u.kind === POLICE ? HOSTILE : POLICE;
-    for (const v of w.units) {
+  for (const unit of world.units) {
+    if (unit.hp <= 0 || !unit.alert || !unit.target || (unit.kind !== POLICE && unit.kind !== HOSTILE)) continue;
+    const target = unitById(world, unit.target);
+    if (!target || target.kind !== AGENT || target.hp <= 0) continue;
+    const other = unit.kind === POLICE ? HOSTILE : POLICE;
+    for (const v of world.units) {
       if (v.kind !== other || v.hp <= 0 || v.alert || v.ride || done.has(v.group)) continue;
-      if (dist(u.x, u.y, v.x, v.y) > R) continue;
+      if (dist(unit.x, unit.y, v.x, v.y) > R) continue;
       done.add(v.group);
-      alertGroup(w, v.group, t.x, t.y);
+      alertGroup(world, v.group, target.x, target.y);
     }
   }
 }
@@ -85,35 +85,35 @@ export function allies(w: World): void {
 export const ALLY_REACH = 25000;
 
 /** Testing ground: sides told to hunt go after the nearest agent. */
-export function hunt(w: World): void {
-  if (w.tick % 20 !== 0 || (w.posture[0] !== 2 && w.posture[1] !== 2)) return;
+export function huntNearestAgents(world: World): void {
+  if (world.tick % 20 !== 0 || (world.posture[0] !== 2 && world.posture[1] !== 2)) return;
   const done = new Set<number>();
-  for (const u of w.units) {
-    if (u.hp <= 0 || u.ride || done.has(u.group)) continue;
-    if (!(u.kind === HOSTILE && w.posture[0] === 2) && !(u.kind === POLICE && w.posture[1] === 2)) continue;
-    done.add(u.group);
+  for (const unit of world.units) {
+    if (unit.hp <= 0 || unit.ride || done.has(unit.group)) continue;
+    if (!(unit.kind === HOSTILE && world.posture[0] === 2) && !(unit.kind === POLICE && world.posture[1] === 2)) continue;
+    done.add(unit.group);
     let best: Unit | null = null;
     let bd = Infinity;
-    for (const a of w.units) {
-      if (a.kind !== AGENT || a.hp <= 0) continue;
-      const d = dist(u.x, u.y, a.x, a.y);
+    for (const agent of world.units) {
+      if (agent.kind !== AGENT || agent.hp <= 0) continue;
+      const d = dist(unit.x, unit.y, agent.x, agent.y);
       if (d < bd) {
         bd = d;
-        best = a;
+        best = agent;
       }
     }
-    if (best) alertGroup(w, u.group, best.x, best.y, true, true);
+    if (best) alertGroup(world, unit.group, best.x, best.y, true, true);
   }
 }
 
-export function chase(w: World, u: Unit, x: number, y: number): void {
-  u.goalFx = 0;
-  u.goalFy = 0;
-  u.repaths = 0;
-  u.order = 0;
-  if (routeUnit(w, u, x, y)) {
-    u.speed = u.pace ? Math.min(u.maxSpeed, u.pace) : u.maxSpeed;
-    u.chasing = 1;
+export function chasePoint(world: World, unit: Unit, x: number, y: number): void {
+  unit.goalFx = 0;
+  unit.goalFy = 0;
+  unit.repaths = 0;
+  unit.order = 0;
+  if (routeUnit(world, unit, x, y)) {
+    unit.speed = unit.pace ? Math.min(unit.maxSpeed, unit.pace) : unit.maxSpeed;
+    unit.chasing = 1;
   }
 }
 
@@ -124,32 +124,32 @@ export function chase(w: World, u: Unit, x: number, y: number): void {
  * Covert stance or who fired lately. A Covert agent passes for someone on the
  * street, except to a watchful squad, whose meter fills while it watches one.
  */
-export function hostileWatch(w: World, u: Unit): void {
+export function hostileWatch(world: World, unit: Unit): void {
   // a lookout on watch makes less of its height than one already alerted
-  const bonus = viewBonus(floorOf(w, u));
-  const base = UNIT_TYPES[1].spot + (u.post && !u.alert ? idiv(bonus * LOOKOUT.spotPct, 100) : bonus) * TILE;
-  const h = heatOf(w, u.group);
-  const keen = watchful(w, u.group);
-  const nest = zoneOf(w, u.group);
+  const bonus = viewBonus(floorOf(world, unit));
+  const base = UNIT_TYPES[1].spot + (unit.post && !unit.alert ? idiv(bonus * LOOKOUT.spotPct, 100) : bonus) * TILE;
+  const heat = heatOf(world, unit.group);
+  const keen = watchful(world, unit.group);
+  const nest = zoneOf(world, unit.group);
   let sus: Unit | null = null;
   let gain = 0;
   let known: Unit | null = null;
   let kd = Infinity;
-  for (const a of w.units) {
-    if (a.kind !== AGENT || a.hp <= 0 || a.ride) continue;
-    const d = dist(u.x, u.y, a.x, a.y);
-    const lvl = nest ? zoneLevelAt(nest, a.x, a.y) : 0;
-    let reach = idiv(base * STANCES[a.stance].noticed, 100);
+  for (const agent of world.units) {
+    if (agent.kind !== AGENT || agent.hp <= 0 || agent.ride) continue;
+    const d = dist(unit.x, unit.y, agent.x, agent.y);
+    const lvl = nest ? zoneLevelAt(nest, agent.x, agent.y) : 0;
+    let reach = idiv(base * STANCES[agent.stance].noticed, 100);
     if (lvl >= 1) reach = idiv(reach * ZONE.reachPct, 100);
     if (d > reach || d >= kd) continue;
     // too close to a guarded zone's heart: attacked on sight, Covert or not
-    const knows = lvl >= 3 || h.meter >= AWARE.know || a.stance !== COVERT || a.wanted > w.tick;
+    const knows = lvl >= 3 || heat.meter >= AWARE.know || agent.stance !== COVERT || agent.wanted > world.tick;
     if (!knows && !keen && lvl === 0) continue;
     // a wide forward view, except at very close range
-    if (d > GANG.closeNotice && u.fx * (a.x - u.x) + u.fy * (a.y - u.y) < -idiv(d * ONE, 3)) continue;
-    if (!clearLine(w, u, a)) continue;
+    if (d > GANG.closeNotice && unit.fx * (agent.x - unit.x) + unit.fy * (agent.y - unit.y) < -idiv(d * ONE, 3)) continue;
+    if (!clearLine(world, unit, agent)) continue;
     if (knows) {
-      known = a;
+      known = agent;
       kd = d;
       continue;
     }
@@ -158,228 +158,228 @@ export function hostileWatch(w: World, u: Unit): void {
     else if (lvl === 2) g = idiv(g * ZONE.gainWarnPct, 100);
     if (g > gain) {
       gain = g;
-      sus = a;
+      sus = agent;
     }
   }
   if (known) {
-    alertGroup(w, u.group, known.x, known.y);
+    alertGroup(world, unit.group, known.x, known.y);
     return;
   }
   if (!sus) return;
-  h.seen = w.tick;
-  h.x = sus.x;
-  h.y = sus.y;
+  heat.seen = world.tick;
+  heat.x = sus.x;
+  heat.y = sus.y;
   // one look per squad every few ticks, however many are watching
-  if (w.tick - h.fed < 4 && h.fed) return;
-  h.fed = w.tick;
-  h.meter = Math.min(AWARE.max, h.meter + gain);
-  if (h.meter >= AWARE.max) alertGroup(w, u.group, sus.x, sus.y);
+  if (world.tick - heat.fed < 4 && heat.fed) return;
+  heat.fed = world.tick;
+  heat.meter = Math.min(AWARE.max, heat.meter + gain);
+  if (heat.meter >= AWARE.max) alertGroup(world, unit.group, sus.x, sus.y);
 }
 
 /** A suspicious squad stops to look at what it saw, and its leader goes over. */
-export function suspiciousThink(w: World, u: Unit, h: Heat): void {
-  const d = dist(u.x, u.y, h.x, h.y);
-  if (isLeader(w, u) && !holdsPost(w, u) && d > AWARE.investigate && (w.tick + u.id) % 40 === 0) {
+export function suspiciousThink(world: World, unit: Unit, heat: Heat): void {
+  const d = dist(unit.x, unit.y, heat.x, heat.y);
+  if (isLeader(world, unit) && !holdsPost(world, unit) && d > AWARE.investigate && (world.tick + unit.id) % 40 === 0) {
     const ids: number[] = [];
-    for (const v of w.units) {
-      if (v.kind !== u.kind || v.group !== u.group || v.hp <= 0 || v.post) continue;
-      v.maxSpeed = PACE.patrol;
-      ids.push(v.id);
+    for (const other of world.units) {
+      if (other.kind !== unit.kind || other.group !== unit.group || other.hp <= 0 || other.post) continue;
+      other.maxSpeed = PACE.patrol;
+      ids.push(other.id);
     }
-    applyMove(w, { t: 'move', ids, x: h.x, y: h.y, formation: 'wedge', spacing: 1600, together: true });
+    applyMove(world, { t: 'move', ids, x: heat.x, y: heat.y, formation: 'wedge', spacing: 1600, together: true });
     return;
   }
-  if (u.moving && d <= AWARE.investigate) stopHere(u);
-  if (!u.moving && d > 0) {
-    const [fx, fy] = normalize(h.x - u.x, h.y - u.y);
+  if (unit.moving && d <= AWARE.investigate) stopHere(unit);
+  if (!unit.moving && d > 0) {
+    const [fx, fy] = normalize(heat.x - unit.x, heat.y - unit.y);
     if (fx || fy) {
-      u.fx = fx;
-      u.fy = fy;
+      unit.fx = fx;
+      unit.fy = fy;
     }
   }
-  u.idle = Math.max(u.idle, 20);
+  unit.idle = Math.max(unit.idle, 20);
 }
 
 /** A road tile 20-60 m away for the next leg of a patrol. */
-export function patrolTile(w: World, cx: number, cy: number): [number, number] | null {
-  const m = w.map;
+export function patrolTile(world: World, cx: number, cy: number): [number, number] | null {
+  const map = world.map;
   for (let tries = 0; tries < 24; tries++) {
-    const x = cx - 60 + nextInt(w.rng, 121);
-    const y = cy - 60 + nextInt(w.rng, 121);
-    if (x < 2 || y < 2 || x >= m.w - 2 || y >= m.h - 2) continue;
-    if (!isRoad(x, y, m) || isBlocked(m, x, y)) continue;
+    const x = cx - 60 + nextInt(world.rng, 121);
+    const y = cy - 60 + nextInt(world.rng, 121);
+    if (x < 2 || y < 2 || x >= map.w - 2 || y >= map.h - 2) continue;
+    if (!isRoad(x, y, map) || isBlocked(map, x, y)) continue;
     const d = dist(x, y, cx, cy);
     if (d >= 20 && d <= 60) return [x, y];
   }
-  return randomWalkableTile(w, cx, cy, 24);
+  return randomWalkableTile(world, cx, cy, 24);
 }
 
-export function isLeader(w: World, u: Unit): boolean {
-  for (const v of w.units) if (v.kind === u.kind && v.group === u.group && v.hp > 0 && !v.post) return v.id === u.id;
+export function isLeader(world: World, unit: Unit): boolean {
+  for (const other of world.units) if (other.kind === unit.kind && other.group === unit.group && other.hp > 0 && !other.post) return other.id === unit.id;
   return false;
 }
 
-export function hostileThink(w: World, u: Unit): void {
-  if (u.ride) return; // on the way in a car
-  if ((w.tick + u.id) % 4 === 0) {
-    hostileWatch(w, u);
+export function hostileThink(world: World, unit: Unit): void {
+  if (unit.ride) return; // on the way in a car
+  if ((world.tick + unit.id) % 4 === 0) {
+    hostileWatch(world, unit);
   }
-  if (u.post) return lookoutThink(w, u);
-  if (!u.alert) {
-    const h = heatOf(w, u.group);
-    if (h.meter >= AWARE.suspect) return suspiciousThink(w, u, h);
+  if (unit.post) return lookoutThink(world, unit);
+  if (!unit.alert) {
+    const heat = heatOf(world, unit.group);
+    if (heat.meter >= AWARE.suspect) return suspiciousThink(world, unit, heat);
     // patrol: the squad's leader picks somewhere new when the squad is idle
-    if (u.moving) return;
-    if (u.idle > 0) {
-      u.idle--;
+    if (unit.moving) return;
+    if (unit.idle > 0) {
+      unit.idle--;
       return;
     }
-    if (!isLeader(w, u)) return;
-    const home = zoneOf(w, u.group);
+    if (!isLeader(world, unit)) return;
+    const home = zoneOf(world, unit.group);
     if (home) {
       // drift back to the post if a chase pulled the squad away
-      u.idle = 60 + nextInt(w.rng, 60);
-      if (dist(u.x, u.y, home.x, home.y) > 6000) {
-        const ids = w.units.filter((v) => v.kind === HOSTILE && v.group === u.group && v.hp > 0 && !v.post).map((v) => v.id);
-        applyMove(w, { t: 'move', ids, x: home.x, y: home.y, formation: 'wedge', spacing: 1600, together: true });
+      unit.idle = 60 + nextInt(world.rng, 60);
+      if (dist(unit.x, unit.y, home.x, home.y) > 6000) {
+        const ids = world.units.filter((other) => other.kind === HOSTILE && other.group === unit.group && other.hp > 0 && !other.post).map((other) => other.id);
+        applyMove(world, { t: 'move', ids, x: home.x, y: home.y, formation: 'wedge', spacing: 1600, together: true });
       }
       return;
     }
     // keep walking the streets: a short look round, then off to another road
-    u.idle = 10 + nextInt(w.rng, 30);
-    const t = patrolTile(w, tileOf(u.x), tileOf(u.y));
-    if (!t) return;
+    unit.idle = 10 + nextInt(world.rng, 30);
+    const tile = patrolTile(world, tileOf(unit.x), tileOf(unit.y));
+    if (!tile) return;
     const ids: number[] = [];
-    for (const v of w.units) {
-      if (v.kind !== HOSTILE || v.group !== u.group || v.hp <= 0 || v.post) continue;
-      v.maxSpeed = PACE.patrol;
-      ids.push(v.id);
+    for (const other of world.units) {
+      if (other.kind !== HOSTILE || other.group !== unit.group || other.hp <= 0 || other.post) continue;
+      other.maxSpeed = PACE.patrol;
+      ids.push(other.id);
     }
-    applyMove(w, { t: 'move', ids, x: tileCenter(t[0]), y: tileCenter(t[1]), formation: 'wedge', spacing: 1600, together: true });
+    applyMove(world, { t: 'move', ids, x: tileCenter(tile[0]), y: tileCenter(tile[1]), formation: 'wedge', spacing: 1600, together: true });
     return;
   }
   // alerted: hold and shoot while something is in range, else go to where it was last seen
-  const t = u.target ? unitById(w, u.target) : undefined;
-  if (t && canHit(w, u, t)) {
-    u.lastX = t.x;
-    u.lastY = t.y;
-    u.alertTick = w.tick;
-    if (u.chasing === 2) {
-      if (!u.moving) u.chasing = 0;
+  const target = unit.target ? unitById(world, unit.target) : undefined;
+  if (target && canHit(world, unit, target)) {
+    unit.lastX = target.x;
+    unit.lastY = target.y;
+    unit.alertTick = world.tick;
+    if (unit.chasing === 2) {
+      if (!unit.moving) unit.chasing = 0;
       return;
     }
-    if (u.moving) stopHere(u);
-    u.chasing = 0;
-    if (HOSTILES_SEEK_COVER) seekCover(w, u, t);
+    if (unit.moving) stopHere(unit);
+    unit.chasing = 0;
+    if (HOSTILES_SEEK_COVER) seekCover(world, unit, target);
     return;
   }
-  if (u.moving) return;
-  const nest = zoneOf(w, u.group);
-  if (w.tick - u.alertTick > (nest ? idiv(GANG.search * ZONE.huntPct, 100) : GANG.search)) {
+  if (unit.moving) return;
+  const nest = zoneOf(world, unit.group);
+  if (world.tick - unit.alertTick > (nest ? idiv(GANG.search * ZONE.huntPct, 100) : GANG.search)) {
     // nothing for 25 s: back to patrolling
-    u.alert = 0;
-    u.maxSpeed = PACE.patrol;
-    u.idle = 60 + nextInt(w.rng, 100);
+    unit.alert = 0;
+    unit.maxSpeed = PACE.patrol;
+    unit.idle = 60 + nextInt(world.rng, 100);
     return;
   }
-  if (u.supp >= SUPPRESS.pin) return; // pinned down: hold rather than push on
-  if ((w.tick + u.id) % 20 !== 0) return;
-  if (nest && dist(u.lastX, u.lastY, nest.x, nest.y) > ZONE.radius + ZONE.leash) {
+  if (unit.supp >= SUPPRESS.pin) return; // pinned down: hold rather than push on
+  if ((world.tick + unit.id) % 20 !== 0) return;
+  if (nest && dist(unit.lastX, unit.lastY, nest.x, nest.y) > ZONE.radius + ZONE.leash) {
     // defenders don't follow far from home: wait at the edge of the zone
-    if (dist(u.x, u.y, nest.x, nest.y) > ZONE.radius) chase(w, u, nest.x, nest.y);
+    if (dist(unit.x, unit.y, nest.x, nest.y) > ZONE.radius) chasePoint(world, unit, nest.x, nest.y);
     return;
   }
-  if (dist(u.x, u.y, u.lastX, u.lastY) > 2500) chase(w, u, u.lastX, u.lastY);
+  if (dist(unit.x, unit.y, unit.lastX, unit.lastY) > 2500) chasePoint(world, unit, unit.lastX, unit.lastY);
 }
 
 // ---------------------------------------------------------------- police
 
 /** Gangs that know the agents pass word to squads nearby; word arrives after a delay. */
-export function gangWord(w: World): void {
+export function gangWord(world: World): void {
   const G = GANG_WORD;
-  if (w.warns.length) {
+  if (world.warns.length) {
     let n = 0;
-    for (let i = 0; i < w.warns.length; i++) {
-      const q = w.warns[i];
-      if (q.due > w.tick) continue;
-      w.warns.splice(i--, 1);
-      if (!groupCentre(w, q.group)) continue;
-      const h = heatOf(w, q.group);
-      if (h.meter < G.meter) h.meter = G.meter;
-      h.seen = w.tick;
-      h.x = q.x;
-      h.y = q.y;
-      if (q.hunt) alertGroup(w, q.group, q.x, q.y);
+    for (let i = 0; i < world.warns.length; i++) {
+      const warning = world.warns[i];
+      if (warning.due > world.tick) continue;
+      world.warns.splice(i--, 1);
+      if (!groupCentre(world, warning.group)) continue;
+      const heat = heatOf(world, warning.group);
+      if (heat.meter < G.meter) heat.meter = G.meter;
+      heat.seen = world.tick;
+      heat.x = warning.x;
+      heat.y = warning.y;
+      if (warning.hunt) alertGroup(world, warning.group, warning.x, warning.y);
       n++;
     }
     if (n) {
-      w.wordAt = w.tick;
-      w.wordN = n;
+      world.wordAt = world.tick;
+      world.wordN = n;
     }
   }
-  if (!G.reach || w.tick % 10 !== 0) return;
+  if (!G.reach || world.tick % 10 !== 0) return;
   const groups = new Set<number>();
   const hunting = new Set<number>();
-  for (const v of w.units) {
-    if (v.kind !== HOSTILE || v.hp <= 0 || !v.group || v.group >= 1000) continue;
-    groups.add(v.group);
-    if (v.alert) hunting.add(v.group);
+  for (const unit of world.units) {
+    if (unit.kind !== HOSTILE || unit.hp <= 0 || !unit.group || unit.group >= 1000) continue;
+    groups.add(unit.group);
+    if (unit.alert) hunting.add(unit.group);
   }
-  for (const h of w.heat) {
-    if (!groups.has(h.group) || h.meter < AWARE.know || w.tick - h.seen > AWARE.hold) continue;
-    if (w.tick - (h.told ?? -100000) < G.every) continue;
-    h.told = w.tick;
-    const hunt = hunting.has(h.group);
+  for (const heat of world.heat) {
+    if (!groups.has(heat.group) || heat.meter < AWARE.know || world.tick - heat.seen > AWARE.hold) continue;
+    if (world.tick - (heat.told ?? -100000) < G.every) continue;
+    heat.told = world.tick;
+    const hunt = hunting.has(heat.group);
     for (const g of groups) {
-      if (g === h.group || w.warns.some((q) => q.group === g)) continue;
-      const other = w.heat.find((t) => t.group === g);
-      const knows = other && other.meter >= G.meter && w.tick - other.seen <= AWARE.hold;
+      if (g === heat.group || world.warns.some((warning) => warning.group === g)) continue;
+      const other = world.heat.find((heat) => heat.group === g);
+      const knows = other && other.meter >= G.meter && world.tick - other.seen <= AWARE.hold;
       if (knows && (!hunt || hunting.has(g))) continue;
-      const c = groupCentre(w, g)!;
-      const d = dist(c[0], c[1], h.x, h.y);
+      const cell = groupCentre(world, g)!;
+      const d = dist(cell[0], cell[1], heat.x, heat.y);
       if (d > G.reach) continue;
-      w.warns.push({ group: g, x: h.x, y: h.y, due: w.tick + G.delay, hunt: hunt && d <= G.help ? 1 : 0 });
+      world.warns.push({ group: g, x: heat.x, y: heat.y, due: world.tick + G.delay, hunt: hunt && d <= G.help ? 1 : 0 });
     }
   }
 }
 
 /** Gangs hunting the squad call backup: a car of gang members now and then. */
-export function gangBackup(w: World): void {
+export function gangBackup(world: World): void {
   const B = GANG_BACKUP;
-  if (!w.opts.arrivals || !B.every || w.backups >= B.max || w.tick % 10 !== 0) return;
+  if (!world.opts.arrivals || !B.every || world.backups >= B.max || world.tick % 10 !== 0) return;
   let lead: Unit | null = null;
-  for (const v of w.units) {
-    if (v.kind !== HOSTILE || v.hp <= 0 || !v.alert || v.ride || !v.group || v.group >= 1000) continue;
-    const h = w.heat.find((t) => t.group === v.group);
-    if (h && h.meter >= AWARE.know) {
-      lead = v;
+  for (const other of world.units) {
+    if (other.kind !== HOSTILE || other.hp <= 0 || !other.alert || other.ride || !other.group || other.group >= 1000) continue;
+    const heat = world.heat.find((heat) => heat.group === other.group);
+    if (heat && heat.meter >= AWARE.know) {
+      lead = other;
       break;
     }
   }
   if (!lead) {
-    w.backupAt = 0;
+    world.backupAt = 0;
     return;
   }
-  if (!w.backupAt) w.backupAt = w.tick + B.every;
-  if (w.tick < w.backupAt) return;
-  w.backupAt = w.tick + B.every;
-  const group = w.nextGang;
+  if (!world.backupAt) world.backupAt = world.tick + B.every;
+  if (world.tick < world.backupAt) return;
+  world.backupAt = world.tick + B.every;
+  const group = world.nextGang;
   // by train when one stops near the fight, else by car
-  let crew = trainArrival(w, HOSTILE, B.squad, group, lead.lastX, lead.lastY);
+  let crew = trainArrival(world, HOSTILE, B.squad, group, lead.lastX, lead.lastY);
   if (!crew.length) {
-    const car = arrivalCar(w, lead.lastX, lead.lastY, VEHICLE.arriveFrom, CAR_GANG, PAINT_GANG);
+    const car = arrivalCar(world, lead.lastX, lead.lastY, VEHICLE.arriveFrom, CAR_GANG, PAINT_GANG);
     if (!car) return;
-    crew = crewCar(w, car, HOSTILE, B.squad, group);
+    crew = crewCar(world, car, HOSTILE, B.squad, group);
   }
-  w.backups++;
-  w.nextGang++;
-  for (const u of crew) {
-    u.lastX = lead.lastX;
-    u.lastY = lead.lastY;
+  world.backups++;
+  world.nextGang++;
+  for (const unit of crew) {
+    unit.lastX = lead.lastX;
+    unit.lastY = lead.lastY;
   }
-  const h = heatOf(w, group);
-  h.meter = AWARE.max;
-  h.seen = w.tick;
-  h.x = lead.lastX;
-  h.y = lead.lastY;
+  const heat = heatOf(world, group);
+  heat.meter = AWARE.max;
+  heat.seen = world.tick;
+  heat.x = lead.lastX;
+  heat.y = lead.lastY;
 }

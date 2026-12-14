@@ -85,6 +85,6 @@ export const AGENT_BUILDS: AgentBuild[] = [
 ];
 
 /** Carrying capacity in kg. */
-export function capacity(b: AgentBuild): number {
-  return STAT_EFFECT.carryBase + STAT_EFFECT.carryPer * b.stats.strength;
+export function capacity(build: AgentBuild): number {
+  return STAT_EFFECT.carryBase + STAT_EFFECT.carryPer * build.stats.strength;
 }

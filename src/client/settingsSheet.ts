@@ -10,7 +10,7 @@ import { type FogMode, FOG_MODES } from './visibility.ts';
 import { makeEvent, nearestAware, toast, nearestOfficer } from './status.ts';
 import { closeSheets } from './sheets.ts';
 import { takeLoot } from './lootPanel.ts';
-import { jump } from './cameraViews.ts';
+import { jumpCameraTo } from './cameraViews.ts';
 import { jumpToObjective, snapshotPrev } from './missionHud.ts';
 import { newWorld } from './worldSetup.ts';
 import { setPaused, buildSquadChips, refreshButtons } from './controls.ts';
@@ -52,8 +52,8 @@ export function syncSettingsForm(): void {
 }
 
 export const bindCheck = (id: string, key: keyof Settings, after?: () => void): void => {
-  $(id).addEventListener('change', (e) => {
-    (settings as unknown as Record<string, boolean>)[key] = (e.target as HTMLInputElement).checked;
+  $(id).addEventListener('change', (event) => {
+    (settings as unknown as Record<string, boolean>)[key] = (event.target as HTMLInputElement).checked;
     saveSettings();
     after?.();
   });
@@ -61,13 +61,13 @@ export const bindCheck = (id: string, key: keyof Settings, after?: () => void): 
 
 /** The district and landmark under the middle of the view, under the minimap. */
 export function showPlace(): void {
-  const m = game.world.map;
+  const map = game.world.map;
   const tx = Math.floor(rig.c.x);
   const tz = Math.floor(rig.c.z);
   let text = '';
-  if (m.districts && tx >= 0 && tz >= 0 && tx < m.w && tz < m.h) {
-    const lm = landmarkAt(m, tx, tz);
-    text = DISTRICTS[districtAt(m, tx, tz)] + (lm ? ` · ${LANDMARKS[lm.kind]}` : '');
+  if (map.districts && tx >= 0 && tz >= 0 && tx < map.w && tz < map.h) {
+    const lm = landmarkAt(map, tx, tz);
+    text = DISTRICTS[districtAt(map, tx, tz)] + (lm ? ` · ${LANDMARKS[lm.kind]}` : '');
   }
   if (text === game.placeShown) return;
   game.placeShown = text;
@@ -93,16 +93,16 @@ export function setupSettingsSheet(): void {
   bindCheck('sWheelTilt', 'wheelTilt');
   bindCheck('sInvTilt', 'invertTilt');
   bindCheck('sInvRot', 'invertRotate');
-  $('sFog').addEventListener('change', (e) => {
-    const v = (e.target as HTMLSelectElement).value as FogMode;
+  $('sFog').addEventListener('change', (event) => {
+    const v = (event.target as HTMLSelectElement).value as FogMode;
     settings.fogMode = FOG_MODES.includes(v) ? v : 'explored';
     saveSettings();
     scene.fogMode = mini.fogMode = settings.fogMode;
     scene.updateFog();
   });
-  document.querySelectorAll<HTMLButtonElement>('[data-event]').forEach((b) =>
-    b.addEventListener('click', () => {
-      makeEvent(Number(b.dataset.event), rig.t.x, rig.t.z);
+  document.querySelectorAll<HTMLButtonElement>('[data-event]').forEach((button) =>
+    button.addEventListener('click', () => {
+      makeEvent(Number(button.dataset.event), rig.t.x, rig.t.z);
       closeSheets();
     }),
   );
@@ -119,61 +119,61 @@ export function setupSettingsSheet(): void {
     sound.setEnabled(settings.sound);
     if (settings.sound) sound.unlock();
   });
-  $('sVolume').addEventListener('input', (e) => {
-    settings.volume = Math.max(0, Math.min(100, Number((e.target as HTMLInputElement).value) || 0));
+  $('sVolume').addEventListener('input', (event) => {
+    settings.volume = Math.max(0, Math.min(100, Number((event.target as HTMLInputElement).value) || 0));
     sound.setVolume(settings.volume / 100);
     saveSettings();
   });
   $('lootTakeBtn').addEventListener('click', takeLoot);
   bindCheck('sXray', 'xray', () => (scene.xray = settings.xray));
   bindCheck('sMiniTurn', 'miniTurn');
-  $('sContact').addEventListener('change', (e) => {
-    const v = (e.target as HTMLSelectElement).value;
+  $('sContact').addEventListener('change', (event) => {
+    const v = (event.target as HTMLSelectElement).value;
     settings.onContact = v === 'slow' || v === 'off' ? v : 'pause';
     saveSettings();
   });
-  $('sSize').addEventListener('change', (e) => {
-    settings.mapSize = Number((e.target as HTMLSelectElement).value) || 192;
+  $('sSize').addEventListener('change', (event) => {
+    settings.mapSize = Number((event.target as HTMLSelectElement).value) || 192;
     saveSettings();
   });
   bindCheck('sMiniLarge', 'miniLarge', () => sizeMinimap());
   $('zoneBtn').addEventListener('click', () => {
     const z = zoneAlarm(game.world).zone;
-    if (z) jump(z.x / 1000, z.y / 1000);
+    if (z) jumpCameraTo(z.x / 1000, z.y / 1000);
   });
   $('awareBtn').addEventListener('click', () => {
     const o = nearestAware();
-    if (o) jump(o.x, o.z);
+    if (o) jumpCameraTo(o.x, o.z);
     else toast('They are out of sight');
   });
   $('wantedBtn').addEventListener('click', () => {
     const o = nearestOfficer();
-    if (o) jump(o.x, o.z);
+    if (o) jumpCameraTo(o.x, o.z);
     else toast('No officers in sight');
   });
-  $('sCivs').addEventListener('change', (e) => {
-    settings.civs = Number((e.target as HTMLSelectElement).value);
+  $('sCivs').addEventListener('change', (event) => {
+    settings.civs = Number((event.target as HTMLSelectElement).value);
     saveSettings();
   });
-  $('sHostiles').addEventListener('change', (e) => {
-    settings.hostiles = Number((e.target as HTMLSelectElement).value);
+  $('sHostiles').addEventListener('change', (event) => {
+    settings.hostiles = Number((event.target as HTMLSelectElement).value);
     saveSettings();
   });
-  $('sHideouts').addEventListener('change', (e) => {
-    settings.hideouts = Math.max(0, Math.min(8, Number((e.target as HTMLSelectElement).value) || 0));
+  $('sHideouts').addEventListener('change', (event) => {
+    settings.hideouts = Math.max(0, Math.min(8, Number((event.target as HTMLSelectElement).value) || 0));
     saveSettings();
   });
-  $('sTraffic').addEventListener('change', (e) => {
-    const v = Number((e.target as HTMLSelectElement).value);
+  $('sTraffic').addEventListener('change', (event) => {
+    const v = Number((event.target as HTMLSelectElement).value);
     settings.traffic = v === 0 || v === 2 ? v : 1;
     saveSettings();
   });
-  $('sLevel').addEventListener('change', (e) => {
-    settings.level = Math.max(1, Math.min(99, Math.floor(Number((e.target as HTMLInputElement).value) || 1)));
+  $('sLevel').addEventListener('change', (event) => {
+    settings.level = Math.max(1, Math.min(99, Math.floor(Number((event.target as HTMLInputElement).value) || 1)));
     saveSettings();
   });
-  $('sSeed').addEventListener('change', (e) => {
-    const v = Math.max(1, Math.min(999999, Math.floor(Number((e.target as HTMLInputElement).value) || 1)));
+  $('sSeed').addEventListener('change', (event) => {
+    const v = Math.max(1, Math.min(999999, Math.floor(Number((event.target as HTMLInputElement).value) || 1)));
     settings.seed = v;
     saveSettings();
   });
@@ -206,8 +206,8 @@ export function setupSettingsSheet(): void {
   });
   $('addAgentBtn').addEventListener('click', () => {
     if (agentList().length >= MAX_AGENTS) return toast(`Up to ${MAX_AGENTS} agents`);
-    const m = game.world.map;
-    issue(game.world, { t: 'spawn', kind: AGENT, x: (m.spawnX * 1000) + 500, y: (m.spawnY * 1000) + 500 });
+    const map = game.world.map;
+    issue(game.world, { t: 'spawn', kind: AGENT, x: (map.spawnX * 1000) + 500, y: (map.spawnY * 1000) + 500 });
     snapshotPrev();
     scene.rebuildUnits();
     buildSquadChips();

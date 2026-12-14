@@ -5,7 +5,7 @@
 import { HEIGHT } from '../content/combat.ts';
 import { knowsAgent } from './awareness.ts';
 import { rangeAt } from './cover.ts';
-import { reach } from './loadout.ts';
+import { longestReach } from './loadout.ts';
 import { type GameMap, isBlocked, layerHeight, tileOf } from './map.ts';
 import { dist, idiv } from './math.ts';
 import { policeFoe, policeKnows } from './police.ts';
@@ -15,31 +15,31 @@ import { vehicleById } from './vehicle.ts';
 import { tileLine } from './vision.ts';
 import type { World } from './worldState.ts';
 
-export function isEnemy(w: World, a: Unit, b: Unit): boolean {
-  if (a.kind === CIVILIAN || b.kind === CIVILIAN) return false;
+export function isEnemy(world: World, shooter: Unit, target: Unit): boolean {
+  if (shooter.kind === CIVILIAN || target.kind === CIVILIAN) return false;
   // from a car only agents shoot (passengers, or anyone once it stops); those inside can be shot at, the car taking most of it
-  if (a.ride && !firesFromCar(w, a)) return false;
-  if (b.ride > 0 && !vehicleById(w, b.ride)) return false;
+  if (shooter.ride && !firesFromCar(world, shooter)) return false;
+  if (target.ride > 0 && !vehicleById(world, target.ride)) return false;
   // police go after anyone seen shooting, and those wanted fight back
-  if (a.kind === POLICE) return b.kind !== POLICE && (policeFoe(w, b) || policeKnows(w, a.group, b));
-  if (b.kind === POLICE) return policeFoe(w, a) || policeKnows(w, b.group, a);
-  if (a.kind === HOSTILE && b.kind === AGENT) return (w.posture[0] !== 0 || a.alert > 0) && knowsAgent(w, a.group, b);
-  return a.kind === AGENT && b.kind === HOSTILE;
+  if (shooter.kind === POLICE) return target.kind !== POLICE && (policeFoe(world, target) || policeKnows(world, shooter.group, target));
+  if (target.kind === POLICE) return policeFoe(world, shooter) || policeKnows(world, target.group, shooter);
+  if (shooter.kind === HOSTILE && target.kind === AGENT) return (world.posture[0] !== 0 || shooter.alert > 0) && knowsAgent(world, shooter.group, target);
+  return shooter.kind === AGENT && target.kind === HOSTILE;
 }
 
 /** An agent in a car may shoot: a passenger, or the driver once it has stopped. */
-export function firesFromCar(w: World, a: Unit): boolean {
+export function firesFromCar(world: World, shooter: Unit): boolean {
   // anyone aboard a train shoots out of its windows
-  if (a.ride < 0) return true;
-  if (a.kind !== AGENT) return false;
-  const v = vehicleById(w, a.ride);
-  return !!v && !v.wreck && (v.riders[0] !== a.id || v.speed === 0);
+  if (shooter.ride < 0) return true;
+  if (shooter.kind !== AGENT) return false;
+  const car = vehicleById(world, shooter.ride);
+  return !!car && !car.wreck && (car.riders[0] !== shooter.id || car.speed === 0);
 }
 
 /** Height (decimetres) of the floor a unit stands on. */
-export function floorOf(w: World, u: Unit): number {
-  if (u.ride < 0) return w.map.rail?.h ?? 0;
-  return u.layer ? layerHeight(w.map, u.layer) : 0;
+export function floorOf(world: World, unit: Unit): number {
+  if (unit.ride < 0) return world.map.rail?.h ?? 0;
+  return unit.layer ? layerHeight(world.map, unit.layer) : 0;
 }
 
 /** Extra view radius (tiles) from a floor this high. */
@@ -48,45 +48,45 @@ export function viewBonus(floor: number): number {
 }
 
 /** True when a stands high enough above b to have the high ground. */
-export function above(w: World, a: Unit, b: Unit): boolean {
-  return floorOf(w, a) - floorOf(w, b) >= HEIGHT.rise;
+export function hasHighGround(world: World, shooter: Unit, target: Unit): boolean {
+  return floorOf(world, shooter) - floorOf(world, target) >= HEIGHT.rise;
 }
 
-export function clearLine(w: World, a: Unit, b: Unit): boolean {
-  if (!a.layer && !b.layer && a.ride >= 0 && b.ride >= 0) return tileLine(w.map, tileOf(a.x), tileOf(a.y), tileOf(b.x), tileOf(b.y));
-  return tileLine(w.map, tileOf(a.x), tileOf(a.y), tileOf(b.x), tileOf(b.y), floorOf(w, a) + HEIGHT.eye, floorOf(w, b) + HEIGHT.eye);
+export function clearLine(world: World, shooter: Unit, target: Unit): boolean {
+  if (!shooter.layer && !target.layer && shooter.ride >= 0 && target.ride >= 0) return tileLine(world.map, tileOf(shooter.x), tileOf(shooter.y), tileOf(target.x), tileOf(target.y));
+  return tileLine(world.map, tileOf(shooter.x), tileOf(shooter.y), tileOf(target.x), tileOf(target.y), floorOf(world, shooter) + HEIGHT.eye, floorOf(world, target) + HEIGHT.eye);
 }
 
 /** Train carriages this tick (worked out once a tick: a pure function of map and tick). */
 export let carsMemo: { m: GameMap | null; tick: number; cars: Mover[] } = { m: null, tick: -1, cars: [] };
 
-export function carriages(w: World): Mover[] {
-  if (!w.map.rail) return [];
-  if (carsMemo.m !== w.map || carsMemo.tick !== w.tick) carsMemo = { m: w.map, tick: w.tick, cars: trainsAt(w.map, w.tick) };
+export function carriages(world: World): Mover[] {
+  if (!world.map.rail) return [];
+  if (carsMemo.m !== world.map || carsMemo.tick !== world.tick) carsMemo = { m: world.map, tick: world.tick, cars: trainsAt(world.map, world.tick) };
   return carsMemo.cars;
 }
 
 /** A carriage's body (3 m tall on the deck) stands in the line of fire from a to b.
  *  Those aboard that carriage shoot out of it and are shot through it. */
-export function trainBlocks(w: World, a: Unit, b: Unit): boolean {
-  const cars = carriages(w);
+export function trainBlocks(world: World, shooter: Unit, target: Unit): boolean {
+  const cars = carriages(world);
   if (!cars.length) return false;
-  const r = w.map.rail!;
+  const line = world.map.rail!;
   const hl = TRAIN.carLength >> 1;
   const hw = 1300;
-  const ha = floorOf(w, a) + HEIGHT.eye;
-  const hb = floorOf(w, b) + HEIGHT.eye;
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  for (const c of cars) {
-    const ex = r.vert ? hw : hl;
-    const ey = r.vert ? hl : hw;
-    const x0 = c.x - ex;
-    const x1 = c.x + ex;
-    const y0 = c.y - ey;
-    const y1 = c.y + ey;
-    const inside = (u: Unit): boolean => u.x >= x0 && u.x <= x1 && u.y >= y0 && u.y <= y1;
-    if (inside(a) || inside(b)) continue;
+  const ha = floorOf(world, shooter) + HEIGHT.eye;
+  const hb = floorOf(world, target) + HEIGHT.eye;
+  const dx = target.x - shooter.x;
+  const dy = target.y - shooter.y;
+  for (const carriage of cars) {
+    const ex = line.vert ? hw : hl;
+    const ey = line.vert ? hl : hw;
+    const x0 = carriage.x - ex;
+    const x1 = carriage.x + ex;
+    const y0 = carriage.y - ey;
+    const y1 = carriage.y + ey;
+    const inside = (unit: Unit): boolean => unit.x >= x0 && unit.x <= x1 && unit.y >= y0 && unit.y <= y1;
+    if (inside(shooter) || inside(target)) continue;
     // the part of the line (in thousandths) that crosses the box
     let t0 = 0;
     let t1 = 1000;
@@ -99,10 +99,10 @@ export function trainBlocks(w: World, a: Unit, b: Unit): boolean {
       t1 = Math.min(t1, u1);
       return t0 <= t1;
     };
-    if (!slab(a.x, dx, x0, x1) || !slab(a.y, dy, y0, y1)) continue;
+    if (!slab(shooter.x, dx, x0, x1) || !slab(shooter.y, dy, y0, y1)) continue;
     const h0 = ha + idiv((hb - ha) * t0, 1000);
     const h1 = ha + idiv((hb - ha) * t1, 1000);
-    if (Math.max(h0, h1) >= r.h && Math.min(h0, h1) <= r.h + 30) return true;
+    if (Math.max(h0, h1) >= line.h && Math.min(h0, h1) <= line.h + 30) return true;
   }
   return false;
 }
@@ -112,8 +112,8 @@ export function trainBlocks(w: World, a: Unit, b: Unit): boolean {
  * (around a corner or over a wall edge). A unit tucked against a wall can
  * shoot and be shot this way, and the wall then gives it full cover.
  */
-export function fireLine(m: GameMap, ax: number, ay: number, bx: number, by: number): boolean {
-  if (tileLine(m, ax, ay, bx, by)) return true;
+export function fireLine(map: GameMap, ax: number, ay: number, bx: number, by: number): boolean {
+  if (tileLine(map, ax, ay, bx, by)) return true;
   const dx = bx - ax;
   const dy = by - ay;
   const side = (dx < 0 ? -dx : dx) >= (dy < 0 ? -dy : dy);
@@ -122,30 +122,30 @@ export function fireLine(m: GameMap, ax: number, ay: number, bx: number, by: num
   for (let i = -1; i <= 1; i++) {
     const lax = ax + ox * i;
     const lay = ay + oy * i;
-    if (i !== 0 && isBlocked(m, lax, lay)) continue;
+    if (i !== 0 && isBlocked(map, lax, lay)) continue;
     for (let j = -1; j <= 1; j++) {
       if (i === 0 && j === 0) continue;
       const lbx = bx + ox * j;
       const lby = by + oy * j;
-      if (j !== 0 && isBlocked(m, lbx, lby)) continue;
-      if (tileLine(m, lax, lay, lbx, lby)) return true;
+      if (j !== 0 && isBlocked(map, lbx, lby)) continue;
+      if (tileLine(map, lax, lay, lbx, lby)) return true;
     }
   }
   return false;
 }
 
 /** A clear line of fire from a to b (walls, levels and train carriages). */
-export function fireClear(w: World, a: Unit, b: Unit): boolean {
-  if (trainBlocks(w, a, b)) return false;
+export function fireClear(world: World, shooter: Unit, target: Unit): boolean {
+  if (trainBlocks(world, shooter, target)) return false;
   // across levels there's no leaning round corners: the sloped line decides
-  if (a.layer || b.layer || a.ride < 0 || b.ride < 0) return clearLine(w, a, b);
-  return fireLine(w.map, tileOf(a.x), tileOf(a.y), tileOf(b.x), tileOf(b.y));
+  if (shooter.layer || target.layer || shooter.ride < 0 || target.ride < 0) return clearLine(world, shooter, target);
+  return fireLine(world.map, tileOf(shooter.x), tileOf(shooter.y), tileOf(target.x), tileOf(target.y));
 }
 
 /** In weapon range with a clear line of fire. */
-export function canHit(w: World, u: Unit, t: Unit): boolean {
+export function canHit(world: World, unit: Unit, target: Unit): boolean {
   // an attack order makes its target an enemy, even an officer who isn't after you yet
-  if (t.hp <= 0 || u.weapon < 0 || (!isEnemy(w, u, t) && u.focus !== t.id)) return false;
-  if (dist(u.x, u.y, t.x, t.y) > rangeAt(w, u, t, reach(u))) return false;
-  return fireClear(w, u, t);
+  if (target.hp <= 0 || unit.weapon < 0 || (!isEnemy(world, unit, target) && unit.focus !== target.id)) return false;
+  if (dist(unit.x, unit.y, target.x, target.y) > rangeAt(world, unit, target, longestReach(unit))) return false;
+  return fireClear(world, unit, target);
 }

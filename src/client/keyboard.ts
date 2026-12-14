@@ -3,7 +3,7 @@
 import { rig, selected, SPACINGS, SPACING_NAMES, canvas, SPEEDS } from './stage.ts';
 import { settings, saveSettings } from './settings.ts';
 import { game } from './state.ts';
-import { saveView, goView, back } from './cameraViews.ts';
+import { saveView, goView, previousView } from './cameraViews.ts';
 import { $ } from './dom.ts';
 import { SUBGROUPS } from './groups.ts';
 import { setSubgroup, pickGroup, agentList, setSelection, toggleSelected, withGroup, focusSelection, subgroup } from './selection.ts';
@@ -143,13 +143,13 @@ export function setupKeyboard(): void {
         break;
       case 'n': {
         // test event under the mouse, cycling through the kinds
-        const p = game.mouseIn ? rig.groundAt(game.mouseX, game.mouseY) : null;
-        makeEvent(game.testKind, p ? p.x : rig.t.x, p ? p.z : rig.t.z);
+        const point = game.mouseIn ? rig.groundAt(game.mouseX, game.mouseY) : null;
+        makeEvent(game.testKind, point ? point.x : rig.t.x, point ? point.z : rig.t.z);
         game.testKind = (game.testKind + 1) % EVENT_KINDS.length;
         break;
       }
       case 'Backspace':
-        back();
+        previousView();
         e.preventDefault();
         break;
       case 'p':

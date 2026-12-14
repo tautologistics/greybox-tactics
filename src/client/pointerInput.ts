@@ -7,7 +7,7 @@ import { type Ptr, game, type Mode } from './state.ts';
 import { $ } from './dom.ts';
 import { rig, selected, scene, canvas } from './stage.ts';
 import { slotOffsets } from '../sim/index.ts';
-import { previewFor, orderAt, inMap, wantQueue, order, DUTY_DEFAULT_R, giveDuty, DUTY_MIN_R, DUTY_MAX_R } from './orders.ts';
+import { previewFor, orderAt, inMap, wantQueue, orderMove, DUTY_DEFAULT_R, giveDuty, DUTY_MIN_R, DUTY_MAX_R } from './orders.ts';
 import { rangePlace } from './worldSetup.ts';
 import { pickAgent, toggleSelected, setSelection, withGroup, focusSelection, selectInRect } from './selection.ts';
 import { bodyLoot, openLoot } from './lootPanel.ts';
@@ -41,10 +41,10 @@ export function facingFrom(x: number, y: number): [number, number] | undefined {
   if (!game.orderPoint) return undefined;
   // read the drag on the plane of the order point, so a roof order turns true
   const h = game.orderPoint[2];
-  const g = h > 0 ? rig.pointAt(x, y, () => h) : rig.groundAt(x, y);
-  if (!g) return undefined;
-  const dx = g.x - game.orderPoint[0];
-  const dz = g.z - game.orderPoint[1];
+  const ground = h > 0 ? rig.pointAt(x, y, () => h) : rig.groundAt(x, y);
+  if (!ground) return undefined;
+  const dx = ground.x - game.orderPoint[0];
+  const dz = ground.z - game.orderPoint[1];
   const len = Math.hypot(dx, dz);
   game.facingSpacing = spacingForDrag(len);
   if (len < 1.2) return undefined;
@@ -56,7 +56,7 @@ export function facingFrom(x: number, y: number): [number, number] | undefined {
 export function spacingForDrag(len: number): number | null {
   if (len < 2.5 || selected.size < 2) return null;
   const offs = slotOffsets(game.formation, selected.size, 1000);
-  const units = (Math.max(...offs.map((o) => o.r)) - Math.min(...offs.map((o) => o.r))) / 1000;
+  const units = (Math.max(...offs.map((offset) => offset.r)) - Math.min(...offs.map((offset) => offset.r))) / 1000;
   if (units <= 0) return null;
   return Math.max(700, Math.min(6000, Math.round((2 * len * 1000) / units)));
 }
@@ -76,9 +76,9 @@ export function updateFacingPreview(x: number, y: number): void {
 }
 
 export function beginFacing(sx: number, sy: number, shift = false): boolean {
-  const g = orderAt(sx, sy);
-  if (!g || selected.size === 0 || !inMap(g.x, g.z)) return false;
-  game.orderPoint = [g.x, g.z, g.y];
+  const ground = orderAt(sx, sy);
+  if (!ground || selected.size === 0 || !inMap(ground.x, ground.z)) return false;
+  game.orderPoint = [ground.x, ground.z, ground.y];
   game.orderQueue = wantQueue(shift);
   game.facingSpacing = null;
   game.mode = 'facing';
@@ -89,7 +89,7 @@ export function beginFacing(sx: number, sy: number, shift = false): boolean {
 
 export function endFacing(x: number, y: number, send: boolean): void {
   modeTag.style.display = 'none';
-  if (send && game.orderPoint) order(game.orderPoint[0], game.orderPoint[1], facingFrom(x, y), game.orderQueue);
+  if (send && game.orderPoint) orderMove(game.orderPoint[0], game.orderPoint[1], facingFrom(x, y), game.orderQueue);
   else scene.setPreview(null, false);
   game.orderPoint = null;
   game.facingSpacing = null;
@@ -97,9 +97,9 @@ export function endFacing(x: number, y: number, send: boolean): void {
 
 /** Press with an order armed: the press is the centre; a drag before release sets the ring. */
 export function beginDutyDrag(sx: number, sy: number): Mode {
-  const g = orderAt(sx, sy);
-  if (!g || !inMap(g.x, g.z)) return 'tap';
-  game.dutyDrag = { cx: g.x, cz: g.z, r: DUTY_DEFAULT_R[game.dutyArmed], dragged: false };
+  const ground = orderAt(sx, sy);
+  if (!ground || !inMap(ground.x, ground.z)) return 'tap';
+  game.dutyDrag = { cx: ground.x, cz: ground.z, r: DUTY_DEFAULT_R[game.dutyArmed], dragged: false };
   return 'duty';
 }
 
@@ -122,15 +122,15 @@ export function tapAt(x: number, y: number, add: boolean, radius: number): void 
   game.lastTap = { t: now, id: null };
   if (selected.size === 0) {
     // with nobody selected, tapping a body still opens its pick-up list
-    const g = orderAt(x, y);
-    const loot = g ? bodyLoot(g.x, g.z) : [];
+    const ground = orderAt(x, y);
+    const loot = ground ? bodyLoot(ground.x, ground.z) : [];
     if (loot.length) openLoot(loot);
     return;
   }
   if (!settings.leftMove && !add && !game.routeArmed && !game.dutyArmed) return;
   if (!add && !game.routeArmed && !game.dutyArmed && boardTap(x, y)) return;
-  const g = orderAt(x, y);
-  if (g) order(g.x, g.z, undefined, wantQueue(add));
+  const ground = orderAt(x, y);
+  if (ground) orderMove(ground.x, ground.z, undefined, wantQueue(add));
 }
 
 export function multiState(): { mx: number; my: number; d: number; a: number } | null {
@@ -151,10 +151,10 @@ export function doPan(lx: number, ly: number, x: number, y: number): void {
   while (game.panSamples.length && now - game.panSamples[0].t > 100) game.panSamples.shift();
 }
 
-export function finishPointer(e: PointerEvent, cancelled: boolean): void {
-  const p = ptrs.get(e.pointerId);
+export function finishPointer(event: PointerEvent, cancelled: boolean): void {
+  const p = ptrs.get(event.pointerId);
   if (!p) return;
-  ptrs.delete(e.pointerId);
+  ptrs.delete(event.pointerId);
   const touch = p.type !== 'mouse';
   clearTimeout(game.longTimer);
 
@@ -172,11 +172,11 @@ export function finishPointer(e: PointerEvent, cancelled: boolean): void {
   if (ptrs.size > 0) return;
 
   // Ctrl+Shift (or Cmd+Shift) with a click: the point is a hold point
-  game.holdMod = (e.ctrlKey || e.metaKey) && e.shiftKey;
+  game.holdMod = (event.ctrlKey || event.metaKey) && event.shiftKey;
   if (!cancelled) {
     switch (game.mode) {
       case 'tap':
-        tapAt(p.x, p.y, e.shiftKey || e.ctrlKey || e.metaKey, touch ? 34 : 18);
+        tapAt(p.x, p.y, event.shiftKey || event.ctrlKey || event.metaKey, touch ? 34 : 18);
         break;
       case 'duty': {
         const d = game.dutyDrag;
@@ -192,9 +192,9 @@ export function finishPointer(e: PointerEvent, cancelled: boolean): void {
           tapAt(p.x, p.y, true, 18);
           break;
         }
-        if (!e.shiftKey && !game.routeArmed && !game.dutyArmed && boardTap(p.x, p.y)) break;
-        const g = orderAt(p.x, p.y);
-        if (g) order(g.x, g.z, undefined, wantQueue(e.shiftKey));
+        if (!event.shiftKey && !game.routeArmed && !game.dutyArmed && boardTap(p.x, p.y)) break;
+        const ground = orderAt(p.x, p.y);
+        if (ground) orderMove(ground.x, ground.z, undefined, wantQueue(event.shiftKey));
         break;
       }
       case 'facing':
@@ -234,45 +234,45 @@ export function finishPointer(e: PointerEvent, cancelled: boolean): void {
 
 /** Start-up wiring for this part of the interface; main.ts runs each part's in turn. */
 export function setupPointerInput(): void {
-  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-  canvas.addEventListener('pointerdown', (e) => {
+  canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+  canvas.addEventListener('pointerdown', (event) => {
     canvas.focus({ preventScroll: true });
-    canvas.setPointerCapture(e.pointerId);
-    const p: Ptr = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now(), type: e.pointerType };
-    ptrs.set(e.pointerId, p);
+    canvas.setPointerCapture(event.pointerId);
+    const p: Ptr = { x: event.clientX, y: event.clientY, x0: event.clientX, y0: event.clientY, t0: performance.now(), type: event.pointerType };
+    ptrs.set(event.pointerId, p);
     rig.vx = rig.vz = 0;
 
-    if (e.pointerType === 'mouse') {
-      game.boxAdd = e.shiftKey;
+    if (event.pointerType === 'mouse') {
+      game.boxAdd = event.shiftKey;
       game.ctrlOrder = false;
       // Ctrl (or Cmd+Shift) with agents selected gives orders, like the right button:
       // click to send, drag to set the facing and, further out, the width
       // (on a Mac, Ctrl+click is also the system's right click: some browsers report it as the
       // right button, some as the left with the flag set, and some drop the flag, so all three count)
-      const ctrl = e.ctrlKey || game.ctrlHeld;
-      const orderMod = (e.button === 0 || e.button === 2) && !game.spaceHeld && selected.size > 0 && (ctrl || (e.metaKey && e.shiftKey));
+      const ctrl = event.ctrlKey || game.ctrlHeld;
+      const orderMod = (event.button === 0 || event.button === 2) && !game.spaceHeld && selected.size > 0 && (ctrl || (event.metaKey && event.shiftKey));
       if (orderMod) {
         game.mode = 'rightPending';
         game.ctrlOrder = true;
-      } else if (e.button === 0 && (game.spaceHeld || e.ctrlKey || e.metaKey)) {
+      } else if (event.button === 0 && (game.spaceHeld || event.ctrlKey || event.metaKey)) {
         // grab-and-drag pan, like one finger on a touch screen
         game.mode = 'pan';
         game.spacePanned = game.spaceHeld;
         canvas.style.cursor = 'grabbing';
-      } else if (e.button === 0 && e.altKey) game.mode = 'orbit';
-      else if (e.button === 0) game.mode = game.boxArmed ? 'box' : game.dutyArmed ? beginDutyDrag(p.x0, p.y0) : 'tap';
+      } else if (event.button === 0 && event.altKey) game.mode = 'orbit';
+      else if (event.button === 0) game.mode = game.boxArmed ? 'box' : game.dutyArmed ? beginDutyDrag(p.x0, p.y0) : 'tap';
       // press and hold the left button still, with agents selected and not on an agent:
       // the press becomes the destination and dragging sets the facing and spread, as on touch
       clearTimeout(game.longTimer);
       if (game.mode === 'tap' && selected.size > 0 && pickAgent(p.x0, p.y0, 18) === null) {
-        const shift = e.shiftKey;
+        const shift = event.shiftKey;
         game.longTimer = window.setTimeout(() => {
           if (game.mode !== 'tap' || Math.hypot(p.x - p.x0, p.y - p.y0) > 5) return;
           beginFacing(p.x0, p.y0, shift);
         }, MOUSE_HOLD_MS);
       }
-      else if (e.button === 1) game.mode = e.shiftKey ? 'orbit' : 'pan';
-      else if (e.button === 2) game.mode = selected.size ? 'rightPending' : 'pan';
+      else if (event.button === 1) game.mode = event.shiftKey ? 'orbit' : 'pan';
+      else if (event.button === 2) game.mode = selected.size ? 'rightPending' : 'pan';
       if (game.mode === 'pan') game.follow = false;
       return;
     }
@@ -314,35 +314,35 @@ export function setupPointerInput(): void {
       game.multiBase = multiState();
     }
   });
-  canvas.addEventListener('pointermove', (e) => {
-    if (e.pointerType === 'mouse') {
+  canvas.addEventListener('pointermove', (event) => {
+    if (event.pointerType === 'mouse') {
       game.mouseIn = true;
-      game.mouseX = e.clientX;
-      game.mouseY = e.clientY;
+      game.mouseX = event.clientX;
+      game.mouseY = event.clientY;
     }
-    const p = ptrs.get(e.pointerId);
+    const p = ptrs.get(event.pointerId);
     if (!p) return;
     // the button came up where we never heard it (a Mac's Ctrl+click menu can swallow the release):
     // finish the order there rather than leave it stuck to the pointer
-    if (p.type === 'mouse' && e.buttons === 0 && (game.mode === 'rightPending' || game.mode === 'facing')) {
-      p.x = e.clientX;
-      p.y = e.clientY;
-      finishPointer(e, false);
+    if (p.type === 'mouse' && event.buttons === 0 && (game.mode === 'rightPending' || game.mode === 'facing')) {
+      p.x = event.clientX;
+      p.y = event.clientY;
+      finishPointer(event, false);
       return;
     }
     const lx = p.x;
     const ly = p.y;
-    p.x = e.clientX;
-    p.y = e.clientY;
+    p.x = event.clientX;
+    p.y = event.clientY;
     const moved = Math.hypot(p.x - p.x0, p.y - p.y0);
     const touch = p.type !== 'mouse';
 
     switch (game.mode) {
       case 'duty':
         if (game.dutyDrag && (game.dutyDrag.dragged || moved > (touch ? 10 : 5))) {
-          const g = orderAt(p.x, p.y);
-          if (g) {
-            const r = Math.round(Math.hypot(g.x - game.dutyDrag.cx, g.z - game.dutyDrag.cz) * 1000);
+          const ground = orderAt(p.x, p.y);
+          if (ground) {
+            const r = Math.round(Math.hypot(ground.x - game.dutyDrag.cx, ground.z - game.dutyDrag.cz) * 1000);
             game.dutyDrag.r = Math.max(DUTY_MIN_R, Math.min(DUTY_MAX_R, r));
             game.dutyDrag.dragged = true;
             game.dutyPreview = [game.dutyArmed, Math.round(game.dutyDrag.cx * 1000), Math.round(game.dutyDrag.cz * 1000), game.dutyDrag.r];
@@ -376,7 +376,7 @@ export function setupPointerInput(): void {
         showBox(p.x0, p.y0, p.x, p.y);
         break;
       case 'rightPending':
-        if (moved > 5) beginFacing(p.x0, p.y0, e.shiftKey);
+        if (moved > 5) beginFacing(p.x0, p.y0, event.shiftKey);
         break;
       case 'facing':
         updateFacingPreview(p.x, p.y);
@@ -395,12 +395,12 @@ export function setupPointerInput(): void {
       }
     }
   });
-  canvas.addEventListener('pointerup', (e) => finishPointer(e, false));
-  canvas.addEventListener('pointercancel', (e) => {
+  canvas.addEventListener('pointerup', (event) => finishPointer(event, false));
+  canvas.addEventListener('pointercancel', (event) => {
     // a mouse order in progress survives the browser cancelling the pointer (a Mac's Ctrl+click
     // menu can): it finishes when the button is seen up again
-    if (e.pointerType === 'mouse' && (game.mode === 'rightPending' || game.mode === 'facing')) return;
-    finishPointer(e, true);
+    if (event.pointerType === 'mouse' && (game.mode === 'rightPending' || game.mode === 'facing')) return;
+    finishPointer(event, true);
   });
   // Firefox on a Mac turns Ctrl+click into a right-button press but releases the left button,
   // so no pointerup ever comes for that press: any mouse button coming up ends a mouse order
@@ -419,8 +419,8 @@ export function setupPointerInput(): void {
     },
     true,
   );
-  canvas.addEventListener('pointerleave', (e) => {
-    if (e.pointerType === 'mouse') game.mouseIn = false;
+  canvas.addEventListener('pointerleave', (event) => {
+    if (event.pointerType === 'mouse') game.mouseIn = false;
   });
   canvas.addEventListener(
     'wheel',
@@ -462,6 +462,6 @@ export function setupPointerInput(): void {
     },
     { passive: false },
   );
-  document.addEventListener('gesturestart', (e) => e.preventDefault());
+  document.addEventListener('gesturestart', (event) => event.preventDefault());
   document.addEventListener('dblclick', (e) => e.preventDefault());
 }

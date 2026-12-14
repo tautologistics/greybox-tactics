@@ -66,7 +66,7 @@ export interface Settings {
 }
 
 export function defaultSquad(): SquadMember[] {
-  return AGENT_BUILDS.map((b, i) => ({ build: i, kit: [...b.kit] }));
+  return AGENT_BUILDS.map((build, i) => ({ build: i, kit: [...build.kit] }));
 }
 
 export const DEFAULTS: Settings = {

@@ -8,11 +8,11 @@
 import { rig, scene, mini, canvas, selected, setupStage } from './stage.ts';
 import { settings, setupSettings } from './settings.ts';
 import { FOG_MODES } from './visibility.ts';
-import { resize, frame, setupLoop } from './loop.ts';
+import { resize, runFrame, setupLoop } from './loop.ts';
 import { newWorld, setupWorldSetup } from './worldSetup.ts';
 import { toast } from './status.ts';
 import { game } from './state.ts';
-import { orderAt, attack, setStance, hostileNear, dropNear } from './orders.ts';
+import { orderAt, orderAttack, setStance, hostileNear, dropNear } from './orders.ts';
 import { trainUnder } from './boarding.ts';
 import { trainsAt, issue } from '../sim/index.ts';
 import { subgroup, setSubgroup, setupSelection } from './selection.ts';
@@ -46,7 +46,7 @@ scene.fogMode = mini.fogMode = settings.fogMode;
 resize();
 newWorld(settings.seed);
 canvas.focus();
-requestAnimationFrame(frame);
+requestAnimationFrame(runFrame);
 setTimeout(() => toast('Tap ? for controls. Your four agents are selected.'), 400);
 // debugging hook for the console and for automated smoke tests
 (window as unknown as { graybox: unknown }).graybox = {
@@ -69,7 +69,7 @@ setTimeout(() => toast('Tap ? for controls. Your four agents are selected.'), 40
   issueEvent(kind: number, x: number, y: number) {
     issue(game.world, { t: 'event', kind, x, y });
   },
-  attack,
+  attack: orderAttack,
   setStance,
   hostileNear,
   subgroup,

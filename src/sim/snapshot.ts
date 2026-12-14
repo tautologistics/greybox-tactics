@@ -9,165 +9,165 @@ import { generateMap, tileOf } from './map.ts';
 import { Hasher } from './math.ts';
 import { seedRng } from './rng.ts';
 import { createWorld } from './spawning.ts';
-import { step } from './tick.ts';
+import { stepWorld } from './tick.ts';
 import { AGENT, CALM, CIVILIAN, type Unit } from './unit.ts';
 import { PARKED, type Vehicle, applyCells, parkedFromMap, unstamp } from './vehicle.ts';
 import { makeVision, packBits, unpackBits, updateVision } from './vision.ts';
 import type { Dispatch, Drop, EmsCall, Heat, Incident, Mission, PoliceSquad, Warn, World, WorldOptions, Zone } from './worldState.ts';
 
-export function hashWorld(w: World): string {
+export function hashWorld(world: World): string {
   const h = new Hasher();
-  h.int(w.tick);
-  for (let i = 0; i < 4; i++) h.int(w.rng[i]);
-  for (let i = 0; i < 4; i++) h.int(w.trng[i]);
-  for (const t of w.heat) {
-    h.int(t.group);
-    h.int(t.meter);
-    h.int(t.seen);
-    h.int(t.x);
-    h.int(t.y);
-    h.int(t.fed);
-    h.int(t.told ?? -1);
+  h.int(world.tick);
+  for (let i = 0; i < 4; i++) h.int(world.rng[i]);
+  for (let i = 0; i < 4; i++) h.int(world.trng[i]);
+  for (const heat of world.heat) {
+    h.int(heat.group);
+    h.int(heat.meter);
+    h.int(heat.seen);
+    h.int(heat.x);
+    h.int(heat.y);
+    h.int(heat.fed);
+    h.int(heat.told ?? -1);
   }
-  h.int(w.posture[0]);
-  h.int(w.posture[1]);
-  h.int(w.wantedPts);
-  h.int(w.wantedLast);
-  h.int(w.reinforceAt);
-  h.int(w.wordAt);
-  h.int(w.wordN);
-  h.int(w.backups);
-  h.int(w.backupAt);
-  h.int(w.nextGang);
-  for (const c of w.calls) {
-    h.int(c.kind);
-    h.int(c.target);
-    h.int(c.x);
-    h.int(c.y);
-    h.int(c.state);
-    h.int(c.due);
-    h.int(c.car);
-    h.int(c.work);
-    h.int(c.since);
+  h.int(world.posture[0]);
+  h.int(world.posture[1]);
+  h.int(world.wantedPts);
+  h.int(world.wantedLast);
+  h.int(world.reinforceAt);
+  h.int(world.wordAt);
+  h.int(world.wordN);
+  h.int(world.backups);
+  h.int(world.backupAt);
+  h.int(world.nextGang);
+  for (const call of world.calls) {
+    h.int(call.kind);
+    h.int(call.target);
+    h.int(call.x);
+    h.int(call.y);
+    h.int(call.state);
+    h.int(call.due);
+    h.int(call.car);
+    h.int(call.work);
+    h.int(call.since);
   }
-  for (const q of w.warns) {
-    h.int(q.group);
-    h.int(q.x);
-    h.int(q.y);
-    h.int(q.due);
-    h.int(q.hunt);
+  for (const warning of world.warns) {
+    h.int(warning.group);
+    h.int(warning.x);
+    h.int(warning.y);
+    h.int(warning.due);
+    h.int(warning.hunt);
   }
-  for (const z of w.zones) {
-    h.int(z.group);
-    h.int(z.x);
-    h.int(z.y);
+  for (const zone of world.zones) {
+    h.int(zone.group);
+    h.int(zone.x);
+    h.int(zone.y);
   }
-  for (const v of w.vehicles) {
-    h.int(v.id);
-    h.int(v.x);
-    h.int(v.y);
-    h.int(v.fx);
-    h.int(v.fy);
-    h.int(v.mode);
-    h.int(v.h);
-    h.int(v.speed);
-    h.int(v.ri);
-    h.int(v.route.length);
-    h.int(v.riders.length);
-    for (const r of v.riders) h.int(r);
-    h.int(v.cells.length);
-    h.int(v.wait);
-    h.int(v.past);
-    h.int(v.foot);
-    h.int(v.flee);
-    h.int(v.hp);
-    h.int(v.burn);
-    h.int(v.wreck);
-    h.int(v.wreckAt);
-    h.int(v.by);
-    h.int(v.role);
-    h.int(v.group);
-    h.int(v.unload);
+  for (const car of world.vehicles) {
+    h.int(car.id);
+    h.int(car.x);
+    h.int(car.y);
+    h.int(car.fx);
+    h.int(car.fy);
+    h.int(car.mode);
+    h.int(car.h);
+    h.int(car.speed);
+    h.int(car.ri);
+    h.int(car.route.length);
+    h.int(car.riders.length);
+    for (const r of car.riders) h.int(r);
+    h.int(car.cells.length);
+    h.int(car.wait);
+    h.int(car.past);
+    h.int(car.foot);
+    h.int(car.flee);
+    h.int(car.hp);
+    h.int(car.burn);
+    h.int(car.wreck);
+    h.int(car.wreckAt);
+    h.int(car.by);
+    h.int(car.role);
+    h.int(car.group);
+    h.int(car.unload);
   }
-  for (const u of w.units) {
-    h.int(u.id);
-    h.int(u.kind);
-    h.int(u.x);
-    h.int(u.y);
-    h.int(u.fx);
-    h.int(u.fy);
-    h.int(u.speed);
-    h.int(u.pathIdx);
-    h.int(u.path.length);
-    h.int(u.moving ? 1 : 0);
-    h.int(u.idle);
-    h.int(u.order);
-    h.int(u.arriveBy);
-    h.int(u.legs.length);
-    for (const v of u.legs) h.int(v);
-    h.int(u.hold);
-    h.int(u.loot.length);
-    h.int(u.job);
-    h.int(u.tended);
-    h.int(u.care);
-    h.int(u.careT);
-    h.int(u.gawk);
-    h.int(u.gawkAt);
-    h.int(u.mood);
-    h.int(u.react);
-    h.int(u.hp);
-    h.int(u.cooldown);
-    h.int(u.target);
-    h.int(u.focus);
-    h.int(u.stance);
-    h.int(u.alert);
-    h.int(u.weapon);
-    h.int(u.pickup);
-    h.int(u.inv.length);
-    for (const k of u.inv) {
+  for (const unit of world.units) {
+    h.int(unit.id);
+    h.int(unit.kind);
+    h.int(unit.x);
+    h.int(unit.y);
+    h.int(unit.fx);
+    h.int(unit.fy);
+    h.int(unit.speed);
+    h.int(unit.pathIdx);
+    h.int(unit.path.length);
+    h.int(unit.moving ? 1 : 0);
+    h.int(unit.idle);
+    h.int(unit.order);
+    h.int(unit.arriveBy);
+    h.int(unit.legs.length);
+    for (const v of unit.legs) h.int(v);
+    h.int(unit.hold);
+    h.int(unit.loot.length);
+    h.int(unit.job);
+    h.int(unit.tended);
+    h.int(unit.care);
+    h.int(unit.careT);
+    h.int(unit.gawk);
+    h.int(unit.gawkAt);
+    h.int(unit.mood);
+    h.int(unit.react);
+    h.int(unit.hp);
+    h.int(unit.cooldown);
+    h.int(unit.target);
+    h.int(unit.focus);
+    h.int(unit.stance);
+    h.int(unit.alert);
+    h.int(unit.weapon);
+    h.int(unit.pickup);
+    h.int(unit.inv.length);
+    for (const k of unit.inv) {
       h.int(k);
-      h.int(u.ammo[k]);
+      h.int(unit.ammo[k]);
     }
-    h.int(u.reloading);
-    h.int(u.wanted);
-    h.int(u.layer);
-    h.int(u.post);
-    h.int(u.build);
-    h.int(u.pace);
-    h.int(u.supp);
-    h.int(u.duty);
-    h.int(u.dutyX);
-    h.int(u.dutyY);
-    h.int(u.dutyR);
-    h.int(u.dutyLeg);
-    h.int(u.dutyT);
-    h.int(u.burst);
-    h.int(u.burstT);
-    h.int(u.ride);
-    h.int(u.board);
-    h.int(u.rail);
-    h.int(u.railOff);
-    h.int(u.railGoal);
+    h.int(unit.reloading);
+    h.int(unit.wanted);
+    h.int(unit.layer);
+    h.int(unit.post);
+    h.int(unit.build);
+    h.int(unit.pace);
+    h.int(unit.supp);
+    h.int(unit.duty);
+    h.int(unit.dutyX);
+    h.int(unit.dutyY);
+    h.int(unit.dutyR);
+    h.int(unit.dutyLeg);
+    h.int(unit.dutyT);
+    h.int(unit.burst);
+    h.int(unit.burstT);
+    h.int(unit.ride);
+    h.int(unit.board);
+    h.int(unit.rail);
+    h.int(unit.railOff);
+    h.int(unit.railGoal);
   }
-  h.int(w.squadHurtTick);
-  for (const d of w.drops) {
-    h.int(d.id);
-    h.int(d.weapon);
-    h.int(d.ammo);
-    h.int(d.x);
-    h.int(d.y);
+  h.int(world.squadHurtTick);
+  for (const drop of world.drops) {
+    h.int(drop.id);
+    h.int(drop.weapon);
+    h.int(drop.ammo);
+    h.int(drop.x);
+    h.int(drop.y);
   }
-  for (const q of w.squads) {
-    h.int(q.group);
-    h.int(q.until);
-    h.int(q.leaving);
+  for (const squad of world.squads) {
+    h.int(squad.group);
+    h.int(squad.until);
+    h.int(squad.leaving);
   }
-  for (const d of w.dispatches) {
-    h.int(d.due);
-    h.int(d.x);
-    h.int(d.y);
+  for (const dispatch of world.dispatches) {
+    h.int(dispatch.due);
+    h.int(dispatch.x);
+    h.int(dispatch.y);
   }
-  const ms = w.mission;
+  const ms = world.mission;
   if (ms) {
     h.int(ms.target);
     h.int(ms.ex);
@@ -175,16 +175,16 @@ export function hashWorld(w: World): string {
     h.int(ms.state);
     h.int(ms.endTick);
   }
-  for (const e of w.incidents) {
-    h.int(e.id);
-    h.int(e.kind);
-    h.int(e.x);
-    h.int(e.y);
-    h.int(e.seen);
-    h.int(e.heard);
+  for (const incident of world.incidents) {
+    h.int(incident.id);
+    h.int(incident.kind);
+    h.int(incident.x);
+    h.int(incident.y);
+    h.int(incident.seen);
+    h.int(incident.heard);
   }
   let seen = 0;
-  for (let i = 0; i < w.vision.seen.length; i++) seen += w.vision.seen[i];
+  for (let i = 0; i < world.vision.seen.length; i++) seen += world.vision.seen[i];
   h.int(seen);
   return h.hex();
 }
@@ -229,44 +229,44 @@ export interface Snapshot {
   calls?: EmsCall[];
 }
 
-export function snapshot(w: World): Snapshot {
+export function snapshot(world: World): Snapshot {
   return JSON.parse(
     JSON.stringify({
-      opts: w.opts,
-      tick: w.tick,
-      rng: Array.from(w.rng),
-      units: w.units,
-      nextId: w.nextId,
-      incidents: w.incidents,
-      nextIncident: w.nextIncident,
-      nextOrder: w.nextOrder,
-      seen: packBits(w.vision.seen),
-      vis: packBits(w.vision.vis),
-      squadHurtTick: w.squadHurtTick,
-      drops: w.drops,
-      nextDrop: w.nextDrop,
-      squads: w.squads,
-      dispatches: w.dispatches,
-      nextGroup: w.nextGroup,
-      mission: w.mission,
-      log: w.log,
-      queue: w.queue,
-      vehicles: w.vehicles,
-      nextVehicle: w.nextVehicle,
-      trng: Array.from(w.trng),
-      heat: w.heat,
-      zones: w.zones,
-      wantedPts: w.wantedPts,
-      wantedLast: w.wantedLast,
-      reinforceAt: w.reinforceAt,
-      warns: w.warns,
-      wordAt: w.wordAt,
-      wordN: w.wordN,
-      backups: w.backups,
-      backupAt: w.backupAt,
-      nextGang: w.nextGang,
-      posture: w.posture,
-      calls: w.calls,
+      opts: world.opts,
+      tick: world.tick,
+      rng: Array.from(world.rng),
+      units: world.units,
+      nextId: world.nextId,
+      incidents: world.incidents,
+      nextIncident: world.nextIncident,
+      nextOrder: world.nextOrder,
+      seen: packBits(world.vision.seen),
+      vis: packBits(world.vision.vis),
+      squadHurtTick: world.squadHurtTick,
+      drops: world.drops,
+      nextDrop: world.nextDrop,
+      squads: world.squads,
+      dispatches: world.dispatches,
+      nextGroup: world.nextGroup,
+      mission: world.mission,
+      log: world.log,
+      queue: world.queue,
+      vehicles: world.vehicles,
+      nextVehicle: world.nextVehicle,
+      trng: Array.from(world.trng),
+      heat: world.heat,
+      zones: world.zones,
+      wantedPts: world.wantedPts,
+      wantedLast: world.wantedLast,
+      reinforceAt: world.reinforceAt,
+      warns: world.warns,
+      wordAt: world.wordAt,
+      wordN: world.wordN,
+      backups: world.backups,
+      backupAt: world.backupAt,
+      nextGang: world.nextGang,
+      posture: world.posture,
+      calls: world.calls,
     }),
   );
 }
@@ -281,68 +281,68 @@ export function restore(s: Snapshot): World {
   c.opts.dispatch ??= true;
   c.opts.mission ??= false;
   c.opts.level ??= 0;
-  const w: World = {
+  const world: World = {
     opts: c.opts,
     map,
     tick: c.tick,
     rng: Uint32Array.from(c.rng),
-    units: c.units.map((u) => ({
-      ...u,
-      legs: u.legs ?? [],
-      bestDist: u.bestDist ?? Infinity,
-      mood: u.mood ?? CALM,
-      react: u.react ?? 0,
-      rx: u.rx ?? 0,
-      ry: u.ry ?? 0,
-      hp: u.hp ?? (u.kind === CIVILIAN ? 30 : 100),
-      maxHp: u.maxHp ?? (u.kind === CIVILIAN ? 30 : 100),
-      weapon: u.weapon ?? -1,
-      cooldown: u.cooldown ?? 0,
-      target: u.target ?? 0,
-      focus: u.focus ?? 0,
-      chasing: u.chasing ?? 0,
-      stance: u.stance ?? DEFAULT_STANCE,
-      alert: u.alert ?? 0,
-      group: u.group ?? 0,
-      lastX: u.lastX ?? 0,
-      lastY: u.lastY ?? 0,
-      alertTick: u.alertTick ?? 0,
-      hurtTick: u.hurtTick ?? -1,
-      burst: u.burst ?? 0,
-      burstT: u.burstT ?? -1000,
-      cover: u.cover ?? 0,
-      inv: u.inv ?? ((u.weapon ?? -1) >= 0 ? [u.weapon] : []),
-      pickup: u.pickup ?? 0,
-      ammo: u.ammo ?? fullMags(),
-      reloading: u.reloading ?? 0,
-      busyTick: u.busyTick ?? -1000,
-      wanted: u.wanted ?? -1,
-      layer: u.layer ?? 0,
-      post: u.post ?? 0,
-      postX: u.postX ?? 0,
-      postY: u.postY ?? 0,
-      build: u.build ?? -1,
-      pace: u.pace ?? 0,
-      supp: u.supp ?? 0,
-      duty: u.duty ?? 0,
-      dutyX: u.dutyX ?? 0,
-      dutyY: u.dutyY ?? 0,
-      dutyR: u.dutyR ?? 0,
-      dutyLeg: u.dutyLeg ?? 0,
-      dutyT: u.dutyT ?? 0,
-      ride: u.ride ?? 0,
-      board: u.board ?? 0,
-      rail: u.rail ?? 0,
-      railOff: u.railOff ?? 0,
-      railGoal: u.railGoal ?? 0,
-      hold: u.hold ?? 0,
-      loot: u.loot ?? [],
-      job: u.job ?? 0,
-      tended: u.tended ?? 0,
-      care: u.care ?? 0,
-      careT: u.careT ?? 0,
-      gawk: u.gawk ?? 0,
-      gawkAt: u.gawkAt ?? -100000,
+    units: c.units.map((other) => ({
+      ...other,
+      legs: other.legs ?? [],
+      bestDist: other.bestDist ?? Infinity,
+      mood: other.mood ?? CALM,
+      react: other.react ?? 0,
+      rx: other.rx ?? 0,
+      ry: other.ry ?? 0,
+      hp: other.hp ?? (other.kind === CIVILIAN ? 30 : 100),
+      maxHp: other.maxHp ?? (other.kind === CIVILIAN ? 30 : 100),
+      weapon: other.weapon ?? -1,
+      cooldown: other.cooldown ?? 0,
+      target: other.target ?? 0,
+      focus: other.focus ?? 0,
+      chasing: other.chasing ?? 0,
+      stance: other.stance ?? DEFAULT_STANCE,
+      alert: other.alert ?? 0,
+      group: other.group ?? 0,
+      lastX: other.lastX ?? 0,
+      lastY: other.lastY ?? 0,
+      alertTick: other.alertTick ?? 0,
+      hurtTick: other.hurtTick ?? -1,
+      burst: other.burst ?? 0,
+      burstT: other.burstT ?? -1000,
+      cover: other.cover ?? 0,
+      inv: other.inv ?? ((other.weapon ?? -1) >= 0 ? [other.weapon] : []),
+      pickup: other.pickup ?? 0,
+      ammo: other.ammo ?? fullMags(),
+      reloading: other.reloading ?? 0,
+      busyTick: other.busyTick ?? -1000,
+      wanted: other.wanted ?? -1,
+      layer: other.layer ?? 0,
+      post: other.post ?? 0,
+      postX: other.postX ?? 0,
+      postY: other.postY ?? 0,
+      build: other.build ?? -1,
+      pace: other.pace ?? 0,
+      supp: other.supp ?? 0,
+      duty: other.duty ?? 0,
+      dutyX: other.dutyX ?? 0,
+      dutyY: other.dutyY ?? 0,
+      dutyR: other.dutyR ?? 0,
+      dutyLeg: other.dutyLeg ?? 0,
+      dutyT: other.dutyT ?? 0,
+      ride: other.ride ?? 0,
+      board: other.board ?? 0,
+      rail: other.rail ?? 0,
+      railOff: other.railOff ?? 0,
+      railGoal: other.railGoal ?? 0,
+      hold: other.hold ?? 0,
+      loot: other.loot ?? [],
+      job: other.job ?? 0,
+      tended: other.tended ?? 0,
+      care: other.care ?? 0,
+      careT: other.careT ?? 0,
+      gawk: other.gawk ?? 0,
+      gawkAt: other.gawkAt ?? -100000,
     })),
     nextId: c.nextId,
     incidents: c.incidents,
@@ -382,35 +382,35 @@ export function restore(s: Snapshot): World {
   c.opts.ems ??= false;
   c.opts.hideouts ??= 0;
   c.opts.autoPickup ??= true;
-  w.vehicles = parkedFromMap(w);
+  world.vehicles = parkedFromMap(world);
   if (c.vehicles) {
     // the fresh map has its generated cars stamped in; put back where they are now
-    for (const v of w.vehicles) unstamp(w, v);
-    w.vehicles = c.vehicles;
-    for (const v of w.vehicles) {
-      v.hp ??= VEHICLE.hp;
-      v.burn ??= 0;
-      v.wreck ??= 0;
-      v.wreckAt ??= 0;
-      v.by ??= 0;
-      v.ram ??= 0;
-      v.foot ??= 0;
-      v.role ??= 0;
-      v.group ??= 0;
-      v.unload ??= 0;
+    for (const car of world.vehicles) unstamp(world, car);
+    world.vehicles = c.vehicles;
+    for (const car of world.vehicles) {
+      car.hp ??= VEHICLE.hp;
+      car.burn ??= 0;
+      car.wreck ??= 0;
+      car.wreckAt ??= 0;
+      car.by ??= 0;
+      car.ram ??= 0;
+      car.foot ??= 0;
+      car.role ??= 0;
+      car.group ??= 0;
+      car.unload ??= 0;
     }
-    w.nextVehicle = c.nextVehicle ?? w.vehicles.length + 1;
-    for (const v of w.vehicles) if (v.mode === PARKED) applyCells(map, v.cells);
+    world.nextVehicle = c.nextVehicle ?? world.vehicles.length + 1;
+    for (const car of world.vehicles) if (car.mode === PARKED) applyCells(map, car.cells);
   }
   if (c.seen && c.vis) {
-    unpackBits(c.seen, w.vision.seen);
-    unpackBits(c.vis, w.vision.vis);
+    unpackBits(c.seen, world.vision.seen);
+    unpackBits(c.vis, world.vision.vis);
   } else {
     const viewers: number[] = [];
-    for (const u of w.units) if (u.kind === AGENT) viewers.push(tileOf(u.x), tileOf(u.y));
-    updateVision(map, w.vision, viewers);
+    for (const unit of world.units) if (unit.kind === AGENT) viewers.push(tileOf(unit.x), tileOf(unit.y));
+    updateVision(map, world.vision, viewers);
   }
-  return w;
+  return world;
 }
 
 export interface Replay {
@@ -420,14 +420,14 @@ export interface Replay {
   hash: string;
 }
 
-export function makeReplay(w: World): Replay {
-  return { opts: w.opts, ticks: w.tick, commands: w.log.slice(), hash: hashWorld(w) };
+export function makeReplay(world: World): Replay {
+  return { opts: world.opts, ticks: world.tick, commands: world.log.slice(), hash: hashWorld(world) };
 }
 
 /** Re-run a replay from scratch and return the final world. */
 export function runReplay(r: Replay): World {
-  const w = createWorld(r.opts);
-  w.queue = r.commands.map((c) => ({ ...c }));
-  while (w.tick < r.ticks) step(w);
-  return w;
+  const world = createWorld(r.opts);
+  world.queue = r.commands.map((command) => ({ ...command }));
+  while (world.tick < r.ticks) stepWorld(world);
+  return world;
 }

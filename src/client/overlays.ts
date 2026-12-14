@@ -5,7 +5,7 @@
 import { $ } from './dom.ts';
 import { game } from './state.ts';
 import { setSelection, agentList } from './selection.ts';
-import { jump } from './cameraViews.ts';
+import { jumpCameraTo } from './cameraViews.ts';
 import { rig, selected } from './stage.ts';
 import { AGENT } from '../sim/index.ts';
 import { mm } from './view/kit.ts';
@@ -35,21 +35,21 @@ export const LABEL_EASE = 2.5;
 
 /** Tallest thing (metres) within a wide radius of a world point: buildings and the raised decks, by coarse cells. */
 export function skylineNear(x: number, z: number): number {
-  const m = game.world.map;
-  if (!game.skyMap || game.skyMap.m !== m) {
-    const nx = Math.ceil(m.w / SKY_CELL);
-    const ny = Math.ceil(m.h / SKY_CELL);
+  const map = game.world.map;
+  if (!game.skyMap || game.skyMap.m !== map) {
+    const nx = Math.ceil(map.w / SKY_CELL);
+    const ny = Math.ceil(map.h / SKY_CELL);
     const top = new Float32Array(nx * ny);
-    const deckH = Math.max(m.rail?.h ?? 0, m.skyway?.h ?? 0) / 10 + 1.2;
-    for (let ty = 0; ty < m.h; ty++) {
-      for (let tx = 0; tx < m.w; tx++) {
-        const i = ty * m.w + tx;
-        const h = m.blocked[i] ? (m.height[i] || 10) / 10 : m.deck && m.deck[i] ? deckH : 0;
+    const deckH = Math.max(map.rail?.h ?? 0, map.skyway?.h ?? 0) / 10 + 1.2;
+    for (let ty = 0; ty < map.h; ty++) {
+      for (let tx = 0; tx < map.w; tx++) {
+        const i = ty * map.w + tx;
+        const h = map.blocked[i] ? (map.height[i] || 10) / 10 : map.deck && map.deck[i] ? deckH : 0;
         const c = Math.floor(ty / SKY_CELL) * nx + Math.floor(tx / SKY_CELL);
         if (h > top[c]) top[c] = h;
       }
     }
-    game.skyMap = { m, nx, ny, top };
+    game.skyMap = { m: map, nx, ny, top };
   }
   const { nx, ny, top } = game.skyMap;
   const r = Math.ceil(LABEL_REACH / SKY_CELL);
@@ -76,7 +76,7 @@ export function poolGet(pool: HTMLDivElement[], i: number, cls: string, withArro
         const z = Number(el.dataset.z);
         const id = el.dataset.id ? Number(el.dataset.id) : null;
         if (id !== null && !Number.isNaN(id)) setSelection([id]);
-        jump(x, z, Math.min(rig.t.dist, 40));
+        jumpCameraTo(x, z, Math.min(rig.t.dist, 40));
       });
     }
   }
@@ -97,9 +97,9 @@ export function drawOverlays(alpha: number): void {
   const topInset = 60;
   const ids = agentList();
   const place = (x: number, z: number, label: string, cls: string, id: number | null, foot = 0, top = 1.15): void => {
-    const p = rig.project(x, foot + 1.15, z);
-    const behind = p.z > 1;
-    if (!behind && p.x > 0 && p.x < W && p.y > 0 && p.y < H) {
+    const point = rig.project(x, foot + 1.15, z);
+    const behind = point.z > 1;
+    if (!behind && point.x > 0 && point.x < W && point.y > 0 && point.y < H) {
       if (cls === 'inc') return;
       // the number floats high over the agent; when that is above the screen's top, it waits at the edge
       const up = rig.project(x, top, z);
@@ -128,8 +128,8 @@ export function drawOverlays(alpha: number): void {
       }
       return;
     }
-    let dx = p.x - W / 2;
-    let dy = p.y - H / 2;
+    let dx = point.x - W / 2;
+    let dy = point.y - H / 2;
     if (behind) {
       dx = -dx;
       dy = -dy;
@@ -148,17 +148,17 @@ export function drawOverlays(alpha: number): void {
     e.dataset.z = String(z);
     e.dataset.id = id === null ? '' : String(id);
   };
-  game.world.units.forEach((u, i) => {
-    if (u.kind !== AGENT) return;
-    const x = mm(game.prev[i * 2] + (u.x - game.prev[i * 2]) * alpha);
-    const z = mm(game.prev[i * 2 + 1] + (u.y - game.prev[i * 2 + 1]) * alpha);
-    const foot = standY(game.world.map, u.layer, game.prev[i * 2] + (u.x - game.prev[i * 2]) * alpha, game.prev[i * 2 + 1] + (u.y - game.prev[i * 2 + 1]) * alpha);
+  game.world.units.forEach((unit, i) => {
+    if (unit.kind !== AGENT) return;
+    const x = mm(game.prev[i * 2] + (unit.x - game.prev[i * 2]) * alpha);
+    const z = mm(game.prev[i * 2 + 1] + (unit.y - game.prev[i * 2 + 1]) * alpha);
+    const foot = standY(game.world.map, unit.layer, game.prev[i * 2] + (unit.x - game.prev[i * 2]) * alpha, game.prev[i * 2 + 1] + (unit.y - game.prev[i * 2 + 1]) * alpha);
     // float the number just clear of the local skyline, or a little over the agent's head
     const want = Math.max(foot + 2.6, skylineNear(x, z) + 1.4);
-    const was = labelLift.get(u.id);
+    const was = labelLift.get(unit.id);
     const lift = was === undefined ? want : was + (want - was) * ease;
-    labelLift.set(u.id, lift);
-    place(x, z, String(ids.indexOf(u.id) + 1), '', u.id, foot, lift);
+    labelLift.set(unit.id, lift);
+    place(x, z, String(ids.indexOf(unit.id) + 1), '', unit.id, foot, lift);
   });
   for (const inc of knownIncidents()) place(inc.x, inc.z, inc.echo ? '?' : '!', 'inc', null);
   for (let i = bi; i < badgePool.length; i++) badgePool[i].style.display = 'none';

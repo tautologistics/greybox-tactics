@@ -9,7 +9,7 @@ import { AWARE } from '../content/combat.ts';
 import { settings } from './settings.ts';
 import { mm } from './view/kit.ts';
 import { incidentView, intelShown } from './visibility.ts';
-import { jump } from './cameraViews.ts';
+import { jumpCameraTo } from './cameraViews.ts';
 import { EVENT_KINDS } from '../content/events.ts';
 
 
@@ -22,10 +22,10 @@ export function toast(msg: string, ms = 2200): void {
 }
 
 export function pushHistory(): void {
-  const t = rig.t;
+  const state = rig.t;
   const last = history[history.length - 1];
-  if (last && Math.hypot(last.x - t.x, last.z - t.z) < 2) return;
-  history.push({ x: t.x, z: t.z, yaw: t.yaw, pitch: t.pitch, dist: t.dist });
+  if (last && Math.hypot(last.x - state.x, last.z - state.z) < 2) return;
+  history.push({ x: state.x, z: state.z, yaw: state.yaw, pitch: state.pitch, dist: state.dist });
   if (history.length > 20) history.shift();
 }
 
@@ -38,11 +38,11 @@ export function updateWanted(): void {
   const btn = $('wantedBtn');
   let left = 0;
   const live = new Set<number>();
-  for (const u of game.world.units) {
-    if (u.kind !== AGENT || u.hp <= 0) continue;
-    if (u.wanted > game.world.tick) {
-      left = Math.max(left, u.wanted - game.world.tick);
-      live.add(u.id);
+  for (const unit of game.world.units) {
+    if (unit.kind !== AGENT || unit.hp <= 0) continue;
+    if (unit.wanted > game.world.tick) {
+      left = Math.max(left, unit.wanted - game.world.tick);
+      live.add(unit.id);
     }
   }
   const lv = wantedLevel(game.world);
@@ -53,11 +53,11 @@ export function updateWanted(): void {
   if (on) {
     $('wantedStars').textContent = '★'.repeat(lv) + '☆'.repeat(4 - lv);
     $('wantedTime').textContent = left > 0 ? `${Math.ceil(left / 20)}s` : 'cooling';
-    const engaged = game.world.units.some((v) => v.kind === POLICE && v.hp > 0 && v.target && live.has(v.target));
+    const engaged = game.world.units.some((other) => other.kind === POLICE && other.hp > 0 && other.target && live.has(other.target));
     btn.classList.toggle('engaged', engaged);
   }
-  document.querySelectorAll<HTMLButtonElement>('#squadRow .agentChip').forEach((b) => {
-    b.classList.toggle('wanted', game.world.opts.police && live.has(Number(b.dataset.id)));
+  document.querySelectorAll<HTMLButtonElement>('#squadRow .agentChip').forEach((button) => {
+    button.classList.toggle('wanted', game.world.opts.police && live.has(Number(button.dataset.id)));
   });
 }
 
@@ -107,32 +107,32 @@ export function updateZone(): void {
 export function nearestAware(): { x: number; z: number } | null {
   const a = awareness(game.world);
   if (!a.level) return null;
-  const c = game.world.units.find((u) => u.kind === AGENT && u.hp > 0);
+  const other = game.world.units.find((other) => other.kind === AGENT && other.hp > 0);
   let best: { x: number; z: number } | null = null;
   let bd = Infinity;
-  for (const u of game.world.units) {
-    if ((u.kind !== HOSTILE && u.kind !== POLICE) || u.hp <= 0 || u.group !== a.group) continue;
-    if (!intelShown(game.world, settings.fogMode, u.x, u.y)) continue;
-    const d = c ? Math.hypot(u.x - c.x, u.y - c.y) : 0;
+  for (const unit of game.world.units) {
+    if ((unit.kind !== HOSTILE && unit.kind !== POLICE) || unit.hp <= 0 || unit.group !== a.group) continue;
+    if (!intelShown(game.world, settings.fogMode, unit.x, unit.y)) continue;
+    const d = other ? Math.hypot(unit.x - other.x, unit.y - other.y) : 0;
     if (d < bd) {
       bd = d;
-      best = { x: mm(u.x), z: mm(u.y) };
+      best = { x: mm(unit.x), z: mm(unit.y) };
     }
   }
   return best;
 }
 
 export function nearestOfficer(): { x: number; z: number } | null {
-  const c = game.world.units.find((u) => u.kind === AGENT && u.hp > 0);
+  const other = game.world.units.find((other) => other.kind === AGENT && other.hp > 0);
   let best: { x: number; z: number } | null = null;
   let bd = Infinity;
-  for (const u of game.world.units) {
-    if (u.kind !== POLICE || u.hp <= 0) continue;
-    if (!intelShown(game.world, settings.fogMode, u.x, u.y)) continue;
-    const d = c ? (u.x - c.x) ** 2 + (u.y - c.y) ** 2 : 0;
+  for (const unit of game.world.units) {
+    if (unit.kind !== POLICE || unit.hp <= 0) continue;
+    if (!intelShown(game.world, settings.fogMode, unit.x, unit.y)) continue;
+    const d = other ? (unit.x - other.x) ** 2 + (unit.y - other.y) ** 2 : 0;
     if (d < bd) {
       bd = d;
-      best = { x: mm(u.x), z: mm(u.y) };
+      best = { x: mm(unit.x), z: mm(unit.y) };
     }
   }
   return best;
@@ -154,7 +154,7 @@ export function jumpToAlert(): void {
   const list = knownIncidents();
   const inc = list[list.length - 1];
   if (!inc) return toast('No active alerts');
-  jump(inc.x, inc.z, Math.min(rig.t.dist, 45));
+  jumpCameraTo(inc.x, inc.z, Math.min(rig.t.dist, 45));
 }
 
 /** Test helper: make an event happen at a map point (metres). Logged like any order. */

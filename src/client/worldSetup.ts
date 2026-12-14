@@ -34,10 +34,10 @@ export function newWorld(seed: number): void {
   seenIncidents.clear();
   scene.setWorld(game.world);
   mini.setWorld(game.world);
-  const m = game.world.map;
-  rig.bounds = { minX: 0, maxX: m.w, minZ: 0, maxZ: m.h };
-  const sx = m.spawnX + 0.5;
-  const sz = m.spawnY + 0.5;
+  const map = game.world.map;
+  rig.bounds = { minX: 0, maxX: map.w, minZ: 0, maxZ: map.h };
+  const sx = map.spawnX + 0.5;
+  const sz = map.spawnY + 0.5;
   rig.t.x = rig.c.x = sx;
   rig.t.z = rig.c.z = sz;
   history.length = 0;
@@ -45,7 +45,7 @@ export function newWorld(seed: number): void {
   document.querySelectorAll('.viewBtn').forEach((b) => b.classList.remove('set'));
   subgroup.clear();
   selected.clear();
-  for (const a of agents(game.world)) selected.add(a.id);
+  for (const agent of agents(game.world)) selected.add(agent.id);
   game.follow = false;
   buildSquadChips();
   refreshButtons();
@@ -55,15 +55,15 @@ export function newWorld(seed: number): void {
 
 export function newRange(seed: number): void {
   game.world = createWorld({ seed, squad: settings.squad, civilians: 0, incidents: false, size: 80, hostiles: 0, police: true, dispatch: false, rail: true, mission: false, level: settings.level, lookouts: false, hideouts: 0, autoPickup: settings.autoPickup, arrivals: false, ems: false, corrupt: settings.corrupt, traffic: 0 });
-  for (const c of game.rangeSetup) issue(game.world, { ...c });
+  for (const command of game.rangeSetup) issue(game.world, { ...command });
   game.rangeArm = null;
   syncRange();
 }
 
 /** Do a testing-ground order now, and keep it for Reset. */
-export function rangeDo(c: Command): void {
-  game.rangeSetup.push(c);
-  issue(game.world, { ...c });
+export function rangeDo(command: Command): void {
+  game.rangeSetup.push(command);
+  issue(game.world, { ...command });
   snapshotPrev();
   scene.rebuildUnits();
   syncRange();
@@ -71,18 +71,18 @@ export function rangeDo(c: Command): void {
 
 export function syncRange(): void {
   if (!game.rangeMode) return;
-  document.querySelectorAll<HTMLButtonElement>('[data-place]').forEach((b) => b.classList.toggle('on', b.dataset.place === game.rangeArm));
-  document.querySelectorAll<HTMLButtonElement>('[data-posture]').forEach((b) => {
-    const [side, lv] = b.dataset.posture!.split(':').map(Number);
-    b.classList.toggle('on', game.world.posture[side] === lv);
+  document.querySelectorAll<HTMLButtonElement>('[data-place]').forEach((button) => button.classList.toggle('on', button.dataset.place === game.rangeArm));
+  document.querySelectorAll<HTMLButtonElement>('[data-posture]').forEach((button) => {
+    const [side, lv] = button.dataset.posture!.split(':').map(Number);
+    button.classList.toggle('on', game.world.posture[side] === lv);
   });
   $('rangeCorrupt').classList.toggle('on', game.world.opts.corrupt);
   $('rangeLv').textContent = `Mission ${game.world.opts.level}`;
   $('rangePause').textContent = game.paused ? '▶' : '❚❚';
   $('rangePause').classList.toggle('on', game.paused);
-  const n = (k: number): number => game.world.units.filter((u) => u.kind === k && u.hp > 0).length;
-  const cars = game.world.vehicles.filter((v) => v.mode === TRAFFIC && v.role === CAR_ORDINARY).length;
-  const copCars = game.world.vehicles.filter((v) => v.role === CAR_POLICE && !v.wreck).length;
+  const n = (k: number): number => game.world.units.filter((unit) => unit.kind === k && unit.hp > 0).length;
+  const cars = game.world.vehicles.filter((car) => car.mode === TRAFFIC && car.role === CAR_ORDINARY).length;
+  const copCars = game.world.vehicles.filter((car) => car.role === CAR_POLICE && !car.wreck).length;
   $('rangeCount').textContent = `Agents ${n(AGENT)} · gang ${n(HOSTILE)} · police ${n(POLICE)} · police cars ${copCars} · civilians ${n(CIVILIAN)} · cars ${cars}`;
 }
 
@@ -117,11 +117,11 @@ export function rangePlace(x: number, y: number): boolean {
     toast(`${game.rangeArm === 'gang' ? 'Gang' : 'Police'} aboard that train: they get off at its next stop`);
     return true;
   }
-  const g = orderAt(x, y);
-  if (!g || !inMap(g.x, g.z)) return true;
+  const ground = orderAt(x, y);
+  if (!ground || !inMap(ground.x, ground.z)) return true;
   const what = game.rangeArm;
   const before = game.world.vehicles.length;
-  rangeDo({ t: 'place', what, x: Math.round(g.x * 1000), y: Math.round(g.z * 1000) });
+  rangeDo({ t: 'place', what, x: Math.round(ground.x * 1000), y: Math.round(ground.z * 1000) });
   if (what === 'car' && game.world.vehicles.length === before) toast('Cars go on an open street, away from other cars');
   if (what === 'copcar') toast(game.world.vehicles.length === before ? 'No street to drive in on near there' : 'A police car is on its way with four officers; they get out there and stay until cleared');
   return true;
@@ -132,27 +132,27 @@ export function setupWorldSetup(): void {
   for (const [side, id] of [[0, 'gangPosture'], [1, 'policePosture']] as const) {
     const row = $(id);
     POSTURES[side].forEach((name, lv) => {
-      const b = document.createElement('button');
-      b.textContent = name;
-      b.dataset.posture = `${side}:${lv}`;
-      b.title =
+      const button = document.createElement('button');
+      button.textContent = name;
+      button.dataset.posture = `${side}:${lv}`;
+      button.title =
         side === 0
           ? ['Gangs never start a fight; they answer only when shot at', 'Gangs behave as in the city', 'Every gang squad goes after the nearest agent'][lv]
           : ['No squads are called in, and officers act only when shot at', 'Police behave as in the city', 'Officers fire on any agent or gang member they see, and go after the agents'][lv];
-      b.addEventListener('click', () => rangeDo({ t: 'posture', side, level: lv }));
-      row.appendChild(b);
+      button.addEventListener('click', () => rangeDo({ t: 'posture', side, level: lv }));
+      row.appendChild(button);
     });
   }
-  document.querySelectorAll<HTMLButtonElement>('[data-place]').forEach((b) =>
-    b.addEventListener('click', () => {
-      const what = b.dataset.place as 'gang' | 'police' | 'civ' | 'car' | 'copcar';
+  document.querySelectorAll<HTMLButtonElement>('[data-place]').forEach((button) =>
+    button.addEventListener('click', () => {
+      const what = button.dataset.place as 'gang' | 'police' | 'civ' | 'car' | 'copcar';
       game.rangeArm = game.rangeArm === what ? null : what;
       syncRange();
       if (game.rangeArm) toast('Tap the map to place');
     }),
   );
-  document.querySelectorAll<HTMLButtonElement>('[data-clear]').forEach((b) =>
-    b.addEventListener('click', () => rangeDo({ t: 'clear', what: b.dataset.clear as 'gang' | 'police' | 'civ' | 'car' })),
+  document.querySelectorAll<HTMLButtonElement>('[data-clear]').forEach((button) =>
+    button.addEventListener('click', () => rangeDo({ t: 'clear', what: button.dataset.clear as 'gang' | 'police' | 'civ' | 'car' })),
   );
   $('rangePause').addEventListener('click', () => {
     setPaused(!game.paused);

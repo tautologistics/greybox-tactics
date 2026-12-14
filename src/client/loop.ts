@@ -34,25 +34,25 @@ export const FIGHT_OVER = 20 * TICK_HZ;
 
 /** Game time after one contact pause before another can happen. */
 export function checkContact(): boolean {
-  const w = game.world;
-  const m = w.map;
+  const world = game.world;
+  const map = world.map;
   let inSight = 0;
   // a squad passing as people on the street isn't in a fight with gangs who haven't made it
-  const armed = w.units.some((u) => u.kind === AGENT && u.hp > 0 && !u.ride && STANCES[u.stance].id !== 'covert');
-  for (const u of w.units) {
-    if ((u.kind !== HOSTILE && u.kind !== POLICE) || u.hp <= 0) continue;
-    if (!u.alert && (u.kind === POLICE || !armed)) continue;
-    const tx = Math.floor(u.x / 1000);
-    const ty = Math.floor(u.y / 1000);
-    if (tx < 0 || ty < 0 || tx >= m.w || ty >= m.h || !w.vision.vis[ty * m.w + tx]) continue;
+  const armed = world.units.some((other) => other.kind === AGENT && other.hp > 0 && !other.ride && STANCES[other.stance].id !== 'covert');
+  for (const unit of world.units) {
+    if ((unit.kind !== HOSTILE && unit.kind !== POLICE) || unit.hp <= 0) continue;
+    if (!unit.alert && (unit.kind === POLICE || !armed)) continue;
+    const tx = Math.floor(unit.x / 1000);
+    const ty = Math.floor(unit.y / 1000);
+    if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h || !world.vision.vis[ty * map.w + tx]) continue;
     inSight++;
   }
-  const hurt = w.squadHurtTick > game.lastHurtSeen && w.squadHurtTick >= 0;
-  if (hurt) game.lastHurtSeen = w.squadHurtTick;
+  const hurt = world.squadHurtTick > game.lastHurtSeen && world.squadHurtTick >= 0;
+  if (hurt) game.lastHurtSeen = world.squadHurtTick;
   if (!inSight && !hurt) return false;
   // stop once when a fight starts, not again for every newcomer while it goes on
-  const ongoing = w.tick - game.lastFightTick <= FIGHT_OVER;
-  game.lastFightTick = w.tick;
+  const ongoing = world.tick - game.lastFightTick <= FIGHT_OVER;
+  game.lastFightTick = world.tick;
   if (!ongoing) sound.cue('contact');
   if (ongoing || settings.onContact === 'off') return false;
   const what = !inSight ? 'Squad under fire' : `Contact: ${inSight} ${inSight === 1 ? 'enemy' : 'enemies'} in sight`;
@@ -73,18 +73,18 @@ export function checkContact(): boolean {
 /** Shots, blasts and sirens since the last frame, heard from where the camera looks. */
 export function playSounds(): void {
   sound.listen(rig.c.x, rig.c.z, rig.c.yaw);
-  const m = game.world.map;
+  const map = game.world.map;
   const hidden = (x: number, y: number): boolean => {
     if (settings.fogMode === 'off') return false;
     const tx = Math.floor(x / 1000);
     const ty = Math.floor(y / 1000);
-    return tx < 0 || ty < 0 || tx >= m.w || ty >= m.h || !game.world.vision.vis[ty * m.w + tx];
+    return tx < 0 || ty < 0 || tx >= map.w || ty >= map.h || !game.world.vision.vis[ty * map.w + tx];
   };
   let top = game.lastShotHeard;
-  for (const s of game.world.shots) {
-    if (s.tick <= game.lastShotHeard) continue;
-    if (s.tick > top) top = s.tick;
-    sound.shot(WEAPONS[s.weapon]?.id ?? 'pistol', mm(s.x0), mm(s.y0), hidden(s.x0, s.y0));
+  for (const shot of game.world.shots) {
+    if (shot.tick <= game.lastShotHeard) continue;
+    if (shot.tick > top) top = shot.tick;
+    sound.shot(WEAPONS[shot.weapon]?.id ?? 'pistol', mm(shot.x0), mm(shot.y0), hidden(shot.x0, shot.y0));
   }
   game.lastShotHeard = top;
   for (const inc of game.world.incidents) {
@@ -102,15 +102,15 @@ export function playSounds(): void {
   }
   const sirens: SirenSrc[] = [];
   if (!game.paused) {
-    for (const v of game.world.vehicles) {
-      if (!v.unload || v.mode !== DRIVEN || v.wreck || (v.role !== CAR_POLICE && v.role !== CAR_FIRE && v.role !== CAR_AMBULANCE)) continue;
-      sirens.push({ id: v.id, kind: v.role, x: mm(v.x), z: mm(v.y), muffled: hidden(v.x, v.y) });
+    for (const car of game.world.vehicles) {
+      if (!car.unload || car.mode !== DRIVEN || car.wreck || (car.role !== CAR_POLICE && car.role !== CAR_FIRE && car.role !== CAR_AMBULANCE)) continue;
+      sirens.push({ id: car.id, kind: car.role, x: mm(car.x), z: mm(car.y), muffled: hidden(car.x, car.y) });
     }
   }
   sound.sirensUpdate(sirens);
 }
 
-export function frame(now: number): void {
+export function runFrame(now: number): void {
   const dt = Math.min(0.1, (now - game.lastT) / 1000);
   game.lastT = now;
   game.fps = game.fps * 0.95 + (dt > 0 ? 1 / dt : 60) * 0.05;
@@ -140,10 +140,10 @@ export function frame(now: number): void {
 
   keyboardCamera(dt);
   if (game.follow) {
-    const c = selectionCentre();
-    if (c) {
-      rig.t.x = c[0];
-      rig.t.z = c[1];
+    const cell = selectionCentre();
+    if (cell) {
+      rig.t.x = cell[0];
+      rig.t.z = cell[1];
     } else game.follow = false;
   }
   rig.update(dt);
@@ -167,31 +167,31 @@ export function frame(now: number): void {
   }
   // pickups
   for (const id of agentList()) {
-    const u = unitById(game.world, id);
-    if (!u) continue;
+    const other = unitById(game.world, id);
+    if (!other) continue;
     const had = carried.get(id);
-    if (had !== undefined && u.inv.length > had) {
-      toast(`Agent ${agentList().indexOf(id) + 1} picked up the ${WEAPONS[u.inv[u.inv.length - 1]].label.toLowerCase()}`);
+    if (had !== undefined && other.inv.length > had) {
+      toast(`Agent ${agentList().indexOf(id) + 1} picked up the ${WEAPONS[other.inv[other.inv.length - 1]].label.toLowerCase()}`);
       game.pickups++;
     }
-    carried.set(id, u.inv.length);
+    carried.set(id, other.inv.length);
   }
   watchMission();
   // police: a new car on its way is heard as sirens
   if (game.world.squads.length > game.squadsSeen) toast('Sirens: police arriving');
   game.squadsSeen = game.world.squads.length;
   // casualties
-  for (const u of game.world.units) {
-    if (u.hp > 0 || u.kind === CIVILIAN || downSeen.has(u.id)) continue;
-    downSeen.add(u.id);
-    if (u.kind === AGENT) {
-      selected.delete(u.id);
-      toast(`Agent ${agentList().indexOf(u.id) + 1} is down`);
+  for (const unit of game.world.units) {
+    if (unit.hp > 0 || unit.kind === CIVILIAN || downSeen.has(unit.id)) continue;
+    downSeen.add(unit.id);
+    if (unit.kind === AGENT) {
+      selected.delete(unit.id);
+      toast(`Agent ${agentList().indexOf(unit.id) + 1} is down`);
       sound.cue('down');
       refreshButtons();
-    } else if (u.kind === POLICE) {
-      if (intelShown(game.world, settings.fogMode, u.x, u.y)) toast('Officer down');
-    } else if (intelShown(game.world, settings.fogMode, u.x, u.y)) {
+    } else if (unit.kind === POLICE) {
+      if (intelShown(game.world, settings.fogMode, unit.x, unit.y)) toast('Officer down');
+    } else if (intelShown(game.world, settings.fogMode, unit.x, unit.y)) {
       const left = game.world.units.filter((v) => v.kind === HOSTILE && v.hp > 0).length;
       toast(left ? `Hostile down. ${left} left.` : 'All hostiles down');
     }
@@ -200,21 +200,21 @@ export function frame(now: number): void {
   if (game.chipT > 0.2) {
     game.chipT = 0;
     updateObjective();
-    document.querySelectorAll<HTMLButtonElement>('#squadRow .agentChip').forEach((b) => {
-      const u = unitById(game.world, Number(b.dataset.id));
-      if (!u) return;
-      const f = Math.max(0, u.hp) / u.maxHp;
-      b.style.setProperty('--hp', `${(f * 100).toFixed(0)}%`);
-      b.style.setProperty('--hpc', `hsl(${(f * 120).toFixed(0)} 80% 50%)`);
-      b.classList.toggle('dead', u.hp <= 0);
-      const n = agentList().indexOf(u.id) + 1;
-      const label = u.reloading ? 'RLD' : u.weapon >= 0 ? WEAPONS[u.weapon].short : '';
-      if (b.dataset.w !== label) {
-        b.dataset.w = label;
-        b.innerHTML = label ? `${n}<small>${label}</small>` : String(n);
+    document.querySelectorAll<HTMLButtonElement>('#squadRow .agentChip').forEach((button) => {
+      const unit = unitById(game.world, Number(button.dataset.id));
+      if (!unit) return;
+      const f = Math.max(0, unit.hp) / unit.maxHp;
+      button.style.setProperty('--hp', `${(f * 100).toFixed(0)}%`);
+      button.style.setProperty('--hpc', `hsl(${(f * 120).toFixed(0)} 80% 50%)`);
+      button.classList.toggle('dead', unit.hp <= 0);
+      const n = agentList().indexOf(unit.id) + 1;
+      const label = unit.reloading ? 'RLD' : unit.weapon >= 0 ? WEAPONS[unit.weapon].short : '';
+      if (button.dataset.w !== label) {
+        button.dataset.w = label;
+        button.innerHTML = label ? `${n}<small>${label}</small>` : String(n);
       }
-      b.title = `Agent ${n}: ${u.inv.map((k) => `${WEAPONS[k].label} ${u.ammo[k]}/${WEAPONS[k].mag}`).join(', ') || 'unarmed'}`;
-      b.classList.toggle('reloading', !!u.reloading);
+      button.title = `Agent ${n}: ${unit.inv.map((k) => `${WEAPONS[k].label} ${unit.ammo[k]}/${WEAPONS[k].mag}`).join(', ') || 'unarmed'}`;
+      button.classList.toggle('reloading', !!unit.reloading);
     });
   }
   updateWanted();
@@ -248,11 +248,11 @@ export function frame(now: number): void {
       `units ${game.world.units.length}  paths ${game.world.stats.pathsTotal}\n` +
       `sim ${game.tickCost.toFixed(3)} ms/tick\n` +
       `pitch ${((rig.c.pitch * 180) / Math.PI).toFixed(0)}°  dist ${rig.c.dist.toFixed(0)} m\n` +
-      `hostiles ${game.world.units.filter((u) => u.kind === HOSTILE && u.hp > 0).length} alive, ${game.world.units.filter((u) => u.kind === HOSTILE && u.alert && u.hp > 0).length} alert\n` +
-      `police ${game.world.units.filter((u) => u.kind === POLICE && u.hp > 0).length} on the streets, ${game.world.dispatches.length} on the way\n` +
+      `hostiles ${game.world.units.filter((person) => person.kind === HOSTILE && person.hp > 0).length} alive, ${game.world.units.filter((person) => person.kind === HOSTILE && person.alert && person.hp > 0).length} alert\n` +
+      `police ${game.world.units.filter((person) => person.kind === POLICE && person.hp > 0).length} on the streets, ${game.world.dispatches.length} on the way\n` +
       `explored ${((game.world.vision.seen.reduce((a, b) => a + b, 0) * 100) / game.world.vision.seen.length).toFixed(1)}%`;
   }
-  requestAnimationFrame(frame);
+  requestAnimationFrame(runFrame);
 }
 
 /** Start-up wiring for this part of the interface; main.ts runs each part's in turn. */
