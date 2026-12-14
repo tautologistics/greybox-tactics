@@ -490,3 +490,6 @@ too. Police groups (>= 1000) and lone units (group 0) are left out.
 ## 2026-12-14 Raised decks follow the ground's fog
 - Expressway and rail decks are built per metre as instanced pieces; with Explored/Full fog a piece shows only when a tile across the deck beneath it has been seen. Cars and trains on a deck follow the same test. Fog off or Intel shows everything.
 - Smoke's car-boarding check now picks a parked car on explored ground, since the Explored default hides cars on unexplored tiles.
+
+## 2026-12-14 Buildings fade in as the fog lifts
+- A building whose ground goes from unseen to seen is drawn through the per-instance fading mesh, rising from clear to solid over REVEAL_FADE (0.6 s), then handed back to the solid mesh. Switching fog mode or loading a map still shows buildings at once. Stairs and raised decks still appear without a fade.

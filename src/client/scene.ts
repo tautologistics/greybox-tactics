@@ -196,6 +196,8 @@ const FLASH_REACH = 8;
 const GHOST_OPACITY = 0.14;
 const GHOST_FADE_IN = 0.35;
 const GHOST_FADE_OUT = 0.5;
+/** Seconds a building takes to fade in when the fog lifts off it. */
+const REVEAL_FADE = 0.6;
 
 export class Scene {
   scene = new THREE.Scene();
@@ -294,6 +296,10 @@ export class Scene {
   private boxFade = new Float32Array(0);
   /** Buildings fading or faded: the only ones the per-frame fade looks at. */
   private ghostActive = new Set<number>();
+  /** How far each building has faded in after the fog lifted, 0 unseen to 1 solid. */
+  private boxReveal = new Float32Array(0);
+  /** Fog mode the buildings were last drawn for: a mode switch shows them at once. */
+  private fogModeShown = '';
   private ghostAlpha!: THREE.InstancedBufferAttribute;
   private fadeClock = 0;
   private xrayFrame = 0;
@@ -510,6 +516,7 @@ export class Scene {
     this.boxGhost = new Uint8Array(boxes.length);
     this.boxHit = new Uint8Array(boxes.length);
     this.boxFade = new Float32Array(boxes.length);
+    this.boxReveal = new Float32Array(boxes.length).fill(1);
     this.ghostActive = new Set();
     // ghosts fade in and out: each instance carries its own opacity
     const ghostGeo = geo.clone();
@@ -610,7 +617,12 @@ export class Scene {
       let f = this.boxFade[i];
       f = want ? Math.min(1, f + dt / GHOST_FADE_IN) : Math.max(0, f - dt / GHOST_FADE_OUT);
       this.boxFade[i] = f;
-      const inGhost = f > 0 ? 1 : 0;
+      let r = this.boxReveal[i];
+      if (r < 1) {
+        r = this.boxState[i] > 0 ? Math.min(1, r + dt / REVEAL_FADE) : 1;
+        this.boxReveal[i] = r;
+      }
+      const inGhost = f > 0 || r < 1 ? 1 : 0;
       if (inGhost !== this.boxGhost[i]) {
         this.boxGhost[i] = inGhost;
         this.placeBox(i);
@@ -626,7 +638,8 @@ export class Scene {
       this.buildMesh.getColorAt(i, col);
       this.ghostMesh.setColorAt(n, col);
       const e = f * f * (3 - 2 * f);
-      this.ghostAlpha.setX(n, 1 - (1 - GHOST_OPACITY) * e);
+      const re = r * r * (3 - 2 * r);
+      this.ghostAlpha.setX(n, (1 - (1 - GHOST_OPACITY) * e) * re);
       n++;
     }
     if (changed) this.buildMesh.instanceMatrix.needsUpdate = true;
@@ -660,7 +673,9 @@ export class Scene {
     }
     g.putImageData(img, 0, 0);
     this.fogTex.needsUpdate = true;
-    // buildings: hidden until seen, dimmed when out of sight
+    // buildings: hidden until seen, dimmed when out of sight; ones the fog lifts off fade in
+    const animate = mode === this.fogModeShown;
+    this.fogModeShown = mode;
     const mesh = this.buildMesh;
     const col = new THREE.Color();
     let dirty = false;
@@ -680,6 +695,11 @@ export class Scene {
         }
       }
       if (st === this.boxState[i]) return;
+      if (animate && this.boxState[i] === 0 && st > 0) {
+        this.boxReveal[i] = 0;
+        this.boxGhost[i] = 1;
+        this.ghostActive.add(i);
+      }
       this.boxState[i] = st;
       dirty = true;
       const hm = b.z / 10;
