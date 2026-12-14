@@ -25,11 +25,11 @@ ideas, notes) lives in `.context/`; the milestone plan is `.context/roadmap.md`.
 
 ## Demo link
 
-Every push to `main` builds the game and publishes it to GitHub Pages
+Play the latest build at https://tautologistics.github.io/greybox-tactics/
+
+Every push to `main` builds the game and publishes it there with GitHub Pages
 (`.github/workflows/pages.yml`), after the typecheck, tests and smoke test
-pass. One-time setup: Settings > Pages > Build and deployment > Source:
-GitHub Actions. The page is public to anyone with the link, even though the
-repo is private (Pages on a private repo needs a paid GitHub plan).
+pass. A push that fails the checks leaves the last good build up.
 
 ## Commands
 
