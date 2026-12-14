@@ -16,7 +16,7 @@ import { arrivals, dispatchPolice, policeHeat, policeThink } from './police.ts';
 import { trainRiders } from './riding.ts';
 import { agentThink } from './squad.ts';
 import { AGENT, CIVILIAN, HOSTILE, POLICE } from './unit.ts';
-import { stepVehicles } from './vehicle.ts';
+import { stepVehicles } from './driving.ts';
 import type { World } from './worldState.ts';
 
 export const CIV_PATHS_PER_TICK = 3;

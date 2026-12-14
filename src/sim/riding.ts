@@ -15,7 +15,8 @@ import { sendSquad } from './police.ts';
 import { addUnit, unitById } from './spawning.ts';
 import { TRAIN, type TrainState, carriageAt, shuttleHalf, trainState } from './transit.ts';
 import { AGENT, AGENT_SPEED, type Unit } from './unit.ts';
-import { DRIVEN, PARKED, type Vehicle, exitSpot, planDrive, stamp, unstamp, vehicleById, CAR_GANG, CAR_ORDINARY, CAR_POLICE } from './vehicle.ts';
+import { DRIVEN, PARKED, type Vehicle, exitSpot, stamp, unstamp, vehicleById, CAR_GANG, CAR_ORDINARY, CAR_POLICE } from './vehicle.ts';
+import { planDrive } from './driving.ts';
 import type { World } from './worldState.ts';
 
 export function stopHere(unit: Unit): void {
