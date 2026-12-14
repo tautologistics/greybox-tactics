@@ -29,6 +29,10 @@ Every number or switch is marked where it is used:
   the Tuning panel.
 - **hard-coded** (src/sim/file.ts, function): a literal in the logic itself.
 
+Where a chapter or chapter 9 cites "the README", it means the long README that
+described the mechanics until 2026-12-14; this reference replaced it, so those
+notes record where the old text was wrong rather than a live disagreement.
+
 Units: 1 tile = 1 m = 1000 sim units; 20 ticks = 1 s. Values are given in
 metres and seconds first.
 
