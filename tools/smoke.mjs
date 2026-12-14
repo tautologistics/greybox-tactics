@@ -162,6 +162,8 @@ console.log(JSON.stringify({ordersAfterMouse, ordersAfterTouch, yaw0, yaw1, pitc
       ptr('pointerup', canvas, 740, 470, { id: 34 });
       w.dispatchEvent(new w.KeyboardEvent('keyup', { key: 'Control', code: 'ControlLeft', bubbles: true }));
     }),
+    // Firefox on a Mac: a right-button press, then only the left button's mouseup
+    macDrag(() => ptr('pointerdown', canvas, 500, 400, { ctrl: true, button: 2, id: 34 }), () => ptr('mouseup', canvas, 740, 470, { ctrl: true, id: 34, buttons: 2 })),
   ];
   // press and hold the left button, then drag: a move with facing, no Ctrl needed
   const nHold = w.graybox.world.log.length;

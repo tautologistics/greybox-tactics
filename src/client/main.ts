@@ -2558,6 +2558,23 @@ canvas.addEventListener('pointercancel', (e) => {
   if (e.pointerType === 'mouse' && (mode === 'rightPending' || mode === 'facing')) return;
   finishPointer(e, true);
 });
+// Firefox on a Mac turns Ctrl+click into a right-button press but releases the left button,
+// so no pointerup ever comes for that press: any mouse button coming up ends a mouse order
+window.addEventListener(
+  'mouseup',
+  (e) => {
+    if (mode !== 'rightPending' && mode !== 'facing') return;
+    for (const [id, p] of ptrs) {
+      if (p.type !== 'mouse') continue;
+      p.x = e.clientX;
+      p.y = e.clientY;
+      const ev = { pointerId: id, pointerType: 'mouse', clientX: e.clientX, clientY: e.clientY, buttons: 0, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey };
+      finishPointer(ev as unknown as PointerEvent, false);
+      break;
+    }
+  },
+  true,
+);
 canvas.addEventListener('pointerleave', (e) => {
   if (e.pointerType === 'mouse') mouseIn = false;
 });
