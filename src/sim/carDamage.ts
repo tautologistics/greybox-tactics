@@ -110,14 +110,14 @@ export function explodeCar(world: World, car: Vehicle): void {
   const R = VEHICLE.blast;
   for (const unit of world.units) {
     if (unit.hp <= 0 || unit.ride || unit.layer || inside.includes(unit)) continue;
-    const d = dist(unit.x, unit.y, car.x, car.y);
-    if (d >= R) continue;
-    applyDamage(world, unit, blame, idiv(VEHICLE.blastDamage * (R - d), R));
+    const distance = dist(unit.x, unit.y, car.x, car.y);
+    if (distance >= R) continue;
+    applyDamage(world, unit, blame, idiv(VEHICLE.blastDamage * (R - distance), R));
   }
   for (const otherCar of world.vehicles) {
     if (otherCar === car || otherCar.wreck) continue;
-    const d = dist(otherCar.x, otherCar.y, car.x, car.y);
-    if (d < R + (VEHICLE.length >> 1)) carDamage(world, otherCar, idiv(VEHICLE.blastCars * (R + (VEHICLE.length >> 1) - d), R), by ?? null);
+    const distance = dist(otherCar.x, otherCar.y, car.x, car.y);
+    if (distance < R + (VEHICLE.length >> 1)) carDamage(world, otherCar, idiv(VEHICLE.blastCars * (R + (VEHICLE.length >> 1) - distance), R), by ?? null);
   }
 }
 
@@ -132,10 +132,10 @@ export function setRams(world: World): void {
   for (const car of world.vehicles) {
     car.ram = 0;
     if (car.mode !== DRIVEN || !car.riders.length) continue;
-    const d = unitById(world, car.riders[0]);
-    if (!d || d.kind !== AGENT) continue;
-    const r = STANCES[d.stance]?.runOver ?? 0;
-    car.ram = r >= 2 ? RAM_ANYONE : r === 1 ? RAM_ENEMIES : 0;
+    const driver = unitById(world, car.riders[0]);
+    if (!driver || driver.kind !== AGENT) continue;
+    const runOverRule = STANCES[driver.stance]?.runOver ?? 0;
+    car.ram = runOverRule >= 2 ? RAM_ANYONE : runOverRule === 1 ? RAM_ENEMIES : 0;
   }
 }
 

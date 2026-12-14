@@ -97,15 +97,15 @@ export function parkedFromMap(world: World): Vehicle[] {
   return out;
 }
 
-export function makeVehicle(id: number, x: number, y: number, h: number, mode: number): Vehicle {
+export function makeVehicle(id: number, x: number, y: number, heading: number, mode: number): Vehicle {
   return {
     id,
     x,
     y,
-    fx: HEADING_DX[h] * ONE,
-    fy: HEADING_DY[h] * ONE,
+    fx: HEADING_DX[heading] * ONE,
+    fy: HEADING_DY[heading] * ONE,
     mode,
-    h,
+    h: heading,
     speed: 0,
     route: [],
     ri: 0,
@@ -133,23 +133,23 @@ export function makeVehicle(id: number, x: number, y: number, h: number, mode: n
 /** A police or gang car bringing a squad: on a lane `from` mm away from (x, y)
  *  along the road grid, routed to it. Null if there are no roads to use. */
 export function arrivalCar(world: World, x: number, y: number, from: number, role: number, paint: number): Vehicle | null {
-  const [K, L] = roadNodes(world.map);
-  if (K < 2 || L < 2) return null;
+  const [columns, rows] = roadNodes(world.map);
+  if (columns < 2 || rows < 2) return null;
   let best: [number, number, number] | null = null;
   let bd = Infinity;
   for (let tries = 0; tries < 24; tries++) {
     const vert = nextInt(world.rng, 2) === 0;
-    const h = vert ? nextInt(world.rng, 2) * 2 : 1 + nextInt(world.rng, 2) * 2;
-    const rr = nextInt(world.rng, vert ? K : L);
-    const seg = nextInt(world.rng, Math.max(1, (vert ? L : K) - 1));
+    const heading = vert ? nextInt(world.rng, 2) * 2 : 1 + nextInt(world.rng, 2) * 2;
+    const rr = nextInt(world.rng, vert ? columns : rows);
+    const seg = nextInt(world.rng, Math.max(1, (vert ? rows : columns) - 1));
     const along = seg * BLOCK_MM + 6000 + nextInt(world.rng, BLOCK_MM - 10000) + 2000;
-    const cx = vert ? laneCentre(rr, h) : along;
-    const cy = vert ? along : laneCentre(rr, h);
+    const cx = vert ? laneCentre(rr, heading) : along;
+    const cy = vert ? along : laneCentre(rr, heading);
     if (!onOpenRoad(world, cx, cy)) continue;
-    const d = Math.abs(dist(cx, cy, x, y) - from);
-    if (d < bd && !world.vehicles.some((otherCar) => dist(otherCar.x, otherCar.y, cx, cy) < 7000)) {
-      bd = d;
-      best = [cx, cy, h];
+    const miss = Math.abs(dist(cx, cy, x, y) - from);
+    if (miss < bd && !world.vehicles.some((otherCar) => dist(otherCar.x, otherCar.y, cx, cy) < 7000)) {
+      bd = miss;
+      best = [cx, cy, heading];
     }
   }
   if (!best) return null;
@@ -175,22 +175,22 @@ export function onCar(car: Vehicle, x: number, y: number, pad = 0): boolean {
 }
 
 /** Put n traffic cars on random lanes, away from the squad's spawn and each other. */
-export function spawnTraffic(world: World, n: number): void {
-  const [K, L] = roadNodes(world.map);
-  if (K < 2 || L < 2) return;
+export function spawnTraffic(world: World, count: number): void {
+  const [columns, rows] = roadNodes(world.map);
+  if (columns < 2 || rows < 2) return;
   const sx = tileCenter(world.map.spawnX);
   const sy = tileCenter(world.map.spawnY);
-  for (let tries = 0, made = 0; made < n && tries < n * 30; tries++) {
+  for (let tries = 0, made = 0; made < count && tries < count * 30; tries++) {
     const vert = nextInt(world.trng, 2) === 0;
-    const h = vert ? nextInt(world.trng, 2) * 2 : 1 + nextInt(world.trng, 2) * 2;
-    const r = nextInt(world.trng, vert ? K : L);
-    const seg = nextInt(world.trng, vert ? L - 1 : K - 1);
+    const heading = vert ? nextInt(world.trng, 2) * 2 : 1 + nextInt(world.trng, 2) * 2;
+    const road = nextInt(world.trng, vert ? columns : rows);
+    const seg = nextInt(world.trng, vert ? rows - 1 : columns - 1);
     const along = seg * BLOCK_MM + 6000 + nextInt(world.trng, BLOCK_MM - 10000) + 2000;
-    const x = vert ? laneCentre(r, h) : along;
-    const y = vert ? along : laneCentre(r, h);
+    const x = vert ? laneCentre(road, heading) : along;
+    const y = vert ? along : laneCentre(road, heading);
     if (dist(x, y, sx, sy) < 30000 || !onOpenRoad(world, x, y)) continue;
     if (world.vehicles.some((otherCar) => dist(otherCar.x, otherCar.y, x, y) < 9000)) continue;
-    const car = makeVehicle(world.nextVehicle++, x, y, h, TRAFFIC);
+    const car = makeVehicle(world.nextVehicle++, x, y, heading, TRAFFIC);
     car.paint = nextInt(world.trng, 6);
     world.vehicles.push(car);
     made++;
@@ -199,18 +199,18 @@ export function spawnTraffic(world: World, n: number): void {
 
 /** Testing ground: a traffic car on the lane nearest (x, y), if that's open road and clear of other cars. */
 export function placeCar(world: World, x: number, y: number): Vehicle | null {
-  const [K, L] = roadNodes(world.map);
-  if (K < 2 || L < 2) return null;
-  const rv = Math.max(0, Math.min(K - 1, Math.round((x - ROAD_MIDDLE_MM) / BLOCK_MM)));
-  const rh = Math.max(0, Math.min(L - 1, Math.round((y - ROAD_MIDDLE_MM) / BLOCK_MM)));
+  const [columns, rows] = roadNodes(world.map);
+  if (columns < 2 || rows < 2) return null;
+  const rv = Math.max(0, Math.min(columns - 1, Math.round((x - ROAD_MIDDLE_MM) / BLOCK_MM)));
+  const rh = Math.max(0, Math.min(rows - 1, Math.round((y - ROAD_MIDDLE_MM) / BLOCK_MM)));
   const vert = Math.abs(x - (rv * BLOCK_MM + ROAD_MIDDLE_MM)) <= Math.abs(y - (rh * BLOCK_MM + ROAD_MIDDLE_MM));
   const hs = vert ? [0, 2] : [1, 3];
-  const r = vert ? rv : rh;
-  const h = Math.abs((vert ? x : y) - laneCentre(r, hs[0])) <= Math.abs((vert ? x : y) - laneCentre(r, hs[1])) ? hs[0] : hs[1];
-  const cx = vert ? laneCentre(r, h) : x;
-  const cy = vert ? y : laneCentre(r, h);
+  const road = vert ? rv : rh;
+  const heading = Math.abs((vert ? x : y) - laneCentre(road, hs[0])) <= Math.abs((vert ? x : y) - laneCentre(road, hs[1])) ? hs[0] : hs[1];
+  const cx = vert ? laneCentre(road, heading) : x;
+  const cy = vert ? y : laneCentre(road, heading);
   if (!onOpenRoad(world, cx, cy) || world.vehicles.some((otherCar) => dist(otherCar.x, otherCar.y, cx, cy) < 6000)) return null;
-  const car = makeVehicle(world.nextVehicle++, cx, cy, h, TRAFFIC);
+  const car = makeVehicle(world.nextVehicle++, cx, cy, heading, TRAFFIC);
   car.paint = nextInt(world.rng, 6);
   world.vehicles.push(car);
   return car;

@@ -104,7 +104,7 @@ export function emsStep(world: World): void {
     world.units = world.units.filter((other) => !ids.has(other.id));
     if (car && !car.wreck && !car.burn) {
       if (car.mode === PARKED) unstamp(world, car);
-      world.vehicles = world.vehicles.filter((v) => v !== car);
+      world.vehicles = world.vehicles.filter((vehicle) => vehicle !== car);
     }
     world.calls.splice(i--, 1);
   }
@@ -116,8 +116,8 @@ export function fightFire(world: World, call: EmsCall, crew: Unit[]): boolean {
   if (!car || !car.burn || car.wreck) return true;
   if (gunfireNear(world, car.x, car.y)) return false;
   for (const unit of crew) {
-    const d = dist(unit.x, unit.y, car.x, car.y);
-    if (d <= EMS.sprayReach) {
+    const distance = dist(unit.x, unit.y, car.x, car.y);
+    if (distance <= EMS.sprayReach) {
       if (unit.moving) stopHere(unit);
       [unit.fx, unit.fy] = normalize(car.x - unit.x, car.y - unit.y);
       call.work++;
@@ -142,48 +142,48 @@ export function tendCasualties(world: World, call: EmsCall, crew: Unit[]): boole
   const left: Unit[] = [];
   for (const unit of world.units) if (casualty(unit) && dist(unit.x, unit.y, call.x, call.y) <= EMS.scene) left.push(unit);
   if (!left.length) return true;
-  for (const m of crew) {
-    let target = m.care ? unitById(world, m.care) : undefined;
+  for (const medic of crew) {
+    let target = medic.care ? unitById(world, medic.care) : undefined;
     if (!target || !casualty(target)) {
-      m.care = 0;
+      medic.care = 0;
       let bd = Infinity;
       target = undefined;
       for (const other of left) {
-        if (crew.some((o) => o !== m && o.care === other.id)) continue;
-        const d = dist(m.x, m.y, other.x, other.y);
-        if (d < bd) {
-          bd = d;
+        if (crew.some((crewmate) => crewmate !== medic && crewmate.care === other.id)) continue;
+        const distance = dist(medic.x, medic.y, other.x, other.y);
+        if (distance < bd) {
+          bd = distance;
           target = other;
         }
       }
       if (!target) continue;
-      m.care = target.id;
-      m.careT = 0;
+      medic.care = target.id;
+      medic.careT = 0;
     }
-    if (dist(m.x, m.y, target.x, target.y) > EMS.tendReach) {
-      if (!m.moving) {
+    if (dist(medic.x, medic.y, target.x, target.y) > EMS.tendReach) {
+      if (!medic.moving) {
         const [tx, ty] = nearestWalkable(world.map, tileOf(target.x), tileOf(target.y));
-        routeUnit(world, m, tileCenter(tx), tileCenter(ty));
-        m.speed = m.maxSpeed;
+        routeUnit(world, medic, tileCenter(tx), tileCenter(ty));
+        medic.speed = medic.maxSpeed;
       }
       continue;
     }
-    if (m.moving) stopHere(m);
-    [m.fx, m.fy] = normalize(target.x - m.x, target.y - m.y);
-    if (++m.careT < EMS.tend) continue;
+    if (medic.moving) stopHere(medic);
+    [medic.fx, medic.fy] = normalize(target.x - medic.x, target.y - medic.y);
+    if (++medic.careT < EMS.tend) continue;
     // patched up, or covered over
     target.tended = 1;
     if (target.hp > 0) target.hp = target.maxHp;
-    m.care = 0;
+    medic.care = 0;
   }
   return false;
 }
 
 /** Put a squad into a car bringing it. */
-export function crewCar(world: World, car: Vehicle, kind: number, n: number, group: number): Unit[] {
+export function crewCar(world: World, car: Vehicle, kind: number, count: number, group: number): Unit[] {
   car.group = group;
   const out: Unit[] = [];
-  for (let k = 0; k < n; k++) {
+  for (let index = 0; index < count; index++) {
     const unit = addUnit(world, kind, car.x, car.y);
     unit.group = group;
     unit.ride = car.id;

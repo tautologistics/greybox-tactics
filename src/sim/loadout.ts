@@ -14,10 +14,10 @@ import type { Drop, SquadMember, World } from './worldState.ts';
 /** Give an agent or hostile its health and the next weapon in its type's rotation. */
 export function equipNextWeapon(world: World, unit: Unit): void {
   const type = typeOf(unit.kind);
-  let n = 0;
-  for (const other of world.units) if (other.kind === unit.kind) n++;
+  let count = 0;
+  for (const other of world.units) if (other.kind === unit.kind) count++;
   unit.hp = unit.maxHp = type.hp;
-  unit.weapon = type.weapons[n % type.weapons.length];
+  unit.weapon = type.weapons[count % type.weapons.length];
   unit.inv = [unit.weapon];
   if (unit.kind === AGENT) setStance(unit, DEFAULT_STANCE);
 }
@@ -45,7 +45,7 @@ export function statDelta(unit: Unit, key: keyof AgentBuild['stats']): number {
 /** Kilograms carried. */
 export function loadOf(unit: Unit): number {
   let kg = 0;
-  for (const k of unit.inv) kg += WEAPONS[k].kg;
+  for (const weapon of unit.inv) kg += WEAPONS[weapon].kg;
   return kg;
 }
 
@@ -75,14 +75,14 @@ export function speedPct(unit: Unit): number {
  * repeats, at most CARRY_MAX, and no heavier in total than the build can carry.
  */
 export function fitKit(build: number, wish: readonly number[]): number[] {
-  const b = AGENT_BUILDS[build];
+  const buildInfo = AGENT_BUILDS[build];
   const kit: number[] = [];
   let kg = 0;
-  if (!b) return kit;
-  for (const k of wish) {
-    if (!WEAPONS[k] || kit.includes(k) || kit.length >= CARRY_MAX || kg + WEAPONS[k].kg > capacity(b)) continue;
-    kit.push(k);
-    kg += WEAPONS[k].kg;
+  if (!buildInfo) return kit;
+  for (const weapon of wish) {
+    if (!WEAPONS[weapon] || kit.includes(weapon) || kit.length >= CARRY_MAX || kg + WEAPONS[weapon].kg > capacity(buildInfo)) continue;
+    kit.push(weapon);
+    kg += WEAPONS[weapon].kg;
   }
   return kit;
 }
@@ -97,14 +97,14 @@ export function applyBuild(unit: Unit, member: SquadMember): void {
 }
 
 export function fullMags(): number[] {
-  return WEAPONS.map((k) => k.mag);
+  return WEAPONS.map((weapon) => weapon.mag);
 }
 
 /** Furthest any carried weapon reaches. */
 export function longestReach(unit: Unit): number {
-  let r = 0;
-  for (const k of unit.inv) if (WEAPONS[k].range > r) r = WEAPONS[k].range;
-  return r;
+  let reach = 0;
+  for (const weapon of unit.inv) if (WEAPONS[weapon].range > reach) reach = WEAPONS[weapon].range;
+  return reach;
 }
 
 /** Whether the unit has a free slot, the strength and no copy of this weapon. */
@@ -114,16 +114,16 @@ export function canCarry(unit: Unit, weapon: number): boolean {
 
 /** The carried weapon with the most expected damage per second at t's range. */
 export function bestWeapon(world: World, unit: Unit, target: Unit): number {
-  const d = dist(unit.x, unit.y, target.x, target.y);
+  const distance = dist(unit.x, unit.y, target.x, target.y);
   let best = -1;
   let bs = -1;
-  for (const k of unit.inv) {
-    const wk = WEAPONS[k];
-    if (rangeAt(world, unit, target, wk.range) < d || unit.ammo[k] <= 0) continue;
-    const s = idiv(hitChance(world, unit, target, k) * wk.damage * 100, wk.cooldown);
-    if (s > bs) {
-      best = k;
-      bs = s;
+  for (const weapon of unit.inv) {
+    const wk = WEAPONS[weapon];
+    if (rangeAt(world, unit, target, wk.range) < distance || unit.ammo[weapon] <= 0) continue;
+    const score = idiv(hitChance(world, unit, target, weapon) * wk.damage * 100, wk.cooldown);
+    if (score > bs) {
+      best = weapon;
+      bs = score;
     }
   }
   return best;
@@ -131,13 +131,13 @@ export function bestWeapon(world: World, unit: Unit, target: Unit): number {
 
 export function dropWeapons(world: World, unit: Unit): void {
   const offs = [0, 0, 450, 0, 0, 450, -450, 0, 0, -450];
-  unit.inv.forEach((k, i) => {
+  unit.inv.forEach((weapon, i) => {
     const x = unit.x + offs[(i % 5) * 2];
     const y = unit.y + offs[(i % 5) * 2 + 1];
     const [tx, ty] = isBlocked(world.map, tileOf(x), tileOf(y)) ? [tileOf(unit.x), tileOf(unit.y)] : [tileOf(x), tileOf(y)];
     const px = tx === tileOf(x) && ty === tileOf(y) ? x : unit.x;
     const py = tx === tileOf(x) && ty === tileOf(y) ? y : unit.y;
-    world.drops.push({ id: world.nextDrop++, from: unit.id, weapon: k, ammo: unit.ammo[k], x: px, y: py, tick: world.tick });
+    world.drops.push({ id: world.nextDrop++, from: unit.id, weapon: weapon, ammo: unit.ammo[weapon], x: px, y: py, tick: world.tick });
   });
   unit.inv = [];
   unit.weapon = -1;
@@ -170,22 +170,22 @@ export function pickups(world: World): void {
         nextLoot(world, unit);
       }
     }
-    if (unit.pickup && (!unit.moving || !world.drops.some((d) => d.id === unit.pickup))) {
+    if (unit.pickup && (!unit.moving || !world.drops.some((item) => item.id === unit.pickup))) {
       unit.pickup = 0;
       nextLoot(world, unit);
     }
   }
 }
 
-export function startReload(unit: Unit, k: number): void {
-  unit.reloading = k + 1;
-  unit.cooldown = WEAPONS[k].reload;
+export function startReload(unit: Unit, weapon: number): void {
+  unit.reloading = weapon + 1;
+  unit.cooldown = WEAPONS[weapon].reload;
 }
 
 /** Out of a fight: reload the gun in hand first, then any carried gun not full. */
 export function topUp(unit: Unit): void {
-  const order = [unit.weapon, ...unit.inv.filter((k) => k !== unit.weapon)];
-  for (const k of order) {
-    if (unit.ammo[k] < WEAPONS[k].mag) return startReload(unit, k);
+  const order = [unit.weapon, ...unit.inv.filter((weapon) => weapon !== unit.weapon)];
+  for (const weapon of order) {
+    if (unit.ammo[weapon] < WEAPONS[weapon].mag) return startReload(unit, weapon);
   }
 }

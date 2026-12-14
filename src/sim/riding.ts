@@ -34,14 +34,14 @@ export function stopHere(unit: Unit): void {
 
 // ---------------------------------------------------------------- trains
 
-export function applyBoard(world: World, c: BoardCmd): void {
+export function applyBoard(world: World, cmd: BoardCmd): void {
   const rail = world.map.rail;
-  if (!rail || c.station < 0 || c.station >= rail.stations.length) return;
-  const way = c.lane === 0 ? 1 : c.lane === 1 ? 2 : 3;
-  for (const id of c.ids) {
+  if (!rail || cmd.station < 0 || cmd.station >= rail.stations.length) return;
+  const way = cmd.lane === 0 ? 1 : cmd.lane === 1 ? 2 : 3;
+  for (const id of cmd.ids) {
     const unit = unitById(world, id);
     if (!unit || unit.kind !== AGENT || unit.hp <= 0 || unit.ride) continue;
-    unit.rail = (c.station + 1) * 4 + way;
+    unit.rail = (cmd.station + 1) * 4 + way;
     unit.board = 0;
     unit.duty = 0;
     unit.focus = 0;
@@ -49,7 +49,7 @@ export function applyBoard(world: World, c: BoardCmd): void {
     unit.loot = [];
     unit.legs = [];
     unit.pace = 0;
-    walkToPlatform(world, unit, rail.stations[c.station].door);
+    walkToPlatform(world, unit, rail.stations[cmd.station].door);
   }
 }
 
@@ -63,8 +63,8 @@ export function walkToPlatform(world: World, unit: Unit, door: number): void {
  *  stops there going the chosen way and has further to go. */
 export function railThink(world: World, unit: Unit): void {
   const rail = world.map.rail;
-  const k = (unit.rail >> 2) - 1;
-  const st = rail?.stations[k];
+  const station = (unit.rail >> 2) - 1;
+  const st = rail?.stations[station];
   if (!rail || !st) {
     unit.rail = 0;
     return;
@@ -77,7 +77,7 @@ export function railThink(world: World, unit: Unit): void {
   for (const lane of [0, 1]) {
     if (!((way >> lane) & 1)) continue;
     const train = trainState(world.map, lane, world.tick);
-    if (!train || train.stop !== k || !train.ahead.length) continue;
+    if (!train || train.stop !== station || !train.ahead.length) continue;
     unit.ride = -(lane + 1);
     unit.rail = 0;
     unit.railOff = 0;
@@ -99,8 +99,8 @@ export function placeRider(world: World, unit: Unit, lane: number, train: TrainS
   // a squad rides together, in the carriage of its first member aboard (lowest id)
   let lead = unit.id;
   for (const other of world.units) if (other.ride === unit.ride && other.kind === unit.kind && other.group === unit.group && other.hp > 0 && other.id < lead) lead = other.id;
-  const k = train.leg ? TRAIN.cars - 1 - (lead & 1) : lead & 1;
-  const carriage = carriageAt(world.map, lane, train, k);
+  const carriageIndex = train.leg ? TRAIN.cars - 1 - (lead & 1) : lead & 1;
+  const carriage = carriageAt(world.map, lane, train, carriageIndex);
   unit.x = carriage.x;
   unit.y = carriage.y;
   unit.goalX = carriage.x;
@@ -117,12 +117,12 @@ export function rideTo(world: World, unit: Unit, x: number, y: number): void {
   const cands = train.stop >= 0 ? [train.stop, ...train.ahead] : train.ahead;
   let best = -1;
   let bd = Infinity;
-  for (const k of cands) {
-    const d = rail.stations[k].door;
-    const dd = dist(tileCenter(d % map.w), tileCenter(Math.floor(d / map.w)), x, y);
+  for (const station of cands) {
+    const door = rail.stations[station].door;
+    const dd = dist(tileCenter(door % map.w), tileCenter(Math.floor(door / map.w)), x, y);
     if (dd < bd) {
       bd = dd;
-      best = k;
+      best = station;
     }
   }
   unit.railOff = best + 1;
@@ -137,7 +137,7 @@ export function trainRiders(world: World): void {
   // a short line's trains turn round at the buffers onto the other track, both at once
   if (rail.shuttle && world.tick > 0 && world.tick % shuttleHalf(map) === 0)
     for (const unit of world.units) if (unit.ride < 0) unit.ride = -(2 - (-unit.ride - 1));
-  let n = 0;
+  let count = 0;
   for (const unit of world.units) {
     if (unit.ride >= 0) continue;
     const lane = -unit.ride - 1;
@@ -148,32 +148,32 @@ export function trainRiders(world: World): void {
       continue;
     }
     // off at this station (or, should the train be gone, the nearest one)
-    let k = train ? train.stop : -1;
-    if (k < 0) {
+    let station = train ? train.stop : -1;
+    if (station < 0) {
       let bd = Infinity;
-      rail.stations.forEach((s, i) => {
-        const d = dist(tileCenter(s.door % map.w), tileCenter(Math.floor(s.door / map.w)), unit.x, unit.y);
-        if (d < bd) {
-          bd = d;
-          k = i;
+      rail.stations.forEach((platform, i) => {
+        const distance = dist(tileCenter(platform.door % map.w), tileCenter(Math.floor(platform.door / map.w)), unit.x, unit.y);
+        if (distance < bd) {
+          bd = distance;
+          station = i;
         }
       });
     }
-    const st = rail.stations[k];
+    const st = rail.stations[station];
     const dx = st.door % map.w;
     const dy = Math.floor(st.door / map.w);
     // spread along the platform
-    const off = ((n++ % 5) - 2) * 1000;
+    const off = ((count++ % 5) - 2) * 1000;
     unit.ride = 0;
     unit.layer = st.roof;
     unit.x = tileCenter(dx) + (rail.vert ? 0 : off);
     unit.y = tileCenter(dy) + (rail.vert ? off : 0);
     stopHere(unit);
-    const g = unit.railGoal - 1;
+    const goalStation = unit.railGoal - 1;
     unit.railOff = 0;
     unit.railGoal = 0;
-    if (g >= 0) {
-      chasePoint(world, unit, tileCenter(g % map.w), tileCenter(Math.floor(g / map.w)));
+    if (goalStation >= 0) {
+      chasePoint(world, unit, tileCenter(goalStation % map.w), tileCenter(Math.floor(goalStation / map.w)));
       unit.chasing = 0;
     }
   }
@@ -181,17 +181,17 @@ export function trainRiders(world: World): void {
 
 /** Put n of a kind aboard the train on one track, to get off at platform k and
  *  walk on to (x, y) (or stay on the platform with no goal). */
-export function boardSquad(world: World, kind: number, n: number, group: number, lane: number, k: number, x: number, y: number, goal: boolean): Unit[] {
+export function boardSquad(world: World, kind: number, count: number, group: number, lane: number, station: number, x: number, y: number, goal: boolean): Unit[] {
   const map = world.map;
   const train = trainState(map, lane, world.tick);
   if (!train) return [];
   const out: Unit[] = [];
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < count; i++) {
     const unit = addUnit(world, kind, x, y);
     unit.group = group;
     unit.ride = -(lane + 1);
     unit.layer = 0;
-    unit.railOff = k + 1;
+    unit.railOff = station + 1;
     unit.railGoal = goal ? tileOf(y) * map.w + tileOf(x) + 1 : 0;
     placeRider(world, unit, lane, train);
     out.push(unit);
@@ -202,7 +202,7 @@ export function boardSquad(world: World, kind: number, n: number, group: number,
 /** Backup by train: the platform nearest (x, y) that a train on the map has
  *  still to stop at, if within RAIL_RIDE.arriveNear; its riders get off there
  *  and head for (x, y). Empty when no train serves the place. */
-export function trainArrival(world: World, kind: number, n: number, group: number, x: number, y: number): Unit[] {
+export function trainArrival(world: World, kind: number, count: number, group: number, x: number, y: number): Unit[] {
   const map = world.map;
   const line = map.rail;
   if (!line) return [];
@@ -212,17 +212,17 @@ export function trainArrival(world: World, kind: number, n: number, group: numbe
   for (const ln of [0, 1]) {
     const train = trainState(map, ln, world.tick);
     if (!train) continue;
-    for (const k of train.ahead) {
-      const d = line.stations[k].door;
-      const dd = dist(tileCenter(d % map.w), tileCenter(Math.floor(d / map.w)), x, y);
+    for (const station of train.ahead) {
+      const door = line.stations[station].door;
+      const dd = dist(tileCenter(door % map.w), tileCenter(Math.floor(door / map.w)), x, y);
       if (dd <= bd) {
         bd = dd;
-        best = k;
+        best = station;
         lane = ln;
       }
     }
   }
-  return best < 0 ? [] : boardSquad(world, kind, n, group, lane, best, x, y, true);
+  return best < 0 ? [] : boardSquad(world, kind, count, group, lane, best, x, y, true);
 }
 
 // ---------------------------------------------------------------- cars
@@ -263,10 +263,10 @@ export function walkToCar(world: World, unit: Unit, car: Vehicle): void {
   unit.chasing = 0;
 }
 
-export function applyEnter(world: World, c: EnterCmd): void {
-  const car = vehicleById(world, c.vehicle);
+export function applyEnter(world: World, cmd: EnterCmd): void {
+  const car = vehicleById(world, cmd.vehicle);
   if (!car) return;
-  for (const id of c.ids) {
+  for (const id of cmd.ids) {
     const unit = unitById(world, id);
     if (!unit || unit.kind !== AGENT || unit.hp <= 0 || unit.ride) continue;
     unit.board = car.id;
@@ -279,23 +279,23 @@ export function applyEnter(world: World, c: EnterCmd): void {
   }
 }
 
-export function applyExit(world: World, c: ExitCmd): void {
+export function applyExit(world: World, cmd: ExitCmd): void {
   const out = new Map<Vehicle, Unit[]>();
-  for (const id of c.ids) {
+  for (const id of cmd.ids) {
     const unit = unitById(world, id);
     if (!unit || !unit.ride) continue;
     if (unit.ride < 0) {
       // off at this station if the train stands at one, else the next
       const st = trainState(world.map, -unit.ride - 1, world.tick);
-      const k = !st ? -1 : st.stop >= 0 ? st.stop : (st.ahead[0] ?? -1);
-      unit.railOff = k + 1;
+      const station = !st ? -1 : st.stop >= 0 ? st.stop : (st.ahead[0] ?? -1);
+      unit.railOff = station + 1;
       unit.railGoal = 0;
       continue;
     }
     const car = vehicleById(world, unit.ride);
     unit.ride = 0;
     if (!car) continue;
-    car.riders = car.riders.filter((r) => r !== unit.id);
+    car.riders = car.riders.filter((riderId) => riderId !== unit.id);
     if (!out.has(car)) out.set(car, []);
     out.get(car)!.push(unit);
   }

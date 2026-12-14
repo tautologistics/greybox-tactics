@@ -162,8 +162,8 @@ export function tileOf(mm: number): number {
   return Math.floor(mm / TILE);
 }
 
-export function tileCenter(t: number): number {
-  return t * TILE + TILE / 2;
+export function tileCenter(tile: number): number {
+  return tile * TILE + TILE / 2;
 }
 
 export const ROAD_PERIOD = 26;
@@ -193,16 +193,16 @@ export function nearestWalkable(map: GameMap, tx: number, ty: number, layer = 0)
   if (layer && !map.roofs?.[layer - 1]) layer = 0;
   if (!isBlocked(map, tx, ty, layer)) return [tx, ty];
   const maxR = Math.max(map.w, map.h);
-  for (let r = 1; r < maxR; r++) {
+  for (let ring = 1; ring < maxR; ring++) {
     let best = -1;
     let bestD = Infinity;
-    for (let y = ty - r; y <= ty + r; y++) {
-      for (let x = tx - r; x <= tx + r; x++) {
-        if (Math.max(Math.abs(x - tx), Math.abs(y - ty)) !== r) continue;
+    for (let y = ty - ring; y <= ty + ring; y++) {
+      for (let x = tx - ring; x <= tx + ring; x++) {
+        if (Math.max(Math.abs(x - tx), Math.abs(y - ty)) !== ring) continue;
         if (isBlocked(map, x, y, layer)) continue;
-        const d = (x - tx) * (x - tx) + (y - ty) * (y - ty);
-        if (d < bestD) {
-          bestD = d;
+        const distanceSq = (x - tx) * (x - tx) + (y - ty) * (y - ty);
+        if (distanceSq < bestD) {
+          bestD = distanceSq;
           best = y * map.w + x;
         }
       }
@@ -213,17 +213,17 @@ export function nearestWalkable(map: GameMap, tx: number, ty: number, layer = 0)
 }
 
 /** True if a circle of radius r (mm) at (x, y) overlaps no blocked tile (square test). */
-export function circleFree(map: GameMap, x: number, y: number, r: number, layer = 0): boolean {
-  const x0 = tileOf(x - r);
-  const x1 = tileOf(x + r);
-  const y0 = tileOf(y - r);
-  const y1 = tileOf(y + r);
+export function circleFree(map: GameMap, x: number, y: number, radius: number, layer = 0): boolean {
+  const x0 = tileOf(x - radius);
+  const x1 = tileOf(x + radius);
+  const y0 = tileOf(y - radius);
+  const y1 = tileOf(y + radius);
   for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) if (isBlocked(map, tx, ty, layer)) return false;
   return true;
 }
 
 /** True if a circle of radius r can sweep from (x0,y0) to (x1,y1) without touching walls. */
-export function segmentClear(map: GameMap, x0: number, y0: number, x1: number, y1: number, r: number, layer = 0): boolean {
+export function segmentClear(map: GameMap, x0: number, y0: number, x1: number, y1: number, radius: number, layer = 0): boolean {
   const dx = x1 - x0;
   const dy = y1 - y0;
   const len = Math.max(Math.abs(dx), Math.abs(dy));
@@ -231,7 +231,7 @@ export function segmentClear(map: GameMap, x0: number, y0: number, x1: number, y
   for (let i = 0; i <= steps; i++) {
     const px = x0 + Math.trunc((dx * i) / steps);
     const py = y0 + Math.trunc((dy * i) / steps);
-    if (!circleFree(map, px, py, r, layer)) return false;
+    if (!circleFree(map, px, py, radius, layer)) return false;
   }
   return true;
 }

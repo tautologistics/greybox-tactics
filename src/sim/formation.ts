@@ -12,46 +12,46 @@ export interface Offset {
   f: number;
 }
 
-export function slotOffsets(kind: Formation, n: number, spacing: number): Offset[] {
+export function slotOffsets(kind: Formation, count: number, spacing: number): Offset[] {
   const out: Offset[] = [];
-  if (n <= 0) return out;
+  if (count <= 0) return out;
   switch (kind) {
     case 'line':
-      for (let i = 0; i < n; i++) out.push({ r: idiv((2 * i - (n - 1)) * spacing, 2), f: 0 });
+      for (let i = 0; i < count; i++) out.push({ r: idiv((2 * i - (count - 1)) * spacing, 2), f: 0 });
       break;
     case 'column':
-      for (let i = 0; i < n; i++) out.push({ r: 0, f: idiv((n - 1 - 2 * i) * spacing, 2) });
+      for (let i = 0; i < count; i++) out.push({ r: 0, f: idiv((count - 1 - 2 * i) * spacing, 2) });
       break;
     case 'wedge': {
-      for (let i = 0; i < n; i++) {
-        const k = (i + 1) >> 1;
+      for (let i = 0; i < count; i++) {
+        const rank = (i + 1) >> 1;
         const side = i % 2 === 1 ? -1 : 1;
-        out.push({ r: side * k * spacing, f: -idiv(k * spacing * 4, 5) });
+        out.push({ r: side * rank * spacing, f: -idiv(rank * spacing * 4, 5) });
       }
       break;
     }
     case 'box': {
       let cols = 1;
-      while (cols * cols < n) cols++;
-      const rows = Math.ceil(n / cols);
-      for (let i = 0; i < n; i++) {
+      while (cols * cols < count) cols++;
+      const rows = Math.ceil(count / cols);
+      for (let i = 0; i < count; i++) {
         const row = Math.floor(i / cols);
-        const inRow = row === rows - 1 ? n - row * cols : cols;
-        const c = i - row * cols;
-        out.push({ r: idiv((2 * c - (inRow - 1)) * spacing, 2), f: idiv((rows - 1 - 2 * row) * spacing, 2) });
+        const inRow = row === rows - 1 ? count - row * cols : cols;
+        const col = i - row * cols;
+        out.push({ r: idiv((2 * col - (inRow - 1)) * spacing, 2), f: idiv((rows - 1 - 2 * row) * spacing, 2) });
       }
       break;
     }
     case 'spread':
-      for (let i = 0; i < n; i++) {
-        out.push({ r: (2 * i - (n - 1)) * spacing, f: i % 2 === 0 ? idiv(spacing, 2) : -idiv(spacing, 2) });
+      for (let i = 0; i < count; i++) {
+        out.push({ r: (2 * i - (count - 1)) * spacing, f: i % 2 === 0 ? idiv(spacing, 2) : -idiv(spacing, 2) });
       }
       break;
   }
   // centre forward offsets on zero so the order point is the formation centre
   let sum = 0;
   for (const offset of out) sum += offset.f;
-  const mean = idiv(sum, n);
+  const mean = idiv(sum, count);
   for (const offset of out) offset.f -= mean;
   return out;
 }
@@ -73,7 +73,7 @@ export function legalizeSlots(
   cx: number,
   cy: number,
   slots: [number, number][],
-  r: number,
+  radius: number,
   minSep = 900,
   layer = 0,
 ): [number, number][] {
@@ -85,17 +85,17 @@ export function legalizeSlots(
   const start = cty * map.w + ctx;
   seen.add(start);
   order.push(start);
-  for (let h = 0; h < order.length && order.length < limit; h++) {
-    const c = order[h];
-    const x = c % map.w;
-    const y = (c - x) / map.w;
+  for (let head = 0; head < order.length && order.length < limit; head++) {
+    const tile = order[head];
+    const x = tile % map.w;
+    const y = (tile - x) / map.w;
     const nb = [x + 1, y, x - 1, y, x, y + 1, x, y - 1];
-    for (let k = 0; k < 8; k += 2) {
-      if (isBlocked(map, nb[k], nb[k + 1], layer)) continue;
-      const n = nb[k + 1] * map.w + nb[k];
-      if (seen.has(n)) continue;
-      seen.add(n);
-      order.push(n);
+    for (let dir = 0; dir < 8; dir += 2) {
+      if (isBlocked(map, nb[dir], nb[dir + 1], layer)) continue;
+      const next = nb[dir + 1] * map.w + nb[dir];
+      if (seen.has(next)) continue;
+      seen.add(next);
+      order.push(next);
     }
   }
   const centreBlocked = isBlocked(map, tileOf(cx), tileOf(cy), layer);
@@ -117,7 +117,7 @@ export function legalizeSlots(
     const tx = tileOf(sx);
     const ty = tileOf(sy);
     if (isBlocked(map, tx, ty, layer) || !seen.has(ty * map.w + tx)) return;
-    if (!segmentClear(map, anchorX, anchorY, sx, sy, r, layer)) return;
+    if (!segmentClear(map, anchorX, anchorY, sx, sy, radius, layer)) return;
     if (!farEnough(sx, sy, sep2)) return;
     placed.push([sx, sy]);
     out[i] = [sx, sy];
@@ -128,24 +128,24 @@ export function legalizeSlots(
     let best = -1;
     let bestD = Infinity;
     for (const sep of [sep2, 1]) {
-      for (const c of order) {
-        const x = tileCenter(c % map.w);
-        const y = tileCenter(Math.floor(c / map.w));
+      for (const tile of order) {
+        const x = tileCenter(tile % map.w);
+        const y = tileCenter(Math.floor(tile / map.w));
         if (!farEnough(x, y, sep)) continue;
         const dx = x - sx;
         const dy = y - sy;
-        const d = dx * dx + dy * dy;
-        if (d < bestD) {
-          bestD = d;
-          best = c;
+        const distanceSq = dx * dx + dy * dy;
+        if (distanceSq < bestD) {
+          bestD = distanceSq;
+          best = tile;
         }
       }
       if (best >= 0) break;
     }
     if (best < 0) best = start;
-    const p: [number, number] = [tileCenter(best % map.w), tileCenter(Math.floor(best / map.w))];
-    placed.push(p);
-    out[i] = p;
+    const point: [number, number] = [tileCenter(best % map.w), tileCenter(Math.floor(best / map.w))];
+    placed.push(point);
+    out[i] = point;
   });
   return out as [number, number][];
 }

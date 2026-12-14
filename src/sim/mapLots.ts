@@ -60,9 +60,9 @@ export function buildPark(map: GameMap, rng: RngState, x: number, y: number, w: 
     const len = 3 + nextInt(rng, 5);
     const hx = x + 2 + nextInt(rng, Math.max(1, w - 4 - (horiz ? len : 0)));
     const hy = y + 2 + nextInt(rng, Math.max(1, h - 4 - (horiz ? 0 : len)));
-    for (let k = 0; k < len; k++) {
-      const tx = hx + (horiz ? k : 0);
-      const ty = hy + (horiz ? 0 : k);
+    for (let step = 0; step < len; step++) {
+      const tx = hx + (horiz ? step : 0);
+      const ty = hy + (horiz ? 0 : step);
       if (!onPath(tx, ty) && !map.blocked[ty * map.w + tx]) fillArea(map, tx, ty, 1, 1, 10);
     }
   }
@@ -78,23 +78,23 @@ export const LOTS = [
   /* Industrial */ { depth: 2, split: 12, alleys: [3, 3, 4], lo: 40, hi: 100, hollow: 4, notch: 0 },
 ];
 
-export function building(map: GameMap, rng: RngState, x: number, y: number, w: number, h: number, d: number): void {
-  const L = LOTS[d];
+export function building(map: GameMap, rng: RngState, x: number, y: number, w: number, h: number, district: number): void {
+  const lot = LOTS[district];
   // industrial lots are sometimes open yards: a fence of crates and a few stacks inside
-  if (d === INDUSTRIAL && w >= 8 && h >= 8 && nextInt(rng, 3) === 0) return buildYard(map, rng, x, y, w, h);
-  const hgt = L.lo + nextInt(rng, L.hi - L.lo + 1);
+  if (district === INDUSTRIAL && w >= 8 && h >= 8 && nextInt(rng, 3) === 0) return buildYard(map, rng, x, y, w, h);
+  const hgt = lot.lo + nextInt(rng, lot.hi - lot.lo + 1);
   // downtown towers often stand on a lower podium, set back from its edge
-  if (d === DOWNTOWN && w >= 8 && h >= 8 && nextInt(rng, 2) === 0) {
+  if (district === DOWNTOWN && w >= 8 && h >= 8 && nextInt(rng, 2) === 0) {
     fillArea(map, x, y, w, h, 40 + nextInt(rng, 21));
     fillArea(map, x + 2, y + 2, w - 4, h - 4, hgt);
     return;
   }
   fillArea(map, x, y, w, h, hgt);
   // Some larger buildings are hollow with one door: interiors to path through.
-  if (w >= 9 && h >= 9 && nextInt(rng, 6) < L.hollow) {
+  if (w >= 9 && h >= 9 && nextInt(rng, 6) < lot.hollow) {
     clearArea(map, x + 1, y + 1, w - 2, h - 2);
     // a pillar or two inside; warehouses get a row of them
-    if (d === INDUSTRIAL) {
+    if (district === INDUSTRIAL) {
       for (let py = y + 3; py < y + h - 2; py += 4) for (let px = x + 3; px < x + w - 2; px += 4) fillArea(map, px, py, 1, 1, hgt);
     } else if (w >= 11 && h >= 11) fillArea(map, x + (w >> 1), y + (h >> 1), 1, 1, hgt);
     const side = nextInt(rng, 4);
@@ -105,7 +105,7 @@ export function building(map: GameMap, rng: RngState, x: number, y: number, w: n
     return;
   }
   // a corner cut out: an L-shaped building, a nook on the street
-  if (w >= 6 && h >= 6 && nextInt(rng, 6) < L.notch) {
+  if (w >= 6 && h >= 6 && nextInt(rng, 6) < lot.notch) {
     const cw = 2 + nextInt(rng, Math.max(1, (w >> 1) - 1));
     const ch = 2 + nextInt(rng, Math.max(1, (h >> 1) - 1));
     const right = nextInt(rng, 2) === 0;
@@ -116,13 +116,13 @@ export function building(map: GameMap, rng: RngState, x: number, y: number, w: n
 
 /** An open industrial yard: low crates along the edge with gaps, a few stacks inside. */
 export function buildYard(map: GameMap, rng: RngState, x: number, y: number, w: number, h: number): void {
-  for (let k = 0; k < w; k++) {
-    if (nextInt(rng, 3) !== 0) fillArea(map, x + k, y, 1, 1, 12);
-    if (nextInt(rng, 3) !== 0) fillArea(map, x + k, y + h - 1, 1, 1, 12);
+  for (let col = 0; col < w; col++) {
+    if (nextInt(rng, 3) !== 0) fillArea(map, x + col, y, 1, 1, 12);
+    if (nextInt(rng, 3) !== 0) fillArea(map, x + col, y + h - 1, 1, 1, 12);
   }
-  for (let k = 1; k < h - 1; k++) {
-    if (nextInt(rng, 3) !== 0) fillArea(map, x, y + k, 1, 1, 12);
-    if (nextInt(rng, 3) !== 0) fillArea(map, x + w - 1, y + k, 1, 1, 12);
+  for (let row = 1; row < h - 1; row++) {
+    if (nextInt(rng, 3) !== 0) fillArea(map, x, y + row, 1, 1, 12);
+    if (nextInt(rng, 3) !== 0) fillArea(map, x + w - 1, y + row, 1, 1, 12);
   }
   const stacks = 1 + ((w * h) >> 5);
   for (let i = 0; i < stacks; i++) {
@@ -132,24 +132,24 @@ export function buildYard(map: GameMap, rng: RngState, x: number, y: number, w: 
   }
 }
 
-export function splitLot(map: GameMap, rng: RngState, x: number, y: number, w: number, h: number, depth: number, d: number): void {
-  const L = LOTS[d];
-  const canSplitW = w >= L.split;
-  const canSplitH = h >= L.split;
-  const min = L.split >> 1;
-  if (depth >= L.depth || (!canSplitW && !canSplitH) || (depth >= 2 && nextInt(rng, 2) === 0)) {
-    building(map, rng, x, y, w, h, d);
+export function splitLot(map: GameMap, rng: RngState, x: number, y: number, w: number, h: number, depth: number, district: number): void {
+  const lot = LOTS[district];
+  const canSplitW = w >= lot.split;
+  const canSplitH = h >= lot.split;
+  const min = lot.split >> 1;
+  if (depth >= lot.depth || (!canSplitW && !canSplitH) || (depth >= 2 && nextInt(rng, 2) === 0)) {
+    building(map, rng, x, y, w, h, district);
     return;
   }
-  const alley = L.alleys[nextInt(rng, L.alleys.length)];
+  const alley = lot.alleys[nextInt(rng, lot.alleys.length)];
   if ((canSplitW && w >= h) || !canSplitH) {
     const cut = min + nextInt(rng, Math.max(1, w - 2 * min - alley + 1));
-    splitLot(map, rng, x, y, cut, h, depth + 1, d);
-    splitLot(map, rng, x + cut + alley, y, w - cut - alley, h, depth + 1, d);
+    splitLot(map, rng, x, y, cut, h, depth + 1, district);
+    splitLot(map, rng, x + cut + alley, y, w - cut - alley, h, depth + 1, district);
   } else {
     const cut = min + nextInt(rng, Math.max(1, h - 2 * min - alley + 1));
-    splitLot(map, rng, x, y, w, cut, depth + 1, d);
-    splitLot(map, rng, x, y + cut + alley, w, h - cut - alley, depth + 1, d);
+    splitLot(map, rng, x, y, w, cut, depth + 1, district);
+    splitLot(map, rng, x, y + cut + alley, w, h - cut - alley, depth + 1, district);
   }
 }
 
@@ -183,15 +183,15 @@ export function arcology(map: GameMap, rng: RngState, x: number, y: number, w: n
   clearArea(map, x + 1, y + 1, w - 2, h - 2);
   for (let py = y + 4; py < y + h - 3; py += 4) for (let px = x + 4; px < x + w - 3; px += 4) fillArea(map, px, py, 1, 1, H);
   // counters and planters: low cover across the hall
-  const n = 3 + nextInt(rng, 3);
-  for (let i = 0; i < n; i++) {
+  const towers = 3 + nextInt(rng, 3);
+  for (let i = 0; i < towers; i++) {
     const horiz = nextInt(rng, 2) === 0;
     const len = 2 + nextInt(rng, 3);
     const cx = x + 2 + nextInt(rng, Math.max(1, w - 4 - (horiz ? len : 1)));
     const cy = y + 2 + nextInt(rng, Math.max(1, h - 4 - (horiz ? 1 : len)));
-    for (let k = 0; k < len; k++) {
-      const tx = cx + (horiz ? k : 0);
-      const ty = cy + (horiz ? 0 : k);
+    for (let step = 0; step < len; step++) {
+      const tx = cx + (horiz ? step : 0);
+      const ty = cy + (horiz ? 0 : step);
       if (!map.blocked[ty * map.w + tx]) fillArea(map, tx, ty, 1, 1, 11);
     }
   }
@@ -208,12 +208,12 @@ export function containerYard(map: GameMap, rng: RngState, x: number, y: number,
   const long = across ? w : h;
   const wide = across ? h : w;
   // rows two deep, lanes two wide; containers five long with a gap now and then
-  for (let r = 1; r + 2 <= wide - 1; r += 4) {
-    for (let t = 1; t + 5 <= long - 1; ) {
+  for (let row = 1; row + 2 <= wide - 1; row += 4) {
+    for (let col = 1; col + 5 <= long - 1; ) {
       const hgt = nextInt(rng, 3) === 0 ? 52 : 26;
-      if (across) fillArea(map, x + t, y + r, 5, 2, hgt);
-      else fillArea(map, x + r, y + t, 2, 5, hgt);
-      t += 5 + (nextInt(rng, 3) === 0 ? 3 : 1);
+      if (across) fillArea(map, x + col, y + row, 5, 2, hgt);
+      else fillArea(map, x + row, y + col, 2, 5, hgt);
+      col += 5 + (nextInt(rng, 3) === 0 ? 3 : 1);
     }
   }
 }
@@ -222,13 +222,13 @@ export function containerYard(map: GameMap, rng: RngState, x: number, y: number,
 export function marketLane(map: GameMap, rng: RngState, vert: boolean, x: number, y: number, len: number): void {
   // two rows of stalls along the lane, an aisle two wide down the middle, the ends left open
   for (const off of [1, ROAD_WIDTH - 2]) {
-    for (let t = 1; t + 2 < len; ) {
+    for (let step = 1; step + 2 < len; ) {
       const sl = 1 + nextInt(rng, 2);
       if (nextInt(rng, 4) !== 0) {
-        if (vert) fillArea(map, x + off, y + t, 1, sl, 12);
-        else fillArea(map, x + t, y + off, sl, 1, 12);
+        if (vert) fillArea(map, x + off, y + step, 1, sl, 12);
+        else fillArea(map, x + step, y + off, sl, 1, 12);
       }
-      t += sl + 1 + nextInt(rng, 2);
+      step += sl + 1 + nextInt(rng, 2);
     }
   }
 }
@@ -250,23 +250,23 @@ export function clutter(map: GameMap, rng: RngState): void {
     if (onV && onH) continue; // a crossing
     const cx = onV ? x - px + (kind === 0 ? px & 1 : 0) : x;
     const cy = onV ? y : y - py + (kind === 0 ? py & 1 : 0);
-    const w = kind === 0 ? 1 : onV ? 2 : 4;
-    const h = kind === 0 ? 1 : onV ? 4 : 2;
+    const width = kind === 0 ? 1 : onV ? 2 : 4;
+    const height = kind === 0 ? 1 : onV ? 4 : 2;
     let ok = true;
-    for (let yy = cy; yy < cy + h && ok; yy++)
-      for (let xx = cx; xx < cx + w && ok; xx++) {
+    for (let yy = cy; yy < cy + height && ok; yy++)
+      for (let xx = cx; xx < cx + width && ok; xx++) {
         if (!inBounds(map, xx, yy) || xx < 1 || yy < 1 || !isRoad(xx, yy, map) || map.blocked[yy * map.w + xx]) ok = false;
         else if ((onV && yy % ROAD_PERIOD < ROAD_WIDTH) || (!onV && xx % ROAD_PERIOD < ROAD_WIDTH)) ok = false;
       }
     if (!ok) continue;
-    fillArea(map, cx, cy, w, h, kind === 0 ? 10 : CAR_HEIGHT);
-    if (kind !== 0) cars.push(cx, cy, w, h);
+    fillArea(map, cx, cy, width, height, kind === 0 ? 10 : CAR_HEIGHT);
+    if (kind !== 0) cars.push(cx, cy, width, height);
   }
   map.cars = cars;
   // sidewalk furniture against building walls (planters, bins, barriers): low
   // cover along the streets, never in front of an alley or a door
-  const n = Math.floor((map.w * map.h) / 140);
-  for (let i = 0; i < n; i++) {
+  const clutterCount = Math.floor((map.w * map.h) / 140);
+  for (let i = 0; i < clutterCount; i++) {
     const x = 1 + nextInt(rng, map.w - 2);
     const y = 1 + nextInt(rng, map.h - 2);
     if (isRoad(x, y, map) || isBlocked(map, x, y)) continue;
@@ -282,9 +282,9 @@ export function clutter(map: GameMap, rng: RngState): void {
     else continue;
     const len = 1 + nextInt(rng, 2);
     let ok = true;
-    for (let k = 0; k < len && ok; k++) {
-      const tx = x + (wy !== 0 ? k : 0);
-      const ty = y + (wx !== 0 ? k : 0);
+    for (let step = 0; step < len && ok; step++) {
+      const tx = x + (wy !== 0 ? step : 0);
+      const ty = y + (wx !== 0 ? step : 0);
       if (isBlocked(map, tx, ty) || !isBlocked(map, tx + wx, ty + wy)) ok = false;
     }
     if (ok) fillArea(map, x, y, wy !== 0 ? len : 1, wx !== 0 ? len : 1, 9);

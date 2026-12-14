@@ -49,12 +49,12 @@ export function pickTarget(world: World, unit: Unit): Unit | null {
   const range = longestReach(unit);
   for (const target of world.units) {
     if (target.hp <= 0 || !isEnemy(world, unit, target) || (zoneOnly && !inZone(unit, target))) continue;
-    const d = dist(unit.x, unit.y, target.x, target.y);
-    if (d > rangeAt(world, unit, target, range) || !fireClear(world, unit, target)) continue;
-    const s = tactics * threatPosedBy(target, unit) - idiv((100 - tactics) * d, 10);
-    if (s > bs) {
+    const distance = dist(unit.x, unit.y, target.x, target.y);
+    if (distance > rangeAt(world, unit, target, range) || !fireClear(world, unit, target)) continue;
+    const score = tactics * threatPosedBy(target, unit) - idiv((100 - tactics) * distance, 10);
+    if (score > bs) {
       best = target;
-      bs = s;
+      bs = score;
     }
   }
   return best;
@@ -65,10 +65,10 @@ export function pickTarget(world: World, unit: Unit): Unit | null {
 export function threatPosedBy(target: Unit, unit: Unit): number {
   if (target.weapon < 0) return 0;
   const wk = WEAPONS[target.weapon];
-  let v = idiv(wk.damage * 2000, wk.cooldown); // ~1500-2300
-  if (target.target === unit.id) v += idiv(v, 2);
-  if (target.hp * 3 < target.maxHp) v += idiv(v, 3);
-  return v;
+  let threat = idiv(wk.damage * 2000, wk.cooldown); // ~1500-2300
+  if (target.target === unit.id) threat += idiv(threat, 2);
+  if (target.hp * 3 < target.maxHp) threat += idiv(threat, 3);
+  return threat;
 }
 
 /** Ticks until the next shot, with FIGHT_PACE.rate applied. */
@@ -96,16 +96,16 @@ export function enemyRamp(world: World): { toughness: number; damage: number } {
 /** Hit points a weapon hit takes, with FIGHT_PACE applied (toughness only for
  *  fighters) and the mission's enemy ramp (enemies' toughness, their hits on agents). */
 export function hitDamage(world: World, wk: { damage: number }, target: Unit, src: Unit): number {
-  let d = wk.damage * FIGHT_PACE.damage;
+  let damage = wk.damage * FIGHT_PACE.damage;
   const ramp = enemyRamp(world);
   if (target.kind === AGENT) {
-    d = idiv(d, Math.max(1, idiv(FIGHT_PACE.toughness * FIGHT_PACE.agents, 100)));
-    if (src.kind === HOSTILE || src.kind === POLICE) d = idiv(d * ramp.damage, 100);
+    damage = idiv(damage, Math.max(1, idiv(FIGHT_PACE.toughness * FIGHT_PACE.agents, 100)));
+    if (src.kind === HOSTILE || src.kind === POLICE) damage = idiv(damage * ramp.damage, 100);
   } else if (target.kind === HOSTILE || target.kind === POLICE) {
-    d = idiv(d, Math.max(1, FIGHT_PACE.toughness));
-    if (src.kind === AGENT) d = idiv(d * 100, Math.max(1, ramp.toughness));
-  } else d = idiv(d, 100);
-  return Math.max(1, d);
+    damage = idiv(damage, Math.max(1, FIGHT_PACE.toughness));
+    if (src.kind === AGENT) damage = idiv(damage * 100, Math.max(1, ramp.toughness));
+  } else damage = idiv(damage, 100);
+  return Math.max(1, damage);
 }
 
 /**
@@ -197,13 +197,13 @@ export function shoot(world: World, unit: Unit, target: Unit): void {
  *  alerts anyone near where it lands. False if no carried gun can reach it. */
 export function fireAtSpot(world: World, unit: Unit): boolean {
   if (!spotClear(world, unit, unit.dutyX, unit.dutyY)) return false;
-  const d = dist(unit.x, unit.y, unit.dutyX, unit.dutyY);
-  if (WEAPONS[unit.weapon].range < d) {
+  const distance = dist(unit.x, unit.y, unit.dutyX, unit.dutyY);
+  if (WEAPONS[unit.weapon].range < distance) {
     // draw a gun that reaches, the fullest first
-    let k = -1;
-    for (const g of unit.inv) if (WEAPONS[g].range >= d && (k < 0 || unit.ammo[g] > unit.ammo[k])) k = g;
-    if (k < 0) return false;
-    unit.weapon = k;
+    let weapon = -1;
+    for (const carried of unit.inv) if (WEAPONS[carried].range >= distance && (weapon < 0 || unit.ammo[carried] > unit.ammo[weapon])) weapon = carried;
+    if (weapon < 0) return false;
+    unit.weapon = weapon;
     unit.cooldown = SWITCH_TICKS;
     return true;
   }
@@ -275,27 +275,27 @@ export function resolveCombat(world: World): void {
       }
       continue;
     }
-    const t = pickTarget(world, unit);
-    unit.target = t ? t.id : 0;
-    unit.cover = t && !unit.moving ? coverAgainst(world.map, tileOf(unit.x), tileOf(unit.y), tileOf(t.x), tileOf(t.y)) : 0;
-    if (!t) {
+    const target = pickTarget(world, unit);
+    unit.target = target ? target.id : 0;
+    unit.cover = target && !unit.moving ? coverAgainst(world.map, tileOf(unit.x), tileOf(unit.y), tileOf(target.x), tileOf(target.y)) : 0;
+    if (!target) {
       if (unit.duty === DUTY_FIRE && unit.kind === AGENT && fireAtSpot(world, unit)) continue;
       if (world.tick - unit.busyTick >= TOPUP_AFTER) topUp(unit);
       continue;
     }
     unit.busyTick = world.tick;
-    const k = unit.inv.length > 1 ? bestWeapon(world, unit, t) : unit.weapon;
-    if (unit.ammo[unit.weapon] <= 0 && (k < 0 || k === unit.weapon)) {
+    const weapon = unit.inv.length > 1 ? bestWeapon(world, unit, target) : unit.weapon;
+    if (unit.ammo[unit.weapon] <= 0 && (weapon < 0 || weapon === unit.weapon)) {
       // hand gun empty and no loaded gun that reaches: reload (else draw that gun)
       startReload(unit, unit.weapon);
       continue;
     }
-    if (k >= 0 && k !== unit.weapon) {
+    if (weapon >= 0 && weapon !== unit.weapon) {
       // swapping guns takes a moment
-      unit.weapon = k;
+      unit.weapon = weapon;
       unit.cooldown = SWITCH_TICKS;
       continue;
     }
-    if (rangeAt(world, unit, t, WEAPONS[unit.weapon].range) >= dist(unit.x, unit.y, t.x, t.y)) shoot(world, unit, t);
+    if (rangeAt(world, unit, target, WEAPONS[unit.weapon].range) >= dist(unit.x, unit.y, target.x, target.y)) shoot(world, unit, target);
   }
 }

@@ -59,14 +59,14 @@ export function civilianThink(world: World, unit: Unit): void {
 export function sidewalkTile(world: World, cx: number, cy: number, lo: number, hi: number): [number, number] | null {
   const map = world.map;
   for (let tries = 0; tries < 10; tries++) {
-    const r = lo + nextInt(world.rng, hi - lo + 1);
+    const reach = lo + nextInt(world.rng, hi - lo + 1);
     const side = nextInt(world.rng, 4);
-    const k = nextInt(world.rng, 2 * r + 1) - r;
-    let x = side === 0 ? cx + r : side === 1 ? cx - r : cx + k;
-    let y = side === 2 ? cy + r : side === 3 ? cy - r : cy + k;
+    const offset = nextInt(world.rng, 2 * reach + 1) - reach;
+    let x = side === 0 ? cx + reach : side === 1 ? cx - reach : cx + offset;
+    let y = side === 2 ? cy + reach : side === 3 ? cy - reach : cy + offset;
     if (x < 1 || y < 1 || x >= map.w - 1 || y >= map.h - 1) continue;
     // slide onto the nearest sidewalk across the street grid
-    for (let s = 0; s < 4 && isRoad(x, y, map); s++) {
+    for (let step = 0; step < 4 && isRoad(x, y, map); step++) {
       if (x % ROAD_PERIOD < ROAD_WIDTH) x += ROAD_WIDTH - (x % ROAD_PERIOD);
       if (y % ROAD_PERIOD < ROAD_WIDTH) y += ROAD_WIDTH - (y % ROAD_PERIOD);
     }
@@ -98,8 +98,8 @@ export function gawkers(world: World): void {
     if (world.tick - unit.gawkAt < C.again) continue;
     for (const [key, x, y, chance] of sights) {
       if ((count.get(key) ?? 0) >= C.cap) continue;
-      const d = dist(unit.x, unit.y, x, y);
-      if (d > C.see || d < C.near) continue;
+      const distance = dist(unit.x, unit.y, x, y);
+      if (distance > C.see || distance < C.near) continue;
       if (hashInt(Math.imul(key, 40503) + Math.imul(unit.id, 977) + world.tick) % 100 >= chance) continue;
       if (!tileLine(map, tileOf(unit.x), tileOf(unit.y), tileOf(x), tileOf(y))) continue;
       // a spot on the ring, on their side of it, spread round by who they are
@@ -107,13 +107,13 @@ export function gawkers(world: World): void {
       const turn = (hashInt(unit.id) % 9) - 4; // a few steps either way round
       const [px, py] = [dx - idiv(dy * turn, 8), dy + idiv(dx * turn, 8)];
       [dx, dy] = normalize(px, py);
-      const r = C.near + (hashInt(unit.id + key) % (C.far - C.near + 1));
+      const radius = C.near + (hashInt(unit.id + key) % (C.far - C.near + 1));
       unit.gawk = key;
       unit.gawkAt = world.tick;
       unit.mood = CURIOUS;
       unit.react = 1;
-      unit.rx = clampToMap(world, x + idiv(dx * r, ONE), map.w * TILE);
-      unit.ry = clampToMap(world, y + idiv(dy * r, ONE), map.h * TILE);
+      unit.rx = clampToMap(world, x + idiv(dx * radius, ONE), map.w * TILE);
+      unit.ry = clampToMap(world, y + idiv(dy * radius, ONE), map.h * TILE);
       unit.goalFx = -dx;
       unit.goalFy = -dy;
       count.set(key, (count.get(key) ?? 0) + 1);
@@ -130,27 +130,27 @@ export function moodSpeed(mood: number): number {
 
 /** Make an event happen now. `report` false: nobody calls the police (their own shots). */
 export function addEvent(world: World, kind: number, x: number, y: number, report = true): Incident | null {
-  const k = EVENT_KINDS[kind];
-  if (!k) return null;
+  const kindInfo = EVENT_KINDS[kind];
+  if (!kindInfo) return null;
   const id = world.nextIncident++;
-  const h = hashInt(Math.imul(id, 2654435761) ^ world.opts.seed);
+  const hash = hashInt(Math.imul(id, 2654435761) ^ world.opts.seed);
   const inc: Incident = {
     id,
     tick: world.tick,
     kind,
     x,
     y,
-    life: k.life,
+    life: kindInfo.life,
     seen: 0,
     heard: 0,
-    ex: x + ((h & 1023) - 512) * 16,
-    ey: y + (((h >>> 10) & 1023) - 512) * 16,
+    ex: x + ((hash & 1023) - 512) * 16,
+    ey: y + (((hash >>> 10) & 1023) - 512) * 16,
   };
   senseIncident(world, inc);
   world.incidents.push(inc);
-  reactCrowd(world, inc, k);
-  hostilesHear(world, inc, k);
-  if (k.police && report && world.opts.police) reportTrouble(world, x, y);
+  reactCrowd(world, inc, kindInfo);
+  hostilesHear(world, inc, kindInfo);
+  if (kindInfo.police && report && world.opts.police) reportTrouble(world, x, y);
   return inc;
 }
 
@@ -177,25 +177,25 @@ export function reactCrowd(world: World, inc: Incident, kind: EventKind): void {
   const maxY = map.h * TILE;
   for (const unit of world.units) {
     if (unit.kind !== CIVILIAN || unit.job || unit.hp <= 0) continue;
-    const d = dist(unit.x, unit.y, inc.x, inc.y);
-    if (d > kind.hear) continue;
-    const los = d <= VIEW_MM && tileLine(map, tileOf(unit.x), tileOf(unit.y), etx, ety);
+    const distance = dist(unit.x, unit.y, inc.x, inc.y);
+    if (distance > kind.hear) continue;
+    const los = distance <= VIEW_MM && tileLine(map, tileOf(unit.x), tileOf(unit.y), etx, ety);
     const roll = hashInt(Math.imul(inc.id, 31) + unit.id) % 100;
     let [dx, dy] = normalize(unit.x - inc.x, unit.y - inc.y);
-    if (d === 0) [dx, dy] = (roll & 1) ? [ONE, 0] : [0, ONE];
+    if (distance === 0) [dx, dy] = (roll & 1) ? [ONE, 0] : [0, ONE];
     let mood = CALM;
     let reach = 0;
-    if (kind.fear > 0 && d < kind.fear && (los || d * 2 < kind.fear)) {
+    if (kind.fear > 0 && distance < kind.fear && (los || distance * 2 < kind.fear)) {
       // close and seen (or very close): run
       mood = FLEEING;
       reach = kind.fear + 15000 + (roll % 8) * 1000;
     } else if (unit.mood === FLEEING) {
       continue;
-    } else if (roll < kind.curiosity && d > kind.watch + 3000) {
+    } else if (roll < kind.curiosity && distance > kind.watch + 3000) {
       // far enough to feel safe: come and look
       mood = CURIOUS;
       reach = kind.watch + (roll % 6) * 1000;
-    } else if (kind.fear > 0 && d < kind.fear * 2 && los) {
+    } else if (kind.fear > 0 && distance < kind.fear * 2 && los) {
       // seen at a distance: back off quietly
       mood = CAUTIOUS;
       reach = kind.fear * 2 + 5000;

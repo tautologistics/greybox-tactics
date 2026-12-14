@@ -90,10 +90,10 @@ export function trainBlocks(world: World, shooter: Unit, target: Unit): boolean 
     // the part of the line (in thousandths) that crosses the box
     let t0 = 0;
     let t1 = 1000;
-    const slab = (p: number, d: number, lo: number, hi: number): boolean => {
-      if (d === 0) return p >= lo && p <= hi;
-      let u0 = idiv((lo - p) * 1000, d);
-      let u1 = idiv((hi - p) * 1000, d);
+    const slab = (start: number, delta: number, lo: number, hi: number): boolean => {
+      if (delta === 0) return start >= lo && start <= hi;
+      let u0 = idiv((lo - start) * 1000, delta);
+      let u1 = idiv((hi - start) * 1000, delta);
       if (u0 > u1) [u0, u1] = [u1, u0];
       t0 = Math.max(t0, u0);
       t1 = Math.min(t1, u1);

@@ -17,177 +17,177 @@ import { makeVision, packBits, unpackBits, updateVision } from './vision.ts';
 import type { Dispatch, Drop, EmsCall, Heat, Incident, Mission, PoliceSquad, Warn, World, WorldOptions, Zone } from './worldState.ts';
 
 export function hashWorld(world: World): string {
-  const h = new Hasher();
-  h.int(world.tick);
-  for (let i = 0; i < 4; i++) h.int(world.rng[i]);
-  for (let i = 0; i < 4; i++) h.int(world.trng[i]);
+  const hasher = new Hasher();
+  hasher.int(world.tick);
+  for (let i = 0; i < 4; i++) hasher.int(world.rng[i]);
+  for (let i = 0; i < 4; i++) hasher.int(world.trng[i]);
   for (const heat of world.heat) {
-    h.int(heat.group);
-    h.int(heat.meter);
-    h.int(heat.seen);
-    h.int(heat.x);
-    h.int(heat.y);
-    h.int(heat.fed);
-    h.int(heat.told ?? -1);
+    hasher.int(heat.group);
+    hasher.int(heat.meter);
+    hasher.int(heat.seen);
+    hasher.int(heat.x);
+    hasher.int(heat.y);
+    hasher.int(heat.fed);
+    hasher.int(heat.told ?? -1);
   }
-  h.int(world.posture[0]);
-  h.int(world.posture[1]);
-  h.int(world.wantedPts);
-  h.int(world.wantedLast);
-  h.int(world.reinforceAt);
-  h.int(world.wordAt);
-  h.int(world.wordN);
-  h.int(world.backups);
-  h.int(world.backupAt);
-  h.int(world.nextGang);
+  hasher.int(world.posture[0]);
+  hasher.int(world.posture[1]);
+  hasher.int(world.wantedPts);
+  hasher.int(world.wantedLast);
+  hasher.int(world.reinforceAt);
+  hasher.int(world.wordAt);
+  hasher.int(world.wordN);
+  hasher.int(world.backups);
+  hasher.int(world.backupAt);
+  hasher.int(world.nextGang);
   for (const call of world.calls) {
-    h.int(call.kind);
-    h.int(call.target);
-    h.int(call.x);
-    h.int(call.y);
-    h.int(call.state);
-    h.int(call.due);
-    h.int(call.car);
-    h.int(call.work);
-    h.int(call.since);
+    hasher.int(call.kind);
+    hasher.int(call.target);
+    hasher.int(call.x);
+    hasher.int(call.y);
+    hasher.int(call.state);
+    hasher.int(call.due);
+    hasher.int(call.car);
+    hasher.int(call.work);
+    hasher.int(call.since);
   }
   for (const warning of world.warns) {
-    h.int(warning.group);
-    h.int(warning.x);
-    h.int(warning.y);
-    h.int(warning.due);
-    h.int(warning.hunt);
+    hasher.int(warning.group);
+    hasher.int(warning.x);
+    hasher.int(warning.y);
+    hasher.int(warning.due);
+    hasher.int(warning.hunt);
   }
   for (const zone of world.zones) {
-    h.int(zone.group);
-    h.int(zone.x);
-    h.int(zone.y);
+    hasher.int(zone.group);
+    hasher.int(zone.x);
+    hasher.int(zone.y);
   }
   for (const car of world.vehicles) {
-    h.int(car.id);
-    h.int(car.x);
-    h.int(car.y);
-    h.int(car.fx);
-    h.int(car.fy);
-    h.int(car.mode);
-    h.int(car.h);
-    h.int(car.speed);
-    h.int(car.ri);
-    h.int(car.route.length);
-    h.int(car.riders.length);
-    for (const r of car.riders) h.int(r);
-    h.int(car.cells.length);
-    h.int(car.wait);
-    h.int(car.past);
-    h.int(car.foot);
-    h.int(car.flee);
-    h.int(car.hp);
-    h.int(car.burn);
-    h.int(car.wreck);
-    h.int(car.wreckAt);
-    h.int(car.by);
-    h.int(car.role);
-    h.int(car.group);
-    h.int(car.unload);
+    hasher.int(car.id);
+    hasher.int(car.x);
+    hasher.int(car.y);
+    hasher.int(car.fx);
+    hasher.int(car.fy);
+    hasher.int(car.mode);
+    hasher.int(car.h);
+    hasher.int(car.speed);
+    hasher.int(car.ri);
+    hasher.int(car.route.length);
+    hasher.int(car.riders.length);
+    for (const riderId of car.riders) hasher.int(riderId);
+    hasher.int(car.cells.length);
+    hasher.int(car.wait);
+    hasher.int(car.past);
+    hasher.int(car.foot);
+    hasher.int(car.flee);
+    hasher.int(car.hp);
+    hasher.int(car.burn);
+    hasher.int(car.wreck);
+    hasher.int(car.wreckAt);
+    hasher.int(car.by);
+    hasher.int(car.role);
+    hasher.int(car.group);
+    hasher.int(car.unload);
   }
   for (const unit of world.units) {
-    h.int(unit.id);
-    h.int(unit.kind);
-    h.int(unit.x);
-    h.int(unit.y);
-    h.int(unit.fx);
-    h.int(unit.fy);
-    h.int(unit.speed);
-    h.int(unit.pathIdx);
-    h.int(unit.path.length);
-    h.int(unit.moving ? 1 : 0);
-    h.int(unit.idle);
-    h.int(unit.order);
-    h.int(unit.arriveBy);
-    h.int(unit.legs.length);
-    for (const v of unit.legs) h.int(v);
-    h.int(unit.hold);
-    h.int(unit.loot.length);
-    h.int(unit.job);
-    h.int(unit.tended);
-    h.int(unit.care);
-    h.int(unit.careT);
-    h.int(unit.gawk);
-    h.int(unit.gawkAt);
-    h.int(unit.mood);
-    h.int(unit.react);
-    h.int(unit.hp);
-    h.int(unit.cooldown);
-    h.int(unit.target);
-    h.int(unit.focus);
-    h.int(unit.stance);
-    h.int(unit.alert);
-    h.int(unit.weapon);
-    h.int(unit.pickup);
-    h.int(unit.inv.length);
-    for (const k of unit.inv) {
-      h.int(k);
-      h.int(unit.ammo[k]);
+    hasher.int(unit.id);
+    hasher.int(unit.kind);
+    hasher.int(unit.x);
+    hasher.int(unit.y);
+    hasher.int(unit.fx);
+    hasher.int(unit.fy);
+    hasher.int(unit.speed);
+    hasher.int(unit.pathIdx);
+    hasher.int(unit.path.length);
+    hasher.int(unit.moving ? 1 : 0);
+    hasher.int(unit.idle);
+    hasher.int(unit.order);
+    hasher.int(unit.arriveBy);
+    hasher.int(unit.legs.length);
+    for (const value of unit.legs) hasher.int(value);
+    hasher.int(unit.hold);
+    hasher.int(unit.loot.length);
+    hasher.int(unit.job);
+    hasher.int(unit.tended);
+    hasher.int(unit.care);
+    hasher.int(unit.careT);
+    hasher.int(unit.gawk);
+    hasher.int(unit.gawkAt);
+    hasher.int(unit.mood);
+    hasher.int(unit.react);
+    hasher.int(unit.hp);
+    hasher.int(unit.cooldown);
+    hasher.int(unit.target);
+    hasher.int(unit.focus);
+    hasher.int(unit.stance);
+    hasher.int(unit.alert);
+    hasher.int(unit.weapon);
+    hasher.int(unit.pickup);
+    hasher.int(unit.inv.length);
+    for (const weapon of unit.inv) {
+      hasher.int(weapon);
+      hasher.int(unit.ammo[weapon]);
     }
-    h.int(unit.reloading);
-    h.int(unit.wanted);
-    h.int(unit.layer);
-    h.int(unit.post);
-    h.int(unit.build);
-    h.int(unit.pace);
-    h.int(unit.supp);
-    h.int(unit.duty);
-    h.int(unit.dutyX);
-    h.int(unit.dutyY);
-    h.int(unit.dutyR);
-    h.int(unit.dutyLeg);
-    h.int(unit.dutyT);
-    h.int(unit.burst);
-    h.int(unit.burstT);
-    h.int(unit.ride);
-    h.int(unit.board);
-    h.int(unit.rail);
-    h.int(unit.railOff);
-    h.int(unit.railGoal);
+    hasher.int(unit.reloading);
+    hasher.int(unit.wanted);
+    hasher.int(unit.layer);
+    hasher.int(unit.post);
+    hasher.int(unit.build);
+    hasher.int(unit.pace);
+    hasher.int(unit.supp);
+    hasher.int(unit.duty);
+    hasher.int(unit.dutyX);
+    hasher.int(unit.dutyY);
+    hasher.int(unit.dutyR);
+    hasher.int(unit.dutyLeg);
+    hasher.int(unit.dutyT);
+    hasher.int(unit.burst);
+    hasher.int(unit.burstT);
+    hasher.int(unit.ride);
+    hasher.int(unit.board);
+    hasher.int(unit.rail);
+    hasher.int(unit.railOff);
+    hasher.int(unit.railGoal);
   }
-  h.int(world.squadHurtTick);
+  hasher.int(world.squadHurtTick);
   for (const drop of world.drops) {
-    h.int(drop.id);
-    h.int(drop.weapon);
-    h.int(drop.ammo);
-    h.int(drop.x);
-    h.int(drop.y);
+    hasher.int(drop.id);
+    hasher.int(drop.weapon);
+    hasher.int(drop.ammo);
+    hasher.int(drop.x);
+    hasher.int(drop.y);
   }
   for (const squad of world.squads) {
-    h.int(squad.group);
-    h.int(squad.until);
-    h.int(squad.leaving);
+    hasher.int(squad.group);
+    hasher.int(squad.until);
+    hasher.int(squad.leaving);
   }
   for (const dispatch of world.dispatches) {
-    h.int(dispatch.due);
-    h.int(dispatch.x);
-    h.int(dispatch.y);
+    hasher.int(dispatch.due);
+    hasher.int(dispatch.x);
+    hasher.int(dispatch.y);
   }
   const ms = world.mission;
   if (ms) {
-    h.int(ms.target);
-    h.int(ms.ex);
-    h.int(ms.ey);
-    h.int(ms.state);
-    h.int(ms.endTick);
+    hasher.int(ms.target);
+    hasher.int(ms.ex);
+    hasher.int(ms.ey);
+    hasher.int(ms.state);
+    hasher.int(ms.endTick);
   }
   for (const incident of world.incidents) {
-    h.int(incident.id);
-    h.int(incident.kind);
-    h.int(incident.x);
-    h.int(incident.y);
-    h.int(incident.seen);
-    h.int(incident.heard);
+    hasher.int(incident.id);
+    hasher.int(incident.kind);
+    hasher.int(incident.x);
+    hasher.int(incident.y);
+    hasher.int(incident.seen);
+    hasher.int(incident.heard);
   }
   let seen = 0;
   for (let i = 0; i < world.vision.seen.length; i++) seen += world.vision.seen[i];
-  h.int(seen);
-  return h.hex();
+  hasher.int(seen);
+  return hasher.hex();
 }
 
 export interface Snapshot {
@@ -272,22 +272,22 @@ export function snapshot(world: World): Snapshot {
   );
 }
 
-export function restore(s: Snapshot): World {
-  const c: Snapshot = JSON.parse(JSON.stringify(s));
-  const size = c.opts.size ?? 128;
-  c.opts.rail ??= false;
-  const map = generateMap(c.opts.seed, size, size, { rail: c.opts.rail });
-  c.opts.size = size;
-  c.opts.police ??= false;
-  c.opts.dispatch ??= true;
-  c.opts.mission ??= false;
-  c.opts.level ??= 0;
+export function restore(snapshot: Snapshot): World {
+  const copy: Snapshot = JSON.parse(JSON.stringify(snapshot));
+  const size = copy.opts.size ?? 128;
+  copy.opts.rail ??= false;
+  const map = generateMap(copy.opts.seed, size, size, { rail: copy.opts.rail });
+  copy.opts.size = size;
+  copy.opts.police ??= false;
+  copy.opts.dispatch ??= true;
+  copy.opts.mission ??= false;
+  copy.opts.level ??= 0;
   const world: World = {
-    opts: c.opts,
+    opts: copy.opts,
     map,
-    tick: c.tick,
-    rng: Uint32Array.from(c.rng),
-    units: c.units.map((other) => ({
+    tick: copy.tick,
+    rng: Uint32Array.from(copy.rng),
+    units: copy.units.map((other) => ({
       ...other,
       legs: other.legs ?? [],
       bestDist: other.bestDist ?? Infinity,
@@ -345,49 +345,49 @@ export function restore(s: Snapshot): World {
       gawk: other.gawk ?? 0,
       gawkAt: other.gawkAt ?? -100000,
     })),
-    nextId: c.nextId,
-    incidents: c.incidents,
-    nextIncident: c.nextIncident,
-    nextOrder: c.nextOrder,
+    nextId: copy.nextId,
+    incidents: copy.incidents,
+    nextIncident: copy.nextIncident,
+    nextOrder: copy.nextOrder,
     vision: makeVision(map),
     shots: [],
-    squadHurtTick: c.squadHurtTick ?? -1,
-    drops: c.drops ?? [],
-    nextDrop: c.nextDrop ?? 1,
-    squads: c.squads ?? [],
-    dispatches: c.dispatches ?? [],
-    nextGroup: c.nextGroup ?? 1000,
-    mission: c.mission ?? null,
-    log: c.log,
-    queue: c.queue,
+    squadHurtTick: copy.squadHurtTick ?? -1,
+    drops: copy.drops ?? [],
+    nextDrop: copy.nextDrop ?? 1,
+    squads: copy.squads ?? [],
+    dispatches: copy.dispatches ?? [],
+    nextGroup: copy.nextGroup ?? 1000,
+    mission: copy.mission ?? null,
+    log: copy.log,
+    queue: copy.queue,
     stats: { pathsThisTick: 0, pathsTotal: 0 },
     vehicles: [],
     nextVehicle: 1,
-    trng: c.trng ? Uint32Array.from(c.trng) : seedRng((c.opts.seed ^ 0x7a4ff1c) >>> 0),
-    heat: c.heat ?? [],
-    zones: c.zones ?? [],
-    wantedPts: c.wantedPts ?? 0,
-    wantedLast: c.wantedLast ?? -100000,
-    reinforceAt: c.reinforceAt ?? 0,
-    warns: c.warns ?? [],
-    wordAt: c.wordAt ?? -100000,
-    wordN: c.wordN ?? 0,
-    backups: c.backups ?? 0,
-    backupAt: c.backupAt ?? 0,
-    nextGang: c.nextGang ?? 900,
-    posture: c.posture ? [...c.posture] : [1, 1],
-    calls: c.calls ?? [],
+    trng: copy.trng ? Uint32Array.from(copy.trng) : seedRng((copy.opts.seed ^ 0x7a4ff1c) >>> 0),
+    heat: copy.heat ?? [],
+    zones: copy.zones ?? [],
+    wantedPts: copy.wantedPts ?? 0,
+    wantedLast: copy.wantedLast ?? -100000,
+    reinforceAt: copy.reinforceAt ?? 0,
+    warns: copy.warns ?? [],
+    wordAt: copy.wordAt ?? -100000,
+    wordN: copy.wordN ?? 0,
+    backups: copy.backups ?? 0,
+    backupAt: copy.backupAt ?? 0,
+    nextGang: copy.nextGang ?? 900,
+    posture: copy.posture ? [...copy.posture] : [1, 1],
+    calls: copy.calls ?? [],
   };
-  c.opts.traffic ??= 0;
-  c.opts.arrivals ??= false;
-  c.opts.ems ??= false;
-  c.opts.hideouts ??= 0;
-  c.opts.autoPickup ??= true;
+  copy.opts.traffic ??= 0;
+  copy.opts.arrivals ??= false;
+  copy.opts.ems ??= false;
+  copy.opts.hideouts ??= 0;
+  copy.opts.autoPickup ??= true;
   world.vehicles = parkedFromMap(world);
-  if (c.vehicles) {
+  if (copy.vehicles) {
     // the fresh map has its generated cars stamped in; put back where they are now
     for (const car of world.vehicles) unstamp(world, car);
-    world.vehicles = c.vehicles;
+    world.vehicles = copy.vehicles;
     for (const car of world.vehicles) {
       car.hp ??= VEHICLE.hp;
       car.burn ??= 0;
@@ -400,12 +400,12 @@ export function restore(s: Snapshot): World {
       car.group ??= 0;
       car.unload ??= 0;
     }
-    world.nextVehicle = c.nextVehicle ?? world.vehicles.length + 1;
+    world.nextVehicle = copy.nextVehicle ?? world.vehicles.length + 1;
     for (const car of world.vehicles) if (car.mode === PARKED) applyCells(map, car.cells);
   }
-  if (c.seen && c.vis) {
-    unpackBits(c.seen, world.vision.seen);
-    unpackBits(c.vis, world.vision.vis);
+  if (copy.seen && copy.vis) {
+    unpackBits(copy.seen, world.vision.seen);
+    unpackBits(copy.vis, world.vision.vis);
   } else {
     const viewers: number[] = [];
     for (const unit of world.units) if (unit.kind === AGENT) viewers.push(tileOf(unit.x), tileOf(unit.y));
@@ -426,9 +426,9 @@ export function makeReplay(world: World): Replay {
 }
 
 /** Re-run a replay from scratch and return the final world. */
-export function runReplay(r: Replay): World {
-  const world = createWorld(r.opts);
-  world.queue = r.commands.map((command) => ({ ...command }));
-  while (world.tick < r.ticks) stepWorld(world);
+export function runReplay(replay: Replay): World {
+  const world = createWorld(replay.opts);
+  world.queue = replay.commands.map((command) => ({ ...command }));
+  while (world.tick < replay.ticks) stepWorld(world);
   return world;
 }

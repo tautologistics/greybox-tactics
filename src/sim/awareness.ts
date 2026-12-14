@@ -28,9 +28,9 @@ export function refreshVision(world: World): void {
   for (const unit of world.units) {
     if (unit.kind !== AGENT || unit.hp <= 0) continue;
     viewers.push(tileOf(unit.x), tileOf(unit.y));
-    const f = floorOf(world, unit);
-    floors.push(f);
-    extra.push(viewBonus(f) + STAT_EFFECT.sight * statDelta(unit, 'sight'));
+    const floor = floorOf(world, unit);
+    floors.push(floor);
+    extra.push(viewBonus(floor) + STAT_EFFECT.sight * statDelta(unit, 'sight'));
   }
   updateVision(world.map, world.vision, viewers, undefined, floors, extra);
   for (const inc of world.incidents) senseIncident(world, inc);
@@ -129,17 +129,17 @@ export function awareness(world: World): Awareness {
   const alive = new Map<number, boolean>();
   for (const unit of world.units) if ((unit.kind === HOSTILE || unit.kind === POLICE) && unit.hp > 0) alive.set(unit.group, unit.kind === POLICE);
   for (const heat of world.heat) {
-    const g = heat.group;
-    if (!heat.meter || !alive.has(g)) continue;
-    const level = heat.meter >= AWARE.know ? (hunting.has(g) ? 3 : 2) : 1;
+    const group = heat.group;
+    if (!heat.meter || !alive.has(group)) continue;
+    const level = heat.meter >= AWARE.know ? (hunting.has(group) ? 3 : 2) : 1;
     if (level < out.level || (level === out.level && heat.meter <= out.meter)) continue;
     out.level = level;
     out.meter = heat.meter;
-    out.group = g;
+    out.group = group;
     out.x = heat.x;
     out.y = heat.y;
     out.left = level === 2 ? Math.max(0, AWARE.hold - (world.tick - heat.seen)) + Math.ceil((heat.meter - AWARE.know + 1) / AWARE.decay) : 0;
-    out.police = !!alive.get(g);
+    out.police = !!alive.get(group);
   }
   return out;
 }
@@ -161,12 +161,12 @@ export function agentSight(agent: Unit): number {
 
 /** u sees h, or a squadmate within the squad link does (and tells the others). */
 export function squadSees(world: World, unit: Unit, hostile: Unit): boolean {
-  const d = dist(unit.x, unit.y, hostile.x, hostile.y);
-  if (d <= agentSight(unit) && clearLine(world, unit, hostile)) return true;
-  const r = SQUAD_LINK.radius;
-  if (r <= 0) return false;
+  const distance = dist(unit.x, unit.y, hostile.x, hostile.y);
+  if (distance <= agentSight(unit) && clearLine(world, unit, hostile)) return true;
+  const reach = SQUAD_LINK.radius;
+  if (reach <= 0) return false;
   for (const agent of world.units) {
-    if (agent.kind !== AGENT || agent === unit || agent.hp <= 0 || agent.ride || dist(agent.x, agent.y, unit.x, unit.y) > r) continue;
+    if (agent.kind !== AGENT || agent === unit || agent.hp <= 0 || agent.ride || dist(agent.x, agent.y, unit.x, unit.y) > reach) continue;
     if (dist(agent.x, agent.y, hostile.x, hostile.y) <= agentSight(agent) && clearLine(world, agent, hostile)) return true;
   }
   return false;

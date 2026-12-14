@@ -13,40 +13,40 @@ export const ROOF_ACCESS_PCT = 44;
  * ones). Uses its own random stream, so the streets come out as before.
  */
 export function markRoofs(map: GameMap): void {
-  const n = map.w * map.h;
-  const roof = new Uint16Array(n);
-  const stair = new Uint16Array(n);
+  const tiles = map.w * map.h;
+  const roof = new Uint16Array(tiles);
+  const stair = new Uint16Array(tiles);
   const roofs: RoofInfo[] = [];
   const rng = seedRng((map.seed ^ 0x700f_5eed) >>> 0);
-  const comp = new Int32Array(n).fill(-1);
-  const queue = new Int32Array(n);
-  for (let s = 0; s < n; s++) {
-    if (comp[s] >= 0 || !map.blocked[s] || (map.low && map.low[s]) || map.height[s] < 30) continue;
+  const comp = new Int32Array(tiles).fill(-1);
+  const queue = new Int32Array(tiles);
+  for (let start = 0; start < tiles; start++) {
+    if (comp[start] >= 0 || !map.blocked[start] || (map.low && map.low[start]) || map.height[start] < 30) continue;
     // one building: connected blocked tiles of the same height
-    const hgt = map.height[s];
+    const hgt = map.height[start];
     let head = 0;
     let tail = 0;
-    queue[tail++] = s;
-    comp[s] = s;
+    queue[tail++] = start;
+    comp[start] = start;
     let x0 = map.w;
     let y0 = map.h;
     let x1 = -1;
     let y1 = -1;
     while (head < tail) {
-      const c = queue[head++];
-      const cx = c % map.w;
-      const cy = (c - cx) / map.w;
+      const tile = queue[head++];
+      const cx = tile % map.w;
+      const cy = (tile - cx) / map.w;
       if (cx < x0) x0 = cx;
       if (cx > x1) x1 = cx;
       if (cy < y0) y0 = cy;
       if (cy > y1) y1 = cy;
       const nb = [cx + 1, cy, cx - 1, cy, cx, cy + 1, cx, cy - 1];
-      for (let k = 0; k < 8; k += 2) {
-        if (!inBounds(map, nb[k], nb[k + 1])) continue;
-        const q = nb[k + 1] * map.w + nb[k];
-        if (comp[q] >= 0 || !map.blocked[q] || map.height[q] !== hgt) continue;
-        comp[q] = s;
-        queue[tail++] = q;
+      for (let dir = 0; dir < 8; dir += 2) {
+        if (!inBounds(map, nb[dir], nb[dir + 1])) continue;
+        const next = nb[dir + 1] * map.w + nb[dir];
+        if (comp[next] >= 0 || !map.blocked[next] || map.height[next] !== hgt) continue;
+        comp[next] = start;
+        queue[tail++] = next;
       }
     }
     const area = tail;
@@ -57,20 +57,20 @@ export function markRoofs(map: GameMap): void {
     if (nextInt(rng, 100) >= ROOF_ACCESS_PCT) continue;
     // landing spots: open, off the road, not beside another landing
     const cands: number[] = [];
-    for (let k = 0; k < tail; k++) {
-      const c = queue[k];
-      const cx = c % map.w;
-      const cy = (c - cx) / map.w;
+    for (let index = 0; index < tail; index++) {
+      const tile = queue[index];
+      const cx = tile % map.w;
+      const cy = (tile - cx) / map.w;
       const nb = [cx + 1, cy, cx - 1, cy, cx, cy + 1, cx, cy - 1];
       for (let j = 0; j < 8; j += 2) {
         const gx = nb[j];
         const gy = nb[j + 1];
         if (isBlocked(map, gx, gy) || isRoad(gx, gy, map)) continue;
-        const g = gy * map.w + gx;
-        if (stair[g] || cands.includes(g)) continue;
+        const landing = gy * map.w + gx;
+        if (stair[landing] || cands.includes(landing)) continue;
         let near = false;
         for (let yy = gy - 1; yy <= gy + 1 && !near; yy++) for (let xx = gx - 1; xx <= gx + 1; xx++) if (inBounds(map, xx, yy) && stair[yy * map.w + xx]) near = true;
-        if (!near) cands.push(g);
+        if (!near) cands.push(landing);
       }
     }
     if (cands.length === 0) continue;
@@ -82,17 +82,17 @@ export function markRoofs(map: GameMap): void {
       // a second stair on the far side
       let best = -1;
       let bestD = -1;
-      for (const c of cands) {
-        const d = dist(c % map.w, Math.floor(c / map.w), first % map.w, Math.floor(first / map.w));
-        if (d > bestD) {
-          bestD = d;
-          best = c;
+      for (const tile of cands) {
+        const distance = dist(tile % map.w, Math.floor(tile / map.w), first % map.w, Math.floor(first / map.w));
+        if (distance > bestD) {
+          bestD = distance;
+          best = tile;
         }
       }
       if (bestD >= 6) landings.push(best);
     }
-    for (let k = 0; k < tail; k++) roof[queue[k]] = id;
-    for (const g of landings) stair[g] = id;
+    for (let index = 0; index < tail; index++) roof[queue[index]] = id;
+    for (const landing of landings) stair[landing] = id;
     roofs.push({ height: hgt, landings });
   }
   if (roofs.length === 0) return;

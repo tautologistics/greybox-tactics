@@ -70,10 +70,10 @@ export function planMove(
     if (dist(mx, my, cx, cy) < 500) [fx, fy] = [units[0].fx, units[0].fy];
     else [fx, fy] = normalize(cx - mx, cy - my);
   }
-  const n = units.length;
-  const r = units.reduce((a, person) => Math.max(a, person.radius), 0);
-  const ideal = n === 1 ? ([[cx, cy]] as [number, number][]) : placeSlots(slotOffsets(formation, n, spacing), cx, cy, fx, fy);
-  const legal = legalizeSlots(map, cx, cy, ideal, r, Math.max(2 * r + 150, idiv(spacing * 4, 5)), gl);
+  const count = units.length;
+  const widest = units.reduce((most, person) => Math.max(most, person.radius), 0);
+  const ideal = count === 1 ? ([[cx, cy]] as [number, number][]) : placeSlots(slotOffsets(formation, count, spacing), cx, cy, fx, fy);
+  const legal = legalizeSlots(map, cx, cy, ideal, widest, Math.max(2 * widest + 150, idiv(spacing * 4, 5)), gl);
   // assign slots to units minimising total straight-line distance
   const cost = units.map((person) => legal.map(([sx, sy]) => dist(ox(person), oy(person), sx, sy)));
   const assign = hungarian(cost);
@@ -140,7 +140,7 @@ export function appendLeg(world: World, unit: Unit, gx: number, gy: number): boo
   const tiles = findPath(map, sx, sy, gtx, gty, 40000, undefined, sl, gl);
   if (!tiles) return false;
   const seg = smoothPath(map, unit.goalX, unit.goalY, tiles, gx, gy, unit.radius - 20);
-  for (const v of seg) unit.path.push(v);
+  for (const coord of seg) unit.path.push(coord);
   unit.goalX = gx;
   unit.goalY = gy;
   unit.legs.push(gx, gy, unit.path.length, 0);
@@ -152,22 +152,22 @@ export function appendLeg(world: World, unit: Unit, gx: number, gy: number): boo
  * later legs of the route.
  */
 export function rerouteKeepingLegs(world: World, unit: Unit): void {
-  let k = 0;
-  while (k < unit.legs.length && unit.legs[k + 2] <= unit.pathIdx) k += LEG;
-  if (k >= unit.legs.length) {
+  let at = 0;
+  while (at < unit.legs.length && unit.legs[at + 2] <= unit.pathIdx) at += LEG;
+  if (at >= unit.legs.length) {
     routeUnit(world, unit, unit.goalX, unit.goalY);
     return;
   }
-  const tail = unit.path.slice(unit.legs[k + 2]);
-  const later = unit.legs.slice(k + LEG);
-  const oldEnd = unit.legs[k + 2];
-  const holdHere = unit.legs[k + 3];
+  const tail = unit.path.slice(unit.legs[at + 2]);
+  const later = unit.legs.slice(at + LEG);
+  const oldEnd = unit.legs[at + 2];
+  const holdHere = unit.legs[at + 3];
   const finalX = unit.goalX;
   const finalY = unit.goalY;
-  if (!routeUnit(world, unit, unit.legs[k], unit.legs[k + 1])) return;
+  if (!routeUnit(world, unit, unit.legs[at], unit.legs[at + 1])) return;
   unit.legs[3] = holdHere;
   const base = unit.path.length;
-  for (const v of tail) unit.path.push(v);
+  for (const coord of tail) unit.path.push(coord);
   for (let i = 0; i < later.length; i += LEG) unit.legs.push(later[i], later[i + 1], later[i + 2] - oldEnd + base, later[i + 3]);
   if (later.length) {
     unit.goalX = finalX;
@@ -207,7 +207,7 @@ export function applyMove(world: World, move: MoveCmd): void {
   });
   if (move.together && routed.length > 1) {
     // Target arrival = when the longest route finishes at full speed.
-    const ticks = routed.reduce((a, other) => Math.max(a, Math.ceil(remaining(other) / other.maxSpeed)), 1);
+    const ticks = routed.reduce((most, other) => Math.max(most, Math.ceil(remaining(other) / other.maxSpeed)), 1);
     const order = world.nextOrder++;
     for (const unit of routed) {
       unit.order = order;
@@ -241,7 +241,7 @@ export function paceToArriveTogether(world: World): void {
 
 /** The leg ending at path index i, if it is a hold point still to be honoured. */
 export function holdLegAt(unit: Unit, i: number): number {
-  for (let k = 0; k < unit.legs.length; k += LEG) if (unit.legs[k + 2] === i && unit.legs[k + 3]) return k;
+  for (let at = 0; at < unit.legs.length; at += LEG) if (unit.legs[at + 2] === i && unit.legs[at + 3]) return at;
   return -1;
 }
 
@@ -256,14 +256,14 @@ export function moveUnit(unit: Unit): void {
     const ty = unit.path[unit.pathIdx + 1];
     const dx = tx - unit.x;
     const dy = ty - unit.y;
-    const d = isqrt(dx * dx + dy * dy);
+    const length = isqrt(dx * dx + dy * dy);
     const last = unit.pathIdx + 2 >= unit.path.length;
-    if (d <= budget) {
+    if (length <= budget) {
       unit.x = tx;
       unit.y = ty;
       dxTotal += dx;
       dyTotal += dy;
-      budget -= d;
+      budget -= length;
       unit.pathIdx += 2;
       unit.bestDist = Infinity;
       unit.noProgress = 0;
@@ -277,8 +277,8 @@ export function moveUnit(unit: Unit): void {
         break;
       }
     } else {
-      const sx = idiv(dx * budget, d);
-      const sy = idiv(dy * budget, d);
+      const sx = idiv(dx * budget, length);
+      const sy = idiv(dy * budget, length);
       unit.x += sx;
       unit.y += sy;
       dxTotal += sx;
@@ -316,8 +316,8 @@ export function updateLayer(map: GameMap, unit: Unit): void {
     if (unit.layer !== map.roof[i]) unit.layer = 0;
     return;
   }
-  const s = map.stair![i];
-  if (!s) {
+  const stair = map.stair![i];
+  if (!stair) {
     unit.layer = 0;
     return;
   }
@@ -326,16 +326,16 @@ export function updateLayer(map: GameMap, unit: Unit): void {
   const ny = tileOf(unit.path[unit.pathIdx + 1]);
   const ni = ny * map.w + nx;
   if (ni === i) return;
-  unit.layer = (map.blocked[ni] || (map.deck && map.deck[ni])) && map.roof[ni] === s ? s : 0;
+  unit.layer = (map.blocked[ni] || (map.deck && map.deck[ni])) && map.roof[ni] === stair ? stair : 0;
 }
 
 export function separate(world: World): void {
   const us = world.units;
-  const n = us.length;
-  for (let i = 0; i < n; i++) {
+  const count = us.length;
+  for (let i = 0; i < count; i++) {
     const agent = us[i];
     if (agent.hp <= 0 || agent.ride) continue;
-    for (let j = i + 1; j < n; j++) {
+    for (let j = i + 1; j < count; j++) {
       const other = us[j];
       if (other.hp <= 0 || other.ride || other.layer !== agent.layer) continue;
       const minD = agent.radius + other.radius;
@@ -345,30 +345,30 @@ export function separate(world: World): void {
       if (dy > minD || dy < -minD) continue;
       const d2 = dx * dx + dy * dy;
       if (d2 >= minD * minD) continue;
-      let d = isqrt(d2);
+      let gap = isqrt(d2);
       let nx = dx;
       let ny = dy;
-      if (d === 0) {
+      if (gap === 0) {
         nx = ((agent.id * 7 + other.id * 13) % 3) - 1 || 1;
         ny = 1;
-        d = isqrt(nx * nx + ny * ny);
+        gap = isqrt(nx * nx + ny * ny);
       }
-      const overlap = minD - d;
+      const overlap = minD - gap;
       // weights: who yields more. Idle units and civilians step aside.
       const wa = (agent.moving ? 1 : 2) * (agent.kind === CIVILIAN ? 3 : 1);
       const wb = (other.moving ? 1 : 2) * (other.kind === CIVILIAN ? 3 : 1);
       const pushA = idiv(overlap * wa, wa + wb);
       const pushB = overlap - pushA;
-      agent.x -= idiv(nx * pushA, d);
-      agent.y -= idiv(ny * pushA, d);
-      other.x += idiv(nx * pushB, d);
-      other.y += idiv(ny * pushB, d);
+      agent.x -= idiv(nx * pushA, gap);
+      agent.y -= idiv(ny * pushA, gap);
+      other.x += idiv(nx * pushB, gap);
+      other.y += idiv(ny * pushB, gap);
     }
   }
 }
 
 export function pushOutOfWalls(map: GameMap, unit: Unit): void {
-  const r = unit.radius;
+  const radius = unit.radius;
   for (let pass = 0; pass < 2; pass++) {
     const tx = tileOf(unit.x);
     const ty = tileOf(unit.y);
@@ -382,7 +382,7 @@ export function pushOutOfWalls(map: GameMap, unit: Unit): void {
         const dx = unit.x - cx;
         const dy = unit.y - cy;
         const d2 = dx * dx + dy * dy;
-        if (d2 >= r * r) continue;
+        if (d2 >= radius * radius) continue;
         if (d2 === 0) {
           // centre inside the tile: leave by the nearest face
           const left = unit.x - x0;
@@ -390,15 +390,15 @@ export function pushOutOfWalls(map: GameMap, unit: Unit): void {
           const top = unit.y - y0;
           const bottom = y0 + TILE - unit.y;
           const mn = Math.min(left, right, top, bottom);
-          if (mn === left) unit.x = x0 - r;
-          else if (mn === right) unit.x = x0 + TILE + r;
-          else if (mn === top) unit.y = y0 - r;
-          else unit.y = y0 + TILE + r;
+          if (mn === left) unit.x = x0 - radius;
+          else if (mn === right) unit.x = x0 + TILE + radius;
+          else if (mn === top) unit.y = y0 - radius;
+          else unit.y = y0 + TILE + radius;
         } else {
-          const d = isqrt(d2);
-          const push = r - d;
-          unit.x += idiv(dx * push, d) + (dx > 0 ? 1 : dx < 0 ? -1 : 0);
-          unit.y += idiv(dy * push, d) + (dy > 0 ? 1 : dy < 0 ? -1 : 0);
+          const gap = isqrt(d2);
+          const push = radius - gap;
+          unit.x += idiv(dx * push, gap) + (dx > 0 ? 1 : dx < 0 ? -1 : 0);
+          unit.y += idiv(dy * push, gap) + (dy > 0 ? 1 : dy < 0 ? -1 : 0);
         }
       }
     }
@@ -413,9 +413,9 @@ export function checkProgress(world: World, unit: Unit): void {
   }
   const tx = unit.path[unit.pathIdx];
   const ty = unit.path[unit.pathIdx + 1];
-  const d = dist(unit.x, unit.y, tx, ty);
-  if (d + 30 < unit.bestDist) {
-    unit.bestDist = d;
+  const distance = dist(unit.x, unit.y, tx, ty);
+  if (distance + 30 < unit.bestDist) {
+    unit.bestDist = distance;
     unit.noProgress = 0;
     return;
   }
@@ -439,15 +439,15 @@ export function checkProgress(world: World, unit: Unit): void {
 }
 
 export function skipCrowdedWaypoint(unit: Unit): boolean {
-  for (let k = 0; k + LEG < unit.legs.length; k += LEG) {
-    if (unit.legs[k + 2] <= unit.pathIdx) continue;
-    if (dist(unit.x, unit.y, unit.legs[k], unit.legs[k + 1]) < 900) {
-      unit.pathIdx = unit.legs[k + 2];
+  for (let at = 0; at + LEG < unit.legs.length; at += LEG) {
+    if (unit.legs[at + 2] <= unit.pathIdx) continue;
+    if (dist(unit.x, unit.y, unit.legs[at], unit.legs[at + 1]) < 900) {
+      unit.pathIdx = unit.legs[at + 2];
       unit.bestDist = Infinity;
       unit.noProgress = 0;
-      if (unit.legs[k + 3]) {
+      if (unit.legs[at + 3]) {
         // close enough to a hold point counts as there
-        unit.legs[k + 3] = 0;
+        unit.legs[at + 3] = 0;
         unit.hold = 2;
       }
       return true;
@@ -474,17 +474,17 @@ export function finishRoute(unit: Unit): void {
 
 /** Each person's own walking pace (fixed by who they are, no dice). */
 export function ownPace(unit: Unit, base: number): number {
-  const s = CROWD.paceSpread;
-  return idiv(base * (100 - s + (hashInt(Math.imul(unit.id, 2654435761)) % (2 * s + 1))), 100);
+  const spread = CROWD.paceSpread;
+  return idiv(base * (100 - spread + (hashInt(Math.imul(unit.id, 2654435761)) % (2 * spread + 1))), 100);
 }
 
 /** Integer hash for choices that must not consume the world RNG. */
-export function hashInt(n: number): number {
-  n = Math.imul(n ^ (n >>> 16), 0x45d9f3b);
-  n = Math.imul(n ^ (n >>> 16), 0x45d9f3b);
-  return (n ^ (n >>> 16)) >>> 0;
+export function hashInt(value: number): number {
+  value = Math.imul(value ^ (value >>> 16), 0x45d9f3b);
+  value = Math.imul(value ^ (value >>> 16), 0x45d9f3b);
+  return (value ^ (value >>> 16)) >>> 0;
 }
 
-export function clampToMap(world: World, v: number, max: number): number {
-  return v < TILE ? TILE : v > max - TILE ? max - TILE : v;
+export function clampToMap(world: World, value: number, max: number): number {
+  return value < TILE ? TILE : value > max - TILE ? max - TILE : value;
 }

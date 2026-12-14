@@ -12,32 +12,32 @@ import type { World } from './world.ts';
 
 /** Plan a drive along the roads to the road point nearest (tx, ty). False if there is no road. */
 export function planDrive(world: World, car: Vehicle, tx: number, ty: number): boolean {
-  const [K, L] = roadNodes(world.map);
-  if (K < 2 || L < 2) return false;
+  const [columns, rows] = roadNodes(world.map);
+  if (columns < 2 || rows < 2) return false;
   // where the target lands on the road grid
   let bk = 0;
   let bkd = Infinity;
-  for (let k = 0; k < K; k++) {
-    const d = Math.abs(tx - (k * BLOCK_MM + 3000));
-    if (d < bkd) {
-      bkd = d;
-      bk = k;
+  for (let col = 0; col < columns; col++) {
+    const offset = Math.abs(tx - (col * BLOCK_MM + 3000));
+    if (offset < bkd) {
+      bkd = offset;
+      bk = col;
     }
   }
   let bl = 0;
   let bld = Infinity;
-  for (let l = 0; l < L; l++) {
-    const d = Math.abs(ty - (l * BLOCK_MM + 3000));
-    if (d < bld) {
-      bld = d;
-      bl = l;
+  for (let row = 0; row < rows; row++) {
+    const offset = Math.abs(ty - (row * BLOCK_MM + 3000));
+    if (offset < bld) {
+      bld = offset;
+      bl = row;
     }
   }
   // the nearer of the two streets, unless that stretch is closed
   const pick = (vert: boolean): [number, number, number] | null => {
     const road = vert ? bk : bl;
-    const along = vert ? Math.max(ROAD_MIDDLE_MM, Math.min((L - 1) * BLOCK_MM + ROAD_MIDDLE_MM, ty)) : Math.max(ROAD_MIDDLE_MM, Math.min((K - 1) * BLOCK_MM + ROAD_MIDDLE_MM, tx));
-    const seg = Math.max(0, Math.min((vert ? L : K) - 2, Math.floor(along / BLOCK_MM)));
+    const along = vert ? Math.max(ROAD_MIDDLE_MM, Math.min((rows - 1) * BLOCK_MM + ROAD_MIDDLE_MM, ty)) : Math.max(ROAD_MIDDLE_MM, Math.min((columns - 1) * BLOCK_MM + ROAD_MIDDLE_MM, tx));
+    const seg = Math.max(0, Math.min((vert ? rows : columns) - 2, Math.floor(along / BLOCK_MM)));
     const open = vert ? linkOpen(world, road, seg, 2) : linkOpen(world, seg, road, 1);
     return open ? [road, along, seg] : null;
   };
@@ -48,15 +48,15 @@ export function planDrive(world: World, car: Vehicle, tx: number, ty: number): b
     // both closed (a park): stop at the nearest crossing that still has a way out
     let bn: [number, number, boolean, number] | null = null;
     let bnd = Infinity;
-    for (let l = 0; l < L; l++)
-      for (let k = 0; k < K; k++) {
-        const d = dist(tx, ty, k * BLOCK_MM + ROAD_MIDDLE_MM, l * BLOCK_MM + ROAD_MIDDLE_MM);
-        if (d >= bnd) continue;
-        for (let h = 0; h < 4; h++) {
-          if (!linkOpen(world, k, l, h)) continue;
-          const vert = (h & 1) === 0;
-          bn = [k, l, vert, vert ? (h === 2 ? l : l - 1) : h === 1 ? k : k - 1];
-          bnd = d;
+    for (let row = 0; row < rows; row++)
+      for (let col = 0; col < columns; col++) {
+        const distance = dist(tx, ty, col * BLOCK_MM + ROAD_MIDDLE_MM, row * BLOCK_MM + ROAD_MIDDLE_MM);
+        if (distance >= bnd) continue;
+        for (let heading = 0; heading < 4; heading++) {
+          if (!linkOpen(world, col, row, heading)) continue;
+          const vert = (heading & 1) === 0;
+          bn = [col, row, vert, vert ? (heading === 2 ? row : row - 1) : heading === 1 ? col : col - 1];
+          bnd = distance;
           break;
         }
       }
@@ -67,18 +67,18 @@ export function planDrive(world: World, car: Vehicle, tx: number, ty: number): b
   const [tRoad, tAlong, tSeg] = got;
   // where the car is: on the road its body lies along
   const vVert = Math.abs(car.fy) >= Math.abs(car.fx);
-  const cRoad = vVert ? Math.max(0, Math.min(K - 1, Math.floor(car.x / BLOCK_MM))) : Math.max(0, Math.min(L - 1, Math.floor(car.y / BLOCK_MM)));
+  const cRoad = vVert ? Math.max(0, Math.min(columns - 1, Math.floor(car.x / BLOCK_MM))) : Math.max(0, Math.min(rows - 1, Math.floor(car.y / BLOCK_MM)));
   const cAlong = vVert ? car.y : car.x;
   const route: number[] = [];
-  const at = (vert: boolean, r: number, h: number, a: number): void => {
-    if (vert) route.push(laneCentre(r, h), a);
-    else route.push(a, laneCentre(r, h));
+  const at = (vert: boolean, onRoad: number, heading: number, alongMm: number): void => {
+    if (vert) route.push(laneCentre(onRoad, heading), alongMm);
+    else route.push(alongMm, laneCentre(onRoad, heading));
   };
   if (vVert === tVert && cRoad === tRoad && straightOpen(world, vVert, cRoad, cAlong, tAlong)) {
-    const h = vVert ? (tAlong < cAlong ? 0 : 2) : tAlong < cAlong ? 3 : 1;
-    at(vVert, cRoad, h, cAlong);
-    at(vVert, cRoad, h, tAlong);
-    return setRoute(car, route, h);
+    const heading = vVert ? (tAlong < cAlong ? 0 : 2) : tAlong < cAlong ? 3 : 1;
+    at(vVert, cRoad, heading, cAlong);
+    at(vVert, cRoad, heading, tAlong);
+    return setRoute(car, route, heading);
   }
   // breadth-first over crossings from the node ahead each way the car can face
   const ends: [number, number][] = tVert
@@ -97,42 +97,42 @@ export function planDrive(world: World, car: Vehicle, tx: number, ty: number): b
     const start = nextNode(world, sx, sy, h0);
     if (!start) continue;
     const c0 = vVert ? Math.abs(cAlong - (start[1] * BLOCK_MM + ROAD_MIDDLE_MM)) : Math.abs(cAlong - (start[0] * BLOCK_MM + ROAD_MIDDLE_MM));
-    const prev = new Int32Array(K * L).fill(-2);
-    const hops = new Int32Array(K * L).fill(-1);
-    const q = [start[1] * K + start[0]];
-    prev[q[0]] = -1;
-    hops[q[0]] = 0;
-    for (let qi = 0; qi < q.length; qi++) {
-      const n = q[qi];
-      const k = n % K;
-      const l = (n - k) / K;
-      for (let d = 0; d < 4; d++) {
-        const k2 = k + HEADING_DX[d];
-        const l2 = l + HEADING_DY[d];
-        if (!linkOpen(world, k, l, d)) continue;
-        const n2 = l2 * K + k2;
+    const prev = new Int32Array(columns * rows).fill(-2);
+    const hops = new Int32Array(columns * rows).fill(-1);
+    const queue = [start[1] * columns + start[0]];
+    prev[queue[0]] = -1;
+    hops[queue[0]] = 0;
+    for (let qi = 0; qi < queue.length; qi++) {
+      const node = queue[qi];
+      const col = node % columns;
+      const row = (node - col) / columns;
+      for (let heading = 0; heading < 4; heading++) {
+        const k2 = col + HEADING_DX[heading];
+        const l2 = row + HEADING_DY[heading];
+        if (!linkOpen(world, col, row, heading)) continue;
+        const n2 = l2 * columns + k2;
         if (prev[n2] !== -2) continue;
-        prev[n2] = n;
-        hops[n2] = hops[n] + 1;
-        q.push(n2);
+        prev[n2] = node;
+        hops[n2] = hops[node] + 1;
+        queue.push(n2);
       }
     }
     for (const [ek, el] of ends) {
-      const n = el * K + ek;
-      if (hops[n] < 0) continue;
+      const node = el * columns + ek;
+      if (hops[node] < 0) continue;
       const eAlong = tVert ? el * BLOCK_MM + ROAD_MIDDLE_MM : ek * BLOCK_MM + ROAD_MIDDLE_MM;
-      const cost = c0 + hops[n] * BLOCK_MM + Math.abs(tAlong - eAlong);
+      const cost = c0 + hops[node] * BLOCK_MM + Math.abs(tAlong - eAlong);
       if (best && cost >= best.cost) continue;
       const path: [number, number][] = [];
-      for (let p = n; p >= 0; p = prev[p]) path.unshift([p % K, (p - (p % K)) / K]);
+      for (let back = node; back >= 0; back = prev[back]) path.unshift([back % columns, (back - (back % columns)) / columns]);
       const hf = tVert ? (tAlong < eAlong ? 0 : 2) : tAlong < eAlong ? 3 : 1;
       best = { cost, h0, path, hf };
     }
   }
   if (!best) return false;
   at(vVert, cRoad, best.h0, cAlong);
-  const dirTo = (a: [number, number], b: [number, number]): number =>
-    b[1] < a[1] ? 0 : b[0] > a[0] ? 1 : b[1] > a[1] ? 2 : 3;
+  const dirTo = (from: [number, number], to: [number, number]): number =>
+    to[1] < from[1] ? 0 : to[0] > from[0] ? 1 : to[1] > from[1] ? 2 : 3;
   for (let i = 0; i < best.path.length; i++) {
     const hin = i === 0 ? best.h0 : dirTo(best.path[i - 1], best.path[i]);
     const hout = i === best.path.length - 1 ? best.hf : dirTo(best.path[i], best.path[i + 1]);
@@ -142,10 +142,10 @@ export function planDrive(world: World, car: Vehicle, tx: number, ty: number): b
   return setRoute(car, route, best.hf);
 }
 
-export function setRoute(car: Vehicle, route: number[], h: number): boolean {
+export function setRoute(car: Vehicle, route: number[], heading: number): boolean {
   car.route = route;
   car.ri = 0;
-  car.h = h;
+  car.h = heading;
   car.wait = 0;
   return true;
 }
@@ -162,28 +162,28 @@ export function planTraffic(world: World, car: Vehicle): void {
   if (!node) {
     // dead end: turn round where it stands
     const vert = (car.h & 1) === 0;
-    const r = vert ? Math.floor(car.x / BLOCK_MM) : Math.floor(car.y / BLOCK_MM);
-    setRoute(car, vert ? [laneCentre(r, back), car.y] : [car.x, laneCentre(r, back)], back);
+    const road = vert ? Math.floor(car.x / BLOCK_MM) : Math.floor(car.y / BLOCK_MM);
+    setRoute(car, vert ? [laneCentre(road, back), car.y] : [car.x, laneCentre(road, back)], back);
     return;
   }
   const [k, l] = node;
   const opts: number[] = [];
-  for (const h of [car.h, (car.h + 1) & 3, (car.h + 3) & 3]) if (linkOpen(world, k, l, h)) opts.push(h);
+  for (const heading of [car.h, (car.h + 1) & 3, (car.h + 3) & 3]) if (linkOpen(world, k, l, heading)) opts.push(heading);
   let out = back;
   if (opts.length && car.flee > 0) {
     // the way that ends furthest from the trouble
     let bd = -1;
-    for (const h of opts) {
-      const d = dist((k + HEADING_DX[h]) * BLOCK_MM + ROAD_MIDDLE_MM, (l + HEADING_DY[h]) * BLOCK_MM + ROAD_MIDDLE_MM, car.fleeX, car.fleeY);
-      if (d > bd) {
-        bd = d;
-        out = h;
+    for (const heading of opts) {
+      const distance = dist((k + HEADING_DX[heading]) * BLOCK_MM + ROAD_MIDDLE_MM, (l + HEADING_DY[heading]) * BLOCK_MM + ROAD_MIDDLE_MM, car.fleeX, car.fleeY);
+      if (distance > bd) {
+        bd = distance;
+        out = heading;
       }
     }
   } else if (opts.length) {
     // straight on twice as often as a turn
-    const weights = opts.map((h) => (h === car.h ? 2 : 1));
-    let pick = nextInt(world.trng, weights.reduce((a, b) => a + b, 0));
+    const weights = opts.map((heading) => (heading === car.h ? 2 : 1));
+    let pick = nextInt(world.trng, weights.reduce((sum, weight) => sum + weight, 0));
     for (let i = 0; i < opts.length; i++) {
       pick -= weights[i];
       if (pick < 0) {
@@ -229,8 +229,8 @@ export function turnRound(car: Vehicle): void {
   const now = Math.abs(car.fy) > Math.abs(car.fx) ? (car.fy < 0 ? 0 : 2) : car.fx > 0 ? 1 : 3;
   const back = (now + 2) & 3;
   const vert = (now & 1) === 0;
-  const r = vert ? Math.floor(car.x / BLOCK_MM) : Math.floor(car.y / BLOCK_MM);
-  setRoute(car, vert ? [laneCentre(r, back), car.y] : [car.x, laneCentre(r, back)], back);
+  const road = vert ? Math.floor(car.x / BLOCK_MM) : Math.floor(car.y / BLOCK_MM);
+  setRoute(car, vert ? [laneCentre(road, back), car.y] : [car.x, laneCentre(road, back)], back);
 }
 
 export function fleeIncidents(world: World, car: Vehicle): void {
@@ -297,11 +297,11 @@ export function stepVehicles(world: World): void {
     while (budget > 0 && car.ri < car.route.length) {
       const wx = car.route[car.ri];
       const wy = car.route[car.ri + 1];
-      const d = dist(car.x, car.y, wx, wy);
-      if (d <= budget) {
+      const distance = dist(car.x, car.y, wx, wy);
+      if (distance <= budget) {
         car.x = wx;
         car.y = wy;
-        budget -= d;
+        budget -= distance;
         car.ri += 2;
       } else {
         const [dx, dy] = normalize(wx - car.x, wy - car.y);
@@ -310,7 +310,7 @@ export function stepVehicles(world: World): void {
         budget = 0;
       }
       // face along the road; a short sideways hop (changing lanes) keeps the facing
-      if (car.ri < car.route.length || d > budget) {
+      if (car.ri < car.route.length || distance > budget) {
         const nx = car.route[Math.min(car.ri, car.route.length - 2)];
         const ny = car.route[Math.min(car.ri, car.route.length - 2) + 1];
         const [ax, ay] = normalize(nx - car.x, ny - car.y);

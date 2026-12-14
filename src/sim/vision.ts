@@ -60,17 +60,17 @@ function castSightRay(map: GameMap, vision: Vision, x0: number, y0: number, x1: 
  */
 export function updateVision(map: GameMap, vision: Vision, viewers: number[], radius = VIEW_TILES, floors?: number[], extra?: number[]): void {
   vision.vis.fill(0);
-  for (let k = 0; k < viewers.length; k += 2) {
-    const x0 = viewers[k];
-    const y0 = viewers[k + 1];
-    const floor = floors ? floors[k >> 1] : 0;
-    const R = radius + (extra ? extra[k >> 1] : 0);
+  for (let at = 0; at < viewers.length; at += 2) {
+    const x0 = viewers[at];
+    const y0 = viewers[at + 1];
+    const floor = floors ? floors[at >> 1] : 0;
+    const R = radius + (extra ? extra[at >> 1] : 0);
     const r2 = R * R;
-    for (let d = -R; d <= R; d++) {
-      castSightRay(map, vision, x0, y0, x0 + d, y0 - R, r2, floor);
-      castSightRay(map, vision, x0, y0, x0 + d, y0 + R, r2, floor);
-      castSightRay(map, vision, x0, y0, x0 - R, y0 + d, r2, floor);
-      castSightRay(map, vision, x0, y0, x0 + R, y0 + d, r2, floor);
+    for (let offset = -R; offset <= R; offset++) {
+      castSightRay(map, vision, x0, y0, x0 + offset, y0 - R, r2, floor);
+      castSightRay(map, vision, x0, y0, x0 + offset, y0 + R, r2, floor);
+      castSightRay(map, vision, x0, y0, x0 - R, y0 + offset, r2, floor);
+      castSightRay(map, vision, x0, y0, x0 + R, y0 + offset, r2, floor);
     }
   }
   vision.version++;
@@ -114,13 +114,13 @@ function slopedLine(map: GameMap, x0: number, y0: number, x1: number, y1: number
   const sy = y0 < y1 ? 1 : -1;
   const steps = Math.max(dx, -dy) || 1;
   let err = dx + dy;
-  for (let k = 0; ; ) {
+  for (let step = 0; ; ) {
     if (x === x1 && y === y1) return true;
     if (x !== x0 || y !== y0) {
       if (!inBounds(map, x, y)) return false;
       const i = y * map.w + x;
-      const h = h0 + Math.trunc(((h1 - h0) * k) / steps);
-      if (isOpaque(map, i) && map.height[i] >= h) return false;
+      const sightHeight = h0 + Math.trunc(((h1 - h0) * step) / steps);
+      if (isOpaque(map, i) && map.height[i] >= sightHeight) return false;
     }
     const e2 = 2 * err;
     let moved = false;
@@ -134,17 +134,17 @@ function slopedLine(map: GameMap, x0: number, y0: number, x1: number, y1: number
       y += sy;
       moved = true;
     }
-    if (moved) k++;
+    if (moved) step++;
   }
 }
 
 /** Pack a 0/1 array into 32-bit words (for snapshots). */
-export function packBits(a: Uint8Array): number[] {
-  const out = new Array<number>((a.length + 31) >> 5).fill(0);
-  for (let i = 0; i < a.length; i++) if (a[i]) out[i >> 5] |= 1 << (i & 31);
-  return out.map((n) => n >>> 0);
+export function packBits(bits: Uint8Array): number[] {
+  const out = new Array<number>((bits.length + 31) >> 5).fill(0);
+  for (let i = 0; i < bits.length; i++) if (bits[i]) out[i >> 5] |= 1 << (i & 31);
+  return out.map((word) => word >>> 0);
 }
 
-export function unpackBits(words: number[], a: Uint8Array): void {
-  for (let i = 0; i < a.length; i++) a[i] = (words[i >> 5] >>> (i & 31)) & 1;
+export function unpackBits(words: number[], bits: Uint8Array): void {
+  for (let i = 0; i < bits.length; i++) bits[i] = (words[i >> 5] >>> (i & 31)) & 1;
 }

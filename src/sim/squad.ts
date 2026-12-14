@@ -58,10 +58,10 @@ export function dutyThink(world: World, unit: Unit): boolean {
       let bd = Infinity;
       for (const hostile of world.units) {
         if (hostile.hp <= 0 || !isEnemy(world, unit, hostile) || !inZone(unit, hostile)) continue;
-        const d = dist(unit.x, unit.y, hostile.x, hostile.y);
-        if (d < bd && clearLine(world, unit, hostile)) {
+        const distance = dist(unit.x, unit.y, hostile.x, hostile.y);
+        if (distance < bd && clearLine(world, unit, hostile)) {
           best = hostile;
-          bd = d;
+          bd = distance;
         }
       }
       if (best) {
@@ -144,10 +144,10 @@ export function agentThink(world: World, unit: Unit): void {
   let bd = Infinity;
   for (const hostile of world.units) {
     if (hostile.kind !== HOSTILE || hostile.hp <= 0) continue;
-    const d = dist(unit.x, unit.y, hostile.x, hostile.y);
-    if (d < bd && squadSees(world, unit, hostile)) {
+    const distance = dist(unit.x, unit.y, hostile.x, hostile.y);
+    if (distance < bd && squadSees(world, unit, hostile)) {
       best = hostile;
-      bd = d;
+      bd = distance;
     }
   }
   if (best) chasePoint(world, unit, best.x, best.y);
@@ -160,21 +160,21 @@ export function agentThink(world: World, unit: Unit): void {
  * Location orders and train trips keep an agent where it was told to be.
  */
 export function assistThink(world: World, unit: Unit): boolean {
-  const r = SQUAD_LINK.radius;
-  if (r <= 0 || unit.duty || unit.weapon < 0) return false;
+  const reach = SQUAD_LINK.radius;
+  if (reach <= 0 || unit.duty || unit.weapon < 0) return false;
   if (!STANCES[unit.stance].fireAtWill && (world.squadHurtTick < 0 || world.tick - world.squadHurtTick > 200)) return false;
   let best: Unit | null = null;
   let bd = Infinity;
   const consider = (enemy: Unit | undefined): void => {
     if (!enemy || enemy.hp <= 0 || enemy.ride || !isEnemy(world, unit, enemy)) return;
-    const d = dist(unit.x, unit.y, enemy.x, enemy.y);
-    if (d < bd) {
+    const distance = dist(unit.x, unit.y, enemy.x, enemy.y);
+    if (distance < bd) {
       best = enemy;
-      bd = d;
+      bd = distance;
     }
   };
   for (const agent of world.units) {
-    if (agent.kind !== AGENT || agent === unit || agent.hp <= 0 || dist(agent.x, agent.y, unit.x, unit.y) > r) continue;
+    if (agent.kind !== AGENT || agent === unit || agent.hp <= 0 || dist(agent.x, agent.y, unit.x, unit.y) > reach) continue;
     const busy = world.tick - agent.busyTick <= SQUAD_LINK.recent;
     const hit = world.tick - agent.hurtTick <= SQUAD_LINK.recent;
     if (!busy && !hit) continue;

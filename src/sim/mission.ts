@@ -34,16 +34,16 @@ export function setupMission(world: World): void {
   target.group = group;
   target.maxHp = target.hp = idiv(target.hp * TARGET_HP_PCT, 100);
   for (let i = 0; i < MISSION_GUARDS; i++) {
-    const a = (i + 1) & 3;
-    const g = addUnit(world, HOSTILE, px + ((a & 1) * 2 - 1) * 1400, py + ((a >> 1) * 2 - 1) * 1400);
-    g.group = group;
+    const corner = (i + 1) & 3;
+    const guard = addUnit(world, HOSTILE, px + ((corner & 1) * 2 - 1) * 1400, py + ((corner >> 1) * 2 - 1) * 1400);
+    guard.group = group;
   }
   // extraction: away from the target, as near the start as possible but not on it
   const span = dist(pick[0], pick[1], map.spawnX, map.spawnY);
   const near = all
     .filter((cell) => dist(cell[0], cell[1], map.spawnX, map.spawnY) >= 20 && dist(cell[0], cell[1], pick[0], pick[1]) * 2 >= span)
     .map((cell) => ({ c: cell, d: dist(cell[0], cell[1], map.spawnX, map.spawnY) }))
-    .sort((p, q) => p.d - q.d || p.c[1] - q.c[1] || p.c[0] - q.c[0]);
+    .sort((first, second) => first.d - second.d || first.c[1] - second.c[1] || first.c[0] - second.c[0]);
   const best: [number, number] = near.length ? near[nextInt(world.rng, Math.min(3, near.length))].c : [map.spawnX, map.spawnY];
   world.mission = { target: target.id, group, postX: px, postY: py, ex: tileCenter(best[0]), ey: tileCenter(best[1]), state: MISSION_RUNNING, endTick: -1 };
 }
@@ -105,10 +105,10 @@ export function zoneOf(world: World, group: number): Zone | undefined {
 
 /** How deep (x, y) is in zone z: 0 outside, 1 keep out, 2 warning, 3 too close. */
 export function zoneLevelAt(zone: Zone, x: number, y: number): number {
-  const d = dist(x, y, zone.x, zone.y);
-  if (d > ZONE.radius) return 0;
-  if (d > idiv(ZONE.radius * ZONE.warnPct, 100)) return 1;
-  if (d > idiv(ZONE.radius * ZONE.corePct, 100)) return 2;
+  const distance = dist(x, y, zone.x, zone.y);
+  if (distance > ZONE.radius) return 0;
+  if (distance > idiv(ZONE.radius * ZONE.warnPct, 100)) return 1;
+  if (distance > idiv(ZONE.radius * ZONE.corePct, 100)) return 2;
   return 3;
 }
 
@@ -117,12 +117,12 @@ export function zoneAlarm(world: World): { level: number; zone: Zone | null } {
   let level = 0;
   let zone: Zone | null = null;
   for (const z of world.zones) {
-    if (!world.units.some((d) => d.kind === HOSTILE && d.group === z.group && d.hp > 0)) continue;
+    if (!world.units.some((other) => other.kind === HOSTILE && other.group === z.group && other.hp > 0)) continue;
     for (const agent of world.units) {
       if (agent.kind !== AGENT || agent.hp <= 0) continue;
-      const l = zoneLevelAt(z, agent.x, agent.y);
-      if (l > level) {
-        level = l;
+      const agentLevel = zoneLevelAt(z, agent.x, agent.y);
+      if (agentLevel > level) {
+        level = agentLevel;
         zone = z;
       }
     }
@@ -143,19 +143,19 @@ export function zoneTarget(world: World, unit: Unit): Unit | null {
   let bd = Infinity;
   for (const target of world.units) {
     if (target.hp <= 0 || (target.kind !== HOSTILE && target.kind !== POLICE) || !inZone(unit, target)) continue;
-    const d = dist(unit.x, unit.y, target.x, target.y);
-    if (d < bd && canShoot(world, unit, target)) {
+    const distance = dist(unit.x, unit.y, target.x, target.y);
+    if (distance < bd && canShoot(world, unit, target)) {
       best = target;
-      bd = d;
+      bd = distance;
     }
   }
   if (best || !STANCES[unit.stance].fireAtWill) return best;
   for (const target of world.units) {
     if (target.target !== unit.id || target.hp <= 0 || !isEnemy(world, unit, target)) continue;
-    const d = dist(unit.x, unit.y, target.x, target.y);
-    if (d < bd && canShoot(world, unit, target)) {
+    const distance = dist(unit.x, unit.y, target.x, target.y);
+    if (distance < bd && canShoot(world, unit, target)) {
       best = target;
-      bd = d;
+      bd = distance;
     }
   }
   return best;

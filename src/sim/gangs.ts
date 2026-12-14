@@ -51,14 +51,14 @@ export function holdsPost(world: World, unit: Unit): boolean {
 export const gangTargets = new WeakMap<World, { tick: number; ids: Set<number> }>();
 
 export function gangFighting(world: World, agent: Unit): boolean {
-  let c = gangTargets.get(world);
-  if (!c || c.tick !== world.tick) {
+  let cache = gangTargets.get(world);
+  if (!cache || cache.tick !== world.tick) {
     const ids = new Set<number>();
     for (const unit of world.units) if (unit.kind === HOSTILE && unit.hp > 0 && unit.alert && unit.target) ids.add(unit.target);
-    c = { tick: world.tick, ids };
-    gangTargets.set(world, c);
+    cache = { tick: world.tick, ids };
+    gangTargets.set(world, cache);
   }
-  return c.ids.has(agent.id);
+  return cache.ids.has(agent.id);
 }
 
 /** Corrupt police: officers and gang members who come across the other side fighting
@@ -72,11 +72,11 @@ export function joinCorruptAllies(world: World): void {
     const target = unitById(world, unit.target);
     if (!target || target.kind !== AGENT || target.hp <= 0) continue;
     const other = unit.kind === POLICE ? HOSTILE : POLICE;
-    for (const v of world.units) {
-      if (v.kind !== other || v.hp <= 0 || v.alert || v.ride || done.has(v.group)) continue;
-      if (dist(unit.x, unit.y, v.x, v.y) > R) continue;
-      done.add(v.group);
-      alertGroup(world, v.group, target.x, target.y);
+    for (const candidate of world.units) {
+      if (candidate.kind !== other || candidate.hp <= 0 || candidate.alert || candidate.ride || done.has(candidate.group)) continue;
+      if (dist(unit.x, unit.y, candidate.x, candidate.y) > R) continue;
+      done.add(candidate.group);
+      alertGroup(world, candidate.group, target.x, target.y);
     }
   }
 }
@@ -96,9 +96,9 @@ export function huntNearestAgents(world: World): void {
     let bd = Infinity;
     for (const agent of world.units) {
       if (agent.kind !== AGENT || agent.hp <= 0) continue;
-      const d = dist(unit.x, unit.y, agent.x, agent.y);
-      if (d < bd) {
-        bd = d;
+      const distance = dist(unit.x, unit.y, agent.x, agent.y);
+      if (distance < bd) {
+        bd = distance;
         best = agent;
       }
     }
@@ -137,27 +137,27 @@ export function hostileWatch(world: World, unit: Unit): void {
   let kd = Infinity;
   for (const agent of world.units) {
     if (agent.kind !== AGENT || agent.hp <= 0 || agent.ride) continue;
-    const d = dist(unit.x, unit.y, agent.x, agent.y);
+    const distance = dist(unit.x, unit.y, agent.x, agent.y);
     const lvl = nest ? zoneLevelAt(nest, agent.x, agent.y) : 0;
     let reach = idiv(base * STANCES[agent.stance].noticed, 100);
     if (lvl >= 1) reach = idiv(reach * ZONE.reachPct, 100);
-    if (d > reach || d >= kd) continue;
+    if (distance > reach || distance >= kd) continue;
     // too close to a guarded zone's heart: attacked on sight, Covert or not
     const knows = lvl >= 3 || heat.meter >= AWARE.know || agent.stance !== COVERT || agent.wanted > world.tick;
     if (!knows && !keen && lvl === 0) continue;
     // a wide forward view, except at very close range
-    if (d > GANG.closeNotice && unit.fx * (agent.x - unit.x) + unit.fy * (agent.y - unit.y) < -idiv(d * ONE, 3)) continue;
+    if (distance > GANG.closeNotice && unit.fx * (agent.x - unit.x) + unit.fy * (agent.y - unit.y) < -idiv(distance * ONE, 3)) continue;
     if (!clearLine(world, unit, agent)) continue;
     if (knows) {
       known = agent;
-      kd = d;
+      kd = distance;
       continue;
     }
-    let g = AWARE.gainFar + idiv((AWARE.gainNear - AWARE.gainFar) * (reach - d), Math.max(1, reach));
-    if (lvl === 1) g = idiv(g * ZONE.gainOuterPct, 100);
-    else if (lvl === 2) g = idiv(g * ZONE.gainWarnPct, 100);
-    if (g > gain) {
-      gain = g;
+    let gained = AWARE.gainFar + idiv((AWARE.gainNear - AWARE.gainFar) * (reach - distance), Math.max(1, reach));
+    if (lvl === 1) gained = idiv(gained * ZONE.gainOuterPct, 100);
+    else if (lvl === 2) gained = idiv(gained * ZONE.gainWarnPct, 100);
+    if (gained > gain) {
+      gain = gained;
       sus = agent;
     }
   }
@@ -178,8 +178,8 @@ export function hostileWatch(world: World, unit: Unit): void {
 
 /** A suspicious squad stops to look at what it saw, and its leader goes over. */
 export function suspiciousThink(world: World, unit: Unit, heat: Heat): void {
-  const d = dist(unit.x, unit.y, heat.x, heat.y);
-  if (isLeader(world, unit) && !holdsPost(world, unit) && d > AWARE.investigate && (world.tick + unit.id) % 40 === 0) {
+  const distance = dist(unit.x, unit.y, heat.x, heat.y);
+  if (isLeader(world, unit) && !holdsPost(world, unit) && distance > AWARE.investigate && (world.tick + unit.id) % 40 === 0) {
     const ids: number[] = [];
     for (const other of world.units) {
       if (other.kind !== unit.kind || other.group !== unit.group || other.hp <= 0 || other.post) continue;
@@ -189,8 +189,8 @@ export function suspiciousThink(world: World, unit: Unit, heat: Heat): void {
     applyMove(world, { t: 'move', ids, x: heat.x, y: heat.y, formation: 'wedge', spacing: 1600, together: true });
     return;
   }
-  if (unit.moving && d <= AWARE.investigate) stopHere(unit);
-  if (!unit.moving && d > 0) {
+  if (unit.moving && distance <= AWARE.investigate) stopHere(unit);
+  if (!unit.moving && distance > 0) {
     const [fx, fy] = normalize(heat.x - unit.x, heat.y - unit.y);
     if (fx || fy) {
       unit.fx = fx;
@@ -208,8 +208,8 @@ export function patrolTile(world: World, cx: number, cy: number): [number, numbe
     const y = cy - 60 + nextInt(world.rng, 121);
     if (x < 2 || y < 2 || x >= map.w - 2 || y >= map.h - 2) continue;
     if (!isRoad(x, y, map) || isBlocked(map, x, y)) continue;
-    const d = dist(x, y, cx, cy);
-    if (d >= 20 && d <= 60) return [x, y];
+    const distance = dist(x, y, cx, cy);
+    if (distance >= 20 && distance <= 60) return [x, y];
   }
   return randomWalkableTile(world, cx, cy, 24);
 }
@@ -298,7 +298,7 @@ export function hostileThink(world: World, unit: Unit): void {
 export function gangWord(world: World): void {
   const G = GANG_WORD;
   if (world.warns.length) {
-    let n = 0;
+    let count = 0;
     for (let i = 0; i < world.warns.length; i++) {
       const warning = world.warns[i];
       if (warning.due > world.tick) continue;
@@ -310,11 +310,11 @@ export function gangWord(world: World): void {
       heat.x = warning.x;
       heat.y = warning.y;
       if (warning.hunt) alertGroup(world, warning.group, warning.x, warning.y);
-      n++;
+      count++;
     }
-    if (n) {
+    if (count) {
       world.wordAt = world.tick;
-      world.wordN = n;
+      world.wordN = count;
     }
   }
   if (!G.reach || world.tick % 10 !== 0) return;
@@ -330,15 +330,15 @@ export function gangWord(world: World): void {
     if (world.tick - (heat.told ?? -100000) < G.every) continue;
     heat.told = world.tick;
     const hunt = hunting.has(heat.group);
-    for (const g of groups) {
-      if (g === heat.group || world.warns.some((warning) => warning.group === g)) continue;
-      const other = world.heat.find((heat) => heat.group === g);
+    for (const group of groups) {
+      if (group === heat.group || world.warns.some((warning) => warning.group === group)) continue;
+      const other = world.heat.find((heat) => heat.group === group);
       const knows = other && other.meter >= G.meter && world.tick - other.seen <= AWARE.hold;
-      if (knows && (!hunt || hunting.has(g))) continue;
-      const cell = groupCentre(world, g)!;
-      const d = dist(cell[0], cell[1], heat.x, heat.y);
-      if (d > G.reach) continue;
-      world.warns.push({ group: g, x: heat.x, y: heat.y, due: world.tick + G.delay, hunt: hunt && d <= G.help ? 1 : 0 });
+      if (knows && (!hunt || hunting.has(group))) continue;
+      const cell = groupCentre(world, group)!;
+      const distance = dist(cell[0], cell[1], heat.x, heat.y);
+      if (distance > G.reach) continue;
+      world.warns.push({ group: group, x: heat.x, y: heat.y, due: world.tick + G.delay, hunt: hunt && distance <= G.help ? 1 : 0 });
     }
   }
 }

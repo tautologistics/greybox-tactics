@@ -16,22 +16,22 @@ export function enforceConnectivity(map: GameMap): void {
   const queue = new Int32Array(map.w * map.h);
   let head = 0;
   let tail = 0;
-  const s = tileIndex(map, map.spawnX, map.spawnY);
-  seen[s] = 1;
-  queue[tail++] = s;
+  const start = tileIndex(map, map.spawnX, map.spawnY);
+  seen[start] = 1;
+  queue[tail++] = start;
   while (head < tail) {
-    const c = queue[head++];
-    const cx = c % map.w;
-    const cy = (c - cx) / map.w;
+    const tile = queue[head++];
+    const cx = tile % map.w;
+    const cy = (tile - cx) / map.w;
     const nb = [cx + 1, cy, cx - 1, cy, cx, cy + 1, cx, cy - 1];
-    for (let k = 0; k < 8; k += 2) {
-      const nx = nb[k];
-      const ny = nb[k + 1];
+    for (let dir = 0; dir < 8; dir += 2) {
+      const nx = nb[dir];
+      const ny = nb[dir + 1];
       if (isBlocked(map, nx, ny)) continue;
-      const n = ny * map.w + nx;
-      if (seen[n]) continue;
-      seen[n] = 1;
-      queue[tail++] = n;
+      const next = ny * map.w + nx;
+      if (seen[next]) continue;
+      seen[next] = 1;
+      queue[tail++] = next;
     }
   }
   for (let i = 0; i < map.w * map.h; i++) {
@@ -78,12 +78,12 @@ export function generateMap(seed: number, w = 128, h = 128, extras: MapExtras = 
   map.park = new Uint8Array(w * h);
   for (const mg of merges) {
     for (let j = mg.j; j < mg.j + mg.bh; j++) for (let i = mg.i; i < mg.i + mg.bw; i++) merged[j * nx + i] = 1;
-    const P = ROAD_PERIOD;
+    const period = ROAD_PERIOD;
     const mark = (x0: number, y0: number, x1: number, y1: number): void => {
       for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (inBounds(map, x, y)) map.closed![y * w + x] = 1;
     };
-    if (mg.bw === 2) mark((mg.i + 1) * P, mg.j * P + ROAD_WIDTH, (mg.i + 1) * P + ROAD_WIDTH, (mg.j + mg.bh) * P);
-    if (mg.bh === 2) mark(mg.i * P + ROAD_WIDTH, (mg.j + 1) * P, (mg.i + mg.bw) * P, (mg.j + 1) * P + ROAD_WIDTH);
+    if (mg.bw === 2) mark((mg.i + 1) * period, mg.j * period + ROAD_WIDTH, (mg.i + 1) * period + ROAD_WIDTH, (mg.j + mg.bh) * period);
+    if (mg.bh === 2) mark(mg.i * period + ROAD_WIDTH, (mg.j + 1) * period, (mg.i + mg.bw) * period, (mg.j + 1) * period + ROAD_WIDTH);
   }
   const lanes = planLanes(map, seed, nx, ny, si, sj, merged);
   const special = planSpecials(seed, nx, ny, si, sj, dk, merged, merges);
@@ -99,12 +99,12 @@ export function generateMap(seed: number, w = 128, h = 128, extras: MapExtras = 
       const bw = x1 - x0;
       const bh = y1 - y0;
       if (bw < 6 || bh < 6) continue;
-      const b = (by / ROAD_PERIOD) * nx + bx / ROAD_PERIOD;
+      const block = (by / ROAD_PERIOD) * nx + bx / ROAD_PERIOD;
       const centre = bx === mid && by === midY;
-      if (b === special.arcology) {
+      if (block === special.arcology) {
         arcology(map, rng, x0, y0, bw, bh);
         map.landmarks.push({ kind: ARCOLOGY, x: x0, y: y0, w: bw, h: bh });
-      } else if (b === special.yard) {
+      } else if (block === special.yard) {
         containerYard(map, rng, x0, y0, bw, bh);
         map.landmarks.push({ kind: CONTAINER_YARD, x: x0, y: y0, w: bw, h: bh });
       } else if (!plazaPlaced && (centre || nextInt(rng, 9) === 0)) {
@@ -112,28 +112,28 @@ export function generateMap(seed: number, w = 128, h = 128, extras: MapExtras = 
         plazaPlaced = true;
         map.landmarks.push({ kind: CIVIC_SQUARE, x: x0, y: y0, w: bw, h: bh });
       } else {
-        splitLot(map, rng, x0, y0, bw, bh, 0, dk[b]);
+        splitLot(map, rng, x0, y0, bw, bh, 0, dk[block]);
       }
     }
   }
 
   // the merged lots: one long block split into buildings, or a park
-  for (let k = 0; k < merges.length; k++) {
-    const mg = merges[k];
+  for (let index = 0; index < merges.length; index++) {
+    const mg = merges[index];
     const x0 = mg.i * ROAD_PERIOD + ROAD_WIDTH + 1;
     const y0 = mg.j * ROAD_PERIOD + ROAD_WIDTH + 1;
     const x1 = Math.min((mg.i + mg.bw) * ROAD_PERIOD - 1, w - 2);
     const y1 = Math.min((mg.j + mg.bh) * ROAD_PERIOD - 1, h - 2);
     if (mg.park) buildPark(map, rng, x0, y0, x1 - x0, y1 - y0);
-    else if (k === special.yardMerge) {
+    else if (index === special.yardMerge) {
       containerYard(map, rng, x0, y0, x1 - x0, y1 - y0);
       map.landmarks.push({ kind: CONTAINER_YARD, x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
     } else splitLot(map, rng, x0, y0, x1 - x0, y1 - y0, 0, dk[mg.j * nx + mg.i]);
   }
-  for (let k = 0; k < lanes.length; k++) {
-    const l = lanes[k];
-    marketLane(map, rng, l.vert, l.x, l.y, l.len);
-    if (k === 0) map.landmarks.push({ kind: NIGHT_MARKET, x: l.x, y: l.y, w: l.vert ? ROAD_WIDTH : l.len, h: l.vert ? l.len : ROAD_WIDTH });
+  for (let index = 0; index < lanes.length; index++) {
+    const lane = lanes[index];
+    marketLane(map, rng, lane.vert, lane.x, lane.y, lane.len);
+    if (index === 0) map.landmarks.push({ kind: NIGHT_MARKET, x: lane.x, y: lane.y, w: lane.vert ? ROAD_WIDTH : lane.len, h: lane.vert ? lane.len : ROAD_WIDTH });
   }
 
   clutter(map, rng);

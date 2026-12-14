@@ -34,19 +34,19 @@ export function coverAgainst(map: GameMap, tx: number, ty: number, sx: number, s
     if (x < 0 || y < 0 || x >= map.w || y >= map.h) return 0;
     return isOpaque(map, y * map.w + x) ? 2 : 1;
   };
-  let c = level(tx + stx, ty + sty);
-  if (stx !== 0 && sty !== 0 && c < 1) {
-    if (level(tx + stx, ty) || level(tx, ty + sty)) c = 1;
+  let cover = level(tx + stx, ty + sty);
+  if (stx !== 0 && sty !== 0 && cover < 1) {
+    if (level(tx + stx, ty) || level(tx, ty + sty)) cover = 1;
   }
-  return c;
+  return cover;
 }
 
 /** Chance (0-100) that u's next shot at t hits. */
 export function hitChance(world: World, unit: Unit, target: Unit, weapon = unit.weapon): number {
   const wk = WEAPONS[weapon];
-  const d = dist(unit.x, unit.y, target.x, target.y);
-  let acc = wk.accuracy - idiv(wk.falloff * d, 10000) - (unit.moving ? wk.moving : 0) - (target.moving ? 5 : 0);
-  if (wk.close && d < CLOSE_RANGE) acc -= idiv(wk.close * (CLOSE_RANGE - d), CLOSE_RANGE);
+  const distance = dist(unit.x, unit.y, target.x, target.y);
+  let acc = wk.accuracy - idiv(wk.falloff * distance, 10000) - (unit.moving ? wk.moving : 0) - (target.moving ? 5 : 0);
+  if (wk.close && distance < CLOSE_RANGE) acc -= idiv(wk.close * (CLOSE_RANGE - distance), CLOSE_RANGE);
   const high = hasHighGround(world, unit, target);
   if (high) acc += HEIGHT.aim;
   if (unit.post) acc -= LOOKOUT.aimPenalty;
@@ -72,9 +72,9 @@ export function coverFrom(world: World, target: Unit, unit: Unit, high: boolean)
     return floorOf(world, unit) < floorOf(world, target) ? 1 : 0;
   }
   if (target.layer) return 0; // same roof: open ground
-  const c = coverAgainst(map, tx, ty, ux, uy);
+  const cover = coverAgainst(map, tx, ty, ux, uy);
   // fire from above comes over crates and low walls
-  return high && c === 1 ? 0 : c;
+  return high && cover === 1 ? 0 : cover;
 }
 
 /** Weapon range, stretched for a shooter with the high ground. */
@@ -114,12 +114,12 @@ export function seekCover(world: World, unit: Unit, target: Unit): boolean {
       const x = ux + dx;
       const y = uy + dy;
       if (isBlocked(map, x, y)) continue;
-      const c = coverAgainst(map, x, y, ttx, tty);
-      if (c === 0) continue;
+      const cover = coverAgainst(map, x, y, ttx, tty);
+      if (cover === 0) continue;
       const cx = tileCenter(x);
       const cy = tileCenter(y);
       if (dist(cx, cy, target.x, target.y) > range || !fireLine(map, x, y, ttx, tty)) continue;
-      const score = c * 100 - (dx < 0 ? -dx : dx) * 10 - (dy < 0 ? -dy : dy) * 10;
+      const score = cover * 100 - (dx < 0 ? -dx : dx) * 10 - (dy < 0 ? -dy : dy) * 10;
       if (score <= bs || spotTaken(world, unit, cx, cy)) continue;
       bs = score;
       bx = cx;

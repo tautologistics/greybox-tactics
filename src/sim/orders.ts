@@ -154,53 +154,53 @@ export function applyCommand(world: World, command: Command): void {
 /** How far off a police car placed in the testing ground starts driving in (mm). */
 export const PLACED_CAR_FROM = 30000;
 
-export function applyPlace(world: World, c: PlaceCmd): void {
+export function applyPlace(world: World, cmd: PlaceCmd): void {
   const max = world.map.w * TILE - 1;
   const may = world.map.h * TILE - 1;
-  const x = Math.max(0, Math.min(max, c.x));
-  const y = Math.max(0, Math.min(may, c.y));
-  if (c.what === 'car') {
+  const x = Math.max(0, Math.min(max, cmd.x));
+  const y = Math.max(0, Math.min(may, cmd.y));
+  if (cmd.what === 'car') {
     placeCar(world, x, y);
     return;
   }
-  if (c.what === 'copcar') {
+  if (cmd.what === 'copcar') {
     // a patrol car with a squad aboard drives in from down the street and
     // lets them out here; like a placed squad, they stay until cleared
     const car = arrivalCar(world, x, y, PLACED_CAR_FROM, CAR_POLICE, PAINT_POLICE);
     if (!car) return;
     const group = world.nextGroup++;
-    crewCar(world, car, POLICE, Math.max(1, Math.min(VEHICLE.seats, c.n ?? 4)), group);
+    crewCar(world, car, POLICE, Math.max(1, Math.min(VEHICLE.seats, cmd.n ?? 4)), group);
     world.squads.push({ group, x, y, until: 0x3fffffff, exitX: car.x, exitY: car.y, leaving: 0 });
     return;
   }
-  if (c.what === 'civ') {
-    const n = Math.max(1, Math.min(20, c.n ?? 5));
-    for (let i = 0; i < n; i++) addUnit(world, CIVILIAN, x + nextInt(world.rng, 6001) - 3000, y + nextInt(world.rng, 6001) - 3000);
+  if (cmd.what === 'civ') {
+    const count = Math.max(1, Math.min(20, cmd.n ?? 5));
+    for (let i = 0; i < count; i++) addUnit(world, CIVILIAN, x + nextInt(world.rng, 6001) - 3000, y + nextInt(world.rng, 6001) - 3000);
     return;
   }
-  const n = Math.max(1, Math.min(8, c.n ?? 4));
+  const squadSize = Math.max(1, Math.min(8, cmd.n ?? 4));
   let group: number;
-  if (c.what === 'gang') {
+  if (cmd.what === 'gang') {
     group = 1;
     for (const unit of world.units) if (unit.kind === HOSTILE && unit.group < 900 && unit.group >= group) group = unit.group + 1;
     if (world.mission && world.mission.group >= group) group = world.mission.group + 1;
     if (group >= 900) return;
   } else group = world.nextGroup++;
-  const kind = c.what === 'gang' ? HOSTILE : POLICE;
-  if (c.train === 0 || c.train === 1) {
+  const kind = cmd.what === 'gang' ? HOSTILE : POLICE;
+  if (cmd.train === 0 || cmd.train === 1) {
     // aboard a train, off at its next stop and staying on that platform
-    const train = trainState(world.map, c.train, world.tick);
-    const k = !train ? -1 : train.stop >= 0 ? train.stop : (train.ahead[0] ?? -1);
-    if (k < 0) return;
-    const d = world.map.rail!.stations[k].door;
-    const sx = tileCenter(d % world.map.w);
-    const sy = tileCenter(Math.floor(d / world.map.w));
-    for (const unit of boardSquad(world, kind, n, group, c.train, k, sx, sy, false)) unit.idle = 40 + nextInt(world.rng, 200);
+    const train = trainState(world.map, cmd.train, world.tick);
+    const station = !train ? -1 : train.stop >= 0 ? train.stop : (train.ahead[0] ?? -1);
+    if (station < 0) return;
+    const door = world.map.rail!.stations[station].door;
+    const sx = tileCenter(door % world.map.w);
+    const sy = tileCenter(Math.floor(door / world.map.w));
+    for (const unit of boardSquad(world, kind, squadSize, group, cmd.train, station, sx, sy, false)) unit.idle = 40 + nextInt(world.rng, 200);
     if (kind === POLICE) world.squads.push({ group, x: sx, y: sy, until: 0x3fffffff, exitX: sx, exitY: sy, leaving: 0 });
     return;
   }
-  for (let k = 0; k < n; k++) {
-    const unit = addUnit(world, kind, x + ((k & 1) * 2 - 1) * 900 + (k >> 2) * 1000, y + (((k >> 1) & 1) * 2 - 1) * 900);
+  for (let index = 0; index < squadSize; index++) {
+    const unit = addUnit(world, kind, x + ((index & 1) * 2 - 1) * 900 + (index >> 2) * 1000, y + (((index >> 1) & 1) * 2 - 1) * 900);
     unit.group = group;
     unit.idle = 40 + nextInt(world.rng, 200);
   }
@@ -239,50 +239,50 @@ export const RING = [
 ];
 
 /** A walkable street-level point near (x, y) + direction k scaled to r. */
-export function ringPoint(world: World, x: number, y: number, k: number, r: number): [number, number] {
-  const [dx, dy] = RING[k & 7];
-  const px = Math.max(0, Math.min(world.map.w * TILE - 1, x + idiv(dx * r, 1000)));
-  const py = Math.max(0, Math.min(world.map.h * TILE - 1, y + idiv(dy * r, 1000)));
+export function ringPoint(world: World, x: number, y: number, index: number, radius: number): [number, number] {
+  const [dx, dy] = RING[index & 7];
+  const px = Math.max(0, Math.min(world.map.w * TILE - 1, x + idiv(dx * radius, 1000)));
+  const py = Math.max(0, Math.min(world.map.h * TILE - 1, y + idiv(dy * radius, 1000)));
   const [tx, ty] = nearestWalkable(world.map, tileOf(px), tileOf(py));
   return [tileCenter(tx), tileCenter(ty)];
 }
 
-export function applyDuty(world: World, c: DutyCmd): void {
+export function applyDuty(world: World, cmd: DutyCmd): void {
   const units: Unit[] = [];
-  for (const id of c.ids) {
+  for (const id of cmd.ids) {
     const unit = unitById(world, id);
     if (unit && unit.kind === AGENT && unit.hp > 0) units.push(unit);
   }
-  const n = units.length;
+  const count = units.length;
   units.forEach((other, i) => {
     other.focus = 0;
     other.pickup = 0;
     other.pace = 0;
     other.legs = [];
     other.chasing = 0;
-    other.duty = c.duty;
+    other.duty = cmd.duty;
     other.dutyT = -1000;
-    if (c.duty === DUTY_FIRE) {
-      other.dutyX = c.x;
-      other.dutyY = c.y;
-      other.dutyR = c.r || DUTY.fireRadius;
+    if (cmd.duty === DUTY_FIRE) {
+      other.dutyX = cmd.x;
+      other.dutyY = cmd.y;
+      other.dutyR = cmd.r || DUTY.fireRadius;
       // hold where you stand; dutyThink closes in only if the spot is out of reach
       stopHere(other);
-    } else if (c.duty === DUTY_GUARD) {
+    } else if (cmd.duty === DUTY_GUARD) {
       // the first holds the spot, the rest stand round it
-      const [px, py] = i === 0 ? ringPoint(world, c.x, c.y, 0, 0) : ringPoint(world, c.x, c.y, i - 1, 1600);
+      const [px, py] = i === 0 ? ringPoint(world, cmd.x, cmd.y, 0, 0) : ringPoint(world, cmd.x, cmd.y, i - 1, 1600);
       other.dutyX = px;
       other.dutyY = py;
-      other.dutyR = c.r || DUTY.guardRadius;
+      other.dutyR = cmd.r || DUTY.guardRadius;
       chasePoint(world, other, px, py);
       other.chasing = 0;
-    } else if (c.duty === DUTY_PATROL) {
-      other.dutyX = c.x;
-      other.dutyY = c.y;
-      other.dutyR = c.r || DUTY.patrolRadius;
+    } else if (cmd.duty === DUTY_PATROL) {
+      other.dutyX = cmd.x;
+      other.dutyY = cmd.y;
+      other.dutyR = cmd.r || DUTY.patrolRadius;
       // spread out round the ring
-      other.dutyLeg = idiv(i * 8, Math.max(1, n));
-      const [px, py] = ringPoint(world, c.x, c.y, other.dutyLeg, other.dutyR);
+      other.dutyLeg = idiv(i * 8, Math.max(1, count));
+      const [px, py] = ringPoint(world, cmd.x, cmd.y, other.dutyLeg, other.dutyR);
       chasePoint(world, other, px, py);
       other.chasing = 0;
     } else other.duty = 0;
@@ -291,13 +291,13 @@ export function applyDuty(world: World, c: DutyCmd): void {
 
 /** Apply a command now (between ticks) and log it against the current tick. */
 /** Send the agent nearest the first listed weapon to fetch them all in turn. */
-export function applyLoot(world: World, c: LootCmd): void {
-  const list = c.drops.filter((id) => world.drops.some((drop) => drop.id === id));
+export function applyLoot(world: World, cmd: LootCmd): void {
+  const list = cmd.drops.filter((id) => world.drops.some((drop) => drop.id === id));
   if (!list.length) return;
   const d0 = world.drops.find((drop) => drop.id === list[0])!;
   let best: Unit | null = null;
   let bd = Infinity;
-  for (const id of c.ids) {
+  for (const id of cmd.ids) {
     const unit = unitById(world, id);
     if (!unit || unit.kind !== AGENT || unit.hp <= 0 || unit.ride) continue;
     const dd = dist(unit.x, unit.y, d0.x, d0.y);
@@ -335,12 +335,12 @@ export function nextLoot(world: World, unit: Unit): void {
   }
 }
 
-export function applyHold(world: World, c: HoldCmd): void {
+export function applyHold(world: World, cmd: HoldCmd): void {
   const released: Unit[] = [];
-  for (const id of c.ids) {
+  for (const id of cmd.ids) {
     const other = unitById(world, id);
     if (!other || other.kind !== AGENT || other.hp <= 0) continue;
-    if (c.on) {
+    if (cmd.on) {
       other.hold = 1;
       continue;
     }
@@ -354,13 +354,13 @@ export function applyHold(world: World, c: HoldCmd): void {
   const orders = new Map<number, Unit[]>();
   for (const unit of released) {
     if (!unit.order || !unit.moving) continue;
-    const g = orders.get(unit.order);
-    if (g) g.push(unit);
+    const group = orders.get(unit.order);
+    if (group) group.push(unit);
     else orders.set(unit.order, [unit]);
   }
-  for (const g of orders.values()) {
-    const ticks = g.reduce((a, person) => Math.max(a, Math.ceil(remaining(person) / person.maxSpeed)), 1);
-    for (const unit of g) unit.arriveBy = world.tick + ticks;
+  for (const group of orders.values()) {
+    const ticks = group.reduce((most, person) => Math.max(most, Math.ceil(remaining(person) / person.maxSpeed)), 1);
+    for (const unit of group) unit.arriveBy = world.tick + ticks;
   }
 }
 

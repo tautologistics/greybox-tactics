@@ -24,35 +24,35 @@ export const DISTRICT_MAX = 8;
 export function planDistricts(seed: number, nx: number, ny: number, si: number, sj: number): Uint8Array {
   const rng = seedRng((seed ^ 0x0d15_7c75) >>> 0);
   const blocks = nx * ny;
-  const n = Math.max(2, Math.min(DISTRICT_MAX, Math.round(blocks / DISTRICT_BLOCKS)));
+  const seeds = Math.max(2, Math.min(DISTRICT_MAX, Math.round(blocks / DISTRICT_BLOCKS)));
   const order = [INDUSTRIAL, MARKET, HOUSING, HOUSING, INDUSTRIAL, MARKET, HOUSING];
   const sx = [Math.min(nx - 1, si)];
   const sy = [Math.min(ny - 1, sj)];
   const kind = [DOWNTOWN];
-  for (let k = 1; k < n; k++) {
+  for (let seedIndex = 1; seedIndex < seeds; seedIndex++) {
     // away from downtown's middle, so it keeps a core
     let i = 0;
     let j = 0;
-    for (let t = 0; t < 20; t++) {
+    for (let attempt = 0; attempt < 20; attempt++) {
       i = nextInt(rng, nx);
       j = nextInt(rng, ny);
       if (Math.abs(i - sx[0]) + Math.abs(j - sy[0]) >= 2) break;
     }
     sx.push(i);
     sy.push(j);
-    kind.push(order[(k - 1) % order.length]);
+    kind.push(order[(seedIndex - 1) % order.length]);
   }
   const out = new Uint8Array(blocks);
   for (let j = 0; j < ny; j++)
     for (let i = 0; i < nx; i++) {
       let best = 0;
       let bestD = 1 << 30;
-      for (let k = 0; k < n; k++) {
+      for (let seedIndex = 0; seedIndex < seeds; seedIndex++) {
         // downtown stays compact: it counts as a little further off
-        const d = ((i - sx[k]) * (i - sx[k]) + (j - sy[k]) * (j - sy[k])) * 4 + nextInt(rng, 4) + (k === 0 ? 3 : 0);
-        if (d < bestD) {
-          bestD = d;
-          best = k;
+        const score = ((i - sx[seedIndex]) * (i - sx[seedIndex]) + (j - sy[seedIndex]) * (j - sy[seedIndex])) * 4 + nextInt(rng, 4) + (seedIndex === 0 ? 3 : 0);
+        if (score < bestD) {
+          bestD = score;
+          best = seedIndex;
         }
       }
       out[j * nx + i] = kind[best];
@@ -98,17 +98,17 @@ export function planMerges(seed: number, nx: number, ny: number, si: number, sj:
   };
   const blocks = nx * ny;
   const parks = blocks >= 16 ? Math.max(1, Math.floor(blocks / PARK_EVERY)) : 0;
-  for (let n = 0, tries = 0; n < parks && tries < 400; tries++) {
+  for (let placed = 0, tries = 0; placed < parks && tries < 400; tries++) {
     const i = nextInt(rng, nx);
     const j = nextInt(rng, ny);
     if (!free(i, j, 2, 2)) continue;
     // parks mostly among the housing blocks
     if (dk[j * nx + i] !== HOUSING && nextInt(rng, 3) !== 0) continue;
     take({ i, j, bw: 2, bh: 2, park: true });
-    n++;
+    placed++;
   }
   const pairs = Math.max(blocks >= 9 ? 1 : 0, Math.floor((blocks * MERGE_PCT) / 100));
-  for (let n = 0, tries = 0; n < pairs && tries < 800; tries++) {
+  for (let placed = 0, tries = 0; placed < pairs && tries < 800; tries++) {
     const i = nextInt(rng, nx);
     const j = nextInt(rng, ny);
     const across = nextInt(rng, 2) === 0;
@@ -116,10 +116,10 @@ export function planMerges(seed: number, nx: number, ny: number, si: number, sj:
     const bh = across ? 1 : 2;
     if (!free(i, j, bw, bh)) continue;
     // long blocks mostly in industry (big sheds and yards), seldom among market stalls
-    const d = dk[j * nx + i];
-    if (d === MARKET ? nextInt(rng, 4) !== 0 : d !== INDUSTRIAL && nextInt(rng, 2) === 0) continue;
+    const district = dk[j * nx + i];
+    if (district === MARKET ? nextInt(rng, 4) !== 0 : district !== INDUSTRIAL && nextInt(rng, 2) === 0) continue;
     take({ i, j, bw, bh, park: false });
-    n++;
+    placed++;
   }
   return out;
 }
@@ -145,32 +145,32 @@ export interface Lane {
  */
 export function planLanes(map: GameMap, seed: number, nx: number, ny: number, si: number, sj: number, merged: Uint8Array): Lane[] {
   const rng = seedRng((seed ^ 0x1a9e_5a11) >>> 0);
-  const P = ROAD_PERIOD;
+  const period = ROAD_PERIOD;
   const dk = map.districts!;
   let K = 0;
-  while (K * P + ROAD_WIDTH <= map.w - 1) K++;
+  while (K * period + ROAD_WIDTH <= map.w - 1) K++;
   let L = 0;
-  while (L * P + ROAD_WIDTH <= map.h - 1) L++;
+  while (L * period + ROAD_WIDTH <= map.h - 1) L++;
   const open = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < map.w && y < map.h && !map.closed![y * map.w + x];
   // the street from crossing (k, l) to the next one right (or down) is open
-  const linkOpen = (k: number, l: number, vert: boolean): boolean => {
-    const k2 = vert ? k : k + 1;
-    const l2 = vert ? l + 1 : l;
-    if (k < 0 || l < 0 || k2 >= K || l2 >= L) return false;
-    const half = (P + ROAD_WIDTH) >> 1;
-    return vert ? open(k * P + 2, l * P + half) : open(k * P + half, l * P + 2);
+  const linkOpen = (col: number, row: number, vert: boolean): boolean => {
+    const k2 = vert ? col : col + 1;
+    const l2 = vert ? row + 1 : row;
+    if (col < 0 || row < 0 || k2 >= K || l2 >= L) return false;
+    const half = (period + ROAD_WIDTH) >> 1;
+    return vert ? open(col * period + 2, row * period + half) : open(col * period + half, row * period + 2);
   };
-  const degree = (k: number, l: number): number =>
-    (linkOpen(k, l, true) ? 1 : 0) + (linkOpen(k, l - 1, true) ? 1 : 0) + (linkOpen(k, l, false) ? 1 : 0) + (linkOpen(k - 1, l, false) ? 1 : 0);
+  const degree = (col: number, row: number): number =>
+    (linkOpen(col, row, true) ? 1 : 0) + (linkOpen(col, row - 1, true) ? 1 : 0) + (linkOpen(col, row, false) ? 1 : 0) + (linkOpen(col - 1, row, false) ? 1 : 0);
   const market = (i: number, j: number): boolean => i >= 0 && j >= 0 && i < nx && j < ny && dk[j * nx + i] === MARKET && !merged[j * nx + i];
   let blocks = 0;
-  for (let b = 0; b < nx * ny; b++) if (dk[b] === MARKET) blocks++;
+  for (let block = 0; block < nx * ny; block++) if (dk[block] === MARKET) blocks++;
   // candidates: vertical street k between blocks k-1 and k from crossing l to l+1, and across likewise
   const cands: [boolean, number, number][] = [];
-  for (let l = 0; l < L; l++)
-    for (let k = 1; k < K; k++) {
-      if (l + 1 < L && market(k - 1, l) && market(k, l)) cands.push([true, k, l]);
-      if (k + 1 < K && l >= 1 && market(k, l - 1) && market(k, l)) cands.push([false, k, l]);
+  for (let row = 0; row < L; row++)
+    for (let col = 1; col < K; col++) {
+      if (row + 1 < L && market(col - 1, row) && market(col, row)) cands.push([true, col, row]);
+      if (col + 1 < K && row >= 1 && market(col, row - 1) && market(col, row)) cands.push([false, col, row]);
     }
   const want = blocks >= 2 ? Math.max(1, Math.floor(blocks / MARKET_LANE_BLOCKS)) : 0;
   const out: Lane[] = [];
@@ -182,9 +182,9 @@ export function planLanes(map: GameMap, seed: number, nx: number, ny: number, si
     if (vert ? k >= K - 1 : l >= L - 1) continue;
     if ((k === si && l === sj) || (k2 === si && l2 === sj)) continue;
     if (!linkOpen(k, l, vert) || degree(k, l) < 3 || degree(k2, l2) < 3) continue;
-    const x = vert ? k * P : k * P + ROAD_WIDTH;
-    const y = vert ? l * P + ROAD_WIDTH : l * P;
-    const len = P - ROAD_WIDTH;
+    const x = vert ? k * period : k * period + ROAD_WIDTH;
+    const y = vert ? l * period + ROAD_WIDTH : l * period;
+    const len = period - ROAD_WIDTH;
     for (let yy = y; yy < y + (vert ? len : ROAD_WIDTH); yy++) for (let xx = x; xx < x + (vert ? ROAD_WIDTH : len); xx++) if (inBounds(map, xx, yy)) map.closed![yy * map.w + xx] = 1;
     out.push({ vert, x, y, len });
   }
@@ -204,16 +204,16 @@ export function planSpecials(seed: number, nx: number, ny: number, si: number, s
   let best = 1 << 30;
   for (let j = 0; j < ny; j++)
     for (let i = 0; i < nx; i++) {
-      const b = j * nx + i;
-      if (!inner(i, j) || merged[b] || dk[b] !== DOWNTOWN || (i === si && j === sj)) continue;
-      const d = (i - si) * (i - si) + (j - sj) * (j - sj) + nextInt(rng, 2);
-      if (d < best) {
-        best = d;
-        out.arcology = b;
+      const block = j * nx + i;
+      if (!inner(i, j) || merged[block] || dk[block] !== DOWNTOWN || (i === si && j === sj)) continue;
+      const score = (i - si) * (i - si) + (j - sj) * (j - sj) + nextInt(rng, 2);
+      if (score < best) {
+        best = score;
+        out.arcology = block;
       }
     }
   const longs: number[] = [];
-  for (let k = 0; k < merges.length; k++) if (!merges[k].park && dk[merges[k].j * nx + merges[k].i] === INDUSTRIAL) longs.push(k);
+  for (let index = 0; index < merges.length; index++) if (!merges[index].park && dk[merges[index].j * nx + merges[index].i] === INDUSTRIAL) longs.push(index);
   if (longs.length) out.yardMerge = longs[nextInt(rng, longs.length)];
   else {
     const singles: number[] = [];

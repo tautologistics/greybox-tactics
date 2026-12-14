@@ -124,14 +124,14 @@ export function policeHeat(world: World): void {
 export function groupCentre(world: World, group: number): [number, number] | null {
   let x = 0;
   let y = 0;
-  let n = 0;
+  let count = 0;
   for (const unit of world.units) {
     if (unit.kind !== HOSTILE || unit.group !== group || unit.hp <= 0) continue;
     x += unit.x;
     y += unit.y;
-    n++;
+    count++;
   }
-  return n ? [idiv(x, n), idiv(y, n)] : null;
+  return count ? [idiv(x, count), idiv(y, count)] : null;
 }
 
 /** Where the car stops: a road tile some way off, out of the squad's sight if it can be. */
@@ -147,8 +147,8 @@ export function arrivalTile(world: World, x: number, y: number): [number, number
     const ty = cy - hi + nextInt(world.rng, hi * 2 + 1);
     if (tx < 2 || ty < 2 || tx >= map.w - 2 || ty >= map.h - 2) continue;
     if (!isRoad(tx, ty, map) || isBlocked(map, tx, ty)) continue;
-    const d = dist(tx, ty, cx, cy);
-    if (d < lo || d > hi) continue;
+    const distance = dist(tx, ty, cx, cy);
+    if (distance < lo || distance > hi) continue;
     if (!world.vision.vis[ty * map.w + tx]) return [tx, ty];
     fallback ??= [tx, ty];
   }
@@ -186,13 +186,13 @@ export function dispatchPolice(world: World): void {
     const byTrain = world.opts.arrivals ? trainArrival(world, POLICE, size, group, dispatch.x, dispatch.y) : [];
     const car = world.opts.arrivals && !byTrain.length ? arrivalCar(world, cx, cy, VEHICLE.arriveFrom, CAR_POLICE, PAINT_POLICE) : null;
     const crew = byTrain.length ? byTrain : car ? crewCar(world, car, POLICE, size, group) : [];
-    for (let k = 0; k < size; k++) {
-      const unit = crew.length ? crew[k] : addUnit(world, POLICE, cx + ((k & 1) * 2 - 1) * 700 + (k >> 2) * 900, cy + (((k >> 1) & 1) * 2 - 1) * 700);
+    for (let index = 0; index < size; index++) {
+      const unit = crew.length ? crew[index] : addUnit(world, POLICE, cx + ((index & 1) * 2 - 1) * 700 + (index >> 2) * 900, cy + (((index >> 1) & 1) * 2 - 1) * 700);
       unit.group = group;
       if (lv >= 2) {
         // a hotter call brings heavier guns and body armour
         const kit = H.kit[lv];
-        unit.weapon = kit[k % kit.length];
+        unit.weapon = kit[index % kit.length];
         unit.inv = [unit.weapon];
         unit.hp = unit.maxHp = unit.maxHp + H.armour[lv];
       }
@@ -213,11 +213,11 @@ export function spotWanted(world: World, unit: Unit): Unit | null {
   let bd = Infinity;
   for (const agent of world.units) {
     if (agent.hp <= 0 || agent.kind === POLICE || agent.kind === CIVILIAN || !(policeFoe(world, agent) || policeKnows(world, unit.group, agent))) continue;
-    const d = dist(unit.x, unit.y, agent.x, agent.y);
+    const distance = dist(unit.x, unit.y, agent.x, agent.y);
     const reach = agent.kind === AGENT ? idiv(base * STANCES[agent.stance].noticed, 100) : base;
-    if (d >= bd || d > reach || !clearLine(world, unit, agent)) continue;
+    if (distance >= bd || distance > reach || !clearLine(world, unit, agent)) continue;
     best = agent;
-    bd = d;
+    bd = distance;
   }
   return best;
 }
@@ -231,8 +231,8 @@ export function sceneTile(world: World, x: number, y: number): [number, number] 
     const tx = cx - 18 + nextInt(world.rng, 37);
     const ty = cy - 18 + nextInt(world.rng, 37);
     if (tx < 2 || ty < 2 || tx >= map.w - 2 || ty >= map.h - 2 || isBlocked(map, tx, ty)) continue;
-    const d = dist(tx, ty, cx, cy);
-    if (d >= 5 && d <= 18) return [tx, ty];
+    const distance = dist(tx, ty, cx, cy);
+    if (distance >= 5 && distance <= 18) return [tx, ty];
   }
   return null;
 }
@@ -245,13 +245,13 @@ export function clearScene(world: World, unit: Unit, sq: PoliceSquad): void {
   const maxY = world.map.h * TILE;
   for (const other of world.units) {
     if (other.kind !== CIVILIAN || other.job || other.mood === FLEEING || other.react) continue;
-    const d = dist(other.x, other.y, sq.x, sq.y);
-    if (d >= P.cordon || dist(other.x, other.y, unit.x, unit.y) > P.clearReach) continue;
+    const distance = dist(other.x, other.y, sq.x, sq.y);
+    if (distance >= P.cordon || dist(other.x, other.y, unit.x, unit.y) > P.clearReach) continue;
     // already walking out past the line
     if (other.moving && dist(other.goalX, other.goalY, sq.x, sq.y) >= P.cordon) continue;
     const roll = hashInt(Math.imul(sq.group, 97) + other.id) % 100;
     let [dx, dy] = normalize(other.x - sq.x, other.y - sq.y);
-    if (d === 0) [dx, dy] = roll & 1 ? [ONE, 0] : [0, ONE];
+    if (distance === 0) [dx, dy] = roll & 1 ? [ONE, 0] : [0, ONE];
     const reach = P.cordon + 3000 + (roll % 6) * 1000;
     other.mood = CAUTIOUS;
     other.react = 1;
@@ -284,15 +284,15 @@ export function despawnSquad(world: World, sq: PoliceSquad): void {
 export function policeWatch(world: World, unit: Unit): void {
   if (world.posture[1] === 0) return;
   const heat = heatOf(world, unit.group);
-  const a = spotWanted(world, unit);
-  if (a) {
-    if (a.kind === AGENT) {
+  const wanted = spotWanted(world, unit);
+  if (wanted) {
+    if (wanted.kind === AGENT) {
       heat.meter = AWARE.max;
       heat.seen = world.tick;
-      heat.x = a.x;
-      heat.y = a.y;
+      heat.x = wanted.x;
+      heat.y = wanted.y;
     }
-    alertGroup(world, unit.group, a.x, a.y);
+    alertGroup(world, unit.group, wanted.x, wanted.y);
     return;
   }
   const base = typeOf(POLICE).spot;
@@ -300,16 +300,16 @@ export function policeWatch(world: World, unit: Unit): void {
   let gain = 0;
   for (const other of world.units) {
     if (other.kind !== AGENT || other.hp <= 0 || other.ride || other.stance === COVERT) continue;
-    const d = dist(unit.x, unit.y, other.x, other.y);
+    const distance = dist(unit.x, unit.y, other.x, other.y);
     const reach = idiv(base * STANCES[other.stance].noticed, 100);
-    if (d > reach) continue;
-    if (d > GANG.closeNotice && unit.fx * (other.x - unit.x) + unit.fy * (other.y - unit.y) < -idiv(d * ONE, 3)) continue;
+    if (distance > reach) continue;
+    if (distance > GANG.closeNotice && unit.fx * (other.x - unit.x) + unit.fy * (other.y - unit.y) < -idiv(distance * ONE, 3)) continue;
     if (!clearLine(world, unit, other)) continue;
-    let g = POLICE_AWARE.gainFar + idiv((POLICE_AWARE.gainNear - POLICE_AWARE.gainFar) * (reach - d), Math.max(1, reach));
-    if (!STANCES[other.stance].chase) g = idiv(g * POLICE_AWARE.readyPct, 100);
-    if (g <= 0) continue;
-    if (g > gain) {
-      gain = g;
+    let gained = POLICE_AWARE.gainFar + idiv((POLICE_AWARE.gainNear - POLICE_AWARE.gainFar) * (reach - distance), Math.max(1, reach));
+    if (!STANCES[other.stance].chase) gained = idiv(gained * POLICE_AWARE.readyPct, 100);
+    if (gained <= 0) continue;
+    if (gained > gain) {
+      gain = gained;
       sus = other;
     }
   }
@@ -355,7 +355,7 @@ export function policeThink(world: World, unit: Unit): void {
     return;
   }
   // suspicious: stop and look, the leader going over
-  const heat = world.heat.find((t) => t.group === unit.group);
+  const heat = world.heat.find((entry) => entry.group === unit.group);
   if (heat && heat.meter >= AWARE.suspect && !sq?.leaving && world.posture[1] !== 0) return suspiciousThink(world, unit, heat);
   if (sq && !sq.leaving && (world.tick + unit.id) % 10 === 0) clearScene(world, unit, sq);
   if (!sq || unit.moving || !isLeader(world, unit)) return;

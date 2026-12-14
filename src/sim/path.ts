@@ -8,53 +8,58 @@ import { isqrt } from './math.ts';
 const ORTHO = 10;
 const DIAG = 14;
 
+/**
+ * Min-heap of open A* nodes, ordered by estimated total cost, then by the
+ * estimate to the goal, then by tile index, so equal-cost routes always come
+ * out the same on every runtime. Parallel arrays rather than objects, so a
+ * search that pushes thousands of entries allocates nothing per entry.
+ */
 class Heap {
-  // entries packed as parallel arrays: f, h, node
-  f: number[] = [];
-  h: number[] = [];
-  n: number[] = [];
+  totalCost: number[] = [];
+  toGoal: number[] = [];
+  node: number[] = [];
   get size(): number {
-    return this.n.length;
+    return this.node.length;
   }
   private less(i: number, j: number): boolean {
-    if (this.f[i] !== this.f[j]) return this.f[i] < this.f[j];
-    if (this.h[i] !== this.h[j]) return this.h[i] < this.h[j];
-    return this.n[i] < this.n[j];
+    if (this.totalCost[i] !== this.totalCost[j]) return this.totalCost[i] < this.totalCost[j];
+    if (this.toGoal[i] !== this.toGoal[j]) return this.toGoal[i] < this.toGoal[j];
+    return this.node[i] < this.node[j];
   }
   private swap(i: number, j: number): void {
-    [this.f[i], this.f[j]] = [this.f[j], this.f[i]];
-    [this.h[i], this.h[j]] = [this.h[j], this.h[i]];
-    [this.n[i], this.n[j]] = [this.n[j], this.n[i]];
+    [this.totalCost[i], this.totalCost[j]] = [this.totalCost[j], this.totalCost[i]];
+    [this.toGoal[i], this.toGoal[j]] = [this.toGoal[j], this.toGoal[i]];
+    [this.node[i], this.node[j]] = [this.node[j], this.node[i]];
   }
-  push(f: number, h: number, n: number): void {
-    this.f.push(f);
-    this.h.push(h);
-    this.n.push(n);
-    let i = this.n.length - 1;
+  push(totalCost: number, toGoal: number, node: number): void {
+    this.totalCost.push(totalCost);
+    this.toGoal.push(toGoal);
+    this.node.push(node);
+    let i = this.node.length - 1;
     while (i > 0) {
-      const p = (i - 1) >> 1;
-      if (!this.less(i, p)) break;
-      this.swap(i, p);
-      i = p;
+      const parent = (i - 1) >> 1;
+      if (!this.less(i, parent)) break;
+      this.swap(i, parent);
+      i = parent;
     }
   }
   pop(): number {
-    const top = this.n[0];
-    const last = this.n.length - 1;
+    const top = this.node[0];
+    const last = this.node.length - 1;
     this.swap(0, last);
-    this.f.pop();
-    this.h.pop();
-    this.n.pop();
+    this.totalCost.pop();
+    this.toGoal.pop();
+    this.node.pop();
     let i = 0;
     for (;;) {
-      const l = 2 * i + 1;
-      const r = l + 1;
-      let m = i;
-      if (l < this.n.length && this.less(l, m)) m = l;
-      if (r < this.n.length && this.less(r, m)) m = r;
-      if (m === i) break;
-      this.swap(i, m);
-      i = m;
+      const left = 2 * i + 1;
+      const right = left + 1;
+      let smallest = i;
+      if (left < this.node.length && this.less(left, smallest)) smallest = left;
+      if (right < this.node.length && this.less(right, smallest)) smallest = right;
+      if (smallest === i) break;
+      this.swap(i, smallest);
+      i = smallest;
     }
     return top;
   }
@@ -74,13 +79,13 @@ let stamp = new Int32Array(0);
 let closedStamp = new Int32Array(0);
 let gen = 0;
 
-function ensureScratch(n: number): void {
-  if (scratchSize === n) return;
-  scratchSize = n;
-  gScore = new Int32Array(n);
-  came = new Int32Array(n);
-  stamp = new Int32Array(n);
-  closedStamp = new Int32Array(n);
+function ensureScratch(tiles: number): void {
+  if (scratchSize === tiles) return;
+  scratchSize = tiles;
+  gScore = new Int32Array(tiles);
+  came = new Int32Array(tiles);
+  stamp = new Int32Array(tiles);
+  closedStamp = new Int32Array(tiles);
   gen = 0;
 }
 
@@ -115,12 +120,12 @@ export function findPath(
   if (!map.roof) startLayer = goalLayer = 0;
   if (groundOnly) goalLayer = 0;
   if (isBlocked(map, gx, gy, goalLayer) || isBlocked(map, sx, sy, startLayer)) return null;
-  const N = map.w * map.h;
-  const start = tileIndex(map, sx, sy) + (startLayer ? N : 0);
-  const goal = tileIndex(map, gx, gy) + (goalLayer ? N : 0);
+  const planeSize = map.w * map.h;
+  const start = tileIndex(map, sx, sy) + (startLayer ? planeSize : 0);
+  const goal = tileIndex(map, gx, gy) + (goalLayer ? planeSize : 0);
   if (start === goal) return [start];
   const roofs = !!map.roof && !groundOnly;
-  ensureScratch(map.roof ? 2 * N : N);
+  ensureScratch(map.roof ? 2 * planeSize : planeSize);
   gen++;
   const heap = new Heap();
   gScore[start] = 0;
@@ -128,14 +133,14 @@ export function findPath(
   came[start] = -1;
   heap.push(octile(sx, sy, gx, gy), octile(sx, sy, gx, gy), start);
   let expanded = 0;
-  const visit = (cur: number, n: number, ng: number, nx: number, ny: number): void => {
-    if (closedStamp[n] === gen) return;
-    if (stamp[n] === gen && ng >= gScore[n]) return;
-    stamp[n] = gen;
-    gScore[n] = ng;
-    came[n] = cur;
-    const h = octile(nx, ny, gx, gy);
-    heap.push(ng + h, h, n);
+  const visit = (cur: number, next: number, nextCost: number, nx: number, ny: number): void => {
+    if (closedStamp[next] === gen) return;
+    if (stamp[next] === gen && nextCost >= gScore[next]) return;
+    stamp[next] = gen;
+    gScore[next] = nextCost;
+    came[next] = cur;
+    const toGoal = octile(nx, ny, gx, gy);
+    heap.push(nextCost + toGoal, toGoal, next);
   };
   while (heap.size > 0) {
     const cur = heap.pop();
@@ -146,17 +151,17 @@ export function findPath(
       if (stats) stats.expanded = expanded;
       return null;
     }
-    const up = cur >= N;
-    const t = up ? cur - N : cur;
-    const cx = t % map.w;
-    const cy = (t - cx) / map.w;
+    const up = cur >= planeSize;
+    const tile = up ? cur - planeSize : cur;
+    const cx = tile % map.w;
+    const cy = (tile - cx) / map.w;
     const cg = gScore[cur];
     // which roof this node is on (a landing node on the roof plane takes its roof)
-    const layer = up ? map.roof![t] || map.stair![t] : 0;
-    const base = up ? N : 0;
-    for (let d = 0; d < 16; d += 2) {
-      const dx = DIRS[d];
-      const dy = DIRS[d + 1];
+    const layer = up ? map.roof![tile] || map.stair![tile] : 0;
+    const base = up ? planeSize : 0;
+    for (let dir = 0; dir < 16; dir += 2) {
+      const dx = DIRS[dir];
+      const dy = DIRS[dir + 1];
       const nx = cx + dx;
       const ny = cy + dy;
       if (isBlocked(map, nx, ny, layer)) continue;
@@ -165,22 +170,22 @@ export function findPath(
       visit(cur, ny * map.w + nx + base, cg + (diag ? DIAG : ORTHO), nx, ny);
     }
     // stairs: a landing links the ground and its roof
-    if (roofs && map.stair![t]) visit(cur, up ? t : t + N, cg + CLIMB, cx, cy);
+    if (roofs && map.stair![tile]) visit(cur, up ? tile : tile + planeSize, cg + CLIMB, cx, cy);
   }
   if (stats) stats.expanded = expanded;
   if (closedStamp[goal] !== gen) return null;
   const out: number[] = [];
-  for (let c = goal; c !== -1; c = came[c]) out.push(c);
+  for (let node = goal; node !== -1; node = came[node]) out.push(node);
   out.reverse();
   return out;
 }
 
 /** The layer a findPath node is on (0 = ground, else the roof id). */
 export function nodeLayer(map: GameMap, node: number): number {
-  const N = map.w * map.h;
-  if (node < N) return 0;
-  const t = node - N;
-  return map.roof![t] || map.stair![t];
+  const planeSize = map.w * map.h;
+  if (node < planeSize) return 0;
+  const tile = node - planeSize;
+  return map.roof![tile] || map.stair![tile];
 }
 
 /**
@@ -196,23 +201,23 @@ export function smoothPath(
   tiles: number[],
   goalX: number,
   goalY: number,
-  r: number,
+  radius: number,
 ): number[] {
-  const N = map.w * map.h;
+  const planeSize = map.w * map.h;
   const out: number[] = [];
   let ax = startX;
   let ay = startY;
   let from = 0;
   for (let i = 1; i <= tiles.length; i++) {
     // a run ends where the plane changes (or at the end)
-    if (i < tiles.length && tiles[i] >= N === tiles[from] >= N) continue;
+    if (i < tiles.length && tiles[i] >= planeSize === tiles[from] >= planeSize) continue;
     const run = tiles.slice(from, i);
     const layer = nodeLayer(map, run[run.length - 1]);
     const last = i === tiles.length;
-    const endT = run[run.length - 1] % N;
+    const endT = run[run.length - 1] % planeSize;
     const ex = last ? goalX : tileCenter(endT % map.w);
     const ey = last ? goalY : tileCenter((endT - (endT % map.w)) / map.w);
-    smoothRun(map, ax, ay, run.map((n) => n % N), ex, ey, r, layer, out);
+    smoothRun(map, ax, ay, run.map((node) => node % planeSize), ex, ey, radius, layer, out);
     ax = ex;
     ay = ey;
     from = i;
@@ -227,25 +232,25 @@ function smoothRun(
   tiles: number[],
   goalX: number,
   goalY: number,
-  r: number,
+  radius: number,
   layer: number,
   out: number[],
 ): void {
   const pts: number[] = [];
   for (let i = 1; i < tiles.length - 1; i++) {
-    const t = tiles[i];
-    const tx = t % map.w;
-    pts.push(tileCenter(tx), tileCenter((t - tx) / map.w));
+    const tile = tiles[i];
+    const tx = tile % map.w;
+    pts.push(tileCenter(tx), tileCenter((tile - tx) / map.w));
   }
   pts.push(goalX, goalY);
   let ax = startX;
   let ay = startY;
   let i = 0;
-  const n = pts.length / 2;
-  while (i < n) {
+  const points = pts.length / 2;
+  while (i < points) {
     // advance j while the anchor can see point j
     let j = i;
-    while (j + 1 < n && segmentClear(map, ax, ay, pts[2 * (j + 1)], pts[2 * (j + 1) + 1], r, layer)) j++;
+    while (j + 1 < points && segmentClear(map, ax, ay, pts[2 * (j + 1)], pts[2 * (j + 1) + 1], radius, layer)) j++;
     out.push(pts[2 * j], pts[2 * j + 1]);
     ax = pts[2 * j];
     ay = pts[2 * j + 1];
