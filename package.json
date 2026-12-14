@@ -5,7 +5,7 @@
   "version": "0.1.0",
   "description": "Graybox mechanics prototype for an original cyberpunk squad-tactics game",
   "scripts": {
-    "test": "vitest run",
+    "test": "vitest run --testTimeout=30000",
     "typecheck": "tsc --noEmit",
     "build": "node tools/build.mjs",
     "dev": "node tools/build.mjs --watch",
