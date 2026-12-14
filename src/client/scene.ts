@@ -192,6 +192,11 @@ const FLASH_LIFE = 0.07;
 const FLASH_LIGHT = 40;
 const FLASH_REACH = 8;
 
+/** A building in the way fades to this opacity, over this many seconds, and back over the other. */
+const GHOST_OPACITY = 0.14;
+const GHOST_FADE_IN = 0.35;
+const GHOST_FADE_OUT = 0.5;
+
 export class Scene {
   scene = new THREE.Scene();
   renderer: THREE.WebGLRenderer;
@@ -281,8 +286,16 @@ export class Scene {
   private buildMesh!: THREE.InstancedMesh;
   /** Faint copies of buildings that stand between the camera and the squad. */
   private ghostMesh!: THREE.InstancedMesh;
-  /** 1 while a building is drawn as a ghost instead of solid. */
+  /** 1 while a building is drawn by the ghost mesh (fading or faded) instead of solid. */
   private boxGhost = new Uint8Array(0);
+  /** 1 while a building stands in the way and should fade out. */
+  private boxHit = new Uint8Array(0);
+  /** How far each building has faded, 0 solid to 1 a faint ghost. */
+  private boxFade = new Float32Array(0);
+  /** Buildings fading or faded: the only ones the per-frame fade looks at. */
+  private ghostActive = new Set<number>();
+  private ghostAlpha!: THREE.InstancedBufferAttribute;
+  private fadeClock = 0;
   private xrayFrame = 0;
   /** Fade buildings that hide the squad or a fight from the camera. */
   xray = true;
@@ -495,11 +508,19 @@ export class Scene {
     mesh.frustumCulled = false;
     this.mapGroup.add(mesh);
     this.boxGhost = new Uint8Array(boxes.length);
-    const ghost = new THREE.InstancedMesh(
-      geo,
-      new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.14, depthWrite: false }),
-      Math.max(1, boxes.length),
-    );
+    this.boxHit = new Uint8Array(boxes.length);
+    this.boxFade = new Float32Array(boxes.length);
+    this.ghostActive = new Set();
+    // ghosts fade in and out: each instance carries its own opacity
+    const ghostGeo = geo.clone();
+    this.ghostAlpha = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, boxes.length)).fill(1), 1);
+    ghostGeo.setAttribute('iAlpha', this.ghostAlpha);
+    const ghostMat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 1, depthWrite: false });
+    ghostMat.onBeforeCompile = (sh) => {
+      sh.vertexShader = 'attribute float iAlpha;\nvarying float vAlpha;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vAlpha = iAlpha;');
+      sh.fragmentShader = 'varying float vAlpha;\n' + sh.fragmentShader.replace('vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( diffuse, opacity * vAlpha );');
+    };
+    const ghost = new THREE.InstancedMesh(ghostGeo, ghostMat, Math.max(1, boxes.length));
     ghost.count = 0;
     ghost.frustumCulled = false;
     ghost.renderOrder = 6;
@@ -561,9 +582,6 @@ export class Scene {
     const ox = this.tmpP.x;
     const oy = this.tmpP.y;
     const oz = this.tmpP.z;
-    let changed = false;
-    let n = 0;
-    const col = this.tmpC;
     for (let i = 0; i < this.boxes.length; i++) {
       const b = this.boxes[i];
       const top = b.z / 10;
@@ -573,24 +591,50 @@ export class Scene {
           if (segHitsBox(ox, oy, oz, pts[p], pts[p + 1], pts[p + 2], b.x, 0, b.y, b.x + b.w, top, b.y + b.h)) hit = 1;
         }
       }
-      if (hit !== this.boxGhost[i]) {
-        this.boxGhost[i] = hit;
+      this.boxHit[i] = hit;
+      if (hit) this.ghostActive.add(i);
+    }
+  }
+
+  /**
+   * Ease each building in the way towards a faint ghost, and each one no longer in the way
+   * back to solid, every frame (smoothstep over GHOST_FADE_IN / GHOST_FADE_OUT seconds).
+   */
+  private fadeGhosts(dt: number): void {
+    if (!this.ghostMesh) return;
+    let changed = false;
+    let n = 0;
+    const col = this.tmpC;
+    for (const i of this.ghostActive) {
+      const want = this.boxHit[i] && this.boxState[i] > 0 ? 1 : 0;
+      let f = this.boxFade[i];
+      f = want ? Math.min(1, f + dt / GHOST_FADE_IN) : Math.max(0, f - dt / GHOST_FADE_OUT);
+      this.boxFade[i] = f;
+      const inGhost = f > 0 ? 1 : 0;
+      if (inGhost !== this.boxGhost[i]) {
+        this.boxGhost[i] = inGhost;
         this.placeBox(i);
         changed = true;
       }
-      if (hit) {
-        this.tmpM.compose(this.tmpP.set(b.x, 0, b.y), this.tmpQ.identity(), this.tmpS.set(b.w, top, b.h));
-        this.ghostMesh.setMatrixAt(n, this.tmpM);
-        this.buildMesh.getColorAt(i, col);
-        this.ghostMesh.setColorAt(n, col);
-        n++;
+      if (!inGhost) {
+        if (!want) this.ghostActive.delete(i);
+        continue;
       }
+      const b = this.boxes[i];
+      this.tmpM.compose(this.tmpP.set(b.x, 0, b.y), this.tmpQ.identity(), this.tmpS.set(b.w, b.z / 10, b.h));
+      this.ghostMesh.setMatrixAt(n, this.tmpM);
+      this.buildMesh.getColorAt(i, col);
+      this.ghostMesh.setColorAt(n, col);
+      const e = f * f * (3 - 2 * f);
+      this.ghostAlpha.setX(n, 1 - (1 - GHOST_OPACITY) * e);
+      n++;
     }
     if (changed) this.buildMesh.instanceMatrix.needsUpdate = true;
     this.ghostMesh.count = n;
     if (n) {
       this.ghostMesh.instanceMatrix.needsUpdate = true;
       if (this.ghostMesh.instanceColor) this.ghostMesh.instanceColor.needsUpdate = true;
+      this.ghostAlpha.needsUpdate = true;
     }
   }
 
@@ -1634,6 +1678,9 @@ export class Scene {
       }
     }
     if (this.xrayFrame++ % 3 === 0) this.updateXray(camera);
+    const now = performance.now();
+    this.fadeGhosts(this.fadeClock ? Math.min(0.1, (now - this.fadeClock) / 1000) : 0);
+    this.fadeClock = now;
     this.renderer.render(this.scene, camera);
   }
 
