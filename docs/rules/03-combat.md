@@ -2,7 +2,7 @@
 
 This chapter covers everything that happens once guns come out: who may shoot whom, how a shooter picks a target, when a line of fire is clear, how cover, height, movement and suppression change the chance to hit, how much a hit takes off, ammo and reloading, and what happens when someone goes down. It also covers the two things a shot does to the police side of the game (the shooter's wanted time and the squad's wanted points), but not how the police respond to them.
 
-Source: `src/sim/fighting.ts`, `src/sim/lineOfFire.ts`, `src/sim/cover.ts` (hit chance and cover), `src/sim/loadout.ts` (weapons carried, ammo), `src/content/combat.ts` (WEAPONS, UNIT_TYPES, FIGHT_PACE, ENEMY_RAMP, SUPPRESS, REACTION, HEIGHT, COVER_PENALTY), `src/content/agents.ts` (STAT_EFFECT), `src/sim/police.ts` (policeFoe, policeKnows, earnWanted), `src/sim/awareness.ts` (knowsAgent, alertGroup), `src/client/tuning.ts` (Tuning panel ids).
+Source: `src/sim/fighting.ts`, `src/sim/lineOfFire.ts`, `src/sim/cover.ts` (hit chance and cover), `src/sim/loadout.ts` (weapons carried, ammo), `src/content/combat.ts` (WEAPONS, UNIT_TYPES, FIGHT_PACE, ENEMY_RAMP, SUPPRESS, REACTION, HEIGHT, COVER_PENALTY), `src/content/agents.ts` (STAT_EFFECT), `src/sim/police.ts` (policeFoe, policeKnows, policeRecognises, policeHoldsFire, earnWanted), `src/sim/gangs.ts` (gangRecognises), `src/sim/awareness.ts` (alertGroup), `src/client/tuning.ts` (Tuning panel ids).
 
 Pointers to other chapters: how agents move in a fight (stepping into cover, Pursue bounding forward, helping squadmates, going back to their post) is chapter 2. How the police react to wanted agents and wanted points is chapter 5. Car damage, car fires, blasts from exploding cars and run-overs are chapter 6. How gangs and police come to be on alert, and how squads come to know the agents by sight, is the awareness material (gang and police awareness meters); this chapter only uses the results.
 
@@ -17,7 +17,7 @@ Combat is resolved once per tick (20 ticks a second), after every unit has thoug
    3. If its cooldown is above zero, the cooldown counts down by one tick and the unit does nothing else this tick. If this brings a running reload to zero, that gun's magazine is filled. If the unit is reloading a gun that is not the one in hand (a top-up of a spare), then every 10 ticks (on ticks where tick + unit id is a multiple of 10, **hard-coded** (src/sim/fighting.ts, resolveCombat)) it checks for a target, and if it finds one the spare's reload is abandoned (the spare keeps the rounds it had).
    4. Otherwise it chooses a target (see Choosing a target) and records it as its current target. If it has a target and is standing still, it also records the cover it holds against that target (display only; see Cover).
    5. No target: an agent with a Fire here order may fire at the bare spot (see Fire here at a bare spot). Otherwise, if the unit has had no target and fired no shot for `TOPUP_AFTER` ticks, it tops up its guns (see Ammo). Done for this tick.
-   6. With a target: the unit is marked busy this tick, picks the best gun for the target (see Choosing a gun), and then does one of: reload the gun in hand if it is empty and no better loaded gun reaches; swap guns; or fire if the gun in hand reaches the target.
+   6. With a target: the unit is marked busy this tick, picks the best gun for the target (see Choosing a gun), and then does one of: reload the gun in hand if it is empty and no better loaded gun reaches; swap guns; or fire if the gun in hand reaches the target. An officer about to fire may hold fire instead because of bystanders in the way; it then waits `POLICE_CROWD.pause` (see chapter 5, Holding fire near bystanders).
 
 The cooldown is one counter shared by firing, reloading, swapping guns and the reaction delay. Because a unit spends the tick on which the counter reaches zero doing nothing, the real gap from one action to the next is the cooldown plus one tick. For example a cooldown of 5 ticks means a shot every 6 ticks.
 
@@ -30,10 +30,10 @@ A shooter treats a target as an enemy by these checks, tried in this order. The 
 1. If either side is a civilian: not an enemy. Civilians never shoot and are never shot at on purpose.
 2. If the shooter is riding a vehicle and may not fire from it: not an enemy (nobody is). Anyone aboard a train may fire out of its windows. In a car, only an agent may fire, and only as a passenger, or as the driver once the car has stopped (speed 0); never from a wrecked car or a car that no longer exists. So gang members and officers never fire from cars.
 3. If the target rides a car that no longer exists: not an enemy. Otherwise people in cars and on trains can be targets (see Damage for how the vehicle shields them).
-4. Shooter is an officer: the target is an enemy if it is not an officer and either it is a police foe (below) or, for an agent, the officer's squad knows that agent by sight.
+4. Shooter is an officer: the target is an enemy if it is not an officer and either it is a police foe (below) or, for an agent, the officer recognises that agent (below).
 5. Shooter is an agent and target is an officer: an enemy if the agent is a police foe, or the officer is engaging agents (below).
 6. Target is an officer and the shooter is a gang member: an enemy if the gang member is a police foe.
-7. Shooter is a gang member and target is an agent: an enemy if the gang's side is not set to Hold fire or this gang member is alerted, and the gang squad knows the agent (below).
+7. Shooter is a gang member and target is an agent: an enemy if the gang's side is not set to Hold fire or this gang member is alerted, and this gang member recognises the agent (below).
 8. Otherwise: an enemy only if the shooter is an agent and the target is a gang member. Agents always count gang members as enemies, alerted or not.
 
 Everything not listed is not an enemy: agents never shoot agents, officers never shoot officers, and gang members never shoot gang members, even from a different gang.
@@ -43,8 +43,8 @@ Summary table (shooter in rows):
 | Shooter \ Target | Agent | Gang member | Officer |
 |---|---|---|---|
 | Agent | never | always | if this agent is a police foe, or the officer is engaging agents |
-| Gang member | if (gang side not Hold fire, or this member alerted) and its squad knows the agent | never | if this gang member is a police foe |
-| Officer | if the agent is a police foe, or the officer's squad knows the agent | if the gang member is a police foe | never |
+| Gang member | if (gang side not Hold fire, or this member alerted) and it recognises the agent | never | if this gang member is a police foe |
+| Officer | if the agent is a police foe, or the officer recognises the agent | if the gang member is a police foe | never |
 
 Terms used above:
 
@@ -52,7 +52,8 @@ Terms used above:
 - **Police foe**, for a gang member: the police are not corrupt, and the gang member is alerted or wanted.
 - **Police foe**, for an agent: the agent is wanted, or the police are corrupt and some living, alerted gang member currently has this agent as its target.
 - **A police squad knows an agent by sight**: the police side is not set to Stay out, and that squad's awareness meter is at `AWARE.know` (500 of 1000) or above (**tunable** `AWARE.know`, Tuning > Gangs > Awareness > "Knows you on sight at"; police use the gangs' threshold). Only agents can be known this way.
-- **A gang squad knows an agent**: the agent is not in Covert stance, or the agent's wanted timer is running, or the squad's awareness meter is at `AWARE.know` or above.
+- **An officer recognises an agent**: its squad knows the agent by sight and, if the agent is Covert and not a police foe, the agent is within `POLICE_AWARE.covertRecognise` of the officer's notice reach (chapter 5, spotting).
+- **A gang member recognises an agent**: the agent is not in Covert stance, or the agent's wanted timer is running, or the agent is in the core of the member's zone, or the squad's awareness meter is at `AWARE.know` or above and, for a face the squad already knew, the agent is within `AWARE.covertRecognise` of the member's notice reach (chapter 4, Noticing agents).
 - **An officer is engaging agents** (police rules added 2026-12-14): the officer is alerted, and either its current target is an agent (any agent, not necessarily the one asking) or its squad knows this agent by sight.
 
 Switches that change these rules:
@@ -68,7 +69,7 @@ Why:
 - Drive-bys (decisions.md, 2026-12-13 "Cars: damage, run-overs, drive-bys, arrivals"): an agent may fire from a car as a passenger, or as the driver once stopped; riders are targetable.
 - Trains (decisions.md, 2026-12-13 "Trains part two"): anyone aboard shoots out and can be shot.
 
-Code: `src/sim/lineOfFire.ts` isEnemy, policeEngaging, firesFromCar; `src/sim/police.ts` wantedBy, policeFoe, policeKnows; `src/sim/awareness.ts` knowsAgent; `src/sim/gangs.ts` gangFighting; `src/sim/orders.ts` (attack command).
+Code: `src/sim/lineOfFire.ts` isEnemy, policeEngaging, firesFromCar; `src/sim/police.ts` wantedBy, policeFoe, policeKnows, policeRecognises; `src/sim/gangs.ts` gangRecognises; `src/sim/gangs.ts` gangFighting; `src/sim/orders.ts` (attack command).
 
 ## Choosing a target
 

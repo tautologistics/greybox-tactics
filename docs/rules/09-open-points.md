@@ -58,4 +58,3 @@ list. Found 2026-12-14.
 ## Design questions
 - **Covert on patrol** never stops to fight or fires (ch. 2.10).
 - **Engage** is left as it is while Chris thinks it over (2026-12-14).
-- **Recognition range only applies to spotting.** A remembered Covert agent is recognised only up close (ch. 4 Noticing agents, ch. 5), but once a squad is alerted for another reason, such as a noise, its members still shoot that agent from full weapon range while the meter is at 500 or more (ch. 4 Who gangs shoot). Should targeting use the shorter range too?

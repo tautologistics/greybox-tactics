@@ -237,6 +237,12 @@ export const AWARE = {
    * the range, not the time (Chris, 2026-12-14).
    */
   covertRecognise: 50,
+  /**
+   * A member hunting a noise or an event, not anyone it knows, notices agents
+   * only this far: percent of its usual range (Chris, 2026-12-14: "kind of
+   * like tunnel vision"). The seed of diversions: a blast, a crash, a crowd.
+   */
+  distractedPct: 60,
 };
 
 /**
@@ -264,6 +270,31 @@ export const POLICE_AWARE = {
   forget: 900,
   /** As AWARE.covertRecognise, for officers. */
   covertRecognise: 50,
+  /** As AWARE.distractedPct, for officers working a scene (not hunting anyone,
+   *  and not suspicious of an agent). */
+  distractedPct: 60,
+};
+
+/**
+ * Police hold back from shooting near bystanders (Chris, 2026-12-14: "cops
+ * will try to avoid civilian casualties"; gangs are "more indiscriminate").
+ * Bystanders near the target, or near the line of fire short of it, make an
+ * officer who's ready to shoot hold fire some of the time instead. Distances
+ * mm, times ticks.
+ */
+export const POLICE_CROWD = {
+  /** A bystander this close to the target counts. */
+  near: 3000,
+  /** A bystander this close to the line of fire, between officer and target, counts. */
+  lane: 1200,
+  /** Chance (percent) of holding fire, per bystander counted. */
+  perPerson: 20,
+  /** A fleeing bystander counts this much, percent of a calm one: a running crowd is harder to shoot past. */
+  fleeingPct: 200,
+  /** The chance of holding fire never goes above this, so a crowd slows police but never stops them. */
+  maxHold: 80,
+  /** An officer who holds fire waits this long before trying again. */
+  pause: 10,
 };
 
 /** Gangs on the street. Distances mm, speeds mm per tick, times ticks. */

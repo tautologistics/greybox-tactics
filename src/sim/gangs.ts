@@ -120,9 +120,6 @@ export function chasePoint(world: World, unit: Unit, x: number, y: number): void
  * street, except to a watchful squad, whose meter fills while it watches one.
  */
 export function hostileWatch(world: World, unit: Unit): void {
-  // a lookout on watch makes less of its height than one already alerted
-  const bonus = viewBonus(floorOf(world, unit));
-  const base = UNIT_TYPES[1].spot + (unit.post && !unit.alert ? idiv(bonus * LOOKOUT.spotPct, 100) : bonus) * TILE;
   const heat = heatOf(world, unit.group);
   const keen = watchful(world, unit.group);
   const nest = zoneOf(world, unit.group);
@@ -134,16 +131,10 @@ export function hostileWatch(world: World, unit: Unit): void {
     if (agent.kind !== AGENT || agent.hp <= 0 || agent.ride) continue;
     const distance = dist(unit.x, unit.y, agent.x, agent.y);
     const lvl = nest ? zoneLevelAt(nest, agent.x, agent.y) : 0;
-    let reach = idiv(base * STANCES[agent.stance].noticed, 100);
-    if (lvl >= 1) reach = idiv(reach * ZONE.reachPct, 100);
+    const reach = gangReach(world, unit, agent, lvl);
     if (distance > reach || distance >= kd) continue;
-    // too close to a guarded zone's heart: attacked on sight, Covert or not
-    // a Covert agent known only from before is recognised only up close
     const remembered = heat.meter >= AWARE.know;
-    // a face the squad already knew (knownAt set) is only placed up close until it's forgotten;
-    // suspicion that has just reached `know` still recognises from the usual range
-    const placed = heat.knownAt === undefined || distance <= idiv(reach * AWARE.covertRecognise, 100);
-    const knows = lvl >= 3 || agent.stance !== COVERT || agent.wanted > world.tick || (remembered && placed);
+    const knows = gangRecognises(world, unit, agent, distance, lvl, reach);
     // remembered but too far to be sure: no suspicion either, so watching from afar can't renew it
     if (!knows && remembered) continue;
     if (!knows && !keen && lvl === 0) continue;
@@ -179,6 +170,52 @@ export function hostileWatch(world: World, unit: Unit): void {
     heat.knownAt = world.tick;
     alertGroup(world, unit.group, sus.x, sus.y);
   }
+}
+
+/**
+ * A gang member busy with something else (hunting a noise or an event it
+ * doesn't tie to anyone it knows) watches that, not the faces around it
+ * (Chris, 2026-12-14: "kind of like tunnel vision"). Looking into a suspicious
+ * agent is not a distraction: that agent is what it's watching.
+ */
+export function gangDistracted(world: World, unit: Unit): boolean {
+  if (!unit.alert) return false;
+  const heat = world.heat.find((entry) => entry.group === unit.group);
+  return !heat || heat.meter < AWARE.know;
+}
+
+/** How far this gang member notices that agent: its sight (with height), the
+ *  agent's stance, its guarded zone, and whether it's distracted. `lvl` is the
+ *  agent's depth in the member's zone. */
+export function gangReach(world: World, unit: Unit, agent: Unit, lvl: number): number {
+  // a lookout on watch makes less of its height than one already alerted
+  const bonus = viewBonus(floorOf(world, unit));
+  const base = UNIT_TYPES[1].spot + (unit.post && !unit.alert ? idiv(bonus * LOOKOUT.spotPct, 100) : bonus) * TILE;
+  let reach = idiv(base * STANCES[agent.stance].noticed, 100);
+  if (lvl >= 1) reach = idiv(reach * ZONE.reachPct, 100);
+  if (gangDistracted(world, unit)) reach = idiv(reach * AWARE.distractedPct, 100);
+  return reach;
+}
+
+/**
+ * The member takes this agent for an enemy from where it stands: the agent is
+ * in the core of its zone, not Covert, wanted, or a face the squad knows. A
+ * face it already knew (knownAt set) is placed only within covertRecognise of
+ * the usual reach until it's forgotten; suspicion that has just reached `know`
+ * still places them from the usual reach. Used both for spotting and for
+ * choosing whom to shoot, so a remembered Covert agent isn't fired on from
+ * further than they'd be recognised.
+ */
+export function gangRecognises(world: World, unit: Unit, agent: Unit, distance?: number, lvl?: number, reach?: number): boolean {
+  if (agent.stance !== COVERT || agent.wanted > world.tick) return true;
+  const nest = zoneOf(world, unit.group);
+  const depth = lvl ?? (nest ? zoneLevelAt(nest, agent.x, agent.y) : 0);
+  if (depth >= 3) return true;
+  const heat = world.heat.find((entry) => entry.group === unit.group);
+  if (!heat || heat.meter < AWARE.know) return false;
+  if (heat.knownAt === undefined) return true;
+  const far = distance ?? dist(unit.x, unit.y, agent.x, agent.y);
+  return far <= idiv((reach ?? gangReach(world, unit, agent, depth)) * AWARE.covertRecognise, 100);
 }
 
 /** A suspicious squad stops to look at what it saw, and its leader goes over. */

@@ -173,6 +173,9 @@ Sight range, per hostile:
 | Pursue | 125% | 30 m | `stance.pursue.noticed` ("Pursue: noticed from") |
 
 - Times 200% if the agent is inside this hostile's own zone (level 1 or deeper).
+- Times 60% while the hostile is distracted (**tunable** `AWARE.distractedPct`, Tuning > Gangs > Awareness > "Sight while distracted"): it is alerted but its squad's meter is below "knows" (500), so it is hunting a noise or an event rather than anyone it knows. A squad looking into a suspicious agent is not distracted: that agent is what it is watching. Distraction shrinks sight for spotting, for suspicion and for the recognition range used when choosing whom to shoot.
+
+Why (distraction, 2026-12-14): Chris: "investigating some activity or event should also be considered a distraction and reduce the ability to recognize because it's not their main focus. It's kind of like tunnel vision to some extent." Meant as the seed of diversion tactics (a remote blast, a crash, a gathered crowd); see ideas.md.
 
 For each living agent on foot (not in a car or on a train):
 
@@ -198,7 +201,7 @@ Why: "A Covert agent passes for someone on the street, except to a watchful squa
 
 Why, confirmed 2026-12-14: Covert means weapons concealed. Police ignore it, gangs on site (a guarded compound) escalate, and ordinary street gangs do not recognise Covert agents. Chris: "No, only on-site gangs." A real disguise that would also fool gangs is a later idea (.context/ideas.md).
 
-Code: src/sim/gangs.ts hostileWatch; src/sim/awareness.ts watchful, knowsAgent; src/sim/lineOfFire.ts viewBonus, clearLine.
+Code: src/sim/gangs.ts hostileWatch, gangReach, gangRecognises, gangDistracted; src/sim/awareness.ts watchful; src/sim/lineOfFire.ts viewBonus, clearLine.
 
 ## The awareness meter
 
@@ -347,12 +350,12 @@ Why: "Draining starts 2 s after the last sighting once the hunt has stopped (25 
 
 Why (forgetting, 2026-12-14): Chris: "gangs should also have the same cooldown with an ability to recognize previously engaged agents", and Covert should not change the cooldown: "what instead should reduce the range at which that recognition occurs ... but it doesn't speed up that cooldown's progress".
 
-Code: src/sim/awareness.ts coolHeat.
+Code: src/sim/awareness.ts coolHeat; recognition and distraction in src/sim/gangs.ts gangRecognises, gangReach, gangDistracted.
 
 ## Who gangs shoot
 
 - A gang member only picks targets while alerted.
-- It shoots an agent only if its squad recognises that agent: the agent is not Covert, or is wanted (fired within 20 s), or the squad's meter is at 500 or more. Under the Hold fire posture it also needs to be alerted (which it already must be to pick a target).
+- It shoots an agent only if it recognises that agent from where it stands, by the same test as spotting (Noticing agents, step 3): the agent is not Covert, or is wanted (fired within 20 s), or stands in the core of this squad's zone, or the squad's meter is at 500 or more and, for a face the squad already knew, the agent is within the short Covert recognition range (`AWARE.covertRecognise` of the member's reach, which shrinks further while it is distracted). So a remembered Covert agent is not shot at from further than they would be recognised (Chris, 2026-12-14: "Yes, I think so"). Under the Hold fire posture it also needs to be alerted (which it already must be to pick a target).
 - It shoots police officers while its own side is fighting them: the gang member is alerted or wanted and police are not corrupt (see Gangs and police).
 - It never shoots civilians or other gang members.
 - Among valid targets in range with a clear line of fire, it scores each as tactics x threat minus (100 - tactics) x distance / 10. Gang tactics is 25 (**tunable** `gang.tactics`, Tuning > Gangs > Fighting > "Target sense"). Target choice is the same for everyone who fights and is covered with combat.
@@ -362,7 +365,7 @@ So an alerted squad that only heard a noise holds fire on a Covert agent standin
 
 Agents, for their part, count every gang member as an enemy, alerted or not. An agent in Engage or Pursue opens fire on any gang member in range, which alerts that squad.
 
-Code: src/sim/lineOfFire.ts isEnemy; src/sim/awareness.ts knowsAgent; src/sim/fighting.ts pickTarget, shoot.
+Code: src/sim/lineOfFire.ts isEnemy; src/sim/gangs.ts gangRecognises; src/sim/fighting.ts pickTarget, shoot.
 
 ## Word between gangs
 

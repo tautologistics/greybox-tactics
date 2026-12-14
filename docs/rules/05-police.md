@@ -190,7 +190,7 @@ Each officer on foot looks every 4 ticks (5 times a second, staggered by unit id
 An officer spots the nearest unit that meets all of these:
 - alive, and not an officer or a civilian;
 - either a police foe (see "Who fights whom": wanted, or under Shoot on sight any agent or gang member, a gang member with guns out unless police are corrupt, or with corrupt police an agent a gang is fighting) or an agent the officer's squad knows by sight (meter at 500 or more, see next section);
-- within reach: for an agent, the officer's sight range times the agent's stance factor; for anyone else, the plain sight range. A Covert agent who is not a foe (recognised only from before) is spotted only within half that reach, 5.85 m with the defaults (**tunable** `POLICE_AWARE.covertRecognise`, Tuning > Police > Awareness > "Recognises Covert agents within", 50%);
+- within reach: for an agent, the officer's sight range times the agent's stance factor; for anyone else, the plain sight range. Times 60% while the officer is distracted (**tunable** `POLICE_AWARE.distractedPct`, Tuning > Police > Awareness > "Sight while distracted"): it is not on alert, its squad is working a scene (not leaving), and the squad's meter is below "suspicious" (250), so it is watching the scene rather than the faces around it. This shorter reach applies to spotting, to suspicion (next section) and to the Covert recognition range used when choosing whom to shoot. A Covert agent who is not a foe (recognised only from before) is spotted only within half that reach, 5.85 m with the defaults (**tunable** `POLICE_AWARE.covertRecognise`, Tuning > Police > Awareness > "Recognises Covert agents within", 50%);
 - in a clear line of sight (walls, levels).
 
 There is no facing limit here: a wanted unit is spotted whichever way the officer faces. Units in cars are not excluded.
@@ -272,7 +272,7 @@ Whether a shooter may treat a target as an enemy (isEnemy), for the cases involv
 
 1. Civilians are never enemies and never shoot.
 2. Someone riding may fire only if allowed from the car (agents as passengers, or the driver of a stopped car; anyone aboard a train). Officers riding a car never fire.
-3. **An officer shooting** at anyone who is not an officer: an enemy if the target is a police foe, or the officer's squad knows the target by sight (agents only).
+3. **An officer shooting** at anyone who is not an officer: an enemy if the target is a police foe, or the officer recognises the target (policeRecognises): its squad knows the target by sight (agents only) and, for a Covert agent who is not a foe, the agent is within the short recognition range above. So a remembered Covert agent is not shot at from further than they'd be recognised.
 4. **An agent shooting at an officer**: an enemy only if the agent is a police foe itself (wanted, or under Shoot on sight, or with corrupt police a gang is fighting it), or the officer is going after agents (policeEngaging).
 5. **A gang member shooting at an officer**: an enemy if the gang member is a police foe.
 
@@ -291,7 +291,26 @@ Consequences:
 
 Why: "Agents count an officer as an enemy only while that agent is wanted (policeFoe), or while the officer is going after agents: shooting at one, or alert with its squad knowing the agent (policeEngaging in lineOfFire.ts). Recognition alone (policeKnows) no longer makes agents open fire. Police still shoot agents they know by sight" (decisions.md, 2026-12-14). Chris: "Engagement with police would be if there's an active, like, wanted level, or a police the actor actively engages". "Took ... the agent's own wanted time for who agents may fire on" (same entry). An attack order "makes its target fair game regardless" (decisions.md, 2026-12-13 Police).
 
-Code: lineOfFire.ts isEnemy, policeEngaging, canHit; police.ts policeFoe, wantedBy, policeKnows; fighting.ts pickTarget.
+Code: lineOfFire.ts isEnemy, policeEngaging, canHit; police.ts policeFoe, wantedBy, policeKnows, policeRecognises; fighting.ts pickTarget.
+
+## Holding fire near bystanders
+
+Police try to avoid hurting bystanders; gangs and agents do not hold back like this (Chris, 2026-12-14: "large crowds and crowds running away should make police not 100%, but more hesitant to shoot or engage immediately. Whereas gangs or rival agents are more indiscriminate... cops will try to avoid civilian casualties").
+
+Each time an officer is ready to fire (target chosen, gun in hand loaded and in reach), it first counts the bystanders in the way. A living civilian on foot counts if it is:
+- within 3 m of the target (**tunable** `POLICE_CROWD.near`, Tuning > Police > Crowd control > "Bystander near the target within"), or
+- within 1.2 m of the straight line from the officer to the target, somewhere between the two (**tunable** `POLICE_CROWD.lane`, "Bystander in the line of fire within").
+
+A calm bystander counts 1; a fleeing one counts 2 (**tunable** `POLICE_CROWD.fleeingPct`, "A fleeing bystander counts", 200%). The officer then holds fire with a chance of 20% per bystander counted (**tunable** `POLICE_CROWD.perPerson`, "Hesitation per bystander"), never more than 80% (**tunable** `POLICE_CROWD.maxHold`, "Most hesitation"). Holding fire means no shot this time and a wait of 0.5 s (10 ticks, **tunable** `POLICE_CROWD.pause`, "Wait after holding fire") before trying again, with the usual one tick on top (see chapter 3, The combat pass each tick).
+
+The roll is a hash of the tick and the officer's id, not the shared random stream, so it does not shift other random choices.
+
+Consequences with default numbers:
+- One calm bystander near the target: the officer holds 20% of the time. Two fleeing: 80%.
+- Four or more bystanders (or two running away): the officer fires on about one try in five, roughly one shot every 2.6 s instead of its gun's normal pace. A crowd slows police down but never stops them.
+- Officers still choose targets, take cover and hunt as usual; only the trigger waits.
+
+Code: police.ts bystandersInWay, policeHoldsFire; fighting.ts resolveCombat.
 
 ## Police and gangs; corrupt police
 

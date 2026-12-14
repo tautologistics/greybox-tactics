@@ -1,7 +1,7 @@
 // Fighting: choosing a target, firing (bursts, cooldowns, suppression),
 // damage, and the tick's combat pass for everyone who carries a gun.
 
-import { DUTY, ENEMY_RAMP, FIGHT_PACE, POLICE_RESPONSE, STANCES, SUPPRESS, SWITCH_TICKS, TOPUP_AFTER, WEAPONS } from '../content/combat.ts';
+import { DUTY, ENEMY_RAMP, FIGHT_PACE, POLICE_CROWD, POLICE_RESPONSE, STANCES, SUPPRESS, SWITCH_TICKS, TOPUP_AFTER, WEAPONS } from '../content/combat.ts';
 import { RAIL_RIDE, VEHICLE } from '../content/vehicles.ts';
 import { alertGroup, hearShot } from './awareness.ts';
 import { carDamage } from './carDamage.ts';
@@ -12,7 +12,7 @@ import { bestWeapon, dropWeapons, longestReach, startReload, topUp } from './loa
 import { tileOf } from './map.ts';
 import { dist, idiv, normalize } from './math.ts';
 import { inZone, zoneTarget } from './mission.ts';
-import { earnWanted } from './police.ts';
+import { earnWanted, policeHoldsFire } from './police.ts';
 import { stopHere } from './riding.ts';
 import { nextInt } from './rng.ts';
 import { unitById } from './spawning.ts';
@@ -293,6 +293,12 @@ export function resolveCombat(world: World): void {
       unit.cooldown = SWITCH_TICKS;
       continue;
     }
-    if (rangeAt(world, unit, target, WEAPONS[unit.weapon].range) >= dist(unit.x, unit.y, target.x, target.y)) shoot(world, unit, target);
+    if (rangeAt(world, unit, target, WEAPONS[unit.weapon].range) < dist(unit.x, unit.y, target.x, target.y)) continue;
+    // police hold back from shooting near bystanders; gangs don't
+    if (unit.kind === POLICE && policeHoldsFire(world, unit, target)) {
+      unit.cooldown = POLICE_CROWD.pause;
+      continue;
+    }
+    shoot(world, unit, target);
   }
 }

@@ -3,12 +3,12 @@
 // height advantage of shooting from above.
 
 import { HEIGHT } from '../content/combat.ts';
-import { knowsAgent } from './awareness.ts';
 import { rangeAt } from './cover.ts';
 import { longestReach } from './loadout.ts';
 import { type GameMap, isBlocked, layerHeight, tileOf } from './map.ts';
 import { dist, idiv } from './math.ts';
-import { policeFoe, policeKnows } from './police.ts';
+import { gangRecognises } from './gangs.ts';
+import { policeFoe, policeKnows, policeRecognises } from './police.ts';
 import { type Mover, TRAIN, trainsAt } from './transit.ts';
 import { AGENT, CIVILIAN, HOSTILE, POLICE, type Unit } from './unit.ts';
 import { vehicleById } from './vehicle.ts';
@@ -21,13 +21,13 @@ export function isEnemy(world: World, shooter: Unit, target: Unit): boolean {
   if (shooter.ride && !firesFromCar(world, shooter)) return false;
   if (target.ride > 0 && !vehicleById(world, target.ride)) return false;
   // police go after anyone seen shooting, and those wanted fight back
-  if (shooter.kind === POLICE) return target.kind !== POLICE && (policeFoe(world, target) || policeKnows(world, shooter.group, target));
+  if (shooter.kind === POLICE) return target.kind !== POLICE && (policeFoe(world, target) || policeRecognises(world, shooter, target));
   // agents fight police only while wanted, or when an officer is going after
   // them: shooting at an agent, or out hunting agents its squad recognises
   // (Chris, 2026-12-14: recognition alone is no reason to open fire)
   if (target.kind === POLICE && shooter.kind === AGENT) return policeFoe(world, shooter) || policeEngaging(world, target, shooter);
   if (target.kind === POLICE) return policeFoe(world, shooter) || policeKnows(world, target.group, shooter);
-  if (shooter.kind === HOSTILE && target.kind === AGENT) return (world.posture[0] !== 0 || shooter.alert > 0) && knowsAgent(world, shooter.group, target);
+  if (shooter.kind === HOSTILE && target.kind === AGENT) return (world.posture[0] !== 0 || shooter.alert > 0) && gangRecognises(world, shooter, target);
   return shooter.kind === AGENT && target.kind === HOSTILE;
 }
 

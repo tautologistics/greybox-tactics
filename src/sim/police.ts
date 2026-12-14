@@ -2,7 +2,7 @@
 // squads to a scene, holding a cordon, hunting wanted agents, and leaving once
 // it is quiet.
 
-import { AWARE, GANG, PACE, POLICE_AWARE, POLICE_HEAT, POLICE_RESPONSE, STANCES, SUPPRESS } from '../content/combat.ts';
+import { AWARE, GANG, PACE, POLICE_AWARE, POLICE_CROWD, POLICE_HEAT, POLICE_RESPONSE, STANCES, SUPPRESS } from '../content/combat.ts';
 import { EVENT_KINDS } from '../content/events.ts';
 import { PAINT_POLICE, VEHICLE } from '../content/vehicles.ts';
 import { alertGroup, heatOf } from './awareness.ts';
@@ -40,6 +40,72 @@ export function policeKnows(world: World, group: number, agent: Unit): boolean {
   if (agent.kind !== AGENT || world.posture[1] === 0) return false;
   const heat = world.heat.find((heat) => heat.group === group);
   return !!heat && heat.meter >= AWARE.know;
+}
+
+/**
+ * An officer busy at a scene (not hunting anyone, and its squad not suspicious
+ * of an agent) watches the scene, not the faces around it (Chris, 2026-12-14:
+ * investigating an event is "kind of like tunnel vision").
+ */
+export function policeDistracted(world: World, officer: Unit): boolean {
+  if (officer.alert) return false;
+  const sq = world.squads.find((squad) => squad.group === officer.group);
+  if (!sq || sq.leaving) return false;
+  const heat = world.heat.find((entry) => entry.group === officer.group);
+  return !heat || heat.meter < AWARE.suspect;
+}
+
+/** How far this officer notices someone: its sight, the agent's stance, and
+ *  whether it's distracted. */
+export function policeReach(world: World, officer: Unit, other: Unit): number {
+  const base = typeOf(POLICE).spot;
+  let reach = other.kind === AGENT ? idiv(base * STANCES[other.stance].noticed, 100) : base;
+  if (policeDistracted(world, officer)) reach = idiv(reach * POLICE_AWARE.distractedPct, 100);
+  return reach;
+}
+
+/** The officer recognises this agent from where it stands: the squad knows
+ *  the face, and a Covert one is placed only within covertRecognise of the
+ *  usual reach. Used for spotting and for choosing whom to shoot. */
+export function policeRecognises(world: World, officer: Unit, agent: Unit): boolean {
+  if (!policeKnows(world, officer.group, agent)) return false;
+  if (agent.stance !== COVERT || policeFoe(world, agent)) return true;
+  return dist(officer.x, officer.y, agent.x, agent.y) <= idiv(policeReach(world, officer, agent) * POLICE_AWARE.covertRecognise, 100);
+}
+
+/**
+ * How many bystanders are in the way of this officer's shot: near the target,
+ * or near the line of fire short of it. 100 per calm bystander, a fleeing one
+ * counting POLICE_CROWD.fleeingPct.
+ */
+export function bystandersInWay(world: World, officer: Unit, target: Unit): number {
+  const dx = target.x - officer.x;
+  const dy = target.y - officer.y;
+  const len = Math.max(1, dist(officer.x, officer.y, target.x, target.y));
+  let weight = 0;
+  for (const other of world.units) {
+    if (other.kind !== CIVILIAN || other.hp <= 0 || other.ride) continue;
+    let counts = dist(other.x, other.y, target.x, target.y) <= POLICE_CROWD.near;
+    if (!counts) {
+      const along = idiv((other.x - officer.x) * dx + (other.y - officer.y) * dy, len);
+      counts = along > 0 && along < len && Math.abs(idiv((other.x - officer.x) * dy - (other.y - officer.y) * dx, len)) <= POLICE_CROWD.lane;
+    }
+    if (counts) weight += other.mood === FLEEING ? POLICE_CROWD.fleeingPct : 100;
+  }
+  return weight;
+}
+
+/**
+ * An officer ready to shoot holds fire this time for the bystanders in the
+ * way: a chance of perPerson percent each, up to maxHold, so a crowd slows
+ * police without stopping them. Gangs never hold back like this. The roll is
+ * a hash of the tick and the officer, not the shared random stream.
+ */
+export function policeHoldsFire(world: World, officer: Unit, target: Unit): boolean {
+  const weight = bystandersInWay(world, officer, target);
+  if (!weight) return false;
+  const chance = Math.min(POLICE_CROWD.maxHold, idiv(weight * POLICE_CROWD.perPerson, 100));
+  return hashInt(world.tick * 7919 + officer.id) % 100 < chance;
 }
 
 /** Someone phoned it in: send a squad, or bring the one already nearby. */
@@ -200,15 +266,16 @@ export function dispatchPolice(world: World): void {
 /** The nearest wanted unit this officer can see, or agent the squad knows by sight. */
 export function spotWanted(world: World, unit: Unit): Unit | null {
   if (world.posture[1] === 0) return null;
-  const base = typeOf(POLICE).spot;
   let best: Unit | null = null;
   let bd = Infinity;
   for (const agent of world.units) {
-    if (agent.hp <= 0 || agent.kind === POLICE || agent.kind === CIVILIAN || !(policeFoe(world, agent) || policeKnows(world, unit.group, agent))) continue;
+    if (agent.hp <= 0 || agent.kind === POLICE || agent.kind === CIVILIAN) continue;
+    const foe = policeFoe(world, agent);
+    if (!foe && !policeKnows(world, unit.group, agent)) continue;
     const distance = dist(unit.x, unit.y, agent.x, agent.y);
-    let reach = agent.kind === AGENT ? idiv(base * STANCES[agent.stance].noticed, 100) : base;
+    let reach = policeReach(world, unit, agent);
     // a Covert agent they only remember is recognised only up close
-    if (agent.kind === AGENT && agent.stance === COVERT && !policeFoe(world, agent)) reach = idiv(reach * POLICE_AWARE.covertRecognise, 100);
+    if (!foe && agent.kind === AGENT && agent.stance === COVERT) reach = idiv(reach * POLICE_AWARE.covertRecognise, 100);
     if (distance >= bd || distance > reach || !clearLine(world, unit, agent)) continue;
     best = agent;
     bd = distance;
@@ -293,13 +360,12 @@ export function policeWatch(world: World, unit: Unit): void {
     alertGroup(world, unit.group, wanted.x, wanted.y);
     return;
   }
-  const base = typeOf(POLICE).spot;
   let sus: Unit | null = null;
   let gain = 0;
   for (const other of world.units) {
     if (other.kind !== AGENT || other.hp <= 0 || other.ride || other.stance === COVERT) continue;
     const distance = dist(unit.x, unit.y, other.x, other.y);
-    const reach = idiv(base * STANCES[other.stance].noticed, 100);
+    const reach = policeReach(world, unit, other);
     if (distance > reach) continue;
     if (distance > GANG.closeNotice && unit.fx * (other.x - unit.x) + unit.fy * (other.y - unit.y) < -idiv(distance * ONE, 3)) continue;
     if (!clearLine(world, unit, other)) continue;

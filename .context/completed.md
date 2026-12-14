@@ -1,5 +1,8 @@
 # Completed
 
+- 2026-12-14: Remembered Covert agents aren't shot at beyond recognition range;
+  gangs hunting a noise and police at a scene see only 60% as far; police hold
+  fire some of the time near bystanders, gangs don't (test/distraction.test.ts).
 - 2026-12-14: Gangs forget faces 45 s after first recognising the agents or
   last being shot at; Covert agents they (or police) remember are recognised
   only within half the usual range, and Covert no longer speeds forgetting

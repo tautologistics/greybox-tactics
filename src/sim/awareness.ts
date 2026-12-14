@@ -37,14 +37,6 @@ export function refreshVision(world: World): void {
   for (const inc of world.incidents) senseIncident(world, inc);
 }
 
-/** A hostile squad takes an agent for one of the squad: any agent not in Covert
- *  stance or who fired lately, and anyone once the squad knows them by sight. */
-export function knowsAgent(world: World, group: number, agent: Unit): boolean {
-  if (agent.stance !== COVERT || agent.wanted > world.tick) return true;
-  const heat = world.heat.find((heat) => heat.group === group);
-  return !!heat && heat.meter >= AWARE.know;
-}
-
 /** Put a squad on alert, heading for (x, y). `known`: they saw or were hit by
  *  the agents, so they know them by sight for a while; a noise alone sends them
  *  to look without knowing who they're after. */
