@@ -206,7 +206,9 @@ export function spotWanted(world: World, unit: Unit): Unit | null {
   for (const agent of world.units) {
     if (agent.hp <= 0 || agent.kind === POLICE || agent.kind === CIVILIAN || !(policeFoe(world, agent) || policeKnows(world, unit.group, agent))) continue;
     const distance = dist(unit.x, unit.y, agent.x, agent.y);
-    const reach = agent.kind === AGENT ? idiv(base * STANCES[agent.stance].noticed, 100) : base;
+    let reach = agent.kind === AGENT ? idiv(base * STANCES[agent.stance].noticed, 100) : base;
+    // a Covert agent they only remember is recognised only up close
+    if (agent.kind === AGENT && agent.stance === COVERT && !policeFoe(world, agent)) reach = idiv(reach * POLICE_AWARE.covertRecognise, 100);
     if (distance >= bd || distance > reach || !clearLine(world, unit, agent)) continue;
     best = agent;
     bd = distance;

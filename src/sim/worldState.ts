@@ -263,7 +263,8 @@ export interface Heat {
   fed: number;
   /** When this squad last passed word to other gangs. */
   told?: number;
-  /** Police: when the squad last came to know the agents (saw one wanted, or
-   *  its meter filled); recognition starts to wear off POLICE_AWARE.forget after. */
+  /** When the squad came to know the agents (police: saw one wanted, or
+   *  recognised one by suspicion; gangs: first recognition, or last engaged by
+   *  them); recognition starts to wear off `forget` after (AWARE, POLICE_AWARE). */
   knownAt?: number;
 }

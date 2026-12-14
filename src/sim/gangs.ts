@@ -138,7 +138,14 @@ export function hostileWatch(world: World, unit: Unit): void {
     if (lvl >= 1) reach = idiv(reach * ZONE.reachPct, 100);
     if (distance > reach || distance >= kd) continue;
     // too close to a guarded zone's heart: attacked on sight, Covert or not
-    const knows = lvl >= 3 || heat.meter >= AWARE.know || agent.stance !== COVERT || agent.wanted > world.tick;
+    // a Covert agent known only from before is recognised only up close
+    const remembered = heat.meter >= AWARE.know;
+    // a face the squad already knew (knownAt set) is only placed up close until it's forgotten;
+    // suspicion that has just reached `know` still recognises from the usual range
+    const placed = heat.knownAt === undefined || distance <= idiv(reach * AWARE.covertRecognise, 100);
+    const knows = lvl >= 3 || agent.stance !== COVERT || agent.wanted > world.tick || (remembered && placed);
+    // remembered but too far to be sure: no suspicion either, so watching from afar can't renew it
+    if (!knows && remembered) continue;
     if (!knows && !keen && lvl === 0) continue;
     // a wide forward view, except at very close range
     if (distance > GANG.closeNotice && unit.fx * (agent.x - unit.x) + unit.fy * (agent.y - unit.y) < -idiv(distance * ONE, 3)) continue;
@@ -168,7 +175,10 @@ export function hostileWatch(world: World, unit: Unit): void {
   if (world.tick - heat.fed < 4 && heat.fed) return;
   heat.fed = world.tick;
   heat.meter = Math.min(AWARE.max, heat.meter + gain);
-  if (heat.meter >= AWARE.max) alertGroup(world, unit.group, sus.x, sus.y);
+  if (heat.meter >= AWARE.max) {
+    heat.knownAt = world.tick;
+    alertGroup(world, unit.group, sus.x, sus.y);
+  }
 }
 
 /** A suspicious squad stops to look at what it saw, and its leader goes over. */
@@ -298,6 +308,7 @@ export function gangWord(world: World): void {
       if (!groupCentre(world, warning.group)) continue;
       const heat = heatOf(world, warning.group);
       if (heat.meter < GANG_WORD.meter) heat.meter = GANG_WORD.meter;
+      heat.knownAt ??= world.tick; // knows them by word from now
       heat.seen = world.tick;
       heat.x = warning.x;
       heat.y = warning.y;
@@ -370,6 +381,7 @@ export function gangBackup(world: World): void {
   }
   const heat = heatOf(world, group);
   heat.meter = AWARE.max;
+  heat.knownAt = world.tick;
   heat.seen = world.tick;
   heat.x = lead.lastX;
   heat.y = lead.lastY;

@@ -190,7 +190,7 @@ Each officer on foot looks every 4 ticks (5 times a second, staggered by unit id
 An officer spots the nearest unit that meets all of these:
 - alive, and not an officer or a civilian;
 - either a police foe (see "Who fights whom": wanted, or under Shoot on sight any agent or gang member, a gang member with guns out unless police are corrupt, or with corrupt police an agent a gang is fighting) or an agent the officer's squad knows by sight (meter at 500 or more, see next section);
-- within reach: for an agent, the officer's sight range times the agent's stance factor; for anyone else, the plain sight range;
+- within reach: for an agent, the officer's sight range times the agent's stance factor; for anyone else, the plain sight range. A Covert agent who is not a foe (recognised only from before) is spotted only within half that reach, 5.85 m with the defaults (**tunable** `POLICE_AWARE.covertRecognise`, Tuning > Police > Awareness > "Recognises Covert agents within", 50%);
 - in a clear line of sight (walls, levels).
 
 There is no facing limit here: a wanted unit is spotted whichever way the officer faces. Units in cars are not excluded.
@@ -247,22 +247,22 @@ Code: police.ts policeWatch, policeKnows; awareness.ts heatOf, awareness; client
 
 Every tick (coolHeat) each squad's meter that is above 0 is handled in this order:
 
-1. **Forgetting (police only).** If the squad has a `knownAt` mark, the wanted level is 0, and more than 45 s (900 ticks) have passed since `knownAt` (**tunable** `POLICE_AWARE.forget`, Tuning > Police > Awareness > "Recognition wears off after"), the meter drains every tick, even while officers can see the agents and even while the squad is hunting. The drain is 2 per tick (**tunable** `AWARE.decay`, Tuning > Gangs > Awareness > "Cooling rate"), or 150% of that, 3 per tick, while every living agent on foot (not riding) is Covert (**tunable** `POLICE_AWARE.covertForget`, Tuning > Police > Awareness > "Forgetting speed in Covert"). When the meter reaches 0 the `knownAt` mark is cleared: the agents are strangers again. Nothing else is done for this squad this tick.
+1. **Forgetting.** If the squad has a `knownAt` mark, the wanted level is 0, and more than 45 s (900 ticks) have passed since `knownAt` (**tunable** `POLICE_AWARE.forget`, Tuning > Police > Awareness > "Recognition wears off after"), the meter drains by 2 per tick (**tunable** `AWARE.decay`, Tuning > Gangs > Awareness > "Cooling rate"), even while officers can see the agents and even while the squad is hunting. Stance does not change this speed; Covert instead shortens the range recognition works at (see "What police notice"). When the meter reaches 0 the `knownAt` mark is cleared: the agents are strangers again. Nothing else is done for this squad this tick. Gangs follow the same rule with their own values (chapter 4, Cooling).
 2. **Holding while hunting.** Otherwise, if any living member of the squad is on alert and the meter is at 500 or more, it does not drain.
 3. **Ordinary cooling.** Otherwise, once the squad has not seen an agent for 2 s (40 ticks) (**tunable** `AWARE.hold`, Tuning > Gangs > Awareness > "Memory before cooling"), the meter drains by 2 per tick (`AWARE.decay`).
 
 Timings with the defaults:
-- From 1000 to below 500 takes about 12.5 s at 2 per tick, or about 8.4 s in Covert at 3 per tick. To 0 takes 25 s, or about 16.7 s in Covert.
-- The 45 s clock counts from the last time the squad saw an agent while that agent was a foe (usually wanted). It only runs out while the wanted level is 0, which needs every point drained (see "Wanted points"). So after a shooting, an agent stays recognised at least until the stars are gone and 45 s have passed since police last saw it wanted, then about 12.5 s more (8.4 s in Covert) until it drops below 500.
+- From 1000 to below 500 takes about 12.5 s at 2 per tick; to 0 takes 25 s.
+- The 45 s clock counts from the last time the squad saw an agent while that agent was a foe (usually wanted). It only runs out while the wanted level is 0, which needs every point drained (see "Wanted points"). So after a shooting, an agent stays recognised at least until the stars are gone and 45 s have passed since police last saw it wanted, then about 12.5 s more until it drops below 500.
 - While the wanted level is above 0 the forgetting rule never applies, but the ordinary rules do: out of sight and not hunting, the meter still cools.
 
 Whenever the meter reaches 0, by either drain, the `knownAt` mark is cleared, so a later recognition starts a fresh 45 s.
 
 While there is a wanted level only the forgetting rule is held back; ordinary out-of-sight cooling still applies.
 
-The HUD's KNOWN countdown (time until Covert agents can pass that squad again) is worked out as 2 s of hold plus the meter above 500 at 2 per tick. It does not account for the forgetting rule (no hold, and 3 per tick in Covert), so for police it can be off.
+The HUD's KNOWN countdown (time until Covert agents can pass that squad again) is worked out as 2 s of hold plus the meter above 500 at 2 per tick. It does not account for the forgetting rule (no hold), so it can be off.
 
-Why: "Recognition wears off (Chris, 2026-12-14)" (content comment). Chris: "I'd also like to have a cooldown period on police recognition of observed agents... being in covert mode should accelerate that a little bit." The decision: "once wantedLevel is 0 and POLICE_AWARE.forget (900 ticks, 45 s) has passed since knownAt, the meter drains by AWARE.decay per tick even in view; POLICE_AWARE.covertForget (150%) while every agent on foot is Covert. knownAt clears when the meter hits 0." "Took 'active wanted level' to mean the squad's wanted level (wantedLevel > 0) for the forgetting clock" (decisions.md, 2026-12-14 Police as a threat; recognition wears off). Also: "Seeing a recognised but not wanted agent alerts the squad but no longer refills the meter, so recognition can lapse" (same entry).
+Why: "Recognition wears off (Chris, 2026-12-14)" (content comment). Chris: "I'd also like to have a cooldown period on police recognition of observed agents... being in covert mode should accelerate that a little bit." The decision: "once wantedLevel is 0 and POLICE_AWARE.forget (900 ticks, 45 s) has passed since knownAt, the meter drains by AWARE.decay per tick even in view; knownAt clears when the meter hits 0." Covert first sped the forgetting up (150%); the same day Chris changed it: "what instead should reduce the range at which that recognition occurs, so that it reduces the chance of being recognized at a distance until the cooldown is complete, but it doesn't speed up that cooldown's progress." "Took 'active wanted level' to mean the squad's wanted level (wantedLevel > 0) for the forgetting clock" (decisions.md, 2026-12-14 Police as a threat; recognition wears off). Also: "Seeing a recognised but not wanted agent alerts the squad but no longer refills the meter, so recognition can lapse" (same entry).
 
 Code: awareness.ts coolHeat, awareness; worldState.ts Heat.knownAt; client/status.ts updateAware.
 

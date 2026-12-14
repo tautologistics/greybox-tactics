@@ -180,8 +180,8 @@ For each living agent on foot (not in a car or on a train):
 2. Skip if no nearer than an agent already found to be recognised this look.
 3. Decide whether the agent is recognised. It is if any of these holds:
    - it stands in the core of this squad's zone (level 3);
-   - the squad's meter is at or above the "knows" level, 500 (**tunable** `AWARE.know`, Tuning > Gangs > Awareness > "Knows you on sight at");
    - it is not in Covert stance;
+   - the squad's meter is at or above the "knows" level, 500 (**tunable** `AWARE.know`, Tuning > Gangs > Awareness > "Knows you on sight at"), and, if the squad already knew the agents (it has a known-since time, see Cooling), the agent is within half the reach above, 5.4 m for a Covert agent with the defaults (**tunable** `AWARE.covertRecognise`, Tuning > Gangs > Awareness > "Recognises Covert agents within", 50%). A meter that has just reached 500 by suspicion has no known-since time yet, so it recognises from the usual reach. A Covert agent the squad remembers but who is further than that is skipped altogether: it is neither recognised nor a suspect, so watching from afar does not renew the squad's memory;
    - it is wanted, which for agents means it fired a shot within the last 20 s (**tunable** `POLICE.wanted`, Tuning > Police > Wanted > "Wanted for"; the same window police use) or became wanted another way, such as running someone over.
 4. A Covert agent who is not recognised is skipped unless the squad is watchful (has a living lookout, or is the mission's group) or the agent is inside this squad's zone.
 5. Facing: beyond 4 m (**tunable** `GANG.closeNotice`, Tuning > Gangs > Noticing > "Notice all round within"), the hostile sees only a wide arc in front. An agent is out of view when the angle from the hostile's facing is more than about 109.5 degrees either side (cosine below minus one third), so there is a blind wedge of about 141 degrees behind (**hard-coded**, src/sim/gangs.ts, hostileWatch). Within 4 m, facing does not matter.
@@ -275,7 +275,7 @@ What happens, in order:
 3. Every living hostile or officer of that group, including lookouts and anyone riding:
    - If not yet alerted: becomes alerted, its top speed and speed become 4.4 m/s, any move order is dropped, and (unless it is reloading) it cannot fire for its first-shot delay: (1.2 s + (unit id x 7 mod 13) ticks) x the reaction factor. The base is 1.2 s, 24 ticks (**tunable** `REACTION.base`, Tuning > Everyone > Reaction > "First-shot delay"); the spread is up to 0.6 s, 12 ticks (**tunable** `REACTION.spread`, Tuning > Everyone > Reaction > "Extra delay, up to"). A delay already longer is kept.
    - Its last-seen point becomes the alert point, and its alert time becomes now. Already-alerted members get this update too.
-4. If the squad now knows the agents and is a gang: its meter is set to 1000, and the sighting time and point are updated.
+4. If the squad now knows the agents and is a gang: the sighting time and point are updated. The meter is set to 1000, and the squad's known-since time to now, only if the squad was struck or has no known-since time yet (it did not know the agents before). Seeing an agent it already knows does not refill the meter, so recognition wears off on schedule (see Cooling); being shot at or hit renews it.
 
 A noise alone alerts a squad without raising its meter, so it hunts the spot but does not attack Covert agents it then sees unless they are recognised for some other reason.
 
@@ -329,7 +329,7 @@ Code: src/sim/gangs.ts hostileThink, chasePoint; src/sim/cover.ts seekCover.
 Every tick, after all hostiles have thought, each meter above 0 may drain:
 
 1. A squad is "hunting" while any living member (gang or police) of that group is alerted.
-2. Police records whose recognition is wearing off follow chapter 5's rule (they drain even in view; this branch applies only to records with a known-since time, which only police set).
+2. Forgetting. If the squad has a known-since time and more than 45 s (900 ticks) have passed since it (**tunable** `AWARE.forget`, Tuning > Gangs > Awareness > "Recognition wears off after"), the meter drains by `AWARE.decay` every tick, even while members can see the agents and even while the squad is hunting. When it reaches 0 the known-since time is cleared and the agents are strangers again. Nothing else is done for this squad this tick. Stance does not change this speed; Covert instead shortens the range recognition works at (see Noticing agents). Police records follow the same rule with their own values, and only while the wanted level is 0 (chapter 5).
 3. A hunting squad whose meter is at "knows" (500) or more does not drain.
 4. Otherwise, once more than 2 s (40 ticks) have passed since the squad last saw the agents (**tunable** `AWARE.hold`, Tuning > Gangs > Awareness > "Memory before cooling"), the meter drops by 2 points a tick, 40 a second (**tunable** `AWARE.decay`, Tuning > Gangs > Awareness > "Cooling rate"), down to 0.
 
@@ -337,11 +337,15 @@ Consequences with default numbers:
 
 - After a fight, the hunt must end first (25 s with nothing seen, 50 s for zone squads) and then 2 s more before draining starts.
 - From full: 12.5 s to fall below "knows" (Covert agents pass again), 25 s to reach 0.
+- A squad that recognised the agents keeps knowing them for 45 s from its first recognition or the last time it was shot at or hit, then about 12.5 s more to fall below "knows", whatever it sees in that time.
+- The known-since time is set by a first recognition, a struck alert, a suspicion feed reaching 1000, word arriving (if not set already) and a backup squad being created; it is cleared when the meter reaches 0.
 - A squad alerted only by noise, with its meter below 500, drains as normal even while hunting.
 - "Last saw" is updated by a suspicious look, by any alert that knows the agents (including every sighting of a recognised agent), by word arriving, and when a backup squad is created.
 - With the cooling rate set to 0, meters never drain.
 
 Why: "Draining starts 2 s after the last sighting once the hunt has stopped (25 s without a target)" (decisions.md, 2026-12-13, Awareness as a per-gang meter).
+
+Why (forgetting, 2026-12-14): Chris: "gangs should also have the same cooldown with an ability to recognize previously engaged agents", and Covert should not change the cooldown: "what instead should reduce the range at which that recognition occurs ... but it doesn't speed up that cooldown's progress".
 
 Code: src/sim/awareness.ts coolHeat.
 
@@ -378,7 +382,7 @@ Sending (every 0.5 s, 10 ticks, **hard-coded**, src/sim/gangs.ts, gangWord; off 
 Arriving (checked every tick):
 
 1. If the receiving squad has no living members, the warning is dropped.
-2. Its meter is raised to at least 700 (**tunable** `GANG_WORD.meter`, Tuning > Gangs > Passing word > "Word gives awareness"), which is above "knows", so it recognises the agents on sight from then on, Covert or not. Its last sighting becomes the reported point and time now, so the 2 s memory and then the normal cooling apply (700 falls below 500 after 2 s + 5 s).
+2. Its meter is raised to at least 700 (**tunable** `GANG_WORD.meter`, Tuning > Gangs > Passing word > "Word gives awareness"), which is above "knows", so it recognises the agents on sight from then on, Covert or not. Its last sighting becomes the reported point and time now, and its known-since time becomes now if it had none, so the 2 s memory and then the normal cooling apply (700 falls below 500 after 2 s + 5 s).
 3. If it is a "come and help" warning, the squad is set off at the reported point, knowing the agents (meter to 1000).
 4. The HUD shows "Word is out: N more gangs know your faces." for the warnings that arrived on that tick.
 
@@ -408,7 +412,7 @@ Every 0.5 s (10 ticks):
 6. By train if a train on the map still has to stop at a platform within 30 m of the lead's last-seen point (**fixed** `RAIL_RIDE.arriveNear` (src/content/vehicles.ts)). They ride to that platform, get off and walk to the point.
 7. Otherwise by car: a gang car (purple) starts on a road about 70 m away (**tunable** `VEHICLE.arriveFrom`, Tuning > Traffic > Arrivals > "Police and gang cars start") and drives to the lead's last-seen point. If no start spot or route is found, no backup is sent this time.
 8. The crew is 3 (**tunable** `GANG_BACKUP.squad`, Tuning > Traffic > Arrivals > "Gang members per car"), made like any hostile (health, weapon rotation).
-9. The backup count and `nextGang` go up by one. Each crew member's last-seen point is the lead's; the new squad's meter is set to 1000 with the sighting at that point.
+9. The backup count and `nextGang` go up by one. Each crew member's last-seen point is the lead's; the new squad's meter is set to 1000 with the sighting at that point and its known-since time now.
 10. When a car arrives and unloads, the squad is set off at the first living rider's last-seen point, knowing the agents. Train arrivals are not set off on arrival; they walk to the point with whatever meter they have left.
 
 While riding, crew members do not watch, and no member is alerted, so the new squad's meter cools like any other (2 s, then 2 points a tick). A car arrival restores it to 1000 on unloading; a train arrival does not.

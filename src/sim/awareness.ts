@@ -69,9 +69,14 @@ export function alertGroup(world: World, group: number, x: number, y: number, kn
     unit.alertTick = world.tick;
   }
   if (known && group < 1000) {
-    // a hostile squad that's been set off knows the agents by sight for a while
+    // a hostile squad that's been set off knows the agents by sight for a
+    // while: from first recognition, renewed each time the agents engage it
+    // (shoot at or hit one of them); just seeing them again doesn't renew it
     const heat = heatOf(world, group);
-    heat.meter = AWARE.max;
+    if (struck || heat.knownAt === undefined) {
+      heat.meter = AWARE.max;
+      heat.knownAt = world.tick;
+    }
     heat.seen = world.tick;
     heat.x = x;
     heat.y = y;
@@ -97,9 +102,10 @@ export function watchful(world: World, group: number): boolean {
 
 /**
  * Drain each squad's meter once it has stopped hunting and nobody sees the
- * agents. Police recognition also wears off while they watch, once the wanted
- * level is back to 0 and POLICE_AWARE.forget has passed since they came to know the agents,
- * faster while the whole squad is Covert.
+ * agents. Recognition also wears off while they watch: `forget` after the squad
+ * came to know the agents or was last engaged by them (AWARE for gangs,
+ * POLICE_AWARE for police, where a wanted level holds it off). Covert doesn't
+ * speed this up; it shortens the range they recognise from (covertRecognise).
  */
 export function coolHeat(world: World): void {
   if (!world.heat.length) return;
@@ -108,13 +114,12 @@ export function coolHeat(world: World): void {
   // while there is a wanted level (any agent wanted, or points not yet drained)
   // police don't forget faces in view; out of sight they still cool as usual
   const anyWanted = wantedLevel(world) > 0;
-  let allCovert = true;
-  for (const unit of world.units) if (unit.kind === AGENT && unit.hp > 0 && !unit.ride && unit.stance !== COVERT) allCovert = false;
-  const policeDrain = allCovert ? idiv(AWARE.decay * POLICE_AWARE.covertForget, 100) : AWARE.decay;
   for (const heat of world.heat) {
     if (!heat.meter) continue;
-    if (heat.knownAt !== undefined && !anyWanted && world.tick - heat.knownAt > POLICE_AWARE.forget) {
-      heat.meter = Math.max(0, heat.meter - policeDrain);
+    const police = heat.group >= 1000;
+    const rules = police ? POLICE_AWARE : AWARE;
+    if (heat.knownAt !== undefined && !(police && anyWanted) && world.tick - heat.knownAt > rules.forget) {
+      heat.meter = Math.max(0, heat.meter - AWARE.decay);
       if (!heat.meter) heat.knownAt = undefined; // a stranger again
       continue;
     }

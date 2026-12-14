@@ -224,6 +224,19 @@ export const AWARE = {
   decay: 2,
   /** A suspicious squad's leader walks over until this close to what it saw. */
   investigate: 6000,
+  /**
+   * Recognition wears off (Chris, 2026-12-14, "gangs should also have the same
+   * cooldown"): this many ticks after the squad came to know the agents, or
+   * was last engaged by them (shot at or hit), the meter drains by `decay` a
+   * tick even while they watch. Seeing an agent again doesn't renew it.
+   */
+  forget: 900,
+  /**
+   * Until it has worn off, a Covert agent (not wanted) is recognised only this
+   * close: percent of the range the squad would notice them from. Covert cuts
+   * the range, not the time (Chris, 2026-12-14).
+   */
+  covertRecognise: 50,
 };
 
 /**
@@ -249,8 +262,8 @@ export const POLICE_AWARE = {
    * while officers can see them, so the agents become strangers again.
    */
   forget: 900,
-  /** Drain speed, percent of normal, while every agent on foot is Covert. */
-  covertForget: 150,
+  /** As AWARE.covertRecognise, for officers. */
+  covertRecognise: 50,
 };
 
 /** Gangs on the street. Distances mm, speeds mm per tick, times ticks. */

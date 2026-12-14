@@ -1,6 +1,7 @@
-// When agents treat police as a threat, and how police recognition of agents wears off.
+// When agents treat police as a threat, and how police and gang recognition of agents wears off.
 import { describe, expect, it } from 'vitest';
 import { AWARE, POLICE_AWARE, STANCES } from '../src/content/combat.ts';
+import { HOSTILE, ONE } from '../src/sim/index.ts';
 import { POLICE, createWorld, heatOf, issue, makeVision, step, tileCenter, type GameMap, type Unit, type World } from '../src/sim/index.ts';
 import { isEnemy } from '../src/sim/lineOfFire.ts';
 
@@ -94,10 +95,79 @@ describe('police recognition', () => {
     expect(ticksUntilForgotten(r)).toBeGreaterThan(0);
   });
 
-  it('wears off faster while the squad is Covert', () => {
+  it('a remembered Covert agent is recognised only up close; Covert does not speed up forgetting', () => {
+    const near = (m: number): boolean => {
+      const r = street();
+      const heat = heatOf(r.w, r.c.group);
+      heat.meter = AWARE.max;
+      heat.knownAt = r.w.tick;
+      issue(r.w, { t: 'stance', ids: [r.a.id], stance: COVERT });
+      r.a.x = r.c.x - m * 1000;
+      r.a.cooldown = 1e7;
+      for (let i = 0; i < 20; i++) step(r.w);
+      return r.c.alert === 1;
+    };
+    // police notice Covert agents from 45% of 26 m; remembered ones only from half that
+    expect(near(4)).toBe(true);
+    expect(near(9)).toBe(false);
     const engage = ticksUntilForgotten(recognised(1));
     const covert = ticksUntilForgotten(recognised(COVERT));
-    expect(covert).toBeGreaterThan(0);
-    expect(covert).toBeLessThan(engage);
+    expect(Math.abs(covert - engage)).toBeLessThan(20);
+  });
+});
+
+describe('gang recognition', () => {
+  /** A Covert agent and an unarmed gang pair (group 5) that knows it from a fight just now. */
+  function gang(m: number): { w: World; a: Unit; hs: Unit[] } {
+    const w = createWorld({ seed: 3, agents: 1, civilians: 0, incidents: false, size: 64 });
+    w.map = openMap(64, 32);
+    w.vision = makeVision(w.map);
+    const a = w.units[0];
+    a.hp = a.maxHp = 1e7;
+    a.cooldown = 1e7;
+    issue(w, { t: 'stance', ids: [a.id], stance: COVERT });
+    const hs: Unit[] = [];
+    for (const ty of [16, 18]) {
+      issue(w, { t: 'spawn', kind: HOSTILE, x: tileCenter(30), y: tileCenter(ty) });
+      const h = w.units[w.units.length - 1];
+      h.group = 5;
+      h.weapon = -1;
+      h.inv = [];
+      h.idle = 1e9;
+      h.fx = -ONE;
+      h.fy = 0;
+      hs.push(h);
+    }
+    a.x = hs[0].x - m * 1000;
+    a.y = hs[0].y;
+    a.postX = a.x;
+    a.postY = a.y;
+    const heat = heatOf(w, 5);
+    heat.meter = AWARE.max;
+    heat.knownAt = w.tick;
+    heat.seen = w.tick;
+    return { w, a, hs };
+  }
+
+  it('a remembered Covert agent is recognised only up close', () => {
+    const near = gang(3);
+    for (let i = 0; i < 20; i++) step(near.w);
+    expect(near.hs[0].alert).toBe(1);
+    const far = gang(8); // inside the 10.8 m Covert notice range, outside half of it
+    for (let i = 0; i < 20; i++) step(far.w);
+    expect(far.hs[0].alert).toBe(0);
+  });
+
+  it('wears off while they watch', () => {
+    const { w, a, hs } = gang(3);
+    let t = 0;
+    while (heatOf(w, 5).meter >= AWARE.know && t++ < 2000) step(w);
+    expect(t).toBeGreaterThan(AWARE.forget - 40);
+    expect(t).toBeLessThan(AWARE.forget + 400);
+    // a Covert agent they no longer know walks past
+    for (let i = 0; i < 300; i++) step(w);
+    expect(heatOf(w, 5).meter).toBe(0);
+    expect(a.hp).toBe(a.maxHp);
+    expect(hs.every((h) => h.hp > 0)).toBe(true);
   });
 });

@@ -1,13 +1,17 @@
 # Completed
 
+- 2026-12-14: Gangs forget faces 45 s after first recognising the agents or
+  last being shot at; Covert agents they (or police) remember are recognised
+  only within half the usual range, and Covert no longer speeds forgetting
+  (test/policeRecognition.test.ts, gang recognition).
 - 2026-12-14: Rules reference in docs/rules (chapters 1-7 by mechanic, 8 a
   generated index of every tunable, 9 open points found while writing it).
   test/rulesDocs.test.ts fails if the index is stale or a tunable is named in
   no chapter. Regenerate with `node tools/rules-index.ts`.
 - 2026-12-14: Agents fight police only while wanted or when an officer is going
   after them; police recognition wears off 45 s after they came to know the
-  agents (by sight while wanted, or by suspicion) once the wanted level is 0,
-  faster in Covert (test/policeRecognition.test.ts).
+  agents (by sight while wanted, or by suspicion) once the wanted level is 0
+  (test/policeRecognition.test.ts).
 - 2026-12-14: Stances Covert, Engage, Pursue, and going back to the post (Chris:
   agents under fire strayed far from where he put them). See decisions. New
   test/stances.test.ts covers Engage's leash, Pursue closing to effective

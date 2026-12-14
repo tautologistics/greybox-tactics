@@ -43,6 +43,8 @@ addTunable('Gangs', 'Awareness', 'AWARE', AWARE, 'gainFar', 'pts', 'Suspicion pe
 addTunable('Gangs', 'Awareness', 'AWARE', AWARE, 'gainNear', 'pts', 'Suspicion per look, close', 'Meter added per look at a Covert agent right next to them.');
 addTunable('Gangs', 'Awareness', 'AWARE', AWARE, 'hold', 's', 'Memory before cooling', 'Out of sight this long before the meter starts to drain.');
 addTunable('Gangs', 'Awareness', 'AWARE', AWARE, 'decay', 'pts/tick', 'Cooling rate', 'Meter drained per tick (20 a second) once the hunt is off and nobody sees you.');
+addTunable('Gangs', 'Awareness', 'AWARE', AWARE, 'forget', 's', 'Recognition wears off after', 'This long after a gang came to know the agents, or after the agents last shot at it, it starts to forget their faces, even while watching them. Seeing them again doesn\'t renew it.');
+addTunable('Gangs', 'Awareness', 'AWARE', AWARE, 'covertRecognise', '%', 'Recognises Covert agents within', 'Until it wears off, a gang recognises a Covert agent it knows only this close, percent of the range it would notice them from.');
 addTunable('Gangs', 'Awareness', 'AWARE', AWARE, 'investigate', 'm', 'Comes to look until within', 'A suspicious squad walks over until this close to where it saw something.');
 addTunable('Gangs', 'Hunting', 'GANG', GANG, 'search', 's', 'Gives up the hunt after', 'Hunting without seeing anyone this long sends the squad back to patrolling.');
 addTunable('Gangs', 'Hunting', 'PACE', PACE, 'patrol', 'm/s', 'Patrol pace', 'Walking speed on patrol (police looking round use it too).');
@@ -81,7 +83,7 @@ addTunable('Police', 'Awareness', 'POLICE_AWARE', POLICE_AWARE, 'gainFar', 'pts'
 addTunable('Police', 'Awareness', 'POLICE_AWARE', POLICE_AWARE, 'gainNear', 'pts', 'Suspicion per look, close', 'Meter added per look at a Pursue agent right next to them.');
 addTunable('Police', 'Awareness', 'POLICE_AWARE', POLICE_AWARE, 'readyPct', '%', 'Suspicion of Engage agents', 'How suspicious police get of Engage agents, percent of Pursue. 0: carrying openly is no crime.');
 addTunable('Police', 'Awareness', 'POLICE_AWARE', POLICE_AWARE, 'forget', 's', 'Recognition wears off after', 'Once the wanted level is back to 0, police start to forget the agents\' faces this long after they came to know them, even while watching them.');
-addTunable('Police', 'Awareness', 'POLICE_AWARE', POLICE_AWARE, 'covertForget', '%', 'Forgetting speed in Covert', 'How fast that recognition fades while every agent on foot is Covert, percent of normal.');
+addTunable('Police', 'Awareness', 'POLICE_AWARE', POLICE_AWARE, 'covertRecognise', '%', 'Recognises Covert agents within', 'Until it wears off, police recognise a Covert agent they know (and who isn\'t wanted) only this close, percent of the range they would notice them from.');
 addTunable('Police', 'Wanted', 'POLICE', POLICE_RESPONSE, 'wanted', 's', 'Wanted for', 'Anyone seen firing is wanted this long. Gangs also recognise a Covert agent who fired within this time.');
 addTunable('Police', 'Wanted', 'POLICE', POLICE_RESPONSE, 'search', 's', 'Gives up the hunt after', 'How long officers hunt a wanted unit they have lost sight of.');
 addTunable('Police', 'Wanted', 'cop', cop, 'spot', 'm', 'Sight range', 'How far an officer notices a wanted agent in Engage stance.');
