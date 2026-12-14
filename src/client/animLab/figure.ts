@@ -7,6 +7,11 @@ import * as THREE from 'three';
 import { solveTwoBone } from './ik.ts';
 
 /** Bone lengths and widths in metres: a person about 1.8 m tall. */
+/** The middle of the rifle stock's butt plate, from the pistol grip in the
+ *  gun's own frame: this far back along the barrel and this far up. Shared
+ *  with the shooting station, which puts the butt against the shoulder. */
+export const GUN_BUTT = { back: 0.36, up: 0.04 };
+
 export const BODY = {
   thigh: 0.45,
   shin: 0.45,
@@ -93,7 +98,8 @@ export class Figure {
     body.position.set(0, 0.06, 0.12);
     this.gun.add(body);
     const stock = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.09, 0.26), metal);
-    stock.position.set(0, 0.04, -0.23);
+    // centred half its 0.26 m length forward of the butt
+    stock.position.set(0, GUN_BUTT.up, -GUN_BUTT.back + 0.13);
     this.gun.add(stock);
     const grip = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.09, 0.04), metal);
     grip.position.set(0, 0.01, 0);

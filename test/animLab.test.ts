@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { solveTwoBone } from '../src/client/animLab/ik.ts';
 import { SpringPoint } from '../src/client/animLab/springs.ts';
-import { LAB_DEFAULTS, makeStations } from '../src/client/animLab/stations.ts';
+import { GUN_BUTT } from '../src/client/animLab/figure.ts';
+import { freshTune, makeStations, type Station } from '../src/client/animLab/stations.ts';
 
 const v = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 
@@ -67,7 +68,7 @@ describe('spring', () => {
 
 describe('lab stations', () => {
   it('run for 30 seconds with every part of every figure at a finite place', () => {
-    const tune = { ...LAB_DEFAULTS, body: { ...LAB_DEFAULTS.body }, hands: { ...LAB_DEFAULTS.hands } };
+    const tune = freshTune();
     const stations = makeStations();
     for (let i = 0; i < 30 * 30; i++) for (const s of stations) s.update(1 / 30, tune);
     for (const s of stations) {
@@ -79,5 +80,48 @@ describe('lab stations', () => {
         expect(p.distanceTo(s.origin)).toBeLessThan(8);
       });
     }
+  });
+
+  it('stay finite at the ends of every animation slider', () => {
+    for (const end of [0, 1]) {
+      const tune = freshTune();
+      for (const k of ['walk', 'run', 'stairs'] as const) {
+        Object.assign(tune[k], end ? { speed: 8, stride: 2, duty: 0.8, lift: 0.4, kick: 2, reach: 0.5, crouch: 0.3, bob: 0.15 } : { speed: 0.2, stride: 0.2, duty: 0.2, lift: 0, kick: 0, reach: 0, crouch: 0, bob: 0 });
+      }
+      const stations = makeStations();
+      for (let i = 0; i < 10 * 30; i++) for (const s of stations) s.update(1 / 30, tune);
+      for (const s of stations) s.figure.group.traverse((obj) => expect(Number.isFinite(obj.position.x + obj.position.y + obj.position.z)).toBe(true));
+    }
+  });
+
+  const find = (stations: Station[], label: string): Station => stations.find((s) => s.label === label) as Station;
+  const knee = (hip: THREE.Vector3, k: THREE.Vector3, foot: THREE.Vector3): number => (hip.clone().sub(k).angleTo(foot.clone().sub(k)) * 180) / Math.PI;
+
+  it('carries the running foot high behind and bends the knee hard', () => {
+    const tune = freshTune();
+    const run = find(makeStations(), 'Run');
+    const marks = (): THREE.Vector3[] => (run.figure as unknown as { joints: THREE.Mesh[] }).joints.map((m) => m.position);
+    let lift = 0;
+    let bend = 180;
+    for (let i = 0; i < 6 * 60; i++) {
+      run.update(1 / 60, tune);
+      const p = marks();
+      lift = Math.max(lift, p[4].y, p[5].y);
+      bend = Math.min(bend, knee(p[0], p[2], p[4]), knee(p[1], p[3], p[5]));
+    }
+    expect(lift).toBeGreaterThan(0.35);
+    expect(bend).toBeLessThan(90);
+  });
+
+  it('puts the rifle stock against the front of the right shoulder while aiming', () => {
+    const tune = freshTune();
+    const shoot = find(makeStations(), 'Shoot and reload');
+    for (let i = 0; i < 30; i++) shoot.update(1 / 60, tune);
+    const fig = shoot.figure as unknown as { joints: THREE.Mesh[]; gun: THREE.Group };
+    const butt = new THREE.Vector3(0, GUN_BUTT.up, -GUN_BUTT.back).applyQuaternion(fig.gun.quaternion).add(fig.gun.position);
+    const shoulderR = fig.joints[7].position;
+    expect(butt.distanceTo(shoulderR)).toBeLessThan(0.08);
+    // in front of the shoulder, along the aim (the station faces -z)
+    expect(butt.z).toBeLessThan(shoulderR.z);
   });
 });

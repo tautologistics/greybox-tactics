@@ -9,9 +9,10 @@ import * as THREE from 'three';
 import { CameraRig } from '../camera.ts';
 import { wheelCamera } from '../wheelCamera.ts';
 import { game } from '../state.ts';
-import { LAB_DEFAULTS, type LabTune, makeStations, type Station } from './stations.ts';
+import { freshTune, type LabTune, makeStations, type Station } from './stations.ts';
 
-const STORE_KEY = 'greybox.animLab';
+// v2: settings grouped per animation; the older flat save is not read
+const STORE_KEY = 'greybox.animLab.v2';
 
 interface Slider {
   label: string;
@@ -53,71 +54,78 @@ const spring = (part: 'body' | 'hands', partLabel: string): Slider[] => [
   },
 ];
 
-const scale = (key: 'lean' | 'armSwing' | 'armLoop' | 'bob' | 'lift' | 'kick' | 'reach' | 'crouch' | 'stride' | 'recoil', label: string, hint: string, max = 3): Slider => ({
-  label,
-  hint,
-  min: 0,
-  max,
-  step: 0.05,
-  get: (t) => t[key],
-  set: (t, v) => (t[key] = v),
-});
+type MoveKey = 'walk' | 'run' | 'stairs';
 
-const SLIDERS: Slider[] = [
-  ...spring('body', 'Body'),
-  ...spring('hands', 'Hands'),
-  scale('lean', 'Lean', 'Torso lean forward with speed, and the whole body tipping into bends.'),
-  scale('armSwing', 'Arm swing', 'How far the arms swing against the legs.'),
-  scale('armLoop', 'Arm loop', 'How far the hands go round a loop (forward high, back low) instead of a straight line.'),
-  scale('bob', 'Pelvis bob', 'How much the hips rise and fall each step.'),
-  scale('lift', 'Step height', 'How high each foot lifts while swinging.'),
-  scale('kick', 'Heel kick', 'How high and far back the heel comes up as the foot leaves the ground.'),
-  scale('reach', 'Foot reach', 'How far the foot reaches out past its landing spot before coming down.'),
-  scale('crouch', 'Knee bend', 'How low the hips sit, bending the knees.'),
-  scale('stride', 'Stride length', 'Length of each step; the pace changes to keep the same speed.', 2),
-  scale('recoil', 'Recoil', 'How hard each shot kicks the hands and chest.', 4),
-  {
-    label: 'Knee bend limit (°)',
-    hint: 'The furthest a knee may fold.',
-    min: 60,
-    max: 170,
-    step: 1,
-    get: (t) => t.kneeLimit,
-    set: (t, v) => (t.kneeLimit = v),
-  },
-  {
-    label: 'Elbow bend limit (°)',
-    hint: 'The furthest an elbow may fold.',
-    min: 60,
-    max: 170,
-    step: 1,
-    get: (t) => t.elbowLimit,
-    set: (t, v) => (t.elbowLimit = v),
-  },
-  {
-    label: 'Time scale',
-    hint: 'Slow motion below 1.',
-    min: 0.05,
-    max: 2,
-    step: 0.05,
-    get: (t) => t.timeScale,
-    set: (t, v) => (t.timeScale = v),
-  },
+const num = (label: string, hint: string, min: number, max: number, step: number, get: (t: LabTune) => number, set: (t: LabTune, v: number) => void): Slider => ({ label, hint, min, max, step, get, set });
+
+/** The sliders for one walking or running figure. */
+const move = (k: MoveKey): Slider[] => [
+  num('Speed (m/s)', 'How fast it goes round the loop.', 0.2, 8, 0.1, (t) => t[k].speed, (t, v) => (t[k].speed = v)),
+  num('Stride (m)', 'Length of one step.', 0.2, 2, 0.05, (t) => t[k].stride, (t, v) => (t[k].stride = v)),
+  num('Time on the ground', 'Share of each stride a foot is planted. Above 0.5 walks (both feet down for a moment); below 0.5 runs (both feet off the ground).', 0.2, 0.8, 0.01, (t) => t[k].duty, (t, v) => (t[k].duty = v)),
+  num('Foot lift (m)', 'How high the swinging foot is carried; the heel kick and the pass under the body scale from it.', 0, 0.4, 0.01, (t) => t[k].lift, (t, v) => (t[k].lift = v)),
+  num('Heel kick', 'How high the heel comes up behind just after the foot leaves the ground: 0 lifts straight up, 1 is a runner\'s kick.', 0, 2, 0.05, (t) => t[k].kick, (t, v) => (t[k].kick = v)),
+  num('Foot reach', 'How far the foot reaches past its landing spot before coming down, as a share of a step.', 0, 0.5, 0.01, (t) => t[k].reach, (t, v) => (t[k].reach = v)),
+  num('Knee bend (m)', 'How far the hips sit below standing, bending the knees.', 0, 0.3, 0.01, (t) => t[k].crouch, (t, v) => (t[k].crouch = v)),
+  num('Hip bob (m)', 'How far the hips rise and fall each step.', 0, 0.15, 0.005, (t) => t[k].bob, (t, v) => (t[k].bob = v)),
+  num('Lean', 'Torso lean forward with speed, and the tilt into bends (1 = as designed).', 0, 3, 0.05, (t) => t[k].lean, (t, v) => (t[k].lean = v)),
+  num('Arm swing', 'How far the arms swing against the legs (1 = as designed).', 0, 3, 0.05, (t) => t[k].armSwing, (t, v) => (t[k].armSwing = v)),
+  num('Arm loop', 'How far the hands go round a loop instead of straight forward and back (1 = as designed).', 0, 3, 0.05, (t) => t[k].armLoop, (t, v) => (t[k].armLoop = v)),
 ];
 
-function freshTune(): LabTune {
-  return { ...LAB_DEFAULTS, body: { ...LAB_DEFAULTS.body }, hands: { ...LAB_DEFAULTS.hands } };
-}
+/** The panel's groups, in order: what every figure shares, then one per animation. */
+const GROUPS: { title: string; station?: string; sliders: Slider[] }[] = [
+  {
+    title: 'All figures',
+    sliders: [
+      ...spring('body', 'Body'),
+      ...spring('hands', 'Hands'),
+      num('Knee bend limit (°)', 'The furthest a knee may fold.', 60, 170, 1, (t) => t.kneeLimit, (t, v) => (t.kneeLimit = v)),
+      num('Elbow bend limit (°)', 'The furthest an elbow may fold.', 60, 170, 1, (t) => t.elbowLimit, (t, v) => (t.elbowLimit = v)),
+      num('Time scale', 'Slow motion below 1.', 0.05, 2, 0.05, (t) => t.timeScale, (t, v) => (t.timeScale = v)),
+    ],
+  },
+  { title: 'Walk', station: 'Walk', sliders: move('walk') },
+  { title: 'Run', station: 'Run', sliders: move('run') },
+  { title: 'Stairs', station: 'Stairs', sliders: move('stairs') },
+  {
+    title: 'Ladder',
+    station: 'Ladder',
+    sliders: [
+      num('Climb speed', 'Climbing moves per second; each lifts one hand and the opposite foot two rungs.', 0.2, 3, 0.05, (t) => t.ladder.speed, (t, v) => (t.ladder.speed = v)),
+      num('Lean', 'Torso lean in toward the ladder (1 = as designed).', 0, 3, 0.05, (t) => t.ladder.lean, (t, v) => (t.ladder.lean = v)),
+    ],
+  },
+  {
+    title: 'Shoot and reload',
+    station: 'Shoot and reload',
+    sliders: [
+      num('Recoil', 'How hard each shot kicks the hands and chest (1 = as designed).', 0, 4, 0.05, (t) => t.shoot.recoil, (t, v) => (t.shoot.recoil = v)),
+      num('Lean', 'Torso lean into the gun (1 = as designed).', 0, 3, 0.05, (t) => t.shoot.lean, (t, v) => (t.shoot.lean = v)),
+    ],
+  },
+];
 
 function loadTune(): LabTune {
   const tune = freshTune();
   try {
-    const saved = JSON.parse(localStorage.getItem(STORE_KEY) ?? 'null') as Partial<LabTune> | null;
-    if (saved) Object.assign(tune, saved, { body: { ...tune.body, ...saved.body }, hands: { ...tune.hands, ...saved.hands } });
+    const saved = JSON.parse(localStorage.getItem(STORE_KEY) ?? 'null') as Record<string, unknown> | null;
+    // copy only known keys, group by group, so an older or partial save can't break the lab
+    if (saved) mergeKnown(tune as unknown as Record<string, unknown>, saved);
   } catch {
     // a bad or missing save just means defaults
   }
   return tune;
+}
+
+/** Copy into `into` the values of `from` whose keys and types match, one level of groups deep. */
+function mergeKnown(into: Record<string, unknown>, from: Record<string, unknown>): void {
+  for (const key of Object.keys(into)) {
+    const have = into[key];
+    const got = from[key];
+    if (typeof have === 'object' && have && typeof got === 'object' && got) mergeKnown(have as Record<string, unknown>, got as Record<string, unknown>);
+    else if (typeof have === typeof got) into[key] = got;
+  }
 }
 
 const STYLE = `
@@ -129,7 +137,9 @@ const STYLE = `
 #animLab button.on { border-color: #6aa2ff; }
 #animLab .panel { position: absolute; right: 8px; top: 52px; bottom: 8px; width: 280px; overflow: auto; background: rgba(30,31,36,.92); border: 1px solid #3a3d44; border-radius: 12px; padding: 10px 12px; }
 #animLab .panel.hide { display: none; }
-#animLab .panel h3 { margin: 4px 0 8px; font-size: 13px; }
+#animLab .panel details { border-bottom: 1px solid #3a3d44; padding: 6px 0; }
+#animLab .panel summary { cursor: pointer; font-weight: 600; padding: 2px 0 6px; }
+#animLab .panel details > button { margin: 0 0 6px; }
 #animLab .row { margin: 0 0 10px; }
 #animLab .row label { display: flex; justify-content: space-between; }
 #animLab .row input { width: 100%; }
@@ -241,43 +251,110 @@ export function openAnimLab(): void {
     rig.jumpTo(x, z);
   };
   button('All', () => focus(new THREE.Vector3(3, 0, 0), 0.9, 26));
-  for (const station of stations) button(station.label, () => focus(station.origin, station.label === 'Ladder' ? 1.6 : 0.9, 7));
+  for (const station of stations)
+    button(station.label, () => {
+      focus(station.origin, station.label === 'Ladder' ? 1.6 : 0.9, 7);
+      // open that animation's settings too
+      const section = sections.get(station.label);
+      if (section) {
+        section.open = true;
+        section.scrollIntoView?.({ block: 'nearest' });
+      }
+    });
+  // pause and speed, as in the game's speed row, plus a single-frame step
+  let paused = false;
+  let stepOnce = false;
+  const pauseBtn = button('❚❚', () => setPaused(!paused));
+  pauseBtn.title = 'Pause (P or Space)';
+  const setPaused = (on: boolean): void => {
+    paused = on;
+    pauseBtn.textContent = on ? '▶' : '❚❚';
+    pauseBtn.title = on ? 'Play (P or Space)' : 'Pause (P or Space)';
+    pauseBtn.classList.toggle('on', on);
+  };
+  const speedBtns: [number, HTMLButtonElement][] = [];
+  const showSpeed = (): void => {
+    for (const [v, b] of speedBtns) b.classList.toggle('on', Math.abs(tune.timeScale - v) < 1e-6);
+  };
+  for (const [v, text] of [
+    [0.1, '⅒×'],
+    [0.25, '¼×'],
+    [0.5, '½×'],
+    [1, '1×'],
+    [2, '2×'],
+  ] as const) {
+    const b = button(text, () => {
+      tune.timeScale = v;
+      save();
+      showSpeed();
+      build();
+    });
+    b.title = `${v}× speed`;
+    speedBtns.push([v, b]);
+  }
+  const stepBtn = button('Step', () => {
+    setPaused(true);
+    stepOnce = true;
+  });
+  stepBtn.title = 'Pause and move on one frame (a 60th of a second of animation)';
   const panelBtn = button('Settings', () => {
     panel.classList.toggle('hide');
     panelBtn.classList.toggle('on', !panel.classList.contains('hide'));
   });
   panelBtn.classList.add('on');
 
-  // panel: sliders, joint markers, reset, copy
+  // panel: one folding group of sliders per animation, then joint markers, reset, copy
+  const open = new Set<string>(['All figures']);
+  const sections = new Map<string, HTMLDetailsElement>();
+  const sliderRow = (s: Slider): HTMLDivElement => {
+    const row = document.createElement('div');
+    row.className = 'row';
+    const label = document.createElement('label');
+    const name = document.createElement('span');
+    name.textContent = s.label;
+    const value = document.createElement('span');
+    value.textContent = String(s.get(tune));
+    label.append(name, value);
+    const input = document.createElement('input');
+    input.type = 'range';
+    input.min = String(s.min);
+    input.max = String(s.max);
+    input.step = String(s.step);
+    input.value = String(s.get(tune));
+    input.addEventListener('input', () => {
+      s.set(tune, Number(input.value));
+      value.textContent = input.value;
+      save();
+      showSpeed();
+    });
+    const hint = document.createElement('p');
+    hint.textContent = s.hint;
+    row.append(label, input, hint);
+    return row;
+  };
   const build = (): void => {
     panel.textContent = '';
-    const h = document.createElement('h3');
-    h.textContent = 'Springs, limits and gait';
-    panel.appendChild(h);
-    for (const s of SLIDERS) {
-      const row = document.createElement('div');
-      row.className = 'row';
-      const label = document.createElement('label');
-      const name = document.createElement('span');
-      name.textContent = s.label;
-      const value = document.createElement('span');
-      value.textContent = String(s.get(tune));
-      label.append(name, value);
-      const input = document.createElement('input');
-      input.type = 'range';
-      input.min = String(s.min);
-      input.max = String(s.max);
-      input.step = String(s.step);
-      input.value = String(s.get(tune));
-      input.addEventListener('input', () => {
-        s.set(tune, Number(input.value));
-        value.textContent = input.value;
+    sections.clear();
+    for (const group of GROUPS) {
+      const section = document.createElement('details');
+      section.open = open.has(group.title);
+      section.addEventListener('toggle', () => (section.open ? open.add(group.title) : open.delete(group.title)));
+      const summary = document.createElement('summary');
+      summary.textContent = group.title;
+      section.appendChild(summary);
+      for (const s of group.sliders) section.appendChild(sliderRow(s));
+      const undo = document.createElement('button');
+      undo.textContent = `Reset ${group.title.toLowerCase()}`;
+      undo.addEventListener('click', () => {
+        const defaults = freshTune();
+        for (const s of group.sliders) s.set(tune, s.get(defaults));
         save();
+        build();
+        showSpeed();
       });
-      const hint = document.createElement('p');
-      hint.textContent = s.hint;
-      row.append(label, input, hint);
-      panel.appendChild(row);
+      section.appendChild(undo);
+      panel.appendChild(section);
+      if (group.station) sections.set(group.station, section);
     }
     const joints = document.createElement('button');
     const showJoints = (): void => {
@@ -295,6 +372,7 @@ export function openAnimLab(): void {
       Object.assign(tune, freshTune());
       save();
       build();
+      showSpeed();
     });
     const copy = document.createElement('button');
     copy.textContent = 'Copy settings';
@@ -313,6 +391,7 @@ export function openAnimLab(): void {
     panel.appendChild(row);
   };
   build();
+  showSpeed();
 
   const resize = (): void => {
     const w = window.innerWidth;
@@ -326,6 +405,10 @@ export function openAnimLab(): void {
   const held = new Set<string>();
   const onKey = (event: KeyboardEvent): void => {
     if (event.key === 'Escape') close?.();
+    else if ((event.code === 'KeyP' || event.code === 'Space') && (event.target as HTMLElement)?.tagName !== 'INPUT') {
+      event.preventDefault();
+      setPaused(!paused);
+    }
     else if ((event.target as HTMLElement)?.tagName !== 'INPUT' && !event.metaKey && !event.ctrlKey) held.add(event.code);
   };
   const onKeyUp = (event: KeyboardEvent): void => {
@@ -356,7 +439,9 @@ export function openAnimLab(): void {
   const tick = (now: number): void => {
     const real = Math.min(0.05, (now - last) / 1000);
     last = now;
-    for (const station of stations) station.update(real * tune.timeScale, tune);
+    if (!paused) for (const station of stations) station.update(real * tune.timeScale, tune);
+    else if (stepOnce) for (const station of stations) station.update(1 / 60, tune);
+    stepOnce = false;
     stepKeys(real);
     rig.update(real);
     renderer.render(scene, rig.camera);

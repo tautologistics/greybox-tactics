@@ -4,63 +4,73 @@
 // this frame; springs then smooth those targets and IK solves the limbs.
 
 import * as THREE from 'three';
-import { BODY, Figure, type PoseTargets } from './figure.ts';
+import { BODY, Figure, GUN_BUTT, type PoseTargets } from './figure.ts';
 import { type GaitTune, type Ground, Walker } from './gait.ts';
 import { SpringPoint, type SpringTune } from './springs.ts';
 
-/** Everything the lab's sliders control. */
+/** A walking or running figure's settings: its gait in real units, and the
+ *  upper body as multipliers (1 = as designed). */
+export interface MoveTune extends GaitTune {
+  /** Torso lean forward with speed, and the tilt into bends. */
+  lean: number;
+  /** How far the arms swing against the legs. */
+  armSwing: number;
+  /** How far the hands go round a loop instead of straight forward and back. */
+  armLoop: number;
+}
+
+/** Everything the lab's sliders control: settings every figure shares, then
+ *  one group per animation. */
 export interface LabTune {
   /** Springs on the pelvis, chest and head. */
   body: SpringTune;
   /** Springs on the hands. */
   hands: SpringTune;
-  /** Forward and sideways lean of the torso, 1 = as designed. */
-  lean: number;
-  /** Arm swing while walking and running, 1 = as designed. */
-  armSwing: number;
-  /** Pelvis rise and fall per step, 1 = as designed. */
-  bob: number;
-  /** Foot lift per step, 1 = as designed. */
-  lift: number;
-  /** Heel kick at the start of each swing, 1 = as designed. */
-  kick: number;
-  /** How far a foot reaches ahead before landing, 1 = as designed. */
-  reach: number;
-  /** Bent knees (pelvis below standing), 1 = as designed. */
-  crouch: number;
-  /** How far the hands go round a loop instead of straight forward and back, 1 = as designed. */
-  armLoop: number;
-  /** Stride length, 1 = as designed. */
-  stride: number;
   /** Time scale for every station: 0.25 is slow motion. */
   timeScale: number;
   /** Furthest a knee may fold, degrees. */
   kneeLimit: number;
   /** Furthest an elbow may fold, degrees. */
   elbowLimit: number;
-  /** Strength of each shot's kick on the hands and chest, 1 = as designed. */
-  recoil: number;
   showJoints: boolean;
+  walk: MoveTune;
+  run: MoveTune;
+  stairs: MoveTune;
+  ladder: {
+    /** Climbing moves per second (each lifts one hand and the opposite foot two rungs). */
+    speed: number;
+    /** Lean of the torso in toward the ladder, 1 = as designed. */
+    lean: number;
+  };
+  shoot: {
+    /** Strength of each shot's kick on the hands and chest, 1 = as designed. */
+    recoil: number;
+    /** Lean of the torso into the gun, 1 = as designed. */
+    lean: number;
+  };
 }
+
+const UPPER = { lean: 1, armSwing: 1, armLoop: 1 };
 
 export const LAB_DEFAULTS: LabTune = {
   body: { f: 3, z: 0.7, r: 0.5 },
   hands: { f: 5, z: 0.6, r: 1 },
-  lean: 1,
-  armSwing: 1,
-  bob: 1,
-  lift: 1,
-  kick: 1,
-  reach: 1,
-  crouch: 1,
-  armLoop: 1,
-  stride: 1,
   timeScale: 1,
   kneeLimit: 150,
   elbowLimit: 155,
-  recoil: 1,
   showJoints: true,
+  walk: { speed: 1.4, stride: 0.7, duty: 0.62, lift: 0.06, bob: 0.025, kick: 0.5, reach: 0.12, crouch: 0.02, ...UPPER },
+  run: { speed: 4.2, stride: 1.25, duty: 0.38, lift: 0.12, bob: 0.04, kick: 1, reach: 0.12, crouch: 0.06, ...UPPER },
+  stairs: { speed: 1.3, stride: 0.7, duty: 0.62, lift: 0.08, bob: 0.025, kick: 0.4, reach: 0.1, crouch: 0.02, ...UPPER },
+  ladder: { speed: 1.1, lean: 1 },
+  shoot: { recoil: 1, lean: 1 },
 };
+
+/** A deep copy of the defaults, to edit. */
+export function freshTune(): LabTune {
+  // plain numbers and flags only, so a JSON round trip copies it fully
+  return JSON.parse(JSON.stringify(LAB_DEFAULTS)) as LabTune;
+}
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -198,6 +208,14 @@ const CORNER_LEAN = 0.35;
 /** Seconds for the tilt into and out of a bend to mostly settle. */
 const BANK_EASE = 0.3;
 
+/** How a loop station adjusts its gait and body at a point of its loop. */
+interface Pace {
+  speed: number;
+  stride: number;
+  lead: number;
+  lean: number;
+}
+
 /** Walks or runs a loop. Also the base for the stairs station. */
 export class LoopStation extends Station {
   protected distance = 0;
@@ -208,42 +226,39 @@ export class LoopStation extends Station {
   private readonly inward = new THREE.Vector3();
 
   protected readonly track: Track;
-  protected readonly gait: GaitTune;
+  /** Which group of settings drives this figure. */
+  protected readonly kind: 'walk' | 'run' | 'stairs';
   protected readonly running: boolean;
   protected readonly ground: Ground;
 
-  constructor(label: string, origin: THREE.Vector3, track: Track, gait: GaitTune, running: boolean, ground: Ground = FLAT) {
+  constructor(label: string, origin: THREE.Vector3, track: Track, kind: 'walk' | 'run' | 'stairs', ground: Ground = FLAT) {
     super(label, origin);
     this.track = track;
-    this.gait = gait;
-    this.running = running;
+    this.kind = kind;
+    this.running = kind === 'run';
     this.ground = ground;
     const start = track.at(0);
     this.walker = new Walker(start.pos, start.heading);
     this.group.add(trackLine(track));
   }
 
-  /** How much to scale speed and stride at this point of the loop; 1 = as designed. */
-  protected pace(_distance: number): { speed: number; stride: number } {
-    return { speed: 1, stride: 1 };
+  /** How much to scale speed and stride at this point of the loop (1 = as
+   *  set), how far ahead of the path to carry the hips (metres) and how much
+   *  more to lean the torso forward (radians). */
+  protected pace(_distance: number, _stride: number): Pace {
+    return { speed: 1, stride: 1, lead: 0, lean: 0 };
   }
 
-  protected targets(dt: number, tune: LabTune): PoseTargets {
-    const pace = this.pace(this.distance);
-    const gait: GaitTune = {
-      speed: this.gait.speed * pace.speed,
-      stride: this.gait.stride * pace.stride * tune.stride,
-      duty: this.gait.duty,
-      lift: this.gait.lift * tune.lift,
-      bob: this.gait.bob * tune.bob,
-      kick: this.gait.kick * tune.kick,
-      reach: this.gait.reach * tune.reach,
-      crouch: this.gait.crouch * tune.crouch,
-    };
+  protected targets(dt: number, labTune: LabTune): PoseTargets {
+    const tune = labTune[this.kind];
+    const pace = this.pace(this.distance, tune.stride);
+    const gait: GaitTune = { ...tune, speed: tune.speed * pace.speed, stride: Math.max(0.05, tune.stride * pace.stride) };
     this.distance += gait.speed * dt;
     const { pos, heading, turn, inward } = this.track.at(this.distance);
     pos.y = this.ground.height(pos.x, pos.z);
-    this.root.copy(pos);
+    // the springs follow the root sideways only: the floor height steps at
+    // each stair edge, and a stepping root would make the body jump with it
+    this.root.set(pos.x, 0, pos.z);
     const pelvis = this.walker.update(dt, pos, heading, gait, this.ground);
     const right = new THREE.Vector3().crossVectors(heading, UP).normalize();
     // Banking: on a bend the whole body tips toward the bend's centre from the
@@ -258,7 +273,8 @@ export class LoopStation extends Station {
     if (turn > 0) this.inward.copy(inward);
     pelvis.addScaledVector(this.inward, (pelvis.y - pos.y) * Math.tan(bank));
     // lean forward into speed
-    const forward = tune.lean * (0.04 + 0.025 * gait.speed);
+    pelvis.addScaledVector(heading, pace.lead);
+    const forward = tune.lean * (0.04 + 0.025 * gait.speed + pace.lean);
     const sideways = this.inward.dot(right) < 0 ? -bank : bank;
     const [chest, head] = torso(pelvis, heading, right, forward, sideways);
     // Arms swing opposite the legs: the left hand is furthest back as the left
@@ -335,8 +351,11 @@ class Stairs implements Ground {
     if (Math.abs(foot.z - this.z) > this.halfWidth) return;
     this.centre(foot);
     // one tread per step: a foot planned onto the tread the other foot is on
-    // (the body slowed down while it swung) goes on to the next one instead
-    if (foot.y > 0 && Math.abs(foot.y - other.y) < this.rise / 2 && Math.abs(foot.x - other.x) < this.tread / 2) {
+    // (the body slowed down while it swung) goes on to the next one instead.
+    // Only on the treads: on the landing and the floor feet step freely, and
+    // pushing them on there let them run ahead of the hips.
+    const lvl = this.level(foot.x);
+    if (lvl >= 1 && lvl <= this.steps && Math.abs(foot.z - this.z) <= this.halfWidth && this.level(other.x) === lvl && Math.abs(foot.x - other.x) < this.tread / 2) {
       foot.x += Math.sign(heading.x) * this.tread;
       this.centre(foot);
     }
@@ -375,23 +394,33 @@ export class StairsStation extends LoopStation {
   constructor(origin: THREE.Vector3) {
     const track = new Track(7, 1.6);
     const stairs = new Stairs(-2.4, 2.4, -1.6, 0.6);
-    super('Stairs', origin, track, { speed: 1.3, stride: 0.7, duty: 0.62, lift: 0.08, bob: 0.025, kick: 0.4, reach: 0.1, crouch: 0.02 }, false, stairs);
+    super('Stairs', origin, track, 'stairs', stairs);
     this.stairs = stairs;
     this.group.add(stairs.mesh());
   }
 
-  /** On the stairs people take one tread per step and slow down: shorten the
-   *  stride to the tread and the speed with it, easing in over the last
-   *  metre before the first step and out after the last. */
-  protected override pace(distance: number): { speed: number; stride: number } {
+  /** On a flight of stairs people take one tread per step and slow down:
+   *  shorten the stride to the tread and the speed with it, easing in over
+   *  the metre before a flight and out over the metre after it. The landing
+   *  between the flights is walked at the normal stride where it is wide
+   *  enough. */
+  protected override pace(distance: number, stride: number): Pace {
     const { pos } = this.track.at(distance);
     const st = this.stairs;
-    if (Math.abs(pos.z - st.z) > st.halfWidth) return { speed: 1, stride: 1 };
-    const outside = Math.max(st.x0 - pos.x, pos.x - st.x1, 0);
+    if (Math.abs(pos.z - st.z) > st.halfWidth) return { speed: 1, stride: 1, lead: 0, lean: 0 };
+    const flight = st.steps * st.tread;
+    // distance to the nearer flight (0 on it)
+    const toUp = Math.max(st.x0 - pos.x, pos.x - (st.x0 + flight), 0);
+    const toDown = Math.max(st.x1 - flight - pos.x, pos.x - st.x1, 0);
+    const outside = Math.min(toUp, toDown);
     const k = Math.min(1, outside / 1);
     const onStairs = 1 - k * k * (3 - 2 * k);
-    const stride = 1 + onStairs * (st.tread / this.gait.stride - 1);
-    return { speed: 1 + onStairs * (0.5 - 1), stride };
+    const scale = 1 + onStairs * (st.tread / Math.max(0.05, stride) - 1);
+    // On a flight the feet land on tread centres a little ahead of where the
+    // path is, which left the hips behind the feet; carry them forward, and
+    // going up lean into the climb as people do.
+    const climbing = toUp <= toDown;
+    return { speed: 1 + onStairs * (0.5 - 1), stride: scale, lead: onStairs * 0.12, lean: climbing ? onStairs * 0.15 : 0 };
   }
 }
 
@@ -429,7 +458,7 @@ export class LadderStation extends Station {
     const lastMove = 4; // hands reach the top rung after four moves
     if (this.wait > 0) this.wait -= dt;
     else {
-      this.moves += this.dir * dt * 1.1;
+      this.moves += this.dir * dt * tune.ladder.speed;
       if (this.moves >= lastMove || this.moves <= 0) {
         this.moves = Math.min(lastMove, Math.max(0, this.moves));
         this.dir = -this.dir;
@@ -459,7 +488,7 @@ export class LadderStation extends Station {
     // so neither leg is ever stretched past its length.
     const pelvis = new THREE.Vector3(0, (fL.y + fR.y) / 2 + 0.7, 0.42);
     const right = new THREE.Vector3().crossVectors(this.facing, UP).normalize();
-    const [chest, head] = torso(pelvis, this.facing, right, 0.08 * tune.lean, 0);
+    const [chest, head] = torso(pelvis, this.facing, right, 0.08 * tune.ladder.lean, 0);
     const foot = (side: number, at: { y: number; out: number }): THREE.Vector3 => new THREE.Vector3(side * 0.13, at.y, 0.18 + at.out);
     const hand = (side: number, at: { y: number; out: number }): THREE.Vector3 => new THREE.Vector3(side * 0.16, at.y + 0.02, 0.05 + at.out);
     return {
@@ -479,6 +508,9 @@ export class LadderStation extends Station {
     };
   }
 }
+
+/** How far the shooter's body turns right of the target, radians. */
+const BLADE = Math.PI / 6;
 
 /** Stands and fires three shots at a post, then changes the magazine. */
 export class ShootStation extends Station {
@@ -501,16 +533,24 @@ export class ShootStation extends Station {
       this.shotsFired = 0;
     }
     const c = this.clock;
-    const right = new THREE.Vector3().crossVectors(this.facing, UP).normalize();
+    // A bladed stance: the body turned 30 degrees to the right of the target,
+    // so the left shoulder is forward and the left hand can reach the foregrip
+    // while the stock sits in the right shoulder.
+    const body = this.facing.clone().applyAxisAngle(UP, -BLADE);
+    const right = new THREE.Vector3().crossVectors(body, UP).normalize();
     const pelvis = new THREE.Vector3(0, BODY.stand - 0.06, 0);
     // reloading: gun tipped down and in, torso upright; aiming: leaning into the gun
     const lower = smoothWindow(c, 1.6, 2.0, 4.4, 4.8);
-    const [chest, head] = torso(pelvis, this.facing, right, 0.12 * tune.lean, 0);
+    const [chest, head] = torso(pelvis, body, right, 0.12 * tune.shoot.lean, 0);
     const aim = this.facing.clone().add(new THREE.Vector3(0, -0.45 * lower, 0)).normalize();
-    // gun hand on the pistol grip, far enough forward that the stock reaches
-    // back to the shoulder; support hand on the foregrip, within arm's reach
-    const grip = chest.clone().addScaledVector(right, 0.12).addScaledVector(this.facing, 0.26).add(new THREE.Vector3(0, -0.12 - 0.12 * lower, 0));
-    grip.addScaledVector(right, -0.06 * lower);
+    // Aiming, the stock's butt sits against the front of the right shoulder,
+    // a little in toward the chest, and the gun hand is wherever that puts the
+    // pistol grip. Lowered for the reload, the grip comes down in front of the chest.
+    const shoulderR = chest.clone().addScaledVector(right, BODY.shoulderHalf);
+    const butt = shoulderR.addScaledVector(this.facing, 0.04).addScaledVector(right, -0.03).add(new THREE.Vector3(0, -0.02, 0));
+    const aimedGrip = butt.addScaledVector(UP, -GUN_BUTT.up).addScaledVector(this.facing, GUN_BUTT.back);
+    const loweredGrip = chest.clone().addScaledVector(right, 0.06).addScaledVector(this.facing, 0.26).add(new THREE.Vector3(0, -0.24, 0));
+    const grip = aimedGrip.lerp(loweredGrip, lower);
     const foregrip = grip.clone().addScaledVector(aim, 0.2);
     const magWell = grip.clone().addScaledVector(aim, 0.12).add(new THREE.Vector3(0, -0.14, 0));
     const pouch = pelvis.clone().addScaledVector(right, -0.16).addScaledVector(this.facing, 0.08).add(new THREE.Vector3(0, -0.02, 0));
@@ -537,7 +577,7 @@ export class ShootStation extends Station {
     for (let i = 0; i < shotTimes.length; i++) {
       if (c >= shotTimes[i] && this.shotsFired === i) {
         this.shotsFired++;
-        const push = tune.recoil;
+        const push = tune.shoot.recoil;
         this.kick(new THREE.Vector3(0, 1.6 * push, 0).addScaledVector(this.facing, -1.2 * push), this.facing.clone().multiplyScalar(-0.5 * push));
       }
     }
@@ -545,7 +585,7 @@ export class ShootStation extends Station {
       pelvis,
       chest,
       head,
-      facing: this.facing,
+      facing: body,
       // a fighting stance: left foot forward
       footL: new THREE.Vector3(-0.16, 0, -0.2),
       footR: new THREE.Vector3(0.17, 0, 0.18),
@@ -593,8 +633,8 @@ function keyed(keys: [number, THREE.Vector3][], t: number): THREE.Vector3 {
  *  side by side along z with the ladder and shooter they fill about 15 m square. */
 export function makeStations(): Station[] {
   return [
-    new LoopStation('Walk', new THREE.Vector3(0, 0, -6.2), new Track(4, 1.6), { speed: 1.4, stride: 0.7, duty: 0.62, lift: 0.06, bob: 0.025, kick: 0.5, reach: 0.12, crouch: 0.02 }, false),
-    new LoopStation('Run', new THREE.Vector3(0, 0, -1), new Track(5, 2.4), { speed: 4.2, stride: 1.25, duty: 0.38, lift: 0.1, bob: 0.04, kick: 1, reach: 0.12, crouch: 0.06 }, true),
+    new LoopStation('Walk', new THREE.Vector3(0, 0, -6.2), new Track(4, 1.6), 'walk'),
+    new LoopStation('Run', new THREE.Vector3(0, 0, -1), new Track(5, 2.4), 'run'),
     new StairsStation(new THREE.Vector3(0, 0, 4.8)),
     new LadderStation(new THREE.Vector3(8.5, 0, -4.5)),
     new ShootStation(new THREE.Vector3(8.5, 0, 4.5)),

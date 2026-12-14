@@ -116,7 +116,10 @@ export class Walker {
     let support = 0;
     for (const foot of this.feet) if (!foot.swinging) support = Math.max(support, Math.sin(Math.PI * foot.stance));
     const rise = tune.duty >= 0.5 ? support : 1 - support;
-    const floor = (this.feet[0].at.y + this.feet[1].at.y) / 2;
+    // The floor under the body: where the feet stand, or for a swinging foot
+    // where it will land, so a foot lifted high doesn't lift the hips too.
+    const standsOn = (foot: Foot): number => (foot.swinging ? foot.target.y : foot.at.y);
+    const floor = (standsOn(this.feet[0]) + standsOn(this.feet[1])) / 2;
     const pelvis = body.clone();
     pelvis.y = Math.max(floor, ground.height(body.x, body.z)) + BODY.stand - tune.crouch + tune.bob * (2 * rise - 1);
     // never higher than the legs reach
@@ -139,30 +142,34 @@ export class Walker {
   }
 }
 
-/** Where a swinging foot is, `t` (0 to 1) of the way from lift-off to landing:
- *  a cubic curve that leaves the ground going up and back (heel kick), runs
- *  forward high, reaches a little past the landing spot and comes down onto it,
- *  so the foot never shuffles along a straight line. Climbs to a higher landing
- *  (a stair) are added to both middle points so the toe clears the edge; a
- *  drop to a lower one is added to the second, so the foot comes down after
- *  it has passed the edge. */
+/** Where a swinging foot is, `t` (0 to 1) of the way from lift-off to landing.
+ *  The foot passes through three set points between lift-off and landing, so
+ *  their heights are what you see (a single cubic curve stays well below its
+ *  control points, which kept the running foot low):
+ *  - a quarter of the way: the heel kicked up behind, high when running
+ *    (kick 1), barely when walking; the foot has hardly moved forward yet;
+ *  - half way: brought through under the body, still high;
+ *  - three quarters: reached a little past the landing spot, low, before it
+ *    comes back and down onto it.
+ *  A climb to a higher landing (a stair) is added from the first point on so
+ *  the toe clears the edge; a drop to a lower one keeps the foot high until
+ *  it has passed the edge it leaves. */
 function swingCurve(from: THREE.Vector3, to: THREE.Vector3, heading: THREE.Vector3, t: number, tune: GaitTune, out: THREE.Vector3): void {
   const climb = Math.max(0, to.y - from.y);
-  // stepping down, the foot stays high until it is past the edge it leaves
   const drop = Math.max(0, from.y - to.y);
-  const p1 = from
+  const along = (share: number): THREE.Vector3 => from.clone().lerp(to, share);
+  const kicked = along(0.12 - 0.1 * tune.kick).addScaledVector(UP, tune.lift * (0.5 + 3 * tune.kick * tune.kick) + climb * 0.6);
+  kicked.y = Math.max(kicked.y, from.y + tune.lift * (0.5 + 3 * tune.kick * tune.kick) + climb * 0.6);
+  const through = along(0.5).addScaledVector(UP, tune.lift * (1 + 1.5 * tune.kick) + climb);
+  through.y = Math.max(through.y, Math.max(from.y, to.y) + tune.lift * (1 + 1.5 * tune.kick));
+  const reached = to
     .clone()
-    .addScaledVector(UP, tune.lift * (1.5 + 2 * tune.kick) + climb)
-    .addScaledVector(heading, -tune.kick * 0.1 * tune.stride);
-  const p2 = to
-    .clone()
-    .addScaledVector(UP, tune.lift * 1.2 + climb + drop)
-    .addScaledVector(heading, tune.reach * tune.stride);
-  const u = 1 - t;
-  out
-    .copy(from)
-    .multiplyScalar(u * u * u)
-    .addScaledVector(p1, 3 * u * u * t)
-    .addScaledVector(p2, 3 * u * t * t)
-    .addScaledVector(to, t * t * t);
+    .addScaledVector(heading, tune.reach * tune.stride)
+    .addScaledVector(UP, tune.lift * 0.6 + drop * 0.7);
+  CURVE.points = [from, kicked, through, reached, to];
+  CURVE.getPoint(Math.max(0, Math.min(1, t)), out);
 }
+
+/** One curve object reused for every swing (centripetal: no loops or overshoot
+ *  between close points). */
+const CURVE = new THREE.CatmullRomCurve3([], false, 'centripetal');
