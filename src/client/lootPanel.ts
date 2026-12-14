@@ -12,14 +12,14 @@ import { openSheet, closeSheets } from './sheets.ts';
 import { $ } from './dom.ts';
 import { AGENT_BUILDS } from '../content/agents.ts';
 import { CARRY_MAX, WEAPONS } from '../content/combat.ts';
-import { intelShown } from './visibility.ts';
+import { dropShown } from './visibility.ts';
 
 /**
  * The weapons lying by one body near a ground point (metres): the body nearest
  * the tap, or the body a tapped drop fell from. Empty when there is none.
  */
 export function bodyLoot(x: number, z: number, reach = 1.6): Drop[] {
-  const seen = (drop: Drop): boolean => intelShown(game.world, settings.fogMode, drop.x, drop.y);
+  const seen = (drop: Drop): boolean => dropShown(game.world, settings.fogMode, drop);
   let from = 0;
   let bd = reach * reach;
   for (const unit of game.world.units) {

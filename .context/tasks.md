@@ -1,9 +1,6 @@
 # Tasks
 
 ## Open from the refactor (2026-12-14)
-- `syncDrops` (weapons on the ground as spinning boxes) was never called since
-  the first commit and was removed in the split. Ask Chris whether dropped
-  weapons should show in the world or only through bodies and the loot panel.
 - The view split and renames are checked by tests and the jsdom smoke run
   only; they still need a look in a real browser.
 

@@ -641,6 +641,9 @@ if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stan
   body.y = a.y;
   for (const k of [0, 2, 3]) gw.drops.push({ id: gw.nextDrop++, from: body.id, weapon: k, ammo: 5, x: body.x, y: body.y, tick: gw.tick });
   const list = w.graybox.bodyLoot(body.x / 1000, body.y / 1000);
+  // the guns the list offers are also drawn on the ground
+  await sleep(120);
+  const drawn = w.graybox.dropsShown;
   w.graybox.openLoot(list);
   const open = d.getElementById('lootSheet').classList.contains('open');
   const rows = d.querySelectorAll('#lootList input').length;
@@ -649,7 +652,8 @@ if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stan
   btn.click();
   const sent = gw.units.filter((u) => u.pickup || u.loot.length).length;
   const closed = !d.getElementById('lootSheet').classList.contains('open');
-  console.log(JSON.stringify({ loot: { open, rows, ticked, sent, closed } }));
+  console.log(JSON.stringify({ loot: { open, rows, ticked, sent, closed, drawn } }));
+  if (drawn < list.length) errors.push('weapons by a body were not drawn on the ground: ' + drawn + ' of ' + list.length);
   if (list.length !== 3 || !open || rows !== 3) errors.push('tapping a body did not open a pick-up list of its three guns');
   if (ticked < 1 || sent !== 1 || !closed) errors.push('Take did not send one agent for the ticked guns');
   gw.drops.length = 0;

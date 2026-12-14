@@ -3,7 +3,8 @@
 // This file only wires the view together: it owns the renderer, the lights and the state
 // every part reads (ViewState), and hands each job to a part in ./view/:
 //   ground and fog overlay, buildings, stairs and walkways, cars, raised rail and expressway,
-//   people (with their overhead marks and routes), gunfire, map markers, order previews.
+//   people (with their overhead marks and routes), gunfire, weapons on the ground,
+//   map markers, order previews.
 // The rest of the game talks to the view through the methods here, so the parts can change
 // without touching the interface code.
 //
@@ -15,6 +16,7 @@ import { FOG_MODES, hidesUnexplored, type FogMode } from './visibility.ts';
 import { Buildings } from './view/buildings.ts';
 import { Cars } from './view/cars.ts';
 import { Ground } from './view/ground.ts';
+import { DroppedWeapons } from './view/drops.ts';
 import { disposeTree, type ViewState } from './view/kit.ts';
 import { MapMarkers } from './view/mapMarkers.ts';
 import { OrderPreview, type DutyRing, type MovePreview } from './view/orderPreview.ts';
@@ -43,6 +45,7 @@ export class Scene {
   private figures: UnitFigures;
   private routes: Routes;
   private gunfire: Gunfire;
+  private drops: DroppedWeapons;
   private markers: MapMarkers;
   private orders: OrderPreview;
   /** Vision version and fog mode the fog was last drawn for. */
@@ -74,6 +77,7 @@ export class Scene {
     this.figures = new UnitFigures(this.view);
     this.routes = new Routes(this.view);
     this.gunfire = new Gunfire(this.view);
+    this.drops = new DroppedWeapons(this.view);
     this.markers = new MapMarkers(this.view);
     this.orders = new OrderPreview(this.view);
   }
@@ -91,6 +95,11 @@ export class Scene {
   }
   set groups(groups: Map<number, number>) {
     this.figures.groups = groups;
+  }
+
+  /** Weapons on the ground drawn this frame. */
+  get droppedWeaponsShown(): number {
+    return this.drops.shownCount;
   }
 
   /** Buildings drawn as see-through ghosts right now. */
@@ -141,7 +150,7 @@ export class Scene {
   }
 
   /**
-   * Draw people, routes, gunfire and map markers for this frame. prev holds each unit's
+   * Draw people, routes, gunfire, weapons on the ground and map markers for this frame. prev holds each unit's
    * [x, y] from the previous tick; alpha (0..1) is how far we are towards the current one.
    * planAll (while paused): every agent's route, waypoints and destination show, not only
    * the selection's.
@@ -150,6 +159,7 @@ export class Scene {
     this.figures.sync(prev, alpha, selected);
     this.routes.sync(prev, alpha, selected, showPaths, planAll);
     this.gunfire.sync();
+    this.drops.sync();
     this.markers.sync(prev, alpha);
   }
 

@@ -10,7 +10,7 @@
 // Where a unit is drawn (standing, or hidden inside the car or train that carries it) is a
 // separate question, answered by isAboard, so every kind of unit follows the same rule.
 
-import { AGENT, CAR_GANG, CAR_ORDINARY, CAR_POLICE, HOSTILE, POLICE, ROAD_WIDTH, type Incident, type Transit, type Unit, type Vehicle, type World } from '../sim/index.ts';
+import { AGENT, CAR_GANG, CAR_ORDINARY, CAR_POLICE, HOSTILE, POLICE, ROAD_WIDTH, type Drop, type Incident, type Transit, type Unit, type Vehicle, type World } from '../sim/index.ts';
 
 /**
  * How fog of war is shown:
@@ -63,6 +63,15 @@ export function isIntel(unit: Unit): boolean {
 export function unitKnown(world: World, mode: FogMode, unit: Unit): boolean {
   if (unit.kind === AGENT) return true;
   return isIntel(unit) ? intelShown(world, mode, unit.x, unit.y) : groundShown(world, mode, unit.x, unit.y);
+}
+
+/**
+ * A weapon on the ground is part of the city, like the body it fell from: only agents pick
+ * guns up, so one the squad has seen stays where it was. Drawing, tapping and the loot
+ * panel all use this, so a gun that is drawn can always be picked up.
+ */
+export function dropShown(world: World, mode: FogMode, drop: Drop): boolean {
+  return groundShown(world, mode, drop.x, drop.y);
 }
 
 /** Riding in a car (ride > 0) or on a train (ride < 0): the vehicle is drawn in their place. */

@@ -62,6 +62,9 @@ setTimeout(() => toast('Tap ? for controls. Your four agents are selected.'), 40
   get ghosts() {
     return scene.ghostCount;
   },
+  get dropsShown() {
+    return scene.droppedWeaponsShown;
+  },
   /** Forget which enemies were seen and the quiet spell (for tests). */
   resetContact() {
     game.lastFightTick = -100000;

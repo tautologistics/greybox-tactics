@@ -520,3 +520,9 @@ one-letter alias. Renames go through the TypeScript language service so they
 stay safe across files. Road geometry numbers in `roadNetwork.ts` are named
 from `TILE` and `ROAD_WIDTH` rather than written as millimetre literals.
 
+## 2026-12-14 Dropped weapons show like bodies
+Weapons on the ground follow the city rule (`groundShown`), the same as the
+bodies they fell from: they show wherever the map shows, not only in sight.
+Only agents pick guns up, so a gun the squad saw is still there. If gangs or
+police ever start picking guns up, move drops to the intel rule. Whatever is
+drawn can be tapped, and the loot panel lists the same set (`dropShown`).

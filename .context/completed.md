@@ -1,5 +1,11 @@
 # Completed
 
+- 2026-12-14: Dropped weapons show on the ground again (Chris: "absolutely").
+  The old drawing code had never been called since the first commit, so they
+  were only ever visible through bodies and the loot panel. New view part
+  `src/client/view/drops.ts`; drawing, tapping and the loot panel share one
+  rule, `dropShown` in `visibility.ts`. A body on a roof leaves its guns on the
+  roof. Smoke checks the guns by a body are drawn.
 - 2026-12-14: Refactor Chris asked for: `world.ts` split into 21 sim files by
   system; `main.ts` and `scene.ts` split (client parts and `src/client/view/`);
   map split into 6 files and cars into 3; nothing over about 490 lines. One

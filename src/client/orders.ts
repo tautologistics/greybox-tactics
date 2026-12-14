@@ -15,7 +15,7 @@ import { refreshButtons, setRoute } from './controls.ts';
 import { carAt, enterCar } from './boarding.ts';
 import { bodyLoot, openLoot, pickup } from './lootPanel.ts';
 import { agentList } from './selection.ts';
-import { intelShown } from './visibility.ts';
+import { dropShown, intelShown } from './visibility.ts';
 
 /** Where an order lands: the top of an accessible roof under the pointer, else the ground. */
 export function orderAt(sx: number, sy: number) {
@@ -73,12 +73,12 @@ export function hostileNear(x: number, z: number, reach = 1.6): number | null {
   return best;
 }
 
-/** A dropped weapon the squad can see near a ground point (metres), or null. */
+/** A dropped weapon shown near a ground point (metres), or null. */
 export function dropNear(x: number, z: number, reach = 1.2): number | null {
   let best: number | null = null;
   let bd = reach * reach;
   for (const drop of game.world.drops) {
-    if (!intelShown(game.world, settings.fogMode, drop.x, drop.y)) continue;
+    if (!dropShown(game.world, settings.fogMode, drop)) continue;
     const dd = (mm(drop.x) - x) ** 2 + (mm(drop.y) - z) ** 2;
     if (dd < bd) {
       bd = dd;
