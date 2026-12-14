@@ -1,5 +1,16 @@
 # Completed
 
+- 2026-12-14: Stances Covert, Engage, Pursue, and going back to the post (Chris:
+  agents under fire strayed far from where he put them). See decisions. New
+  test/stances.test.ts covers Engage's leash, Pursue closing to effective
+  range, the walk back, and Covert holding fire and ground under fire. Tuning
+  has each stance's leash, the walk-back timing and each gun's best range.
+- 2026-12-14: Mute button and volume slider beside the speed buttons (the
+  slider hides on narrow phones); both mirror Settings > Sound and Volume, and
+  raising the volume while muted turns sound back on. Sim stats panel got a dark
+  see-through backing so it reads over light buildings (Chris). Smoke covers
+  the quick sound controls and skips the mute button in its click-everything pass.
+
 - 2026-12-14: Focus and follow centre agents at their real height (Chris: on a
   roof they showed near the top of a tilted view). The rig still orbits a
   ground point; `CameraRig.groundBehind` aims at the ground behind the raised

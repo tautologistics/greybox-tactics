@@ -3,7 +3,7 @@
 // at a field of a content table the sim reads live, so an edit takes effect on
 // the next tick (entries marked `city` only when the next city is built).
 // Values are shown in everyday units and stored back as the sim's integers.
-import { AWARE, DUTY, GANG, HEIGHT, LOOKOUT, PACE, POLICE_RESPONSE, POLICE_HEAT, GANG_WORD, REACTION, STANCES, SUPPRESS, UNIT_TYPES, WEAPONS, ZONE, FIGHT_PACE, ENEMY_RAMP, SQUAD_LINK, POLICE_AWARE } from '../content/combat.ts';
+import { AWARE, BACK_TO_POST, DUTY, GANG, HEIGHT, LOOKOUT, PACE, POLICE_RESPONSE, POLICE_HEAT, GANG_WORD, REACTION, STANCES, SUPPRESS, UNIT_TYPES, WEAPONS, ZONE, FIGHT_PACE, ENEMY_RAMP, SQUAD_LINK, POLICE_AWARE } from '../content/combat.ts';
 import { EMS, GANG_BACKUP, VEHICLE } from '../content/vehicles.ts';
 import { CROWD } from '../content/crowd.ts';
 
@@ -35,7 +35,7 @@ function addTunable(actor: string, group: string, name: string, obj: object, key
 
 // ---- gangs
 const gang = UNIT_TYPES[1];
-addTunable('Gangs', 'Noticing', 'gang', gang, 'spot', 'm', 'Sight range', 'How far a gang member notices an agent in Ready stance. Covert and Aggressive scale it (see Agents > Stances).');
+addTunable('Gangs', 'Noticing', 'gang', gang, 'spot', 'm', 'Sight range', 'How far a gang member notices an agent in Engage stance. Covert and Pursue scale it (see Agents > Stances).');
 addTunable('Gangs', 'Noticing', 'GANG', GANG, 'closeNotice', 'm', 'Notice all round within', 'Closer than this, a gang member notices an agent whichever way it faces.');
 addTunable('Gangs', 'Awareness', 'AWARE', AWARE, 'know', 'pts', 'Knows you on sight at', 'Meter level (out of 1000) from which the gang recognises Covert agents and attacks them.');
 addTunable('Gangs', 'Awareness', 'AWARE', AWARE, 'suspect', 'pts', 'Suspicious at', 'Meter level from which the gang stops and its leader comes over to look.');
@@ -77,12 +77,12 @@ addTunable('Police', 'Response', 'POLICE', POLICE_RESPONSE, 'arriveMin', 'm', 'C
 addTunable('Police', 'Response', 'POLICE', POLICE_RESPONSE, 'arriveMax', 'm', 'Car stops at most', 'And no further than this.');
 addTunable('Police', 'Response', 'POLICE', POLICE_RESPONSE, 'stay', 's', 'Stays on a quiet scene', 'How long a squad looks round a quiet scene before leaving.');
 addTunable('Police', 'Response', 'POLICE', POLICE_RESPONSE, 'scene', 'm', 'Fresh trouble keeps them within', 'New trouble this close to a squad on the scene keeps it there.');
-addTunable('Police', 'Awareness', 'POLICE_AWARE', POLICE_AWARE, 'gainFar', 'pts', 'Suspicion per look, far', 'Meter added per look at an Aggressive agent at the edge of sight. Covert agents add nothing. Thresholds and cooling are the gangs\' (Gangs > Awareness).');
-addTunable('Police', 'Awareness', 'POLICE_AWARE', POLICE_AWARE, 'gainNear', 'pts', 'Suspicion per look, close', 'Meter added per look at an Aggressive agent right next to them.');
-addTunable('Police', 'Awareness', 'POLICE_AWARE', POLICE_AWARE, 'readyPct', '%', 'Suspicion of Ready agents', 'How suspicious police get of Ready agents, percent of Aggressive. 0: carrying openly is no crime.');
+addTunable('Police', 'Awareness', 'POLICE_AWARE', POLICE_AWARE, 'gainFar', 'pts', 'Suspicion per look, far', 'Meter added per look at a Pursue agent at the edge of sight. Covert agents add nothing. Thresholds and cooling are the gangs\' (Gangs > Awareness).');
+addTunable('Police', 'Awareness', 'POLICE_AWARE', POLICE_AWARE, 'gainNear', 'pts', 'Suspicion per look, close', 'Meter added per look at a Pursue agent right next to them.');
+addTunable('Police', 'Awareness', 'POLICE_AWARE', POLICE_AWARE, 'readyPct', '%', 'Suspicion of Engage agents', 'How suspicious police get of Engage agents, percent of Pursue. 0: carrying openly is no crime.');
 addTunable('Police', 'Wanted', 'POLICE', POLICE_RESPONSE, 'wanted', 's', 'Wanted for', 'Anyone seen firing is wanted this long. Gangs also recognise a Covert agent who fired within this time.');
 addTunable('Police', 'Wanted', 'POLICE', POLICE_RESPONSE, 'search', 's', 'Gives up the hunt after', 'How long officers hunt a wanted unit they have lost sight of.');
-addTunable('Police', 'Wanted', 'cop', cop, 'spot', 'm', 'Sight range', 'How far an officer notices a wanted agent in Ready stance.');
+addTunable('Police', 'Wanted', 'cop', cop, 'spot', 'm', 'Sight range', 'How far an officer notices a wanted agent in Engage stance.');
 addTunable('Police', 'Crowd control', 'POLICE', POLICE_RESPONSE, 'cordon', 'm', 'Cordon radius', 'Officers keep bystanders this far back from a scene.');
 addTunable('Police', 'Crowd control', 'POLICE', POLICE_RESPONSE, 'clearReach', 'm', 'Moves people within', 'Officers move along bystanders this close to them.');
 addTunable('Police', 'Fighting', 'cop', cop, 'hp', 'hp', 'Health', 'Hit points of an officer (next squad).');
@@ -118,13 +118,16 @@ for (const st of STANCES) {
   addTunable('Agents', 'Stances', `stance.${st.id}`, st, 'speed', '%', `${st.label}: speed`, `Movement speed in ${st.label} stance, percent of full.`);
   addTunable('Agents', 'Stances', `stance.${st.id}`, st, 'noticed', '%', `${st.label}: noticed from`, `How far enemies notice an agent in ${st.label} stance, percent of their sight range.`);
   addTunable('Agents', 'Stances', `stance.${st.id}`, st, 'runOver', '', `${st.label}: runs people over`, `A driver in ${st.label} stance: 0 stops for anyone, 1 runs down gangs and police, 2 runs down anyone in the way.`);
+  addTunable('Agents', 'Stances', `stance.${st.id}`, st, 'leash', 'm', `${st.label}: strays from its spot`, `How far an agent in ${st.label} stance moves on its own from where you put it, for cover or a shot. 0: no limit.`);
 }
 const agent = UNIT_TYPES[0];
-addTunable('Agents', 'Senses and fighting', 'agent', agent, 'spot', 'm', 'Closes in on enemies within', 'How far off an agent in Aggressive stance goes after an enemy it can see (the eyesight stat adjusts it).');
+addTunable('Agents', 'Senses and fighting', 'agent', agent, 'spot', 'm', 'Closes in on enemies within', 'How far off an agent in Pursue stance goes after an enemy it can see (the eyesight stat adjusts it).');
 addTunable('Agents', 'Senses and fighting', 'agent', agent, 'tactics', '%', 'Target sense', '0 shoots whoever is closest; 100 picks the biggest threat in range.');
+addTunable('Agents', 'Stances', 'BACK_TO_POST', BACK_TO_POST, 'calm', 's', 'Goes back after a quiet', 'How long with no target, no hit taken and no shot fired before an agent walks back to where you put it.');
+addTunable('Agents', 'Stances', 'BACK_TO_POST', BACK_TO_POST, 'slack', 'm', 'Counts as at its spot within', 'An agent closer than this to where you put it stays where it is.');
 addTunable('Agents', 'Squad link', 'SQUAD_LINK', SQUAD_LINK, 'radius', 'm', 'Squad link range', 'Agents this close share what they see, and an idle one moves up to help a squadmate who is shooting or being shot. 0 turns it off.');
 addTunable('Agents', 'Squad link', 'SQUAD_LINK', SQUAD_LINK, 'recent', 's', 'Counts as in a fight for', 'How long after a squadmate last fired or was hit the others still come to help.');
-addTunable('Agents', 'Squad link', 'SQUAD_LINK', SQUAD_LINK, 'hear', 'm', 'Hear gunfire within', 'Idle agents turn towards enemy gunfire this close; Aggressive ones go to look.');
+addTunable('Agents', 'Squad link', 'SQUAD_LINK', SQUAD_LINK, 'hear', 'm', 'Hear gunfire within', 'Idle agents turn towards enemy gunfire this close; Pursue ones go to look.');
 addTunable('Agents', 'Location orders', 'DUTY', DUTY, 'fireRadius', 'm', 'Fire here: zone on a tap', 'Zone size when Fire here is given with a plain tap.');
 addTunable('Agents', 'Location orders', 'DUTY', DUTY, 'splash', 'm', 'Fire here: spread at a bare spot', 'Shots at an empty spot land this far round it and rattle anyone this close.');
 addTunable('Agents', 'Location orders', 'DUTY', DUTY, 'guardRadius', 'm', 'Guard: ring on a tap', 'Guard ring size when given with a plain tap.');
@@ -210,6 +213,7 @@ for (const wk of WEAPONS) {
   const weaponLabel = wk.label;
   const tunableId = `weapon.${wk.id}`;
   addTunable('Weapons', weaponLabel, tunableId, wk, 'range', 'm', 'Range', 'Furthest it can hit.');
+  addTunable('Weapons', weaponLabel, tunableId, wk, 'effective', 'm', 'Best range', 'How close an agent in Pursue stance gets before it stops closing in.');
   addTunable('Weapons', weaponLabel, tunableId, wk, 'damage', 'hp', 'Damage', 'Hit points per hit.');
   addTunable('Weapons', weaponLabel, tunableId, wk, 'cooldown', 's', 'Time between shots', 'Shorter fires faster.');
   addTunable('Weapons', weaponLabel, tunableId, wk, 'accuracy', '%', 'Hit chance up close', 'Hit chance at point blank, before other effects.');

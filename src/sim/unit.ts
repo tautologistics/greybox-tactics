@@ -21,6 +21,13 @@ export function typeOf(kind: number) {
   return UNIT_TYPES[kind === AGENT ? 0 : kind === POLICE ? 2 : 1];
 }
 
+/** Record where the player has put an agent: the end of a move, where it got
+ *  out of a car or off a train, or where it picked up what it was sent for. */
+export function setPost(unit: Unit, x: number, y: number): void {
+  unit.postX = x;
+  unit.postY = y;
+}
+
 export const AGENT_RADIUS = 350;
 
 export const CIV_RADIUS = 300;
@@ -136,6 +143,9 @@ export interface Unit {
   layer: number;
   /** Lookouts: 1 = holds a fixed post (postX, postY) and never patrols or chases. */
   post: number;
+  /** Lookouts: their roof post. Agents (whose `post` stays 0): where the player
+   *  last put them, which they go back to once a fight is over (see setPost);
+   *  -1 until set, and then an agent takes the spot where it first stands. */
   postX: number;
   postY: number;
   /** Agents: index into AGENT_BUILDS (-1 = an ordinary operative, no stats). */

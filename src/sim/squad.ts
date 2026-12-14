@@ -1,9 +1,10 @@
 // The player's agents when not under a direct order: guard and patrol duties,
-// returning fire, and helping a squadmate who is in a fight.
+// returning fire, taking cover, helping a squadmate who is in a fight, closing
+// in (Pursue stance), and going back to their post once a fight is over.
 
-import { DUTY, HEIGHT, SQUAD_LINK, STANCES } from '../content/combat.ts';
+import { BACK_TO_POST, DUTY, HEIGHT, SQUAD_LINK, STANCES } from '../content/combat.ts';
 import { squadSees } from './awareness.ts';
-import { rangeAt, seekCover } from './cover.ts';
+import { advanceOn, rangeAt, seekCover, seekShot } from './cover.ts';
 import { chasePoint } from './gangs.ts';
 import { canHit, clearLine, fireClear, fireLine, floorOf, isEnemy } from './lineOfFire.ts';
 import { longestReach } from './loadout.ts';
@@ -13,7 +14,7 @@ import { inZone } from './mission.ts';
 import { ringPoint } from './orders.ts';
 import { boardThink, railThink, stopHere } from './riding.ts';
 import { unitById } from './spawning.ts';
-import { AGENT, DUTY_FIRE, DUTY_GUARD, DUTY_PATROL, HOSTILE, type Unit } from './unit.ts';
+import { AGENT, DUTY_FIRE, DUTY_GUARD, DUTY_PATROL, HOSTILE, setPost, type Unit } from './unit.ts';
 import { tileLine } from './vision.ts';
 import type { World } from './worldState.ts';
 
@@ -99,6 +100,8 @@ export function dutyThink(world: World, unit: Unit): boolean {
 
 export function agentThink(world: World, unit: Unit): void {
   if (unit.ride || unit.hold) return;
+  // never placed by the player (a fresh squad, a test setup): where it stands is its post
+  if (unit.postX < 0) setPost(unit, unit.x, unit.y);
   if (unit.board) return boardThink(world, unit);
   if (unit.rail) return railThink(world, unit);
   if (unit.duty && dutyThink(world, unit)) return;
@@ -130,16 +133,30 @@ export function agentThink(world: World, unit: Unit): void {
     if (!unit.moving) unit.chasing = 0;
     return;
   }
-  if (!unit.moving && unit.target && STANCES[unit.stance].seekCover) {
-    const target = unitById(world, unit.target);
-    if (target && target.hp > 0 && seekCover(world, unit, target)) return;
+  const stance = STANCES[unit.stance];
+  if (!unit.moving) {
+    const target = unit.target ? unitById(world, unit.target) : undefined;
+    if (target && target.hp > 0) {
+      // Pursue closes to the gun's effective range; every stance takes cover,
+      // Engage and Covert only near the post
+      if (stance.chase && advanceOn(world, unit, target)) return;
+      if (stance.seekCover && seekCover(world, unit, target, stance.leash)) return;
+    } else if (stance.seekCover && unit.hurtTick >= 0 && world.tick - unit.hurtTick <= SQUAD_LINK.recent) {
+      // shot at by someone it can't shoot back at: into cover, not after them
+      const shooter = attackerOf(world, unit);
+      if (shooter && seekCover(world, unit, shooter, stance.leash, false)) return;
+    }
   }
   if (unit.moving || (world.tick + unit.id) % 10 !== 0) return;
   const cur = unit.target ? unitById(world, unit.target) : undefined;
   if (cur && cur.hp > 0 && canHit(world, unit, cur)) return;
   if (assistThink(world, unit)) return;
-  if (!STANCES[unit.stance].chase) return;
-  // aggressive and idle: close in on the nearest hostile the squad can see
+  if (stance.chase && closeOnNearest(world, unit)) return;
+  backToPost(world, unit);
+}
+
+/** Pursue, idle: close in on the nearest hostile the squad can see. Returns true if it set off. */
+function closeOnNearest(world: World, unit: Unit): boolean {
   let best: Unit | null = null;
   let bd = Infinity;
   for (const hostile of world.units) {
@@ -150,19 +167,49 @@ export function agentThink(world: World, unit: Unit): void {
       bd = distance;
     }
   }
-  if (best) chasePoint(world, unit, best.x, best.y);
+  if (!best) return false;
+  chasePoint(world, unit, best.x, best.y);
+  return unit.moving;
+}
+
+/** The nearest enemy shooting at the unit, if any. */
+function attackerOf(world: World, unit: Unit): Unit | null {
+  let best: Unit | null = null;
+  let bd = Infinity;
+  for (const foe of world.units) {
+    if (foe.target !== unit.id || foe.hp <= 0 || !isEnemy(world, unit, foe)) continue;
+    const distance = dist(unit.x, unit.y, foe.x, foe.y);
+    if (distance < bd) {
+      best = foe;
+      bd = distance;
+    }
+  }
+  return best;
+}
+
+/**
+ * The fight is over (no target, no hit taken and no shot fired for
+ * BACK_TO_POST.calm ticks): walk back to where the player last put the agent.
+ * Walking back counts as a chase, so a fresh target in reach stops it.
+ */
+export function backToPost(world: World, unit: Unit): void {
+  if (unit.loot.length || unit.pickup || unit.target) return;
+  if ((unit.hurtTick >= 0 && world.tick - unit.hurtTick <= BACK_TO_POST.calm) || world.tick - unit.busyTick <= BACK_TO_POST.calm) return;
+  if (dist(unit.x, unit.y, unit.postX, unit.postY) <= BACK_TO_POST.slack) return;
+  chasePoint(world, unit, unit.postX, unit.postY);
 }
 
 /**
  * Squad link: an idle agent with no shot of its own moves up on the enemy that
  * a squadmate nearby is shooting at or being shot by, until it has a shot too.
- * Ready and Aggressive do it at once; Covert only once the squad is under fire.
- * Location orders and train trips keep an agent where it was told to be.
+ * Pursue goes as far as it takes; Engage only to a spot near its post (the
+ * stance's leash), and stays put if there is none. Covert never does. Location
+ * orders and train trips keep an agent where it was told to be.
  */
 export function assistThink(world: World, unit: Unit): boolean {
   const reach = SQUAD_LINK.radius;
   if (reach <= 0 || unit.duty || unit.weapon < 0) return false;
-  if (!STANCES[unit.stance].fireAtWill && (world.squadHurtTick < 0 || world.tick - world.squadHurtTick > 200)) return false;
+  if (!STANCES[unit.stance].fireAtWill) return false;
   let best: Unit | null = null;
   let bd = Infinity;
   const consider = (enemy: Unit | undefined): void => {
@@ -183,6 +230,8 @@ export function assistThink(world: World, unit: Unit): boolean {
   }
   if (!best) return false;
   const foe: Unit = best;
+  const leash = STANCES[unit.stance].leash;
+  if (leash > 0) return seekShot(world, unit, foe, leash);
   chasePoint(world, unit, foe.x, foe.y);
   return unit.chasing === 1;
 }

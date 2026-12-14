@@ -8,7 +8,7 @@ import { isBlocked, tileOf } from './map.ts';
 import { dist, idiv } from './math.ts';
 import { nextLoot } from './orders.ts';
 import { stopHere } from './riding.ts';
-import { AGENT, AGENT_SPEED, type Unit, typeOf } from './unit.ts';
+import { AGENT, AGENT_SPEED, setPost, type Unit, typeOf } from './unit.ts';
 import type { Drop, SquadMember, World } from './worldState.ts';
 
 /** Give an agent or hostile its health and the next weapon in its type's rotation. */
@@ -166,6 +166,7 @@ export function pickups(world: World): void {
       if (unit.pickup === drop.id) {
         unit.pickup = 0;
         if (unit.moving) stopHere(unit);
+        setPost(unit, unit.x, unit.y);
         nextLoot(world, unit);
       }
     }

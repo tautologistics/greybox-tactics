@@ -11,6 +11,9 @@ export interface WeaponKind {
   color: string;
   /** Furthest it can hit. */
   range: number;
+  /** Distance an agent in Pursue stance closes to: near enough that most shots
+   *  land, and past `close` range for guns that are clumsy up close. */
+  effective: number;
   damage: number;
   /** Ticks between shots. */
   cooldown: number;
@@ -48,11 +51,11 @@ export const SUPPRESS = { max: 100, decay: 1, aim: 30, pin: 60 };
 export const CLOSE_RANGE = 10000;
 
 export const WEAPONS: WeaponKind[] = [
-  { id: 'pistol', label: 'Pistol', short: 'PST', color: '#d0d0d0', range: 20000, damage: 18, cooldown: 12, accuracy: 80, falloff: 12, moving: 15, noise: 0, mag: 12, reload: 30, kg: 1, suppress: 4 },
-  { id: 'smg', label: 'SMG', short: 'SMG', color: '#7fd0ff', range: 18000, damage: 11, cooldown: 4, accuracy: 75, falloff: 12, moving: 10, noise: 0, mag: 30, reload: 44, kg: 3, suppress: 10 },
-  { id: 'rifle', label: 'Long rifle', short: 'RFL', color: '#b98cff', range: 45000, damage: 45, cooldown: 42, accuracy: 92, falloff: 4, moving: 45, noise: 0, mag: 5, reload: 56, kg: 6, close: 50, suppress: 6 },
-  { id: 'shotgun', label: 'Shotgun', short: 'SHG', color: '#ffb35a', range: 11000, damage: 40, cooldown: 18, accuracy: 88, falloff: 25, moving: 15, noise: 0, mag: 6, reload: 48, kg: 4, suppress: 8 },
-  { id: 'mpistol', label: 'Machine pistol', short: 'MPL', color: '#7fe0b0', range: 16000, damage: 9, cooldown: 4, accuracy: 70, falloff: 14, moving: 10, noise: 0, mag: 30, reload: 44, kg: 2, suppress: 10 },
+  { id: 'pistol', label: 'Pistol', short: 'PST', color: '#d0d0d0', range: 20000, effective: 12000, damage: 18, cooldown: 12, accuracy: 80, falloff: 12, moving: 15, noise: 0, mag: 12, reload: 30, kg: 1, suppress: 4 },
+  { id: 'smg', label: 'SMG', short: 'SMG', color: '#7fd0ff', range: 18000, effective: 10000, damage: 11, cooldown: 4, accuracy: 75, falloff: 12, moving: 10, noise: 0, mag: 30, reload: 44, kg: 3, suppress: 10 },
+  { id: 'rifle', label: 'Long rifle', short: 'RFL', color: '#b98cff', range: 45000, effective: 28000, damage: 45, cooldown: 42, accuracy: 92, falloff: 4, moving: 45, noise: 0, mag: 5, reload: 56, kg: 6, close: 50, suppress: 6 },
+  { id: 'shotgun', label: 'Shotgun', short: 'SHG', color: '#ffb35a', range: 11000, effective: 7000, damage: 40, cooldown: 18, accuracy: 88, falloff: 25, moving: 15, noise: 0, mag: 6, reload: 48, kg: 4, suppress: 8 },
+  { id: 'mpistol', label: 'Machine pistol', short: 'MPL', color: '#7fe0b0', range: 16000, effective: 8000, damage: 9, cooldown: 4, accuracy: 70, falloff: 14, moving: 10, noise: 0, mag: 30, reload: 44, kg: 2, suppress: 10 },
 ];
 
 export interface UnitType {
@@ -168,25 +171,37 @@ export interface Stance {
   speed: number;
   /** How far enemies notice you, percent of their spotting range. */
   noticed: number;
-  /** false = hold fire unless the squad is shot at or given an attack order. */
+  /** false = hold fire, even when shot at, unless given an attack or location order. */
   fireAtWill: boolean;
-  /** Close in on enemies in sight when idle. */
+  /** Go after enemies: close in on any in sight when idle, and on a target
+   *  further off than the weapon's `effective` range, from cover to cover. */
   chase: boolean;
   /** In a fight, step into nearby cover when standing in the open. */
   seekCover: boolean;
+  /** How far (mm) an agent may move off its post on its own, for cover or a
+   *  shot; 0 = no limit. Keeps an agent near where the player put it (Chris,
+   *  2026-12-14: agents under fire strayed far from where he had placed them). */
+  leash: number;
   /** A driver in this stance runs people over: 0 never (stops for anyone), 1 enemies only (gangs and police), 2 anyone in the way. */
   runOver: number;
 }
 
 export const STANCES: Stance[] = [
-  { id: 'covert', label: 'Covert', speed: 70, noticed: 45, fireAtWill: false, chase: false, seekCover: true, runOver: 0 },
-  { id: 'ready', label: 'Ready', speed: 100, noticed: 100, fireAtWill: true, chase: false, seekCover: true, runOver: 1 },
-  { id: 'aggressive', label: 'Aggressive', speed: 100, noticed: 125, fireAtWill: true, chase: true, seekCover: true, runOver: 2 },
+  { id: 'covert', label: 'Covert', speed: 70, noticed: 45, fireAtWill: false, chase: false, seekCover: false, leash: 5000, runOver: 0 },
+  { id: 'engage', label: 'Engage', speed: 100, noticed: 100, fireAtWill: true, chase: false, seekCover: true, leash: 5000, runOver: 1 },
+  { id: 'pursue', label: 'Pursue', speed: 100, noticed: 125, fireAtWill: true, chase: true, seekCover: true, leash: 0, runOver: 2 },
 ];
 
 /**
+ * Going back to the post: once an agent has had no target, taken no hit and
+ * fired no shot for `calm` ticks, it walks back to where the player last put
+ * it if it is more than `slack` mm away (Chris, 2026-12-14).
+ */
+export const BACK_TO_POST = { calm: 60, slack: 1500 };
+
+/**
  * Awareness: each hostile squad's sense of the player's squad, 0 to max, like a
- * wanted level. Agents in Ready or Aggressive stance, agents who fired lately,
+ * wanted level. Agents in Engage or Pursue stance, agents who fired lately,
  * and anyone at all while the meter is at `know` or above are recognised on
  * sight, which sets the squad off. Covert agents pass for people on the street,
  * except to watchful squads (a lookout posted, or the mission's guards), whose
@@ -216,8 +231,8 @@ export const AWARE = {
  * decay, investigate). An officer who sees an agent who is wanted (fired
  * lately) fills the squad's meter at once: from then on the squad knows those
  * agents by sight, wanted or not, until the meter drains out of sight. Agents
- * in Aggressive stance (closing in, guns up) fill it while watched, slowly at
- * the edge of view and fast up close; Ready agents only at readyPct of that
+ * in Pursue stance (closing in, guns up) fill it while watched, slowly at
+ * the edge of view and fast up close; Engage agents only at readyPct of that
  * (0: carrying openly is no crime here); Covert agents pass for people on the
  * street. At `suspect` the squad stops and its leader goes to look; at the top
  * it moves in.
@@ -348,10 +363,12 @@ export const LOOKOUT = {
 
 /** How far (tiles) a unit will step to reach cover in a fight. */
 export const COVER_SEEK_TILES = 4;
+/** How far (tiles) an agent in Pursue stance bounds forward at a time, cover to cover. */
+export const ADVANCE_TILES = 6;
 /** Hostiles step into cover too once alerted. */
 export const HOSTILES_SEEK_COVER = true;
 
-/** Stance agents start in. */
+/** Stance agents start in: Engage. */
 export const DEFAULT_STANCE = 1;
 
 /**
@@ -376,10 +393,10 @@ export const DUTY = {
  * Squad link (Chris, 2026-12-13: one agent engaged while the others sat until
  * fired on). Agents within `radius` of each other share what they know: an
  * enemy one of them sees, all of them know about; when one is shooting or
- * being shot (within `recent` ticks), the idle others in Ready or Aggressive
- * stance move up until they have a shot at that enemy too (Covert ones only
- * once the squad has been shot at). Enemy gunfire within `hear` turns idle
- * agents to face it, and sends Aggressive ones to look. `radius` stands for
+ * being shot (within `recent` ticks), the idle others move up until they have a
+ * shot at that enemy too: in Pursue stance as far as it takes, in Engage only
+ * to a spot within the stance's leash of its post; Covert agents stay put. Enemy gunfire within `hear` turns idle
+ * agents to face it, and sends Pursue ones to look. `radius` stands for
  * voice and hand signals for now; comms gear could raise it later. 0 turns it off.
  * Distances in mm, times in ticks.
  */

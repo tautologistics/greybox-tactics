@@ -269,7 +269,7 @@ export function despawnSquad(world: World, sq: PoliceSquad): void {
 /**
  * What an officer makes of what it can see: anyone wanted (or an agent the
  * squad knows by sight) sets the squad off, and an agent seen while wanted is
- * known by sight from then on. Aggressive agents (and Ready ones, by
+ * known by sight from then on. Pursue agents (and Engage ones, by
  * POLICE_AWARE.readyPct) fill the squad's meter while watched.
  */
 export function policeWatch(world: World, unit: Unit): void {

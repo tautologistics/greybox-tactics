@@ -14,7 +14,7 @@ import { dist } from './math.ts';
 import { sendSquad } from './police.ts';
 import { addUnit, unitById } from './spawning.ts';
 import { TRAIN, type TrainState, carriageAt, shuttleHalf, trainState } from './transit.ts';
-import { AGENT, AGENT_SPEED, type Unit } from './unit.ts';
+import { AGENT, AGENT_SPEED, setPost, type Unit } from './unit.ts';
 import { DRIVEN, PARKED, type Vehicle, exitSpot, stamp, unstamp, vehicleById, CAR_GANG, CAR_ORDINARY, CAR_POLICE } from './vehicle.ts';
 import { planDrive } from './driving.ts';
 import type { World } from './worldState.ts';
@@ -169,12 +169,15 @@ export function trainRiders(world: World): void {
     unit.x = tileCenter(dx) + (rail.vert ? 0 : off);
     unit.y = tileCenter(dy) + (rail.vert ? off : 0);
     stopHere(unit);
+    setPost(unit, unit.x, unit.y);
     const goalStation = unit.railGoal - 1;
     unit.railOff = 0;
     unit.railGoal = 0;
     if (goalStation >= 0) {
-      chasePoint(world, unit, tileCenter(goalStation % map.w), tileCenter(Math.floor(goalStation / map.w)));
+      const [gx, gy] = [tileCenter(goalStation % map.w), tileCenter(Math.floor(goalStation / map.w))];
+      chasePoint(world, unit, gx, gy);
       unit.chasing = 0;
+      setPost(unit, gx, gy);
     }
   }
 }
@@ -315,6 +318,7 @@ export function applyExit(world: World, cmd: ExitCmd): void {
       other.fx = v.fx;
       other.fy = v.fy;
       stopHere(other);
+      setPost(other, other.x, other.y);
     });
   }
 }

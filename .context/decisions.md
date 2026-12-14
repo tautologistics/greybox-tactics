@@ -131,7 +131,7 @@ rolls use the seeded RNG so fights replay exactly.
 Covert: 70% speed, noticed from 45% of the spotting range, holds fire unless
 the squad was shot in the last 10 s or given an attack order. Ready: full speed,
 fires at will. Aggressive: also closes in on enemies in sight, noticed from 125%.
-Starting numbers, to tune after playtesting.
+Starting numbers, to tune after playtesting. Replaced 2026-12-14 (see below).
 
 ## 2026-12-12 Target choice: threat versus distance
 Each shooter scores enemies in range as tactics x threat minus (100 - tactics) x
@@ -526,3 +526,25 @@ bodies they fell from: they show wherever the map shows, not only in sight.
 Only agents pick guns up, so a gun the squad saw is still there. If gangs or
 police ever start picking guns up, move drops to the intel rule. Whatever is
 drawn can be tapped, and the loot panel lists the same set (`dropShown`).
+
+## 2026-12-14 Covert, Engage, Pursue; agents go back to their post
+Chris: under fire, Ready agents chased and strayed far from where he had put
+them. Stances are now Covert, Engage (the default) and Pursue.
+- Covert never fires, takes cover, helps a squadmate or turns to gunfire on its
+  own, even when shot at; only attack and location orders make it fight.
+- Engage fires at will, and moves on its own only within `Stance.leash` (5 m)
+  of its post: into cover when it has a target or is shot at (cover without a
+  shot back if the shooter is out of reach), and to a covered spot with a shot
+  when helping a squadmate (`seekShot`). With no such spot it stays put.
+- Pursue has no leash: it closes on enemies in sight, and on a target beyond
+  the gun's `effective` range bounds up to ADVANCE_TILES at a time to the tile
+  that best mixes cover, a clear shot and ground gained (`advanceOn`), never
+  closer than half that range.
+- Every agent has a post (`postX/postY`, which lookouts already used): set by a
+  move order, Stop, getting out of a car or off a train, a fetched pick-up, or
+  where it first stands. After BACK_TO_POST.calm ticks with no target, no hit
+  and no shot fired, it walks back if more than `slack` away. A fight ends that
+  walk, since it counts as a chase. Attack-order agents go back too, once the
+  target is down. Tests that move agents by hand call `setPost`.
+- Effective ranges: pistol 12 m, SMG 10 m, long rifle 28 m, shotgun 7 m,
+  machine pistol 8 m. Starting numbers; prone is an idea for later.

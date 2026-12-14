@@ -41,8 +41,9 @@
   - Fog of war: map unknown or vague until seen and walked through. Vision
     belongs to each player, so in multiplayer the server should send each
     client only what it can see.
-  - Squad stance modes: covert, ready, aggressive. These change how units move
-    and when they engage threats.
+  - Squad stance modes: covert, engage, pursue (done 2026-12-14). These change
+    how units move and when they engage threats. Later: going prone under fire
+    in Engage (Chris).
   - Agent progression: stats improve over time (accuracy, reflexes,
     perception, intelligence, damage resistance, stamina, speed) and skills
     (lockpicking, breaking in, hacking, hotwiring).

@@ -19,10 +19,11 @@ import {
   type GameMap,
   type Unit,
   type World,
+  setPost,
 } from '../src/sim/index.ts';
 
 const COVERT = STANCES.findIndex((s) => s.id === 'covert');
-const READY = STANCES.findIndex((s) => s.id === 'ready');
+const ENGAGE = STANCES.findIndex((s) => s.id === 'engage');
 
 function openMap(w: number, h: number): GameMap {
   return { w, h, seed: 0, blocked: new Uint8Array(w * h), height: new Uint8Array(w * h), spawnX: 1, spawnY: 1 };
@@ -72,6 +73,7 @@ function infront(a: Unit, h: Unit, m: number): void {
   a.y = h.y;
   a.path = [];
   a.moving = false;
+  setPost(a, a.x, a.y);
 }
 
 function runUntil(w: World, max: number, done: () => boolean): number {
@@ -92,8 +94,8 @@ describe('awareness', () => {
     expect(awareness(w).level).toBe(0);
   });
 
-  it('an agent in Ready stance is recognised and sets the squad off', () => {
-    const { w, a, hs } = field(READY);
+  it('an agent in Engage stance is recognised and sets the squad off', () => {
+    const { w, a, hs } = field(ENGAGE);
     infront(a, hs[0], 6);
     expect(runUntil(w, 20, () => hs.every((h) => h.alert === 1))).toBeGreaterThanOrEqual(0);
     expect(awareness(w).level).toBe(3);
@@ -124,6 +126,7 @@ describe('awareness', () => {
     const seenX = heatOf(w, 5).x;
     a.x = tileCenter(1);
     a.y = tileCenter(30);
+    setPost(a, a.x, a.y);
     const x0 = hs[0].x;
     for (let i = 0; i < 160; i++) step(w);
     expect(hs[0].alert).toBe(0);
@@ -132,7 +135,7 @@ describe('awareness', () => {
 
   it('awareness cools off out of sight, back to passing unnoticed in Covert', () => {
     // the same run twice: one walks back in while still known, one waits it out
-    const runs = [field(READY), field(READY)];
+    const runs = [field(ENGAGE), field(ENGAGE)];
     for (const { w, a, hs } of runs) {
       infront(a, hs[0], 6);
       runUntil(w, 20, () => hs[0].alert === 1);
@@ -140,6 +143,7 @@ describe('awareness', () => {
       issue(w, { t: 'stance', ids: [a.id], stance: COVERT });
       a.x = tileCenter(2);
       a.y = tileCenter(2);
+      setPost(a, a.x, a.y);
       a.wanted = 0;
       expect(runUntil(w, 1500, () => hs.every((h) => !h.alert))).toBeGreaterThan(0);
       // still known on sight for a while after the hunt is off

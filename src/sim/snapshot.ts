@@ -320,8 +320,9 @@ export function restore(snapshot: Snapshot): World {
       wanted: other.wanted ?? -1,
       layer: other.layer ?? 0,
       post: other.post ?? 0,
-      postX: other.postX ?? 0,
-      postY: other.postY ?? 0,
+      // units saved before agents had a post hold 0, 0: unset (see setPost)
+      postX: other.post ? (other.postX ?? 0) : other.postX || -1,
+      postY: other.post ? (other.postY ?? 0) : other.postY || -1,
       build: other.build ?? -1,
       pace: other.pace ?? 0,
       supp: other.supp ?? 0,

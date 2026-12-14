@@ -11,7 +11,7 @@ import { ONE, dist, idiv, normalize } from './math.ts';
 import { clampToMap } from './movement.ts';
 import { stopHere, unloadCar } from './riding.ts';
 import { addUnit, unitById } from './spawning.ts';
-import { AGENT, CIVILIAN, FLEEING, HOSTILE, POLICE, type Unit } from './unit.ts';
+import { AGENT, CIVILIAN, FLEEING, HOSTILE, POLICE, setPost, type Unit } from './unit.ts';
 import { DRIVEN, PARKED, TRAFFIC, type Vehicle, exitSpot, onCar, stamp } from './vehicle.ts';
 import type { World } from './worldState.ts';
 
@@ -63,6 +63,7 @@ export function bailOut(world: World, car: Vehicle): void {
     unit.goalX = unit.x;
     unit.goalY = unit.y;
     stopHere(unit);
+    setPost(unit, unit.x, unit.y);
   });
   if (car.mode === TRAFFIC) {
     const [cx, cy] = exitSpot(world, car, 0);

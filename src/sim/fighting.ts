@@ -27,12 +27,11 @@ export function pickTarget(world: World, unit: Unit): Unit | null {
   if (unit.kind === AGENT && unit.duty === DUTY_FIRE) return zoneTarget(world, unit);
   let zoneOnly = false;
   if (unit.kind === AGENT && !unit.focus && !STANCES[unit.stance].fireAtWill) {
-    // covert: hold fire unless the squad has been shot at in the last 10 s,
-    // except at enemies inside an area you were told to guard
-    if (world.squadHurtTick < 0 || world.tick - world.squadHurtTick > 200) {
-      if (unit.duty !== DUTY_GUARD) return null;
-      zoneOnly = true;
-    }
+    // covert: hold fire even when shot at (Chris, 2026-12-14: a covert agent
+    // never answers fire or breaks cover on its own), except at enemies inside
+    // an area you were told to guard
+    if (unit.duty !== DUTY_GUARD) return null;
+    zoneOnly = true;
   }
   if (unit.focus) {
     const other = unitById(world, unit.focus);

@@ -2,7 +2,7 @@
 // hit chance that results, and finding a covered spot nearby in a fight.
 
 import { STAT_EFFECT } from '../content/agents.ts';
-import { CLOSE_RANGE, COVER_PENALTY, COVER_SEEK_TILES, HEIGHT, LOOKOUT, SUPPRESS, WEAPONS } from '../content/combat.ts';
+import { ADVANCE_TILES, CLOSE_RANGE, COVER_PENALTY, COVER_SEEK_TILES, HEIGHT, LOOKOUT, SUPPRESS, WEAPONS } from '../content/combat.ts';
 import { hasHighGround, fireLine, floorOf } from './lineOfFire.ts';
 import { longestReach, statDelta } from './loadout.ts';
 import { type GameMap, TILE, isBlocked, isOpaque, tileCenter, tileOf } from './map.ts';
@@ -92,11 +92,37 @@ export function spotTaken(world: World, unit: Unit, x: number, y: number): boole
   return false;
 }
 
+/** May the unit stand at (x, y) on its own? Always with no leash; else within
+ *  `leash` mm of the post the player gave it. */
+export function withinLeash(unit: Unit, x: number, y: number, leash: number): boolean {
+  return leash <= 0 || dist(x, y, unit.postX, unit.postY) <= leash;
+}
+
+/** Set off at full speed for (x, y) unless the way there is longer than
+ *  `maxPath` mm; chasing 2 so it walks all the way. Returns true if it set off. */
+function stepTo(world: World, unit: Unit, x: number, y: number, maxPath: number): boolean {
+  unit.goalFx = 0;
+  unit.goalFy = 0;
+  unit.repaths = 0;
+  unit.order = 0;
+  if (!routeUnit(world, unit, x, y)) return false;
+  // a long way round (the other side of a building) is not worth it in a firefight
+  if (pathLength(unit.x, unit.y, unit.path) > maxPath) {
+    stopHere(unit);
+    return false;
+  }
+  unit.speed = unit.maxSpeed;
+  unit.chasing = 2;
+  return true;
+}
+
 /**
  * Standing in the open in a fight: step to the nearest tile within a few metres
- * that has cover against the target and still a clear shot at it. Returns true if it set off.
+ * that has cover against the target and, if `needShot`, still a clear shot at it.
+ * With a leash, only tiles within that distance of the unit's post count.
+ * Returns true if it set off.
  */
-export function seekCover(world: World, unit: Unit, target: Unit): boolean {
+export function seekCover(world: World, unit: Unit, target: Unit, leash = 0, needShot = true): boolean {
   if ((world.tick + unit.id) % 20 !== 0 || unit.weapon < 0 || unit.layer) return false;
   const map = world.map;
   const ux = tileOf(unit.x);
@@ -117,7 +143,8 @@ export function seekCover(world: World, unit: Unit, target: Unit): boolean {
       if (cover === 0) continue;
       const cx = tileCenter(x);
       const cy = tileCenter(y);
-      if (dist(cx, cy, target.x, target.y) > range || !fireLine(map, x, y, ttx, tty)) continue;
+      if (!withinLeash(unit, cx, cy, leash)) continue;
+      if (needShot && (dist(cx, cy, target.x, target.y) > range || !fireLine(map, x, y, ttx, tty))) continue;
       const score = cover * 100 - (dx < 0 ? -dx : dx) * 10 - (dy < 0 ? -dy : dy) * 10;
       if (score <= bs || spotTaken(world, unit, cx, cy)) continue;
       bs = score;
@@ -126,17 +153,89 @@ export function seekCover(world: World, unit: Unit, target: Unit): boolean {
     }
   }
   if (bs < 0) return false;
-  unit.goalFx = 0;
-  unit.goalFy = 0;
-  unit.repaths = 0;
-  unit.order = 0;
-  if (!routeUnit(world, unit, bx, by)) return false;
-  // a long way round (the other side of a building) is not worth it in a firefight
-  if (pathLength(unit.x, unit.y, unit.path) > (COVER_SEEK_TILES + 3) * TILE) {
-    stopHere(unit);
-    return false;
+  return stepTo(world, unit, bx, by, (COVER_SEEK_TILES + 3) * TILE);
+}
+
+/**
+ * Engage and Covert, with no shot at an enemy a squadmate is fighting: move to
+ * a spot within the leash of the post that has a clear shot at it, covered if
+ * possible, nearest first. Returns true if it set off.
+ */
+export function seekShot(world: World, unit: Unit, foe: Unit, leash: number): boolean {
+  if (unit.weapon < 0 || unit.layer) return false;
+  const map = world.map;
+  const reach = Math.ceil(leash / TILE);
+  const px = tileOf(unit.postX);
+  const py = tileOf(unit.postY);
+  const ftx = tileOf(foe.x);
+  const fty = tileOf(foe.y);
+  const range = longestReach(unit);
+  let bx = 0;
+  let by = 0;
+  let bs = -Infinity;
+  for (let dy = -reach; dy <= reach; dy++) {
+    for (let dx = -reach; dx <= reach; dx++) {
+      const x = px + dx;
+      const y = py + dy;
+      if (isBlocked(map, x, y)) continue;
+      const cx = tileCenter(x);
+      const cy = tileCenter(y);
+      if (!withinLeash(unit, cx, cy, leash) || dist(cx, cy, foe.x, foe.y) > range || !fireLine(map, x, y, ftx, fty)) continue;
+      const score = coverAgainst(map, x, y, ftx, fty) * 100 - idiv(dist(cx, cy, unit.x, unit.y) * 10, TILE);
+      if (score <= bs || spotTaken(world, unit, cx, cy)) continue;
+      bs = score;
+      bx = cx;
+      by = cy;
+    }
   }
-  unit.speed = unit.maxSpeed;
-  unit.chasing = 2;
-  return true;
+  if (bs === -Infinity) return false;
+  return stepTo(world, unit, bx, by, leash * 2 + 3 * TILE);
+}
+
+/**
+ * Pursue: a target further off than the gun's effective range. Bound forward a
+ * few metres at a time to the tile that best combines cover against the target,
+ * a clear shot at it and ground gained, never past the effective range. With
+ * nowhere better in reach, head straight for a point at that range.
+ * Returns true if it set off.
+ */
+export function advanceOn(world: World, unit: Unit, target: Unit): boolean {
+  if (unit.weapon < 0 || unit.layer) return false;
+  const wk = WEAPONS[unit.weapon];
+  const now = dist(unit.x, unit.y, target.x, target.y);
+  if (now <= wk.effective) return false;
+  if ((world.tick + unit.id) % 20 !== 0) return false;
+  const map = world.map;
+  const ux = tileOf(unit.x);
+  const uy = tileOf(unit.y);
+  const ttx = tileOf(target.x);
+  const tty = tileOf(target.y);
+  let bx = 0;
+  let by = 0;
+  let bs = -Infinity;
+  for (let dy = -ADVANCE_TILES; dy <= ADVANCE_TILES; dy++) {
+    for (let dx = -ADVANCE_TILES; dx <= ADVANCE_TILES; dx++) {
+      const x = ux + dx;
+      const y = uy + dy;
+      if (isBlocked(map, x, y)) continue;
+      const cx = tileCenter(x);
+      const cy = tileCenter(y);
+      const then = dist(cx, cy, target.x, target.y);
+      // a bound has to gain real ground, and stop short of point blank
+      if (then > now - 2 * TILE || then < idiv(wk.effective, 2)) continue;
+      const gained = Math.min(now - then, now - wk.effective);
+      const shot = fireLine(map, x, y, ttx, tty) ? 50 : 0;
+      const score = coverAgainst(map, x, y, ttx, tty) * 100 + shot + idiv(gained * 15, TILE) - idiv(dist(cx, cy, unit.x, unit.y) * 5, TILE);
+      if (score <= bs || spotTaken(world, unit, cx, cy)) continue;
+      bs = score;
+      bx = cx;
+      by = cy;
+    }
+  }
+  if (bs > -Infinity && stepTo(world, unit, bx, by, (ADVANCE_TILES + 4) * TILE)) return true;
+  // open ground or walls all round: straight in, to just inside the effective range
+  const keep = idiv(wk.effective * 8, 10);
+  const gx = target.x + idiv((unit.x - target.x) * keep, Math.max(1, now));
+  const gy = target.y + idiv((unit.y - target.y) * keep, Math.max(1, now));
+  return stepTo(world, unit, gx, gy, now * 2);
 }

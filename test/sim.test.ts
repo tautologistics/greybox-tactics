@@ -939,7 +939,7 @@ describe('police', () => {
     expect(seen.some((s) => s.to === b.id)).toBe(false);
   });
 
-  it('police grow suspicious of Aggressive agents, not Ready ones, and know a wanted agent by sight', () => {
+  it('police grow suspicious of Pursue agents, not Engage ones, and know a wanted agent by sight', () => {
     const setup = () => {
       const w = createWorld({ seed: 5, agents: 1, civilians: 0, incidents: false, size: 64, police: true });
       w.map = openMap(40, 24);
@@ -954,12 +954,12 @@ describe('police', () => {
       w.squads.push({ group: c.group, x: c.x, y: c.y, until: 100000, exitX: c.x, exitY: c.y, leaving: 0 });
       return { w, a, c };
     };
-    // Ready (the default): carrying openly is not enough
+    // Engage (the default): carrying openly is not enough
     const r = setup();
     run(r.w, 300);
     expect(heatOf(r.w, r.c.group).meter).toBe(0);
     expect(r.c.alert).toBe(0);
-    // Aggressive: the meter climbs until they move in
+    // Pursue: the meter climbs until they move in
     const g = setup();
     issue(g.w, { t: 'stance', ids: [g.a.id], stance: 2 });
     run(g.w, 20);

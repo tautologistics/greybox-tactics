@@ -51,6 +51,34 @@ export function syncSettingsForm(): void {
   ($('sLevel') as HTMLInputElement).value = String(settings.level);
 }
 
+/** Volume from either slider (0 to 100). Raising it while muted turns sound back on,
+ *  since that is what someone reaching for the slider wants. */
+function setVolume(value: number): void {
+  settings.volume = Math.max(0, Math.min(100, value || 0));
+  sound.setVolume(settings.volume / 100);
+  if (!settings.sound && settings.volume > 0) {
+    settings.sound = true;
+    sound.setEnabled(true);
+    sound.unlock();
+  }
+  saveSettings();
+  showSound();
+}
+
+/** The mute button and volume slider beside the speed buttons mirror
+ *  Settings > Sound and Volume, so both places always agree. */
+export function showSound(): void {
+  ($('sSound') as HTMLInputElement).checked = settings.sound;
+  ($('sVolume') as HTMLInputElement).value = String(settings.volume);
+  ($('volSlider') as HTMLInputElement).value = String(settings.volume);
+  const mute = $('muteBtn');
+  const silent = !settings.sound || settings.volume === 0;
+  mute.textContent = silent ? '🔇' : '🔊';
+  mute.classList.toggle('on', silent);
+  mute.title = settings.sound ? 'Mute sound' : 'Turn sound on';
+  mute.setAttribute('aria-label', mute.title);
+}
+
 export const bindCheck = (id: string, key: keyof Settings, after?: () => void): void => {
   $(id).addEventListener('change', (event) => {
     (settings as unknown as Record<string, boolean>)[key] = (event.target as HTMLInputElement).checked;
@@ -118,12 +146,20 @@ export function setupSettingsSheet(): void {
   bindCheck('sSound', 'sound', () => {
     sound.setEnabled(settings.sound);
     if (settings.sound) sound.unlock();
+    showSound();
   });
-  $('sVolume').addEventListener('input', (event) => {
-    settings.volume = Math.max(0, Math.min(100, Number((event.target as HTMLInputElement).value) || 0));
-    sound.setVolume(settings.volume / 100);
+  $('sVolume').addEventListener('input', (event) => setVolume(Number((event.target as HTMLInputElement).value)));
+  $('volSlider').addEventListener('input', (event) => setVolume(Number((event.target as HTMLInputElement).value)));
+  // let go of the slider so arrow keys move the camera again
+  $('volSlider').addEventListener('change', (event) => (event.target as HTMLInputElement).blur());
+  $('muteBtn').addEventListener('click', () => {
+    settings.sound = !settings.sound;
+    sound.setEnabled(settings.sound);
+    if (settings.sound) sound.unlock();
     saveSettings();
+    showSound();
   });
+  showSound();
   $('lootAllBtn').addEventListener('click', takeAllLoot);
   bindCheck('sXray', 'xray', () => (scene.xray = settings.xray));
   bindCheck('sMiniTurn', 'miniTurn');

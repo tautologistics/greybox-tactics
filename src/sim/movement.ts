@@ -10,7 +10,7 @@ import { type GameMap, TILE, isBlocked, layerAt, nearestWalkable, tileCenter, ti
 import { dist, idiv, isqrt, normalize } from './math.ts';
 import { findPath, pathLength, smoothPath } from './path.ts';
 import { unitById } from './spawning.ts';
-import { AGENT, CIVILIAN, type Unit } from './unit.ts';
+import { AGENT, CIVILIAN, setPost, type Unit } from './unit.ts';
 import type { World } from './worldState.ts';
 
 export interface MovePlan {
@@ -192,6 +192,7 @@ export function applyMove(world: World, move: MoveCmd): void {
       unit.focus = 0;
       unit.duty = 0;
     }
+    setPost(unit, sx, sy);
     if (move.queue && unit.moving && unit.path.length > 0) {
       if (appendLeg(world, unit, sx, sy) && move.hold) unit.legs[unit.legs.length - 1] = 1;
       routed.push(unit); // (an unreachable leg keeps the existing route)

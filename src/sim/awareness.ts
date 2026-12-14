@@ -172,11 +172,12 @@ export function squadSees(world: World, unit: Unit, hostile: Unit): boolean {
   return false;
 }
 
-/** Enemy gunfire within hearing turns idle agents towards it; Aggressive ones go to look. */
+/** Enemy gunfire within hearing turns idle agents towards it (not Covert ones,
+ *  who keep up their act); Pursue ones go to look. */
 export function hearShot(world: World, shooter: Unit): void {
   if (shooter.kind === AGENT || SQUAD_LINK.hear <= 0) return;
   for (const agent of world.units) {
-    if (agent.kind !== AGENT || agent.hp <= 0 || agent.ride || agent.moving || agent.focus || dist(agent.x, agent.y, shooter.x, shooter.y) > SQUAD_LINK.hear) continue;
+    if (agent.kind !== AGENT || agent.hp <= 0 || agent.ride || agent.moving || agent.focus || agent.stance === COVERT || dist(agent.x, agent.y, shooter.x, shooter.y) > SQUAD_LINK.hear) continue;
     const cur = agent.target ? unitById(world, agent.target) : undefined;
     if (cur && cur.hp > 0) continue;
     [agent.fx, agent.fy] = normalize(shooter.x - agent.x, shooter.y - agent.y);

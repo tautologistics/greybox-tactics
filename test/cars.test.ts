@@ -24,14 +24,15 @@ import {
   type Unit,
   type Vehicle,
   type World,
+  setPost,
 } from '../src/sim/index.ts';
 
 const run = (w: World, n: number) => {
   for (let i = 0; i < n; i++) step(w);
 };
 const COVERT = STANCES.findIndex((s) => s.id === 'covert');
-const READY = STANCES.findIndex((s) => s.id === 'ready');
-const AGGRO = STANCES.findIndex((s) => s.id === 'aggressive');
+const ENGAGE = STANCES.findIndex((s) => s.id === 'engage');
+const PURSUE = STANCES.findIndex((s) => s.id === 'pursue');
 
 function city(extra: object = {}): World {
   return createWorld({ seed: 11, size: 128, civilians: 0, hostiles: 0, police: false, incidents: false, traffic: 0, mission: false, ...extra });
@@ -86,6 +87,7 @@ describe('cars take damage', () => {
     // someone standing right next to it when it goes up
     b.x = v.x + 2500;
     b.y = v.y;
+    setPost(b, b.x, b.y);
     const near = w.vehicles.find((o) => o !== v && o.mode === PARKED && dist(o.x, o.y, v.x, v.y) < VEHICLE.blast);
     run(w, VEHICLE.burnFor + 2);
     expect(v.wreck).toBe(1);
@@ -160,18 +162,18 @@ describe('running people over', () => {
     expect(t.hp).toBe(t.maxHp);
   });
 
-  it('in Ready it runs down an enemy but stops for a civilian', () => {
-    const hit = setup(READY, HOSTILE);
+  it('in Engage it runs down an enemy but stops for a civilian', () => {
+    const hit = setup(ENGAGE, HOSTILE);
     run(hit.w, 300);
     expect(hit.t.hp).toBeLessThan(hit.t.maxHp);
-    const spare = setup(READY, CIVILIAN);
+    const spare = setup(ENGAGE, CIVILIAN);
     spare.t.react = 0;
     run(spare.w, 300);
     expect(spare.t.hp).toBe(spare.t.maxHp);
   });
 
-  it('in Aggressive it runs down anyone, and the driver becomes wanted', () => {
-    const { w, t } = setup(AGGRO, CIVILIAN);
+  it('in Pursue it runs down anyone, and the driver becomes wanted', () => {
+    const { w, t } = setup(PURSUE, CIVILIAN);
     run(w, 300);
     expect(t.hp).toBeLessThan(t.maxHp);
     expect(w.units.find((u) => u.kind === AGENT)!.wanted).toBeGreaterThan(0);
@@ -185,7 +187,7 @@ describe('drive-by', () => {
     const v = squadCar(w, a);
     v.riders.push(b.id);
     b.ride = v.id;
-    b.stance = AGGRO;
+    b.stance = PURSUE;
     b.inv = [1];
     b.weapon = 1;
     const [x, y] = pointAhead(v, 25000);

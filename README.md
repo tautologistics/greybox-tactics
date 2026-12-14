@@ -72,8 +72,12 @@ The in-game `?` button lists every control. Short version:
   wheel tilts (top-down to side view), Ctrl/Cmd+wheel or pinch zooms at cursor, Shift+wheel or sideways scroll rotates.
 - **Keyboard:** WASD pan, Q/E rotate, R/F tilt, 1–9 select, Z X C V B
   formations, K stance, Y location order (Fire here, Guard, Patrol), U subgroup, M objective, Space tap focus, N test event under the mouse, J jump to alert, Backspace back, P pause.
-- **Combat:** click or tap a visible enemy to attack it. Covert / Ready /
-  Aggressive buttons set the selection's stance. Warm-tinted low obstacles give
+- **Combat:** click or tap a visible enemy to attack it. Covert / Engage /
+  Pursue buttons set the selection's stance. Covert never fires, takes cover or
+  moves on its own, even under fire. Engage fires at enemies in range and moves
+  only to cover within 5 m of where it was put. Pursue goes after enemies,
+  closing to its gun's best range from cover to cover. Once a fight is over,
+  agents walk back to where they were last put. Warm-tinted low obstacles give
   half cover, walls and corners full cover; units step into nearby cover in a
   fight, and a mark by the health bar shows it. Settings > Hostiles sets how
   many enemy squads patrol the city.
@@ -96,7 +100,7 @@ The in-game `?` button lists every control. Short version:
   cover. The blast is deadly: anyone still inside is thrown out with 220
   damage, and it hurts people within 8 m (150 right beside it) and other cars.
 - **Driving:** the driver's stance decides who the car runs over (Covert:
-  nobody; Ready: gangs and police; Aggressive: anyone). Passengers shoot from
+  nobody; Engage: gangs and police; Pursue: anyone). Passengers shoot from
   the car. Police and gang backup drive in by car.
 - **Emergency services:** a fire engine comes for a burning car and, if it gets
   there in time, its crew puts the fire out. An ambulance comes when people are
@@ -112,8 +116,8 @@ The in-game `?` button lists every control. Short version:
   after about 18 s. They hunt anyone they see shooting, agents included, then
   leave a quiet scene. Toggle in Settings. A WANTED button counts down while any agent is wanted.
   Police have a suspicion meter like the gangs': an agent they saw while wanted
-  stays known by sight until the meter cools out of their view, and Aggressive
-  agents (guns up, closing in) make them suspicious; Ready agents carrying
+  stays known by sight until the meter cools out of their view, and Pursue
+  agents (guns up, closing in) make them suspicious; Engage agents carrying
   openly don't (Tuning > Police > Awareness), and Covert agents pass unnoticed.
   The AWARE badge shows POLICE when it's them.
 - **Mission:** each city has a target (gold ring, gold diamond on the minimap)
@@ -140,11 +144,12 @@ The in-game `?` button lists every control. Short version:
   fight anything inside the ring, then go back. Patrol: they walk a ring of
   eight points around the spot, spread out, and stop to fight. Rings show for the selected agents. Any move, Stop or
   attack order ends it.
-- **Squad link:** agents within 50 m share what they see, so an Aggressive
+- **Squad link:** agents within 50 m share what they see, so a Pursue
   agent goes after an enemy a squadmate spotted. When one agent is shooting or
-  being shot, the idle others in Ready or Aggressive stance move up until they
-  have a shot too (Covert ones once the squad is under fire). Enemy gunfire
-  within 35 m turns idle agents to face it, and Aggressive ones go to look.
+  being shot, the idle others move up until they have a shot too: Pursue as far
+  as it takes, Engage only within 5 m of its spot, Covert not at all. Enemy
+  gunfire within 35 m turns idle agents (not Covert ones) to face it, and Pursue
+  ones go to look.
   Location orders and Hold keep agents where they were put. Tune behaviour >
   Agents > Squad link sets the ranges (comms gear could raise them later).
 - **Time to think:** fights last longer than the weapon table alone suggests
@@ -165,7 +170,7 @@ The in-game `?` button lists every control. Short version:
   they first spot you. Buildings between the camera and your agents, or a
   fight within 30 m of them, fade to see-through (Settings toggle).
 - **Awareness:** each gang has a meter like a wanted level. Covert agents pass
-  for people on the street; Ready or Aggressive agents, or any who fired in the
+  for people on the street; Engage or Pursue agents, or any who fired in the
   last 20 s, are recognised on sight. Watchful gangs (a lookout posted, or the
   target's guards) fill the meter while they see a Covert agent (faster up
   close), stop and come to look, and attack when it fills. Out of sight the hunt

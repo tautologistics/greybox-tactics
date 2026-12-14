@@ -17,7 +17,7 @@ import { applyBoard, applyEnter, applyExit, boardSquad, driveCars, stopHere } fr
 import { nextInt } from './rng.ts';
 import { addUnit, unitById } from './spawning.ts';
 import { trainState } from './transit.ts';
-import { AGENT, CIVILIAN, DUTY_FIRE, DUTY_GUARD, DUTY_PATROL, HOSTILE, POLICE, type Unit } from './unit.ts';
+import { AGENT, CIVILIAN, DUTY_FIRE, DUTY_GUARD, DUTY_PATROL, HOSTILE, POLICE, setPost, type Unit } from './unit.ts';
 import { PARKED, TRAFFIC, arrivalCar, placeCar, unstamp, vehicleById, CAR_ORDINARY, CAR_POLICE } from './vehicle.ts';
 import type { Drop, World } from './worldState.ts';
 
@@ -76,6 +76,7 @@ export function applyCommand(world: World, command: Command): void {
         unit.goalY = unit.y;
         unit.goalFx = 0;
         unit.goalFy = 0;
+        setPost(unit, unit.x, unit.y);
       }
       break;
     case 'spawn':

@@ -20,6 +20,7 @@ import {
   step,
   type Vehicle,
   type World,
+  setPost,
 } from '../src/sim/index.ts';
 
 function run(w: World, ticks: number): void {
@@ -85,6 +86,7 @@ describe('vehicles', () => {
     a.y = v.y + ((v.fy * 6) >> 10) * 1000 / 1;
     a.path = [];
     a.moving = false;
+    setPost(a, a.x, a.y);
     let stopped = false;
     for (let t = 0; t < 30 && !stopped; t++) {
       step(w);

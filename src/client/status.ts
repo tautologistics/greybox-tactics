@@ -71,7 +71,7 @@ export function updateAware(): void {
   const key = `${aware.level}|${label}|${fill}`;
   if (key === game.awareKey) return;
   if (aware.level === 1 && !game.awareKey.startsWith('1|'))
-    toast(aware.police ? 'Police have noticed an Aggressive agent and are getting suspicious. Covert agents pass unnoticed.' : 'A watchful gang has noticed one of your Covert agents and is getting suspicious.', 3500);
+    toast(aware.police ? 'Police have noticed a Pursue agent and are getting suspicious. Covert agents pass unnoticed.' : 'A watchful gang has noticed one of your Covert agents and is getting suspicious.', 3500);
   game.awareKey = key;
   btn.style.display = aware.level ? '' : 'none';
   $('awareText').textContent = label;
@@ -85,7 +85,7 @@ export function updateAware(): void {
       : aware.level === 2
         ? `${them} would know your agents on sight, Covert or not, until this runs out. Tap to look at them.`
         : aware.police
-          ? 'Police have noticed an Aggressive agent and are getting suspicious. Ease off the stance or get out of their view.'
+          ? 'Police have noticed a Pursue agent and are getting suspicious. Ease off the stance or get out of their view.'
           : 'A watchful gang has noticed a Covert agent and is getting suspicious. Back off out of its view.';
 }
 

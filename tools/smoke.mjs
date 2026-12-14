@@ -186,8 +186,23 @@ console.log(JSON.stringify({ordersAfterMouse, ordersAfterTouch, yaw0, yaw1, pitc
 for (const [k, c] of [['w','KeyW'],['q','KeyQ'],['r','KeyR'],['1','Digit1'],['2','Digit2'],['0','Digit0'],['z','KeyZ'],['c','KeyC'],['g','KeyG'],['t','KeyT'],[' ','Space'],['l','KeyL'],['j','KeyJ'],['Backspace','Backspace'],['p','KeyP'],['.','Period'],[',','Comma'],['o','KeyO'],['m','KeyM'],['h','KeyH'],['k','KeyK'],['?','Slash'],['Escape','Escape'],['+','Equal'],['-','Minus'],['Escape','Escape']]) key(k, c);
 key('p', 'KeyP');
 // all buttons
-for (const b of w.document.querySelectorAll('button')) { if (b.id === 'replayBtn' || b.id === 'rangeOpenBtn' || b.classList.contains('presetBtn')) continue; b.click(); }
+for (const b of w.document.querySelectorAll('button')) { if (b.id === 'replayBtn' || b.id === 'rangeOpenBtn' || b.id === 'muteBtn' || b.classList.contains('presetBtn')) continue; b.click(); }
 await sleep(300);
+// quick sound controls beside the speed buttons mirror Settings > Sound and Volume
+let soundCheck = null;
+{
+  const muteBtn = w.document.getElementById('muteBtn');
+  const slider = w.document.getElementById('volSlider');
+  const soundBox = w.document.getElementById('sSound');
+  const volumeBox = w.document.getElementById('sVolume');
+  muteBtn.click();
+  const muted = [soundBox.checked, muteBtn.textContent];
+  slider.value = '40';
+  slider.dispatchEvent(new w.Event('input'));
+  soundCheck = { muted, slid: [soundBox.checked, volumeBox.value, muteBtn.textContent] };
+  if (muted[0] || muted[1] !== '🔇') errors.push('mute button did not mute ' + JSON.stringify(muted));
+  if (!soundBox.checked || volumeBox.value !== '40') errors.push('volume slider did not set volume and unmute ' + JSON.stringify(soundCheck));
+}
 w.document.getElementById('addAgentBtn').click();
 await sleep(2500);
 // test event under the mouse, and one far away that is only heard
@@ -284,6 +299,7 @@ const st = {
   stems: [...w.document.querySelectorAll('.stem')].filter((b) => b.style.display !== 'none').length,
   toast: w.document.getElementById('toast').textContent,
 };
+st.sound = soundCheck;
 const gw = w.graybox.world;
 st.events = gw.log.filter((c) => c.t === 'event').length;
 st.echoes = echoesAtEvent;
