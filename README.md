@@ -184,6 +184,7 @@ The in-game `?` button lists every control. Short version:
   cars (wail), fire engines (slow wail) and ambulances (hi-lo) on their way.
   You hear around the middle of the view, panned as on screen, and muffled
   where your squad can't see. Settings: on or off, and volume.
+- **Minimap pings:** every 3 s a ring sweeps out from the target's known spot (gold), or from extraction once it opens (green), so its direction reads from the arc even off the edge.
 - **Minimap:** turns with the camera (forward up, N on the rim); Settings
   switches back to north-up.
 - **Tune behaviour:** Settings > Tune behaviour lists every behaviour number

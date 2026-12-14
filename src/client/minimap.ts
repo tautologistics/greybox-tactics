@@ -20,9 +20,26 @@ import { incidentView, FOG_MODES, type FogMode } from './scene.ts';
 
 import { SUBGROUP_COLORS } from './groups.ts';
 
+/**
+ * A place that sends rings out across the minimap, so its direction reads from the arc
+ * even when it is off the edge: x and z in metres, every period seconds.
+ */
+export interface Ping {
+  x: number;
+  z: number;
+  color: string;
+  period: number;
+}
+
+/** Seconds between the target's pings, and how long each ring takes to cross the map. */
+export const PING_PERIOD = 3;
+const PING_SWEEP = 1.8;
+
 export class Minimap {
   /** Agent id to subgroup number: drawn as a coloured outline. */
   groups = new Map<number, number>();
+  /** Other places to ping (beacons, waypoints), set by the caller; the mission's own are added on top. */
+  pings: Ping[] = [];
   private base: HTMLCanvasElement;
   private fog: HTMLCanvasElement;
   private noise = new Uint8Array(0);
@@ -132,17 +149,58 @@ export class Minimap {
     return [v.x + dx * c - dy * sn, v.z + dx * sn + dy * c];
   }
 
+  /** Where the target is known to be (mm): live while in sight, else its post; null once it's done. */
+  private targetSpot(): [number, number] | null {
+    const w = this.world;
+    const ms = w.mission;
+    if (!ms || ms.state !== MISSION_RUNNING) return null;
+    const t = w.units.find((u) => u.id === ms.target);
+    const seen = t && (this.fogMode === 'off' || !!w.vision.vis[Math.floor(t.y / 1000) * w.map.w + Math.floor(t.x / 1000)]);
+    return seen && t ? [t.x, t.y] : [ms.postX, ms.postY];
+  }
+
+  /** Every place pinging now: the target while it's running, extraction once open, then the caller's. */
+  activePings(): Ping[] {
+    const out: Ping[] = [];
+    const ms = this.world?.mission;
+    const t = this.targetSpot();
+    if (t) out.push({ x: t[0] / 1000, z: t[1] / 1000, color: '#ffc640', period: PING_PERIOD });
+    else if (ms && ms.state >= MISSION_EXTRACT) out.push({ x: ms.ex / 1000, z: ms.ey / 1000, color: '#40ff9a', period: PING_PERIOD });
+    return out.concat(this.pings);
+  }
+
+  /** Rings going out from each ping, wide enough to cross whatever part of the map is showing. */
+  private drawPings(s: number, time: number): void {
+    const g = this.g;
+    const m = this.world.map;
+    const v = this.view;
+    for (const [k, p] of this.activePings().entries()) {
+      const ph = (time + k * 0.4) % p.period;
+      if (ph > PING_SWEEP) continue;
+      const f = ph / PING_SWEEP;
+      // reach the far side of the view: the map's diagonal, or from the turning view's centre
+      const reach = v ? Math.hypot(p.x - v.x, p.z - v.z) + m.w * 0.75 : Math.hypot(m.w, m.h);
+      const r = (1 - (1 - f) * (1 - f)) * reach * s;
+      g.strokeStyle = p.color;
+      g.globalAlpha = 0.85 * (1 - f);
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(p.x * s, p.z * s, Math.max(2, r), 0, Math.PI * 2);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+  }
+
   /** Mission marks: a gold diamond on the target (live if in sight, else its post), a green ring at extraction. */
   private drawMission(s: number, time: number): void {
     const w = this.world;
     const ms = w.mission;
     if (!ms) return;
     const g = this.g;
-    if (ms.state === MISSION_RUNNING) {
-      const t = w.units.find((u) => u.id === ms.target);
-      const seen = t && (this.fogMode === 'off' || !!w.vision.vis[Math.floor(t.y / 1000) * w.map.w + Math.floor(t.x / 1000)]);
-      const x = ((seen && t ? t.x : ms.postX) / 1000) * s;
-      const y = ((seen && t ? t.y : ms.postY) / 1000) * s;
+    const spot = this.targetSpot();
+    if (spot) {
+      const x = (spot[0] / 1000) * s;
+      const y = (spot[1] / 1000) * s;
       g.fillStyle = '#ffc640';
       g.strokeStyle = '#111';
       g.lineWidth = 1;
@@ -274,6 +332,7 @@ export class Minimap {
       g.arc((z.x / 1000) * s, (z.y / 1000) * s, ((ZONE.radius * ZONE.corePct) / 100000) * s, 0, Math.PI * 2);
       g.fill();
     }
+    this.drawPings(s, time);
     this.drawMission(s, time);
     if (footprint.length >= 3) {
       g.strokeStyle = 'rgba(255,255,255,0.85)';

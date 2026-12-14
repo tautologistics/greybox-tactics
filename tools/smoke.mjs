@@ -546,12 +546,14 @@ if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stan
   const bar = w.document.getElementById('objective');
   const mission = { has: !!ms, bar: bar.style.display !== 'none', text0: w.document.getElementById('objText').textContent };
   if (ms) {
+    mission.ping = w.graybox.mini.activePings().map((p) => p.color).join();
     w.document.getElementById('objective').click();
     key('m', 'KeyM');
     if (w.graybox.paused) key('p', 'KeyP');
     gw.units.find((u) => u.id === ms.target).hp = 0;
     await sleep(400);
     mission.text1 = w.document.getElementById('objText').textContent;
+    mission.ping2 = w.graybox.mini.activePings().map((p) => p.color).join();
     for (const u of gw.units) if (u.kind === 0 && u.hp > 0) { u.x = ms.ex; u.y = ms.ey; u.path = []; u.moving = false; u.legs = []; }
     await sleep(400);
     mission.state = ms.state;
@@ -560,6 +562,8 @@ if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stan
   }
   console.log(JSON.stringify(mission));
   if (!mission.has) errors.push('no mission in the default city');
+  if (ms && mission.ping !== '#ffc640') errors.push('the minimap does not ping the target: ' + mission.ping);
+  if (ms && mission.ping2 !== '#40ff9a') errors.push('the minimap does not ping extraction once the target is down: ' + mission.ping2);
   else {
     if (!mission.bar || mission.text0 !== 'Eliminate the target') errors.push('objective bar did not show the target');
     if (mission.text1 !== 'Get every agent to extraction') errors.push('downing the target did not open extraction');

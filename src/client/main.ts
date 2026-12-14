@@ -3217,6 +3217,7 @@ void lastPlan;
   orderAt,
   trainUnder,
   trains: () => trainsAt(world.map, world.tick),
+  mini,
   selected,
   get ghosts() {
     return scene.ghostCount;
