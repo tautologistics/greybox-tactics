@@ -9,7 +9,8 @@ import * as THREE from 'three';
 import { CameraRig } from '../camera.ts';
 import { wheelCamera } from '../wheelCamera.ts';
 import { game } from '../state.ts';
-import { freshTune, type LabTune, makeStations, type Station } from './stations.ts';
+import { LAB_GUNS, labGun } from './labWeapons.ts';
+import { freshTune, heldGun, type LabTune, makeStations, type Station } from './stations.ts';
 import { WORKINGS_KEY } from './workings.ts';
 
 // v2: settings grouped per animation; the older flat save is not read
@@ -103,10 +104,10 @@ const GROUPS: { title: string; station?: string; sliders: Slider[] }[] = [
     title: 'Shoot and reload',
     station: 'Shoot and reload',
     sliders: [
-      num('Push back', 'Each shot\'s push straight back along the barrel, moving shoulder and gun together (m/s).', 0, 8, 0.05, (t) => t.shoot.kickBack, (t, v) => (t.shoot.kickBack = v)),
-      num('Muzzle rise', 'How far each shot tips the muzzle up, pivoting on the stock (degrees at the peak).', 0, 30, 0.5, (t) => t.shoot.muzzleRise, (t, v) => (t.shoot.muzzleRise = v)),
-      num('Lean', 'Torso lean into the gun (1 = as designed).', 0, 5, 0.05, (t) => t.shoot.lean, (t, v) => (t.shoot.lean = v)),
-      num('Spread', 'The farthest a shot strays from where the barrel points (degrees). Holes on the post fade out by 10 seconds.', 0, 10, 0.1, (t) => t.shoot.spread, (t, v) => (t.shoot.spread = v)),
+      num('Push back', 'Each shot\'s push straight back along the barrel (m/s): a long gun moves shoulder and gun together, a pistol the hands.', 0, 8, 0.05, (t) => heldGun(t).kickBack, (t, v) => (heldGun(t).kickBack = v)),
+      num('Muzzle rise', 'How far each shot tips the muzzle up (degrees at the peak).', 0, 30, 0.5, (t) => heldGun(t).muzzleRise, (t, v) => (heldGun(t).muzzleRise = v)),
+      num('Lean', 'Torso lean into the gun (1 = as designed), the same for every gun.', 0, 5, 0.05, (t) => t.shoot.lean, (t, v) => (t.shoot.lean = v)),
+      num('Spread', 'The farthest a shot strays from where the barrel points (degrees). Holes on the post fade out by 10 seconds.', 0, 10, 0.1, (t) => heldGun(t).spread, (t, v) => (heldGun(t).spread = v)),
     ],
   },
 ];
@@ -363,6 +364,32 @@ export function openAnimLab(): void {
     row.append(label, input, hint);
     return row;
   };
+  // the shooter's gun: step through the game's weapons, each with its own settings
+  const cycleGun = (by: number): void => {
+    const at = LAB_GUNS.findIndex((g) => g.id === labGun(tune.shoot.gun).id);
+    tune.shoot.gun = LAB_GUNS[(at + by + LAB_GUNS.length) % LAB_GUNS.length].id;
+    save();
+    build();
+  };
+  const gunPicker = (): HTMLDivElement => {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.style.display = 'flex';
+    row.style.alignItems = 'center';
+    row.style.gap = '6px';
+    const prev = button('◀', () => cycleGun(-1));
+    prev.title = 'Previous weapon';
+    const next = button('▶', () => cycleGun(1));
+    next.title = 'Next weapon (G)';
+    const gun = labGun(tune.shoot.gun);
+    const name = document.createElement('span');
+    name.style.flex = '1';
+    name.style.textAlign = 'center';
+    name.textContent = gun.label;
+    name.title = `${gun.burst} shots ${gun.interval.toFixed(2)} s apart${gun.pellets > 1 ? `, ${gun.pellets} pellets each` : ''}, as the game fires it`;
+    row.append(prev, name, next);
+    return row;
+  };
   const build = (): void => {
     panel.textContent = '';
     sections.clear();
@@ -373,11 +400,14 @@ export function openAnimLab(): void {
       const summary = document.createElement('summary');
       summary.textContent = group.title;
       section.appendChild(summary);
+      if (group.title === 'Shoot and reload') section.appendChild(gunPicker());
       for (const s of group.sliders) section.appendChild(sliderRow(s));
       const undo = document.createElement('button');
       undo.textContent = `Reset ${group.title.toLowerCase()}`;
       undo.addEventListener('click', () => {
         const defaults = freshTune();
+        // the shoot sliders are the held gun's, so reset that gun's
+        defaults.shoot.gun = tune.shoot.gun;
         for (const s of group.sliders) s.set(tune, s.get(defaults));
         save();
         build();
@@ -440,6 +470,7 @@ export function openAnimLab(): void {
       event.preventDefault();
       setPaused(!paused);
     }
+    else if (event.code === 'KeyG' && (event.target as HTMLElement)?.tagName !== 'INPUT') cycleGun(1);
     else if ((event.target as HTMLElement)?.tagName !== 'INPUT' && !event.metaKey && !event.ctrlKey) held.add(event.code);
   };
   const onKeyUp = (event: KeyboardEvent): void => {

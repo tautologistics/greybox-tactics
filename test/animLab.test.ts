@@ -9,7 +9,8 @@ import { solveTwoBone } from '../src/client/animLab/ik.ts';
 import { SpringPoint } from '../src/client/animLab/springs.ts';
 import { GUN_BUTT } from '../src/client/animLab/figure.ts';
 import { freshTune, makeStations, ShootStation, type Station } from '../src/client/animLab/stations.ts';
-import { landing, strayed } from '../src/client/animLab/shotFx.ts';
+import { landing, ShotFx, strayed } from '../src/client/animLab/shotFx.ts';
+import { LAB_GUNS, labGun } from '../src/client/animLab/labWeapons.ts';
 
 const v = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 
@@ -128,8 +129,8 @@ describe('lab stations', () => {
 
   it('keeps the stock at the shoulder through the shots, pushes back along the barrel and lifts the muzzle', () => {
     const tune = freshTune();
-    tune.shoot.kickBack = 3.6;
-    tune.shoot.muzzleRise = 24;
+    tune.shoot.guns.rifle.kickBack = 3.6;
+    tune.shoot.guns.rifle.muzzleRise = 24;
     const shoot = find(makeStations(), 'Shoot and reload');
     const fig = shoot.figure as unknown as { joints: THREE.Mesh[]; gun: THREE.Group };
     let startZ = 0;
@@ -244,19 +245,59 @@ describe('lab gunfire', () => {
     expect(wide.end.y).toBeCloseTo(0, 6);
   });
 
-  it('marks each of the three shots on the post and clears them by 10 seconds', () => {
+  it('marks each of the rifle\'s three shots on the post and clears them by 10 seconds', () => {
     const tune = freshTune();
     const shoot = makeStations().find((s) => s instanceof ShootStation) as ShootStation;
     const run = (seconds: number): void => {
       for (let i = 0; i < Math.round(seconds * 60); i++) shoot.update(1 / 60, tune);
     };
-    run(1.5);
-    // the stock rifle with the stock spread puts all three on the post
+    // the long rifle fires every 2.1 s, as the game: 0.6, 2.7 and 4.8 s
+    run(5);
     expect(shoot.shotFx.markCount).toBe(3);
-    run(4.4); // 5.9 s: the next cycle's shots start at 6.6 s
+    run(4.4); // 9.4 s: the cycle is 9.5 s, the next shots at 10.1, 12.2, 14.3 s
     expect(shoot.shotFx.markCount).toBe(3);
-    run(5.6); // 11.5 s: the first three are over 10 s old, the second three are not
+    run(5.6); // 15 s: the first three are over 10 s old, the second three are not
     expect(shoot.shotFx.markCount).toBe(3);
+  });
+
+  it('draws, fires and holds every gun, each shot on the post with no spread', () => {
+    for (const gun of LAB_GUNS) {
+      const tune = freshTune();
+      tune.shoot.gun = gun.id;
+      tune.shoot.guns[gun.id].spread = 0;
+      const shoot = makeStations().find((s) => s instanceof ShootStation) as ShootStation;
+      const shots = 0.6 + (gun.burst - 1) * gun.interval;
+      for (let i = 0; i < Math.round((shots + 0.1) * 60); i++) shoot.update(1 / 60, tune);
+      expect(shoot.held.id).toBe(gun.id);
+      expect(shoot.shotFx.markCount, gun.id).toBe(gun.burst * gun.pellets);
+      // through the reload and into the next cycle, every joint stays put together
+      for (let i = 0; i < 6 * 60; i++) {
+        shoot.update(1 / 60, tune);
+        const fig = shoot.figure as unknown as { joints: THREE.Mesh[] };
+        for (const j of fig.joints) expect(Number.isFinite(j.position.x + j.position.y + j.position.z), gun.id).toBe(true);
+      }
+    }
+  });
+
+  it('leaves a hole per pellet for the shotgun', () => {
+    const shotgun = labGun('shotgun');
+    expect(shotgun.pellets).toBe(8);
+    const fx = new ShotFx();
+    const face = { centre: v(0, 0.9, -4.95), halfWidth: 0.2, halfHeight: 0.9 };
+    const results = fx.fire(v(0, 1.3, 0), v(0, 0, -1), 0, face, shotgun.pellets, shotgun.flash);
+    expect(results.length).toBe(8);
+    expect(fx.markCount).toBe(8);
+  });
+
+  it('starts a changed gun afresh, with the old holes cleared', () => {
+    const tune = freshTune();
+    const shoot = makeStations().find((s) => s instanceof ShootStation) as ShootStation;
+    for (let i = 0; i < 90; i++) shoot.update(1 / 60, tune);
+    expect(shoot.shotFx.markCount).toBeGreaterThan(0);
+    tune.shoot.gun = 'pistol';
+    shoot.update(1 / 60, tune);
+    expect(shoot.held.id).toBe('pistol');
+    expect(shoot.shotFx.markCount).toBe(0);
   });
 });
 

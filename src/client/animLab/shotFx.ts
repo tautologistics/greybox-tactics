@@ -1,6 +1,7 @@
 // The animation lab shooter's gunfire, drawn the way the game draws its own:
 // a glow and a short flare at the muzzle with a brief warm light, a tracer
-// line from the muzzle to where the shot lands, and a mark where it lands.
+// line from the muzzle to where the shot lands (one per pellet for a
+// shotgun), and a mark where it lands.
 // Marks on the target post stay a while (fading out by MARK_LIFE seconds) so
 // a run of shots shows the gun's spread as a group of holes; shots that miss
 // the post leave a brief spark where they hit the ground.
@@ -16,8 +17,6 @@ const FLASH_LIFE = 0.07;
 const FLASH_LIGHT_LIFE = 0.11;
 const TRACER_LIFE = 0.1;
 const SPARK_LIFE = 0.25;
-/** The game's flash size for the rifle (45 damage): 0.35 + min(0.45, 45 / 90), metres. */
-const RIFLE_FLASH = 0.8;
 /** Peak brightness and reach (m) of the flash's light, as in the game. */
 const FLASH_BRIGHTNESS = 40;
 const FLASH_REACH = 8;
@@ -25,8 +24,11 @@ const FLASH_REACH = 8;
  *  gone at MARK_LIFE (seconds). */
 const MARK_HOLD = 7;
 const MARK_LIFE = 10;
-/** Most holes kept at once; a 6 s cycle of three shots leaves at most six. */
-const MARKS_MAX = 24;
+/** Most holes kept at once: enough for the shotgun's 8 pellets a shot over
+ *  the 10 s a hole lasts. */
+const MARKS_MAX = 64;
+/** Most tracers one shot draws (a shotgun's pellets). */
+const PELLETS_MAX = 12;
 /** How far a shot that hits nothing is drawn, metres. */
 const SHOT_RANGE = 30;
 
@@ -55,13 +57,16 @@ export class ShotFx {
   private readonly glow: THREE.Sprite;
   private readonly flare: THREE.Mesh;
   private readonly light = new THREE.PointLight(0xffc870, 0, FLASH_REACH, 1.4);
-  private readonly tracer: THREE.Line;
+  /** One line per pellet, only the first `pellets` of them drawn. */
+  private readonly tracer: THREE.LineSegments;
   private readonly spark: THREE.Sprite;
   private readonly marks: Mark[] = [];
   private readonly markGeo = new THREE.CircleGeometry(0.014, 12);
   private flashAge = 99;
   private tracerAge = 99;
   private sparkAge = 99;
+  /** The size of the latest flash, metres. */
+  private flashSize = 0.8;
 
   constructor() {
     const texture = glowTexture();
@@ -76,10 +81,12 @@ export class ShotFx {
     this.flare.add(new THREE.Mesh(quad.clone().rotateZ(Math.PI / 2), flareMat));
     this.flare.visible = false;
     const tracerGeo = new THREE.BufferGeometry();
-    tracerGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+    tracerGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(PELLETS_MAX * 6), 3));
     // bright at the muzzle, dimmer at the far end, as the game's tracers
-    tracerGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array([1, 0.9, 0.6, 0.4, 0.36, 0.24]), 3));
-    this.tracer = new THREE.Line(tracerGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const colours: number[] = [];
+    for (let i = 0; i < PELLETS_MAX; i++) colours.push(1, 0.9, 0.6, 0.4, 0.36, 0.24);
+    tracerGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(colours), 3));
+    this.tracer = new THREE.LineSegments(tracerGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     this.tracer.visible = false;
     this.tracer.frustumCulled = false;
     this.spark = new THREE.Sprite(new THREE.SpriteMaterial({ ...additive, color: 0xffc080 }));
@@ -87,31 +94,39 @@ export class ShotFx {
     this.group.add(this.glow, this.flare, this.light, this.tracer, this.spark);
   }
 
-  /** Fire one shot from `muzzle` along `along`, strayed at random up to
-   *  `spreadDeg` from it, at `face`. Returns where it landed. */
-  fire(muzzle: THREE.Vector3, along: THREE.Vector3, spreadDeg: number, face: TargetFace): ShotResult {
-    const dir = strayed(along, THREE.MathUtils.degToRad(spreadDeg));
-    const result = landing(muzzle, dir, face);
+  /** Fire one shot from `muzzle` along `along` at `face`: `pellets` of them
+   *  (a shotgun's), each strayed at random up to `spreadDeg`, with a flash
+   *  `flashSize` metres across (the game sizes it by the gun's damage).
+   *  Returns where each pellet landed. */
+  fire(muzzle: THREE.Vector3, along: THREE.Vector3, spreadDeg: number, face: TargetFace, pellets = 1, flashSize = 0.8): ShotResult[] {
+    const count = Math.max(1, Math.min(PELLETS_MAX, Math.round(pellets)));
     // flash: glow, flare and light at the muzzle
     this.flashAge = 0;
+    this.flashSize = flashSize;
     this.glow.position.copy(muzzle);
     this.flare.position.copy(muzzle);
     this.flare.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), along.clone().normalize());
     this.light.position.copy(muzzle);
     this.light.intensity = FLASH_BRIGHTNESS;
-    // tracer
+    // a tracer, and a hole or a spark, per pellet
     this.tracerAge = 0;
     const pos = this.tracer.geometry.getAttribute('position') as THREE.BufferAttribute;
-    pos.setXYZ(0, muzzle.x, muzzle.y, muzzle.z);
-    pos.setXYZ(1, result.end.x, result.end.y, result.end.z);
-    pos.needsUpdate = true;
-    this.tracer.geometry.computeBoundingSphere();
-    if (result.hitFace) this.addMark(result.end, face);
-    else if (result.end.y <= 0.001) {
-      this.sparkAge = 0;
-      this.spark.position.copy(result.end);
+    const results: ShotResult[] = [];
+    for (let i = 0; i < count; i++) {
+      const result = landing(muzzle, strayed(along, THREE.MathUtils.degToRad(spreadDeg)), face);
+      results.push(result);
+      pos.setXYZ(i * 2, muzzle.x, muzzle.y, muzzle.z);
+      pos.setXYZ(i * 2 + 1, result.end.x, result.end.y, result.end.z);
+      if (result.hitFace) this.addMark(result.end, face);
+      else if (result.end.y <= 0.001) {
+        this.sparkAge = 0;
+        this.spark.position.copy(result.end);
+      }
     }
-    return result;
+    pos.needsUpdate = true;
+    this.tracer.geometry.setDrawRange(0, count * 2);
+    this.tracer.geometry.computeBoundingSphere();
+    return results;
   }
 
   /** How many holes are on the post now. */
@@ -127,9 +142,9 @@ export class ShotFx {
     const flash = this.flashAge < FLASH_LIFE ? 1 - this.flashAge / FLASH_LIFE : 0;
     this.glow.visible = this.flare.visible = flash > 0;
     if (flash > 0) {
-      // the game's rifle flash: 0.35 m plus min(0.45, damage / 90), flickering
+      // flickering, as the game's flash does
       const flicker = 0.85 + 0.3 * ((Math.floor(this.flashAge * 240) * 7) % 5) / 4;
-      const size = RIFLE_FLASH * flicker;
+      const size = this.flashSize * flicker;
       this.glow.scale.set(size, size, 1);
       (this.glow.material as THREE.SpriteMaterial).opacity = flash;
       this.flare.scale.set(size * 0.45, size * 0.45, size * 2.2 * 0.6);

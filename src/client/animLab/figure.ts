@@ -4,14 +4,16 @@
 // the joints marked.
 
 import * as THREE from 'three';
+import { type GunModel, labGun } from './labWeapons.ts';
 import { solveTwoBone } from './ik.ts';
 
-/** Bone lengths and widths in metres: a person about 1.8 m tall. */
-/** The middle of the rifle stock's butt plate, from the pistol grip in the
- *  gun's own frame: this far back along the barrel and this far up. Shared
- *  with the shooting station, which puts the butt against the shoulder. */
+/** The middle of a long gun's butt plate, from the pistol grip in the gun's
+ *  own frame: this far back along the barrel and this far up. The same for
+ *  every long gun (the stock's length suits the shooter's arm, not the gun).
+ *  Shared with the shooting station, which puts the butt against the shoulder. */
 export const GUN_BUTT = { back: 0.36, up: 0.04 };
 
+/** Bone lengths and widths in metres: a person about 1.8 m tall. */
 export const BODY = {
   thigh: 0.45,
   shin: 0.45,
@@ -89,12 +91,6 @@ export function seatedGrip(shoulderR: THREE.Vector3, right: THREE.Vector3, along
   return butt.addScaledVector(gunUp, -GUN_BUTT.up).addScaledVector(along, GUN_BUTT.back);
 }
 
-/** How far ahead of the pistol grip the support hand holds the foregrip. */
-/** The barrel's tip in the gun's own space (+z along the barrel, from the
- *  pistol grip): the 0.22 m barrel ends here. */
-const MUZZLE_TIP = { forward: 0.56, up: 0.07 };
-
-export const FOREGRIP = 0.2;
 
 /** How one limb was solved in the last pose, for drawing the workings. */
 export interface LimbSolve {
@@ -120,9 +116,11 @@ export class Figure {
   /** The four limbs as the last pose solved them: left leg, right leg, left
    *  arm, right arm. */
   readonly solved: LimbSolve[] = [];
-  private readonly gun: THREE.Group;
-  private readonly gunMag: THREE.Mesh;
-  private readonly handMag: THREE.Mesh;
+  private readonly gun = new THREE.Group();
+  private gunMag: THREE.Mesh;
+  private handMag: THREE.Mesh;
+  private model: GunModel = labGun('rifle').model;
+  private readonly metal = new THREE.MeshStandardMaterial({ color: 0x303338, roughness: 0.5 });
   private readonly segmentGeo = new THREE.CylinderGeometry(1, 1, 1, 8);
   private readonly jointGeo = new THREE.SphereGeometry(1, 10, 8);
 
@@ -146,31 +144,36 @@ export class Figure {
     this.head.scale.set(0.1, 0.12, 0.1);
     this.head.castShadow = true;
     this.group.add(this.head);
-    const metal = new THREE.MeshStandardMaterial({ color: 0x303338, roughness: 0.5 });
-    // A rifle in its own space: +z along the barrel, +y up, the origin at the
-    // right hand on the pistol grip. The receiver sits above the hand, the
-    // stock runs back to the shoulder, the magazine hangs just ahead of the
-    // grip and the barrel reaches past the support hand on the foregrip.
-    this.gun = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.08, 0.45), metal);
-    body.position.set(0, 0.06, 0.12);
-    this.gun.add(body);
-    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.09, 0.26), metal);
-    // centred half its 0.26 m length forward of the butt
-    stock.position.set(0, GUN_BUTT.up, -GUN_BUTT.back + 0.13);
-    this.gun.add(stock);
-    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.09, 0.04), metal);
-    grip.position.set(0, 0.01, 0);
-    this.gun.add(grip);
-    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.22, 8), metal);
-    barrel.rotation.x = Math.PI / 2;
-    barrel.position.set(0, MUZZLE_TIP.up, MUZZLE_TIP.forward - 0.11);
-    this.gun.add(barrel);
-    this.gunMag = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.16, 0.05), metal);
-    this.gunMag.position.set(0, -0.04, 0.12);
-    this.gun.add(this.gunMag);
     this.group.add(this.gun);
-    this.handMag = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.16, 0.05), metal);
+    this.gunMag = new THREE.Mesh();
+    this.handMag = new THREE.Mesh();
+    this.setGun(this.model);
+  }
+
+  /** Draw this gun: its parts in the gun's own space (+z along the barrel,
+   *  +y up, the origin at the right hand on the grip), its magazine, and the
+   *  same magazine for the support hand to carry during a reload. */
+  setGun(model: GunModel): void {
+    this.model = model;
+    for (const child of [...this.gun.children]) {
+      this.gun.remove(child);
+      (child as THREE.Mesh).geometry?.dispose();
+    }
+    this.group.remove(this.handMag);
+    this.handMag.geometry?.dispose();
+    for (const part of model.parts) {
+      const geometry = part.box ? new THREE.BoxGeometry(...part.box) : new THREE.CylinderGeometry(part.tube![0], part.tube![0], part.tube![1], 8).rotateX(Math.PI / 2);
+      const mesh = new THREE.Mesh(geometry, this.metal);
+      mesh.position.set(...part.at);
+      mesh.castShadow = true;
+      this.gun.add(mesh);
+    }
+    this.gunMag = new THREE.Mesh(new THREE.BoxGeometry(...model.mag.size), this.metal);
+    this.gunMag.position.set(...model.mag.at);
+    this.gunMag.castShadow = true;
+    this.gun.add(this.gunMag);
+    this.handMag = new THREE.Mesh(new THREE.BoxGeometry(...model.mag.size), this.metal);
+    this.handMag.visible = false;
     this.group.add(this.handMag);
   }
 
@@ -179,7 +182,7 @@ export class Figure {
    *  from here, so the shot follows the gun as drawn, recoil and all. */
   muzzle(): { at: THREE.Vector3; along: THREE.Vector3 } | undefined {
     if (!this.gun.visible) return undefined;
-    const at = new THREE.Vector3(0, MUZZLE_TIP.up, MUZZLE_TIP.forward).applyQuaternion(this.gun.quaternion).add(this.gun.position);
+    const at = new THREE.Vector3(...this.model.muzzle).applyQuaternion(this.gun.quaternion).add(this.gun.position);
     const along = new THREE.Vector3(0, 0, 1).applyQuaternion(this.gun.quaternion);
     return { at, along };
   }
@@ -211,7 +214,7 @@ export class Figure {
       const along = t.aim.clone().normalize();
       const grip = seatedGrip(shoulderR, right, along);
       handR = t.handR.clone().lerp(grip, t.seated);
-      handL = t.handL.clone().lerp(grip.addScaledVector(along, FOREGRIP), t.seated);
+      handL = t.handL.clone().lerp(grip.addScaledVector(along, this.model.foregrip), t.seated);
     }
     const poleEL = t.elbowPoleL ?? elbowPole(shoulderL, -1);
     const poleER = t.elbowPoleR ?? elbowPole(shoulderR, 1);

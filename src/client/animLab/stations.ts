@@ -4,7 +4,8 @@
 // this frame; springs then smooth those targets and IK solves the limbs.
 
 import * as THREE from 'three';
-import { BODY, Figure, FOREGRIP, type PoseTargets, seatedGrip } from './figure.ts';
+import { BODY, Figure, type PoseTargets, seatedGrip } from './figure.ts';
+import { gunDefaults, type GunTune, type LabGun, labGun } from './labWeapons.ts';
 import { type GaitTune, type Ground, Walker } from './gait.ts';
 import { ShotFx, type TargetFace } from './shotFx.ts';
 import { SpringPoint, type SpringTune } from './springs.ts';
@@ -47,18 +48,14 @@ export interface LabTune {
     lean: number;
   };
   shoot: {
-    /** Each shot's push straight back along the barrel: speed given to the
-     *  chest (and with it the shoulder and seated stock), m/s. */
-    kickBack: number;
-    /** Each shot's tip of the muzzle up, pivoting on the butt: peak angle,
-     *  degrees. Separate from the push back because a long, heavy gun rises
-     *  less than a pistol for the same push; each gun can have its own pair. */
-    muzzleRise: number;
+    /** The gun in the shooter's hands (a game weapon id). */
+    gun: string;
     /** Lean of the torso into the gun, 1 = as designed. */
     lean: number;
-    /** The farthest a shot strays from where the barrel points, degrees:
-     *  each shot picks a direction evenly over that cone. */
-    spread: number;
+    /** Each gun's own recoil and spread, by id. Push back and muzzle rise are
+     *  separate because a long, heavy gun rises less than a pistol for the
+     *  same push. */
+    guns: Record<string, GunTune>;
   };
 }
 
@@ -76,10 +73,16 @@ export const LAB_DEFAULTS: LabTune = {
   run: { speed: 4.2, stride: 1.15, duty: 0.34, lift: 0.11, bob: 0.09, kick: 1.4, reach: 0.13, crouch: 0.17, footLoop: 1, hipLead: 0.12, ...UPPER, lean: 1.4 },
   stairs: { speed: 1.3, stride: 0.7, duty: 0.62, lift: 0.08, bob: 0.025, kick: 0.4, reach: 0.1, crouch: 0.02, footLoop: 1, hipLead: 0, ...UPPER },
   ladder: { speed: 1.1, lean: 1 },
-  shoot: { kickBack: 4, muzzleRise: 11.5, lean: 3, spread: 1.5 },
+  shoot: { gun: 'rifle', lean: 3, guns: gunDefaults() },
 };
 
 /** A deep copy of the defaults, to edit. */
+/** The settings of the gun the shooter holds. */
+export function heldGun(tune: LabTune): GunTune {
+  const id = labGun(tune.shoot.gun).id;
+  return (tune.shoot.guns[id] ??= { ...labGun(id).defaults });
+}
+
 export function freshTune(): LabTune {
   // plain numbers and flags only, so a JSON round trip copies it fully
   return JSON.parse(JSON.stringify(LAB_DEFAULTS)) as LabTune;
@@ -580,27 +583,39 @@ export class LadderStation extends Station {
   }
 }
 
-/** When the three shots go off in each cycle, seconds. */
-const SHOT_TIMES = [0.6, 0.95, 1.3];
-const MUZZLE_RISE = 0.1;
-
 /** Where on the post the shooter aims: its middle at chest height. */
 const AIM_POINT = new THREE.Vector3(0, 1.3, -4.95);
+/** The first shot of each cycle, seconds in. */
+const FIRST_SHOT = 0.6;
+/** The reload's timings below are written for one that starts here; each
+ *  cycle shifts them to start 0.3 s after its last shot. */
+const RELOAD_AT = 1.6;
+/** From the reload starting to the next cycle, seconds. */
+const RELOAD_AND_REST = 4.4;
 
-/** How far the shooter's body turns right of the target, radians. */
+/** How far the shooter's body turns right of the target, radians: bladed
+ *  for a long gun (left shoulder forward, so the left hand reaches the
+ *  foregrip), squarer for a pistol held out in both hands. */
 const BLADE = Math.PI / 6;
+const BLADE_PISTOL = Math.PI / 12;
+/** A pistol is held out this far ahead of the chest, and this far up. */
+const PISTOL_REACH = 0.46;
+const PISTOL_RAISE = 0.1;
 
-/** Stands and fires three shots at a post, then changes the magazine. */
+/** Stands and fires a burst at a post with the chosen gun, at the game's
+ *  rate of fire, then reloads. */
 export class ShootStation extends Station {
   private clock = 0;
   private shotsFired = 0;
   /** A shot went off in targets(); it leaves the muzzle once the figure is posed. */
   private shotPending = false;
+  /** The gun drawn now, to notice a change of gun. */
+  private gunId = '';
+  private gun: LabGun = labGun('rifle');
   readonly shotFx = new ShotFx();
   /** The post's face towards the shooter. */
   readonly postFace: TargetFace = { centre: new THREE.Vector3(0, 0.9, -4.95), halfWidth: 0.2, halfHeight: 0.9 };
   private readonly facing = new THREE.Vector3(0, 0, -1);
-  private readonly cycle = 6;
 
   constructor(origin: THREE.Vector3) {
     super('Shoot and reload', origin);
@@ -609,70 +624,106 @@ export class ShootStation extends Station {
     this.group.add(post, this.shotFx.group);
   }
 
+  /** The gun now held. */
+  get held(): LabGun {
+    return this.gun;
+  }
+
+  /** When each shot of the cycle goes off, seconds in. */
+  private shotTimes(): number[] {
+    return Array.from({ length: this.gun.burst }, (_, i) => FIRST_SHOT + i * this.gun.interval);
+  }
+
   update(dt: number, tune: LabTune): void {
+    // a new gun: draw it, start its cycle afresh and clear the old holes
+    const gun = labGun(tune.shoot.gun);
+    if (gun.id !== this.gunId) {
+      this.gunId = gun.id;
+      this.gun = gun;
+      this.figure.setGun(gun.model);
+      this.clock = 0;
+      this.shotsFired = 0;
+      this.shotFx.clear();
+    }
     super.update(dt, tune);
     // The shot leaves from the gun as drawn this frame, so the holes show the
     // spread plus wherever the recoil has the barrel pointing.
     const muzzle = this.figure.muzzle();
-    if (this.shotPending && muzzle) this.shotFx.fire(muzzle.at, muzzle.along, tune.shoot.spread, this.postFace);
+    if (this.shotPending && muzzle) this.shotFx.fire(muzzle.at, muzzle.along, heldGun(tune).spread, this.postFace, gun.pellets, gun.flash);
     this.shotPending = false;
     this.shotFx.update(dt);
   }
 
   protected targets(dt: number, tune: LabTune): PoseTargets {
+    const gun = this.gun;
+    const settings = heldGun(tune);
+    const shots = this.shotTimes();
+    const reloadShift = shots[shots.length - 1] + 0.3 - RELOAD_AT;
+    const cycle = RELOAD_AT + reloadShift + RELOAD_AND_REST;
     this.clock += dt;
-    if (this.clock >= this.cycle) {
-      this.clock -= this.cycle;
+    if (this.clock >= cycle) {
+      this.clock -= cycle;
       this.shotsFired = 0;
     }
     const c = this.clock;
-    // Three shots. Each pushes the chest, and with it the right shoulder and
-    // the seated stock, straight back along the barrel; the muzzle's rise is
-    // separate, below.
-    for (let i = 0; i < SHOT_TIMES.length; i++) {
-      if (c >= SHOT_TIMES[i] && this.shotsFired === i) {
-        this.shotsFired++;
-        this.shotPending = true;
-        this.kick(new THREE.Vector3(), this.facing.clone().multiplyScalar(-tune.shoot.kickBack));
-      }
-    }
-    // A bladed stance: the body turned 30 degrees to the right of the target,
-    // so the left shoulder is forward and the left hand can reach the foregrip
-    // while the stock sits in the right shoulder.
-    const body = this.facing.clone().applyAxisAngle(UP, -BLADE);
+    // the reload's own clock: its timings below are written for RELOAD_AT
+    const r = c - reloadShift;
+    const long = gun.model.stock;
+    const body = this.facing.clone().applyAxisAngle(UP, -(long ? BLADE : BLADE_PISTOL));
     const right = new THREE.Vector3().crossVectors(body, UP).normalize();
     const pelvis = new THREE.Vector3(0, BODY.stand - 0.06, 0);
+    // Each shot: a long gun pushes the chest, and with it the right shoulder
+    // and the seated stock, straight back along the barrel; a pistol pushes
+    // the hands back (the arms take it) and the chest a little. The muzzle's
+    // rise is separate, below.
+    for (let i = 0; i < shots.length; i++) {
+      if (c >= shots[i] && this.shotsFired === i) {
+        this.shotsFired++;
+        this.shotPending = true;
+        const back = this.facing.clone().multiplyScalar(-settings.kickBack);
+        if (long) this.kick(new THREE.Vector3(), back);
+        else this.kick(back, back.clone().multiplyScalar(0.15));
+      }
+    }
     // reloading: gun tipped down and in, torso upright; aiming: leaning into the gun
-    const lower = smoothWindow(c, 1.6, 2.0, 4.4, 4.8);
+    const lower = smoothWindow(r, 1.6, 2.0, 4.4, 4.8);
     const [chest, head] = torso(pelvis, body, right, 0.12 * tune.shoot.lean, 0);
-    // Each shot also tips the muzzle up and back down, pivoting on the butt in
-    // the shoulder: a quick rise peaking 60 ms after the shot.
-    // On the frame a shot goes off the bullet leaves before its own rise
-    // starts, so that frame still counts from the shot before.
+    // Each shot also tips the muzzle up and back down: a quick rise peaking
+    // 60 ms after the shot. On the frame a shot goes off the bullet leaves
+    // before its own rise starts, so that frame still counts from the shot before.
     const lastRise = this.shotPending ? this.shotsFired - 2 : this.shotsFired - 1;
-    const sinceShot = lastRise >= 0 ? c - SHOT_TIMES[lastRise] : 99;
-    const rise = THREE.MathUtils.degToRad(tune.shoot.muzzleRise) * (sinceShot / 0.06) * Math.exp(1 - sinceShot / 0.06);
-    // Aiming, the stock's butt sits against the front of the right shoulder
-    // and the gun hand is wherever that puts the pistol grip. Lowered for the
-    // reload, the grip comes down in front of the chest.
+    const sinceShot = lastRise >= 0 ? c - shots[lastRise] : 99;
+    const rise = THREE.MathUtils.degToRad(settings.muzzleRise) * (sinceShot / 0.06) * Math.exp(1 - sinceShot / 0.06);
     const shoulderR = chest.clone().addScaledVector(right, BODY.shoulderHalf);
-    // The barrel points from the shoulder at the aim point on the post, not
-    // straight ahead: the gun sits off to the right of the body's centre, so
-    // a barrel parallel to the facing would pass beside a narrow post.
-    const sighted = AIM_POINT.clone().sub(shoulderR).normalize();
+    // The barrel points at the aim point on the post, not straight ahead: the
+    // gun sits off the body's centre, so a barrel parallel to the facing
+    // would pass beside a narrow post. A long gun sights from the shoulder; a
+    // pistol from where it is held out in front of the face.
+    const heldOut = chest.clone().addScaledVector(this.facing, PISTOL_REACH).addScaledVector(UP, PISTOL_RAISE);
+    const sighted = AIM_POINT.clone().sub(long ? shoulderR : heldOut).normalize();
     const aim = sighted.add(new THREE.Vector3(0, Math.tan(rise) - 0.45 * lower, 0)).normalize();
-    const aimedGrip = seatedGrip(shoulderR, right, aim);
+    // Aiming a long gun, the stock's butt sits against the front of the right
+    // shoulder and the gun hand is wherever that puts the pistol grip, the
+    // support hand on the foregrip. A pistol is held out in both hands, the
+    // support hand wrapped under and round the gun hand. Lowered for the
+    // reload, the grip comes down in front of the chest.
+    const aimedGrip = long ? seatedGrip(shoulderR, right, aim) : heldOut;
     const loweredGrip = chest.clone().addScaledVector(right, 0.06).addScaledVector(this.facing, 0.26).add(new THREE.Vector3(0, -0.24, 0));
     const grip = aimedGrip.lerp(loweredGrip, lower);
-    const foregrip = grip.clone().addScaledVector(aim, FOREGRIP);
-    const magWell = grip.clone().addScaledVector(aim, 0.12).add(new THREE.Vector3(0, -0.14, 0));
+    const support = long ? grip.clone().addScaledVector(aim, gun.model.foregrip) : grip.clone().addScaledVector(right, -0.04).add(new THREE.Vector3(0, -0.03, 0));
+    // where the support hand goes in the reload: the magazine's place on the
+    // gun, a belt pouch, and the handle or slide it racks
+    const magAt = new THREE.Vector3(...gun.model.mag.at);
+    const magWell = grip.clone().addScaledVector(aim, magAt.z).add(new THREE.Vector3(0, magAt.y - 0.1, 0));
     const pouch = pelvis.clone().addScaledVector(right, -0.16).addScaledVector(this.facing, 0.08).add(new THREE.Vector3(0, -0.02, 0));
-    const handle = grip.clone().addScaledVector(aim, 0.05).add(new THREE.Vector3(0, 0.07, 0)).addScaledVector(right, -0.05);
-    const pulled = handle.clone().addScaledVector(aim, -0.12);
+    const handle = long
+      ? grip.clone().addScaledVector(aim, 0.05).add(new THREE.Vector3(0, 0.07, 0)).addScaledVector(right, -0.05)
+      : grip.clone().addScaledVector(aim, 0.08).add(new THREE.Vector3(0, 0.06, 0));
+    const pulled = handle.clone().addScaledVector(aim, long ? -0.12 : -0.07);
     // the support hand's path through the reload
     const keys: [number, THREE.Vector3][] = [
-      [0, foregrip],
-      [1.9, foregrip],
+      [0, support],
+      [1.9, support],
       [2.2, magWell],
       [2.4, magWell],
       [2.9, pouch],
@@ -681,10 +732,10 @@ export class ShootStation extends Station {
       [3.75, magWell],
       [4.0, handle],
       [4.15, pulled],
-      [4.5, foregrip],
-      [this.cycle, foregrip],
+      [4.5, support],
+      [RELOAD_AT + RELOAD_AND_REST, support],
     ];
-    const handL = keyed(keys, c);
+    const handL = keyed(keys, r);
     return {
       pelvis,
       chest,
@@ -697,12 +748,12 @@ export class ShootStation extends Station {
       kneePoleR: new THREE.Vector3(0.4, 0.5, -0.8),
       handL,
       handR: grip,
-      elbowPoleR: chest.clone().addScaledVector(right, 0.7).add(new THREE.Vector3(0, -0.6, 0.2)),
+      elbowPoleR: long ? chest.clone().addScaledVector(right, 0.7).add(new THREE.Vector3(0, -0.6, 0.2)) : chest.clone().addScaledVector(right, 0.5).add(new THREE.Vector3(0, -0.8, 0)),
       elbowPoleL: chest.clone().addScaledVector(right, -0.4).add(new THREE.Vector3(0, -0.8, 0)),
       aim,
-      seated: 1 - lower,
-      magIn: c < 2.3 || c >= 3.7,
-      magInHand: c >= 3.05 && c < 3.7,
+      seated: long ? 1 - lower : 0,
+      magIn: r < 2.3 || r >= 3.7,
+      magInHand: r >= 3.05 && r < 3.7,
     };
   }
 }
