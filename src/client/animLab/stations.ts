@@ -62,7 +62,7 @@ export interface LabTune {
 const UPPER = { lean: 1, armSwing: 1, armLoop: 1 };
 
 export const LAB_DEFAULTS: LabTune = {
-  body: { f: 3, z: 0.6, r: 0.3 },
+  body: { f: 3, z: 0.7, r: 1.5 },
   hands: { f: 8.5, z: 0.7, r: 1 },
   timeScale: 1,
   kneeLimit: 154,
@@ -70,19 +70,19 @@ export const LAB_DEFAULTS: LabTune = {
   showJoints: true,
   showWorkings: false,
   walk: { speed: 1.4, stride: 0.7, duty: 0.62, lift: 0.06, bob: 0.025, kick: 0.5, reach: 0.12, crouch: 0.02, footLoop: 1, hipLead: 0.05, ...UPPER },
-  run: { speed: 4.2, stride: 1.15, duty: 0.34, lift: 0.11, bob: 0.09, kick: 1.4, reach: 0.13, crouch: 0.17, footLoop: 1, hipLead: 0.12, ...UPPER, lean: 1.4 },
-  stairs: { speed: 1.3, stride: 0.7, duty: 0.62, lift: 0.08, bob: 0.025, kick: 0.4, reach: 0.1, crouch: 0.02, footLoop: 1, hipLead: 0, ...UPPER },
+  run: { speed: 4.2, stride: 1.15, duty: 0.34, lift: 0.11, bob: 0.055, kick: 1.4, reach: 0.13, crouch: 0.15, footLoop: 1.9, hipLead: 0.12, ...UPPER, lean: 1.4, armLoop: 0.7 },
+  stairs: { speed: 1.3, stride: 0.7, duty: 0.62, lift: 0.14, bob: 0.055, kick: 0.4, reach: 0.1, crouch: 0.03, footLoop: 1, hipLead: 0.05, ...UPPER, lean: 1.25 },
   ladder: { speed: 1.1, lean: 1 },
   shoot: { gun: 'rifle', lean: 3, guns: gunDefaults() },
 };
 
-/** A deep copy of the defaults, to edit. */
 /** The settings of the gun the shooter holds. */
 export function heldGun(tune: LabTune): GunTune {
   const id = labGun(tune.shoot.gun).id;
   return (tune.shoot.guns[id] ??= { ...labGun(id).defaults });
 }
 
+/** A deep copy of the defaults, to edit. */
 export function freshTune(): LabTune {
   // plain numbers and flags only, so a JSON round trip copies it fully
   return JSON.parse(JSON.stringify(LAB_DEFAULTS)) as LabTune;

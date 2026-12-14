@@ -365,7 +365,7 @@ The hands swing opposite the legs (a hand is furthest back as the foot on its si
 On a bend the whole body tips toward the bend's centre from the feet up, by 35% of the angle that balances the turn (tan = speed² / (9.8 × radius)): the pelvis moves inward and the torso keeps the same line. About 18° on the run's bend (at its Lean of 1.4) and 2° on the walk's. The tilt eases in and out over about 0.3 s (an exponential ease), so the figure leans into a bend and straightens after it gradually instead of snapping.
 
 Panel settings, in folding groups, one per animation (defaults in brackets; kept in the browser between visits, not part of Tuning or the replay). Each group has its own reset. Pressing a station's button to centre the camera there also opens its group.
-- All figures: Body speed (3 Hz), damping (0.6), anticipation (0.3): the spring on the pelvis, chest and head. Damping below 1 overshoots and wobbles, 1 settles without overshoot, above 1 is slow. Anticipation above 1 leads the motion, below 0 winds up the other way first. Hands speed (8.5 Hz), damping (0.7), anticipation (1). Knee bend limit (154°), Elbow bend limit (155°): the furthest each joint may fold. Time scale (1): slow motion below 1.
+- All figures: Body speed (3 Hz), damping (0.7), anticipation (1.5): the spring on the pelvis, chest and head. Damping below 1 overshoots and wobbles, 1 settles without overshoot, above 1 is slow. Anticipation above 1 leads the motion, below 0 winds up the other way first. Hands speed (8.5 Hz), damping (0.7), anticipation (1). Knee bend limit (154°), Elbow bend limit (155°): the furthest each joint may fold. Time scale (1): slow motion below 1.
 - Walk, Run and Stairs, each its own: Speed, Stride, Time on the ground (share of each stride a foot is planted: above 0.5 walks, below runs), Foot lift, Heel kick, Foot loop (multiplier, 1), Hips forward (m), Foot reach (share of a step), Knee bend (how far the hips sit below standing), Hip bob, and Lean, Arm swing and Arm loop as multipliers (1, except as in the table).
 
 | Setting | Walk | Run | Stairs |
@@ -373,14 +373,15 @@ Panel settings, in folding groups, one per animation (defaults in brackets; kept
 | Speed | 1.4 m/s | 4.2 m/s | 1.3 m/s (half on the stairs) |
 | Stride | 0.7 m | 1.15 m | 0.7 m (one tread on the stairs) |
 | Time on the ground | 0.62 | 0.34 | 0.62 |
-| Foot lift | 0.06 m | 0.11 m | 0.08 m |
+| Foot lift | 0.06 m | 0.11 m | 0.14 m |
 | Heel kick | 0.5 | 1.4 | 0.4 |
-| Foot loop | 1 | 1 | 1 |
-| Hips forward | 0.05 m | 0.12 m | 0 |
+| Foot loop | 1 | 1.9 | 1 |
+| Hips forward | 0.05 m | 0.12 m | 0.05 m |
 | Foot reach | 0.12 | 0.13 | 0.1 |
-| Knee bend | 0.02 m | 0.17 m | 0.02 m |
-| Hip bob | 0.025 m | 0.09 m | 0.025 m |
-| Lean | 1 | 1.4 | 1 |
+| Knee bend | 0.02 m | 0.15 m | 0.03 m |
+| Hip bob | 0.025 m | 0.055 m | 0.055 m |
+| Lean | 1 | 1.4 | 1.25 |
+| Arm loop | 1 | 0.7 | 1 |
 
 - Ladder: Climb speed (1.1 moves a second), Lean (1).
 - Shoot and reload: the weapon picker, then the held gun's own Push back (long rifle 4 m/s, up to 8), Muzzle rise (long rifle 11.5°, up to 30) and Spread (up to 10°), and Lean (3, up to 5, the same for every gun). Spread starts at (100 − the game's accuracy) ÷ 8 degrees (pistol 2.5°, SMG 3.1°, machine pistol 3.8°), except the long rifle 1.5° (kept from before) and the shotgun 2° a pellet; it is a lab value, not the game's hit chance. Resetting the group resets only the held gun's values and Lean. Settings saved before guns could be changed keep their other values but start every gun at its defaults.
