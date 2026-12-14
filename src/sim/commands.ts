@@ -1,0 +1,173 @@
+// Commands: everything the player (or a test) can ask the simulation to do.
+// The client never changes the world directly; it issues one of these, and the
+// world logs it with its tick so a run can be replayed exactly.
+
+import type { Formation } from './formation.ts';
+
+/** Route legs stride: [x, y, endIdx, hold]. */
+export const LEG = 4;
+
+export interface MoveCmd {
+  t: 'move';
+  tick?: number;
+  ids: number[];
+  x: number;
+  y: number;
+  formation: Formation;
+  spacing: number;
+  /** Optional explicit facing (any length; normalised). */
+  fx?: number;
+  fy?: number;
+  /** Arrive together: slow the closer units so everyone arrives at once. */
+  together: boolean;
+  /** Add this as a waypoint after the current route instead of replacing it. */
+  queue?: boolean;
+  /** A hold point: the units wait here until released before going on. */
+  hold?: boolean;
+}
+
+/** The nearest of these agents fetches the listed weapons, one after another (a pick-up list). */
+export interface LootCmd {
+  t: 'loot';
+  tick?: number;
+  ids: number[];
+  drops: number[];
+}
+
+/** Hold the units in place (on) or release them (off), from Hold or a hold point. */
+export interface HoldCmd {
+  t: 'hold';
+  tick?: number;
+  ids: number[];
+  on: boolean;
+}
+
+export interface StopCmd {
+  t: 'stop';
+  tick?: number;
+  ids: number[];
+}
+
+export interface SpawnCmd {
+  t: 'spawn';
+  tick?: number;
+  kind: number;
+  x: number;
+  y: number;
+}
+
+/** Make an event (gunfire, explosion, ...) happen. Kind indexes EVENT_KINDS. */
+export interface EventCmd {
+  t: 'event';
+  tick?: number;
+  kind: number;
+  x: number;
+  y: number;
+}
+
+/** Set the stance (index into STANCES) of agents. */
+export interface StanceCmd {
+  t: 'stance';
+  tick?: number;
+  ids: number[];
+  stance: number;
+}
+
+/** Agents close in on and shoot one enemy. */
+/** Send the nearest of these agents to pick up a dropped weapon. */
+export interface PickupCmd {
+  t: 'pickup';
+  ids: number[];
+  drop: number;
+  tick?: number;
+}
+
+export interface AttackCmd {
+  t: 'attack';
+  tick?: number;
+  ids: number[];
+  target: number;
+}
+
+/** Give agents a location order (see DUTY_*); r is the radius in mm (0 = default). */
+export interface DutyCmd {
+  t: 'duty';
+  tick?: number;
+  ids: number[];
+  duty: number;
+  x: number;
+  y: number;
+  r?: number;
+}
+
+/** Agents walk to a car and climb in (four seats; the first in drives). */
+export interface EnterCmd {
+  t: 'enter';
+  tick?: number;
+  ids: number[];
+  vehicle: number;
+}
+
+/** Agents walk to a station's platform and board the next train that stops
+ *  there going this way (0 with the street, 1 against it; leave out for either). */
+export interface BoardCmd {
+  t: 'board';
+  tick?: number;
+  ids: number[];
+  station: number;
+  lane?: number;
+}
+
+/** Agents riding a car get out; an empty car parks where it stands. Train
+ *  riders get off at the next station. */
+export interface ExitCmd {
+  t: 'exit';
+  tick?: number;
+  ids: number[];
+}
+
+/** Testing ground: put a gang squad, a police squad or a few civilians at (x, y). */
+export interface PlaceCmd {
+  t: 'place';
+  tick?: number;
+  what: 'gang' | 'police' | 'civ' | 'car' | 'copcar';
+  x: number;
+  y: number;
+  /** How many (default 4 for squads, 5 civilians). */
+  n?: number;
+  /** Gang or police: aboard the train on this track (0 or 1), off at its next stop. */
+  train?: number;
+}
+
+/** Testing ground: how a side behaves. side 0 gangs, 1 police; level 0-2 (see POSTURES). */
+export interface PostureCmd {
+  t: 'posture';
+  tick?: number;
+  side: number;
+  level: number;
+}
+
+/** Testing ground: take every unit of a kind off the map (those riding in cars stay). */
+export interface ClearCmd {
+  t: 'clear';
+  tick?: number;
+  what: 'gang' | 'police' | 'civ' | 'car';
+}
+
+export type Command =
+  | PlaceCmd
+  | PostureCmd
+  | ClearCmd
+  | MoveCmd
+  | StopCmd
+  | SpawnCmd
+  | EventCmd
+  | StanceCmd
+  | AttackCmd
+  | PickupCmd
+  | DutyCmd
+  | EnterCmd
+  | BoardCmd
+  | ExitCmd
+  | HoldCmd
+  | LootCmd;

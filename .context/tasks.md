@@ -1,5 +1,28 @@
 # Tasks
 
+## Refactor: smaller files, shared actor rules, clear names (started 2026-12-14)
+Chris asked for this after police on trains were drawn at ground level: agents
+had their own drawing code and the others never got the "a vehicle stands for
+its riders" rule. Goals, in his words: no 5,000-line files; each file opens with
+a block comment on what it is for; names say what things are and the code shows
+how; comments say why.
+
+Each step keeps `npm run check` green and is its own commit.
+1. Split `src/sim/world.ts` by system: types, spawning, loadout, mission and
+   zones, movement, orders, civilians, awareness, cover, line of fire, riding,
+   gangs, police, squad AI, fighting, car damage, emergency services, the tick,
+   snapshots. `world.ts` stays as the public list of exports.
+2. Split `src/client/main.ts` (input, selection, panels, settings, HUD, boot)
+   and `src/client/scene.ts` (map and buildings, fog, units, vehicles, transit,
+   markers).
+3. One shared presentation rule for every actor: where it is drawn (ground,
+   roof, car, train) and whether fog hides it, used by the scene, the minimap
+   and picking. Kind-specific code only chooses the look.
+4. Naming pass with the TypeScript rename service (safe across files): vague
+   function names (`above`, `mix`, `hunt`, `fire`, `treat`, ...) and the
+   one-letter `w`/`u`/`m` parameters in function signatures.
+5. Header comment on every file; "why" comments where a rule is not obvious.
+
 Current milestones: M1 Senses and awareness (finishing), M2 Combat core (first
 slice done), M3 Verticality (rooftops done). See `roadmap.md`.
 

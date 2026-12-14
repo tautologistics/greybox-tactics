@@ -1,0 +1,190 @@
+// Units: what every actor in the city is made of (agents, civilians, gang
+// members, police), its kinds, moods and duties, and the shared movement and
+// size constants. Plain data: behaviour lives in the system files beside this.
+
+import { UNIT_TYPES } from '../content/combat.ts';
+
+export const TICK_HZ = 20;
+
+export const TICK_MS = 1000 / TICK_HZ;
+
+export const AGENT = 0;
+
+export const CIVILIAN = 1;
+
+export const HOSTILE = 2;
+
+export const POLICE = 3;
+
+/** UNIT_TYPES row for a unit kind. */
+export function typeOf(kind: number) {
+  return UNIT_TYPES[kind === AGENT ? 0 : kind === POLICE ? 2 : 1];
+}
+
+export const AGENT_RADIUS = 350;
+
+export const CIV_RADIUS = 300;
+
+export const AGENT_SPEED = 220; // mm per tick = 4.4 m/s
+
+export const CIV_SPEED = 70; // 1.4 m/s
+
+export const CIV_RUN = 190; // 3.8 m/s
+
+/** Civilian moods. */
+export const CALM = 0;
+
+export const CURIOUS = 1;
+
+export const CAUTIOUS = 2;
+
+export const FLEEING = 3;
+
+export interface Unit {
+  id: number;
+  kind: number;
+  x: number;
+  y: number;
+  /** Facing, length ONE. */
+  fx: number;
+  fy: number;
+  radius: number;
+  maxSpeed: number;
+  /** Speed for the current order (arrive-together may lower it). */
+  speed: number;
+  /** Waypoints [x,y,...] in mm. */
+  path: number[];
+  pathIdx: number;
+  goalX: number;
+  goalY: number;
+  /** Facing to take on arrival (0,0 = keep). */
+  goalFx: number;
+  goalFy: number;
+  moving: boolean;
+  bestDist: number;
+  noProgress: number;
+  repaths: number;
+  /** Civilians: ticks to wait before wandering again. */
+  idle: number;
+  /** Order id for arrive-together groups (0 = not synchronised). */
+  order: number;
+  /** Target arrival tick for arrive-together. */
+  arriveBy: number;
+  /**
+   * Route legs, flattened [x, y, endIdx, hold, ...] (stride LEG): each leg's
+   * target slot, the path index at which that leg is complete, and 1 if the
+   * unit waits there until released (a hold point). The path holds every leg
+   * concatenated, so units flow through waypoints without stopping.
+   */
+  legs: number[];
+  /** Civilians: CALM, CURIOUS, CAUTIOUS or FLEEING. */
+  mood: number;
+  /** Civilians: 1 = a reaction route is waiting for path budget. */
+  react: number;
+  /** Civilians: where the pending reaction goes. */
+  rx: number;
+  ry: number;
+  /** Health; 0 = down. */
+  hp: number;
+  maxHp: number;
+  /** Index into WEAPONS, -1 = unarmed. */
+  weapon: number;
+  /** Ticks until the next shot. */
+  cooldown: number;
+  /** Unit currently shot at (0 = none). */
+  target: number;
+  /** Agents: unit named in an attack order (0 = none). */
+  focus: number;
+  /** 1 while moving to close in on an enemy, 2 while stepping into cover
+   *  (rather than on a player order). */
+  chasing: number;
+  /** Agents in a group attack order: top speed while closing in, the group's
+   *  slowest, so a fast agent doesn't arrive alone (0 = no cap). */
+  pace: number;
+  /** How rattled the unit is by fire aimed at it, 0 to SUPPRESS.max. */
+  supp: number;
+  /** Cover held against the current target: 0 none, 1 half, 2 full (display only). */
+  cover: number;
+  /** Weapons carried (indexes into WEAPONS); `weapon` is the one in hand. */
+  inv: number[];
+  /** Agents: dropped weapon ordered to fetch (0 = none). */
+  pickup: number;
+  /** Rounds left in each weapon's magazine, indexed by weapon kind. */
+  ammo: number[];
+  /** Weapon kind being reloaded + 1 (0 = not reloading); the time left is `cooldown`. */
+  reloading: number;
+  /** Tick of this unit's last shot or last target (for topping up). */
+  busyTick: number;
+  /** Seen firing: police hunt it until this tick. */
+  wanted: number;
+  /** Agents: index into STANCES. */
+  stance: number;
+  /** Hostiles: 0 patrolling, 1 alerted. */
+  alert: number;
+  /** Hostiles: squad number. */
+  group: number;
+  /** Last known enemy position and when it was last confirmed. */
+  lastX: number;
+  lastY: number;
+  alertTick: number;
+  /** Tick this unit last took a hit (-1 = never). */
+  hurtTick: number;
+  /** Gunfire damage taken since `burstT` (the burst guard; see FIGHT_PACE.burst). */
+  burst: number;
+  burstT: number;
+  /** Level it stands on: 0 = the ground, otherwise a roof id. */
+  layer: number;
+  /** Lookouts: 1 = holds a fixed post (postX, postY) and never patrols or chases. */
+  post: number;
+  postX: number;
+  postY: number;
+  /** Agents: index into AGENT_BUILDS (-1 = an ordinary operative, no stats). */
+  build: number;
+  /** Agents: location order, DUTY_NONE, DUTY_FIRE, DUTY_GUARD or DUTY_PATROL. */
+  duty: number;
+  /** Where the order points (fire zone, guard post or patrol centre) and its radius. */
+  dutyX: number;
+  dutyY: number;
+  dutyR: number;
+  /** Patrol: which ring point is next. */
+  dutyLeg: number;
+  /** Patrol: tick of the last fight (walks on DUTY.resume ticks later). */
+  dutyT: number;
+  /** Vehicle id this unit rides in (0 = on foot). */
+  ride: number;
+  /** Vehicle id this agent is walking to climb into (0 = none). */
+  board: number;
+  /** Agents heading for a train: (station index + 1) * 4 + which way (1 with the
+   *  street, 2 against it, 3 either); 0 = none. They walk to the platform and
+   *  board the first such train that stops there. A train rider has ride =
+   *  -(track + 1). */
+  rail: number;
+  /** Train riders: station index + 1 to get off at (0 = the end of the line). */
+  railOff: number;
+  /** Train riders: tile index + 1 to walk to once off (0 = stay on the platform). */
+  railGoal: number;
+  /** Agents: 0 free; 1 held in place by the player (Hold); 2 waiting at a hold
+   *  point on its route. A held unit keeps its route and fires at what it can
+   *  hit from where it stands, but moves only once released. */
+  hold: number;
+  /** Agents: more dropped weapons to fetch after `pickup`, in order (a pick-up list). */
+  loot: number[];
+  /** Civilians at work: 0 none, 1 firefighter, 2 paramedic. */
+  job: number;
+  /** A casualty a paramedic has seen to (treated, or covered if dead). */
+  tended: number;
+  /** A paramedic: the casualty they're with, and ticks spent with them. */
+  care: number;
+  careT: number;
+  /** An onlooker: what they came to see (a body's id, or minus a car's id), and when. */
+  gawk: number;
+  gawkAt: number;
+}
+
+export const DUTY_NONE = 0;
+
+export const DUTY_FIRE = 1;
+
+export const DUTY_GUARD = 2;
+
+export const DUTY_PATROL = 3;

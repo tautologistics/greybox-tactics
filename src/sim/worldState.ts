@@ -1,0 +1,266 @@
+// World state: the shape of a running game (units, vehicles, mission, police
+// dispatch, alarms, heat) and the options a world is created with. Kept as plain
+// data so it can be hashed, snapshotted and restored.
+
+import type { Command } from './commands.ts';
+import type { GameMap } from './map.ts';
+import type { RngState } from './rng.ts';
+import type { Unit } from './unit.ts';
+import type { Vehicle } from './vehicle.ts';
+import type { Vision } from './vision.ts';
+
+/** A weapon lying on the ground. */
+export interface Drop {
+  id: number;
+  /** The body it fell from (0 = none). */
+  from: number;
+  weapon: number;
+  /** Rounds left in its magazine. */
+  ammo: number;
+  x: number;
+  y: number;
+  tick: number;
+}
+
+/** A shot, kept a few ticks for renderers (not part of the hashed state). */
+export interface Shot {
+  tick: number;
+  from: number;
+  to: number;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  hit: number;
+  weapon: number;
+}
+
+/** Something that happened in the world that people can hear or see. */
+export interface Incident {
+  id: number;
+  tick: number;
+  /** Index into EVENT_KINDS. */
+  kind: number;
+  x: number;
+  y: number;
+  /** Ticks it stays active. */
+  life: number;
+  /** 1 once one of the player's agents has seen it. */
+  seen: number;
+  /** 1 while within hearing of one of the player's agents. */
+  heard: number;
+  /** Where it seems to be when only heard (fuzzed, up to about 8 m off). */
+  ex: number;
+  ey: number;
+}
+
+export interface WorldOptions {
+  seed: number;
+  agents?: number;
+  civilians?: number;
+  incidents?: boolean;
+  /** City width and height in tiles (metres). */
+  size?: number;
+  /** Hostile units, in squads of four. */
+  hostiles?: number;
+  /** Police squads are called in by trouble and the wanted level (default on;
+   *  off in the testing ground, where only what's placed by hand takes part). */
+  dispatch?: boolean;
+  /** Lay one raised railway with a station on each block it passes, even on a
+   *  small map (the testing ground). */
+  rail?: boolean;
+  /** Loud trouble brings police squads. */
+  police?: boolean;
+  /** Set up an eliminate-and-extract mission. */
+  mission?: boolean;
+  /** Mission number in the campaign (1 = first): enemies get tougher and hit
+   *  harder as it rises (ENEMY_RAMP). 0 = base tuning. */
+  level?: number;
+  /** Each hostile squad (and the mission's guards) posts a rifleman on a nearby roof. */
+  lookouts?: boolean;
+  /** The player's agents: a build and starting kit each. Replaces `agents` when given. */
+  squad?: SquadMember[];
+  /** Cars driving the streets (0 = none; parked cars are always there). */
+  traffic?: number;
+  /** Police squads and gang backup arrive by car along the roads (off: police appear near the scene on foot, and gangs get no backup). */
+  arrivals?: boolean;
+  /** Fire engines come for burning cars and ambulances for people down. */
+  ems?: boolean;
+  /** Corrupt police: cops and gangs leave each other alone (off: they fight once either has guns out). */
+  corrupt?: boolean;
+  /** Gang squads that hold a guarded hideout instead of walking the streets. */
+  hideouts?: number;
+  /** Agents pick up any gun they walk over (off: only the ones they are sent for). */
+  autoPickup?: boolean;
+}
+
+export interface SquadMember {
+  /** Index into AGENT_BUILDS. */
+  build: number;
+  /** Weapons carried (indexes into WEAPONS), first in hand; the build's own kit when left out. */
+  kit?: number[];
+}
+
+/** Mission states. */
+export const MISSION_RUNNING = 0;
+
+export const MISSION_EXTRACT = 1;
+
+export const MISSION_WON = 2;
+
+export const MISSION_LOST = 3;
+
+/** Living agents must all be this close to the extraction point. */
+export const EXTRACT_RADIUS = 6000;
+
+/** Guards posted with the target (on top of opts.hostiles). */
+export const MISSION_GUARDS = 3;
+
+/** The target is tougher than a plain guard (percent of normal health). */
+export const TARGET_HP_PCT = 150;
+
+/** Eliminate a guarded target, then get every living agent to extraction. */
+export interface Mission {
+  /** Unit id of the target. */
+  target: number;
+  /** The target's squad, which holds its post instead of patrolling. */
+  group: number;
+  /** Where the target was posted, in mm. */
+  postX: number;
+  postY: number;
+  /** Extraction point, in mm. */
+  ex: number;
+  ey: number;
+  state: number;
+  /** Tick the mission was won or lost (-1 = not yet). */
+  endTick: number;
+}
+
+/** A police squad answering a report. */
+export interface PoliceSquad {
+  group: number;
+  /** The scene it was sent to. */
+  x: number;
+  y: number;
+  /** Tick after which a quiet scene is left. */
+  until: number;
+  /** Where the car stopped (and where it leaves from). */
+  exitX: number;
+  exitY: number;
+  leaving: number;
+}
+
+/** A report waiting for a squad. */
+export interface Dispatch {
+  due: number;
+  x: number;
+  y: number;
+}
+
+export interface World {
+  opts: Required<WorldOptions>;
+  map: GameMap;
+  tick: number;
+  rng: RngState;
+  units: Unit[];
+  nextId: number;
+  incidents: Incident[];
+  nextIncident: number;
+  nextOrder: number;
+  /** Fog of war for the player's agents. */
+  vision: Vision;
+  /** Recent shots, for drawing. */
+  shots: Shot[];
+  /** Tick any agent last took a hit (-1 = never). */
+  squadHurtTick: number;
+  /** Weapons lying on the ground. */
+  drops: Drop[];
+  nextDrop: number;
+  squads: PoliceSquad[];
+  dispatches: Dispatch[];
+  nextGroup: number;
+  mission: Mission | null;
+  /** Every command applied, with its tick. */
+  log: Command[];
+  /** Commands scheduled for future ticks (replay / scenarios). */
+  queue: Command[];
+  /** Diagnostic counters (not part of the hash). */
+  stats: { pathsThisTick: number; pathsTotal: number };
+  /** Parked cars, traffic and cars the squad drives. */
+  vehicles: Vehicle[];
+  nextVehicle: number;
+  /** Traffic's own random stream, so traffic leaves the rest of the city as it was. */
+  trng: RngState;
+  /** Hostile squads' awareness of the player's squad (one record per group, made on first use). */
+  heat: Heat[];
+  /** Guarded zones: the target's compound and gang hideouts. */
+  zones: Zone[];
+  /** Wanted points earned by the squad (see POLICE_HEAT), and the last tick any agent was wanted. */
+  wantedPts: number;
+  wantedLast: number;
+  /** When the next extra police squad is sent after the agents (wanted level 2+). */
+  reinforceAt: number;
+  /** Word passing between gangs, not yet arrived. */
+  warns: Warn[];
+  /** The last time word reached other gangs, and how many squads it reached (for the HUD). */
+  wordAt: number;
+  wordN: number;
+  /** Gang backup cars sent this city, when the next may come, and the next gang group id. */
+  backups: number;
+  backupAt: number;
+  nextGang: number;
+  /** Fire engines and ambulances called or on their way (see EMS). */
+  calls: EmsCall[];
+  /** How gangs [0] and police [1] behave: 0 hold back, 1 normal, 2 hunt (see POSTURES). */
+  posture: number[];
+}
+
+/** Names for the testing ground's posture levels, per side. */
+export const POSTURES = [
+  ['Hold fire', 'Normal', 'Hunt'],
+  ['Stay out', 'Normal', 'Shoot on sight'],
+];
+
+/** An emergency call: 1 fire (target = the burning car's id) or 2 casualties (at x, y). */
+export interface EmsCall {
+  kind: number;
+  target: number;
+  x: number;
+  y: number;
+  /** 0 waiting to set off (at `due`), 1 driving there, 2 working, 3 leaving. */
+  state: number;
+  due: number;
+  /** The vehicle once sent, crew-ticks of spraying, and when it got there or finished. */
+  car: number;
+  work: number;
+  since: number;
+}
+
+/** Word on its way to a gang squad: where the agents were seen, and whether to come and help. */
+export interface Warn {
+  group: number;
+  x: number;
+  y: number;
+  due: number;
+  hunt: number;
+}
+
+/** A guarded zone held by one hostile group (see ZONE). */
+export interface Zone {
+  group: number;
+  x: number;
+  y: number;
+}
+
+/** A hostile squad's awareness: meter (0..AWARE.max), last tick it saw an agent,
+ *  where, and the last tick a look fed the meter. */
+export interface Heat {
+  group: number;
+  meter: number;
+  seen: number;
+  x: number;
+  y: number;
+  fed: number;
+  /** When this squad last passed word to other gangs. */
+  told?: number;
+}
