@@ -1,5 +1,7 @@
 # Completed
 
+- 2026-12-15: Short throws with nothing to clear are tossed underhand (low arc; lab alternates overhand and underhand).
+- 2026-12-15: Agents lean out from behind a corner to throw round it (exposed through the windup).
 - 2026-12-15: Aiming a grenade or sticky bomb stops at walls and cars under the pointer; press and
   drag sets a timed charge's timer (3 to 60 s, red ring); rules ch. 3 and 7, tests.
 - 2026-12-15: Grenades bank off walls in flight (round corners at a slant) and bounce off walls,

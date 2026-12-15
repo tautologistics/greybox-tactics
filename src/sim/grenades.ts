@@ -9,13 +9,13 @@
 // The tick's grenade pass runs just before combat, so a cloud that starts this
 // tick already blocks this tick's shots.
 
-import { AWARE, CHARGE, FLASH, GRENADE, POLICE_RESPONSE, SMOKE, STICKY, SUPPRESS } from '../content/combat.ts';
+import { AWARE, CHARGE, FLASH, GRENADE, HEIGHT, NERVE, POLICE_RESPONSE, SMOKE, STICKY, SUPPRESS } from '../content/combat.ts';
 import { VEHICLE } from '../content/vehicles.ts';
 import { EV_BOOM, carDamage } from './carDamage.ts';
 import { addEvent } from './civilians.ts';
 import { applyDamage } from './fighting.ts';
 import { floorOf } from './lineOfFire.ts';
-import { inBounds, tileCenter, tileOf } from './map.ts';
+import { inBounds, isBlocked, tileCenter, tileOf } from './map.ts';
 import { ONE, dist, idiv, normalize } from './math.ts';
 import { legSpeed, routeUnit } from './movement.ts';
 import { pathLength } from './path.ts';
@@ -291,6 +291,80 @@ export function rollOn(world: World, x0: number, y0: number, ax: number, ay: num
   out.y = y;
 }
 
+const looked = { x: 0, y: 0 };
+
+/** How far a throw from (x0, y0) toward (x, y) gets before a wall stops it
+ *  (wallSpot), mm; the whole way if none does. */
+function clearReach(world: World, x0: number, y0: number, floor: number, x: number, y: number): number {
+  return wallSpot(world, x0, y0, floor, x, y, looked) ? dist(x0, y0, looked.x, looked.y) : dist(x0, y0, x, y);
+}
+
+/**
+ * Leaning out from behind a corner to throw, as to fire: a unit on foot at
+ * ground level whose throw at (x, y) a wall stops first leans HEIGHT.lean to
+ * one side or the other, onto open ground, if from there the throw gets at
+ * least LEAN_GAIN further before a wall stops it (the further side if both
+ * do). The lean's offset from where it stands, mm; [0, 0] to throw from
+ * where it stands. A throw at a wall itself leans only to get a clearer line
+ * to that wall.
+ */
+function leanToThrow(world: World, unit: Unit, floor: number, x: number, y: number): [number, number] {
+  if (unit.layer || unit.ride) return [0, 0];
+  const standing = clearReach(world, unit.x, unit.y, floor, x, y);
+  if (standing >= dist(unit.x, unit.y, x, y)) return [0, 0];
+  const [ux, uy] = normalize(x - unit.x, y - unit.y);
+  const sideX = idiv(-uy * HEIGHT.lean, ONE);
+  const sideY = idiv(ux * HEIGHT.lean, ONE);
+  let best = standing + LEAN_GAIN;
+  let bx = 0;
+  let by = 0;
+  for (const side of [1, -1]) {
+    const sx = unit.x + sideX * side;
+    const sy = unit.y + sideY * side;
+    if (isBlocked(world.map, tileOf(sx), tileOf(sy))) continue;
+    const reach = clearReach(world, sx, sy, floor, x, y);
+    if (reach >= best) {
+      best = reach + 1;
+      bx = sideX * side;
+      by = sideY * side;
+    }
+  }
+  return [bx, by];
+}
+
+/** Tossed underhand: it comes down at (x, y) within GRENADE.underhand of
+ *  where it left the hand at (x0, y0), with no blocked tile at all on the way
+ *  for a low arc to clear (not even a crate). */
+function tossable(world: World, x0: number, y0: number, x: number, y: number): boolean {
+  if (dist(x0, y0, x, y) > GRENADE.underhand) return false;
+  const map = world.map;
+  let tx = tileOf(x0);
+  let ty = tileOf(y0);
+  const tx1 = tileOf(x);
+  const ty1 = tileOf(y);
+  const dx = Math.abs(tx1 - tx);
+  const dy = -Math.abs(ty1 - ty);
+  const sx = tx < tx1 ? 1 : -1;
+  const sy = ty < ty1 ? 1 : -1;
+  let err = dx + dy;
+  for (;;) {
+    if (!inBounds(map, tx, ty) || map.blocked[ty * map.w + tx]) return false;
+    if (tx === tx1 && ty === ty1) return true;
+    const e2 = 2 * err;
+    if (e2 >= dy) {
+      err += dy;
+      tx += sx;
+    }
+    if (e2 <= dx) {
+      err += dx;
+      ty += sy;
+    }
+  }
+}
+
+/** How much further a throw has to get from a lean before an agent leans out to throw, mm. */
+const LEAN_GAIN = 1000;
+
 /** (x, y) brought within GRENADE.range of the thrower, along the same line. */
 function inReach(unit: Unit, x: number, y: number): [number, number] {
   const distance = dist(unit.x, unit.y, x, y);
@@ -324,26 +398,31 @@ export function throwGrenade(world: World, unit: Unit, kind: number, x: number, 
     y += nextInt(world.rng, 2 * off + 1) - off;
   }
   const floor = floorOf(world, unit);
-  const onWall = kind === STICKY_BOMB && wallSpot(world, unit.x, unit.y, floor, x, y, spot);
+  // from behind a corner it leans out to throw, as to fire (leanToThrow)
+  const [lx, ly] = leanToThrow(world, unit, floor, x, y);
+  const ox = unit.x + lx;
+  const oy = unit.y + ly;
+  const onWall = kind === STICKY_BOMB && wallSpot(world, ox, oy, floor, x, y, spot);
   // anything else banks off a wall it meets (bank), or comes down short of it
-  const banked = kind !== STICKY_BOMB && bankOff(world, unit.x, unit.y, floor, x, y, bank, spot);
-  if (!onWall && !banked && !landingSpot(world, unit.x, unit.y, floor, x, y, spot)) return false;
+  const banked = kind !== STICKY_BOMB && bankOff(world, ox, oy, floor, x, y, bank, spot);
+  if (!onWall && !banked && !landingSpot(world, ox, oy, floor, x, y, spot)) return false;
   const at = world.tick + GRENADE.windup;
-  const flown = banked ? dist(unit.x, unit.y, bank.x, bank.y) : dist(unit.x, unit.y, spot.x, spot.y);
+  const flown = banked ? dist(ox, oy, bank.x, bank.y) : dist(ox, oy, spot.x, spot.y);
   const bankT = banked ? at + Math.max(6, idiv(flown, Math.max(1, GRENADE.speed))) : -1;
   const touch = banked ? bankT + GRENADE.drop : at + Math.max(6, idiv(flown, Math.max(1, GRENADE.speed)));
   const noBank = { bankX: 0, bankY: 0, bankT: -1, path: [] as number[] };
+  const under = !onWall && !banked && tossable(world, ox, oy, spot.x, spot.y) ? 1 : 0;
   if (kind === STICKY_BOMB) {
     // no bounce or roll: it sticks to the wall it hits or where it comes down (stickStep)
     unit.stickies--;
-    world.throws.push({ id: world.nextThrow++, kind, by: unit.id, x0: unit.x, y0: unit.y, downX: spot.x, downY: spot.y, touch, x: spot.x, y: spot.y, at, lands: touch, goes: touch + STICKY.fuse, on: 0, car: 0, ox: 0, oy: 0, wall: onWall ? 1 : 0, ...noBank });
-    afterThrow(world, unit);
+    world.throws.push({ id: world.nextThrow++, kind, by: unit.id, x0: ox, y0: oy, downX: spot.x, downY: spot.y, touch, x: spot.x, y: spot.y, at, lands: touch, goes: touch + STICKY.fuse, on: 0, car: 0, ox: 0, oy: 0, wall: onWall ? 1 : 0, ...noBank, under });
+    afterThrow(world, unit, lx, ly);
     return true;
   }
   // it bounces and rolls on a little, mostly the way it was going (back off the wall if it banked)
   const thrown = flown + (banked ? dist(bank.x, bank.y, spot.x, spot.y) : 0);
   const roll = idiv(thrown * GRENADE.roll * (1 + nextInt(world.rng, 3)), 300);
-  const [ax, ay] = banked ? [away.x, away.y] : normalize(spot.x - unit.x, spot.y - unit.y);
+  const [ax, ay] = banked ? [away.x, away.y] : normalize(spot.x - ox, spot.y - oy);
   const side = nextInt(world.rng, 51) - 25;
   const [rx, ry] = normalize(ax * 100 - ay * side, ay * 100 + ax * side);
   rollOn(world, spot.x, spot.y, rx, ry, roll, corners, rest);
@@ -363,19 +442,26 @@ export function throwGrenade(world: World, unit: Unit, kind: number, x: number, 
     path.push(px, py, touch + idiv(rolled, speed));
   }
   const lands = touch + idiv(rolled + dist(px, py, rest.x, rest.y), speed);
-  world.throws.push({ id: world.nextThrow++, kind, by: unit.id, x0: unit.x, y0: unit.y, downX: spot.x, downY: spot.y, touch, x: rest.x, y: rest.y, at, lands, goes: kind === FRAG ? lands + GRENADE.fuse : kind === FLASHBANG ? lands + FLASH.fuse : lands, on: 0, car: 0, ox: 0, oy: 0, wall: 0, bankX: banked ? bank.x : 0, bankY: banked ? bank.y : 0, bankT, path });
-  afterThrow(world, unit);
+  world.throws.push({ id: world.nextThrow++, kind, by: unit.id, x0: ox, y0: oy, downX: spot.x, downY: spot.y, touch, x: rest.x, y: rest.y, at, lands, goes: kind === FRAG ? lands + GRENADE.fuse : kind === FLASHBANG ? lands + FLASH.fuse : lands, on: 0, car: 0, ox: 0, oy: 0, wall: 0, bankX: banked ? bank.x : 0, bankY: banked ? bank.y : 0, bankT, path, under });
+  afterThrow(world, unit, lx, ly);
   return true;
 }
 
 /** After any throw: the thrower can't fire during the windup, turns to face
- *  the throw if standing, and is busy; anything but smoke makes them wanted. */
-function afterThrow(world: World, unit: Unit): void {
+ *  the throw if standing, and is busy; anything but smoke makes them wanted.
+ *  One that leaned out to throw (lx, ly) stays out, seen and shot at as if
+ *  leaning out to fire, through the windup and NERVE.linger ticks more. */
+function afterThrow(world: World, unit: Unit, lx: number, ly: number): void {
+  if (lx || ly) {
+    unit.outUntil = world.tick + GRENADE.windup + NERVE.linger;
+    unit.outX = lx;
+    unit.outY = ly;
+  }
   const last = world.throws[world.throws.length - 1];
   if (!unit.reloading) unit.cooldown = Math.max(unit.cooldown, GRENADE.windup);
   if (!unit.moving || unit.hold) {
     // toward the wall it banked off, if it did, else where it comes down
-    const [fx, fy] = last.bankT >= 0 ? normalize(last.bankX - unit.x, last.bankY - unit.y) : normalize(spot.x - unit.x, spot.y - unit.y);
+    const [fx, fy] = last.bankT >= 0 ? normalize(last.bankX - last.x0, last.bankY - last.y0) : normalize(spot.x - last.x0, spot.y - last.y0);
     if (fx || fy) {
       unit.fx = fx;
       unit.fy = fy;
@@ -677,7 +763,7 @@ function setCharge(world: World, unit: Unit): void {
   const x = unit.plantX;
   const y = unit.plantY;
   const timer = unit.plantTimer || CHARGE.timer;
-  world.throws.push({ id: world.nextThrow++, kind: timed ? CHARGE_TIMED : CHARGE_REMOTE, by: unit.id, x0: x, y0: y, downX: x, downY: y, touch: world.tick, x, y, at: world.tick, lands: world.tick, goes: timed ? world.tick + timer : NEVER, on: 0, car: 0, ox: 0, oy: 0, wall: 0, bankX: 0, bankY: 0, bankT: -1, path: [] });
+  world.throws.push({ id: world.nextThrow++, kind: timed ? CHARGE_TIMED : CHARGE_REMOTE, by: unit.id, x0: x, y0: y, downX: x, downY: y, touch: world.tick, x, y, at: world.tick, lands: world.tick, goes: timed ? world.tick + timer : NEVER, on: 0, car: 0, ox: 0, oy: 0, wall: 0, bankX: 0, bankY: 0, bankT: -1, path: [], under: 0 });
   unit.charges--;
   const backX = unit.plantBackX;
   const backY = unit.plantBackY;

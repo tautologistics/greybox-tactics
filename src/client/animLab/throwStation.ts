@@ -1,5 +1,6 @@
-// The animation lab's Grenade station: a figure throws a grenade overhand
-// along a line marked every metre, again and again. It flies from the hand,
+// The animation lab's Grenade station: a figure throws a grenade along a line
+// marked every metre, again and again, overhand and then underhand by turns
+// (the game tosses a short throw underhand). It flies from the hand,
 // bounces and rolls on as the Grenade settings say (grenadeBounce.ts: energy
 // given back by each bounce, speed kept along the ground, rolling slow-down),
 // leaves a trail of where it went, and a ring marks where it first came down
@@ -44,6 +45,43 @@ const HAND_L: [number, THREE.Vector3][] = [
   [FOLLOW, new THREE.Vector3(-0.1, 1.0, -0.3)],
   [SETTLE, new THREE.Vector3(0.0, 0.98, -0.25)],
 ];
+/** An underhand toss: the hand swings back low past the hip and forward,
+ *  letting go about waist high, the body bent forward over it. */
+const UNDER_HAND_R: [number, THREE.Vector3][] = [
+  [0, new THREE.Vector3(0.2, 1.15, 0.12)],
+  [0.3, new THREE.Vector3(0.2, 1.15, 0.12)],
+  [WIND, new THREE.Vector3(-0.35, 0.72, 0.26)],
+  [RELEASE, new THREE.Vector3(0.38, 0.95, 0.18)],
+  [FOLLOW, new THREE.Vector3(0.5, 1.25, 0.08)],
+  [SETTLE, new THREE.Vector3(0.15, 0.98, 0.24)],
+];
+const UNDER_HAND_L: [number, THREE.Vector3][] = [
+  [0, new THREE.Vector3(0.22, 1.15, -0.05)],
+  [0.3, new THREE.Vector3(0.22, 1.15, -0.05)],
+  [WIND, new THREE.Vector3(0.32, 1.1, -0.18)],
+  [RELEASE, new THREE.Vector3(0.25, 1.08, -0.22)],
+  [FOLLOW, new THREE.Vector3(0.05, 1.0, -0.28)],
+  [SETTLE, new THREE.Vector3(0.0, 0.98, -0.25)],
+];
+/** Lean of the torso (radians forward) through an underhand toss. */
+const UNDER_LEAN: [number, number][] = [
+  [0, 0.03],
+  [WIND, 0.3],
+  [RELEASE, 0.18],
+  [FOLLOW, 0.1],
+  [SETTLE, 0.03],
+];
+/** How far the hips sink (m) through an underhand toss, the knees bent into it. */
+const UNDER_SINK: [number, number][] = [
+  [0, 0],
+  [WIND, 0.1],
+  [RELEASE, 0.06],
+  [SETTLE, 0],
+];
+/** An underhand toss leaves the hand this fast (m/s) at most, at this angle (°). */
+const UNDER_SPEED = 6;
+const UNDER_ANGLE = 25;
+
 /** Lean of the torso (radians forward) through a throw. */
 const LEAN: [number, number][] = [
   [0, 0.03],
@@ -53,16 +91,17 @@ const LEAN: [number, number][] = [
   [SETTLE, 0.03],
 ];
 
-function leanAt(t: number): number {
-  for (let i = 1; i < LEAN.length; i++) {
-    if (t <= LEAN[i][0]) {
-      const [t0, a] = LEAN[i - 1];
-      const [t1, b] = LEAN[i];
+/** A value eased between the keyed values of `curve` at `t` seconds. */
+function curveAt(curve: [number, number][], t: number): number {
+  for (let i = 1; i < curve.length; i++) {
+    if (t <= curve[i][0]) {
+      const [t0, a] = curve[i - 1];
+      const [t1, b] = curve[i];
       const k = (t - t0) / (t1 - t0);
       return a + (b - a) * k * k * (3 - 2 * k);
     }
   }
-  return LEAN[LEAN.length - 1][1];
+  return curve[curve.length - 1][1];
 }
 
 /** A throw worked out at the moment it leaves the hand. */
@@ -81,6 +120,8 @@ interface Flight {
 
 export class GrenadeStation extends Station {
   private clock = 0;
+  /** This throw is an underhand toss (every other one). */
+  private under = false;
   private flight: Flight | null = null;
   private readonly ball: THREE.Mesh;
   private readonly trail: THREE.Line;
@@ -129,9 +170,10 @@ export class GrenadeStation extends Station {
 
   /** Let go from `from` with the settings as they are now. */
   private launch(from: THREE.Vector3, tune: LabTune): Flight {
-    const angle = (tune.grenade.angle * Math.PI) / 180;
-    const along = tune.grenade.speed * Math.cos(angle);
-    const up = tune.grenade.speed * Math.sin(angle);
+    const speed = this.under ? Math.min(UNDER_SPEED, tune.grenade.speed) : tune.grenade.speed;
+    const angle = ((this.under ? UNDER_ANGLE : tune.grenade.angle) * Math.PI) / 180;
+    const along = speed * Math.cos(angle);
+    const up = speed * Math.sin(angle);
     // in the air until its centre is back down to RADIUS
     const drop = from.y - RADIUS;
     const air = (up + Math.sqrt(up * up + 2 * GRAVITY * drop)) / GRAVITY;
@@ -141,7 +183,7 @@ export class GrenadeStation extends Station {
     const hopping = after.hops.reduce((sum, hop) => sum + hop.time, 0);
     const on = (after.hops.length ? after.hops[after.hops.length - 1].to : 0) + after.roll;
     const share = touchX > 0 ? Math.round((100 * on) / touchX) : 0;
-    this.reading = `flies ${touchX.toFixed(1)} m, ${after.hops.length} bounce${after.hops.length === 1 ? '' : 's'}, goes on ${on.toFixed(1)} m (${share}% of the throw)`;
+    this.reading = `${this.under ? 'underhand' : 'overhand'}: flies ${touchX.toFixed(1)} m, ${after.hops.length} bounce${after.hops.length === 1 ? '' : 's'}, goes on ${on.toFixed(1)} m (${share}% of the throw)`;
     this.touchRing.position.set(touchX, 0.004, from.z);
     this.restRing.position.set(touchX + on, 0.004, from.z);
     return { from: from.clone(), along, up, air, touchX, after, hopping };
@@ -175,11 +217,11 @@ export class GrenadeStation extends Station {
   protected targets(dt: number, tune: LabTune): PoseTargets {
     this.clock += dt;
     const c = Math.min(this.clock, SETTLE);
-    const pelvis = new THREE.Vector3(0, BODY.stand - 0.04, 0);
+    const pelvis = new THREE.Vector3(0, BODY.stand - 0.04 - (this.under ? curveAt(UNDER_SINK, c) : 0), 0);
     this.root.copy(pelvis).setY(0);
-    const [chest, head] = torso(pelvis, FACING, RIGHT, leanAt(c), 0);
-    const handR = keyed(HAND_R, c);
-    const handL = keyed(HAND_L, c);
+    const [chest, head] = torso(pelvis, FACING, RIGHT, curveAt(this.under ? UNDER_LEAN : LEAN, c), 0);
+    const handR = keyed(this.under ? UNDER_HAND_R : HAND_R, c);
+    const handL = keyed(this.under ? UNDER_HAND_L : HAND_L, c);
     if (this.clock < RELEASE) {
       // in the hand
       this.flight = null;
@@ -206,7 +248,10 @@ export class GrenadeStation extends Station {
         this.flash.visible = lying > REST && lying < REST + 0.15;
         this.flash.position.copy(this.ball.position);
         this.ball.visible = lying <= REST;
-        if (lying > REST + 0.4) this.clock = 0;
+        if (lying > REST + 0.4) {
+          this.clock = 0;
+          this.under = !this.under;
+        }
       }
     }
     return {
@@ -214,7 +259,7 @@ export class GrenadeStation extends Station {
       chest,
       head,
       facing: FACING,
-      // left foot forward, as for an overhand throw
+      // left foot forward, as for a right-handed throw either way
       footL: new THREE.Vector3(0.22, 0, -0.14),
       footR: new THREE.Vector3(-0.18, 0, 0.16),
       footPitchR: this.clock > RELEASE && this.clock < SETTLE ? 0.5 : 0,
@@ -222,7 +267,8 @@ export class GrenadeStation extends Station {
       kneePoleR: new THREE.Vector3(1, 0.5, 0.2),
       handL,
       handR,
-      elbowPoleR: chest.clone().addScaledVector(RIGHT, 0.6).add(new THREE.Vector3(-0.2, -0.4, 0)),
+      // underhand the elbow stays down and back by the hip
+      elbowPoleR: this.under ? chest.clone().addScaledVector(RIGHT, 0.4).add(new THREE.Vector3(-0.4, -0.8, 0)) : chest.clone().addScaledVector(RIGHT, 0.6).add(new THREE.Vector3(-0.2, -0.4, 0)),
       elbowPoleL: chest.clone().addScaledVector(RIGHT, -0.5).add(new THREE.Vector3(0, -0.6, 0)),
     };
   }

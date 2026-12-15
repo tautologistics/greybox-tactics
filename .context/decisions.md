@@ -818,3 +818,18 @@ Chris: "there's no actual way to click the wall of something for a sticky bomb o
 
 - While a grenade or sticky bomb is armed, orderAt walks the pointer's ray against every blocked tile at its full height and against cars in sight (1.4 m), so the aim point lands inside the wall, crate or car drawn there. The sim already treats an aimed-at blocked tile as the wall to hit (sticky sticks, grenade banks). Other orders keep the ground-or-walkable-roof pick.
 - Timed charge: press on the spot and drag out; a red ring like the duty rings, 1 m per 4 s, whole seconds, 3 to 60 s. The plant command carries `timer` (ticks); the sim clamps it (CHARGE.timerMin/timerMax) and the planter keeps it in plantTimer until it is set. A tap keeps CHARGE.timer.
+
+## 2026-12-15 Lean out to throw
+
+Chris: "sticking to the trying to stay behind cover. Being able to lean out and toss a grenade around a corner would be good, where it's applicable."
+
+- A thrower on foot at ground level whose throw a wall stops short leans HEIGHT.lean (0.7 m) to the side that gets the throw at least 1 m further before a wall, and throws from there (Throw x0, y0 is the lean). It stays out (outUntil, outX/outY) through the windup and NERVE.linger, exposed as when leaning to fire: tossing round a corner has a cost.
+- Reuses the fire lean rather than a separate throw lean, so the figure already draws it and the line-of-fire code already treats the thrower as out. Gang throws use it too.
+
+## 2026-12-15 Underhand toss for short throws
+
+Chris: "under certain distances, an underhand throw would actually make more sense as the action."
+
+- A throw coming down within GRENADE.underhand (6 m, tunable "Toss underhand below") with no blocked tile on the line, not banked or stuck, is underhand (Throw.under = 1). Landing, roll and timing are unchanged: it is how it is drawn (from the hip, low arc), so balance doesn't move.
+- Any blocked tile, even a crate, keeps it overhand: a low toss wouldn't clear it.
+- The lab Grenade station now alternates overhand and underhand throws (hand swings back past the hip, hips sink, lets go about waist high, at most 6 m/s at 25°) so the motion can be tuned there before game figures get throw animations.

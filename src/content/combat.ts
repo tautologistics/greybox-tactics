@@ -89,7 +89,9 @@ export const NERVE = { peekSlow: 100, peekFast: 6, lookShort: 10, lookLong: 50, 
  * face. Where it first comes down it bounces and rolls on, at `rollSpeed` mm
  * a tick, a third to all of `roll` percent of the throw's length further (a
  * little to either side), bouncing off walls, cars and people's feet in its
- * way and keeping `rebound` percent of the way it had left each time. A frag goes off `fuse` ticks after it lands:
+ * way and keeping `rebound` percent of the way it had left each time. One
+ * coming down within `underhand` mm of where it left the hand, with nothing
+ * blocked on the way and no wall hit, is tossed underhand (a low arc). A frag goes off `fuse` ticks after it lands:
  * `damage` hit points at the centre, less further out, none from `radius` mm
  * (people behind anything solid are shielded), `cars` to cars it reaches, and
  * `suppress` to everyone within `shock` mm. People near a landed frag run
@@ -98,7 +100,7 @@ export const NERVE = { peekSlow: 100, peekFast: 6, lookShort: 10, lookLong: 50, 
  * it at an agent it lost sight of in the last `recent` ticks, but never
  * closer than `minThrow` mm or with a friend within `radius` of the spot.
  */
-export const GRENADE = { range: 22000, scatter: 12, windup: 14, speed: 600, over: 30, roll: 20, rollSpeed: 200, wallBack: 35, wallBackMax: 4000, drop: 10, rebound: 50, fuse: 20, damage: 140, radius: 5000, cars: 120, suppress: 50, shock: 9000, react: 8, agent: 2, gangPct: 35, recent: 80, minThrow: 7000 };
+export const GRENADE = { range: 22000, scatter: 12, windup: 14, speed: 600, over: 30, roll: 20, rollSpeed: 200, wallBack: 35, wallBackMax: 4000, drop: 10, rebound: 50, underhand: 6000, fuse: 20, damage: 140, radius: 5000, cars: 120, suppress: 50, shock: 9000, react: 8, agent: 2, gangPct: 35, recent: 80, minThrow: 7000 };
 
 /**
  * Smoke grenades: thrown like frags (GRENADE's range, scatter, windup, speed

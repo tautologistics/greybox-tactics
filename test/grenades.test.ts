@@ -98,12 +98,27 @@ describe('throwing', () => {
     expect(landingSpot(w, agent.x, agent.y, 0, mm(20.5), mm(20.5), out)).toBe(true);
     expect(out.x).toBe(mm(16.5));
   });
+
+  it('tosses underhand when it comes down close with nothing in the way, overarm otherwise', () => {
+    const near = yard();
+    issue(near.w, { t: 'throw', ids: [near.agent.id], kind: FRAG, x: mm(14.5), y: mm(20.5) });
+    expect(near.w.throws[0].under).toBe(1);
+    const far = yard();
+    issue(far.w, { t: 'throw', ids: [far.agent.id], kind: FRAG, x: mm(25.5), y: mm(20.5) });
+    expect(far.w.throws[0].under).toBe(0);
+    const crates = yard();
+    wall(crates.w, 12, 15, 25, 10); // a low row of crates to lob over
+    issue(crates.w, { t: 'throw', ids: [crates.agent.id], kind: FRAG, x: mm(14.5), y: mm(20.5) });
+    expect(crates.w.throws[0].under).toBe(0);
+    const copy = restore(snapshot(near.w));
+    expect(copy.throws[0].under).toBe(1);
+  });
 });
 
 describe('frag', () => {
   /** A frag that landed long ago and goes off now (nobody gets to run). */
   function goesNow(w: World, by: number, x: number, y: number): void {
-    w.throws.push({ id: w.nextThrow++, kind: FRAG, by, x0: x, y0: y, downX: x, downY: y, touch: w.tick - 40, x, y, at: w.tick - 50, lands: w.tick - 40, goes: w.tick, on: 0, car: 0, ox: 0, oy: 0, wall: 0, bankX: 0, bankY: 0, bankT: -1, path: [] });
+    w.throws.push({ id: w.nextThrow++, kind: FRAG, by, x0: x, y0: y, downX: x, downY: y, touch: w.tick - 40, x, y, at: w.tick - 50, lands: w.tick - 40, goes: w.tick, on: 0, car: 0, ox: 0, oy: 0, wall: 0, bankX: 0, bankY: 0, bankT: -1, path: [], under: 0 });
     grenadeStep(w);
   }
 
@@ -156,7 +171,7 @@ describe('frag', () => {
 
 describe('flashbangs', () => {
   function flashNow(w: World, by: number, x: number, y: number): void {
-    w.throws.push({ id: w.nextThrow++, kind: FLASHBANG, by, x0: x, y0: y, downX: x, downY: y, touch: w.tick - 40, x, y, at: w.tick - 50, lands: w.tick - 40, goes: w.tick, on: 0, car: 0, ox: 0, oy: 0, wall: 0, bankX: 0, bankY: 0, bankT: -1, path: [] });
+    w.throws.push({ id: w.nextThrow++, kind: FLASHBANG, by, x0: x, y0: y, downX: x, downY: y, touch: w.tick - 40, x, y, at: w.tick - 50, lands: w.tick - 40, goes: w.tick, on: 0, car: 0, ox: 0, oy: 0, wall: 0, bankX: 0, bankY: 0, bankT: -1, path: [], under: 0 });
     grenadeStep(w);
   }
 
@@ -305,6 +320,37 @@ describe('banking and bouncing', () => {
     expect(corners[0]).toBeGreaterThanOrEqual(mm(14.5) - 400);
     expect(corners[0]).toBeLessThan(mm(14.5) - 200);
     expect(out.x).toBeLessThan(corners[0]);
+  });
+
+  it('leans out from behind a corner to throw round it, and stays out through the windup', () => {
+    const { w, agent } = yard();
+    // a building whose south-east corner is just north-east of the agent
+    for (let x = 5; x <= 11; x++) wall(w, x, 10, 19, 60);
+    Object.assign(agent, { x: mm(11.2), y: mm(20.5) });
+    GRENADE.scatter = 0;
+    try {
+      issue(w, { t: 'throw', ids: [agent.id], kind: FRAG, x: mm(16.5), y: mm(15.5) });
+    } finally {
+      GRENADE.scatter = 12;
+    }
+    const thrown = w.throws[0];
+    expect(thrown.x0).toBeGreaterThan(agent.x + 300);
+    expect(thrown.y0).toBeGreaterThan(agent.y + 300);
+    expect(thrown.bankT).toBe(-1);
+    expect([thrown.downX, thrown.downY]).toEqual([mm(16.5), mm(15.5)]);
+    expect(agent.outUntil).toBeGreaterThan(w.tick + GRENADE.windup);
+    expect([agent.outX, agent.outY]).toEqual([thrown.x0 - agent.x, thrown.y0 - agent.y]);
+  });
+
+  it('throws from where it stands when the way is clear, or a lean would not help', () => {
+    const { w, agent } = yard();
+    issue(w, { t: 'throw', ids: [agent.id], kind: FRAG, x: mm(16.5), y: mm(15.5) });
+    expect([w.throws[0].x0, w.throws[0].y0]).toEqual([agent.x, agent.y]);
+    // square on to a long wall: it banks off it rather than leaning
+    wall(w, 17, 0, 39, 60);
+    issue(w, { t: 'throw', ids: [agent.id], kind: FRAG, x: mm(20.5), y: mm(20.5) });
+    expect([w.throws[1].x0, w.throws[1].y0]).toEqual([agent.x, agent.y]);
+    expect(w.throws[1].bankT).toBeGreaterThan(0);
   });
 
   it('a banked and bounced throw survives a save', () => {

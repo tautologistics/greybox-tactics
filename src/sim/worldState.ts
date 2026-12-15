@@ -284,6 +284,9 @@ export interface Throw {
   /** Where it bounced off something as it rolled, and when: x, y, tick for
    *  each, in order, between (downX, downY) at touch and (x, y) at lands. */
   path: number[];
+  /** 1 for an underhand toss (a short one with nothing in the way to clear):
+   *  drawn from the hip on a low arc. */
+  under: number;
 }
 
 export const FRAG = 0;

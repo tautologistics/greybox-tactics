@@ -1,8 +1,6 @@
 # Tasks
 
 ## Next (2026-12-15)
-- Lean out and throw from cover (Chris, 10:38 ET): "sticking to the trying to stay behind cover. Being able to lean out and toss a grenade around a corner would be good, where it's applicable." Agents already lean out to shoot (cover.ts, outUntil); a throw should use the same lean spot instead of stepping clear.
-- Underhand toss for short throws (Chris, 10:38 ET): "under certain distances, an underhand throw would actually make more sense as the action." Lab throw station and game figures: pick underhand below a distance; a lower, flatter arc.
 - Throw distance per item (Chris, "should also be worked on at some point"): every thrown item shares GRENADE.range (22 m) today; each kind (frag, smoke, flashbang, sticky bomb) should have its own range, likely by weight.
 - Asked Chris (15:09 UTC) whether the game's corner rounding (TURNS lookAhead 4 ticks, max 900 mm, full shrink) should follow his lab corners (0.62 s, 1.95 m, shrink 0.7); no answer yet.
 - Speed ramps for people (Chris, "at some point"): "a ramp up and ramp down from stop to walking and walking to running. Pretty much with everything, I don't want to have any actions that are just instantaneous changes in a vector." People in the sim go straight to their speed today (movement.ts sets unit.speed = maxSpeed); cars already speed up and brake (VEHICLE.accel). Needs sim acceleration/braking per gait, the figure blend to follow, and the arrive-together pacing to allow for it.

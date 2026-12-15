@@ -260,6 +260,7 @@ for (const wk of WEAPONS) {
 addTunable('Weapons', 'Grenades', 'GRENADE', GRENADE, 'range', 'm', 'Throw range', 'Furthest a grenade can be thrown; a spot further off is thrown at as far as it goes.');
 addTunable('Weapons', 'Grenades', 'GRENADE', GRENADE, 'scatter', '%', 'Lands off the spot by up to', 'Percent of the throw\'s distance it can land away from the spot, in each direction.');
 addTunable('Weapons', 'Grenades', 'GRENADE', GRENADE, 'roll', '%', 'Rolls on up to', 'Percent of the throw\'s distance a grenade bounces and rolls on after it comes down: a third to all of this, mostly the way it was thrown; it bounces off walls, cars and people in its way.');
+addTunable('Weapons', 'Grenades', 'GRENADE', GRENADE, 'underhand', 'm', 'Toss underhand below', 'A throw coming down closer than this, with nothing in the way to clear, is tossed underhand on a low arc.');
 addTunable('Weapons', 'Grenades', 'GRENADE', GRENADE, 'wallBack', '%', 'Comes back off a wall', 'Percent of the way it had still to go that a grenade drops back off a wall it hits in flight.');
 addTunable('Weapons', 'Grenades', 'GRENADE', GRENADE, 'rebound', '%', 'Rolls on after a bounce', 'Percent of the roll it had left that a grenade keeps each time it bounces off a wall, car or person.');
 addTunable('Weapons', 'Grenades', 'GRENADE', GRENADE, 'rollSpeed', 'm/s', 'Rolling speed', 'How fast it rolls on; it only lands (and its fuse only starts) once it stops.');

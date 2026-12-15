@@ -32,6 +32,15 @@ const CLOUDS_MAX = 24;
 /** Height (m) of the arc's top above the straighter line, per metre thrown, and at least. */
 const ARC_PER_METRE = 0.22;
 const ARC_MIN = 1.2;
+/** An underhand toss leaves the hand at the hip and stays low. */
+const UNDER_HAND = 0.75;
+const UNDER_ARC_PER_METRE = 0.1;
+const UNDER_ARC_MIN = 0.35;
+
+/** How high the arc rises over the straight line from hand to where it comes down. */
+function arcRise(thrown: Throw, length: number): number {
+  return thrown.under ? Math.max(UNDER_ARC_MIN, length * UNDER_ARC_PER_METRE) : Math.max(ARC_MIN, length * ARC_PER_METRE);
+}
 /** Ticks a second, for the flight's speed. */
 const TICKS_PER_SECOND = 20;
 /** Body colours: frag olive, smoke grey, flashbang pale blue-white, sticky bomb orange. */
@@ -221,9 +230,10 @@ export class GrenadeView {
       if (count >= GRENADES_MAX || now < thrown.at) continue;
       if (!visible(thrown.x, thrown.y) && !visible(thrown.x0, thrown.y0)) continue;
       const thrower = unitById(world, thrown.by);
-      const startY = (thrower && thrower.layer ? standY(world.map, thrower.layer, thrown.x0, thrown.y0) : 0) + 1.6;
+      const startY = (thrower && thrower.layer ? standY(world.map, thrower.layer, thrown.x0, thrown.y0) : 0) + (thrown.under ? UNDER_HAND : 1.6);
       // a sticky bomb that hit a wall ends its flight on the wall, not the ground
-      const endY = thrown.wall ? startY - 1.6 + STUCK_ON_WALL : 0.11;
+      const floorY = startY - (thrown.under ? UNDER_HAND : 1.6);
+      const endY = thrown.wall ? floorY + STUCK_ON_WALL : 0.11;
       let x: number, y: number, z: number;
       if (thrown.wall && now >= thrown.touch) {
         x = mm(thrown.x);
@@ -247,7 +257,7 @@ export class GrenadeView {
         const fromY = thrown.bankT >= 0 ? thrown.bankY : thrown.downY;
         const length = Math.hypot(fromX - thrown.x0, fromY - thrown.y0) / 1000;
         const along = length / (Math.max(1, (thrown.bankT >= 0 ? thrown.bankT : thrown.touch) - thrown.at) / TICKS_PER_SECOND);
-        const down = Math.sqrt(2 * GRAVITY * Math.max(ARC_MIN, length * ARC_PER_METRE));
+        const down = Math.sqrt(2 * GRAVITY * arcRise(thrown, length));
         alongRoll(thrown, now, rollAt);
         x = mm(rollAt.x);
         z = mm(rollAt.z);
@@ -255,7 +265,7 @@ export class GrenadeView {
       } else if (thrown.bankT >= 0 && now >= thrown.bankT) {
         // dropping back off the wall it banked off, falling faster and faster
         const t = (now - thrown.bankT) / Math.max(1, thrown.touch - thrown.bankT);
-        const top = startY - 1.6 + BANKS_AT;
+        const top = floorY + BANKS_AT;
         x = mm(thrown.bankX + (thrown.downX - thrown.bankX) * t);
         z = mm(thrown.bankY + (thrown.downY - thrown.bankY) * t);
         y = top + (0.11 - top) * t * t;
@@ -267,10 +277,10 @@ export class GrenadeView {
         const toY = banks ? thrown.bankY : thrown.downY;
         const t = (now - thrown.at) / Math.max(1, (banks ? thrown.bankT : thrown.touch) - thrown.at);
         const length = Math.hypot(toX - thrown.x0, toY - thrown.y0) / 1000;
-        const to = banks ? startY - 1.6 + BANKS_AT : endY;
+        const to = banks ? floorY + BANKS_AT : endY;
         x = mm(thrown.x0 + (toX - thrown.x0) * t);
         z = mm(thrown.y0 + (toY - thrown.y0) * t);
-        y = startY * (1 - t) + to * t + 4 * Math.max(ARC_MIN, length * ARC_PER_METRE) * t * (1 - t);
+        y = startY * (1 - t) + to * t + 4 * arcRise(thrown, length) * t * (1 - t);
       }
       this.bodies.setMatrixAt(count, scratch.matrix.compose(scratch.pos.set(x, y, z), scratch.quat.identity(), scratch.scale.set(1, 1, 1)));
       this.bodies.setColorAt(count++, scratch.color.setHex(BODY_COLOURS[thrown.kind] ?? BODY_COLOURS[FRAG]));
