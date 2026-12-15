@@ -839,3 +839,9 @@ Chris: "under certain distances, an underhand throw would actually make more sen
 Chris: "For the timer, instead of a circle though, perhaps like either like a pie chart with a number or like a vertical meter with a number to indicate the amount of time set. Circle just looks like you're trying to set the blast radius, which is completely the wrong thing."
 
 - Dragging up from the press fills a vertical meter (an HTML overlay standing on the press, 4 px a second, 60 s tall) with the seconds above it. Screen pixels rather than metres, so it doesn't change with zoom. Replaces the red ground ring (TIMER_RING removed).
+
+## 2026-12-15 Faint shot lines and tracers
+
+Chris: "So we have the lines for bullets and like, you know, shots. I'd like to fade them out a lot so that they're very barely visible. And instead introduce tracers that can be configurable as to be on or off completely, but also how many rounds should be skipped before the next tracer goes through."
+
+- Shot lines drawn at 14% brightness. Tracers are a client-side streak (2.5 m, 160 m/s on game time) on every Nth round per shooter, counted in the view; Settings: Tracers on/off (default on), every N rounds (default 3, 1 to 20). Purely drawing: the sim and its shot records are unchanged, so replays and hashes are untouched.

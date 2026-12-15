@@ -48,6 +48,8 @@ export function syncSettingsForm(): void {
   ($('sSize') as HTMLSelectElement).value = String(settings.mapSize);
   ($('sMiniLarge') as HTMLInputElement).checked = settings.miniLarge;
   ($('sAnimFigures') as HTMLInputElement).checked = settings.animFigures;
+  ($('sTracers') as HTMLInputElement).checked = settings.tracers;
+  ($('sTracerEvery') as HTMLInputElement).value = String(settings.tracerEvery);
   ($('sSeed') as HTMLInputElement).value = String(settings.seed);
   ($('sLevel') as HTMLInputElement).value = String(settings.level);
 }
@@ -175,6 +177,13 @@ export function setupSettingsSheet(): void {
   });
   bindCheck('sMiniLarge', 'miniLarge', () => sizeMinimap());
   bindCheck('sAnimFigures', 'animFigures');
+  bindCheck('sTracers', 'tracers');
+  $('sTracerEvery').addEventListener('change', (event) => {
+    const every = Math.round(Number((event.target as HTMLInputElement).value));
+    settings.tracerEvery = Math.max(1, Math.min(20, every || 1));
+    (event.target as HTMLInputElement).value = String(settings.tracerEvery);
+    saveSettings();
+  });
   $('zoneBtn').addEventListener('click', () => {
     const z = zoneAlarm(game.world).zone;
     if (z) jumpCameraTo(z.x / 1000, z.y / 1000);

@@ -208,6 +208,16 @@ export class Scene {
     this.orders.popTapRing(x, z);
   }
 
+  /** Tracers: one every `every` rounds a gun fires, 0 for none. */
+  set tracerEvery(every: number) {
+    this.gunfire.tracerEvery = every;
+  }
+
+  /** Fly tracers on by this much game time (s; 0 while paused). */
+  flyTracers(gameDt: number): void {
+    this.gunfire.flyTracers(gameDt);
+  }
+
   render(camera: THREE.Camera, dt: number, time: number): void {
     const view = this.view;
     view.cameraQuat.copy(camera.quaternion);

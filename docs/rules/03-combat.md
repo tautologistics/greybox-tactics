@@ -247,7 +247,7 @@ When a unit with a target fires (it reaches this only if the gun in hand reaches
 9. Make gunfire noise (see Gunfire noise).
 10. If the shooter is not an agent, nearby idle agents react to the sound (squad link, chapter 2).
 
-Shot records: each shot is stored for 6 ticks for drawing (tracers, muzzle flashes, hit marks) with the tick, shooter id, target id (0 for a shot at a bare spot), start point (the shooter's position, or its leaned-out spot), landing point, the target's lean (its offset from where it stands to where the round reached it, 0 if it wasn't out), hit or miss, and weapon kind. They are not part of the world hash and are not saved in snapshots.
+Shot records: each shot is stored for 6 ticks for drawing (its faint line, a tracer streak for every Nth round as Settings say (chapter 7), muzzle flashes, hit marks) with the tick, shooter id, target id (0 for a shot at a bare spot), start point (the shooter's position, or its leaned-out spot), landing point, the target's lean (its offset from where it stands to where the round reached it, 0 if it wasn't out), hit or miss, and weapon kind. They are not part of the world hash and are not saved in snapshots.
 
 Code: `src/sim/fighting.ts` shoot, gunNoise; `src/sim/worldState.ts` Shot.
 

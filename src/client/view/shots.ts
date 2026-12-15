@@ -1,6 +1,9 @@
-// Gunfire: a tracer line for each recent shot, a mark where it lands (an X on a hit, red when
-// an agent is hit, a small spark on a miss), and a muzzle flash for each new one (a glow and
-// a short flare towards the target, plus a brief light on the walls and people nearby).
+// Gunfire: a faint line for each recent shot, a tracer streak flying down every Nth round a
+// gun fires (as set in Settings; off draws none), a mark where it lands (an X on a hit, red
+// when an agent is hit, a small spark on a miss), and a muzzle flash for each new one (a glow
+// and a short flare towards the target, plus a brief light on the walls and people nearby).
+// The lines are only a hint of where shots went: real gunfire shows as tracers, and most
+// rounds have none.
 // Shots the squad can't see aren't drawn when fog is on: gunfire out of sight is heard, not seen.
 
 import * as THREE from 'three';
@@ -11,6 +14,14 @@ import { inSquadSight } from '../visibility.ts';
 import { Z_AXIS, emptyInstances, markInstancesChanged, mm, scratch, type ViewState } from './kit.ts';
 
 const TRACER_MAX = 96;
+/** How bright a shot's line is, against full: barely there (Chris: "fade them out a lot so
+ *  that they're very barely visible"); tracers carry the look of gunfire now. */
+const LINE_BRIGHTNESS = 0.14;
+/** Tracer streaks in flight at once; how fast one flies (m/s, slowed well below a real
+ *  round's so the eye can follow it) and how long its streak is (m). */
+const STREAKS_MAX = 64;
+const STREAK_SPEED = 160;
+const STREAK_LENGTH = 2.5;
 const MARKS_MAX = 192;
 /** Ticks a tracer stays drawn; hit marks last a shot record's whole life (6 ticks). */
 const TRACER_TICKS = 2;
@@ -50,6 +61,14 @@ export function glowTexture(): THREE.Texture {
 
 export class Gunfire {
   private tracers: THREE.LineSegments;
+  private streaks: THREE.LineSegments;
+  /** Per streak: start x, y, z, end x, y, z, length (m) and metres flown (-1 when free). */
+  private streakData = new Float32Array(STREAKS_MAX * 8);
+  private nextStreak = 0;
+  /** Rounds each shooter has fired since the view started, to pick every Nth for a tracer. */
+  private roundsFired = new Map<number, number>();
+  /** A tracer every this many rounds a gun fires (1: every round); 0 draws none. */
+  tracerEvery = 1;
   private hitMarks: THREE.InstancedMesh;
   private lights: THREE.PointLight[] = [];
   private nextLight = 0;
@@ -76,12 +95,20 @@ export class Gunfire {
     );
     this.tracers.frustumCulled = false;
     this.tracers.renderOrder = 8;
+    const streakGeo = new THREE.BufferGeometry();
+    streakGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(STREAKS_MAX * 6), 3).setUsage(THREE.DynamicDrawUsage));
+    streakGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(STREAKS_MAX * 6), 3).setUsage(THREE.DynamicDrawUsage));
+    streakGeo.setDrawRange(0, 0);
+    this.streaks = new THREE.LineSegments(streakGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    this.streaks.frustumCulled = false;
+    this.streaks.renderOrder = 9;
+    for (let i = 0; i < STREAKS_MAX; i++) this.streakData[i * 8 + 7] = -1;
     const glowMat = { color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false };
     this.hitMarks = emptyInstances(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ ...glowMat, depthTest: false }), MARKS_MAX);
     this.hitMarks.renderOrder = 9;
     this.flashSprites = emptyInstances(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ ...glowMat, map: glowTexture() }), FLASH_SPRITES * 2);
     this.flashSprites.renderOrder = 9;
-    scene.add(this.tracers, this.hitMarks, this.flashSprites);
+    scene.add(this.tracers, this.streaks, this.hitMarks, this.flashSprites);
     for (let i = 0; i < FLASH_LIGHTS; i++) {
       const light = new THREE.PointLight(0xffc870, 0, FLASH_REACH, 1.4);
       this.lights.push(light);
@@ -113,7 +140,7 @@ export class Gunfire {
       const shooterFloor = this.floorOf(shot.from, shot.x0, shot.y0);
       const targetFloor = this.floorOf(shot.to, shot.x1, shot.y1);
       positions.set([mm(shot.x0), shooterFloor + 1.0, mm(shot.y0), mm(shot.x1), targetFloor + (shot.hit ? 0.8 : 0.4), mm(shot.y1)], tracers * 6);
-      const brightness = 1 - age * 0.35;
+      const brightness = (1 - age * 0.35) * LINE_BRIGHTNESS;
       const colour = shot.hit ? [1 * brightness, 0.78 * brightness, 0.35 * brightness] : [0.75 * brightness, 0.65 * brightness, 0.45 * brightness];
       // bright at the muzzle, fading towards the target
       colours.set([colour[0], colour[1], colour[2], colour[0] * 0.4, colour[1] * 0.4, colour[2] * 0.4], tracers * 6);
@@ -126,6 +153,10 @@ export class Gunfire {
       const mx = mm(shot.x0) + dx * 0.5;
       const mz = mm(shot.y0) + dz * 0.5;
       const weapon = WEAPONS[shot.weapon];
+      // every Nth round a gun fires is a tracer, the first of a burst among them
+      const fired = this.roundsFired.get(shot.from) ?? 0;
+      this.roundsFired.set(shot.from, fired + 1);
+      if (this.tracerEvery > 0 && fired % this.tracerEvery === 0) this.startStreak(mx, shooterFloor + 1.0, mz, mm(shot.x1), targetFloor + (shot.hit ? 0.8 : 0.4), mm(shot.y1));
       // heavier guns flash bigger
       this.startFlash(mx, shooterFloor + 1.0, mz, dx, dz, 0.35 + Math.min(0.45, (weapon ? weapon.damage : 20) / 90));
       if (lightsLit < FLASH_LIGHTS) {
@@ -140,7 +171,10 @@ export class Gunfire {
     this.syncHitMarks(visible);
     for (const shot of world.shots) if (shot.tick > this.lastFlashedTick) this.lastFlashedTick = shot.tick;
     // a new world or a restored save starts the clock again
-    if (this.lastFlashedTick > world.tick) this.lastFlashedTick = -1;
+    if (this.lastFlashedTick > world.tick) {
+      this.lastFlashedTick = -1;
+      this.roundsFired.clear();
+    }
   }
 
   private syncHitMarks(visible: (x: number, y: number) => boolean): void {
@@ -171,6 +205,47 @@ export class Gunfire {
     }
     this.hitMarks.count = count;
     markInstancesChanged(this.hitMarks);
+  }
+
+  /** Send a tracer streak from the muzzle (x0, y0, z0) to where the round lands (x1, y1, z1). */
+  private startStreak(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): void {
+    const i = this.nextStreak++ % STREAKS_MAX;
+    const length = Math.hypot(x1 - x0, y1 - y0, z1 - z0);
+    this.streakData.set([x0, y0, z0, x1, y1, z1, length, 0], i * 8);
+  }
+
+  /** Fly the tracers on by `gameDt` seconds of game time (0 while paused, so they hang in
+   *  the air), drawing each as a bright streak whose head runs from muzzle to landing. */
+  flyTracers(gameDt: number): void {
+    const positionAttr = this.streaks.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const colourAttr = this.streaks.geometry.getAttribute('color') as THREE.BufferAttribute;
+    const positions = positionAttr.array as Float32Array;
+    const colours = colourAttr.array as Float32Array;
+    const data = this.streakData;
+    let count = 0;
+    for (let i = 0; i < STREAKS_MAX; i++) {
+      const o = i * 8;
+      if (data[o + 7] < 0) continue;
+      const length = Math.max(0.001, data[o + 6]);
+      const flown = data[o + 7] + gameDt * STREAK_SPEED;
+      // gone once its tail has reached where the round landed
+      if (flown - STREAK_LENGTH >= length) {
+        data[o + 7] = -1;
+        continue;
+      }
+      data[o + 7] = flown;
+      const head = Math.min(1, flown / length);
+      const tail = Math.max(0, (flown - STREAK_LENGTH) / length);
+      for (let k = 0; k < 3; k++) {
+        positions[count * 6 + k] = data[o + k] + (data[o + 3 + k] - data[o + k]) * tail;
+        positions[count * 6 + 3 + k] = data[o + k] + (data[o + 3 + k] - data[o + k]) * head;
+      }
+      // a dim red-orange tail to a hot yellow-white head
+      colours.set([0.5, 0.12, 0.02, 1, 0.85, 0.45], count * 6);
+      count++;
+    }
+    positionAttr.needsUpdate = colourAttr.needsUpdate = true;
+    this.streaks.geometry.setDrawRange(0, count * 2);
   }
 
   /** Start a muzzle flash at (x, y, z) metres, pointing along (dx, dz). */

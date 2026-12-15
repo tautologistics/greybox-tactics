@@ -233,6 +233,8 @@ export function runFrame(now: number): void {
   scene.updateFog();
 
   scene.animatedFigures = settings.animFigures;
+  scene.tracerEvery = settings.tracers ? settings.tracerEvery : 0;
+  scene.flyTracers(game.paused ? 0 : dt * game.speed);
   scene.syncUnits(game.prev, alpha, selected, settings.paths, game.paused, game.paused ? 0 : dt * game.speed, rig.target.x, rig.target.z);
   scene.syncVehicles(game.prevCars, alpha, selected);
   scene.syncTransit(alpha, selected);

@@ -65,6 +65,9 @@ export interface Settings {
   seed: number;
   /** Campaign mission number: sets how strong enemies are (ENEMY_RAMP). */
   level: number;
+  /** Tracer rounds drawn flying down the line of fire, and one every how many rounds a gun fires. */
+  tracers: boolean;
+  tracerEvery: number;
   /** Screen corners whose controls are folded away (corners.ts): tl, tr, bl, br. */
   folded: string[];
 }
@@ -109,6 +112,8 @@ export const DEFAULTS: Settings = {
   seed: 1,
   level: 1,
   folded: [],
+  tracers: true,
+  tracerEvery: 3,
 };
 
 export const KEY = 'graybox-tactics.settings.v1';
