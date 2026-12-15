@@ -104,8 +104,10 @@ export class Walker {
 
   /** Move the feet for a body at `body` (on the ground) heading `heading`, and
    *  return the pelvis position to use, carried `lead` metres ahead of the
-   *  body (the feet still land from the body). */
-  update(dt: number, body: THREE.Vector3, heading: THREE.Vector3, tune: GaitTune, ground: Ground, lead = 0): THREE.Vector3 {
+   *  body (the feet still land from the body). On a bend, `outward` (a unit
+   *  vector away from the bend's centre) and `plant` set the foot on the
+   *  outside of the turn down `plant` metres wider, to push off into it. */
+  update(dt: number, body: THREE.Vector3, heading: THREE.Vector3, tune: GaitTune, ground: Ground, lead = 0, outward?: THREE.Vector3, plant = 0): THREE.Vector3 {
     const cycleLength = Math.max(0.2, tune.stride * 2);
     this.phase += (tune.speed * dt) / cycleLength;
     const right = new THREE.Vector3().crossVectors(heading, UP).normalize();
@@ -133,6 +135,8 @@ export class Walker {
         .clone()
         .addScaledVector(heading, tune.speed * timeLeft + (tune.stride * tune.duty - tune.hipLead) * (swingingNow ? 1 : 0))
         .addScaledVector(right, (i === 0 ? -1 : 1) * BODY.hipHalf);
+      // the foot on the outside of a bend goes down wider, to push off
+      if (outward && plant > 0 && right.dot(outward) * (i === 0 ? -1 : 1) > 0) landing.addScaledVector(outward, plant);
       landing.y = ground.height(landing.x, landing.z);
       ground.snap?.(landing, heading, this.feet[1 - i].at);
       // The landing is chosen at lift-off. Later it may only follow the body

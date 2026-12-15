@@ -8,7 +8,10 @@ import * as THREE from 'three';
 import { solveTwoBone } from '../src/client/animLab/ik.ts';
 import { SpringPoint } from '../src/client/animLab/springs.ts';
 import { BODY, GUN_BUTT } from '../src/client/animLab/figure.ts';
-import { actionBack, freshTune, makeStations, ShootStation, type Station } from '../src/client/animLab/stations.ts';
+import { makeStations } from '../src/client/animLab/allStations.ts';
+import { actionBack, freshTune, ShootStation, type Station } from '../src/client/animLab/stations.ts';
+import { CornerPath, ShuttleStation } from '../src/client/animLab/turns.ts';
+import { standingSkeleton } from '../src/client/animLab/shape.ts';
 import { landing, ShotFx, strayed } from '../src/client/animLab/shotFx.ts';
 import { burstOf, LAB_GUNS, labGun, shotGap } from '../src/client/animLab/labWeapons.ts';
 
@@ -403,3 +406,58 @@ describe('lab gunfire', () => {
   });
 });
 
+
+describe('turning stations', () => {
+  const find = (stations: Station[], label: string): Station => stations.find((s) => s.label === label) as Station;
+  it('rounds the triangle corners as the game rounds route corners, the path unbroken', () => {
+    const path = new CornerPath({ reach: 0.84, shrink: 1 });
+    expect(path.corners.length).toBe(3);
+    for (const c of path.corners) {
+      // past a right angle the reach shrinks by (1 + cos turn), as in src/sim/movement.ts
+      const cos = Math.cos(c.turn);
+      expect(c.reach).toBeCloseTo(0.84 * (cos < 0 ? 1 + cos : 1), 6);
+      expect(c.radius).toBeCloseTo(c.reach / Math.tan(c.turn / 2), 6);
+    }
+    // three different corners
+    const turns = path.corners.map((c) => Math.round((c.turn * 180) / Math.PI)).sort((a, b) => a - b);
+    expect(turns).toEqual([80, 130, 150]);
+    // no jumps along the way, and the heading follows the way it moves
+    const step = 0.01;
+    for (let s = 0; s < path.length; s += step) {
+      const a = path.at(s);
+      const b = path.at(s + step);
+      expect(a.pos.distanceTo(b.pos)).toBeLessThan(step * 1.01);
+      const along = b.pos.clone().sub(a.pos).normalize();
+      expect(along.dot(a.heading)).toBeGreaterThan(0.97);
+    }
+  });
+
+  it('the shuttle runner stops at each end and comes back', () => {
+    const tune = freshTune();
+    const shuttle = find(makeStations(), 'Shuttle run') as ShuttleStation;
+    const dirs: number[] = [];
+    let furthest = 0;
+    for (let i = 0; i < 20 * 60; i++) {
+      shuttle.update(1 / 60, tune);
+      if (dirs[dirs.length - 1] !== shuttle.dir) dirs.push(shuttle.dir);
+      furthest = Math.max(furthest, Math.abs(shuttle.x));
+    }
+    // several turns back and forth in 20 s
+    expect(dirs.length).toBeGreaterThan(4);
+    expect(furthest).toBeLessThan(tune.shuttle.length / 2 + 0.5);
+    expect(furthest).toBeGreaterThan(tune.shuttle.length / 2 - 0.5);
+  });
+
+  it('builds the standing figure to the shape settings', () => {
+    const tune = freshTune();
+    tune.shape.thigh.length = 0.55;
+    tune.shape.torso.length = 0.6;
+    const s = standingSkeleton(tune.shape, 0);
+    expect(s.hipL.distanceTo(s.kneeL)).toBeCloseTo(0.55, 6);
+    expect(s.pelvis.distanceTo(s.chest)).toBeCloseTo(0.6, 6);
+    expect(s.shoulderL.distanceTo(s.shoulderR)).toBeCloseTo(tune.shape.shoulders.width, 6);
+    const station = find(makeStations(), 'Body shape');
+    station.update(1 / 30, tune);
+    expect(station.figure.lastSkeleton?.hipL.distanceTo(station.figure.lastSkeleton.kneeL)).toBeCloseTo(0.55, 6);
+  });
+});

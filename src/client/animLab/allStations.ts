@@ -1,0 +1,21 @@
+// Every station in the animation lab and where each stands. The first five
+// run along x = 0 to 8.5; the turning stations and the standing figure are
+// in a column at x = -11.
+
+import * as THREE from 'three';
+import { ShapeStation } from './shape.ts';
+import { LadderStation, LoopStation, ShootStation, type Station, StairsStation, Track } from './stations.ts';
+import { CornerStation, ShuttleStation } from './turns.ts';
+
+export function makeStations(): Station[] {
+  return [
+    new LoopStation('Walk', new THREE.Vector3(0, 0, -6.2), new Track(4, 1.6), 'walk'),
+    new LoopStation('Run', new THREE.Vector3(0, 0, -1), new Track(5, 2.4), 'run'),
+    new StairsStation(new THREE.Vector3(0, 0, 4.8)),
+    new LadderStation(new THREE.Vector3(8.5, 0, -4.5)),
+    new ShootStation(new THREE.Vector3(8.5, 0, 4.5)),
+    new CornerStation(new THREE.Vector3(-11.5, 0, -5)),
+    new ShuttleStation(new THREE.Vector3(-11.5, 0, 2)),
+    new ShapeStation(new THREE.Vector3(-11.5, 0, 7)),
+  ];
+}

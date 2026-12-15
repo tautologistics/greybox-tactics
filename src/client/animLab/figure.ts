@@ -31,6 +31,49 @@ export const BODY = {
   stand: 0.96,
 };
 
+/** One drawn section: its length (metres) and its diameter where it starts
+ *  and where it ends (centimetres). Limbs start at the body end (hip,
+ *  knee, shoulder, elbow, ankle), the torso at the pelvis, the neck at the
+ *  chest. */
+export interface Section {
+  length: number;
+  start: number;
+  end: number;
+}
+
+/** A figure's proportions, for the lab's standing figure. The shoulders and
+ *  hips are bars across the body: their length is the full width between the
+ *  joints and their diameter is the same at both ends. */
+export interface BodyShape {
+  thigh: Section;
+  shin: Section;
+  foot: Section;
+  torso: Section;
+  neck: Section;
+  upperArm: Section;
+  forearm: Section;
+  shoulders: { width: number; diameter: number };
+  hips: { width: number; diameter: number };
+  /** The head's width and height, centimetres. */
+  head: { width: number; height: number };
+}
+
+/** The proportions every figure is drawn with: BODY's lengths and the
+ *  segment thicknesses in Figure.place, so the standing figure starts out
+ *  looking like the rest. */
+export const SHAPE_DEFAULTS: BodyShape = {
+  thigh: { length: 0.45, start: 12, end: 12 },
+  shin: { length: 0.45, start: 10, end: 10 },
+  foot: { length: 0.16, start: 7, end: 7 },
+  torso: { length: 0.52, start: 18, end: 18 },
+  neck: { length: 0.22, start: 8, end: 8 },
+  upperArm: { length: 0.3, start: 9, end: 9 },
+  forearm: { length: 0.28, start: 8, end: 8 },
+  shoulders: { width: 0.38, diameter: 10 },
+  hips: { width: 0.2, diameter: 12 },
+  head: { width: 20, height: 24 },
+};
+
 /** Where the solver should put each part this frame, in world space. Poles
  *  are the points knees and elbows bend toward; left out, knees bend forward
  *  and elbows back and out. */
@@ -157,6 +200,9 @@ export class Figure {
   private readonly jointGeo = new THREE.SphereGeometry(1, 10, 8);
   /** The body's material, shared by limbs and head. */
   private readonly limb: THREE.MeshStandardMaterial;
+  /** Set by setShape: each segment then has its own tapered cylinder, already
+   *  as thick as it should be, and only its length is scaled. */
+  private shaped = false;
 
   constructor(colour = 0xb8bcc4) {
     const limb = new THREE.MeshStandardMaterial({ color: colour, roughness: 0.8 });
@@ -240,6 +286,26 @@ export class Figure {
     const at = new THREE.Vector3(...this.model.eject).applyQuaternion(q).add(this.gun.position);
     // the gun's +x is the shooter's left (see pose), so right is -x
     return { at, right: new THREE.Vector3(-1, 0, 0).applyQuaternion(q), up: new THREE.Vector3(0, 1, 0).applyQuaternion(q), along: new THREE.Vector3(0, 0, 1).applyQuaternion(q) };
+  }
+
+  /** Draw every segment from the shape's start and end diameters instead of
+   *  the usual even thickness, and the head at the shape's size. Segments are
+   *  in the order Figure.place lists them. */
+  setShape(shape: BodyShape): void {
+    const r = (cm: number): number => Math.max(0.001, cm / 200);
+    const leg = [shape.thigh, shape.shin];
+    const arm = [shape.upperArm, shape.forearm];
+    const sole = { length: 0, start: shape.foot.start * 0.85, end: shape.foot.end * 0.85 };
+    const bar = (b: { diameter: number }): Section => ({ length: 0, start: b.diameter, end: b.diameter });
+    const sections: Section[] = [...leg, ...leg, shape.foot, shape.foot, sole, sole, shape.torso, shape.neck, bar(shape.shoulders), bar(shape.hips), ...arm, ...arm];
+    sections.forEach((section, i) => {
+      const mesh = this.segments[i];
+      if (this.shaped) mesh.geometry.dispose();
+      // a three.js cylinder's top is +y, which place() turns toward the segment's end
+      mesh.geometry = new THREE.CylinderGeometry(r(section.end), r(section.start), 1, 12);
+    });
+    this.head.scale.set(shape.head.width / 200, shape.head.height / 200, shape.head.width / 200);
+    this.shaped = true;
   }
 
   /** Show or hide the orange joint markers. */
@@ -370,7 +436,7 @@ export class Figure {
       [p.shoulderR, p.elbowR, 0.045],
       [p.elbowR, p.wristR, 0.04],
     ];
-    for (let i = 0; i < pairs.length; i++) placeSegment(this.segments[i], ...pairs[i]);
+    for (let i = 0; i < pairs.length; i++) placeSegment(this.segments[i], pairs[i][0], pairs[i][1], this.shaped ? 0 : pairs[i][2]);
     const marks = [p.hipL, p.hipR, p.kneeL, p.kneeR, p.ankleL, p.ankleR, p.shoulderL, p.shoulderR, p.elbowL, p.elbowR, p.wristL, p.wristR];
     for (let i = 0; i < marks.length; i++) this.joints[i].position.copy(marks[i]);
     this.head.position.copy(p.head);
@@ -378,11 +444,12 @@ export class Figure {
   }
 }
 
-/** Stretch a unit cylinder from a to b, `radius` thick. */
+/** Stretch a unit cylinder from a to b, `radius` thick (0: keep the
+ *  cylinder's own thickness, for a shaped figure). */
 function placeSegment(mesh: THREE.Mesh, a: THREE.Vector3, b: THREE.Vector3, radius: number): void {
   const along = new THREE.Vector3().subVectors(b, a);
   const length = Math.max(1e-4, along.length());
   mesh.position.copy(a).addScaledVector(along, 0.5);
   mesh.quaternion.setFromUnitVectors(UP, along.divideScalar(length));
-  mesh.scale.set(radius, length, radius);
+  mesh.scale.set(radius || 1, length, radius || 1);
 }

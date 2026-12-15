@@ -168,11 +168,16 @@ follow-ups; more mission types.
   outside of the turn, firmly planted, especially running ("when walking, not
   so much"). Needs the gait (animation lab, live figures) to know a turn is
   coming and which foot is outside.
+  Lab done 2026-12-15: the Corners station sets the outside foot wider on
+  each bend (Outside foot out). Still open: the live figures in play.
 - [ ] About-turn: past some threshold, doing a 180 means leaning, squatting
   slightly and putting a foot out to push off, the body pivoting as it goes
   back the other way (Chris). Today an about-turn still goes out to the
   waypoint and straight back; this needs a short stop-and-pivot in the sim
   (a few ticks) and the pose in the figure.
+  Lab done 2026-12-15: the Shuttle run station brakes, squats, pivots on
+  the planted foot and pushes off back (docs/rules/07-play.md). Still open:
+  the sim's stop-and-pivot and using that pose on the live figures.
 
 - Decide real-time versus pause or slow motion after playtesting (2026-12-13:
   pause or slow on first contact is in, default pause; see decisions).

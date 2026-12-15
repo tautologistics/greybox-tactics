@@ -1,5 +1,8 @@
 # Completed
 
+- 2026-12-15: Animation lab Corners (triangle run, tunable rounding, outside
+  foot planted wider), Shuttle run (accelerate, brake, pivot, push off) and
+  Body shape (standing figure with lengths and diameters per section).
 - 2026-12-15: Flashbangs (Flash, Shift+V): agents carry 2; they go off 1.5 s
   after stopping and daze everyone within 9 m with a clear line for up to 4 s
   (no aim, no throw, pinned; white mark, white flash). Every grenade now

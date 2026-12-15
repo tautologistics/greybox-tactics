@@ -1,10 +1,11 @@
 // The lab's stations: one figure each, walking a loop, running a loop,
 // walking over a flight of stairs, climbing a ladder, and firing then
-// reloading. Each station decides where the parts of its figure should be
+// reloading (the corner, shuttle and body-shape stations are in turns.ts and
+// shape.ts). Each station decides where the parts of its figure should be
 // this frame; springs then smooth those targets and IK solves the limbs.
 
 import * as THREE from 'three';
-import { BODY, Figure, type PoseTargets, seatedGrip } from './figure.ts';
+import { BODY, type BodyShape, Figure, type PoseTargets, SHAPE_DEFAULTS, seatedGrip } from './figure.ts';
 import { burstOf, gunDefaults, type GunTune, type LabGun, labGun, shotGap } from './labWeapons.ts';
 import { type GaitTune, type Ground, Walker } from './gait.ts';
 import { Casings } from './casings.ts';
@@ -42,6 +43,38 @@ export interface LabTune {
   walk: MoveTune;
   run: MoveTune;
   stairs: MoveTune;
+  /** The triangle loop's corners, rounded as the game rounds route corners
+   *  (TURNS, src/sim/movement.ts), run at the Run settings. */
+  corners: {
+    /** Seconds of travel before the corner at which the turn starts (the
+     *  game's TURNS.lookAhead, 4 ticks). */
+    lookAhead: number;
+    /** Never start the turn further than this before the corner, metres. */
+    max: number;
+    /** How much a turn past a right angle shrinks its rounding: 1 as the
+     *  game does (to nothing at an about-turn), 0 not at all. */
+    shrink: number;
+    /** How far the foot on the outside of a hard turn is set out wider,
+     *  metres: it plants to push off into the turn. */
+    plant: number;
+  };
+  /** The shuttle run: there and back along a line at the Run settings. */
+  shuttle: {
+    /** Length of the line, metres. */
+    length: number;
+    /** Metres to reach full speed from a standstill. */
+    accel: number;
+    /** Metres to stop from full speed. */
+    brake: number;
+    /** Seconds to pivot round at each end. */
+    pivot: number;
+    /** How much further the hips drop braking and pivoting, metres. */
+    squat: number;
+    /** Lean back to brake and forward to push off (1 = as designed). */
+    lean: number;
+  };
+  /** The standing figure's proportions. */
+  shape: BodyShape;
   ladder: {
     /** Climbing moves per second (each lifts one hand and the opposite foot two rungs). */
     speed: number;
@@ -73,6 +106,9 @@ export const LAB_DEFAULTS: LabTune = {
   walk: { speed: 1.4, stride: 0.7, duty: 0.62, lift: 0.06, bob: 0.025, kick: 0.5, reach: 0.12, crouch: 0.02, footLoop: 1, hipLead: 0.05, ...UPPER },
   run: { speed: 4.2, stride: 1.15, duty: 0.34, lift: 0.11, bob: 0.055, kick: 1.4, reach: 0.13, crouch: 0.15, footLoop: 1.9, hipLead: 0.12, ...UPPER, lean: 1.4, armLoop: 0.7 },
   stairs: { speed: 1.3, stride: 0.7, duty: 0.62, lift: 0.14, bob: 0.055, kick: 0.4, reach: 0.1, crouch: 0.03, footLoop: 1, hipLead: 0.05, ...UPPER, lean: 1.25 },
+  corners: { lookAhead: 0.2, max: 0.9, shrink: 1, plant: 0.08 },
+  shuttle: { length: 7, accel: 2.5, brake: 1.6, pivot: 0.5, squat: 0.12, lean: 1 },
+  shape: SHAPE_DEFAULTS,
   ladder: { speed: 1.1, lean: 1 },
   shoot: { gun: 'rifle', lean: 3, guns: gunDefaults() },
 };
@@ -196,8 +232,24 @@ export function torso(pelvis: THREE.Vector3, facing: THREE.Vector3, sideDir: THR
   return [chest, head];
 }
 
+/** Where a loop path is `s` metres round: position, heading, and on a bend
+ *  the curvature (1 / radius) and the unit direction to the bend's centre
+ *  (zero on a straight). */
+export interface PathPoint {
+  pos: THREE.Vector3;
+  heading: THREE.Vector3;
+  turn: number;
+  inward: THREE.Vector3;
+}
+
+/** A closed path a loop station's figure goes round. */
+export interface LoopPath {
+  readonly length: number;
+  at(s: number): PathPoint;
+}
+
 /** A loop of two straights joined by half circles, walked at constant speed. */
-class Track {
+export class Track implements LoopPath {
   readonly straight: number;
   readonly radius: number;
   constructor(straight: number, radius: number) {
@@ -212,7 +264,7 @@ class Track {
   /** Position and heading `s` metres round the loop, and on the bends the
    *  curvature (1 / radius) and the unit direction to the bend's centre. The
    *  first straight runs along +x at z = -radius, centred on x = 0. */
-  at(s: number): { pos: THREE.Vector3; heading: THREE.Vector3; turn: number; inward: THREE.Vector3 } {
+  at(s: number): PathPoint {
     const L = this.length;
     let d = ((s % L) + L) % L;
     const half = this.straight / 2;
@@ -266,13 +318,15 @@ export class LoopStation extends Station {
   /** Toward the centre of the last bend, so the tilt can ease out after it. */
   private readonly inward = new THREE.Vector3();
 
-  protected readonly track: Track;
+  protected track: LoopPath;
+  /** The line drawn on the floor along the track. */
+  private line: THREE.Line;
   /** Which group of settings drives this figure. */
   protected readonly kind: 'walk' | 'run' | 'stairs';
   protected readonly running: boolean;
   protected readonly ground: Ground;
 
-  constructor(label: string, origin: THREE.Vector3, track: Track, kind: 'walk' | 'run' | 'stairs', ground: Ground = FLAT) {
+  constructor(label: string, origin: THREE.Vector3, track: LoopPath, kind: 'walk' | 'run' | 'stairs', ground: Ground = FLAT) {
     super(label, origin);
     this.track = track;
     this.kind = kind;
@@ -280,7 +334,25 @@ export class LoopStation extends Station {
     this.ground = ground;
     const start = track.at(0);
     this.walker = new Walker(start.pos, start.heading);
-    this.group.add(trackLine(track));
+    this.line = trackLine(track);
+    this.group.add(this.line);
+  }
+
+  /** Go round another path from now on, the same share of the way round. */
+  protected setPath(path: LoopPath): void {
+    this.distance = (this.distance / this.track.length) * path.length;
+    this.track = path;
+    this.group.remove(this.line);
+    this.line.geometry.dispose();
+    this.line = trackLine(path);
+    this.group.add(this.line);
+  }
+
+  /** How far (metres) the foot on the outside of a bend is set out wider
+   *  at this point, to push off into the turn; 0 keeps the feet a hip's
+   *  width apart. */
+  protected outsidePlant(_tune: LabTune): number {
+    return 0;
   }
 
   protected override plannedLandings(): THREE.Vector3[] {
@@ -312,7 +384,10 @@ export class LoopStation extends Station {
     // with it, while a root left at floor level had the hips lag the climb
     // and descent by several centimetres, the feet left hanging short.
     this.root.set(pos.x, this.ground.bodyHeight ? this.ground.bodyHeight(pos.x, pos.z) : 0, pos.z);
-    const pelvis = this.walker.update(dt, pos, heading, gait, this.ground, pace.lead);
+    // the outside foot of a hard turn plants wider, more the harder the turn
+    // (full at half a g sideways)
+    const plant = turn > 0 ? this.outsidePlant(labTune) * Math.min(1, (gait.speed * gait.speed * turn) / 4.9) : 0;
+    const pelvis = this.walker.update(dt, pos, heading, gait, this.ground, pace.lead, plant > 0 ? inward.clone().negate() : undefined, plant);
     const right = new THREE.Vector3().crossVectors(heading, UP).normalize();
     // Banking: on a bend the whole body tips toward the bend's centre from the
     // feet up. The angle comes from physics, the one that balances the turn
@@ -329,26 +404,7 @@ export class LoopStation extends Station {
     const forward = tune.lean * (0.04 + 0.035 * gait.speed + pace.lean);
     const sideways = this.inward.dot(right) < 0 ? -bank : bank;
     const [chest, head] = torso(pelvis, heading, right, forward, sideways);
-    // Arms swing opposite the legs: the left hand is furthest back as the left
-    // foot lands. Each hand goes round a loop rather than straight forward and
-    // back: higher in front, lower behind, crossing a little toward the middle
-    // as it comes forward.
-    const theta = 2 * Math.PI * (this.walker.phase - (1 - gait.duty));
-    const swing = tune.armSwing * (this.running ? 0.24 : 0.2);
-    const shape = this.running
-      ? { drop: 0.4, ahead: 0.12, rise: 0.14, cup: 0.05, loop: 0.07, cross: 0.07 }
-      : { drop: 0.56, ahead: 0, rise: 0.02, cup: 0.05, loop: 0.025, cross: 0.03 };
-    const hand = (side: number, angle: number): THREE.Vector3 => {
-      // f: -1 hand fully back, 1 fully forward
-      const f = -Math.cos(angle);
-      const loop = tune.armLoop * shape.loop * Math.sin(angle);
-      const up = shape.rise * f * tune.armSwing + shape.cup * f * f + loop;
-      return chest
-        .clone()
-        .addScaledVector(right, side * (BODY.shoulderHalf + 0.04) - side * shape.cross * Math.max(0, f) * tune.armSwing)
-        .addScaledVector(UP, -shape.drop + up)
-        .addScaledVector(heading, shape.ahead + swing * f);
-    };
+    const [handL, handR] = swingingHands(chest, right, heading, this.walker.phase, gait.duty, tune, this.running ? 1 : 0);
     return {
       pelvis,
       chest,
@@ -358,14 +414,40 @@ export class LoopStation extends Station {
       footR: this.walker.feet[1].at.clone(),
       footPitchL: this.walker.feet[0].pitch,
       footPitchR: this.walker.feet[1].pitch,
-      handL: hand(-1, theta),
-      handR: hand(1, theta + Math.PI),
+      handL,
+      handR,
     };
   }
 }
 
+/** Where the hands are for a walker `phase` step cycles along, `duty` of
+ *  each on the ground. Arms swing opposite the legs: the left hand is furthest
+ *  back as the left foot lands. Each hand goes round a loop rather than
+ *  straight forward and back: higher in front, lower behind, crossing a little
+ *  toward the middle as it comes forward. `running` (0 walking to 1 running)
+ *  blends the walking arms, low and straighter, into the running ones, near
+ *  the waist with the elbows bent and the loop larger. */
+export function swingingHands(chest: THREE.Vector3, right: THREE.Vector3, heading: THREE.Vector3, phase: number, duty: number, tune: MoveTune, running: number): [THREE.Vector3, THREE.Vector3] {
+  const theta = 2 * Math.PI * (phase - (1 - duty));
+  const mix = (walk: number, run: number): number => walk + (run - walk) * running;
+  const swing = tune.armSwing * mix(0.2, 0.24);
+  const shape = { drop: mix(0.56, 0.4), ahead: mix(0, 0.12), rise: mix(0.02, 0.14), cup: 0.05, loop: mix(0.025, 0.07), cross: mix(0.03, 0.07) };
+  const hand = (side: number, angle: number): THREE.Vector3 => {
+    // f: -1 hand fully back, 1 fully forward
+    const f = -Math.cos(angle);
+    const loop = tune.armLoop * shape.loop * Math.sin(angle);
+    const up = shape.rise * f * tune.armSwing + shape.cup * f * f + loop;
+    return chest
+      .clone()
+      .addScaledVector(right, side * (BODY.shoulderHalf + 0.04) - side * shape.cross * Math.max(0, f) * tune.armSwing)
+      .addScaledVector(UP, -shape.drop + up)
+      .addScaledVector(heading, shape.ahead + swing * f);
+  };
+  return [hand(-1, theta), hand(1, theta + Math.PI)];
+}
+
 /** A thin line on the floor along a track. */
-function trackLine(track: Track): THREE.Line {
+export function trackLine(track: LoopPath): THREE.Line {
   const points: THREE.Vector3[] = [];
   for (let s = 0; s <= track.length; s += 0.2) points.push(track.at(s).pos.setY(0.005));
   return new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color: 0x4a4e57 }));
@@ -908,18 +990,4 @@ function keyed(keys: [number, THREE.Vector3][], t: number): THREE.Vector3 {
     }
   }
   return keys[keys.length - 1][1].clone();
-}
-
-/** The stations side by side in a compact block, a little space between
- *  them: the three loops one beside the other (walk, run, stairs), the ladder
- *  and the shooter in a column beside them. Each loop runs along x, so laid
- *  side by side along z with the ladder and shooter they fill about 15 m square. */
-export function makeStations(): Station[] {
-  return [
-    new LoopStation('Walk', new THREE.Vector3(0, 0, -6.2), new Track(4, 1.6), 'walk'),
-    new LoopStation('Run', new THREE.Vector3(0, 0, -1), new Track(5, 2.4), 'run'),
-    new StairsStation(new THREE.Vector3(0, 0, 4.8)),
-    new LadderStation(new THREE.Vector3(8.5, 0, -4.5)),
-    new ShootStation(new THREE.Vector3(8.5, 0, 4.5)),
-  ];
 }

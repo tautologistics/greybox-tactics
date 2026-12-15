@@ -10,7 +10,8 @@ import { CameraRig } from '../camera.ts';
 import { wheelCamera } from '../wheelCamera.ts';
 import { game } from '../state.ts';
 import { LAB_GUNS, labGun } from './labWeapons.ts';
-import { freshTune, heldGun, type LabTune, makeStations, type Station } from './stations.ts';
+import { makeStations } from './allStations.ts';
+import { freshTune, heldGun, type LabTune, type Station } from './stations.ts';
 import { WORKINGS_KEY } from './workings.ts';
 import { loadTune, STORE_KEY } from './savedTune.ts';
 
@@ -58,6 +59,9 @@ type MoveKey = 'walk' | 'run' | 'stairs';
 
 const num = (label: string, hint: string, min: number, max: number, step: number, get: (t: LabTune) => number, set: (t: LabTune, v: number) => void): Slider => ({ label, hint, min, max, step, get, set });
 
+/** A section of the standing figure with a length and two diameters. */
+type SectionKey = 'torso' | 'neck' | 'upperArm' | 'forearm' | 'thigh' | 'shin' | 'foot';
+
 /** The sliders for one walking or running figure. */
 const move = (k: MoveKey): Slider[] => [
   num('Speed (m/s)', 'How fast it goes round the loop.', 0.2, 8, 0.1, (t) => t[k].speed, (t, v) => (t[k].speed = v)),
@@ -73,6 +77,14 @@ const move = (k: MoveKey): Slider[] => [
   num('Lean', 'Torso lean forward with speed, and the tilt into bends (1 = as designed).', 0, 3, 0.05, (t) => t[k].lean, (t, v) => (t[k].lean = v)),
   num('Arm swing', 'How far the arms swing against the legs (1 = as designed).', 0, 3, 0.05, (t) => t[k].armSwing, (t, v) => (t[k].armSwing = v)),
   num('Arm loop', 'How far the hands go round a loop instead of straight forward and back (1 = as designed).', 0, 3, 0.05, (t) => t[k].armLoop, (t, v) => (t[k].armLoop = v)),
+];
+
+/** The sliders for one section of the standing figure: its length and its
+ *  diameter at each end. */
+const section = (name: string, key: SectionKey, from: string, to: string, longest: number, widest: number): Slider[] => [
+  num(`${name} length (m)`, `Length of the ${name.toLowerCase()}, ${from} to ${to}.`, 0.05, longest, 0.01, (t) => t.shape[key].length, (t, v) => (t.shape[key].length = v)),
+  num(`${name} at ${from} (cm)`, `Diameter of the ${name.toLowerCase()} where it starts, at the ${from}.`, 1, widest, 0.5, (t) => t.shape[key].start, (t, v) => (t.shape[key].start = v)),
+  num(`${name} at ${to} (cm)`, `Diameter of the ${name.toLowerCase()} where it ends, at the ${to}.`, 1, widest, 0.5, (t) => t.shape[key].end, (t, v) => (t.shape[key].end = v)),
 ];
 
 /** The panel's groups, in order: what every figure shares, then one per animation. */
@@ -109,6 +121,47 @@ const GROUPS: { title: string; station?: string; sliders: Slider[] }[] = [
       num('Climb', 'Degrees each shot after the first adds to the aim through a burst, coming back down after it: the muzzle walking up under fast fire.', 0, 3, 0.05, (t) => heldGun(t).climb, (t, v) => (heldGun(t).climb = v)),
       num('Lean', 'Torso lean into the gun (1 = as designed), the same for every gun.', 0, 5, 0.05, (t) => t.shoot.lean, (t, v) => (t.shoot.lean = v)),
       num('Spread', 'The farthest a shot strays from where the barrel points (degrees). Holes on the post fade out by 10 seconds.', 0, 10, 0.1, (t) => heldGun(t).spread, (t, v) => (heldGun(t).spread = v)),
+    ],
+  },
+  {
+    title: 'Corners',
+    station: 'Corners',
+    sliders: [
+      num('Turn starts (s ahead)', 'How long before a corner, at the Run speed, the turn starts: the game rounds a route corner the same way (TURNS lookAhead). Speed and stride come from Run.', 0, 1, 0.01, (t) => t.corners.lookAhead, (t, v) => (t.corners.lookAhead = v)),
+      num('Most reach (m)', 'The furthest before a corner the turn can start, however fast (TURNS max). Never more than half of either side.', 0, 3, 0.05, (t) => t.corners.max, (t, v) => (t.corners.max = v)),
+      num('Tight-turn shrink', 'For a turn past a right angle, how much the reach shrinks toward a sharp pivot: 1 is the game\'s rule (reach times 1 + cos of the turn), 0 rounds every corner as wide.', 0, 1, 0.05, (t) => t.corners.shrink, (t, v) => (t.corners.shrink = v)),
+      num('Outside foot out (m)', 'How much wider the foot on the outside of a turn is set down, to push off into it. Full on a turn of half a g sideways, less on gentler ones.', 0, 0.3, 0.01, (t) => t.corners.plant, (t, v) => (t.corners.plant = v)),
+    ],
+  },
+  {
+    title: 'Shuttle run',
+    station: 'Shuttle run',
+    sliders: [
+      num('Line length (m)', 'Distance between the two ends. Top speed and the stride come from Run.', 3, 14, 0.5, (t) => t.shuttle.length, (t, v) => (t.shuttle.length = v)),
+      num('Speed-up distance (m)', 'How far it takes to reach top speed from a stand.', 0.5, 8, 0.1, (t) => t.shuttle.accel, (t, v) => (t.shuttle.accel = v)),
+      num('Braking distance (m)', 'How far it takes to stop from top speed; braking starts that far from the end.', 0.5, 8, 0.1, (t) => t.shuttle.brake, (t, v) => (t.shuttle.brake = v)),
+      num('Pivot time (s)', 'How long the turn round on the planted foot takes.', 0.15, 2, 0.05, (t) => t.shuttle.pivot, (t, v) => (t.shuttle.pivot = v)),
+      num('Squat (m)', 'How much lower the hips sit while braking and pivoting, on top of Run\'s knee bend.', 0, 0.35, 0.01, (t) => t.shuttle.squat, (t, v) => (t.shuttle.squat = v)),
+      num('Lean', 'Lean back to brake and forward to push off (1 = as designed).', 0, 3, 0.05, (t) => t.shuttle.lean, (t, v) => (t.shuttle.lean = v)),
+    ],
+  },
+  {
+    title: 'Body shape',
+    station: 'Body shape',
+    sliders: [
+      ...section('Torso', 'torso', 'pelvis', 'neck', 1, 50),
+      ...section('Neck', 'neck', 'shoulders', 'head', 0.5, 25),
+      num('Shoulder width (m)', 'Distance between the shoulder joints.', 0.15, 0.7, 0.01, (t) => t.shape.shoulders.width, (t, v) => (t.shape.shoulders.width = v)),
+      num('Shoulder bar (cm)', 'Thickness of the bar across the shoulders.', 1, 25, 0.5, (t) => t.shape.shoulders.diameter, (t, v) => (t.shape.shoulders.diameter = v)),
+      num('Hip width (m)', 'Distance between the hip joints; the feet stand this far apart.', 0.1, 0.5, 0.01, (t) => t.shape.hips.width, (t, v) => (t.shape.hips.width = v)),
+      num('Hip bar (cm)', 'Thickness of the bar across the hips.', 1, 30, 0.5, (t) => t.shape.hips.diameter, (t, v) => (t.shape.hips.diameter = v)),
+      ...section('Upper arm', 'upperArm', 'shoulder', 'elbow', 0.6, 20),
+      ...section('Forearm', 'forearm', 'elbow', 'wrist', 0.6, 20),
+      ...section('Thigh', 'thigh', 'hip', 'knee', 0.8, 30),
+      ...section('Shin', 'shin', 'knee', 'ankle', 0.8, 25),
+      ...section('Foot', 'foot', 'ankle', 'toes', 0.35, 15),
+      num('Head width (cm)', 'Width and depth of the head.', 8, 40, 0.5, (t) => t.shape.head.width, (t, v) => (t.shape.head.width = v)),
+      num('Head height (cm)', 'Height of the head.', 8, 45, 0.5, (t) => t.shape.head.height, (t, v) => (t.shape.head.height = v)),
     ],
   },
 ];
@@ -192,33 +245,33 @@ export function openAnimLab(hooks: LabHooks = {}): void {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x16171b);
   // the same camera rig and controls as the game view, allowed closer in
-  const rig = new CameraRig(3, 0);
-  rig.bounds = { minX: -9, maxX: 14, minZ: -11, maxZ: 10 };
+  const rig = new CameraRig(-1.5, 0);
+  rig.bounds = { minX: -18, maxX: 14, minZ: -11, maxZ: 11 };
   rig.minDist = 1.5;
   rig.maxDist = 60;
   // low enough to watch the legs from the side
   rig.minPitch = (3 * Math.PI) / 180;
   rig.persp.near = 0.05;
-  rig.target.dist = rig.current.dist = 26;
+  rig.target.dist = rig.current.dist = 32;
   rig.target.yaw = rig.current.yaw = 0.35;
   rig.target.pitch = rig.current.pitch = (30 * Math.PI) / 180;
   const stopCamera = cameraInput(rig, canvas);
   scene.add(new THREE.HemisphereLight(0xdfe6f0, 0x30323a, 1.4));
   const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-  sun.position.set(11, 14, 6);
-  sun.target.position.set(3, 0, 0);
+  sun.position.set(6.5, 14, 6);
+  sun.target.position.set(-1.5, 0, 0);
   scene.add(sun.target);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 50 });
+  Object.assign(sun.shadow.camera, { left: -19, right: 19, top: 19, bottom: -19, near: 1, far: 60 });
   scene.add(sun);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(36, 30), new THREE.MeshStandardMaterial({ color: 0x2c2e34, roughness: 1 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(46, 32), new THREE.MeshStandardMaterial({ color: 0x2c2e34, roughness: 1 }));
   floor.rotation.x = -Math.PI / 2;
-  floor.position.x = 3;
+  floor.position.x = -1.5;
   floor.receiveShadow = true;
   scene.add(floor);
-  const grid = new THREE.GridHelper(30, 30, 0x3a3d44, 0x26282d);
-  grid.position.x = 3;
+  const grid = new THREE.GridHelper(40, 40, 0x3a3d44, 0x26282d);
+  grid.position.x = -1.5;
   grid.position.y = 0.002;
   scene.add(grid);
 
@@ -259,7 +312,7 @@ export function openAnimLab(hooks: LabHooks = {}): void {
     const [x, z] = rig.groundBehind(at.x, at.z, height);
     rig.jumpTo(x, z);
   };
-  button('All', () => focus(new THREE.Vector3(3, 0, 0), 0.9, 26));
+  button('All', () => focus(new THREE.Vector3(-1.5, 0, 0), 0.9, 32));
   for (const station of stations)
     button(station.label, () => {
       focus(station.origin, station.label === 'Ladder' ? 1.6 : 0.9, 7);
