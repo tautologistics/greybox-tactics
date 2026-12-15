@@ -1,6 +1,7 @@
 # Tasks
 
 ## Next (2026-12-15)
+- Engine/theme split (Chris, "sooner than later"): plan proposed 2026-12-15 (kept outside the repo, in the project's files); waiting on his four decisions (theme scope, repo privacy, repo layout, placeholder theme) before building.
 - Throw distance per item (Chris, "should also be worked on at some point"): every thrown item shares GRENADE.range (22 m) today; each kind (frag, smoke, flashbang, sticky bomb) should have its own range, likely by weight.
 - Asked Chris (15:09 UTC) whether the game's corner rounding (TURNS lookAhead 4 ticks, max 900 mm, full shrink) should follow his lab corners (0.62 s, 1.95 m, shrink 0.7); no answer yet.
 - Speed ramps for people (Chris, "at some point"): "a ramp up and ramp down from stop to walking and walking to running. Pretty much with everything, I don't want to have any actions that are just instantaneous changes in a vector." People in the sim go straight to their speed today (movement.ts sets unit.speed = maxSpeed); cars already speed up and brake (VEHICLE.accel). Needs sim acceleration/braking per gait, the figure blend to follow, and the arrive-together pacing to allow for it.
