@@ -691,6 +691,25 @@ if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stan
   console.log(JSON.stringify({ held, label, freed }));
   if (!held || label !== 'Release' || !freed) errors.push('Hold button did not hold and release the squad');
 }
+// grenades: plain X is still the Wedge formation; Shift+X arms a frag, Shift+C a smoke
+// grenade, and the next click on the map uses it up (armed or not, it never moves the squad)
+{
+  const d = w.document;
+  key('0', 'Digit0');
+  const frag = d.getElementById('fragBtn');
+  const smoke = d.getElementById('smokeBtn');
+  key('x', 'KeyX');
+  const plainArms = frag.classList.contains('on');
+  key('X', 'KeyX', { shift: true });
+  const fragArmed = frag.classList.contains('on');
+  key('C', 'KeyC', { shift: true });
+  const smokeArmed = smoke.classList.contains('on') && !frag.classList.contains('on');
+  ptr('pointerdown', canvas, 640, 360); ptr('pointerup', canvas, 640, 360);
+  const spent = !smoke.classList.contains('on');
+  const label = frag.textContent;
+  console.log(JSON.stringify({ grenades: { plainArms, fragArmed, smokeArmed, spent, label } }));
+  if (plainArms || !fragArmed || !smokeArmed || !spent || !/^Frag \d+$/.test(label)) errors.push('grenade keys or buttons did not arm and fire');
+}
 // pick-up list: tapping guns on the ground lists everything at that spot; tapping one
 // sends an agent for it, and Pick up all sends one agent for everything that fits
 {

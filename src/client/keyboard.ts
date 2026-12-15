@@ -103,6 +103,11 @@ export function setupKeyboard(): void {
       toast(group ? `Subgroup ${group}: ${ids.length} agent${ids.length > 1 ? 's' : ''}` : 'Subgroup cleared');
       return;
     }
+    // Shift+X and Shift+C arm a grenade: plain X and C are already Wedge and Column, and every letter is taken
+    if (event.shiftKey && (key === 'x' || key === 'c')) {
+      armThrow(key === 'x' ? 1 : 2);
+      return;
+    }
     const forms: Record<string, Formation> = { z: 'line', x: 'wedge', c: 'column', v: 'box', b: 'spread' };
     if (forms[key]) {
       game.formation = forms[key];
@@ -175,12 +180,6 @@ export function setupKeyboard(): void {
         break;
       case '?':
         openSheet('helpSheet');
-        break;
-      case 'x':
-        armThrow(1);
-        break;
-      case 'c':
-        armThrow(2);
         break;
       case 'y':
         // Fire here -> Guard -> Patrol -> off

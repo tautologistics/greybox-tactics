@@ -690,7 +690,7 @@ them. Stances are now Covert, Engage (the default) and Pursue.
 
 ## 2026-12-15 Grenades and smoke
 - Chris approved grenades and smoke as the third of the batch ("they give suppression, cover and flanking real tools, and they were the first thing in the arsenal plan"). Flashbangs, melee, shields and mines stay in tasks.md.
-- Thrown at a spot, the selected agent nearest it throws one per tap (Frag X, Smoke C). 22 m reach, scatter up to 12% of the distance each way, 0.7 s windup, 12 m/s flight. It sails over anything up to 3 m above the thrower's floor (crates, cars, a single container) and drops in front of anything taller: lobbing over cover is the point, through a building isn't.
+- Thrown at a spot, the selected agent nearest it throws one per tap (Frag Shift+X, Smoke Shift+C). 22 m reach, scatter up to 12% of the distance each way, 0.7 s windup, 12 m/s flight. It sails over anything up to 3 m above the thrower's floor (crates, cars, a single container) and drops in front of anything taller: lobbing over cover is the point, through a building isn't.
 - Grenades land only on the street. Roof landings would need a roof-to-roof flight model and blast shielding by height; left open.
 - Frag: goes off 1 s after landing, 140 at the centre falling to nothing at 5 m, shielded by any blocked tile between (no height test: a crate shields like a wall), 50 suppression within 9 m whatever is in the way. Damage is not scaled by the fight pace, as car explosions aren't. Friendly fire is on.
 - People near a landed frag run clear 0.4 s after it lands, all kinds alike, unless the way out is long. That makes a frag a tool to flush people from cover as much as to hurt them, which is the flanking and suppression role Chris named.
@@ -699,3 +699,4 @@ them. Stances are now Covert, Engage (the default) and Pursue.
 - Throwing a frag makes the thrower wanted, as a shot does; smoke doesn't.
 - Rendering: arc and lying grenade, a flash and pooled light for every explosion incident (cars too, which had no flash before), grey puff clusters for clouds, all hidden out of the squad's sight with fog on.
 - New Tuning group Weapons > Grenades and Weapons > Smoke for the values a player would tune; flight details stay fixed in src/content/combat.ts.
+- Keys fixed the same evening: the first build put the grenades on plain X and C, but those were already Wedge and Column and the formation keys are read first, so Chris pressed X or C, clicked, and his agents just walked there in a new formation. Grenades are now Shift+X and Shift+C (every letter is in use; X and C keep their formations). The Frag and Smoke buttons always worked.

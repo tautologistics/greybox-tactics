@@ -469,7 +469,7 @@ Move orders, waypoints and hold points:
 - Stop button or H: stop order for the selection.
 - Ordering agents riding a train toasts "Riders get off at the station nearest there, then walk".
 
-Grenades (Frag button or X, Smoke button or C; src/client/orders.ts, armThrow, giveThrow):
+Grenades (Frag button or Shift+X, Smoke button or Shift+C; plain X and C stay Wedge and Column; src/client/orders.ts, armThrow, giveThrow):
 - With agents selected, the button arms that kind; the next tap or left click on the map throws one there instead of any other order. Pressing it again, or Esc, calls it off. Arming a grenade turns off Route mode and any armed location order or box select, and arming a location order calls the grenade off.
 - With nobody selected, pressing one toasts "Select agents first". With none of that kind among the selected agents, "No frag grenades left" or "No smoke grenades left".
 - A tap on (or within 1.6 m of) a visible gang member or officer throws at that person's feet; otherwise at the ground point under the pointer. One grenade per tap, thrown by the selected agent nearest the spot who has one (chapter 3).
@@ -517,6 +517,7 @@ Keyboard summary (keys are ignored while typing in a box, and while Ctrl or Cmd 
 | Alt+Shift+1..4, Alt+Shift+0 | Put selection in subgroup / take it out |
 | U | Selection to next subgroup |
 | Z X C V B | Line, wedge, column, box, spread |
+| Shift+X, Shift+C | Arm a frag / smoke grenade |
 | G | Cycle spacing |
 | T | Arrive together on/off |
 | H | Stop |

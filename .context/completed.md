@@ -1,7 +1,7 @@
 # Completed
 
 - 2026-12-15: Grenades and smoke: agents carry 2 frags and 2 smoke grenades
-  (Frag X, Smoke C), about a third of gang members a frag they lob at agents
+  (Frag Shift+X, Smoke Shift+C), about a third of gang members a frag they lob at agents
   they just lost sight of; frags arc over low cover, hurt within 5 m unless
   shielded, rattle within 9 m and send people running clear; smoke blocks
   sight and fire for 22 s; drawn arcs, blasts and clouds; Restock grenades
