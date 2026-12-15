@@ -275,6 +275,15 @@ export interface Throw {
   /** 1 for a sticky bomb that hit a wall: it sticks there, at (x, y) just in
    *  front of the wall face, and grabs nobody. */
   wall: number;
+  /** A grenade that banked off a wall in flight: where it hit the wall face,
+   *  and when (bankT); it then drops back off it to (downX, downY) at touch.
+   *  bankT is -1 if it didn't. */
+  bankX: number;
+  bankY: number;
+  bankT: number;
+  /** Where it bounced off something as it rolled, and when: x, y, tick for
+   *  each, in order, between (downX, downY) at touch and (x, y) at lands. */
+  path: number[];
 }
 
 export const FRAG = 0;

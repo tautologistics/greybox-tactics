@@ -802,3 +802,12 @@ Chris: "sticky bombs don't actually stick to walls ... Whatever's clicked should
 - Walk or run: Unit.walking (agents run by default), AGENT_WALK 1.4 m/s (the lab's walk). Route legs gained a run flag (LEG 5); saves carry legStride and older 4-number legs are padded. A double-click is the hurry command marking the last leg run, so it works for plain moves and waypoints alike. Only move and plant orders use the setting; combat movement always runs.
 - Lab defaults: torso far-end diameter 33 cm (was 37.5) and Show workings on, the only two differences from Chris's settings.
 
+
+## 2026-12-15 Grenades bank off walls and bounce off cars and people
+
+Chris: "grenades will bounce off of other objects such as cars or people or buildings, making it possible to throw something at a wall and have it bounce to get a grenade around a corner."
+
+- A grenade (not a sticky bomb, which still sticks) that meets a wall in flight, or is aimed at a blocked tile, hits its face and drops back off it, 35% of the way it had left (at most 4 m), reflected off that face. Thrown at a slant, it carries on along and away from the wall: the bank shot round a corner.
+- Rolling, it bounces off blocked tiles, moving cars and people's feet, the part of its way across the face turned back, keeping 50% of the roll left each time, at most 4 bounces. The whole path is worked out at the throw, from where people and cars are then: deterministic and cheap, and the drawing follows the stored corners.
+- wallSpot now walks the exact line every 5 cm instead of the Bresenham tiles: the tile line can pick a tile the throw only clips after it has already gone into the wall, which put the face point inside the wall.
+- New tunables `GRENADE.wallBack` and `GRENADE.rebound`; fixed `GRENADE.wallBackMax`, `GRENADE.drop`. Rules: chapter 3, Grenades steps 4 and 5.

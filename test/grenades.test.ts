@@ -1,13 +1,15 @@
 // Grenades and smoke: where a throw lands, the frag's blast and who it
 // reaches, people running clear of a landed frag, smoke stopping sight and
 // shots until it thins, gang members lobbing frags at agents out of sight,
+// banking off walls and bouncing off walls, cars and people as they roll,
 // and grenades surviving a save.
 import { describe, expect, it } from 'vitest';
 import { FLASH, GRENADE, SMOKE } from '../src/content/combat.ts';
-import { gangThrow, grenadeStep, landingSpot, rollTo } from '../src/sim/grenades.ts';
+import { gangThrow, grenadeStep, landingSpot, rollOn, rollTo } from '../src/sim/grenades.ts';
+import { ONE } from '../src/sim/math.ts';
 import { clearLine, fireClear } from '../src/sim/lineOfFire.ts';
 import { cloudRadius, smokeBlocks } from '../src/sim/smoke.ts';
-import { AGENT, FLASHBANG, FRAG, HOSTILE, SMOKE_GRENADE, createWorld, type GameMap, hashWorld, issue, restore, snapshot, step, type World } from '../src/sim/index.ts';
+import { AGENT, FLASHBANG, FRAG, HOSTILE, SMOKE_GRENADE, createWorld, type GameMap, hashWorld, issue, makeVehicle, restore, snapshot, step, TRAFFIC, type World } from '../src/sim/index.ts';
 import { refreshVision } from '../src/sim/awareness.ts';
 import { pinned } from '../src/sim/nerve.ts';
 import type { Unit } from '../src/sim/unit.ts';
@@ -101,7 +103,7 @@ describe('throwing', () => {
 describe('frag', () => {
   /** A frag that landed long ago and goes off now (nobody gets to run). */
   function goesNow(w: World, by: number, x: number, y: number): void {
-    w.throws.push({ id: w.nextThrow++, kind: FRAG, by, x0: x, y0: y, downX: x, downY: y, touch: w.tick - 40, x, y, at: w.tick - 50, lands: w.tick - 40, goes: w.tick, on: 0, car: 0, ox: 0, oy: 0, wall: 0 });
+    w.throws.push({ id: w.nextThrow++, kind: FRAG, by, x0: x, y0: y, downX: x, downY: y, touch: w.tick - 40, x, y, at: w.tick - 50, lands: w.tick - 40, goes: w.tick, on: 0, car: 0, ox: 0, oy: 0, wall: 0, bankX: 0, bankY: 0, bankT: -1, path: [] });
     grenadeStep(w);
   }
 
@@ -154,7 +156,7 @@ describe('frag', () => {
 
 describe('flashbangs', () => {
   function flashNow(w: World, by: number, x: number, y: number): void {
-    w.throws.push({ id: w.nextThrow++, kind: FLASHBANG, by, x0: x, y0: y, downX: x, downY: y, touch: w.tick - 40, x, y, at: w.tick - 50, lands: w.tick - 40, goes: w.tick, on: 0, car: 0, ox: 0, oy: 0, wall: 0 });
+    w.throws.push({ id: w.nextThrow++, kind: FLASHBANG, by, x0: x, y0: y, downX: x, downY: y, touch: w.tick - 40, x, y, at: w.tick - 50, lands: w.tick - 40, goes: w.tick, on: 0, car: 0, ox: 0, oy: 0, wall: 0, bankX: 0, bankY: 0, bankT: -1, path: [] });
     grenadeStep(w);
   }
 
@@ -218,6 +220,104 @@ describe('flashbangs', () => {
     copy.map = w.map;
     expect(hashWorld(copy)).toBe(hashWorld(w));
     expect(copy.units.find((u) => u.kind === AGENT)!.flashes).toBe(agent.flashes);
+  });
+});
+
+describe('banking and bouncing', () => {
+  it('banks off a building wall it is thrown at and drops back off it', () => {
+    const { w, agent } = yard();
+    wall(w, 17, 10, 30, 60);
+    GRENADE.scatter = 0;
+    try {
+      issue(w, { t: 'throw', ids: [agent.id], kind: FRAG, x: mm(20.5), y: mm(20.5) });
+    } finally {
+      GRENADE.scatter = 12;
+    }
+    const thrown = w.throws[0];
+    expect(thrown.bankT).toBeGreaterThan(thrown.at);
+    expect(Math.abs(thrown.bankX - (mm(17) - 150))).toBeLessThanOrEqual(10);
+    expect(thrown.touch).toBe(thrown.bankT + GRENADE.drop);
+    // 35% of the 3.65 m it had still to go, back toward the thrower
+    expect(Math.abs(thrown.downX - (thrown.bankX - (3650 * GRENADE.wallBack) / 100))).toBeLessThanOrEqual(20);
+    expect(thrown.x).toBeLessThan(thrown.downX);
+  });
+
+  it('banks off a wall at an angle, round a corner', () => {
+    const { w, agent } = yard();
+    // a wall running north-south at x 17 from y 18 to 30: a throw at it from the
+    // south-west, aimed up and to the right, comes back off it heading north-west
+    wall(w, 17, 18, 30, 60);
+    GRENADE.scatter = 0;
+    try {
+      issue(w, { t: 'throw', ids: [agent.id], kind: FRAG, x: mm(18.5), y: mm(24.5) });
+    } finally {
+      GRENADE.scatter = 12;
+    }
+    const thrown = w.throws[0];
+    expect(thrown.bankT).toBeGreaterThan(0);
+    expect(thrown.downX).toBeLessThan(thrown.bankX);
+    expect(thrown.downY).toBeGreaterThan(thrown.bankY);
+  });
+
+  it('a sticky bomb still sticks to the wall rather than banking', () => {
+    const { w, agent } = yard();
+    wall(w, 17, 10, 30, 60);
+    issue(w, { t: 'throw', ids: [agent.id], kind: 3, x: mm(20.5), y: mm(20.5) });
+    expect(w.throws[0].wall).toBe(1);
+    expect(w.throws[0].bankT).toBe(-1);
+  });
+
+  it('bounces back off a wall as it rolls, keeping half the way it had left', () => {
+    const { w } = yard();
+    wall(w, 15, 18, 22, 10);
+    const out = { x: 0, y: 0 };
+    const corners: number[] = [];
+    rollOn(w, mm(12.5), mm(20.5), ONE, 0, 6000, corners, out);
+    expect(corners).toEqual([mm(14.9), mm(20.5)]);
+    expect(out).toEqual({ x: mm(14.9) - (6000 - 2400) * (GRENADE.rebound / 100), y: mm(20.5) });
+  });
+
+  it('glances off a wall it rolls into at an angle, going on along it', () => {
+    const { w } = yard();
+    wall(w, 15, 10, 30, 60);
+    const out = { x: 0, y: 0 };
+    const corners: number[] = [];
+    const slant = Math.round(ONE * Math.SQRT1_2);
+    rollOn(w, mm(13.5), mm(20.5), slant, slant, 4000, corners, out);
+    expect(corners.length).toBe(2);
+    expect(out.x).toBeLessThan(mm(15));
+    expect(out.y).toBeGreaterThan(corners[1]);
+  });
+
+  it('bounces off a car on the road and off someone\'s feet', () => {
+    const { w, foe } = yard();
+    w.vehicles.push(makeVehicle(77, mm(16), mm(20.5), 0, TRAFFIC));
+    const out = { x: 0, y: 0 };
+    const corners: number[] = [];
+    rollOn(w, mm(10.5), mm(20.5), ONE, 0, 8000, corners, out);
+    expect(corners.length).toBe(2);
+    expect(corners[0]).toBeLessThan(mm(16) - 1000);
+    expect(out.x).toBeLessThan(corners[0]);
+    w.vehicles = [];
+    foe(mm(14.5), mm(20.5));
+    rollOn(w, mm(10.5), mm(25.5) - mm(5), ONE, 0, 6000, corners, out);
+    expect(corners.length).toBe(2);
+    expect(corners[0]).toBeGreaterThanOrEqual(mm(14.5) - 400);
+    expect(corners[0]).toBeLessThan(mm(14.5) - 200);
+    expect(out.x).toBeLessThan(corners[0]);
+  });
+
+  it('a banked and bounced throw survives a save', () => {
+    const { w, agent } = yard();
+    wall(w, 17, 10, 30, 60);
+    wall(w, 12, 10, 19, 10);
+    issue(w, { t: 'throw', ids: [agent.id], kind: FRAG, x: mm(20.5), y: mm(18.5) });
+    step(w);
+    const copy = restore(snapshot(w));
+    copy.map = w.map;
+    expect(hashWorld(copy)).toBe(hashWorld(w));
+    expect(copy.throws[0].path).toEqual(w.throws[0].path);
+    expect(copy.throws[0].bankT).toBe(w.throws[0].bankT);
   });
 });
 

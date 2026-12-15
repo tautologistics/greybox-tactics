@@ -1,5 +1,7 @@
 # Completed
 
+- 2026-12-15: Grenades bank off walls in flight (round corners at a slant) and bounce off walls,
+  cars and people's feet as they roll; drawn along the sim's path; rules ch. 3, tests.
 - 2026-12-15: Sticky bombs stick to the wall clicked; planters walk back after setting a charge;
   own charge blasts drawn out of sight; walk/run button (Shift+K) and double-click to run;
   Chris's body shape settings as lab defaults.

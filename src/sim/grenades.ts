@@ -1,5 +1,6 @@
 // Grenades and charges: throwing frags, smoke, flashbangs and sticky bombs at
-// a spot, their flight and landing, a sticky bomb sticking to the wall it hits
+// a spot, their flight and landing, banking off a wall in the way and
+// bouncing off walls, cars and people as they roll, a sticky bomb sticking to the wall it hits
 // or to whoever or whatever it comes down on, agents walking to a spot to
 // plant a timed or remote charge and walking back, people running clear of a
 // landed frag, the blasts, a
@@ -78,6 +79,8 @@ export function landingSpot(world: World, x0: number, y0: number, floor: number,
 
 const spot = { x: 0, y: 0 };
 const rest = { x: 0, y: 0 };
+const bank = { x: 0, y: 0 };
+const corners: number[] = [];
 
 /** Where a grenade that came down at (x0, y0) rolling toward (x, y) stops:
  *  there, or short of the first tile it can't roll onto (anything blocked:
@@ -125,58 +128,167 @@ export function rollTo(world: World, x0: number, y0: number, x: number, y: numbe
  *  the open side, so its blast starts in the street. */
 const WALL_GAP = 150;
 
-/** Where a sticky bomb thrown from (x0, y0) on a floor this high
- *  (decimetres) at (x, y) hits a wall: the first tile on the way that is
- *  taller than GRENADE.over above that floor, or the aimed-at tile itself if
- *  it is blocked at all (a crate or low wall that was clicked). Writes the
- *  point WALL_GAP in front of the face it meets to `out`. False if it meets
- *  none (it comes down as any grenade does). */
+/** How far apart the points are that wallSpot looks at along a throw, mm:
+ *  short enough not to skip the corner of a tile. */
+const WALL_LOOK = 50;
+
+/** Which face of its tile wallSpot last met: 0 an east or west face (the
+ *  grenade was crossing x), 1 a north or south face (crossing y). */
+let hitFace = 0;
+
+/** Where a grenade thrown from (x0, y0) on a floor this high (decimetres) at
+ *  (x, y) hits a wall: going along the line every WALL_LOOK mm, the first
+ *  tile it enters, other than the one it starts in, that is taller than
+ *  GRENADE.over above that floor, or is the aimed-at tile and blocked at all
+ *  (a crate or low wall that was clicked). Writes the point WALL_GAP in front
+ *  of the face it goes in through to `out` and sets hitFace. False if it
+ *  meets none (it comes down as any grenade does). */
 export function wallSpot(world: World, x0: number, y0: number, floor: number, x: number, y: number, out: { x: number; y: number }): boolean {
   const map = world.map;
-  let tx = tileOf(x0);
-  let ty = tileOf(y0);
-  const tx1 = tileOf(x);
-  const ty1 = tileOf(y);
-  const dx = Math.abs(tx1 - tx);
-  const dy = -Math.abs(ty1 - ty);
-  const sx = tx < tx1 ? 1 : -1;
-  const sy = ty < ty1 ? 1 : -1;
-  let err = dx + dy;
-  let first = true;
-  for (;;) {
-    if (!inBounds(map, tx, ty)) return false;
-    const i = ty * map.w + tx;
-    const end = tx === tx1 && ty === ty1;
-    if (!first && map.blocked[i] && (end || map.height[i] > floor + GRENADE.over)) return faceHit(x0, y0, x, y, tx, ty, out);
-    if (end) return false;
-    first = false;
-    const e2 = 2 * err;
-    if (e2 >= dy) {
-      err += dy;
-      tx += sx;
-    }
-    if (e2 <= dx) {
-      err += dx;
-      ty += sy;
-    }
-  }
-}
-
-/** Where the line from (x0, y0) toward (x, y) first enters tile (tx, ty),
- *  backed off WALL_GAP along the line. Writes to `out`; always true. */
-function faceHit(x0: number, y0: number, x: number, y: number, tx: number, ty: number, out: { x: number; y: number }): boolean {
   const ex = x - x0;
   const ey = y - y0;
   const length = Math.max(1, dist(x0, y0, x, y));
-  // the latest of the entry crossings on each axis, as a share of the line (out of ONE)
-  let enter = 0;
-  if (ex !== 0) enter = Math.max(enter, idiv(((ex > 0 ? tx * 1000 : (tx + 1) * 1000) - x0) * ONE, ex));
-  if (ey !== 0) enter = Math.max(enter, idiv(((ey > 0 ? ty * 1000 : (ty + 1) * 1000) - y0) * ONE, ey));
-  // the line may be aimed at a point short of the tile it ends in: go as far as the tile
-  const along = Math.max(0, idiv(enter * length, ONE) - WALL_GAP);
-  out.x = x0 + idiv(ex * along, length);
-  out.y = y0 + idiv(ey * along, length);
+  const tx0 = tileOf(x0);
+  const ty0 = tileOf(y0);
+  const tx1 = tileOf(x);
+  const ty1 = tileOf(y);
+  let px = tx0;
+  for (let along = 0; ; along = Math.min(length, along + WALL_LOOK)) {
+    const tx = tileOf(x0 + idiv(ex * along, length));
+    const ty = tileOf(y0 + idiv(ey * along, length));
+    if (!inBounds(map, tx, ty)) return false;
+    const i = ty * map.w + tx;
+    if ((tx !== tx0 || ty !== ty0) && map.blocked[i] && ((tx === tx1 && ty === ty1) || map.height[i] > floor + GRENADE.over)) {
+      // the face it went in through: across x if the column changed, else across y
+      hitFace = tx !== px ? 0 : 1;
+      const share = hitFace === 0 ? idiv(((ex > 0 ? tx * 1000 : (tx + 1) * 1000) - x0) * ONE, ex) : idiv(((ey > 0 ? ty * 1000 : (ty + 1) * 1000) - y0) * ONE, ey);
+      const back = Math.max(0, idiv(share * length, ONE) - WALL_GAP);
+      out.x = x0 + idiv(ex * back, length);
+      out.y = y0 + idiv(ey * back, length);
+      return true;
+    }
+    if (along >= length) return false;
+    px = tx;
+  }
+}
+
+/** The way a grenade that banked off a wall goes on from it (out of ONE),
+ *  set by bankOff. */
+const away = { x: 0, y: 0 };
+
+/** A grenade (not a sticky bomb) thrown from (x0, y0) on a floor this high
+ *  (decimetres) at (x, y) that meets a wall on the way (wallSpot: something
+ *  taller than GRENADE.over, or the aimed-at tile if it is blocked at all)
+ *  banks off it: it hits the face at `hit`, and drops back off it, turned
+ *  back off that face, GRENADE.wallBack percent of the way it had still to go
+ *  (at most GRENADE.wallBackMax, short of anything blocked), to `down`. Sets
+ *  `away` to the way it is then going. False if it meets no wall, or the
+ *  spot in front of the face is not open street (a wall seen from a roof). */
+function bankOff(world: World, x0: number, y0: number, floor: number, x: number, y: number, hit: { x: number; y: number }, down: { x: number; y: number }): boolean {
+  if (!wallSpot(world, x0, y0, floor, x, y, hit)) return false;
+  const map = world.map;
+  const tx = tileOf(hit.x);
+  const ty = tileOf(hit.y);
+  if (!inBounds(map, tx, ty) || map.blocked[ty * map.w + tx]) return false;
+  const left = Math.max(0, dist(x0, y0, x, y) - dist(x0, y0, hit.x, hit.y));
+  const back = Math.min(GRENADE.wallBackMax, idiv(left * GRENADE.wallBack, 100));
+  let [ax, ay] = normalize(x - x0, y - y0);
+  if (hitFace === 0) ax = -ax;
+  else ay = -ay;
+  away.x = ax;
+  away.y = ay;
+  rollTo(world, hit.x, hit.y, hit.x + idiv(ax * back, ONE), hit.y + idiv(ay * back, ONE), down);
   return true;
+}
+
+/** Where a grenade (not a sticky bomb) thrown from (x0, y0) on a floor this
+ *  high at (x, y) first comes down: off a wall it banks off (bankOff), or
+ *  where landingSpot puts it. Writes to `out`; false if there is no throw. */
+export function comesDown(world: World, x0: number, y0: number, floor: number, x: number, y: number, out: { x: number; y: number }): boolean {
+  return bankOff(world, x0, y0, floor, x, y, bank, out) || landingSpot(world, x0, y0, floor, x, y, out);
+}
+
+/** How far a rolling grenade goes between looks for something in its way, mm. */
+const ROLL_STEP = 100;
+
+/** A rolling grenade bounces off at most this many things, then stops at the next. */
+const ROLL_BOUNCES = 4;
+
+/** How near a person's middle a rolling grenade comes before it bounces off
+ *  their feet, mm. */
+const FEET = 300;
+
+/** Something a rolling grenade can't roll through at (x, y): off the map, a
+ *  blocked tile (a building, wall, crate or parked car) or a car on the move. */
+function solidAt(world: World, x: number, y: number): boolean {
+  const map = world.map;
+  const tx = tileOf(x);
+  const ty = tileOf(y);
+  if (!inBounds(map, tx, ty) || map.blocked[ty * map.w + tx]) return true;
+  for (const car of world.vehicles) if (onCar(car, x, y, 0)) return true;
+  return false;
+}
+
+/**
+ * A grenade rolling from (x0, y0) the way (ax, ay) (out of ONE) for `length`
+ * mm, looking every ROLL_STEP mm. Where the next step would take it into
+ * something solid (solidAt) it bounces: the part of its way across that
+ * face turns back (both parts at a corner), and it keeps GRENADE.rebound
+ * percent of the way it had left. A living person on foot at ground level
+ * whose feet it rolls into (within FEET of their middle, rolling toward
+ * them) turns it back off them the same way. People and cars are where they
+ * are as it starts to roll. Writes each place it bounced, x then y, to
+ * `corners` and where it stops to `out`; it stops at the next thing after
+ * ROLL_BOUNCES bounces.
+ */
+export function rollOn(world: World, x0: number, y0: number, ax: number, ay: number, length: number, corners: number[], out: { x: number; y: number }): void {
+  let x = x0;
+  let y = y0;
+  let left = length;
+  corners.length = 0;
+  while (left > 0) {
+    const step = Math.min(ROLL_STEP, left);
+    const nx = x + idiv(ax * step, ONE);
+    const ny = y + idiv(ay * step, ONE);
+    let bounced = false;
+    if (solidAt(world, nx, ny)) {
+      if (corners.length >= 2 * ROLL_BOUNCES) break;
+      const acrossX = solidAt(world, nx, y);
+      const acrossY = solidAt(world, x, ny);
+      if (acrossX || !acrossY) ax = -ax;
+      if (acrossY || !acrossX) ay = -ay;
+      bounced = true;
+    } else {
+      for (const unit of world.units) {
+        if (unit.hp <= 0 || unit.layer || unit.ride) continue;
+        const rx = x - unit.x;
+        const ry = y - unit.y;
+        // only on the way in: one that came down at someone's feet rolls away from them
+        if (dist(nx, ny, unit.x, unit.y) > FEET || rx * ax + ry * ay >= 0) continue;
+        if (corners.length >= 2 * ROLL_BOUNCES) {
+          left = 0;
+          break;
+        }
+        const [px, py] = normalize(rx, ry);
+        const along = idiv(ax * px + ay * py, ONE);
+        ax -= idiv(2 * along * px, ONE);
+        ay -= idiv(2 * along * py, ONE);
+        bounced = true;
+        break;
+      }
+      if (left === 0) break;
+    }
+    if (bounced) {
+      corners.push(x, y);
+      left = idiv(left * GRENADE.rebound, 100);
+      continue;
+    }
+    x = nx;
+    y = ny;
+    left -= step;
+  }
+  out.x = x;
+  out.y = y;
 }
 
 /** (x, y) brought within GRENADE.range of the thrower, along the same line. */
@@ -213,29 +325,45 @@ export function throwGrenade(world: World, unit: Unit, kind: number, x: number, 
   }
   const floor = floorOf(world, unit);
   const onWall = kind === STICKY_BOMB && wallSpot(world, unit.x, unit.y, floor, x, y, spot);
-  if (!onWall && !landingSpot(world, unit.x, unit.y, floor, x, y, spot)) return false;
-  const thrown = dist(unit.x, unit.y, spot.x, spot.y);
+  // anything else banks off a wall it meets (bank), or comes down short of it
+  const banked = kind !== STICKY_BOMB && bankOff(world, unit.x, unit.y, floor, x, y, bank, spot);
+  if (!onWall && !banked && !landingSpot(world, unit.x, unit.y, floor, x, y, spot)) return false;
   const at = world.tick + GRENADE.windup;
-  const touch = at + Math.max(6, idiv(thrown, Math.max(1, GRENADE.speed)));
+  const flown = banked ? dist(unit.x, unit.y, bank.x, bank.y) : dist(unit.x, unit.y, spot.x, spot.y);
+  const bankT = banked ? at + Math.max(6, idiv(flown, Math.max(1, GRENADE.speed))) : -1;
+  const touch = banked ? bankT + GRENADE.drop : at + Math.max(6, idiv(flown, Math.max(1, GRENADE.speed)));
+  const noBank = { bankX: 0, bankY: 0, bankT: -1, path: [] as number[] };
   if (kind === STICKY_BOMB) {
     // no bounce or roll: it sticks to the wall it hits or where it comes down (stickStep)
     unit.stickies--;
-    world.throws.push({ id: world.nextThrow++, kind, by: unit.id, x0: unit.x, y0: unit.y, downX: spot.x, downY: spot.y, touch, x: spot.x, y: spot.y, at, lands: touch, goes: touch + STICKY.fuse, on: 0, car: 0, ox: 0, oy: 0, wall: onWall ? 1 : 0 });
+    world.throws.push({ id: world.nextThrow++, kind, by: unit.id, x0: unit.x, y0: unit.y, downX: spot.x, downY: spot.y, touch, x: spot.x, y: spot.y, at, lands: touch, goes: touch + STICKY.fuse, on: 0, car: 0, ox: 0, oy: 0, wall: onWall ? 1 : 0, ...noBank });
     afterThrow(world, unit);
     return true;
   }
-  // it bounces and rolls on a little, mostly the way it was thrown
+  // it bounces and rolls on a little, mostly the way it was going (back off the wall if it banked)
+  const thrown = flown + (banked ? dist(bank.x, bank.y, spot.x, spot.y) : 0);
   const roll = idiv(thrown * GRENADE.roll * (1 + nextInt(world.rng, 3)), 300);
-  const [ax, ay] = normalize(spot.x - unit.x, spot.y - unit.y);
+  const [ax, ay] = banked ? [away.x, away.y] : normalize(spot.x - unit.x, spot.y - unit.y);
   const side = nextInt(world.rng, 51) - 25;
-  const ex = spot.x + idiv(ax * roll, ONE) - idiv(ay * idiv(roll * side, 100), ONE);
-  const ey = spot.y + idiv(ay * roll, ONE) + idiv(ax * idiv(roll * side, 100), ONE);
-  rollTo(world, spot.x, spot.y, ex, ey, rest);
+  const [rx, ry] = normalize(ax * 100 - ay * side, ay * 100 + ax * side);
+  rollOn(world, spot.x, spot.y, rx, ry, roll, corners, rest);
   if (kind === FRAG) unit.frags--;
   else if (kind === FLASHBANG) unit.flashes--;
   else unit.smokes--;
-  const lands = touch + idiv(dist(spot.x, spot.y, rest.x, rest.y), Math.max(1, GRENADE.rollSpeed));
-  world.throws.push({ id: world.nextThrow++, kind, by: unit.id, x0: unit.x, y0: unit.y, downX: spot.x, downY: spot.y, touch, x: rest.x, y: rest.y, at, lands, goes: kind === FRAG ? lands + GRENADE.fuse : kind === FLASHBANG ? lands + FLASH.fuse : lands, on: 0, car: 0, ox: 0, oy: 0, wall: 0 });
+  // when it reaches each bounce and where it stops, rolling at GRENADE.rollSpeed
+  const path: number[] = [];
+  const speed = Math.max(1, GRENADE.rollSpeed);
+  let px = spot.x;
+  let py = spot.y;
+  let rolled = 0;
+  for (let i = 0; i < corners.length; i += 2) {
+    rolled += dist(px, py, corners[i], corners[i + 1]);
+    px = corners[i];
+    py = corners[i + 1];
+    path.push(px, py, touch + idiv(rolled, speed));
+  }
+  const lands = touch + idiv(rolled + dist(px, py, rest.x, rest.y), speed);
+  world.throws.push({ id: world.nextThrow++, kind, by: unit.id, x0: unit.x, y0: unit.y, downX: spot.x, downY: spot.y, touch, x: rest.x, y: rest.y, at, lands, goes: kind === FRAG ? lands + GRENADE.fuse : kind === FLASHBANG ? lands + FLASH.fuse : lands, on: 0, car: 0, ox: 0, oy: 0, wall: 0, bankX: banked ? bank.x : 0, bankY: banked ? bank.y : 0, bankT, path });
   afterThrow(world, unit);
   return true;
 }
@@ -246,7 +374,8 @@ function afterThrow(world: World, unit: Unit): void {
   const last = world.throws[world.throws.length - 1];
   if (!unit.reloading) unit.cooldown = Math.max(unit.cooldown, GRENADE.windup);
   if (!unit.moving || unit.hold) {
-    const [fx, fy] = normalize(spot.x - unit.x, spot.y - unit.y);
+    // toward the wall it banked off, if it did, else where it comes down
+    const [fx, fy] = last.bankT >= 0 ? normalize(last.bankX - unit.x, last.bankY - unit.y) : normalize(spot.x - unit.x, spot.y - unit.y);
     if (fx || fy) {
       unit.fx = fx;
       unit.fy = fy;
@@ -543,7 +672,7 @@ function setCharge(world: World, unit: Unit): void {
   const timed = unit.plant === 1;
   const x = unit.plantX;
   const y = unit.plantY;
-  world.throws.push({ id: world.nextThrow++, kind: timed ? CHARGE_TIMED : CHARGE_REMOTE, by: unit.id, x0: x, y0: y, downX: x, downY: y, touch: world.tick, x, y, at: world.tick, lands: world.tick, goes: timed ? world.tick + CHARGE.timer : NEVER, on: 0, car: 0, ox: 0, oy: 0, wall: 0 });
+  world.throws.push({ id: world.nextThrow++, kind: timed ? CHARGE_TIMED : CHARGE_REMOTE, by: unit.id, x0: x, y0: y, downX: x, downY: y, touch: world.tick, x, y, at: world.tick, lands: world.tick, goes: timed ? world.tick + CHARGE.timer : NEVER, on: 0, car: 0, ox: 0, oy: 0, wall: 0, bankX: 0, bankY: 0, bankT: -1, path: [] });
   unit.charges--;
   const backX = unit.plantBackX;
   const backY = unit.plantBackY;
@@ -590,7 +719,7 @@ export function gangThrow(world: World, unit: Unit): boolean {
   for (const side of [0, 1500, -1500, 3000, -3000]) {
     const ax = tx + idiv(nx * side, ONE);
     const ay = ty + idiv(ny * side, ONE);
-    if (!landingSpot(world, unit.x, unit.y, floor, ax, ay, spot) || dist(spot.x, spot.y, tx, ty) > 2000) continue;
+    if (!comesDown(world, unit.x, unit.y, floor, ax, ay, spot) || dist(spot.x, spot.y, tx, ty) > 2000) continue;
     let friendNear = false;
     for (const other of world.units) {
       if (other.kind === HOSTILE && other.hp > 0 && dist(other.x, other.y, spot.x, spot.y) < GRENADE.radius + 1000) {

@@ -82,10 +82,14 @@ export const NERVE = { peekSlow: 100, peekFast: 6, lookShort: 10, lookLong: 50, 
  * mm away, landing up to `scatter` percent of the distance off it; the throw
  * takes `windup` ticks and the grenade flies at `speed` mm a tick. It sails
  * over anything up to `over` decimetres above the thrower's floor and drops at
- * the foot of anything taller. Where it first comes down it bounces and rolls
- * on, at `rollSpeed` mm a tick, a third to all of `roll` percent of the
- * throw's length further (a little to either side), stopping short of
- * anything in the way. A frag goes off `fuse` ticks after it lands:
+ * the foot of anything taller, except that one meeting a wall (anything
+ * taller, or the aimed-at tile if it is blocked) banks off it: it hits the
+ * face and drops back off it, `drop` ticks later, `wallBack` percent of the
+ * way it had still to go (at most `wallBackMax` mm), turned back off the
+ * face. Where it first comes down it bounces and rolls on, at `rollSpeed` mm
+ * a tick, a third to all of `roll` percent of the throw's length further (a
+ * little to either side), bouncing off walls, cars and people's feet in its
+ * way and keeping `rebound` percent of the way it had left each time. A frag goes off `fuse` ticks after it lands:
  * `damage` hit points at the centre, less further out, none from `radius` mm
  * (people behind anything solid are shielded), `cars` to cars it reaches, and
  * `suppress` to everyone within `shock` mm. People near a landed frag run
@@ -94,7 +98,7 @@ export const NERVE = { peekSlow: 100, peekFast: 6, lookShort: 10, lookLong: 50, 
  * it at an agent it lost sight of in the last `recent` ticks, but never
  * closer than `minThrow` mm or with a friend within `radius` of the spot.
  */
-export const GRENADE = { range: 22000, scatter: 12, windup: 14, speed: 600, over: 30, roll: 20, rollSpeed: 200, fuse: 20, damage: 140, radius: 5000, cars: 120, suppress: 50, shock: 9000, react: 8, agent: 2, gangPct: 35, recent: 80, minThrow: 7000 };
+export const GRENADE = { range: 22000, scatter: 12, windup: 14, speed: 600, over: 30, roll: 20, rollSpeed: 200, wallBack: 35, wallBackMax: 4000, drop: 10, rebound: 50, fuse: 20, damage: 140, radius: 5000, cars: 120, suppress: 50, shock: 9000, react: 8, agent: 2, gangPct: 35, recent: 80, minThrow: 7000 };
 
 /**
  * Smoke grenades: thrown like frags (GRENADE's range, scatter, windup, speed

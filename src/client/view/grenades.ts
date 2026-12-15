@@ -1,6 +1,7 @@
 // Grenades and smoke on screen: a grenade in flight follows a high arc from the thrower's
-// hand to where it first comes down, then bounces and rolls on to where the sim stops it,
-// bouncing as the animation lab's Grenade settings say (bounce energy kept, speed kept per
+// hand to where it first comes down (or to the wall it banks off, from which it drops back),
+// then bounces and rolls on to where the sim stops it, turning at each wall, car or person
+// it bounced off, bouncing as the animation lab's Grenade settings say (bounce energy kept, speed kept per
 // bounce, rolling slow-down; animLab/grenadeBounce.ts), then lies there until it goes off.
 // A sticky bomb doesn't bounce, and once stuck to someone or a car is drawn on them, at
 // chest or bonnet height; one that hit a wall is drawn on it at chest height. A planted charge is a small dark box with a light on top, red and
@@ -16,7 +17,7 @@
 import * as THREE from 'three';
 import { SMOKE } from '../../content/combat.ts';
 import { EVENT_KINDS } from '../../content/events.ts';
-import { CHARGE_REMOTE, CHARGE_TIMED, FLASHBANG, FRAG, STICKY_BOMB, cloudRadius, unitById, type Cloud } from '../../sim/index.ts';
+import { CHARGE_REMOTE, CHARGE_TIMED, FLASHBANG, FRAG, STICKY_BOMB, cloudRadius, unitById, type Cloud, type Throw } from '../../sim/index.ts';
 import { standY } from '../height.ts';
 import { inSquadSight } from '../visibility.ts';
 import { glowTexture } from './shots.ts';
@@ -40,6 +41,48 @@ const STUCK_ON_PERSON = 1.15;
 const STUCK_ON_CAR = 1.0;
 /** How high up a wall a sticky bomb sticks, m above the thrower's floor. */
 const STUCK_ON_WALL = 1.3;
+
+/** How high above the thrower's floor a grenade that banks off a wall hits it, m. */
+const BANKS_AT = 1.2;
+
+/** Where along its roll's corners (downX, downY at touch, then each of
+ *  `path`'s x, y, tick, then x, y at lands) a grenade is at tick `now`, mm,
+ *  written to `out`. */
+function alongRoll(thrown: Throw, now: number, out: { x: number; z: number }): void {
+  let x0 = thrown.downX;
+  let y0 = thrown.downY;
+  let t0 = thrown.touch;
+  for (let i = 0; i <= thrown.path.length; i += 3) {
+    const last = i === thrown.path.length;
+    const x1 = last ? thrown.x : thrown.path[i];
+    const y1 = last ? thrown.y : thrown.path[i + 1];
+    const t1 = last ? thrown.lands : thrown.path[i + 2];
+    if (now < t1 || last) {
+      const t = Math.min(1, Math.max(0, (now - t0) / Math.max(1, t1 - t0)));
+      out.x = x0 + (x1 - x0) * t;
+      out.z = y0 + (y1 - y0) * t;
+      return;
+    }
+    x0 = x1;
+    y0 = y1;
+    t0 = t1;
+  }
+}
+
+/** The length of a grenade's roll, over all its bounces, m. */
+function rollLength(thrown: Throw): number {
+  let length = 0;
+  let x = thrown.downX;
+  let y = thrown.downY;
+  for (let i = 0; i < thrown.path.length; i += 3) {
+    length += Math.hypot(thrown.path[i] - x, thrown.path[i + 1] - y);
+    x = thrown.path[i];
+    y = thrown.path[i + 1];
+  }
+  return (length + Math.hypot(thrown.x - x, thrown.y - y)) / 1000;
+}
+
+const rollAt = { x: 0, z: 0 };
 /** Planted charges: the most drawn, the box's size (m), and its light's blinks a second:
  *  a remote charge's, and a timed one's from when it is set to its last moment. */
 const CHARGES_MAX = 16;
@@ -196,23 +239,38 @@ export class GrenadeView {
         y = 0.11;
         z = mm(thrown.y);
       } else if (now >= thrown.touch) {
-        // bouncing and rolling on from where it came down; it came down at the arc's
-        // speed along the ground and as fast as it fell from the arc's top
+        // bouncing and rolling on from where it came down, off whatever it bounced off; it
+        // came down at the arc's speed along the ground and as fast as it fell from the arc's top
         const t = (now - thrown.touch) / Math.max(1, thrown.lands - thrown.touch);
-        const rolled = Math.hypot(thrown.x - thrown.downX, thrown.y - thrown.downY) / 1000;
-        const length = Math.hypot(thrown.downX - thrown.x0, thrown.downY - thrown.y0) / 1000;
-        const along = length / (Math.max(1, thrown.touch - thrown.at) / TICKS_PER_SECOND);
+        const rolled = rollLength(thrown);
+        const fromX = thrown.bankT >= 0 ? thrown.bankX : thrown.downX;
+        const fromY = thrown.bankT >= 0 ? thrown.bankY : thrown.downY;
+        const length = Math.hypot(fromX - thrown.x0, fromY - thrown.y0) / 1000;
+        const along = length / (Math.max(1, (thrown.bankT >= 0 ? thrown.bankT : thrown.touch) - thrown.at) / TICKS_PER_SECOND);
         const down = Math.sqrt(2 * GRAVITY * Math.max(ARC_MIN, length * ARC_PER_METRE));
-        x = mm(thrown.downX + (thrown.x - thrown.downX) * t);
-        z = mm(thrown.downY + (thrown.y - thrown.downY) * t);
+        alongRoll(thrown, now, rollAt);
+        x = mm(rollAt.x);
+        z = mm(rollAt.z);
         y = 0.11 + bounceHeight(t, rolled, along, down, this.bounce);
+      } else if (thrown.bankT >= 0 && now >= thrown.bankT) {
+        // dropping back off the wall it banked off, falling faster and faster
+        const t = (now - thrown.bankT) / Math.max(1, thrown.touch - thrown.bankT);
+        const top = startY - 1.6 + BANKS_AT;
+        x = mm(thrown.bankX + (thrown.downX - thrown.bankX) * t);
+        z = mm(thrown.bankY + (thrown.downY - thrown.bankY) * t);
+        y = top + (0.11 - top) * t * t;
       } else {
-        // a parabola from hand to where it comes down, highest in the middle
-        const t = (now - thrown.at) / Math.max(1, thrown.touch - thrown.at);
-        const length = Math.hypot(thrown.downX - thrown.x0, thrown.downY - thrown.y0) / 1000;
-        x = mm(thrown.x0 + (thrown.downX - thrown.x0) * t);
-        z = mm(thrown.y0 + (thrown.downY - thrown.y0) * t);
-        y = startY * (1 - t) + endY * t + 4 * Math.max(ARC_MIN, length * ARC_PER_METRE) * t * (1 - t);
+        // a parabola from hand to where it comes down (or hits the wall it banks off),
+        // highest in the middle
+        const banks = thrown.bankT >= 0;
+        const toX = banks ? thrown.bankX : thrown.downX;
+        const toY = banks ? thrown.bankY : thrown.downY;
+        const t = (now - thrown.at) / Math.max(1, (banks ? thrown.bankT : thrown.touch) - thrown.at);
+        const length = Math.hypot(toX - thrown.x0, toY - thrown.y0) / 1000;
+        const to = banks ? startY - 1.6 + BANKS_AT : endY;
+        x = mm(thrown.x0 + (toX - thrown.x0) * t);
+        z = mm(thrown.y0 + (toY - thrown.y0) * t);
+        y = startY * (1 - t) + to * t + 4 * Math.max(ARC_MIN, length * ARC_PER_METRE) * t * (1 - t);
       }
       this.bodies.setMatrixAt(count, scratch.matrix.compose(scratch.pos.set(x, y, z), scratch.quat.identity(), scratch.scale.set(1, 1, 1)));
       this.bodies.setColorAt(count++, scratch.color.setHex(BODY_COLOURS[thrown.kind] ?? BODY_COLOURS[FRAG]));

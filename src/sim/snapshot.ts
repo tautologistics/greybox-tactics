@@ -191,6 +191,8 @@ export function hashWorld(world: World): string {
     hasher.int(thrown.on);
     hasher.int(thrown.car);
     hasher.int(thrown.wall);
+    hasher.int(thrown.bankT);
+    hasher.int(thrown.path.length);
   }
   for (const cloud of world.clouds) {
     hasher.int(cloud.x);
@@ -469,7 +471,7 @@ export function restore(snapshot: Snapshot): World {
     nextGang: copy.nextGang ?? 901,
     posture: copy.posture ? [...copy.posture] : [1, 1],
     calls: copy.calls ?? [],
-    throws: (copy.throws ?? []).map((thrown) => ({ ...thrown, on: thrown.on ?? 0, car: thrown.car ?? 0, ox: thrown.ox ?? 0, oy: thrown.oy ?? 0, wall: thrown.wall ?? 0 })),
+    throws: (copy.throws ?? []).map((thrown) => ({ ...thrown, on: thrown.on ?? 0, car: thrown.car ?? 0, ox: thrown.ox ?? 0, oy: thrown.oy ?? 0, wall: thrown.wall ?? 0, bankX: thrown.bankX ?? 0, bankY: thrown.bankY ?? 0, bankT: thrown.bankT ?? -1, path: [...(thrown.path ?? [])] })),
     clouds: copy.clouds ?? [],
     nextThrow: copy.nextThrow ?? 1,
   };
