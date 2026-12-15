@@ -50,6 +50,7 @@ Running speed:
 - The speed stat sets a percentage: 100 % + 8 % per point above 3.
 - Load slows an agent only past 50 % of its capacity (**fixed** `STAT_EFFECT.loadFree`). From there the percentage is cut in a straight line, down to 75 % of itself at full capacity (**fixed** `STAT_EFFECT.loadSlowest`). The load share is capped at 100 %. Agents without a build always run at 100 %.
 - The stance then scales it (section 2.8). Top speed = 4.4 m/s x stance speed % x build percentage, in integer steps.
+- An agent set to walk (section 2.4) goes no faster than 1.4 m/s (70 mm per tick, **hard-coded** src/sim/unit.ts, AGENT_WALK, the animation lab's walk) on its move orders, or its top speed if that is lower.
 
 With the default kits:
 
@@ -76,7 +77,9 @@ Player orders to agents:
 
 | Command | What it does | Section |
 |---|---|---|
-| move | walk (or drive, or ride) to a point in a formation, with optional facing, waypoint and hold point | 2.4 |
+| move | walk (or drive, or ride) to a point in a formation, with optional facing, waypoint, hold point and run | 2.4 |
+| pace | set agents to walk or run on their move orders | 2.4 |
+| hurry | run the last leg ordered (a double-click) | 2.4 |
 | stop | stop where you stand | 2.6 |
 | hold | hold in place, or release | 2.7 |
 | stance | set Covert, Engage or Pursue | 2.8 |
@@ -107,7 +110,13 @@ Code: src/sim/commands.ts; src/sim/orders.ts (applyCommand, issue); src/sim/tick
 
 ## 2.4 Move orders: formation, facing, waypoints, hold points, arriving together
 
-A move order carries the agents, a target point, a formation, a spacing, an optional facing, and three flags: arrive together, queue (add as a waypoint) and hold (make this point a hold point).
+A move order carries the agents, a target point, a formation, a spacing, an optional facing, and four flags: arrive together, queue (add as a waypoint), hold (make this point a hold point) and run (run this leg even if set to walk).
+
+Walk or run (src/sim/movement.ts, setPace, hurry; src/sim/unit.ts, legSpeed):
+- Each agent is set to run (the default) or walk; the pace order sets it for the agents named. A walking agent on its way changes pace at once (unless arriving together, which then paces it).
+- Every leg of a route remembers whether it was ordered at a run. An agent set to walk walks its legs at 1.4 m/s or its top speed if lower (section 2.2), and runs at top speed the legs ordered at a run; set to run, it runs every leg. Its pace changes as it starts each leg.
+- The hurry order (a double-click, chapter 7) marks the last leg of each named agent's route as run, so the leg just ordered, a plain move or a waypoint, is run. Agents arriving together get a new shared target time worked out at the new pace.
+- Only move orders and plant orders (and walking back after planting) go at the walk or run setting. Running clear of a frag, dashing for cover, chasing and closing in on a target are always run, and fresh orders from the game (an alert, a new stance) don't speed up a walking agent.
 
 Riders first: any listed agent riding a car makes its car drive there (once per car); any listed train rider rides on and gets off at the station nearest the point. Only agents on foot take part in the rest. See chapter 6.
 
@@ -138,9 +147,10 @@ Client choices that feed the order (all client-side):
 - Spacing: 1, 1.5 or 2.2 m, default 1.5 m, G cycles (**hard-coded** src/client/stage.ts, SPACINGS).
 - A facing drag longer than 2.5 m with two or more agents selected also sets the spacing, so the formation's frontage is twice the drag, clamped to 0.7 to 6 m (**hard-coded** src/client/pointerInput.ts, spacingForDrag).
 - Arrive together is on by default; T toggles it.
+- Walk or run: the Running/Walking button or Shift+K switches the selected agents (all walking: all run; otherwise all walk). A second move order within 0.4 s and 1.5 m of the last (a double-click or double tap) is not a new order but the hurry order (**hard-coded** src/client/orders.ts, DOUBLE_MS, DOUBLE_M).
 
 What a move does to each agent on foot:
-- Clears any arrive-together group, goes back to full speed, stops any chase, clears the attack pace cap, clears any attack order (focus) and any location order.
+- Clears any arrive-together group, goes back to its walk or run pace (full speed when set to run), stops any chase, clears the attack pace cap, clears any attack order (focus) and any location order.
 - Sets the agent's post to its slot (section 2.17). This happens even when no route can be found.
 - Facing on arrival: the order's facing (given or worked out), applied when the route finishes.
 - A plain move replaces the route. It also ends a wait at a hold point; it does not end a Hold (section 2.7).
@@ -149,13 +159,13 @@ What a move does to each agent on foot:
 - With the hold flag, the leg's end is a hold point: on reaching it the agent stops and waits until released (section 2.7).
 
 Arrive together (when two or more agents got a route):
-- The target time is when the longest remaining route would finish at that agent's top speed (at least 1 tick from now). All of them share it.
-- Every tick, each agent in the group that is walking and not held sets its speed to the remaining distance divided by the ticks left, between 0.8 m/s (40 mm per tick, **hard-coded** src/sim/movement.ts, paceToArriveTogether) and its top speed. Once the target tick is reached, or passed, it runs at top speed.
+- The target time is when the longest remaining route would finish at that agent's pace for its current leg (top speed, or its walk when set to walk; at least 1 tick from now). All of them share it.
+- Every tick, each agent in the group that is walking and not held sets its speed to the remaining distance divided by the ticks left, between 0.8 m/s (40 mm per tick, **hard-coded** src/sim/movement.ts, paceToArriveTogether) and its pace for the leg. Once the target tick is reached, or passed, it goes at that pace.
 - The target time never moves, so pushes and detours correct themselves and nobody waits for a slower unit behind.
 
-Why: decisions.md, 2026-12-12 "Formation slots": "orders against walls must not send agents into buildings or around the block". 2026-12-12 "Arrive together by target tick": "Earlier versions (static speed, closed-loop group ETA) arrived 18 ticks apart or deadlocked." 2026-12-12 "Waypoint routes as one concatenated path": units pass through waypoints without stopping and pacing covers the whole route. 2026-12-13 "Formation width from the facing drag".
+Why: decisions.md, 2026-12-12 "Formation slots": "orders against walls must not send agents into buildings or around the block". 2026-12-12 "Arrive together by target tick": "Earlier versions (static speed, closed-loop group ETA) arrived 18 ticks apart or deadlocked." 2026-12-12 "Waypoint routes as one concatenated path": units pass through waypoints without stopping and pacing covers the whole route. 2026-12-13 "Formation width from the facing drag". 2026-12-15 "Walk or run": Chris, "when setting waypoints, I think double-clicking should indicate that they should run or sprint to that location. I think it'd also be good to have a button or something on an agent and or a squad to indicate whether they should be walking or running."
 
-Code: src/sim/movement.ts (planMove, applyMove, appendLeg, remaining, paceToArriveTogether); src/sim/formation.ts (slotOffsets, placeSlots, legalizeSlots); src/sim/assign.ts (hungarian); src/sim/riding.ts (driveCars); src/client/orders.ts (makeCmd, orderMove); src/client/pointerInput.ts (spacingForDrag).
+Code: src/sim/movement.ts (planMove, applyMove, appendLeg, remaining, paceToArriveTogether, setPace, hurry); src/sim/unit.ts (legSpeed, AGENT_WALK); src/sim/formation.ts (slotOffsets, placeSlots, legalizeSlots); src/sim/assign.ts (hungarian); src/sim/riding.ts (driveCars); src/client/orders.ts (makeCmd, orderMove, togglePace); src/client/pointerInput.ts (spacingForDrag).
 
 ## 2.5 Finding the way and walking
 

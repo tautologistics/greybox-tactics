@@ -11,7 +11,7 @@ import { type GameMap, TILE, circleFree, isBlocked, layerAt, nearestWalkable, ti
 import { dist, idiv, isqrt, normalize, ONE } from './math.ts';
 import { findPath, pathLength, smoothPath } from './path.ts';
 import { unitById } from './spawning.ts';
-import { AGENT, CIVILIAN, setPost, type Unit } from './unit.ts';
+import { AGENT, CIVILIAN, legSpeed, setPost, type Unit } from './unit.ts';
 import type { World } from './worldState.ts';
 
 export interface MovePlan {
@@ -116,7 +116,7 @@ export function routeUnit(world: World, unit: Unit, gx: number, gy: number): boo
   unit.routeY = unit.y;
   unit.goalX = gx;
   unit.goalY = gy;
-  unit.legs = [gx, gy, unit.path.length, 0];
+  unit.legs = [gx, gy, unit.path.length, 0, 0];
   unit.moving = true;
   unit.bestDist = Infinity;
   unit.noProgress = 0;
@@ -146,7 +146,7 @@ export function appendLeg(world: World, unit: Unit, gx: number, gy: number): boo
   for (const coord of seg) unit.path.push(coord);
   unit.goalX = gx;
   unit.goalY = gy;
-  unit.legs.push(gx, gy, unit.path.length, 0);
+  unit.legs.push(gx, gy, unit.path.length, 0, 0);
   return true;
 }
 
@@ -165,13 +165,15 @@ export function rerouteKeepingLegs(world: World, unit: Unit): void {
   const later = unit.legs.slice(at + LEG);
   const oldEnd = unit.legs[at + 2];
   const holdHere = unit.legs[at + 3];
+  const runHere = unit.legs[at + 4];
   const finalX = unit.goalX;
   const finalY = unit.goalY;
   if (!routeUnit(world, unit, unit.legs[at], unit.legs[at + 1])) return;
   unit.legs[3] = holdHere;
+  unit.legs[4] = runHere;
   const base = unit.path.length;
   for (const coord of tail) unit.path.push(coord);
-  for (let i = 0; i < later.length; i += LEG) unit.legs.push(later[i], later[i + 1], later[i + 2] - oldEnd + base, later[i + 3]);
+  for (let i = 0; i < later.length; i += LEG) unit.legs.push(later[i], later[i + 1], later[i + 2] - oldEnd + base, later[i + 3], later[i + 4]);
   if (later.length) {
     unit.goalX = finalX;
     unit.goalY = finalY;
@@ -197,7 +199,11 @@ export function applyMove(world: World, move: MoveCmd): void {
     }
     setPost(unit, sx, sy);
     if (move.queue && unit.moving && unit.path.length > 0) {
-      if (appendLeg(world, unit, sx, sy) && move.hold) unit.legs[unit.legs.length - 1] = 1;
+      if (appendLeg(world, unit, sx, sy)) {
+        if (move.hold) unit.legs[unit.legs.length - LEG + 3] = 1;
+        if (move.run) unit.legs[unit.legs.length - LEG + 4] = 1;
+      }
+      unit.speed = legSpeed(unit);
       routed.push(unit); // (an unreachable leg keeps the existing route)
       return;
     }
@@ -206,12 +212,14 @@ export function applyMove(world: World, move: MoveCmd): void {
     unit.repaths = 0;
     if (routeUnit(world, unit, sx, sy)) {
       if (move.hold) unit.legs[3] = 1;
+      if (move.run) unit.legs[4] = 1;
+      unit.speed = legSpeed(unit);
       routed.push(unit);
     }
   });
   if (move.together && routed.length > 1) {
     // Target arrival = when the longest route finishes at full speed.
-    const ticks = routed.reduce((most, other) => Math.max(most, Math.ceil(remaining(other) / other.maxSpeed)), 1);
+    const ticks = routed.reduce((most, other) => Math.max(most, Math.ceil(remaining(other) / legSpeed(other))), 1);
     const order = world.nextOrder++;
     for (const unit of routed) {
       unit.order = order;
@@ -219,6 +227,41 @@ export function applyMove(world: World, move: MoveCmd): void {
     }
     paceToArriveTogether(world);
   }
+}
+
+export { legSpeed };
+
+/** The player sets these agents to walk or run on their move orders: one
+ *  on its way changes pace now, unless arriving together paces it. */
+export function setPace(world: World, ids: number[], walk: boolean): void {
+  for (const id of ids) {
+    const unit = unitById(world, id);
+    if (!unit || unit.kind !== AGENT) continue;
+    unit.walking = walk ? 1 : 0;
+    if (unit.moving && !unit.order && !unit.chasing) unit.speed = legSpeed(unit);
+  }
+}
+
+/** These agents run the last leg of their routes (the one just ordered). */
+export function hurry(world: World, ids: number[]): void {
+  for (const id of ids) {
+    const unit = unitById(world, id);
+    if (!unit || unit.kind !== AGENT || !unit.moving || unit.legs.length < LEG) continue;
+    unit.legs[unit.legs.length - LEG + 4] = 1;
+    if (!unit.order) unit.speed = legSpeed(unit);
+  }
+  // arriving together: the group's target time is set again at the faster pace
+  const orders = new Set<number>();
+  for (const id of ids) {
+    const unit = unitById(world, id);
+    if (unit && unit.order) orders.add(unit.order);
+  }
+  for (const order of orders) {
+    const group = world.units.filter((unit) => unit.order === order && unit.moving);
+    const ticks = group.reduce((most, unit) => Math.max(most, Math.ceil(remaining(unit) / legSpeed(unit))), 1);
+    for (const unit of group) unit.arriveBy = world.tick + ticks;
+  }
+  paceToArriveTogether(world);
 }
 
 export function remaining(unit: Unit): number {
@@ -236,11 +279,17 @@ export function paceToArriveTogether(world: World): void {
     if (!unit.order || !unit.moving || unit.hold) continue;
     const left = unit.arriveBy - world.tick;
     if (left <= 0) {
-      unit.speed = unit.maxSpeed;
+      unit.speed = legSpeed(unit);
       continue;
     }
-    unit.speed = Math.max(40, Math.min(unit.maxSpeed, Math.ceil(remaining(unit) / left)));
+    unit.speed = Math.max(40, Math.min(legSpeed(unit), Math.ceil(remaining(unit) / left)));
   }
+}
+
+/** True if a leg of the route, not its last, ends at path index i. */
+function legEndsAt(unit: Unit, i: number): boolean {
+  for (let at = 0; at + LEG < unit.legs.length; at += LEG) if (unit.legs[at + 2] === i) return true;
+  return false;
 }
 
 /** The leg ending at path index i, if it is a hold point still to be honoured. */
@@ -408,6 +457,7 @@ export function moveUnit(unit: Unit, map?: GameMap): void {
           unit.pathIdx += 2;
           unit.bestDist = Infinity;
           unit.noProgress = 0;
+          if (unit.walking && !unit.order && legEndsAt(unit, unit.pathIdx)) unit.speed = legSpeed(unit);
           continue;
         }
         if (used > 0) {
@@ -430,6 +480,8 @@ export function moveUnit(unit: Unit, map?: GameMap): void {
       unit.noProgress = 0;
       moved = true;
       if (last) break;
+      // on to the next leg of a player's route: walked or run as that leg was ordered
+      if (unit.walking && !unit.order && legEndsAt(unit, unit.pathIdx)) unit.speed = legSpeed(unit);
       const hk = holdLegAt(unit, unit.pathIdx);
       if (hk >= 0) {
         // a hold point: wait here until released
@@ -612,6 +664,7 @@ export function skipCrowdedWaypoint(unit: Unit): boolean {
       unit.pathIdx = unit.legs[at + 2];
       unit.bestDist = Infinity;
       unit.noProgress = 0;
+      if (unit.walking && !unit.order) unit.speed = legSpeed(unit);
       if (unit.legs[at + 3]) {
         // close enough to a hold point counts as there
         unit.legs[at + 3] = 0;
@@ -626,7 +679,7 @@ export function skipCrowdedWaypoint(unit: Unit): boolean {
 
 export function finishRoute(unit: Unit): void {
   // the route's last point was a hold point: wait for release before any order queued next
-  if (unit.legs.length >= LEG && unit.legs[unit.legs.length - 1]) unit.hold = 2;
+  if (unit.legs.length >= LEG && unit.legs[unit.legs.length - LEG + 3]) unit.hold = 2;
   unit.moving = false;
   unit.path = [];
   unit.legs = [];

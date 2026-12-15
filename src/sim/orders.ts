@@ -13,7 +13,7 @@ import { canHit } from './lineOfFire.ts';
 import { canCarry, setStance, takeDrop } from './loadout.ts';
 import { TILE, nearestWalkable, tileCenter, tileOf } from './map.ts';
 import { dist, idiv } from './math.ts';
-import { applyMove, remaining } from './movement.ts';
+import { applyMove, hurry, remaining, setPace } from './movement.ts';
 import { applyBoard, applyEnter, applyExit, boardSquad, driveCars, stopHere } from './riding.ts';
 import { nextInt } from './rng.ts';
 import { addUnit, unitById } from './spawning.ts';
@@ -125,6 +125,12 @@ export function applyCommand(world: World, command: Command): void {
         const unit = unitById(world, id);
         if (unit && unit.kind === AGENT) unit.nerve = Math.max(0, Math.min(100, Math.floor(command.nerve)));
       }
+      break;
+    case 'pace':
+      setPace(world, command.ids, command.walk);
+      break;
+    case 'hurry':
+      hurry(world, command.ids);
       break;
     case 'stance':
       for (const id of command.ids) {

@@ -273,6 +273,7 @@ describe('lab stations', () => {
 
   it('draws the workings when asked and nothing when not', () => {
     const tune = freshTune();
+    tune.showWorkings = false;
     const run = find(makeStations(), 'Run');
     for (let i = 0; i < 60; i++) run.update(1 / 60, tune);
     expect(run.workings.group.visible).toBe(false);

@@ -295,6 +295,7 @@ body.fold-tl #foldTL, body.fold-tr #foldTR, body.fold-bl #foldBL, body.fold-br #
   <div class="row" id="fmtRow">
     <button id="spacingBtn" title="Spacing (G)">Normal</button>
     <button id="togetherBtn" class="on" title="Arrive together (T)">Together</button>
+    <button id="paceBtn" title="Walk or run: whether the selected agents walk (1.4 m/s) or run (4.4 m/s) when sent somewhere; tap to switch. A double-click (double tap) on a move or waypoint runs that leg anyway (Shift+K)">Running</button>
   </div>
   <div class="row" id="formRow"></div>
   <div class="row" id="brRow"><div class="row" id="squadRow"></div><button id="foldBR" class="fold" data-corner="br"></button></div>
@@ -368,7 +369,8 @@ body.fold-tl #foldTL, body.fold-tr #foldTR, body.fold-bl #foldBL, body.fold-br #
     <h3>Touch</h3>
     <table>
       <tr><td>Tap agent</td><td>Select it. Tap a squad chip to select; long-press a chip to add or remove. Drag a chip onto the map to send just that agent there (or at an enemy, car or body there), keeping the rest of the selection as it was.</td></tr>
-      <tr><td>Tap ground</td><td>Move the selection there, in the current formation. A new tap replaces the target.</td></tr>
+      <tr><td>Tap ground</td><td>Move the selection there, in the current formation. A new tap replaces the target. Tap twice quickly to send them running there (or run that leg of a route), even agents set to walk.</td></tr>
+      <tr><td>Walk / Run</td><td>Sets whether the selected agents walk or run when you send them somewhere (Shift+K). They start out running. A fight, a dash for cover or a frag to get clear of is always run.</td></tr>
       <tr><td>Tap an enemy</td><td>Attack it: the selection closes in until it has a clear shot and keeps firing until it drops.</td></tr>
       <tr><td>Fire here, Guard, Patrol</td><td>With agents selected, press a button (or Y, which steps through the three), then tap a spot. To set the size, press there and keep dragging: the ring follows your finger, and letting go sends the order. A plain tap gives Fire here a 3 m zone and Guard or Patrol a 10 m ring. <b>Fire here</b>: they hold their ground and shoot anything at that spot, even enemies who haven't noticed you, or the spot itself, which pins down whoever is hiding near it (an orange ring marks it). Covert agents open fire too. <b>Guard</b>: they hold the post and fight anything that comes inside the blue ring, then go back. Covert guards still hold fire at enemies outside the ring. <b>Patrol</b>: they keep walking the yellow ring, spread out around it, and stop to fight when something shows up (Covert patrols hold fire and keep walking). Any move, Stop or attack order ends it.</td></tr>
       <tr><td>Time to think</td><td>The first time an enemy comes into sight (one that is hunting you, or any gang member while an agent is out of Covert), or one of your agents is hit, two quick beeps mark the start of the fight. Settings > When a fight starts can instead pause the game once for that fight, with an amber Paused bar until you press ▶ Carry on, or drop it to quarter speed. Enemies take 1.2 to 1.8 seconds to react when they first spot you (less than half that in a compound's core). Buildings between the camera and your agents, or a fight near them, fade to see-through.</td></tr>
@@ -419,7 +421,7 @@ body.fold-tl #foldTL, body.fold-tr #foldTR, body.fold-bl #foldBL, body.fold-br #
       <tr><td>Ctrl + click / Ctrl + drag</td><td>With agents selected: the same as the right button. Click to send them; drag from the spot to set the facing, and drag further out to set the formation's width too. Add Shift to add it to the route as a waypoint. Ctrl + click on an agent adds or removes it.</td></tr>
       <tr><td>Ctrl + Shift + click (Mac: Cmd + Shift + click too)</td><td>Add a hold point: they wait there until released.</td></tr>
       <tr><td>Left drag</td><td>Selection box (Shift adds).</td></tr>
-      <tr><td>Right click / right drag</td><td>Move / move with facing; a longer drag also sets the formation's width. Right drag with nothing selected pans.</td></tr>
+      <tr><td>Right click / right drag</td><td>Move / move with facing; a longer drag also sets the formation's width. Right drag with nothing selected pans. Double right click (or double left click, with left click set to move) runs them there.</td></tr>
       <tr><td>Space + drag, Cmd + drag, or middle drag</td><td>Pan: grab the map and drag it. Ctrl + drag pans too while nobody is selected.</td></tr>
       <tr><td>Alt + drag, or Shift + middle drag</td><td>Rotate and tilt.</td></tr>
       <tr><td>Wheel</td><td>Tilt: scroll up to look from above, down to lower towards a side view.</td></tr>

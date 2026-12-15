@@ -4,8 +4,9 @@
 
 import type { Formation } from './formation.ts';
 
-/** Route legs stride: [x, y, endIdx, hold]. */
-export const LEG = 4;
+/** Route legs stride: [x, y, endIdx, hold, run]; run 1 means that leg is run
+ *  even by an agent set to walk. */
+export const LEG = 5;
 
 export interface MoveCmd {
   t: 'move';
@@ -24,6 +25,24 @@ export interface MoveCmd {
   queue?: boolean;
   /** A hold point: the units wait here until released before going on. */
   hold?: boolean;
+  /** Run there (a double-click), even agents set to walk. */
+  run?: boolean;
+}
+
+/** Agents run the last leg of their route (a double-click on a move order
+ *  or waypoint): the single click already sent them. */
+export interface HurryCmd {
+  t: 'hurry';
+  tick?: number;
+  ids: number[];
+}
+
+/** Agents: walk (true) or run (false) on their move orders from now on. */
+export interface PaceCmd {
+  t: 'pace';
+  tick?: number;
+  ids: number[];
+  walk: boolean;
 }
 
 /** The nearest of these agents fetches the listed weapons, one after another (a pick-up list). */
@@ -211,6 +230,8 @@ export type Command =
   | SpawnCmd
   | EventCmd
   | StanceCmd
+  | PaceCmd
+  | HurryCmd
   | NerveCmd
   | AttackCmd
   | PickupCmd

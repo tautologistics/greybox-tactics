@@ -3,13 +3,14 @@
 // bouncing as the animation lab's Grenade settings say (bounce energy kept, speed kept per
 // bounce, rolling slow-down; animLab/grenadeBounce.ts), then lies there until it goes off.
 // A sticky bomb doesn't bounce, and once stuck to someone or a car is drawn on them, at
-// chest or bonnet height. A planted charge is a small dark box with a light on top, red and
+// chest or bonnet height; one that hit a wall is drawn on it at chest height. A planted charge is a small dark box with a light on top, red and
 // blinking faster as a timed one runs down, green and slow for a remote one. Each explosion
 // (a grenade's, a charge's or a car's) gives a big orange flash and a burst of light, and a flashbang a bigger, brighter white
 // one; a smoke cloud is a cluster of soft grey puffs that swells as it spreads and shrinks
 // away as it thins.
 // With fog on, grenades, flashes and clouds out of the squad's sight aren't drawn: the
-// explosion is heard, not seen. A cloud is drawn if its centre or any point just outside its
+// explosion is heard, not seen. The squad's own charges are the exception: it knows where
+// they are, so a charge's box and its blast are drawn wherever it is. A cloud is drawn if its centre or any point just outside its
 // rim is in sight: smoke stops the squad's sight at its edge, so its inside never is.
 
 import * as THREE from 'three';
@@ -37,6 +38,8 @@ const BODY_COLOURS = [0x56683e, 0x9aa0a8, 0xd4dce8, 0xd8762a];
 /** Height (m) a sticky bomb is drawn at on a person and on a car. */
 const STUCK_ON_PERSON = 1.15;
 const STUCK_ON_CAR = 1.0;
+/** How high up a wall a sticky bomb sticks, m above the thrower's floor. */
+const STUCK_ON_WALL = 1.3;
 /** Planted charges: the most drawn, the box's size (m), and its light's blinks a second:
  *  a remote charge's, and a timed one's from when it is set to its last moment. */
 const CHARGES_MAX = 16;
@@ -50,6 +53,8 @@ const LIGHT_REMOTE = 0x40ff70;
 const LIGHT_OFF = 0x202020;
 /** Blast flash: sprites alive at once, how long one shows (s), its size (m). */
 const BLASTS = 8;
+/** Ticks a flashbang or charge is remembered after the sim drops it, to match its blast. */
+const SPOT_KEEP = 4;
 const BLAST_LIFE = 0.35;
 const BLAST_SIZE = 7;
 /** Blast light: peak brightness, reach (m) and seconds to die away. */
@@ -107,9 +112,11 @@ export class GrenadeView {
   private blastAge = new Float32Array(BLASTS).fill(99);
   /** 1 where the flash in that slot is a flashbang's (white and bigger), else 0. */
   private blastWhite = new Uint8Array(BLASTS);
-  /** Flashbangs on the ground or in the air, by where they will go off and when, so the
-   *  explosion incident each one makes can be told from a frag's. */
-  private flashSpots: { x: number; y: number; goes: number }[] = [];
+  /** Flashbangs and charges seen lately, by where they will go off and when, so the
+   *  explosion incident each one makes can be told from a frag's. Kept a few ticks
+   *  after they go: the sim drops a throw the tick it goes off, before this sees the
+   *  incident it made. */
+  private blastSpots = new Map<number, { x: number; y: number; goes: number; charge: boolean; seen: number }>();
   private nextBlast = 0;
   private lights: THREE.PointLight[] = [];
   private nextLight = 0;
@@ -158,11 +165,12 @@ export class GrenadeView {
     const visible = (x: number, y: number): boolean => !fogged || inSquadSight(world, x, y);
     const now = world.tick + alpha;
     let count = 0;
-    this.flashSpots.length = 0;
+    for (const [id, spot] of this.blastSpots) if (spot.seen < world.tick - SPOT_KEEP || spot.seen > world.tick) this.blastSpots.delete(id);
     let charges = 0;
     for (const thrown of world.throws) {
-      if (thrown.kind === FLASHBANG) this.flashSpots.push({ x: thrown.x, y: thrown.y, goes: thrown.goes });
-      if (thrown.kind === CHARGE_TIMED || thrown.kind === CHARGE_REMOTE) {
+      const charge = thrown.kind === CHARGE_TIMED || thrown.kind === CHARGE_REMOTE;
+      if (thrown.kind === FLASHBANG || charge) this.blastSpots.set(thrown.id, { x: thrown.x, y: thrown.y, goes: thrown.goes, charge, seen: world.tick });
+      if (charge) {
         // the squad knows where its own charges are, fog or not
         if (charges < CHARGES_MAX) this.drawCharge(charges++, thrown.kind === CHARGE_TIMED, thrown.x, thrown.y, now - thrown.at, thrown.goes - thrown.at);
         continue;
@@ -171,8 +179,14 @@ export class GrenadeView {
       if (!visible(thrown.x, thrown.y) && !visible(thrown.x0, thrown.y0)) continue;
       const thrower = unitById(world, thrown.by);
       const startY = (thrower && thrower.layer ? standY(world.map, thrower.layer, thrown.x0, thrown.y0) : 0) + 1.6;
+      // a sticky bomb that hit a wall ends its flight on the wall, not the ground
+      const endY = thrown.wall ? startY - 1.6 + STUCK_ON_WALL : 0.11;
       let x: number, y: number, z: number;
-      if (thrown.kind === STICKY_BOMB && now >= thrown.touch && (thrown.on || thrown.car)) {
+      if (thrown.wall && now >= thrown.touch) {
+        x = mm(thrown.x);
+        y = endY;
+        z = mm(thrown.y);
+      } else if (thrown.kind === STICKY_BOMB && now >= thrown.touch && (thrown.on || thrown.car)) {
         const host = thrown.on ? unitById(world, thrown.on) : undefined;
         x = mm(thrown.x);
         z = mm(thrown.y);
@@ -198,7 +212,7 @@ export class GrenadeView {
         const length = Math.hypot(thrown.downX - thrown.x0, thrown.downY - thrown.y0) / 1000;
         x = mm(thrown.x0 + (thrown.downX - thrown.x0) * t);
         z = mm(thrown.y0 + (thrown.downY - thrown.y0) * t);
-        y = startY * (1 - t) + 0.11 * t + 4 * Math.max(ARC_MIN, length * ARC_PER_METRE) * t * (1 - t);
+        y = startY * (1 - t) + endY * t + 4 * Math.max(ARC_MIN, length * ARC_PER_METRE) * t * (1 - t);
       }
       this.bodies.setMatrixAt(count, scratch.matrix.compose(scratch.pos.set(x, y, z), scratch.quat.identity(), scratch.scale.set(1, 1, 1)));
       this.bodies.setColorAt(count++, scratch.color.setHex(BODY_COLOURS[thrown.kind] ?? BODY_COLOURS[FRAG]));
@@ -271,8 +285,16 @@ export class GrenadeView {
       if (incident.kind !== BOOM || incident.id <= this.lastBlastId) continue;
       newest = Math.max(newest, incident.id);
       // only fresh ones: a restored save shouldn't replay old explosions
-      if (world.tick - incident.tick > 2 || !visible(incident.x, incident.y)) continue;
-      const white = this.flashSpots.some((spot) => spot.x === incident.x && spot.y === incident.y && Math.abs(spot.goes - incident.tick) <= 2);
+      if (world.tick - incident.tick > 2) continue;
+      let white = false;
+      let ours = false;
+      for (const spot of this.blastSpots.values()) {
+        if (spot.x !== incident.x || spot.y !== incident.y) continue;
+        // a remote charge's goes was NEVER until detonated: match it by place alone
+        if (spot.charge) ours = true;
+        else if (Math.abs(spot.goes - incident.tick) <= 2) white = true;
+      }
+      if (!ours && !visible(incident.x, incident.y)) continue;
       const i = this.nextBlast++ % BLASTS;
       this.blastAt.set([mm(incident.x), 1.2, mm(incident.y)], i * 3);
       this.blastAge[i] = 0;

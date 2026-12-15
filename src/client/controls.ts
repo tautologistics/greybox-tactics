@@ -4,7 +4,7 @@
 import { type Formation, unitById, FORMATIONS, slotOffsets } from '../sim/index.ts';
 import { $ } from './dom.ts';
 import { selected, canvas, scene, SPACING_NAMES, rig, SPACINGS } from './stage.ts';
-import { orderAt, inMap, previewFor, orderMove, syncHoldBtn, stopSelected, toggleHold, armHoldPoint, setStance, setNerve, armDuty, armThrow, grenadesLeft, detonateCharges } from './orders.ts';
+import { orderAt, inMap, previewFor, orderMove, syncHoldBtn, stopSelected, toggleHold, armHoldPoint, setStance, setNerve, armDuty, armThrow, grenadesLeft, detonateCharges, selectionWalks, togglePace } from './orders.ts';
 import { game } from './state.ts';
 import { toast, jumpToAlert } from './status.ts';
 import { agentList, toggleSelected, setSelection, withGroup, focusSelection, setSubgroup, subgroup, refreshSubgroups } from './selection.ts';
@@ -188,6 +188,9 @@ export function refreshButtons(): void {
   );
   $('spacingBtn').textContent = SPACING_NAMES[game.spacingIdx];
   $('togetherBtn').classList.toggle('on', game.together);
+  const walking = selectionWalks();
+  $('paceBtn').textContent = walking ? 'Walking' : 'Running';
+  $('paceBtn').classList.toggle('on', walking);
   $('followBtn').classList.toggle('on', game.follow);
   $('boxBtn').classList.toggle('on', game.boxArmed);
   $('routeBtn').classList.toggle('on', game.routeArmed);
@@ -317,6 +320,7 @@ export function setupControls(): void {
     game.spacingIdx = (game.spacingIdx + 1) % SPACINGS.length;
     refreshButtons();
   });
+  $('paceBtn').addEventListener('click', togglePace);
   $('togetherBtn').addEventListener('click', () => {
     game.together = !game.together;
     refreshButtons();

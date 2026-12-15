@@ -793,3 +793,12 @@ Chris (14:53Z): the pivot and foot out came too late, the runner leaning back "l
 - The body turns quickly at first, half round as the other foot lands; the lean toward the way out grows with the turn, so side-on it is to the side.
 - Below Pivot above (2.5 m/s) the shuttle stops and steps round in three steps. Its Top speed is now its own setting, the gait blended from Walk to Run, so the walking turn can be seen.
 - Corners turning more than Pivot corners over (140°: the 150° one) are pivots when running faster than Pivot above, braking in and speeding up out at the shuttle's rates.
+
+## 2026-12-15 Sticky bombs stick to walls; planters walk back; walk or run
+Chris: "sticky bombs don't actually stick to walls ... Whatever's clicked should be what it tries to stick to, as long as the agent can throw it that far"; "the agent just stood there after placing the bomb ... the default behavior should be to return to the previous position after placing a timer or remote"; "double-clicking should indicate that they should run or sprint to that location ... a button or something on an agent and or a squad to indicate whether they should be walking or running"; and lab settings "use these body shape settings going forward".
+- A sticky bomb meeting a wall (a tile taller than GRENADE.over on the line, or the clicked tile if blocked at all) sticks 0.15 m in front of the face (Throw.wall), grabbing nobody. Range is checked first, so an out-of-range wall isn't reached.
+- The planter who had to walk to the spot walks back to where it stood when ordered (plantBackX/Y), at its walk or run setting; planting within reach stays put.
+- The "timed charge never blew up" report: the sim did blow it (tested), but with fog on the blast was drawn only in the squad's sight while the charge box is drawn everywhere. The squad's own charge blasts are now drawn anywhere. Flashbang/charge spots are kept a few ticks after the sim drops the throw, which also makes the white flashbang flash match (it never could: the throw was gone the tick its incident appeared).
+- Walk or run: Unit.walking (agents run by default), AGENT_WALK 1.4 m/s (the lab's walk). Route legs gained a run flag (LEG 5); saves carry legStride and older 4-number legs are padded. A double-click is the hurry command marking the last leg run, so it works for plain moves and waypoints alike. Only move and plant orders use the setting; combat movement always runs.
+- Lab defaults: torso far-end diameter 33 cm (was 37.5) and Show workings on, the only two differences from Chris's settings.
+

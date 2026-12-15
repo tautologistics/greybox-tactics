@@ -8,7 +8,7 @@ import { isBlocked, tileOf } from './map.ts';
 import { dist, idiv } from './math.ts';
 import { nextLoot } from './orders.ts';
 import { stopHere } from './riding.ts';
-import { AGENT, AGENT_SPEED, setPost, type Unit, typeOf } from './unit.ts';
+import { AGENT, AGENT_SPEED, legSpeed, setPost, type Unit, typeOf } from './unit.ts';
 import type { Drop, SquadMember, World } from './worldState.ts';
 
 /** Give an agent or hostile its health and the next weapon in its type's rotation. */
@@ -30,7 +30,7 @@ export function setStance(unit: Unit, stance: number): void {
   if (!st) return;
   unit.stance = stance;
   unit.maxSpeed = idiv(idiv(AGENT_SPEED * st.speed, 100) * speedPct(unit), 100);
-  if (!unit.order) unit.speed = unit.maxSpeed;
+  if (!unit.order) unit.speed = legSpeed(unit);
 }
 
 // ---------------------------------------------------------------- agent builds

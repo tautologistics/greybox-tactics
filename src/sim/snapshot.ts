@@ -3,7 +3,7 @@
 
 import { DEFAULT_STANCE } from '../content/combat.ts';
 import { VEHICLE } from '../content/vehicles.ts';
-import type { Command } from './commands.ts';
+import { type Command, LEG } from './commands.ts';
 import { fullMags } from './loadout.ts';
 import { tileOf } from './map.ts';
 import { generateMap } from './mapGen.ts';
@@ -140,6 +140,9 @@ export function hashWorld(world: World): string {
     hasher.int(unit.plantX);
     hasher.int(unit.plantY);
     hasher.int(unit.planting);
+    hasher.int(unit.plantBackX);
+    hasher.int(unit.plantBackY);
+    hasher.int(unit.walking);
     hasher.int(unit.dazed);
     hasher.int(unit.wanted);
     hasher.int(unit.layer);
@@ -187,6 +190,7 @@ export function hashWorld(world: World): string {
     hasher.int(thrown.goes);
     hasher.int(thrown.on);
     hasher.int(thrown.car);
+    hasher.int(thrown.wall);
   }
   for (const cloud of world.clouds) {
     hasher.int(cloud.x);
@@ -232,6 +236,14 @@ export function hashWorld(world: World): string {
   return hasher.hex();
 }
 
+/** Route legs saved with `from` numbers each, padded out (or cut) to LEG. */
+function restride(legs: number[], from: number): number[] {
+  if (from === LEG) return legs;
+  const out: number[] = [];
+  for (let at = 0; at + from <= legs.length; at += from) for (let i = 0; i < LEG; i++) out.push(i < from ? legs[at + i] : 0);
+  return out;
+}
+
 export interface Snapshot {
   opts: Required<WorldOptions>;
   tick: number;
@@ -271,6 +283,8 @@ export interface Snapshot {
   posture?: number[];
   calls?: EmsCall[];
   throws?: Throw[];
+  /** Numbers per route leg (LEG) when saved: saves from before the run flag have 4. */
+  legStride?: number;
   clouds?: Cloud[];
   nextThrow?: number;
 }
@@ -314,6 +328,7 @@ export function snapshot(world: World): Snapshot {
       posture: world.posture,
       calls: world.calls,
       throws: world.throws,
+      legStride: LEG,
       clouds: world.clouds,
       nextThrow: world.nextThrow,
     }),
@@ -337,7 +352,7 @@ export function restore(snapshot: Snapshot): World {
     rng: Uint32Array.from(copy.rng),
     units: copy.units.map((other) => ({
       ...other,
-      legs: other.legs ?? [],
+      legs: restride(other.legs ?? [], copy.legStride ?? 4),
       bestDist: other.bestDist ?? Infinity,
       mood: other.mood ?? CALM,
       react: other.react ?? 0,
@@ -381,6 +396,9 @@ export function restore(snapshot: Snapshot): World {
       plantX: other.plantX ?? 0,
       plantY: other.plantY ?? 0,
       planting: other.planting ?? 0,
+      plantBackX: other.plantBackX ?? -1,
+      plantBackY: other.plantBackY ?? -1,
+      walking: other.walking ?? 0,
       dazed: other.dazed ?? 0,
       busyTick: other.busyTick ?? -1000,
       wanted: other.wanted ?? -1,
@@ -451,7 +469,7 @@ export function restore(snapshot: Snapshot): World {
     nextGang: copy.nextGang ?? 901,
     posture: copy.posture ? [...copy.posture] : [1, 1],
     calls: copy.calls ?? [],
-    throws: (copy.throws ?? []).map((thrown) => ({ ...thrown, on: thrown.on ?? 0, car: thrown.car ?? 0, ox: thrown.ox ?? 0, oy: thrown.oy ?? 0 })),
+    throws: (copy.throws ?? []).map((thrown) => ({ ...thrown, on: thrown.on ?? 0, car: thrown.car ?? 0, ox: thrown.ox ?? 0, oy: thrown.oy ?? 0, wall: thrown.wall ?? 0 })),
     clouds: copy.clouds ?? [],
     nextThrow: copy.nextThrow ?? 1,
   };

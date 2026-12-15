@@ -1,7 +1,8 @@
 // Grenades and charges: throwing frags, smoke, flashbangs and sticky bombs at
-// a spot, their flight and landing, a sticky bomb sticking to whoever or
-// whatever it comes down on, agents walking to a spot to plant a timed or
-// remote charge, people running clear of a landed frag, the blasts, a
+// a spot, their flight and landing, a sticky bomb sticking to the wall it hits
+// or to whoever or whatever it comes down on, agents walking to a spot to
+// plant a timed or remote charge and walking back, people running clear of a
+// landed frag, the blasts, a
 // flashbang's daze, smoke clouds coming and going, and gang members lobbing a
 // frag at agents who ducked out of sight.
 // The tick's grenade pass runs just before combat, so a cloud that starts this
@@ -15,12 +16,12 @@ import { applyDamage } from './fighting.ts';
 import { floorOf } from './lineOfFire.ts';
 import { inBounds, tileCenter, tileOf } from './map.ts';
 import { ONE, dist, idiv, normalize } from './math.ts';
-import { routeUnit } from './movement.ts';
+import { legSpeed, routeUnit } from './movement.ts';
 import { pathLength } from './path.ts';
 import { stopHere } from './riding.ts';
 import { nextInt } from './rng.ts';
 import { unitById } from './spawning.ts';
-import { AGENT, CIVILIAN, CIV_RUN, HOSTILE, POLICE, type Unit } from './unit.ts';
+import { AGENT, CIVILIAN, CIV_RUN, HOSTILE, POLICE, setPost, type Unit } from './unit.ts';
 import { onCar, vehicleById } from './vehicle.ts';
 import { smokeBlocks } from './smoke.ts';
 import { CHARGE_REMOTE, CHARGE_TIMED, FLASHBANG, FRAG, NEVER, SMOKE_GRENADE, STICKY_BOMB, type Throw, type World } from './worldState.ts';
@@ -120,6 +121,64 @@ export function rollTo(world: World, x0: number, y0: number, x: number, y: numbe
   }
 }
 
+/** How far in front of a wall face a sticky bomb stuck to it sits, mm: on
+ *  the open side, so its blast starts in the street. */
+const WALL_GAP = 150;
+
+/** Where a sticky bomb thrown from (x0, y0) on a floor this high
+ *  (decimetres) at (x, y) hits a wall: the first tile on the way that is
+ *  taller than GRENADE.over above that floor, or the aimed-at tile itself if
+ *  it is blocked at all (a crate or low wall that was clicked). Writes the
+ *  point WALL_GAP in front of the face it meets to `out`. False if it meets
+ *  none (it comes down as any grenade does). */
+export function wallSpot(world: World, x0: number, y0: number, floor: number, x: number, y: number, out: { x: number; y: number }): boolean {
+  const map = world.map;
+  let tx = tileOf(x0);
+  let ty = tileOf(y0);
+  const tx1 = tileOf(x);
+  const ty1 = tileOf(y);
+  const dx = Math.abs(tx1 - tx);
+  const dy = -Math.abs(ty1 - ty);
+  const sx = tx < tx1 ? 1 : -1;
+  const sy = ty < ty1 ? 1 : -1;
+  let err = dx + dy;
+  let first = true;
+  for (;;) {
+    if (!inBounds(map, tx, ty)) return false;
+    const i = ty * map.w + tx;
+    const end = tx === tx1 && ty === ty1;
+    if (!first && map.blocked[i] && (end || map.height[i] > floor + GRENADE.over)) return faceHit(x0, y0, x, y, tx, ty, out);
+    if (end) return false;
+    first = false;
+    const e2 = 2 * err;
+    if (e2 >= dy) {
+      err += dy;
+      tx += sx;
+    }
+    if (e2 <= dx) {
+      err += dx;
+      ty += sy;
+    }
+  }
+}
+
+/** Where the line from (x0, y0) toward (x, y) first enters tile (tx, ty),
+ *  backed off WALL_GAP along the line. Writes to `out`; always true. */
+function faceHit(x0: number, y0: number, x: number, y: number, tx: number, ty: number, out: { x: number; y: number }): boolean {
+  const ex = x - x0;
+  const ey = y - y0;
+  const length = Math.max(1, dist(x0, y0, x, y));
+  // the latest of the entry crossings on each axis, as a share of the line (out of ONE)
+  let enter = 0;
+  if (ex !== 0) enter = Math.max(enter, idiv(((ex > 0 ? tx * 1000 : (tx + 1) * 1000) - x0) * ONE, ex));
+  if (ey !== 0) enter = Math.max(enter, idiv(((ey > 0 ? ty * 1000 : (ty + 1) * 1000) - y0) * ONE, ey));
+  // the line may be aimed at a point short of the tile it ends in: go as far as the tile
+  const along = Math.max(0, idiv(enter * length, ONE) - WALL_GAP);
+  out.x = x0 + idiv(ex * along, length);
+  out.y = y0 + idiv(ey * along, length);
+  return true;
+}
+
 /** (x, y) brought within GRENADE.range of the thrower, along the same line. */
 function inReach(unit: Unit, x: number, y: number): [number, number] {
   const distance = dist(unit.x, unit.y, x, y);
@@ -152,14 +211,16 @@ export function throwGrenade(world: World, unit: Unit, kind: number, x: number, 
     x += nextInt(world.rng, 2 * off + 1) - off;
     y += nextInt(world.rng, 2 * off + 1) - off;
   }
-  if (!landingSpot(world, unit.x, unit.y, floorOf(world, unit), x, y, spot)) return false;
+  const floor = floorOf(world, unit);
+  const onWall = kind === STICKY_BOMB && wallSpot(world, unit.x, unit.y, floor, x, y, spot);
+  if (!onWall && !landingSpot(world, unit.x, unit.y, floor, x, y, spot)) return false;
   const thrown = dist(unit.x, unit.y, spot.x, spot.y);
   const at = world.tick + GRENADE.windup;
   const touch = at + Math.max(6, idiv(thrown, Math.max(1, GRENADE.speed)));
   if (kind === STICKY_BOMB) {
-    // no bounce or roll: it sticks where it comes down (stickStep)
+    // no bounce or roll: it sticks to the wall it hits or where it comes down (stickStep)
     unit.stickies--;
-    world.throws.push({ id: world.nextThrow++, kind, by: unit.id, x0: unit.x, y0: unit.y, downX: spot.x, downY: spot.y, touch, x: spot.x, y: spot.y, at, lands: touch, goes: touch + STICKY.fuse, on: 0, car: 0, ox: 0, oy: 0 });
+    world.throws.push({ id: world.nextThrow++, kind, by: unit.id, x0: unit.x, y0: unit.y, downX: spot.x, downY: spot.y, touch, x: spot.x, y: spot.y, at, lands: touch, goes: touch + STICKY.fuse, on: 0, car: 0, ox: 0, oy: 0, wall: onWall ? 1 : 0 });
     afterThrow(world, unit);
     return true;
   }
@@ -174,7 +235,7 @@ export function throwGrenade(world: World, unit: Unit, kind: number, x: number, 
   else if (kind === FLASHBANG) unit.flashes--;
   else unit.smokes--;
   const lands = touch + idiv(dist(spot.x, spot.y, rest.x, rest.y), Math.max(1, GRENADE.rollSpeed));
-  world.throws.push({ id: world.nextThrow++, kind, by: unit.id, x0: unit.x, y0: unit.y, downX: spot.x, downY: spot.y, touch, x: rest.x, y: rest.y, at, lands, goes: kind === FRAG ? lands + GRENADE.fuse : kind === FLASHBANG ? lands + FLASH.fuse : lands, on: 0, car: 0, ox: 0, oy: 0 });
+  world.throws.push({ id: world.nextThrow++, kind, by: unit.id, x0: unit.x, y0: unit.y, downX: spot.x, downY: spot.y, touch, x: rest.x, y: rest.y, at, lands, goes: kind === FRAG ? lands + GRENADE.fuse : kind === FLASHBANG ? lands + FLASH.fuse : lands, on: 0, car: 0, ox: 0, oy: 0, wall: 0 });
   afterThrow(world, unit);
   return true;
 }
@@ -343,12 +404,14 @@ function chargeBlast(world: World, thrown: Throw): void {
 }
 
 /**
- * A sticky bomb: as it comes down it sticks to the nearest living person
+ * A sticky bomb: one that hit a wall stays on it. Otherwise, as it comes
+ * down it sticks to the nearest living person
  * (not the thrower) within STICKY.grab of where it hits, or else to a car it
  * hits; from then on it goes where they go. A person's bomb stays with their
  * body; one whose person or car has gone (taken off the map) stays put.
  */
 function stickStep(world: World, thrown: Throw): void {
+  if (thrown.wall) return;
   if (world.tick === thrown.touch) {
     let best: Unit | null = null;
     let bd: number = STICKY.grab;
@@ -409,13 +472,21 @@ export function orderPlant(world: World, ids: number[], mode: number, x: number,
     }
   }
   if (!best) return false;
+  // where to walk back to once it is set: where they stand now
+  const backX = best.x;
+  const backY = best.y;
   if (bd > CHARGE.reach) {
     best.goalFx = 0;
     best.goalFy = 0;
     best.repaths = 0;
     best.order = 0;
     if (!routeUnit(world, best, x, y)) return false;
-    best.speed = best.maxSpeed;
+    best.speed = legSpeed(best);
+    best.plantBackX = backX;
+    best.plantBackY = backY;
+  } else {
+    best.plantBackX = -1;
+    best.plantBackY = -1;
   }
   best.plant = mode;
   best.plantX = x;
@@ -424,10 +495,12 @@ export function orderPlant(world: World, ids: number[], mode: number, x: number,
   return true;
 }
 
-/** Stop going to plant a charge. */
+/** Stop going to plant a charge (and forget walking back). */
 export function callOffPlant(unit: Unit): void {
   unit.plant = 0;
   unit.planting = 0;
+  unit.plantBackX = -1;
+  unit.plantBackY = -1;
 }
 
 /**
@@ -464,14 +537,22 @@ function plantStep(world: World): void {
   }
 }
 
-/** The charge is set at the spot. */
+/** The charge is set at the spot, and the planter walks back to where they
+ *  were when ordered to plant it (if they had to go somewhere to plant it). */
 function setCharge(world: World, unit: Unit): void {
   const timed = unit.plant === 1;
   const x = unit.plantX;
   const y = unit.plantY;
-  world.throws.push({ id: world.nextThrow++, kind: timed ? CHARGE_TIMED : CHARGE_REMOTE, by: unit.id, x0: x, y0: y, downX: x, downY: y, touch: world.tick, x, y, at: world.tick, lands: world.tick, goes: timed ? world.tick + CHARGE.timer : NEVER, on: 0, car: 0, ox: 0, oy: 0 });
+  world.throws.push({ id: world.nextThrow++, kind: timed ? CHARGE_TIMED : CHARGE_REMOTE, by: unit.id, x0: x, y0: y, downX: x, downY: y, touch: world.tick, x, y, at: world.tick, lands: world.tick, goes: timed ? world.tick + CHARGE.timer : NEVER, on: 0, car: 0, ox: 0, oy: 0, wall: 0 });
   unit.charges--;
+  const backX = unit.plantBackX;
+  const backY = unit.plantBackY;
   callOffPlant(unit);
+  if (backX < 0) return;
+  unit.repaths = 0;
+  if (!routeUnit(world, unit, backX, backY)) return;
+  unit.speed = legSpeed(unit);
+  setPost(unit, backX, backY);
 }
 
 /** The player sets off every remote charge their agents have planted: they

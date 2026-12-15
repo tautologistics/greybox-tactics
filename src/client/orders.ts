@@ -103,6 +103,21 @@ export function setStance(stance: number): void {
   toast(`${STANCES[stance].label}${selected.size ? '' : ' (select agents to apply)'}`);
 }
 
+/** True if every living selected agent is set to walk. */
+export function selectionWalks(): boolean {
+  const sel = [...selected].map((id) => unitById(game.world, id)).filter((unit) => unit && unit.hp > 0);
+  return sel.length > 0 && sel.every((unit) => unit!.walking);
+}
+
+/** Switch the selected agents between walking and running on their move orders. */
+export function togglePace(): void {
+  if (!selected.size) return toast('Select agents to set them walking or running');
+  const walk = !selectionWalks();
+  issue(game.world, { t: 'pace', ids: [...selected].sort((a, b) => a - b), walk });
+  refreshButtons();
+  toast(walk ? 'Walking: a double-click still runs them there' : 'Running');
+}
+
 /** Set how much risk the selected agents take in a fight (NERVE_STEPS). */
 export function setNerve(nerve: number): void {
   game.nerve = nerve;
@@ -268,6 +283,10 @@ export function syncDetonateBtn(): void {
   button.classList.toggle('dim', !count);
 }
 
+/** A second move order this soon (ms) and this close (m) to the last is a double-click: run. */
+const DOUBLE_MS = 400;
+const DOUBLE_M = 1.5;
+
 export function orderMove(x: number, z: number, facing?: [number, number], queue = false): void {
   if (selected.size === 0 || !inMap(x, z)) return;
   if (game.throwArmed) return giveThrow(x, z);
@@ -282,6 +301,17 @@ export function orderMove(x: number, z: number, facing?: [number, number], queue
   }
   if (game.routeArmed) game.routeFresh = false;
   if ([...selected].some((id) => (unitById(game.world, id)?.ride ?? 0) < 0)) toast('Riders get off at the station nearest there, then walk');
+  // a second click on the spot just ordered, quickly: run there instead
+  const now = performance.now();
+  const last = game.lastMove;
+  game.lastMove = { t: now, x, z };
+  if (!facing && now - last.t < DOUBLE_MS && Math.hypot(x - last.x, z - last.z) < DOUBLE_M) {
+    game.lastMove.t = 0;
+    issue(game.world, { t: 'hurry', ids: [...selected].sort((a, b) => a - b) });
+    scene.flashMarker(x, z);
+    toast('Running there');
+    return;
+  }
   const hold = game.holdPtArmed || game.holdMod;
   game.holdMod = false;
   const plan = previewFor(x, z, facing, queue);

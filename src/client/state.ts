@@ -88,6 +88,8 @@ export const game = {
   multiBase: null as { mx: number; my: number; d: number; a: number } | null,
   panSamples: [] as { t: number; dx: number; dz: number }[],
   lastTap: { t: 0, id: -1 as number | null } as { t: number; id: number | null; },
+  /** The last plain move order (when, and where in metres), so a second one on the spot is a double-click. */
+  lastMove: { t: 0, x: 0, z: 0 } as { t: number; x: number; z: number },
   mouseIn: false as boolean,
   spaceHeld: false as boolean,
   /** Ctrl (or Cmd) as the keyboard last reported it: a fallback for browsers whose pointer events drop the flag. */

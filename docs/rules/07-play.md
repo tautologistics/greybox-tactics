@@ -272,17 +272,21 @@ Why: "The Tune behaviour panel writes straight into the exported content objects
 
 Code: src/client/tuning.ts (addTunable, TUNABLES, setShown, changes, PRESETS, applyPreset, applyChanges), src/client/sheets.ts (renderTuning, setupSheets), src/client/settings.ts (loadTuning, saveTuning).
 
-## 7.7 Formations, spacing and arrive-together (the controls)
+## 7.7 Formations, spacing, arrive-together and walk or run (the controls)
 
 These pick how a move order is laid out; the movement chapter covers what they do in the sim.
 - Formation: Line (Z), Wedge (X), Column (C), Box (V), Spread (B), or the formation buttons (each drawn as a dot icon). Default Wedge. Toast "Formation: <name>".
 - Spacing: the Spacing button or G cycles Tight 1 m, Normal 1.5 m, Loose 2.2 m (**hard-coded** `SPACINGS`, src/client/stage.ts). Default Normal.
 - Arrive together: the Together button or T toggles; default on.
+- Walk or run: the button beside Together reads "Running", or "Walking" (lit) when every selected living agent is set to walk; a press or Shift+K sets them all to run if all walk, else all to walk (a logged pace command). Toast "Walking: a double-click still runs them there" or "Running"; with nobody selected, "Select agents to set them walking or running". Agents start out running.
+- Double-click: a second move order (a tap, or a click that moves) within 0.4 s and 1.5 m of the last plain move or waypoint runs the selection there instead of ordering again (a logged hurry command; toast "Running there"). A facing drag is never a double-click. Chapter 2 (2.4) covers what walking and running do.
 - A facing drag longer than 2.5 m with two or more agents selected overrides the spacing so the formation's frontage is twice the drag, clamped to 0.7 to 6 m between agents (src/client/pointerInput.ts, spacingForDrag). The tag under the screen then reads "Width set: X m apart. Release to send".
 
 Why: "The facing drag's length past 2.5 m sets the spacing so the formation's frontage is twice the drag (clamped 0.7 to 6 m spacing); the arrow tip marks the end of the line. Short drags keep the Spacing setting. Client only." (decisions, 2026-12-13).
 
-Code: src/client/controls.ts (setupControls), src/client/keyboard.ts, src/client/pointerInput.ts (spacingForDrag), src/client/orders.ts (makeCmd).
+Why (walk or run): Chris, 2026-12-15, "when setting waypoints, I think double-clicking should indicate that they should run or sprint to that location. I think it'd also be good to have a button or something on an agent and or a squad to indicate whether they should be walking or running."
+
+Code: src/client/controls.ts (setupControls, refreshButtons), src/client/keyboard.ts, src/client/pointerInput.ts (spacingForDrag), src/client/orders.ts (makeCmd, orderMove, togglePace, selectionWalks).
 
 ## 7.8 The testing ground
 
@@ -396,7 +400,7 @@ Panel settings, in folding groups, one per animation (defaults in brackets; kept
 - Ladder: Climb speed (1.1 moves a second), Lean (1).
 - Corners: Turn starts (0.62 s ahead), Most reach (1.95 m), Tight-turn shrink (0.7), Outside foot out (0.19 m), Pivot corners over (140°). Speed, stride and the rest come from Run; the pivot's settings from the Shuttle run.
 - Shuttle run: Line length (7 m), Top speed (4.2 m/s), Pivot above (2.5 m/s), Catch from (3.5 m/s), Speed-up distance (3 m), Braking distance (2.7 m), Pivot time (0.75 s), Step out (0.8 m), Squat (0.09 m), Lean (2). The gait comes from Walk and Run.
-- Body shape: for the torso, neck, upper arm, forearm, thigh, shin and foot, a length (m) and a diameter at each end (cm); shoulder width (between the joints) and bar thickness; hip width and bar thickness; head width and height. Defaults are Chris's tuning (2026-12-15, given as length; diameter at the body end to the far end): torso 0.52 m, 19 to 37.5 cm; neck 0.2 m, 11 to 7 cm; upper arm 0.32 m, 12 to 9.5 cm; forearm 0.28 m, 9.5 to 6.5 cm; thigh 0.45 m, 17 to 13 cm; shin 0.45 m, 13 to 7.5 cm; foot 0.16 m, 8.5 cm; shoulders 0.43 m and 14 cm; hips 0.22 m and 14.5 cm; head 19 by 26 cm.
+- Body shape: for the torso, neck, upper arm, forearm, thigh, shin and foot, a length (m) and a diameter at each end (cm); shoulder width (between the joints) and bar thickness; hip width and bar thickness; head width and height. Defaults are Chris's tuning (2026-12-15, torso narrowed the same day; given as length; diameter at the body end to the far end): torso 0.52 m, 19 to 33 cm; neck 0.2 m, 11 to 7 cm; upper arm 0.32 m, 12 to 9.5 cm; forearm 0.28 m, 9.5 to 6.5 cm; thigh 0.45 m, 17 to 13 cm; shin 0.45 m, 13 to 7.5 cm; foot 0.16 m, 8.5 cm; shoulders 0.43 m and 14 cm; hips 0.22 m and 14.5 cm; head 19 by 26 cm.
 - Grenade: Throw speed (10 m/s), Throw angle (30°), Bounce energy kept (10%), Speed kept per bounce (50%), Rolling slow-down (4 m/s²). The throw's speed and angle are the lab's only; the three bounce settings also shape grenades in play (chapter 3, Grenades and smoke, Drawing).
 - Shoot and reload: the weapon picker (its tooltip gives the game's own shot gap and magazine), then the held gun's own Rate of fire (shots a minute, 10 to 1500), Burst (1 to 30, held to a magazine), Push back (long rifle 5.2 m/s, up to 8), Muzzle rise (long rifle 3.5°, up to 30), Climb (0 to 3°) and Spread (up to 10°), and Lean (3, up to 5, the same for every gun). Spread: pistol 2.5°, SMG 3.1°, long rifle 0.5°, shotgun 2° a pellet, machine pistol 2.9° (Chris's tuning; the pistol and SMG are (100 − the game's accuracy) ÷ 8); it is a lab value, not the game's hit chance. Resetting the group resets only the held gun's values and Lean. Settings saved before guns could be changed keep their other values but start every gun at its defaults.
 
@@ -404,7 +408,7 @@ The camera is the game's camera rig with the game's controls (7.11): the wheel a
 
 Buttons: Back to game; the view picker; pause or play (P or Space; G steps to the next weapon), speed ⅒×, ¼×, ½×, 1×, 2× (the same as the Time scale setting) and Step (pause and move on one 60th of a second); All and one per station to centre the camera there (and open that station's settings); Show or hide workings (below); Settings to show or hide the panel; Show or hide joint markers; Reset all; Copy settings (the values as text, to paste into a message).
 
-Show workings (off; kept with the settings) draws over every figure how its pose is worked out, with a key in the lower left: each foot's and hand's path over the last 1.5 s of animation (sampled 60 times a second of animation, so slow motion draws the same shape; started afresh each time it is turned on); a ring where each swinging foot will land; for the pelvis, chest, head and hands a line from where the station aims the part to where its spring has it, green when slack to red at 15 cm or more of stretch (the chest and head are aimed from the sprung part below them, as their springs work); a short blue line from each knee and elbow toward the point it is steered to bend toward; a red dot on a knee or elbow folded to its bend limit (within 1°) and a yellow one when it is straight (over 177°); a red line from a foot or hand to its target when the target is out of reach (over 1 cm short); an orange arrow for each shot's push, fading over 0.4 s; and a plumb line from the hips straight down to the floor the hips are carried from (on stairs, between the floors the feet stand on; see Stairs above).
+Show workings (on by default since Chris's settings of 2026-12-15; kept with the settings) draws over every figure how its pose is worked out, with a key in the lower left: each foot's and hand's path over the last 1.5 s of animation (sampled 60 times a second of animation, so slow motion draws the same shape; started afresh each time it is turned on); a ring where each swinging foot will land; for the pelvis, chest, head and hands a line from where the station aims the part to where its spring has it, green when slack to red at 15 cm or more of stretch (the chest and head are aimed from the sprung part below them, as their springs work); a short blue line from each knee and elbow toward the point it is steered to bend toward; a red dot on a knee or elbow folded to its bend limit (within 1°) and a yellow one when it is straight (over 177°); a red line from a foot or hand to its target when the target is out of reach (over 1 cm short); an orange arrow for each shot's push, fading over 0.4 s; and a plumb line from the hips straight down to the floor the hips are carried from (on stairs, between the floors the feet stand on; see Stairs above).
 
 Tall flight: Chris, 2026-12-15: "another set of stairs of differing height ... the steps going up should be like maybe twice as tall, and going back down as well. So I can see how much we benefit from the inverse kinematics when solving for a variable step height." On first try the trailing foot hung up to 16 cm short of where it was sent for a few frames as it left each tall tread: the hips were already well up the flight and its rise eased in. A foot stepping up now rises at once (fast, then slowing) and counts toward the hips' reach for its whole swing; what is left is up to 2 cm short for a few frames just after each landing, from the hips' spring carrying them a little past the leg's reach (1 cm on the low flight).
 
@@ -488,8 +492,8 @@ Grenades (Frag button or Shift+X, Smoke button or Shift+C, Flash button or Shift
 - The buttons read "Frag N", "Smoke N" and "Flash N", N being how many the selected living agents carry between them, and are lit while armed.
 
 Sticky bombs and charges (Sticky button or Shift+Z, Timer button or Shift+B, Remote button or Shift+N, Detonate button or Shift+M, on their own row under the grenades; src/client/orders.ts, armThrow, giveThrow, detonateCharges):
-- Sticky arms a sticky bomb, thrown exactly as a grenade is above (a tap on a gang member or officer throws at their feet). Toasts as for grenades: "Sticky bomb thrown", "No sticky bombs left", "Nobody selected can throw a sticky bomb there".
-- Timer and Remote arm a charge; the next tap on the map sends the selected agent nearest it with a charge to plant it there (chapter 3). Toast "Timed charge: tap where to plant it" when armed, then "Timed charge: on the way to plant it" (or Remote charge), "No charges left", or while paused "Nobody selected can plant a timed charge there" (or a remote charge) when nobody could.
+- Sticky arms a sticky bomb, thrown exactly as a grenade is above (a tap on a gang member or officer throws at their feet). A tap on a building or a wall throws it at the wall, where it sticks if the agent can throw that far (chapter 3). Toasts as for grenades: "Sticky bomb thrown", "No sticky bombs left", "Nobody selected can throw a sticky bomb there".
+- Timer and Remote arm a charge; the next tap on the map sends the selected agent nearest it with a charge to plant it there, and back to where it stood once it is set (chapter 3). Toast "Timed charge: tap where to plant it" when armed, then "Timed charge: on the way to plant it" (or Remote charge), "No charges left", or while paused "Nobody selected can plant a timed charge there" (or a remote charge) when nobody could.
 - The buttons read "Sticky N", "Timer N" and "Remote N" with agents selected (Timer and Remote show the same shared stock), and are lit while armed.
 - Detonate sets off every remote charge the agents have planted, selected or not. It reads "Detonate N" for the remote charges down and is dimmed with none, when a press toasts "No remote charges planted"; otherwise "Detonated N charges". A logged sim command (detonate), so replays include it.
 
@@ -539,6 +543,7 @@ Keyboard summary (keys are ignored while typing in a box, and while Ctrl or Cmd 
 | Shift+M | Detonate remote charges |
 | G | Cycle spacing |
 | T | Arrive together on/off |
+| Shift+K | Selected agents walk / run |
 | H | Stop |
 | Shift+H | Hold / release |
 | I | Exit car / get off train |

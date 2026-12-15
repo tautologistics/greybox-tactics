@@ -2,9 +2,13 @@
 // comes down by and goes where they go, then goes off; an agent walks to a
 // spot to plant a charge and gives it up when ordered elsewhere; a timed
 // charge goes off on its own, a remote one only when detonated; and all of
-// it survives a save. A sticky bomb that hits a car rides along with it.
+// it survives a save. A sticky bomb that hits a car rides along with it, and
+// one thrown at a wall sticks to the wall. A planter walks back to where they
+// were once the charge is set, and a charge outlives its planter.
 import { describe, expect, it } from 'vitest';
 import { CHARGE, GRENADE, STICKY } from '../src/content/combat.ts';
+import { applyDamage } from '../src/sim/fighting.ts';
+import { dist } from '../src/sim/math.ts';
 import { AGENT, CHARGE_REMOTE, CHARGE_TIMED, CIVILIAN, STICKY_BOMB, createWorld, type GameMap, hashWorld, issue, makeVehicle, restore, snapshot, step, TRAFFIC, type World } from '../src/sim/index.ts';
 import type { Unit } from '../src/sim/unit.ts';
 
@@ -155,6 +159,78 @@ describe('planted charges', () => {
     issue(w, { t: 'plant', ids: [agent.id], mode: 1, x: mm(18.5), y: mm(20.5) });
     expect(agent.plant).toBe(0);
     expect(agent.kind).toBe(AGENT);
+  });
+});
+
+describe('walls, walking back and a fallen planter', () => {
+  /** A building 4 tiles deep from x = 18 to 21, y = 15 to 25. */
+  function walled(w: World): void {
+    for (let y = 15; y < 26; y++)
+      for (let x = 18; x < 22; x++) {
+        w.map.blocked[y * w.map.w + x] = 1;
+        w.map.height[y * w.map.w + x] = 90;
+      }
+  }
+
+  it('a sticky bomb thrown at a wall sticks to it, just in front of the face, and goes off there', () => {
+    const { w, agent, person } = yard();
+    walled(w);
+    // someone standing by the wall is not what was aimed at
+    const bystander = person(mm(17.3), mm(21.5));
+    issue(w, { t: 'throw', ids: [agent.id], kind: STICKY_BOMB, x: mm(19.5), y: mm(21.2) });
+    const thrown = w.throws[0];
+    expect(thrown.wall).toBe(1);
+    expect(thrown.x).toBeLessThan(mm(18));
+    expect(thrown.x).toBeGreaterThan(mm(17.7));
+    const at = [thrown.x, thrown.y];
+    while (w.tick <= thrown.touch) {
+      Object.assign(bystander, { x: mm(17.3), y: mm(21.5), moving: false, path: [] });
+      step(w);
+    }
+    expect(thrown.on).toBe(0);
+    expect([thrown.x, thrown.y]).toEqual(at);
+    stepUntil(w, () => !w.throws.length);
+    expect(w.tick - 1).toBe(thrown.goes);
+  });
+
+  it('one thrown at a wall out of reach comes down on the ground short of it', () => {
+    const { w, agent } = yard();
+    for (let y = 15; y < 26; y++) for (let x = 34; x < 38; x++) w.map.blocked[y * w.map.w + x] = w.map.height[y * w.map.w + x] = 90;
+    // the wall face is 2 m beyond throwing range
+    agent.x = mm(34) - GRENADE.range - 2000;
+    issue(w, { t: 'throw', ids: [agent.id], kind: STICKY_BOMB, x: mm(35.5), y: mm(20.5) });
+    expect(w.throws[0].wall).toBe(0);
+    expect(w.throws[0].x).toBeLessThan(mm(34) - 1000);
+  });
+
+  it('a planter walks back to where they stood once the charge is set', () => {
+    const { w, agent } = yard();
+    issue(w, { t: 'plant', ids: [agent.id], mode: 2, x: mm(18.5), y: mm(20.5) });
+    stepUntil(w, () => w.throws.length > 0);
+    expect(agent.moving).toBe(true);
+    expect([agent.goalX, agent.goalY]).toEqual([mm(10.5), mm(20.5)]);
+    stepUntil(w, () => !agent.moving);
+    expect(dist(agent.x, agent.y, mm(10.5), mm(20.5))).toBeLessThan(100);
+  });
+
+  it('one planting within reach stays put', () => {
+    const { w, agent } = yard();
+    issue(w, { t: 'plant', ids: [agent.id], mode: 2, x: agent.x + 500, y: agent.y });
+    stepUntil(w, () => w.throws.length > 0);
+    expect(agent.moving).toBe(false);
+  });
+
+  it("a timed charge goes off though its planter has fallen", () => {
+    const { w, agent } = yard();
+    issue(w, { t: 'plant', ids: [agent.id], mode: 1, x: mm(18.5), y: mm(20.5) });
+    stepUntil(w, () => w.throws.length > 0);
+    const charge = w.throws[0];
+    applyDamage(w, agent, { id: 0, kind: CIVILIAN, x: 0, y: 0 } as Unit, 9999);
+    expect(agent.hp).toBe(0);
+    const before = w.nextIncident;
+    stepUntil(w, () => !w.throws.length);
+    expect(w.tick - 1).toBe(charge.goes);
+    expect(w.nextIncident).toBeGreaterThan(before);
   });
 });
 

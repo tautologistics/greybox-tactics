@@ -272,6 +272,9 @@ export interface Throw {
   car: number;
   ox: number;
   oy: number;
+  /** 1 for a sticky bomb that hit a wall: it sticks there, at (x, y) just in
+   *  front of the wall face, and grabs nobody. */
+  wall: number;
 }
 
 export const FRAG = 0;

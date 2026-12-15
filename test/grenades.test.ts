@@ -101,7 +101,7 @@ describe('throwing', () => {
 describe('frag', () => {
   /** A frag that landed long ago and goes off now (nobody gets to run). */
   function goesNow(w: World, by: number, x: number, y: number): void {
-    w.throws.push({ id: w.nextThrow++, kind: FRAG, by, x0: x, y0: y, downX: x, downY: y, touch: w.tick - 40, x, y, at: w.tick - 50, lands: w.tick - 40, goes: w.tick, on: 0, car: 0, ox: 0, oy: 0 });
+    w.throws.push({ id: w.nextThrow++, kind: FRAG, by, x0: x, y0: y, downX: x, downY: y, touch: w.tick - 40, x, y, at: w.tick - 50, lands: w.tick - 40, goes: w.tick, on: 0, car: 0, ox: 0, oy: 0, wall: 0 });
     grenadeStep(w);
   }
 
@@ -154,7 +154,7 @@ describe('frag', () => {
 
 describe('flashbangs', () => {
   function flashNow(w: World, by: number, x: number, y: number): void {
-    w.throws.push({ id: w.nextThrow++, kind: FLASHBANG, by, x0: x, y0: y, downX: x, downY: y, touch: w.tick - 40, x, y, at: w.tick - 50, lands: w.tick - 40, goes: w.tick, on: 0, car: 0, ox: 0, oy: 0 });
+    w.throws.push({ id: w.nextThrow++, kind: FLASHBANG, by, x0: x, y0: y, downX: x, downY: y, touch: w.tick - 40, x, y, at: w.tick - 50, lands: w.tick - 40, goes: w.tick, on: 0, car: 0, ox: 0, oy: 0, wall: 0 });
     grenadeStep(w);
   }
 

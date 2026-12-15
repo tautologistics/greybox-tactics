@@ -1,5 +1,8 @@
 # Completed
 
+- 2026-12-15: Sticky bombs stick to the wall clicked; planters walk back after setting a charge;
+  own charge blasts drawn out of sight; walk/run button (Shift+K) and double-click to run;
+  Chris's body shape settings as lab defaults.
 - 2026-12-15: Shuttle pivot starts as the runner decides to stop (Catch from), side lean when half
   turned; walkers stop and step round (Pivot above, Top speed); the triangle's 150° corner pivots.
 - 2026-12-15: Sticky bombs, timed charges and remote charges: sim rules, buttons and keys

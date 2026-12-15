@@ -3,6 +3,7 @@
 // size constants. Plain data: behaviour lives in the system files beside this.
 
 import { UNIT_TYPES } from '../content/combat.ts';
+import { LEG } from './commands.ts';
 
 export const TICK_HZ = 20;
 
@@ -28,11 +29,25 @@ export function setPost(unit: Unit, x: number, y: number): void {
   unit.postY = y;
 }
 
+/**
+ * How fast a unit goes along the leg of its route it is on: an agent set to
+ * walk walks (AGENT_WALK) unless that leg was ordered at a run; anyone else,
+ * or with no route, at full speed.
+ */
+export function legSpeed(unit: Unit): number {
+  if (!unit.walking) return unit.maxSpeed;
+  for (let at = 0; at < unit.legs.length; at += LEG) if (unit.legs[at + 2] > unit.pathIdx) return unit.legs[at + 4] ? unit.maxSpeed : Math.min(unit.maxSpeed, AGENT_WALK);
+  return Math.min(unit.maxSpeed, AGENT_WALK);
+}
+
 export const AGENT_RADIUS = 350;
 
 export const CIV_RADIUS = 300;
 
 export const AGENT_SPEED = 220; // mm per tick = 4.4 m/s
+
+/** An agent's walk when set to walk: 1.4 m/s, the lab's walk. */
+export const AGENT_WALK = 70;
 
 export const CIV_SPEED = 70; // 1.4 m/s
 
@@ -84,7 +99,7 @@ export interface Unit {
   /** Target arrival tick for arrive-together. */
   arriveBy: number;
   /**
-   * Route legs, flattened [x, y, endIdx, hold, ...] (stride LEG): each leg's
+   * Route legs, flattened [x, y, endIdx, hold, run, ...] (stride LEG): each leg's
    * target slot, the path index at which that leg is complete, and 1 if the
    * unit waits there until released (a hold point). The path holds every leg
    * concatenated, so units flow through waypoints without stopping.
@@ -140,6 +155,13 @@ export interface Unit {
   plantX: number;
   plantY: number;
   planting: number;
+  /** Where the planter stood when ordered to plant, to walk back to once the
+   *  charge is set; -1 when they planted where they stood. */
+  plantBackX: number;
+  plantBackY: number;
+  /** 1 when the player has set this agent to walk on its move orders (a
+   *  double-click still runs that leg), 0 to run (AGENT_WALK). */
+  walking: number;
   /** Ticks left dazed by a flashbang: can't aim or fire, pinned down (FLASH). */
   dazed: number;
   /** Weapons carried (indexes into WEAPONS); `weapon` is the one in hand. */
