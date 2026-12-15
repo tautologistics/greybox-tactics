@@ -714,3 +714,8 @@ them. Stances are now Covert, Engage (the default) and Pursue.
 - Every gun draws its action (slide, charging handle, bolt handle, pump). Self-loading actions cycle within the gap; bolt and pump are worked by hand between shots (pump takes the support hand). Each shot throws a case from the ejection port.
 - Muzzle rise still counts only the latest shot, so Chris's tuned rises keep their look at slow rates; Climb adds the walk-up under fast fire.
 - Defaults take Chris's exported tuning of 2026-12-15: pistol 2.15/21.5/2.5, SMG 1.6/4/3.1, rifle 5.2/3.5/0.5, shotgun 6.75/22.5/2, machine pistol 2/18.5/2.9 (push back m/s, rise degrees, spread degrees).
+
+## 2026-12-15 Lab stairs: hips carried from the feet
+- Chris: "there's eventually an offset where ... the hip is relative to the step or the floor behind, and the body or the person squats way too low ... the distance calculation should be done maybe based on distance to the surface that the firmly planted foot is on". Confirmed with the workings: "the straight line from the hips to the floor is just trailing and is detecting the lower step when it's really on the next step."
+- Measured over 10 laps: feet drift up to two treads ahead of the body line; going up the tall flight the hips sat up to 0.55 m below the feet's floors. Now the hips' floor is the average of the feet's floors (a swinging foot's moving from the floor it left to the one it lands on with its swing): at most 0.15 m below, at the first step, where the old reach rule still bends the knees.
+- The plumb line in Show workings draws to that floor.

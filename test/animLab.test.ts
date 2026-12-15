@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { solveTwoBone } from '../src/client/animLab/ik.ts';
 import { SpringPoint } from '../src/client/animLab/springs.ts';
-import { GUN_BUTT } from '../src/client/animLab/figure.ts';
+import { BODY, GUN_BUTT } from '../src/client/animLab/figure.ts';
 import { actionBack, freshTune, makeStations, ShootStation, type Station } from '../src/client/animLab/stations.ts';
 import { landing, ShotFx, strayed } from '../src/client/animLab/shotFx.ts';
 import { burstOf, LAB_GUNS, labGun, shotGap } from '../src/client/animLab/labWeapons.ts';
@@ -245,6 +245,27 @@ describe('lab stations', () => {
     // a little past where the leg reaches, leaving the foot up to 2 cm short
     // for a few frames (1 cm on the low flight)
     expect(worstMiss).toBeLessThan(0.025);
+  });
+
+  it('on the stairs carries the hips from the floors the feet stand on, lap after lap', () => {
+    const tune = freshTune();
+    const station = find(makeStations(), 'Stairs');
+    const st = station as unknown as { distance: number; track: { at(d: number): { pos: THREE.Vector3; heading: THREE.Vector3 } }; walker: { bodyFloor: number } };
+    let worst = 0;
+    // three minutes: the feet drift against the flights over the laps, and the
+    // hips used to stay with the floor under them and squat
+    for (let i = 0; i < 60 * 180; i++) {
+      station.update(1 / 60, tune);
+      const { pos, heading } = st.track.at(st.distance);
+      if (Math.abs(heading.x) < 0.9 || Math.abs(pos.x) > 2.6) continue;
+      // only going up: going down the hips lower on purpose for the next tread
+      if ((heading.x > 0) !== (pos.x < 0)) continue;
+      const joints = (station.figure as unknown as { joints: THREE.Mesh[] }).joints;
+      const pelvisY = (joints[0].position.y + joints[1].position.y) / 2;
+      worst = Math.max(worst, st.walker.bodyFloor + BODY.stand - tune.stairs.crouch - pelvisY);
+    }
+    // was 0.55 m on the tall flight after a few laps
+    expect(worst).toBeLessThan(0.2);
   });
 
   it('draws the workings when asked and nothing when not', () => {

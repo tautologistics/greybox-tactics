@@ -287,8 +287,9 @@ export class LoopStation extends Station {
     return this.walker.feet.map((foot) => (foot.swinging ? foot.target.clone() : null)).filter((p): p is THREE.Vector3 => p !== null);
   }
 
-  protected override floorAt(at: THREE.Vector3): number {
-    return this.ground.height(at.x, at.z);
+  /** The floor the hips are carried from (from the feet), for the plumb line. */
+  protected override floorAt(_at: THREE.Vector3): number {
+    return this.walker.bodyFloor;
   }
 
   /** How much to scale speed and stride at this point of the loop (1 = as

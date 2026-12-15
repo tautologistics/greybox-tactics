@@ -15,9 +15,9 @@ export interface Ground {
   /** Move a planned footfall to a sensible spot (the middle of a stair tread,
    *  not the one the other foot stands on). */
   snap?(foot: THREE.Vector3, heading: THREE.Vector3, other: THREE.Vector3): void;
-  /** Height to carry the body at, where it differs from the floor under it:
-   *  on stairs a smooth line up or down the flight, so the hips rise or sink
-   *  steadily with each step instead of jumping a tread at a time. */
+  /** A smooth line up or down a flight where the floor steps: the station
+   *  moves its springs' frame along it (the hips themselves are carried from
+   *  the feet, Walker.update). */
   bodyHeight?(x: number, z: number): number;
 }
 
@@ -88,6 +88,9 @@ const UP = new THREE.Vector3(0, 1, 0);
 export class Walker {
   /** Step cycles done; each foot swings once per cycle. */
   phase = 0;
+  /** The floor the body was last carried from: between the floors the feet
+   *  stand on (see update). */
+  bodyFloor = 0;
   readonly feet: [Foot, Foot];
 
   constructor(start: THREE.Vector3, heading: THREE.Vector3) {
@@ -179,13 +182,19 @@ export class Walker {
     let support = 0;
     for (const foot of this.feet) if (!foot.swinging) support = Math.max(support, Math.sin(Math.PI * foot.stance));
     const rise = tune.duty >= 0.5 ? support : 1 - support;
-    // The floor under the body: where the feet stand, or for a swinging foot
-    // where it will land, so a foot lifted high doesn't lift the hips too.
-    const standsOn = (foot: Foot): number => (foot.swinging ? foot.target.y : foot.at.y);
-    const floor = (standsOn(this.feet[0]) + standsOn(this.feet[1])) / 2;
+    // The floor the body is carried from comes from the feet, not from the
+    // ground under the hips: halfway between the floors they stand on, a
+    // swinging foot's moving steadily from the floor it left to the one it
+    // will land on as it swings (never its height in the air). On stairs the
+    // hips then rise and sink a tread a step with the feet, without jumping
+    // at each footfall. Taken from the ground under the hips, the feet could
+    // drift a tread out of step with it over a few laps, and the hips were
+    // then carried from the tread behind and squatted far down.
+    const standsOn = (foot: Foot, i: number): number => (foot.swinging ? foot.fromFloor + (foot.target.y - foot.fromFloor) * this.swingShare(i, tune) : foot.planted.y);
+    const floor = (standsOn(this.feet[0], 0) + standsOn(this.feet[1], 1)) / 2;
+    this.bodyFloor = floor;
     const pelvis = body.clone().addScaledVector(heading, lead);
-    const carriedAt = ground.bodyHeight ? ground.bodyHeight(pelvis.x, pelvis.z) : Math.max(floor, ground.height(body.x, body.z));
-    pelvis.y = carriedAt + BODY.stand - tune.crouch + tune.bob * (2 * rise - 1);
+    pelvis.y = floor + BODY.stand - tune.crouch + tune.bob * (2 * rise - 1);
     // Never higher than the legs reach: each foot on the ground, or coming
     // down onto it, must be within reach of its hip, so the hips drop a little
     // while the feet are far apart (a walk's lowest point is with both down).
