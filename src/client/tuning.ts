@@ -6,6 +6,7 @@
 import { AWARE, BACK_TO_POST, DUTY, GANG, HEIGHT, LOOKOUT, PACE, POLICE_RESPONSE, POLICE_HEAT, GANG_WORD, REACTION, STANCES, SUPPRESS, NERVE, UNIT_TYPES, WEAPONS, ZONE, FIGHT_PACE, ENEMY_RAMP, SQUAD_LINK, POLICE_AWARE, POLICE_CROWD } from '../content/combat.ts';
 import { EMS, GANG_BACKUP, VEHICLE } from '../content/vehicles.ts';
 import { CROWD } from '../content/crowd.ts';
+import { TURNS } from '../content/movement.ts';
 
 export type Unit = 'm' | 's' | 'm/s' | '%' | 'pts' | 'pts/tick' | 'kg' | 'tiles' | 'dm' | 'hp' | '';
 
@@ -228,6 +229,8 @@ addTunable('Everyone', 'Onlookers', 'CROWD', CROWD, 'cap', '', 'Most onlookers',
 addTunable('Everyone', 'Onlookers', 'CROWD', CROWD, 'near', 'm', 'Keep back at least', 'Onlookers stand at least this far off.');
 addTunable('Everyone', 'Onlookers', 'CROWD', CROWD, 'stay', 's', 'Stay at least', 'How long an onlooker stays, at least.');
 addTunable('Everyone', 'Onlookers', 'CROWD', CROWD, 'again', 's', 'Before looking again', 'After looking, how long before the same person comes to look again.');
+addTunable('Everyone', 'Movement', 'TURNS', TURNS, 'lookAhead', 's', 'Start a turn before the corner by', 'People round the corners of their routes: they start curving this long before reaching a corner, at the speed they are going, so runners swing wider than walkers. 0 turns on the spot.');
+addTunable('Everyone', 'Movement', 'TURNS', TURNS, 'max', 'm', 'Never start a turn further out than', 'Caps how far before a corner the curve starts, however fast.');
 
 // ---- weapons
 for (const wk of WEAPONS) {

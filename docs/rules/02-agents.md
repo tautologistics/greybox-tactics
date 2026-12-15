@@ -2,7 +2,7 @@
 
 This chapter covers the player's agents: their builds, stats and kit, every order the player can give them, how they find their way and walk, and what they decide for themselves each tick (stances, taking cover, helping squadmates, going back to their post, picking up guns). How a shot resolves (hit chance, damage, ammo, weapon choice) is in chapter 3; how gangs and police notice agents is in chapters 4 and 5; riding cars and trains is in chapter 6.
 
-Source: src/content/agents.ts, src/content/combat.ts (STANCES, BACK_TO_POST, DUTY, SQUAD_LINK, COVER_SEEK_TILES, ADVANCE_TILES, CARRY_MAX, PICKUP_REACH), src/sim/loadout.ts, src/sim/commands.ts, src/sim/orders.ts, src/sim/movement.ts, src/sim/path.ts, src/sim/formation.ts, src/sim/assign.ts, src/sim/squad.ts, src/sim/cover.ts, src/sim/awareness.ts (squadSees, hearShot), src/sim/tick.ts, src/sim/unit.ts, and on the client side src/client/orders.ts, src/client/lootPanel.ts, src/client/tuning.ts, src/client/settings.ts.
+Source: src/content/agents.ts, src/content/movement.ts (TURNS), src/content/combat.ts (STANCES, BACK_TO_POST, DUTY, SQUAD_LINK, COVER_SEEK_TILES, ADVANCE_TILES, CARRY_MAX, PICKUP_REACH), src/sim/loadout.ts, src/sim/commands.ts, src/sim/orders.ts, src/sim/movement.ts, src/sim/path.ts, src/sim/formation.ts, src/sim/assign.ts, src/sim/squad.ts, src/sim/cover.ts, src/sim/awareness.ts (squadSees, hearShot), src/sim/tick.ts, src/sim/unit.ts, and on the client side src/client/orders.ts, src/client/lootPanel.ts, src/client/tuning.ts, src/client/settings.ts.
 
 ## 2.1 Agent builds and stats
 
@@ -172,8 +172,14 @@ The per-tick route budget limits only civilians (3 wander routes, plus 6 for rea
 Walking, each tick (agents who are not held, not riding and alive):
 - The agent moves up to its current speed in millimetres along its waypoints and can pass several in one tick.
 - On reaching the end of a leg marked as a hold point it stops there and waits (section 2.7).
+- Corners are rounded, not pivoted on (everyone on foot, not only agents). Instead of walking to a waypoint and turning there, a walker curves from one stretch onto the next along the arc of a circle that meets the stretch in and the stretch out at the same distance either side of the corner:
+  - That distance is the ground covered in `TURNS.lookAhead` ticks at the walker's current speed (4 ticks: 0.88 m running at 4.4 m/s, 0.28 m walking at 1.4 m/s), at most `TURNS.max` (0.9 m) and at most half of either stretch, so two curves never overlap. **Tunable** Tuning > Everyone > Movement.
+  - It is the full distance for a turn of a right angle or less and shrinks for sharper turns, to nothing for a full about-turn, which still goes out to the waypoint and straight back. A slight bend makes a wide, gentle curve, a sharp one a tight curve.
+  - No curve where the corner is a hold point or the last point of the route (it must stop there), off the ground (roofs, walkways, stair landings and the tiles under a walkway, where waypoints change level), or after a walker has made no progress for 10 ticks (0.5 s; stuck walkers, below, then walk straight at the corner).
+  - No curve that would bring a body 0.33 m in radius (the route's own clearance) against a blocked tile: if the middle of the curve has no room, the walker goes to the corner as before; if any later step would, it walks the rest of the way straight.
+  - A walker pushed more than 0.25 m off the curve (by someone in the way) walks straight for that step and picks the curve up again once back near it.
 - Facing turns half way each tick: the new facing is the average of the old facing and the direction just moved.
-- The agent's level follows the tile it stands on (roof, ground, raised walkway, stair landing).
+- The agent's level follows the tile it stands on (roof, ground, raised walkway, stair landing). Civilians stay on the ground whatever tile they cross: their routes never climb.
 
 After everyone has moved:
 - People push apart. Any two living people on foot on the same level who overlap are pushed apart along the line between them. Who gives way more: someone standing still counts double, a civilian triple, so idle people and civilians step aside for those walking. Two people on exactly the same spot are nudged apart in a direction worked out from their ids.
@@ -187,9 +193,9 @@ Stuck walkers (**hard-coded** src/sim/movement.ts, checkProgress):
 
 Finishing a route: if the last leg was a hold point the agent waits there; it stops, its speed goes back to top speed, it leaves any arrive-together group, and it turns to the order's facing if one was set.
 
-Why: decisions.md, 2026-12-12 "Grid A* now, navmesh later if needed": an 8-way grid with octile A* and smoothing "is enough for a 128 m city block and is easy to make deterministic". 2026-12-12 "Waypoint routes": a stuck unit re-routes to its current leg and keeps the rest; a unit crowded at an intermediate waypoint skips on.
+Why: decisions.md, 2026-12-15 "Rounded corners": Chris, "Right now they just abruptly pivot and change, go in another direction... sharp corners should be rounded out a little bit." 2026-12-12 "Grid A* now, navmesh later if needed": an 8-way grid with octile A* and smoothing "is enough for a 128 m city block and is easy to make deterministic". 2026-12-12 "Waypoint routes": a stuck unit re-routes to its current leg and keeps the rest; a unit crowded at an intermediate waypoint skips on.
 
-Code: src/sim/movement.ts (routeUnit, appendLeg, rerouteKeepingLegs, moveUnit, updateLayer, separate, pushOutOfWalls, checkProgress, skipCrowdedWaypoint, finishRoute); src/sim/path.ts (findPath, smoothPath, pathLength); src/sim/tick.ts (stepWorld).
+Code: src/content/movement.ts (TURNS); src/sim/movement.ts (routeUnit, appendLeg, rerouteKeepingLegs, moveUnit, turnReach, roundCorner, plainGround, updateLayer, separate, pushOutOfWalls, checkProgress, skipCrowdedWaypoint, finishRoute); src/sim/path.ts (findPath, smoothPath, pathLength); src/sim/tick.ts (stepWorld).
 
 ## 2.6 Stop
 

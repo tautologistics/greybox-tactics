@@ -62,6 +62,10 @@ export interface Unit {
   /** Waypoints [x,y,...] in mm. */
   path: number[];
   pathIdx: number;
+  /** Where it stood when the route was planned, mm: the start of the first
+   *  stretch, which rounding the first corner takes the way in from. */
+  routeX: number;
+  routeY: number;
   goalX: number;
   goalY: number;
   /** Facing to take on arrival (0,0 = keep). */

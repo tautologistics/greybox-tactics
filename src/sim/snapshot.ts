@@ -141,6 +141,8 @@ export function hashWorld(world: World): string {
     hasher.int(unit.outUntil);
     hasher.int(unit.outX);
     hasher.int(unit.outY);
+    hasher.int(unit.routeX);
+    hasher.int(unit.routeY);
     hasher.int(unit.duty);
     hasher.int(unit.dutyX);
     hasher.int(unit.dutyY);
@@ -335,6 +337,8 @@ export function restore(snapshot: Snapshot): World {
       outUntil: other.outUntil ?? 0,
       outX: other.outX ?? 0,
       outY: other.outY ?? 0,
+      routeX: other.routeX ?? other.x,
+      routeY: other.routeY ?? other.y,
       duty: other.duty ?? 0,
       dutyX: other.dutyX ?? 0,
       dutyY: other.dutyY ?? 0,

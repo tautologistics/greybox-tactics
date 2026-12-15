@@ -73,6 +73,8 @@ export function makeUnit(id: number, kind: number, x: number, y: number): Unit {
     outUntil: 0,
     outX: 0,
     outY: 0,
+    routeX: 0,
+    routeY: 0,
     cover: 0,
     inv: [],
     pickup: 0,

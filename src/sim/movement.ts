@@ -3,11 +3,12 @@
 // overlapping or clipping walls, and noticing when someone is stuck.
 
 import { CROWD } from '../content/crowd.ts';
+import { TURNS } from '../content/movement.ts';
 import { hungarian } from './assign.ts';
 import { LEG, type MoveCmd } from './commands.ts';
 import { type Formation, legalizeSlots, placeSlots, slotOffsets } from './formation.ts';
-import { type GameMap, TILE, isBlocked, layerAt, nearestWalkable, tileCenter, tileOf } from './map.ts';
-import { dist, idiv, isqrt, normalize } from './math.ts';
+import { type GameMap, TILE, circleFree, isBlocked, layerAt, nearestWalkable, tileCenter, tileOf } from './map.ts';
+import { dist, idiv, isqrt, normalize, ONE } from './math.ts';
 import { findPath, pathLength, smoothPath } from './path.ts';
 import { unitById } from './spawning.ts';
 import { AGENT, CIVILIAN, setPost, type Unit } from './unit.ts';
@@ -111,6 +112,8 @@ export function routeUnit(world: World, unit: Unit, gx: number, gy: number): boo
   }
   unit.path = smoothPath(map, unit.x, unit.y, tiles, gx, gy, unit.radius - 20);
   unit.pathIdx = 0;
+  unit.routeX = unit.x;
+  unit.routeY = unit.y;
   unit.goalX = gx;
   unit.goalY = gy;
   unit.legs = [gx, gy, unit.path.length, 0];
@@ -246,7 +249,132 @@ export function holdLegAt(unit: Unit, i: number): number {
   return -1;
 }
 
-export function moveUnit(unit: Unit): void {
+/**
+ * How far before a corner to start turning, mm: the distance covered in
+ * TURNS.lookAhead ticks at the unit's speed, capped at TURNS.max; the full
+ * amount for a right angle or less, shrinking to nothing as the turn closes
+ * to a U-turn (a sharp turn about is a different move: a plant and push-off,
+ * not a curve). `cos` is the cosine of the turn, scaled by ONE.
+ */
+export function turnReach(unit: Unit, cos: number): number {
+  const reach = Math.min(TURNS.max, unit.speed * TURNS.lookAhead);
+  return cos >= 0 ? reach : idiv(reach * (ONE + cos), ONE);
+}
+
+/** Street level with no stairs or deck over it: where a corner can be cut
+ *  without changing what level the route is on. */
+function plainGround(map: GameMap, x: number, y: number): boolean {
+  const tx = tileOf(x);
+  const ty = tileOf(y);
+  if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) return false;
+  const i = ty * map.w + tx;
+  return !(map.stair && map.stair[i]) && !(map.deck && map.deck[i]) && layerAt(map, x, y) === 0;
+}
+
+/**
+ * One step of rounding the corner at waypoint W (wx, wy), between the stretch
+ * in from (px, py) and the stretch out to (nx, ny), using up to `budget` mm.
+ * Returns the mm used, 0 when the unit should walk this step straight
+ * instead (not near the corner yet, no curve here, knocked off the curve, or
+ * the curve would cut into a blocked tile), or -1 when it has come round and
+ * should go on to the next waypoint.
+ *
+ * The curve is the arc of a circle that meets both stretches `turnReach`
+ * before and after the corner, so the unit leaves the straight and joins the
+ * next one heading along it, without a kink at either end.
+ */
+function roundCorner(
+  map: GameMap,
+  unit: Unit,
+  px: number,
+  py: number,
+  wx: number,
+  wy: number,
+  nx: number,
+  ny: number,
+  budget: number,
+): number {
+  const ax = wx - px;
+  const ay = wy - py;
+  const bx = nx - wx;
+  const by = ny - wy;
+  const inLength = isqrt(ax * ax + ay * ay);
+  const outLength = isqrt(bx * bx + by * by);
+  if (inLength === 0 || outLength === 0) return 0;
+  const [ix, iy] = normalize(ax, ay);
+  const [ox, oy] = normalize(bx, by);
+  const cos = idiv(ix * ox + iy * oy, ONE);
+  const cross = idiv(ix * oy - iy * ox, ONE);
+  // nearly straight on: nothing to round
+  if (Math.abs(cross) < 20 && cos > 0) return 0;
+  // each corner may use up to half of the stretches either side of it, so
+  // two curves never overlap
+  const reach = Math.min(turnReach(unit, cos), idiv(inLength, 2), idiv(outLength, 2));
+  if (reach < 50) return 0;
+  // where the curve leaves the way in (t1) and joins the way out (t2)
+  const t1x = wx - idiv(ix * reach, ONE);
+  const t1y = wy - idiv(iy * reach, ONE);
+  const t2x = wx + idiv(ox * reach, ONE);
+  const t2y = wy + idiv(oy * reach, ONE);
+  // the circle's centre: off t1 square to the way in, on the inside, at the
+  // radius that makes it touch the way out at t2: reach / tan(half the turn),
+  // so a slight bend is a wide, gentle curve and a sharp one a tight one
+  const side = cross > 0 ? 1 : -1;
+  const sx = -iy * side;
+  const sy = ix * side;
+  const radius = idiv(reach * (ONE + cos), Math.abs(cross));
+  if (radius < 20) return 0;
+  const cx = t1x + idiv(sx * radius, ONE);
+  const cy = t1y + idiv(sy * radius, ONE);
+  // the middle of the curve, nearest the inside of the corner: if a body
+  // there would touch a wall, there's no room to cut this corner at all
+  const [mx, my] = normalize(wx - cx, wy - cy);
+  if (!circleFree(map, cx + idiv(mx * radius, ONE), cy + idiv(my * radius, ONE), unit.radius - 20)) return 0;
+  const before = idiv((t1x - unit.x) * ix + (t1y - unit.y) * iy, ONE);
+  // come round: on along the next stretch (only checked once past where the
+  // curve starts: far back on a stretch at a slant to the next, it can look
+  // past t2 already)
+  if (before <= 0 && (unit.x - t2x) * ox + (unit.y - t2y) * oy >= 0) return -1;
+  if (before > 0) {
+    // still on the straight: walk it up to where the curve starts, then curve
+    if (before > budget) return 0;
+    if (!circleFree(map, t1x, t1y, unit.radius - 20)) return 0;
+    unit.x = t1x;
+    unit.y = t1y;
+    return Math.max(1, before);
+  }
+  const rx = unit.x - cx;
+  const ry = unit.y - cy;
+  const off = isqrt(rx * rx + ry * ry);
+  // knocked well off the curve (a squad mate, a wall): walk straight for now
+  if (Math.abs(off - radius) > 250 || off === 0) return 0;
+  const lx = t2x - unit.x;
+  const ly = t2y - unit.y;
+  const left = isqrt(lx * lx + ly * ly);
+  let x: number;
+  let y: number;
+  let used: number;
+  if (left <= budget) {
+    x = t2x;
+    y = t2y;
+    used = left;
+  } else {
+    // along the circle: a step along its tangent, pulled back onto it
+    const [tx, ty] = normalize(-ry * side, rx * side);
+    const [ux, uy] = normalize(rx + idiv(tx * budget, ONE), ry + idiv(ty * budget, ONE));
+    x = cx + idiv(ux * radius, ONE);
+    y = cy + idiv(uy * radius, ONE);
+    used = budget;
+  }
+  // the inside of a corner is where its wall is: never curve into it, with
+  // the same clearance the route keeps from walls
+  if (!circleFree(map, x, y, unit.radius - 20)) return 0;
+  unit.x = x;
+  unit.y = y;
+  return Math.max(1, used);
+}
+
+export function moveUnit(unit: Unit, map?: GameMap): void {
   if (!unit.moving || unit.pathIdx >= unit.path.length || unit.hp <= 0 || unit.hold) return;
   let budget = unit.speed;
   let moved = false;
@@ -259,6 +387,38 @@ export function moveUnit(unit: Unit): void {
     const dy = ty - unit.y;
     const length = isqrt(dx * dx + dy * dy);
     const last = unit.pathIdx + 2 >= unit.path.length;
+    // Round the corner onto the next stretch: on the ground only (stairs and
+    // decks change level at their waypoints), and not at a hold point, where
+    // it must stop.
+    // Not while stuck either (no closer to the corner for half a second;
+    // the far half of a curve moves away from it for a tick or three): then
+    // it walks straight at the corner as before.
+    if (map && !last && unit.layer === 0 && unit.noProgress < 10 && holdLegAt(unit, unit.pathIdx + 2) < 0) {
+      const nx = unit.path[unit.pathIdx + 2];
+      const ny = unit.path[unit.pathIdx + 3];
+      if (plainGround(map, tx, ty) && plainGround(map, nx, ny)) {
+        const bx = unit.x;
+        const by = unit.y;
+        // the stretch in starts at the previous waypoint, or where it stands
+        // on the first one
+        const px = unit.pathIdx >= 2 ? unit.path[unit.pathIdx - 2] : unit.routeX;
+        const py = unit.pathIdx >= 2 ? unit.path[unit.pathIdx - 1] : unit.routeY;
+        const used = roundCorner(map, unit, px, py, tx, ty, nx, ny, budget);
+        if (used === -1) {
+          unit.pathIdx += 2;
+          unit.bestDist = Infinity;
+          unit.noProgress = 0;
+          continue;
+        }
+        if (used > 0) {
+          dxTotal += unit.x - bx;
+          dyTotal += unit.y - by;
+          budget -= used;
+          moved = true;
+          continue;
+        }
+      }
+    }
     if (length <= budget) {
       unit.x = tx;
       unit.y = ty;
@@ -323,6 +483,12 @@ export function updateLayer(map: GameMap, unit: Unit): void {
     return;
   }
   if (!unit.moving || unit.pathIdx >= unit.path.length) return;
+  // civilians route on the ground only (findRoute): crossing a landing on the
+  // way to a spot under a walkway isn't climbing onto it
+  if (unit.kind === CIVILIAN) {
+    unit.layer = 0;
+    return;
+  }
   const nx = tileOf(unit.path[unit.pathIdx]);
   const ny = tileOf(unit.path[unit.pathIdx + 1]);
   const ni = ny * map.w + nx;

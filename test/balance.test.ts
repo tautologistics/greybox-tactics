@@ -4,7 +4,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { applyChanges, applyPreset } from '../src/client/tuning.ts';
 import { CITY, SKIRMISHES, skirmish, won, type Scenario } from '../tools/balance-lib.ts';
 
-const SEEDS = 8;
+// 16, not 8: with 8, one seed's fight going the other way after an unrelated
+// change (rounded corners, 2026-12-15) moved a rate across a band on its own
+const SEEDS = 16;
 const rate = (sc: Scenario) => {
   let n = 0;
   for (let s = 1; s <= SEEDS; s++) if (won(skirmish(sc, s))) n++;

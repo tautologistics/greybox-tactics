@@ -65,7 +65,7 @@ export function stepWorld(world: World): void {
   emsStep(world);
   for (const unit of world.units) {
     if (unit.ride) continue;
-    moveUnit(unit);
+    moveUnit(unit, world.map);
     updateLayer(world.map, unit);
   }
   separate(world);

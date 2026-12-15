@@ -160,7 +160,19 @@ follow-ups; more mission types.
    cover-seek radius, ammo top-up delay. Named presets (e.g. "jumpy gangs")
    if Chris wants them.
 
-## Carried over
+## Natural turns (Chris, 2026-12-15)
+- [x] Round off corners: walkers curve from one stretch onto the next instead
+  of pivoting on the waypoint, wider when running (decisions 2026-12-15).
+- [ ] Planted outside foot: a change of direction pushes off the foot on the
+  outside of the turn, firmly planted, especially running ("when walking, not
+  so much"). Needs the gait (animation lab, live figures) to know a turn is
+  coming and which foot is outside.
+- [ ] About-turn: past some threshold, doing a 180 means leaning, squatting
+  slightly and putting a foot out to push off, the body pivoting as it goes
+  back the other way (Chris). Today an about-turn still goes out to the
+  waypoint and straight back; this needs a short stop-and-pivot in the sim
+  (a few ticks) and the pose in the figure.
+
 - Decide real-time versus pause or slow motion after playtesting (2026-12-13:
   pause or slow on first contact is in, default pause; see decisions).
 - Decide where the long-term repo lives (GitHub or Gitea).

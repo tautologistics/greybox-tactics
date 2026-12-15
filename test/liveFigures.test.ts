@@ -263,9 +263,18 @@ describe('animated figures in play', () => {
       issue(w, { t: 'place', what: 'gang', x: agent.x + 12000, y: agent.y });
       issue(w, { t: 'posture', side: 0, level: 2 });
       let lowest = 9;
+      // only once it has stood on one spot for half a second: the hips dip
+      // for a moment as it pulls up from a run, which isn't the crouch
+      let at = '';
+      let since = 0;
       play(w, live, 160, () => {
+        const here = `${agent.x},${agent.y}`;
+        if (here !== at) {
+          at = here;
+          since = w.tick;
+        }
         const pelvis = (live as unknown as Figs).figures.get(agent.id)?.figure.lastSkeleton?.pelvis;
-        if (pelvis && agent.target && agent.cover === 1 && !agent.moving) lowest = Math.min(lowest, pelvis.y);
+        if (pelvis && agent.target && agent.cover === 1 && !agent.moving && w.tick - since >= 10) lowest = Math.min(lowest, pelvis.y);
       });
       expect(lowest).toBeLessThan(9);
       // standing hips are about 0.95 m up; over a 0.9 m crate they come down about 0.3 m
