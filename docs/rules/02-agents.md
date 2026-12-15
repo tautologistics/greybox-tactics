@@ -325,6 +325,7 @@ Code: src/sim/orders.ts (applyDuty, ringPoint, RING); src/sim/squad.ts (dutyThin
 Dropped guns:
 - Any unit that dies drops every gun it carried, each keeping the rounds left in it and remembering the body it fell from. The first lands where the body lies, the others 0.45 m off it, one along each direction of the two map axes (**hard-coded** src/sim/loadout.ts, dropWeapons); a gun that would land in a blocked tile lands under the body.
 - Guns on the ground stay until picked up. Only agents pick guns up.
+- Drawing (src/client/view/drops.ts): a gun on the ground is drawn as the gun itself, the same stand-in shape the figures carry (src/client/animLab/labWeapons.ts), laid on its side in its weapon's colour (the weapons table), turning slowly (1.2 radians a second) and bobbing 5 cm. It is drawn about 0.7 m long, enlarged up to 3 times life but never shrunk (**hard-coded** SHOWN_LENGTH, MOST_ENLARGED), so a pistol shows at about 3 times life and a long rifle a little over life: a real-size pistol is a speck from the tactical camera. Why (decisions.md, 2026-12-15 "Dropped guns drawn as guns"): Chris, "Weapons or items that are dropped should keep the shape of what the actual item was instead of like the spinning box. It can just be a spinning weapon rotating on its side."
 
 Who can take a gun (fixed rule): the agent has a free slot (fewer than 4 guns), does not already carry that kind, and the gun's weight fits in what is left of its capacity.
 

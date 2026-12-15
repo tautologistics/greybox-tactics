@@ -845,3 +845,9 @@ Chris: "For the timer, instead of a circle though, perhaps like either like a pi
 Chris: "So we have the lines for bullets and like, you know, shots. I'd like to fade them out a lot so that they're very barely visible. And instead introduce tracers that can be configurable as to be on or off completely, but also how many rounds should be skipped before the next tracer goes through."
 
 - Shot lines drawn at 14% brightness. Tracers are a client-side streak (2.5 m, 160 m/s on game time) on every Nth round per shooter, counted in the view; Settings: Tracers on/off (default on), every N rounds (default 3, 1 to 20). Purely drawing: the sim and its shot records are unchanged, so replays and hashes are untouched.
+
+## 2026-12-15 Dropped guns drawn as guns
+
+Chris: "Weapons or items that are dropped should keep the shape of what the actual item was instead of like the spinning box. It can just be a spinning weapon rotating on its side."
+
+- One instanced mesh per weapon kind, built from the lab gun model's parts, action and magazine, merged and centred; laid on its side, spun about the vertical, Lambert-shaded in the weapon's colour. Drawn ~0.7 m long, enlarged up to 3x (never shrunk) so pistols stay visible from the tactical camera.
