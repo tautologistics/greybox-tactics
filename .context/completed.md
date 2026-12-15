@@ -1,5 +1,7 @@
 # Completed
 
+- 2026-12-15: Shuttle pivot starts as the runner decides to stop (Catch from), side lean when half
+  turned; walkers stop and step round (Pivot above, Top speed); the triangle's 150° corner pivots.
 - 2026-12-15: Sticky bombs, timed charges and remote charges: sim rules, buttons and keys
   (Shift+Z/B/N, Detonate Shift+M), drawing, tunables under Weapons, rules ch. 3 and 7, tests.
 - 2026-12-15: Shuttle turn redone as a catch and a turn (Step out setting); Chris's corner,

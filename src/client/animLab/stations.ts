@@ -58,11 +58,23 @@ export interface LabTune {
     /** How far the foot on the outside of a hard turn is set out wider,
      *  metres: it plants to push off into the turn. */
     plant: number;
+    /** Corners turning further than this (degrees) are pivots (as at the
+     *  shuttle's ends) when running faster than the shuttle's Pivot above. */
+    pivotOver: number;
   };
-  /** The shuttle run: there and back along a line at the Run settings. */
+  /** The shuttle run: there and back along a line. */
   shuttle: {
     /** Length of the line, metres. */
     length: number;
+    /** Top speed along the line, m/s: the gait blends from the Walk
+     *  settings at walking speed to the Run settings at running speed. */
+    top: number;
+    /** Turns are pivots above this speed (m/s), and also sharp corners on
+     *  the Corners loop; slower, it stops and steps round. */
+    pivotAbove: number;
+    /** Speed (m/s) at which the pivot starts: braking down to this, the
+     *  body starts to turn and the foot on the ground catches it. */
+    catchFrom: number;
     /** Metres to reach full speed from a standstill. */
     accel: number;
     /** Metres to stop from full speed. */
@@ -128,8 +140,8 @@ export const LAB_DEFAULTS: LabTune = {
   walk: { speed: 1.4, stride: 0.7, duty: 0.62, lift: 0.06, bob: 0.025, kick: 0.5, reach: 0.12, crouch: 0.02, footLoop: 1, hipLead: 0.05, ...UPPER },
   run: { speed: 4.2, stride: 1.15, duty: 0.34, lift: 0.11, bob: 0.055, kick: 1.4, reach: 0.13, crouch: 0.15, footLoop: 1.9, hipLead: 0.12, ...UPPER, lean: 1.4, armLoop: 0.7 },
   stairs: { speed: 1.3, stride: 0.7, duty: 0.62, lift: 0.14, bob: 0.055, kick: 0.4, reach: 0.1, crouch: 0.03, footLoop: 1, hipLead: 0.05, ...UPPER, lean: 1.25 },
-  corners: { lookAhead: 0.62, max: 1.95, shrink: 0.7, plant: 0.19 },
-  shuttle: { length: 7, accel: 3, brake: 2.7, pivot: 0.75, stepOut: 0.8, squat: 0.09, lean: 2 },
+  corners: { lookAhead: 0.62, max: 1.95, shrink: 0.7, plant: 0.19, pivotOver: 140 },
+  shuttle: { length: 7, top: 4.2, pivotAbove: 2.5, catchFrom: 3.5, accel: 3, brake: 2.7, pivot: 0.75, stepOut: 0.8, squat: 0.09, lean: 2 },
   shape: SHAPE_TUNED,
   grenade: GRENADE_DEFAULTS,
   ladder: { speed: 1.1, lean: 1 },
@@ -347,6 +359,9 @@ export class LoopStation extends Station {
   private readonly inward = new THREE.Vector3();
 
   protected track: LoopPath;
+  /** How far the body is off the path (metres, flat), e.g. coming out of a
+   *  pivot beside it; a station eases it back to nothing. */
+  protected readonly offset = new THREE.Vector3();
   /** The line drawn on the floor along the track. */
   private line: THREE.Line;
   /** Which group of settings drives this figure. */
@@ -405,6 +420,7 @@ export class LoopStation extends Station {
     const gait: GaitTune = { ...tune, speed: tune.speed * pace.speed, stride: Math.max(0.05, tune.stride * pace.stride) };
     this.distance += gait.speed * dt;
     const { pos, heading, turn, inward } = this.track.at(this.distance);
+    pos.add(this.offset);
     pos.y = this.ground.height(pos.x, pos.z);
     // The springs follow the root sideways, and up and down only along the
     // ground's smooth body line where it has one (stairs): the floor height

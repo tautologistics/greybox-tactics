@@ -3,6 +3,7 @@
 ## Next (2026-12-15)
 - Ask Chris whether the game's corner rounding (TURNS lookAhead 4 ticks, max 900 mm, full shrink) should follow his lab corners (0.62 s, 1.95 m, shrink 0.7).
 - Speed ramps for people (Chris, "at some point"): "a ramp up and ramp down from stop to walking and walking to running. Pretty much with everything, I don't want to have any actions that are just instantaneous changes in a vector." People in the sim go straight to their speed today (movement.ts sets unit.speed = maxSpeed); cars already speed up and brake (VEHICLE.accel). Needs sim acceleration/braking per gait, the figure blend to follow, and the arrive-together pacing to allow for it.
+- Car driving physics (Chris, "in the near future"): "The cars currently behave more like a hovercar, magically doing 180s and shifting sideways. I'd like to explore proper driving mechanics with just a front-wheel steering and the need to do K-turns or U-turns. Acceleration rates and braking or deceleration rates and stuff like that will need to be addressed." Likely a bicycle model (rear axle follows heading, front wheels steer with a max angle, so a minimum turning radius), reversing for three-point turns, and route following that plans for it.
 
 ## Open from the refactor (2026-12-14)
 - The view split and renames are checked by tests and the jsdom smoke run

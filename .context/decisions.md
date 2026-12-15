@@ -784,3 +784,12 @@ Chris asked (12:16Z) for sticky, timed and remote explosives and said "Yes" to d
 - Charges: one shared stock (2 per agent) for timed and remote, so the player chooses at planting. The nearest selected agent walks to within 1 m and spends 2 s setting it; any other order calls it off and keeps the charge. Timed goes off 10 s after it is set; Detonate sets off every agent-planted remote charge at once (one button, no per-charge picking yet).
 - Bigger than a frag (220 damage, 7 m, 300 to cars, 12 m rattle). Nobody is warned or runs: a hidden charge is the point. The planter becomes wanted when it goes off, not when it is set.
 - Gangs and police don't carry either yet.
+
+## 2026-12-15 Shuttle pivot starts at the decision to stop; walkers stop and turn; sharp corners pivot
+Chris (14:53Z): the pivot and foot out came too late, the runner leaning back "like the limbo"; the pivot should start when they decide to stop, leaning to the side as they're half turned with the leg out to catch. (14:55Z): pivot only at running speed, a walker just stops and turns round; the triangle's tight corner should pivot too.
+- The pivot is now its own piece (animLab/pivot.ts), used by the shuttle and the corners loop, for any turn angle.
+- It starts at a speed (Catch from, 3.5 m/s) instead of under 1 m/s, so braking is short and most of the slowing is in the catch; the catch is never harder than 8 m/s² (longer than its share of Pivot time if need be). Braking's lean back cut from 0.35 to 0.1 rad × Lean: the body turns side-on to stop instead.
+- The catching foot is the one coming down (Chris's first description), placed ahead of the hips so the body carries on over it; it was the foot already on the ground, often behind the body.
+- The body turns quickly at first, half round as the other foot lands; the lean toward the way out grows with the turn, so side-on it is to the side.
+- Below Pivot above (2.5 m/s) the shuttle stops and steps round in three steps. Its Top speed is now its own setting, the gait blended from Walk to Run, so the walking turn can be seen.
+- Corners turning more than Pivot corners over (140°: the 150° one) are pivots when running faster than Pivot above, braking in and speeding up out at the shuttle's rates.

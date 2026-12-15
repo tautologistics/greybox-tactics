@@ -7,10 +7,10 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { solveTwoBone } from '../src/client/animLab/ik.ts';
 import { SpringPoint } from '../src/client/animLab/springs.ts';
-import { BODY, GUN_BUTT } from '../src/client/animLab/figure.ts';
+import { BODY, GUN_BUTT, type PoseTargets } from '../src/client/animLab/figure.ts';
 import { makeStations } from '../src/client/animLab/allStations.ts';
-import { actionBack, freshTune, ShootStation, type Station } from '../src/client/animLab/stations.ts';
-import { CornerPath, ShuttleStation } from '../src/client/animLab/turns.ts';
+import { actionBack, freshTune, type LabTune, ShootStation, type Station } from '../src/client/animLab/stations.ts';
+import { CornerPath, type CornerStation, ShuttleStation } from '../src/client/animLab/turns.ts';
 import { standingSkeleton } from '../src/client/animLab/shape.ts';
 import { landing, ShotFx, strayed } from '../src/client/animLab/shotFx.ts';
 import { burstOf, LAB_GUNS, labGun, shotGap } from '../src/client/animLab/labWeapons.ts';
@@ -446,6 +446,66 @@ describe('turning stations', () => {
     expect(dirs.length).toBeGreaterThan(4);
     expect(furthest).toBeLessThan(tune.shuttle.length / 2 + 0.5);
     expect(furthest).toBeGreaterThan(tune.shuttle.length / 2 - 0.5);
+  });
+
+  it('the shuttle runner starts its pivot at Catch from, half turned and leaning to the side as the other foot lands', () => {
+    const tune = freshTune();
+    const shuttle = find(makeStations(), 'Shuttle run') as ShuttleStation;
+    const up = new THREE.Vector3(0, 1, 0);
+    let startSpeed = -1;
+    let before = 0;
+    let checked = false;
+    for (let i = 0; i < 6 * 60 && !checked; i++) {
+      const speed = shuttle.speed;
+      // the pose aimed at, before the springs
+      const pose = (shuttle as unknown as { targets(dt: number, t: LabTune): PoseTargets }).targets(1 / 60, tune);
+      if (shuttle.state === 'pivot' && startSpeed < 0) startSpeed = speed;
+      if (shuttle.state !== 'pivot') continue;
+      // when the body is side-on to the line, the lean is to the side, not back
+      const heading = new THREE.Vector3(pose.facing.x, 0, pose.facing.z).normalize();
+      if (Math.abs(heading.x) < 0.1 && before) {
+        const right = new THREE.Vector3().crossVectors(heading, up);
+        const lean = pose.chest.clone().sub(pose.pelvis);
+        expect(Math.abs(lean.dot(right))).toBeGreaterThan(3 * Math.abs(lean.dot(heading)));
+        checked = true;
+      }
+      before++;
+    }
+    expect(startSpeed).toBeGreaterThan(tune.shuttle.catchFrom - 0.5);
+    expect(startSpeed).toBeLessThanOrEqual(tune.shuttle.catchFrom + 0.01);
+    expect(checked).toBe(true);
+  });
+
+  it('a walker on the shuttle line stops and steps round instead of pivoting', () => {
+    const tune = freshTune();
+    tune.shuttle.top = tune.walk.speed;
+    const shuttle = find(makeStations(), 'Shuttle run') as ShuttleStation;
+    const states = new Set<string>();
+    const dirs: number[] = [];
+    for (let i = 0; i < 20 * 60; i++) {
+      shuttle.update(1 / 60, tune);
+      states.add(shuttle.state);
+      if (dirs[dirs.length - 1] !== shuttle.dir) dirs.push(shuttle.dir);
+    }
+    expect(states.has('stop')).toBe(true);
+    expect(states.has('pivot')).toBe(false);
+    expect(dirs.length).toBeGreaterThan(2);
+  });
+
+  it('the corners loop pivots at its sharpest corner when running, and rounds every corner when not', () => {
+    const tune = freshTune();
+    const corners = find(makeStations(), 'Corners') as CornerStation;
+    let pivoted = false;
+    for (let i = 0; i < 8 * 60; i++) {
+      corners.update(1 / 60, tune);
+      pivoted ||= corners.pivoting;
+    }
+    expect(corners.path.pivots.length).toBe(1);
+    expect(Math.abs(corners.path.pivots[0].angle)).toBeCloseTo((150 * Math.PI) / 180, 3);
+    expect(pivoted).toBe(true);
+    tune.shuttle.pivotAbove = tune.run.speed + 1;
+    corners.update(1 / 60, tune);
+    expect(corners.path.pivots.length).toBe(0);
   });
 
   it('builds the standing figure to the shape settings', () => {
