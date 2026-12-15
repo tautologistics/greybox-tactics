@@ -879,3 +879,10 @@ Chris: "It'd be good to have for the city and the sandbox a couple sliders or se
 
 - Four sliders in Settings under Lighting: sun height (3-90°), sun direction (0-359°), sun brightness (0-4), sky brightness (0-2), saved as `settings.sun`. A Lighting mode now sets colours and fills the sliders from its starting values; picking a mode resets them. Colours stay with the mode so night stays blue and dusk warm whatever the sliders say.
 - Dusk raised from sun 1.7 / sky 0.55 to 2.1 / 0.8.
+
+## 2026-12-15 Clicking a roof that can't be reached
+
+Chris: "if the rooftop of a building is not navigable, but it's clicked, it shouldn't automatically pass through to the navigable surface below and behind it. A lot of times I'll click the top of a building that has no path to getting up there, and instead ... it'll set them off walking at some point in the distance behind the building."
+
+- The order pick (orders.ts orderAt) now stops at any blocked tile's top or side, not only at accessible roofs. If what it meets has no walkable roof, the order goes to the nearest open ground tile to that spot (sim nearestWalkable), clamped to the point on that tile closest to where was pointed, so the squad goes to the building's foot on the side clicked. Grenade and charge aiming keep their own pick.
+- Client-only: the sim and its move rules are unchanged.

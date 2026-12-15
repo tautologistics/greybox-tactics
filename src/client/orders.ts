@@ -5,7 +5,7 @@
 import { rig, selected, SPACINGS, scene } from './stage.ts';
 import { roofTop } from './height.ts';
 import { game } from './state.ts';
-import { type MoveCmd, type MovePlan, planMove, HOSTILE, POLICE, issue, unitById, AGENT, CHARGE_REMOTE, TICK_HZ } from '../sim/index.ts';
+import { type MoveCmd, type MovePlan, nearestWalkable, planMove, HOSTILE, POLICE, issue, unitById, AGENT, CHARGE_REMOTE, TICK_HZ } from '../sim/index.ts';
 import { settings } from './settings.ts';
 import { mm } from './view/kit.ts';
 import { toast } from './status.ts';
@@ -42,11 +42,42 @@ function aimTop(x: number, z: number): number {
 }
 
 /** Where an order lands: the top of an accessible roof under the pointer, else the ground.
+ *  A building, crate or low wall with no way onto it stops the pointer too: the order
+ *  lands on the open ground nearest the spot on it that was pointed at (the street at the
+ *  building's foot on that side), not on the ground seen past it (Chris: "if the rooftop of
+ *  a building is not navigable, but it's clicked, it shouldn't automatically pass through to
+ *  the navigable surface below and behind it").
  *  While a grenade or sticky bomb is being aimed, the first thing the pointer is over, a
  *  wall's face or a car included, so that it can be thrown at it. */
 export function orderAt(sx: number, sy: number) {
   if (game.throwArmed && game.throwArmed < PLANTED_FROM) return rig.pointAt(sx, sy, aimTop);
-  return rig.pointAt(sx, sy, (x, z) => roofTop(game.world.map, x, z));
+  const map = game.world.map;
+  // a parked car's tiles are blocked, but tapping a car picks the car (to board it), so the
+  // pointer passes over cars as before
+  const carTiles = new Set<number>();
+  for (const car of game.world.vehicles) for (const tile of car.cells) carTiles.add(tile);
+  let stoppedBySolid = false;
+  const point = rig.pointAt(sx, sy, (x, z) => {
+    const roof = roofTop(map, x, z);
+    if (roof > 0) return roof;
+    const tx = Math.floor(x);
+    const tz = Math.floor(z);
+    if (tx < 0 || tz < 0 || tx >= map.w || tz >= map.h) return 0;
+    const i = tz * map.w + tx;
+    if (!map.blocked[i] || carTiles.has(i)) return 0;
+    stoppedBySolid = true;
+    return map.height[i] / 10;
+  });
+  if (!point || !stoppedBySolid || point.y === 0) return point;
+  const tx = Math.floor(point.x);
+  const tz = Math.floor(point.z);
+  // still on a roof that can be walked (the ray met a solid tile's side first, then a roof)
+  if (roofTop(map, point.x, point.z) > 0) return point;
+  const [gx, gz] = nearestWalkable(map, tx, tz);
+  // the point on that open tile nearest where the pointer was, so the order lands right at the foot
+  const nx = Math.min(gx + 0.95, Math.max(gx + 0.05, point.x));
+  const nz = Math.min(gz + 0.95, Math.max(gz + 0.05, point.z));
+  return point.set(nx, 0, nz);
 }
 
 export function inMap(x: number, z: number): boolean {
