@@ -185,6 +185,20 @@ console.log(JSON.stringify({ordersAfterMouse, ordersAfterTouch, yaw0, yaw1, pitc
 // keys
 for (const [k, c] of [['w','KeyW'],['q','KeyQ'],['r','KeyR'],['1','Digit1'],['2','Digit2'],['0','Digit0'],['z','KeyZ'],['c','KeyC'],['g','KeyG'],['t','KeyT'],[' ','Space'],['l','KeyL'],['j','KeyJ'],['Backspace','Backspace'],['p','KeyP'],['.','Period'],[',','Comma'],['o','KeyO'],['m','KeyM'],['h','KeyH'],['k','KeyK'],['?','Slash'],['Escape','Escape'],['+','Equal'],['-','Minus'],['Escape','Escape']]) key(k, c);
 key('p', 'KeyP');
+// corner folds: each corner's button folds that corner away and back, and is kept in the settings
+{
+  const body = w.document.body;
+  const out = {};
+  for (const c of ['tl', 'tr', 'bl', 'br']) {
+    const b = w.document.getElementById('fold' + c.toUpperCase());
+    b.click();
+    const folded = body.classList.contains('fold-' + c) && JSON.parse(w.localStorage.getItem('graybox-tactics.settings.v1')).folded.includes(c);
+    b.click();
+    out[c] = folded && !body.classList.contains('fold-' + c);
+    if (!out[c]) errors.push('corner fold ' + c + ' did not fold and unfold');
+  }
+  console.log(JSON.stringify({ folds: out }));
+}
 // all buttons
 for (const b of w.document.querySelectorAll('button')) { if (b.id === 'replayBtn' || b.id === 'muteBtn' || b.classList.contains('presetBtn')) continue; b.click(); }
 await sleep(300);

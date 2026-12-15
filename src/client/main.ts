@@ -24,6 +24,7 @@ import { setupSettingsSheet } from './settingsSheet.ts';
 import { setupCameraControls } from './cameraControls.ts';
 import { setupPointerInput } from './pointerInput.ts';
 import { setupKeyboard } from './keyboard.ts';
+import { setupCorners } from './corners.ts';
 
 setupSettings();
 setupStage();
@@ -37,6 +38,7 @@ setupCameraControls();
 setupPointerInput();
 setupKeyboard();
 setupLoop();
+setupCorners();
 
 
 rig.useOrtho = settings.ortho;

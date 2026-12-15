@@ -65,6 +65,8 @@ export interface Settings {
   seed: number;
   /** Campaign mission number: sets how strong enemies are (ENEMY_RAMP). */
   level: number;
+  /** Screen corners whose controls are folded away (corners.ts): tl, tr, bl, br. */
+  folded: string[];
 }
 
 export function defaultSquad(): SquadMember[] {
@@ -106,6 +108,7 @@ export const DEFAULTS: Settings = {
   squad: defaultSquad(),
   seed: 1,
   level: 1,
+  folded: [],
 };
 
 export const KEY = 'graybox-tactics.settings.v1';

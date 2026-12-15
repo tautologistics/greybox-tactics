@@ -71,7 +71,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
 #place { position: fixed; z-index: 5; top: calc(208px + var(--sat)); right: calc(8px + var(--sar)); width: 148px; text-align: center; color: var(--mut); font-size: 11px; pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px #000; }
 #mini.small + #place { top: calc(156px + var(--sat)); width: 96px; font-size: 10px; }
 #mini.large + #place { top: calc(280px + var(--sat)); width: 220px; }
-#camPad { left: calc(10px + var(--sal)); bottom: calc(10px + var(--sab)); display: grid; grid-template-columns: auto auto auto; gap: 6px; align-items: end; }
+#camPad { left: calc(10px + var(--sal)); bottom: calc(10px + var(--sab)); display: grid; grid-template-columns: auto auto auto auto; gap: 6px; align-items: end; }
 #viewBtns { display: flex; flex-direction: column; gap: 6px; }
 #viewBtns button { min-width: 36px; padding: 0 4px; font-size: 12px; color: var(--mut); border-style: dashed; }
 #viewBtns button.set { color: inherit; border-style: solid; }
@@ -168,6 +168,16 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
 #objCount { color: var(--mut); font-weight: 400; }
 #resultSheet h2 { font-size: 22px; }
 #stats { position: fixed; z-index: 5; left: calc(10px + var(--sal)); top: calc(92px + var(--sat)); color: #d6dbe4; background: rgba(8, 10, 16, 0.72); padding: 5px 8px; border-radius: 6px; font: 11px/1.3 ui-monospace, Menlo, monospace; pointer-events: none; white-space: pre; display: none; }
+/* corner folds (corners.ts): each corner's button hides the rest of that corner's controls */
+.fold { min-width: 30px; width: 30px; padding: 0; color: var(--mut); border-style: dashed; font-size: 14px; }
+.fold.note { border: 2px solid #ff8a2a; color: #ffd0a8; }
+#brRow { flex-wrap: nowrap; align-items: flex-end; }
+#brRow > #squadRow { flex: 0 1 auto; min-width: 0; }
+body.fold-tl #speedRow > :not(#foldTL), body.fold-tl #objective, body.fold-tl #range, body.fold-tl #stats,
+body.fold-tr #top > .row:last-child > :not(#foldTR), body.fold-tr #mini, body.fold-tr #place,
+body.fold-bl #camPad > :not(#foldBL),
+body.fold-br #orders > :not(#brRow), body.fold-br #squadRow { display: none !important; }
+body.fold-tl #foldTL, body.fold-tr #foldTR, body.fold-bl #foldBL, body.fold-br #foldBR { color: var(--fg); border-style: solid; }
 #volSlider { width: 76px; margin: 0 2px; accent-color: var(--acc, #40c8ff); align-self: center; }
 @media (max-width: 560px) {
   button { min-width: 38px; height: 38px; padding: 0 8px; }
@@ -191,6 +201,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
 
 <div id="top" class="hud">
   <div class="row" id="speedRow">
+    <button id="foldTL" class="fold" data-corner="tl"></button>
     <button id="pauseBtn" title="Pause (P)" aria-label="Pause">❚❚</button>
     <button data-speed="0.25" title="Quarter speed">¼×</button>
     <button data-speed="0.5" title="Half speed">½×</button>
@@ -210,6 +221,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
     <button id="squadBtn" title="Squad: agents and what they carry">Squad</button>
     <button id="helpBtn" title="Controls (?)" aria-label="Controls">?</button>
     <button id="setBtn" title="Settings" aria-label="Settings">⚙</button>
+    <button id="foldTR" class="fold" data-corner="tr"></button>
   </div>
 </div>
 
@@ -220,6 +232,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
 <div id="stats"></div>
 
 <div id="camPad" class="hud">
+  <button id="foldBL" class="fold" data-corner="bl"></button>
   <div id="puck" aria-label="Camera puck: drag sideways to rotate, up and down to tilt">
     <div id="compass"><span>N</span></div>
     <div id="puckDot"></div>
@@ -277,7 +290,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
     <button id="togetherBtn" class="on" title="Arrive together (T)">Together</button>
   </div>
   <div class="row" id="formRow"></div>
-  <div class="row" id="squadRow"></div>
+  <div class="row" id="brRow"><div class="row" id="squadRow"></div><button id="foldBR" class="fold" data-corner="br"></button></div>
 </div>
 
 <div id="range" class="hud" aria-label="Testing ground">

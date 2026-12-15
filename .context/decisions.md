@@ -750,3 +750,10 @@ them. Stances are now Covert, Engage (the default) and Pursue.
 - Per second the fast guns still out-damage their old selves (SMG on a gang member about 19 hit points a second at full accuracy against 13 before), so the higher rate is felt.
 - Muzzle flash is sized from damage, so the SMG's and machine pistol's flashes are a little smaller (0.39 m and 0.38 m).
 - The roof-chase test now checks the hostiles leave the roof they chased onto; their patrol can take them up another roof later.
+
+## 2026-12-15 Corner folds
+- Chris: "the view is so cluttered on a mobile device that I almost can't see the screen or interact because of all the buttons and controls. What would be very helpful is each quadrant, the four corners have buttons that expand and collapse all of the controls clustered in that corner".
+- One fold button per corner, at the cluster's outer end so it sits in the corner whether open or folded and never moves under the thumb. Folding hides everything else in that corner (the minimap goes with the top right; the objective, testing ground panel and stats with the top left).
+- Shown on every screen size, not only phones: it is harmless on a desktop and a tablet can be as crowded.
+- Folded corners are saved in the settings (folded), so a phone player sets it once.
+- The folded top-right button turns orange while zone, AWARE or WANTED shows or alerts are waiting, since folding it would otherwise hide those warnings.

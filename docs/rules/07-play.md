@@ -711,6 +711,20 @@ Why: zone button and rings: decisions, 2026-12-13, Guarded zones as levels by di
 
 Code: src/client/status.ts (toast, updateWanted, updateAware, updateZone, nearestAware, nearestOfficer, knownIncidents, jumpToAlert), src/client/loop.ts (runFrame toasts, chips), src/client/overlays.ts (drawOverlays), src/sim/awareness.ts (awareness), src/sim/mission.ts (zoneAlarm).
 
+### Corner folds
+
+Each screen corner's cluster of controls has a fold button at its outer end, a dashed square with a corner arrow (src/client/corners.ts):
+- Top left, first in the top bar: folds the pause, speed, sound and clock row, the mission objective, the testing ground panel and the stats readout.
+- Top right, last in the top bar: folds the view picker, the status buttons (zone, AWARE, WANTED, !), ↩ Back, Squad, ? and ⚙, and the minimap with its place name.
+- Bottom left, at the left of the camera pad: folds the camera puck, zoom and view buttons and the saved views.
+- Bottom right, at the right of the bottom row: folds every orders row and the squad chips.
+
+A tap folds the corner, leaving only its button (now solid, its arrow turned outward); another tap brings the controls back. Which corners are folded is saved with the settings, so they stay folded on the next visit. Keys, mouse and touch on the view work the same while folded; only the buttons are hidden. While the top-right corner is folded, its button turns orange whenever one of its status buttons (zone, AWARE, WANTED) is showing or the alert count is red, so that news isn't missed.
+
+Why (decisions.md, 2026-12-15 "Corner folds"): Chris: "the view is so cluttered on a mobile device that I almost can't see the screen or interact because of all the buttons and controls ... each quadrant, the four corners have buttons that expand and collapse all of the controls clustered in that corner".
+
+Code: src/client/corners.ts; src/client/index.html (the fold buttons and the fold-tl, fold-tr, fold-bl, fold-br styles).
+
 ## 7.16 Loot panel (Pick up)
 
 Opened by tapping guns on the ground, or the body they lie by, with or without agents selected (7.10). Refused with "Nobody free to pick these up" when no candidate agent exists.

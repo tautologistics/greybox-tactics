@@ -1,5 +1,7 @@
 # Completed
 
+- 2026-12-15: Corner folds: a button in each screen corner folds that corner's controls
+  away and back, saved in the settings; the folded top-right button turns orange on news.
 - 2026-12-15: Game fire rates follow the lab: shots a minute per gun with sub-tick carry;
   hits in hundredths of a hit point, SMG and machine pistol damage cut, tunable climb;
   muzzle climb for the SMG and machine pistol, suppression per second kept. Rules ch. 3 and 7.
