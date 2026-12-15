@@ -4,7 +4,7 @@
 import { type Formation, unitById, FORMATIONS, slotOffsets } from '../sim/index.ts';
 import { $ } from './dom.ts';
 import { selected, canvas, scene, SPACING_NAMES, rig, SPACINGS } from './stage.ts';
-import { orderAt, inMap, previewFor, orderMove, syncHoldBtn, stopSelected, toggleHold, armHoldPoint, setStance, setNerve, armDuty, armThrow, grenadesLeft, detonateCharges, selectionWalks, togglePace } from './orders.ts';
+import { orderAt, inMap, previewFor, orderMove, syncHoldBtn, stopSelected, takeCoverSelected, toggleHold, armHoldPoint, setStance, setNerve, armDuty, armThrow, grenadesLeft, detonateCharges, selectionWalks, togglePace } from './orders.ts';
 import { game } from './state.ts';
 import { toast, jumpToAlert } from './status.ts';
 import { agentList, toggleSelected, setSelection, withGroup, focusSelection, setSubgroup, subgroup, refreshSubgroups } from './selection.ts';
@@ -295,6 +295,7 @@ export function setupControls(): void {
     if (game.boxArmed) toast('Drag to draw a selection box');
   });
   $('stopBtn').addEventListener('click', stopSelected);
+  $('coverBtn').addEventListener('click', takeCoverSelected);
   $('holdBtn').addEventListener('click', toggleHold);
   $('holdPtBtn').addEventListener('click', armHoldPoint);
   $('exitBtn').addEventListener('click', exitSelected);

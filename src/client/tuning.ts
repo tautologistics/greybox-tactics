@@ -3,7 +3,7 @@
 // at a field of a content table the sim reads live, so an edit takes effect on
 // the next tick (entries marked `city` only when the next city is built).
 // Values are shown in everyday units and stored back as the sim's integers.
-import { AWARE, BACK_TO_POST, DUTY, GANG, HEIGHT, LOOKOUT, PACE, POLICE_RESPONSE, POLICE_HEAT, GANG_WORD, REACTION, STANCES, SUPPRESS, NERVE, UNIT_TYPES, WEAPONS, ZONE, FIGHT_PACE, ENEMY_RAMP, AIM, SQUAD_LINK, POLICE_AWARE, POLICE_CROWD, GRENADE, SMOKE, FLASH, STICKY, CHARGE } from '../content/combat.ts';
+import { AWARE, BACK_TO_POST, DUTY, GANG, HEIGHT, LOOKOUT, PACE, POLICE_RESPONSE, POLICE_HEAT, GANG_WORD, REACTION, STANCES, SUPPRESS, NERVE, UNIT_TYPES, WEAPONS, ZONE, FIGHT_PACE, ENEMY_RAMP, AIM, SQUAD_LINK, POLICE_AWARE, POLICE_CROWD, GRENADE, SMOKE, FLASH, STICKY, CHARGE, TAKE_COVER } from '../content/combat.ts';
 import { EMS, GANG_BACKUP, VEHICLE } from '../content/vehicles.ts';
 import { CROWD } from '../content/crowd.ts';
 import { TURNS } from '../content/movement.ts';
@@ -138,6 +138,15 @@ for (const st of STANCES) {
 const agent = UNIT_TYPES[0];
 addTunable('Agents', 'Senses and fighting', 'agent', agent, 'spot', 'm', 'Closes in on enemies within', 'How far off an agent in Pursue stance goes after an enemy it can see (the eyesight stat adjusts it).');
 addTunable('Agents', 'Senses and fighting', 'agent', agent, 'tactics', '%', 'Target sense', '0 shoots whoever is closest; 100 picks the biggest threat in range.');
+addTunable('Agents', 'Take cover', 'TAKE_COVER', TAKE_COVER, 'reach', 'tiles', 'Looks this far', 'How far each way an agent looks for a spot when you press Cover.');
+addTunable('Agents', 'Take cover', 'TAKE_COVER', TAKE_COVER, 'threatReach', 'tiles', 'Enemies within', 'Enemies further off than this are left out of the choice.');
+addTunable('Agents', 'Take cover', 'TAKE_COVER', TAKE_COVER, 'maxThreats', '', 'Enemies weighed', 'At most this many known enemies, nearest first, are weighed.');
+addTunable('Agents', 'Take cover', 'TAKE_COVER', TAKE_COVER, 'cover', 'pts', 'Cover worth', 'Points for each level of cover against each enemy (half cover 1, a wall 2).');
+addTunable('Agents', 'Take cover', 'TAKE_COVER', TAKE_COVER, 'exposed', 'pts', 'Exposure cost', 'Points off for each enemy with a clear line to the spot and no cover from it.');
+addTunable('Agents', 'Take cover', 'TAKE_COVER', TAKE_COVER, 'shot', 'pts', 'Shot worth', 'Points for each enemy in gun range the agent could shoot from the spot.');
+addTunable('Agents', 'Take cover', 'TAKE_COVER', TAKE_COVER, 'perTile', 'pts', 'Walk cost', 'Points off for each tile of the way to the spot.');
+addTunable('Agents', 'Take cover', 'TAKE_COVER', TAKE_COVER, 'apart', 'tiles', 'Spots apart', 'Spots picked by one Cover order stay at least this far apart.');
+addTunable('Agents', 'Take cover', 'TAKE_COVER', TAKE_COVER, 'maxPath', 'tiles', 'Longest way there', 'A spot whose route is longer than this is skipped (it is round the far side of a building).');
 addTunable('Agents', 'Stances', 'BACK_TO_POST', BACK_TO_POST, 'calm', 's', 'Goes back after a quiet', 'How long with no target, no hit taken and no shot fired before an agent walks back to where you put it.');
 addTunable('Agents', 'Stances', 'BACK_TO_POST', BACK_TO_POST, 'slack', 'm', 'Counts as at its spot within', 'An agent closer than this to where you put it stays where it is.');
 addTunable('Agents', 'Squad link', 'SQUAD_LINK', SQUAD_LINK, 'radius', 'm', 'Squad link range', 'Agents this close share what they see, and an idle one moves up to help a squadmate who is shooting or being shot. 0 turns it off.');

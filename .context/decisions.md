@@ -887,3 +887,10 @@ Chris: "if the rooftop of a building is not navigable, but it's clicked, it shou
 - The order pick (orders.ts orderAt) now stops at any blocked tile's top or side (not a parked car's, so tapping a car still boards it), not only at accessible roofs. If what it meets has no walkable roof, there is no point and no order; a tap toasts "No way up there". Grenade and charge aiming keep their own pick.
 - First tried sending the squad to the building's foot instead; Chris: "it shouldn't accept a waypoint assignment at all. I'd rather that than to have them start walking towards the building when I really want them to be on top."
 - Client-only: the sim and its move rules are unchanged.
+
+## 2026-12-15 Take cover order
+Chris: "There should also be a button to tell them all to take cover, because if there isn't cover within a very close distance, they just stand out in the open. It'd be nice to just tell them to find the closest cover that gives them the best attack angles and also the minimal exposure angle. But to also not all go to the same spot."
+- New sim command `cover` (src/sim/takeCover.ts), Cover button beside Stop, Shift+T. Rules in docs/rules/03-combat.md "Take cover (the Cover order)".
+- Enemies weighed: seen by the squad now or shooting at an agent, nearest 6 within 40 tiles. Each open tile within 10 tiles scores cover per enemy (100 a level), minus 150 per enemy that has a clear uncovered line to it, plus 120 per enemy it could shoot (clear line, in gun range), minus 12 per tile walked. Shot is worth more than half cover so agents pick spots to fight from rather than hiding out of the fight; with no gun reaching, they hide.
+- Agents pick in id order and each picked spot keeps the others 2 tiles off, so they spread out. They run there and face the nearest enemy. Routes over 18 tiles (far side of a building) are skipped.
+- Agents on roofs or in cars are left alone for now: roof tiles have their own cover rule (parapet) and no spot search yet.

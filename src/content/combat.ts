@@ -563,6 +563,34 @@ export const LOOKOUT = {
 
 /** How far (tiles) a unit will step to reach cover in a fight. */
 export const COVER_SEEK_TILES = 4;
+/**
+ * Take cover (the player's order): each selected agent picks its own spot nearby that
+ * shields it from the enemies the squad knows about and still lets it shoot back (Chris,
+ * 2026-12-15: "find the closest cover that gives them the best attack angles and also the
+ * minimal exposure angle. But to also not all go to the same spot").
+ */
+export const TAKE_COVER = {
+  /** How far (tiles) to look for a spot, each way. */
+  reach: 10,
+  /** Enemies further off than this (tiles) are left out of the choice. */
+  threatReach: 40,
+  /** At most this many enemies, nearest first, are weighed. */
+  maxThreats: 6,
+  /** Points for each level of cover against each enemy (half cover 1, a wall 2). */
+  cover: 100,
+  /** Points off for each enemy with a clear line to the spot and no cover from it. */
+  exposed: 150,
+  /** Points for each enemy within the agent's gun range it could shoot at from the spot: worth more than
+   *  half cover, so a spot to fight from beats hiding out of the fight behind a building. */
+  shot: 120,
+  /** Points off for each tile of the way there. */
+  perTile: 12,
+  /** Spots picked by one order stay at least this many tiles apart. */
+  apart: 2,
+  /** A route longer than this (tiles) is skipped: it means the far side of a building. */
+  maxPath: 18,
+};
+
 /** How far (tiles) an agent in Pursue stance bounds forward at a time, cover to cover. */
 export const ADVANCE_TILES = 6;
 /** Hostiles step into cover too once alerted. */

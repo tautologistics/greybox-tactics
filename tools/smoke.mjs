@@ -448,6 +448,11 @@ st.stanceRow = w.document.querySelectorAll('[data-stance].on').length;
   if (st.duties[0] !== 2 || st.duties[1] !== 1) errors.push('Guard button or Y key did not give a location order: ' + st.duties);
   if (!st.dutyOff) errors.push('Fire here stayed armed after its tap');
   w.document.getElementById('stopBtn').click();
+  // the Cover button sends the take-cover order for the selection
+  w.document.getElementById('coverBtn').click();
+  const coverCmd = gw.log[gw.log.length - 1];
+  if (coverCmd.t !== 'cover' || !coverCmd.ids.length) errors.push('the Cover button did not send a take-cover order: ' + coverCmd.t);
+  w.document.getElementById('stopBtn').click();
   // first contact pauses: an enemy steps into sight beside an agent
   const sc = w.document.getElementById('sContact');
   sc.value = 'pause';

@@ -10,7 +10,7 @@ import { setSubgroup, pickGroup, agentList, setSelection, toggleSelected, withGr
 import { toast, jumpToAlert, makeEvent } from './status.ts';
 import type { Formation } from '../sim/index.ts';
 import { refreshButtons, setPaused, setSpeed, setRoute } from './controls.ts';
-import { toggleHold, stopSelected, setStance, armDuty, armHoldPoint, armThrow, detonateCharges, togglePace } from './orders.ts';
+import { toggleHold, stopSelected, takeCoverSelected, setStance, armDuty, armHoldPoint, armThrow, detonateCharges, togglePace } from './orders.ts';
 import { exitSelected } from './boarding.ts';
 import { STANCES } from '../content/combat.ts';
 import { EVENT_KINDS } from '../content/events.ts';
@@ -118,6 +118,10 @@ export function setupKeyboard(): void {
     // Shift+K switches the selection between walking and running (K cycles stance)
     if (event.shiftKey && key === 'k') {
       togglePace();
+      return;
+    }
+    if (event.shiftKey && key === 't') {
+      takeCoverSelected();
       return;
     }
     if (event.shiftKey && key === 'm') {

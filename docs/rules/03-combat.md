@@ -190,6 +190,29 @@ Why (decisions.md, 2026-12-12 "Cover model"): "Cover is read from the tile besid
 
 Code: `src/sim/cover.ts` coverAgainst, coverFrom; `src/sim/fighting.ts` resolveCombat (unit.cover).
 
+## Take cover (the Cover order)
+
+The player's Cover order (the Cover button, or Shift+T) sends each selected agent to its own spot nearby, picked as follows. Tunables are under Tuning > Agents > Take cover.
+
+1. Agents are handled one at a time, lowest id first. Agents that are dead, in a car or on a roof are skipped and stay where they are.
+2. The enemies weighed are those the agent treats as enemies (see "Who counts as an enemy of whom") that are alive, within `TAKE_COVER.threatReach` tiles (40, **tunable** `TAKE_COVER.threatReach`, "Enemies within"), and either on a tile the squad can see now or shooting at an agent. At most `TAKE_COVER.maxThreats` of them (6, **tunable** `TAKE_COVER.maxThreats`, "Enemies weighed") are kept, nearest first, ties by id.
+3. Candidate spots are the open ground tiles within `TAKE_COVER.reach` tiles of the agent each way (10, **tunable** `TAKE_COVER.reach`, "Looks this far"). These tiles are left out:
+   - a tile within `TAKE_COVER.apart` tiles of a spot already picked by this order (2, **tunable** `TAKE_COVER.apart`, "Spots apart"); distance here counts the larger of the x and y steps;
+   - a tile where another fighter (not one of this order's agents) stands or is heading, within 0.8 m (**hard-coded** (src/sim/takeCover.ts, heldByOther)).
+4. Each candidate is scored:
+   - it loses `TAKE_COVER.perTile` points for each tile of the walk, counted as the larger of the x and y steps (12, **tunable** `TAKE_COVER.perTile`, "Walk cost");
+   - for each weighed enemy it gains `TAKE_COVER.cover` points for each level of cover the spot has against that enemy by the tile rule under Cover (100, **tunable** `TAKE_COVER.cover`, "Cover worth"). An enemy on a roof gives no cover credit;
+   - it loses `TAKE_COVER.exposed` points for each enemy with a clear line of fire to the spot and no cover from it (150, **tunable** `TAKE_COVER.exposed`, "Exposure cost");
+   - it gains `TAKE_COVER.shot` points for each enemy with a clear line of fire that is within the range of the agent's longest-reaching gun (120, **tunable** `TAKE_COVER.shot`, "Shot worth"). That is worth more than half cover, so a spot to fight from wins over hiding behind a building out of the fight. An agent whose guns cannot reach any enemy from nearby spots goes for the most cover instead.
+   - With no enemy weighed, the spot instead gains `TAKE_COVER.cover` points for each level of cover against a shooter 8 tiles off in each of the 8 directions, so the agent picks the most sheltered spot nearby.
+5. Spots are tried best score first; ties go to the nearer tile (by x plus y steps), then the lower row, then the lower column. Of the best 8 (**hard-coded** (src/sim/takeCover.ts, sendToCover)), the agent takes the first it can route to by a way no longer than `TAKE_COVER.maxPath` tiles (18, **tunable** `TAKE_COVER.maxPath`, "Longest way there"). A longer way means round the far side of a building.
+6. The agent runs there, whatever its walk setting. Its post becomes the spot, and it will face the nearest weighed enemy on arrival. If the best spot is its own tile, it stops there and that becomes its post. If none of the 8 can be reached, it carries on as before.
+7. The order calls off what the agent was doing, as a move order does: an attack order, a duty, a fetch or pick-up list, going to plant a charge, and a walk to a car. A wait at a hold point ends.
+
+Why (decisions.md, 2026-12-15 "Take cover order"): Chris: "There should also be a button to tell them all to take cover, because if there isn't cover within a very close distance, they just stand out in the open. It'd be nice to just tell them to find the closest cover that gives them the best attack angles and also the minimal exposure angle. But to also not all go to the same spot."
+
+Code: `src/sim/takeCover.ts` applyTakeCover, sendToCover, rateSpot, knownThreats; `src/content/combat.ts` TAKE_COVER.
+
 ## Hit chance
 
 The chance (0 to 100) that a shot hits, for the gun in hand, is built up in this order:

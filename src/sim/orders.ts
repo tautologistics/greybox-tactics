@@ -17,6 +17,7 @@ import { applyMove, hurry, remaining, setPace } from './movement.ts';
 import { applyBoard, applyEnter, applyExit, boardSquad, driveCars, stopHere } from './riding.ts';
 import { nextInt } from './rng.ts';
 import { addUnit, unitById } from './spawning.ts';
+import { applyTakeCover } from './takeCover.ts';
 import { trainState } from './transit.ts';
 import { AGENT, CIVILIAN, DUTY_FIRE, DUTY_GUARD, DUTY_PATROL, HOSTILE, POLICE, setPost, type Unit } from './unit.ts';
 import { PARKED, TRAFFIC, arrivalCar, placeCar, unstamp, vehicleById, CAR_ORDINARY, CAR_POLICE } from './vehicle.ts';
@@ -25,13 +26,13 @@ import { type Drop, FLASHBANG, FRAG, SMOKE_GRENADE, STICKY_BOMB, type World } fr
 export function applyCommand(world: World, command: Command): void {
   // any new order on foot calls off going to plant a charge (a new plant
   // order picks its planter afresh)
-  if (command.t === 'move' || command.t === 'attack' || command.t === 'pickup' || command.t === 'duty' || command.t === 'loot' || command.t === 'stop' || command.t === 'plant')
+  if (command.t === 'move' || command.t === 'attack' || command.t === 'pickup' || command.t === 'duty' || command.t === 'loot' || command.t === 'stop' || command.t === 'plant' || command.t === 'cover')
     for (const id of command.ids) {
       const unit = unitById(world, id);
       if (unit && unit.plant) callOffPlant(unit);
     }
   // any new order on foot calls off a walk to a car
-  if (command.t === 'move' || command.t === 'attack' || command.t === 'pickup' || command.t === 'duty' || command.t === 'loot')
+  if (command.t === 'move' || command.t === 'attack' || command.t === 'pickup' || command.t === 'duty' || command.t === 'loot' || command.t === 'cover')
     for (const id of command.ids) {
       const unit = unitById(world, id);
       if (unit && !unit.ride) {
@@ -128,6 +129,9 @@ export function applyCommand(world: World, command: Command): void {
       break;
     case 'pace':
       setPace(world, command.ids, command.walk);
+      break;
+    case 'cover':
+      applyTakeCover(world, command);
       break;
     case 'hurry':
       hurry(world, command.ids);

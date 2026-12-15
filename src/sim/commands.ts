@@ -37,6 +37,14 @@ export interface HurryCmd {
   ids: number[];
 }
 
+/** Agents each run to their own nearby spot that shields them from the enemies the
+ *  squad knows about and still gives them shots (sim/takeCover.ts). */
+export interface CoverCmd {
+  t: 'cover';
+  tick?: number;
+  ids: number[];
+}
+
 /** Agents: walk (true) or run (false) on their move orders from now on. */
 export interface PaceCmd {
   t: 'pace';
@@ -235,6 +243,7 @@ export type Command =
   | StanceCmd
   | PaceCmd
   | HurryCmd
+  | CoverCmd
   | NerveCmd
   | AttackCmd
   | PickupCmd

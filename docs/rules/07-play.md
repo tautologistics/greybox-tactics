@@ -489,6 +489,7 @@ Move orders, waypoints and hold points:
 - ⏸ pt (hold point) button: the next point sent becomes a hold point, where agents wait until released (one use; toast). Ctrl+Shift+click or Cmd+Shift+click makes that click's point a hold point, added to the route as a waypoint.
 - Hold button or Shift+H: holds the selected living agents in place (they still shoot), or releases them if any is held. With nobody selected it releases everyone held, or toasts "Select agents to hold them in place". The button reads Release when the relevant agents include a held one.
 - Stop button or H: stop order for the selection.
+- Cover button or Shift+T: the take-cover order for the selection (chapter 3, "Take cover (the Cover order)"). Each agent runs to its own covered spot nearby. Nothing happens with nobody selected.
 - Ordering agents riding a train toasts "Riders get off at the station nearest there, then walk".
 
 Grenades (Frag button or Shift+X, Smoke button or Shift+C, Flash button or Shift+V; plain X, C and V stay Wedge, Column and Box; src/client/orders.ts, armThrow, giveThrow):
@@ -556,6 +557,7 @@ Keyboard summary (keys are ignored while typing in a box, and while Ctrl or Cmd 
 | Shift+K | Selected agents walk / run |
 | H | Stop |
 | Shift+H | Hold / release |
+| Shift+T | Take cover |
 | I | Exit car / get off train |
 | K | Cycle stance |
 | Y | Arm Fire here, Guard, Patrol, off |
