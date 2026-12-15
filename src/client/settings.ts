@@ -3,6 +3,7 @@
 // default changes (for example the fog of war mode).
 
 import type { FogMode } from './visibility.ts';
+import type { LightingMode } from './view/lighting.ts';
 import type { SquadMember } from '../sim/index.ts';
 import { AGENT_BUILDS } from '../content/agents.ts';
 import { applyChanges, changes } from './tuning.ts';
@@ -41,6 +42,8 @@ export interface Settings {
   animFigures: boolean;
   /** When a fight starts: pause, drop to quarter speed, or carry on. */
   onContact: 'pause' | 'slow' | 'off';
+  /** The light over the city: day, dusk (long shadows) or night. */
+  lighting: LightingMode;
   /** Fade buildings between the camera and the squad. */
   xray: boolean;
   /** Minimap turns with the camera, centred on the view. */
@@ -68,6 +71,8 @@ export interface Settings {
   /** Tracer rounds drawn flying down the line of fire, and one every how many rounds a gun fires. */
   tracers: boolean;
   tracerEvery: number;
+  /** Set once saved settings have moved to tracers on every round (Dec 2026). */
+  tracerDefault2: boolean;
   /** Screen corners whose controls are folded away (corners.ts): tl, tr, bl, br. */
   folded: string[];
 }
@@ -98,6 +103,7 @@ export const DEFAULTS: Settings = {
   lookouts: true,
   animFigures: true,
   onContact: 'off',
+  lighting: 'dusk',
   xray: true,
   miniTurn: true,
   traffic: 1,
@@ -113,7 +119,8 @@ export const DEFAULTS: Settings = {
   level: 1,
   folded: [],
   tracers: true,
-  tracerEvery: 3,
+  tracerEvery: 1,
+  tracerDefault2: true,
 };
 
 export const KEY = 'graybox-tactics.settings.v1';
@@ -127,6 +134,13 @@ export function loadSettings(): Settings {
       if (!got.fogDefault2) {
         got.fogMode = 'explored';
         got.fogDefault2 = true;
+      }
+      // tracers went to every round, to see how they look (Chris, 2026-12-15): settings saved
+      // before then move to it once
+      if (!got.tracerDefault2) {
+        got.tracers = true;
+        got.tracerEvery = 1;
+        got.tracerDefault2 = true;
       }
       return { ...DEFAULTS, ...got };
     }

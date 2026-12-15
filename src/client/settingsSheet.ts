@@ -41,6 +41,7 @@ export function syncSettingsForm(): void {
   ($('sXray') as HTMLInputElement).checked = settings.xray;
   ($('sMiniTurn') as HTMLInputElement).checked = settings.miniTurn;
   ($('sContact') as HTMLSelectElement).value = settings.onContact;
+  ($('sLighting') as HTMLSelectElement).value = settings.lighting;
   ($('sCivs') as HTMLSelectElement).value = String(settings.civs);
   ($('sHostiles') as HTMLSelectElement).value = String(settings.hostiles);
   ($('sTraffic') as HTMLSelectElement).value = String(settings.traffic);
@@ -166,6 +167,12 @@ export function setupSettingsSheet(): void {
   $('lootAllBtn').addEventListener('click', takeAllLoot);
   bindCheck('sXray', 'xray', () => (scene.xray = settings.xray));
   bindCheck('sMiniTurn', 'miniTurn');
+  $('sLighting').addEventListener('change', (event) => {
+    const choice = (event.target as HTMLSelectElement).value;
+    settings.lighting = choice === 'day' || choice === 'night' ? choice : 'dusk';
+    scene.lightingMode = settings.lighting;
+    saveSettings();
+  });
   $('sContact').addEventListener('change', (event) => {
     const choice = (event.target as HTMLSelectElement).value;
     settings.onContact = choice === 'slow' || choice === 'off' ? choice : 'pause';

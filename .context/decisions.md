@@ -851,3 +851,24 @@ Chris: "So we have the lines for bullets and like, you know, shots. I'd like to 
 Chris: "Weapons or items that are dropped should keep the shape of what the actual item was instead of like the spinning box. It can just be a spinning weapon rotating on its side."
 
 - One instanced mesh per weapon kind, built from the lab gun model's parts, action and magazine, merged and centred; laid on its side, spun about the vertical, Lambert-shaded in the weapon's colour. Drawn ~0.7 m long, enlarged up to 3x (never shrunk) so pistols stay visible from the tactical camera.
+
+## 2026-12-15 Red tracers that light their way
+
+Chris: "I'd like to get tracers in there, with them being like a actual low-level source of light. So like if it were like a dark hallway, or a dark alley, it might light up the ground or the sides of buildings a little bit. Let's just make them red." And: "I just have it on for all of them for right now. I just want to see what it looks like."
+
+- Streaks are red (dark red tail, bright red head). A fixed pool of 8 red point lights rides the heads of the first 8 tracers in flight (brightness 6, reach 4 m), so shaders never recompile and a heavy burst can't flood the scene with lights.
+- Tracer every 1 round by default; saved settings move to it once (`tracerDefault2`). Still adjustable in Settings.
+
+## 2026-12-15 Lighting setting and shadows
+
+Chris: "Is there also a way to get the world not so just uniformly brightly lit? I'd like to be able to see some more like darkness and shadows cast, which will help contrast, you know, light coming from the muzzle and the tracers."
+
+- A Lighting setting: Day, Dusk (default) and Night (src/client/view/lighting.ts). The sun or moon casts shadows; the shadow square follows the point the camera looks at and grows with the zoom (20 to 110 m half-width, 2048 map), snapped to shadow pixels so it doesn't shimmer.
+- Shadows are handed out by a sweep every 30 frames over the scene: opaque lit meshes cast and catch, flat ground only catches, see-through and unlit things neither. That catches crowds and cars added mid-game without each view file knowing about shadows.
+- Dusk is the default because it gives long shadows and contrast while staying readable; Night is for seeing the gunfire light the streets. No street lamps yet.
+
+## 2026-12-15 Body shape on combatants and every lab figure
+
+Chris: "the body parameters that I passed before. They don't seem to be actually applied to anybody. Everyone's still just rail thin. For right now, I'd like it to only be applied to combatants, so agents, gangs, police ... general crowds ... Let's just leave them the way they are right now." And: "all the other actors in the animation lab all have the original skinny body shape. They should all take on the body shape settings".
+
+- Agents, gangs and police in play, and every lab figure, take the Body shape's thicknesses and head; the crowd keeps SHAPE_DEFAULTS. Lengths stay BODY's for everyone but the Body shape station, because the solver, gaits and gun holds are tuned to BODY; per-figure bone lengths would be a larger change.

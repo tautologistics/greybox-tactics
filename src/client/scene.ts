@@ -21,6 +21,7 @@ import { disposeTree, type ViewState } from './view/kit.ts';
 import { MapMarkers } from './view/mapMarkers.ts';
 import { OrderPreview, type DutyRing, type MovePreview } from './view/orderPreview.ts';
 import { Routes } from './view/routes.ts';
+import { Lighting, type LightingMode } from './view/lighting.ts';
 import { Gunfire } from './view/shots.ts';
 import { GrenadeView } from './view/grenades.ts';
 import { Stairs } from './view/stairs.ts';
@@ -55,16 +56,14 @@ export class Scene {
   /** Fog mode the buildings were last drawn for: switching mode shows them at once, without fading. */
   private fogModeDrawn: FogMode | '' = '';
   private frame = 0;
+  private lighting: Lighting;
   private lastFrameTime = 0;
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    this.scene.background = new THREE.Color(0x1c1d20);
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x404048, 1.6));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-    sun.position.set(0.6, 1, 0.35);
-    this.scene.add(sun, this.mapGroup);
+    this.lighting = new Lighting(this.scene, this.renderer);
+    this.scene.add(this.mapGroup);
     this.view = {
       scene: this.scene,
       world: undefined as unknown as World,
@@ -213,6 +212,11 @@ export class Scene {
     this.gunfire.tracerEvery = every;
   }
 
+  /** The Lighting setting: day, dusk or night. */
+  set lightingMode(mode: LightingMode) {
+    this.lighting.set(mode);
+  }
+
   /** Fly tracers on by this much game time (s; 0 while paused). */
   flyTracers(gameDt: number): void {
     this.gunfire.flyTracers(gameDt);
@@ -233,6 +237,7 @@ export class Scene {
     const now = performance.now();
     this.buildings.fade(this.lastFrameTime ? Math.min(0.1, (now - this.lastFrameTime) / 1000) : 0);
     this.lastFrameTime = now;
+    this.lighting.follow(camera);
     this.renderer.render(this.scene, camera);
   }
 

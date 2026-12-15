@@ -25,13 +25,18 @@
 //   where it came to rest.
 // The settings are the lab's as saved in this browser (springs, walk and run
 // gaits, each gun's recoil), so tuning in the lab shows up here.
+// Combatants (agents, gangs and police) are built to the lab's Body shape
+// settings (thicker limbs, a torso widening to the shoulders, the head's
+// size); the crowd keeps the lab's plain, even-thickness figure. Only the
+// thicknesses and the head are the shape's: every figure's bones keep the
+// lab's standard lengths, which the gaits and holds are tuned to.
 // Only the MAX_LIVE living units nearest the view centre are drawn this way
 // (agents first), and the MAX_BODIES nearest dead; the rest stay boxes.
 
 import * as THREE from 'three';
 import { WEAPONS } from '../../content/combat.ts';
 import type { Unit, World } from '../../sim/index.ts';
-import { AGENT, DRIVEN, ONE, TICK_HZ, tileOf, type Vehicle } from '../../sim/index.ts';
+import { AGENT, DRIVEN, HOSTILE, ONE, POLICE, TICK_HZ, tileOf, type Vehicle } from '../../sim/index.ts';
 import { raiseTicks } from '../../sim/fighting.ts';
 import { BODY, type PoseTargets, seatedGrip, type Skeleton } from '../animLab/figure.ts';
 import { type GaitTune, type Ground, Walker } from '../animLab/gait.ts';
@@ -124,6 +129,11 @@ function liftOf(unit: Unit): number {
   return from + ((LIFT_OF[unit.raiseTo] ?? 1) - from) * done;
 }
 
+/** Agents, gangs and police: the figures built to the lab's Body shape. */
+function isCombatant(unit: Unit): boolean {
+  return unit.kind === AGENT || unit.kind === HOSTILE || unit.kind === POLICE;
+}
+
 /** One unit's animated figure: a lab station whose targets come from play. */
 class LiveFigure extends Station {
   private walker: Walker;
@@ -149,6 +159,8 @@ class LiveFigure extends Station {
   /** Set once it has died: its limp body, and where the unit lay when it fell. */
   ragdoll: Ragdoll | null = null;
   readonly lyingAt = new THREE.Vector3();
+  /** Built to the lab's Body shape (a combatant), not the plain figure. */
+  shaped = false;
 
   constructor() {
     super('live', new THREE.Vector3());
@@ -424,7 +436,7 @@ export class LiveFigures {
       this.drop(unit.id, figure);
       figure = undefined;
     }
-    if (!figure) figure = this.add(unit.id);
+    if (!figure) figure = this.add(unit);
     this.used.add(unit.id);
     figure.figure.setColour(colour, emissive);
     const target = unit.target ? world.units.find((other) => other.id === unit.target && other.hp > 0) : undefined;
@@ -456,7 +468,7 @@ export class LiveFigures {
     if (!figure || (!figure.ragdoll && !figure.figure.lastSkeleton)) {
       const rest = this.atRest.get(unit.id);
       if (!rest && this.laidOut >= LAY_OUT_PER_FRAME) return false;
-      figure = figure ?? this.add(unit.id);
+      figure = figure ?? this.add(unit);
       if (rest) {
         figure.figure.drawSkeleton(rest.points);
         figure.fall(NO_BLOW, rest.at, solids);
@@ -478,11 +490,16 @@ export class LiveFigures {
     return true;
   }
 
-  /** A new figure for this unit, in the scene. */
-  private add(id: number): LiveFigure {
+  /** A new figure for this unit, in the scene: a combatant's built to the
+   *  lab's Body shape. */
+  private add(unit: Unit): LiveFigure {
     const figure = new LiveFigure();
     figure.figure.showJoints(false);
-    this.figures.set(id, figure);
+    if (isCombatant(unit)) {
+      figure.shaped = true;
+      figure.figure.setShape(this.tune.shape);
+    }
+    this.figures.set(unit.id, figure);
     this.scene.add(figure.group);
     return figure;
   }
@@ -507,6 +524,7 @@ export class LiveFigures {
   /** Read the lab's saved settings again (after the lab closes). */
   reloadTune(): void {
     this.tune = loadTune();
+    for (const figure of this.figures.values()) if (figure.shaped) figure.figure.setShape(this.tune.shape);
   }
 
   /** Remove every figure (a new world). */

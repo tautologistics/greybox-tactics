@@ -1,5 +1,6 @@
-// Gunfire: a faint line for each recent shot, a tracer streak flying down every Nth round a
-// gun fires (as set in Settings; off draws none), a mark where it lands (an X on a hit, red
+// Gunfire: a faint line for each recent shot, a red tracer streak flying down every Nth round a
+// gun fires (as set in Settings; off draws none) that dimly lights the ground and walls it
+// passes, a mark where it lands (an X on a hit, red
 // when an agent is hit, a small spark on a miss), and a muzzle flash for each new one (a glow
 // and a short flare towards the target, plus a brief light on the walls and people nearby).
 // The lines are only a hint of where shots went: real gunfire shows as tracers, and most
@@ -22,6 +23,12 @@ const LINE_BRIGHTNESS = 0.14;
 const STREAKS_MAX = 64;
 const STREAK_SPEED = 160;
 const STREAK_LENGTH = 2.5;
+/** A fixed pool of red lights carried by tracers in flight (the first ones flying get them),
+ *  so shaders never recompile; each light's brightness and reach (m). A tracer is a low,
+ *  local light: it shows on the ground and walls close by, most in a dark place. */
+const TRACER_LIGHTS = 8;
+const TRACER_GLOW = 6;
+const TRACER_GLOW_REACH = 4;
 const MARKS_MAX = 192;
 /** Ticks a tracer stays drawn; hit marks last a shot record's whole life (6 ticks). */
 const TRACER_TICKS = 2;
@@ -71,6 +78,7 @@ export class Gunfire {
   tracerEvery = 1;
   private hitMarks: THREE.InstancedMesh;
   private lights: THREE.PointLight[] = [];
+  private tracerLights: THREE.PointLight[] = [];
   private nextLight = 0;
   private flashSprites: THREE.InstancedMesh;
   /** Per sprite: x, y, z, direction x, direction z, size. */
@@ -112,6 +120,11 @@ export class Gunfire {
     for (let i = 0; i < FLASH_LIGHTS; i++) {
       const light = new THREE.PointLight(0xffc870, 0, FLASH_REACH, 1.4);
       this.lights.push(light);
+      scene.add(light);
+    }
+    for (let i = 0; i < TRACER_LIGHTS; i++) {
+      const light = new THREE.PointLight(0xff2010, 0, TRACER_GLOW_REACH, 1.5);
+      this.tracerLights.push(light);
       scene.add(light);
     }
   }
@@ -215,7 +228,8 @@ export class Gunfire {
   }
 
   /** Fly the tracers on by `gameDt` seconds of game time (0 while paused, so they hang in
-   *  the air), drawing each as a bright streak whose head runs from muzzle to landing. */
+   *  the air), drawing each as a red streak whose head runs from muzzle to landing, the first
+   *  TRACER_LIGHTS of them carrying a dim red light at the head. */
   flyTracers(gameDt: number): void {
     const positionAttr = this.streaks.geometry.getAttribute('position') as THREE.BufferAttribute;
     const colourAttr = this.streaks.geometry.getAttribute('color') as THREE.BufferAttribute;
@@ -223,6 +237,7 @@ export class Gunfire {
     const colours = colourAttr.array as Float32Array;
     const data = this.streakData;
     let count = 0;
+    let lit = 0;
     for (let i = 0; i < STREAKS_MAX; i++) {
       const o = i * 8;
       if (data[o + 7] < 0) continue;
@@ -240,10 +255,16 @@ export class Gunfire {
         positions[count * 6 + k] = data[o + k] + (data[o + 3 + k] - data[o + k]) * tail;
         positions[count * 6 + 3 + k] = data[o + k] + (data[o + 3 + k] - data[o + k]) * head;
       }
-      // a dim red-orange tail to a hot yellow-white head
-      colours.set([0.5, 0.12, 0.02, 1, 0.85, 0.45], count * 6);
+      // a dark red tail to a bright red head
+      colours.set([0.35, 0.02, 0.01, 1, 0.18, 0.1], count * 6);
+      if (lit < TRACER_LIGHTS) {
+        const light = this.tracerLights[lit++];
+        light.position.set(positions[count * 6 + 3], positions[count * 6 + 4], positions[count * 6 + 5]);
+        light.intensity = TRACER_GLOW;
+      }
       count++;
     }
+    for (let i = lit; i < TRACER_LIGHTS; i++) this.tracerLights[i].intensity = 0;
     positionAttr.needsUpdate = colourAttr.needsUpdate = true;
     this.streaks.geometry.setDrawRange(0, count * 2);
   }

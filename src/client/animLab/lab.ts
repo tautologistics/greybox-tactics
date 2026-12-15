@@ -566,9 +566,16 @@ export function openAnimLab(hooks: LabHooks = {}): void {
   let frame = 0;
   let last = performance.now();
   const tmp = new THREE.Vector3();
+  // every figure is built to the Body shape settings (thicknesses and head), rebuilt when they change
+  let shapeBuilt = '';
   const tick = (now: number): void => {
     const real = Math.min(0.05, (now - last) / 1000);
     last = now;
+    const shapeKey = JSON.stringify(tune.shape);
+    if (shapeKey !== shapeBuilt) {
+      shapeBuilt = shapeKey;
+      for (const station of stations) station.figure.setShape(tune.shape);
+    }
     if (!paused) for (const station of stations) station.update(real * tune.timeScale, tune);
     else if (stepOnce) for (const station of stations) station.update(1 / 60, tune);
     stepOnce = false;

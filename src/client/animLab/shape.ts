@@ -1,8 +1,10 @@
 // The lab's standing figure, built from the Body shape settings: each
 // section's length and its diameter at each end, so proportions can be
 // tried out on their own. It stands at ease, breathing, beside a ruler
-// marked every 10 cm. Only this figure takes the shape; every other figure
-// keeps BODY's lengths, which their poses are solved with.
+// marked every 10 cm. Every figure in the lab and every agent, gang member
+// and cop in play is drawn with these thicknesses and head; only this figure
+// takes the lengths too, the others keeping BODY's, which their poses are
+// solved with.
 
 import * as THREE from 'three';
 import { BODY, type BodyShape, FOOT, type PoseTargets, SHAPE_DEFAULTS, type Skeleton } from './figure.ts';

@@ -88,7 +88,7 @@ export interface LabTune {
     /** Lean back to brake and forward to push off (1 = as designed). */
     lean: number;
   };
-  /** The standing figure's proportions. */
+  /** The figures' proportions (lab figures, and combatants in play). */
   shape: BodyShape;
   /** The Grenade station's throw, and how every grenade bounces and rolls,
    *  in the lab and as drawn in play (grenadeBounce.ts). */
@@ -113,9 +113,10 @@ export interface LabTune {
 
 const UPPER = { lean: 1, armSwing: 1, armLoop: 1 };
 
-/** The standing figure's proportions as Chris tuned them (2026-12-15):
- *  fuller limbs and a torso widening to the shoulders. Only the Body shape
- *  station draws them; every other figure keeps SHAPE_DEFAULTS' look. */
+/** The figures' proportions as Chris tuned them (2026-12-15): fuller limbs
+ *  and a torso widening to the shoulders. Every lab figure, and the agents,
+ *  gangs and police in play, take the thicknesses and head; only the Body
+ *  shape station takes the lengths. The crowd keeps SHAPE_DEFAULTS' look. */
 const SHAPE_TUNED: BodyShape = {
   thigh: { length: 0.45, start: 17, end: 13 },
   shin: { length: 0.45, start: 13, end: 7.5 },
