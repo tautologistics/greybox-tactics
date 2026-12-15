@@ -3,7 +3,7 @@
 // default changes (for example the fog of war mode).
 
 import type { FogMode } from './visibility.ts';
-import type { LightingMode } from './view/lighting.ts';
+import { sunStart, type LightingMode, type SunSettings } from './view/lighting.ts';
 import type { SquadMember } from '../sim/index.ts';
 import { AGENT_BUILDS } from '../content/agents.ts';
 import { applyChanges, changes } from './tuning.ts';
@@ -44,6 +44,9 @@ export interface Settings {
   onContact: 'pause' | 'slow' | 'off';
   /** The light over the city: day, dusk (long shadows) or night. */
   lighting: LightingMode;
+  /** The sun or moon's height, direction and brightness, and the sky's; picking a Lighting
+   *  setting fills these in from it. */
+  sun: SunSettings;
   /** Fade buildings between the camera and the squad. */
   xray: boolean;
   /** Minimap turns with the camera, centred on the view. */
@@ -104,6 +107,7 @@ export const DEFAULTS: Settings = {
   animFigures: true,
   onContact: 'off',
   lighting: 'dusk',
+  sun: sunStart('dusk'),
   xray: true,
   miniTurn: true,
   traffic: 1,

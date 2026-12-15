@@ -1,7 +1,9 @@
 // The light over the city: a sky light (from above, a darker tint from below)
-// and one sun or moon that casts shadows, set by the Lighting setting:
+// and one sun or moon that casts shadows. The Lighting setting picks the
+// colours and fills in the Sun settings (height, direction, brightness, sky
+// brightness), which can then be moved on their own:
 // - day: a high sun, strong and white; the city reads plainly;
-// - dusk (the default): a low, warm sun and a dim sky, so buildings throw long
+// - dusk (the default): a low, warm sun and a dimmer sky, so buildings throw long
 //   shadows across the streets and muzzle flashes and tracers stand out;
 // - night: a faint blue moon and a near-black sky, so most of what lights the
 //   streets is gunfire, explosions and burning cars.
@@ -16,23 +18,40 @@ import * as THREE from 'three';
 
 export type LightingMode = 'day' | 'dusk' | 'night';
 
+/** Where the sun or moon is and how bright it and the sky are: the Sun
+ *  settings. */
+export interface SunSettings {
+  /** Degrees above the horizon. */
+  height: number;
+  /** Degrees round from the city's +x side toward +z (east to south on the map). */
+  turn: number;
+  /** Brightness of the sun or moon. */
+  brightness: number;
+  /** Brightness of the sky light. */
+  sky: number;
+}
+
 interface LightingLook {
   sky: number;
   below: number;
-  skyBrightness: number;
   sun: number;
-  sunBrightness: number;
-  /** The way to the sun or moon (need not be unit length). */
-  sunFrom: [number, number, number];
   background: number;
+  /** The Sun settings this mode starts from. */
+  start: SunSettings;
 }
 
 /** What each Lighting setting looks like. */
 const LOOKS: Record<LightingMode, LightingLook> = {
-  day: { sky: 0xffffff, below: 0x404048, skyBrightness: 1.1, sun: 0xffffff, sunBrightness: 2.2, sunFrom: [0.6, 1, 0.35], background: 0x1c1d20 },
-  dusk: { sky: 0x8a96b8, below: 0x1c1a22, skyBrightness: 0.55, sun: 0xffb27a, sunBrightness: 1.7, sunFrom: [0.9, 0.38, 0.45], background: 0x131219 },
-  night: { sky: 0x34405e, below: 0x08080c, skyBrightness: 0.22, sun: 0x9fb4ff, sunBrightness: 0.35, sunFrom: [-0.45, 0.85, 0.6], background: 0x07080b },
+  day: { sky: 0xffffff, below: 0x404048, sun: 0xffffff, background: 0x1c1d20, start: { height: 55, turn: 30, brightness: 2.2, sky: 1.1 } },
+  // a touch brighter than first tried (Chris: "a very dark sunset ... just a tad bit brighter")
+  dusk: { sky: 0x8a96b8, below: 0x1c1a22, sun: 0xffb27a, background: 0x131219, start: { height: 20, turn: 27, brightness: 2.1, sky: 0.8 } },
+  night: { sky: 0x34405e, below: 0x08080c, sun: 0x9fb4ff, background: 0x07080b, start: { height: 50, turn: 127, brightness: 0.35, sky: 0.22 } },
 };
+
+/** The Sun settings a Lighting setting starts from. */
+export function sunStart(mode: LightingMode): SunSettings {
+  return { ...(LOOKS[mode] ?? LOOKS.dusk).start };
+}
 
 /** Shadow map size (pixels a side), and the shadowed square's half-width (m)
  *  for each metre the camera is from the point it looks at, within limits. */
@@ -70,21 +89,25 @@ export class Lighting {
     sun.shadow.camera.near = 1;
     sun.shadow.camera.far = SHADOW_BACK * 2;
     scene.add(this.sky, sun, sun.target);
-    this.set('dusk');
+    this.set('dusk', sunStart('dusk'));
   }
 
-  /** Change to this Lighting setting. */
-  set(mode: LightingMode): void {
-    if (mode === this.mode) return;
-    this.mode = mode;
-    const look = LOOKS[mode] ?? LOOKS.dusk;
-    this.sky.color.setHex(look.sky);
-    this.sky.groundColor.setHex(look.below);
-    this.sky.intensity = look.skyBrightness;
-    this.sun.color.setHex(look.sun);
-    this.sun.intensity = look.sunBrightness;
-    this.sunFrom.set(...look.sunFrom).normalize();
-    this.scene.background = new THREE.Color(look.background);
+  /** Light the city with this Lighting setting's colours, the sun or moon
+   *  where and as bright as `sun` says. */
+  set(mode: LightingMode, sun: SunSettings): void {
+    if (mode !== this.mode) {
+      this.mode = mode;
+      const look = LOOKS[mode] ?? LOOKS.dusk;
+      this.sky.color.setHex(look.sky);
+      this.sky.groundColor.setHex(look.below);
+      this.sun.color.setHex(look.sun);
+      this.scene.background = new THREE.Color(look.background);
+    }
+    this.sky.intensity = sun.sky;
+    this.sun.intensity = sun.brightness;
+    const height = THREE.MathUtils.degToRad(sun.height);
+    const turn = THREE.MathUtils.degToRad(sun.turn);
+    this.sunFrom.set(Math.cos(height) * Math.cos(turn), Math.sin(height), Math.cos(height) * Math.sin(turn));
   }
 
   /** Each frame: aim the shadows at the ground point the camera looks at,

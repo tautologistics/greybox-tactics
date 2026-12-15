@@ -43,7 +43,7 @@ setupCorners();
 
 rig.useOrtho = settings.ortho;
 scene.xray = settings.xray;
-scene.lightingMode = settings.lighting;
+scene.setLighting(settings.lighting, settings.sun);
 if (!FOG_MODES.includes(settings.fogMode)) settings.fogMode = 'explored';
 scene.fogMode = mini.fogMode = settings.fogMode;
 resize();

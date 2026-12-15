@@ -7,6 +7,7 @@ import { game } from './state.ts';
 import { rig, scene, mini, sound, MAX_AGENTS } from './stage.ts';
 import { landmarkAt, DISTRICTS, districtAt, LANDMARKS, zoneAlarm, issue, AGENT, makeReplay } from '../sim/index.ts';
 import { type FogMode, FOG_MODES } from './visibility.ts';
+import { sunStart, type SunSettings } from './view/lighting.ts';
 import { makeEvent, nearestAware, toast, nearestOfficer } from './status.ts';
 import { closeSheets } from './sheets.ts';
 import { takeAllLoot } from './lootPanel.ts';
@@ -42,6 +43,7 @@ export function syncSettingsForm(): void {
   ($('sMiniTurn') as HTMLInputElement).checked = settings.miniTurn;
   ($('sContact') as HTMLSelectElement).value = settings.onContact;
   ($('sLighting') as HTMLSelectElement).value = settings.lighting;
+  showSun();
   ($('sCivs') as HTMLSelectElement).value = String(settings.civs);
   ($('sHostiles') as HTMLSelectElement).value = String(settings.hostiles);
   ($('sTraffic') as HTMLSelectElement).value = String(settings.traffic);
@@ -81,6 +83,24 @@ export function showSound(): void {
   mute.classList.toggle('on', silent);
   mute.title = settings.sound ? 'Mute sound' : 'Turn sound on';
   mute.setAttribute('aria-label', mute.title);
+}
+
+/** The Sun sliders and the Sun setting each moves. */
+const SUN_SLIDERS: [string, keyof SunSettings][] = [
+  ['sSunHeight', 'height'],
+  ['sSunTurn', 'turn'],
+  ['sSunBright', 'brightness'],
+  ['sSkyBright', 'sky'],
+];
+
+/** Put the Sun settings on their sliders, with each value beside its name. */
+function showSun(): void {
+  const sun = settings.sun;
+  for (const [id, key] of SUN_SLIDERS) ($(id) as HTMLInputElement).value = String(sun[key]);
+  $('sSunHeightVal').textContent = `${Math.round(sun.height)}°`;
+  $('sSunTurnVal').textContent = `${Math.round(sun.turn)}°`;
+  $('sSunBrightVal').textContent = sun.brightness.toFixed(2);
+  $('sSkyBrightVal').textContent = sun.sky.toFixed(2);
 }
 
 export const bindCheck = (id: string, key: keyof Settings, after?: () => void): void => {
@@ -170,9 +190,20 @@ export function setupSettingsSheet(): void {
   $('sLighting').addEventListener('change', (event) => {
     const choice = (event.target as HTMLSelectElement).value;
     settings.lighting = choice === 'day' || choice === 'night' ? choice : 'dusk';
-    scene.lightingMode = settings.lighting;
+    // a Lighting setting starts the sun where it puts it
+    settings.sun = sunStart(settings.lighting);
+    scene.setLighting(settings.lighting, settings.sun);
+    showSun();
     saveSettings();
   });
+  for (const [id, key] of SUN_SLIDERS) {
+    $(id).addEventListener('input', (event) => {
+      settings.sun = { ...settings.sun, [key]: Number((event.target as HTMLInputElement).value) };
+      scene.setLighting(settings.lighting, settings.sun);
+      showSun();
+    });
+    $(id).addEventListener('change', () => saveSettings());
+  }
   $('sContact').addEventListener('change', (event) => {
     const choice = (event.target as HTMLSelectElement).value;
     settings.onContact = choice === 'slow' || choice === 'off' ? choice : 'pause';

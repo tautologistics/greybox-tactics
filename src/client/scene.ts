@@ -21,7 +21,7 @@ import { disposeTree, type ViewState } from './view/kit.ts';
 import { MapMarkers } from './view/mapMarkers.ts';
 import { OrderPreview, type DutyRing, type MovePreview } from './view/orderPreview.ts';
 import { Routes } from './view/routes.ts';
-import { Lighting, type LightingMode } from './view/lighting.ts';
+import { Lighting, type LightingMode, type SunSettings } from './view/lighting.ts';
 import { Gunfire } from './view/shots.ts';
 import { GrenadeView } from './view/grenades.ts';
 import { Stairs } from './view/stairs.ts';
@@ -212,9 +212,9 @@ export class Scene {
     this.gunfire.tracerEvery = every;
   }
 
-  /** The Lighting setting: day, dusk or night. */
-  set lightingMode(mode: LightingMode) {
-    this.lighting.set(mode);
+  /** Light the city: the Lighting setting (day, dusk or night) and the Sun settings. */
+  setLighting(mode: LightingMode, sun: SunSettings): void {
+    this.lighting.set(mode, sun);
   }
 
   /** Fly tracers on by this much game time (s; 0 while paused). */

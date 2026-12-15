@@ -872,3 +872,10 @@ Chris: "Is there also a way to get the world not so just uniformly brightly lit?
 Chris: "the body parameters that I passed before. They don't seem to be actually applied to anybody. Everyone's still just rail thin. For right now, I'd like it to only be applied to combatants, so agents, gangs, police ... general crowds ... Let's just leave them the way they are right now." And: "all the other actors in the animation lab all have the original skinny body shape. They should all take on the body shape settings".
 
 - Agents, gangs and police in play, and every lab figure, take the Body shape's thicknesses and head; the crowd keeps SHAPE_DEFAULTS. Lengths stay BODY's for everyone but the Body shape station, because the solver, gaits and gun holds are tuned to BODY; per-figure bone lengths would be a larger change.
+
+## 2026-12-15 Sun settings
+
+Chris: "It'd be good to have for the city and the sandbox a couple sliders or settings or parameters in the settings dialog for setting the angle of the sun and the brightness of it. So it's something I could just play with those a little bit once in a while. Because right now, I think the setting, it's good. It's like a very dark sunset. I'd like to have it just a tad bit brighter."
+
+- Four sliders in Settings under Lighting: sun height (3-90°), sun direction (0-359°), sun brightness (0-4), sky brightness (0-2), saved as `settings.sun`. A Lighting mode now sets colours and fills the sliders from its starting values; picking a mode resets them. Colours stay with the mode so night stays blue and dusk warm whatever the sliders say.
+- Dusk raised from sun 1.7 / sky 0.55 to 2.1 / 0.8.
