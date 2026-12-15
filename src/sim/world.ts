@@ -9,8 +9,8 @@
 export { TICK_HZ, TICK_MS, AGENT, CIVILIAN, HOSTILE, POLICE, AGENT_RADIUS, CIV_RADIUS, AGENT_SPEED, CIV_SPEED, CIV_RUN, CALM, CURIOUS, CAUTIOUS, FLEEING, DUTY_NONE, DUTY_FIRE, DUTY_GUARD, DUTY_PATROL } from './unit.ts';
 export type { Unit } from './unit.ts';
 export { LEG } from './commands.ts';
-export type { MoveCmd, LootCmd, HoldCmd, StopCmd, SpawnCmd, EventCmd, StanceCmd, PickupCmd, AttackCmd, DutyCmd, EnterCmd, BoardCmd, ExitCmd, PlaceCmd, PostureCmd, ClearCmd, ThrowCmd, RestockCmd, Command } from './commands.ts';
-export { FLASHBANG, FRAG, SMOKE_GRENADE } from './worldState.ts';
+export type { MoveCmd, LootCmd, HoldCmd, StopCmd, SpawnCmd, EventCmd, StanceCmd, PickupCmd, AttackCmd, DutyCmd, EnterCmd, BoardCmd, ExitCmd, PlaceCmd, PostureCmd, ClearCmd, ThrowCmd, PlantCmd, DetonateCmd, RestockCmd, Command } from './commands.ts';
+export { CHARGE_REMOTE, CHARGE_TIMED, FLASHBANG, FRAG, NEVER, SMOKE_GRENADE, STICKY_BOMB } from './worldState.ts';
 export { MISSION_RUNNING, MISSION_EXTRACT, MISSION_WON, MISSION_LOST, EXTRACT_RADIUS, MISSION_GUARDS, TARGET_HP_PCT, POSTURES } from './worldState.ts';
 export type { Drop, Shot, Incident, WorldOptions, SquadMember, Mission, PoliceSquad, Dispatch, World, EmsCall, Warn, Zone, Heat, Throw, Cloud } from './worldState.ts';
 export { createWorld, unitById, allAgents as agents } from './spawning.ts';

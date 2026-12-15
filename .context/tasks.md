@@ -2,7 +2,6 @@
 
 ## Next (2026-12-15)
 - Ask Chris whether the game's corner rounding (TURNS lookAhead 4 ticks, max 900 mm, full shrink) should follow his lab corners (0.62 s, 1.95 m, shrink 0.7).
-- Explosives (approved): sticky bomb, timed charge, remote charge (plan in working notes).
 - Speed ramps for people (Chris, "at some point"): "a ramp up and ramp down from stop to walking and walking to running. Pretty much with everything, I don't want to have any actions that are just instantaneous changes in a vector." People in the sim go straight to their speed today (movement.ts sets unit.speed = maxSpeed); cars already speed up and brake (VEHICLE.accel). Needs sim acceleration/braking per gait, the figure blend to follow, and the arrive-together pacing to allow for it.
 
 ## Open from the refactor (2026-12-14)

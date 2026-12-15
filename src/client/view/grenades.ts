@@ -1,8 +1,11 @@
 // Grenades and smoke on screen: a grenade in flight follows a high arc from the thrower's
 // hand to where it first comes down, then bounces and rolls on to where the sim stops it,
 // bouncing as the animation lab's Grenade settings say (bounce energy kept, speed kept per
-// bounce, rolling slow-down; animLab/grenadeBounce.ts), then lies there until it goes off; each explosion (a grenade's or a car's)
-// gives a big orange flash and a burst of light, and a flashbang a bigger, brighter white
+// bounce, rolling slow-down; animLab/grenadeBounce.ts), then lies there until it goes off.
+// A sticky bomb doesn't bounce, and once stuck to someone or a car is drawn on them, at
+// chest or bonnet height. A planted charge is a small dark box with a light on top, red and
+// blinking faster as a timed one runs down, green and slow for a remote one. Each explosion
+// (a grenade's, a charge's or a car's) gives a big orange flash and a burst of light, and a flashbang a bigger, brighter white
 // one; a smoke cloud is a cluster of soft grey puffs that swells as it spreads and shrinks
 // away as it thins.
 // With fog on, grenades, flashes and clouds out of the squad's sight aren't drawn: the
@@ -12,7 +15,7 @@
 import * as THREE from 'three';
 import { SMOKE } from '../../content/combat.ts';
 import { EVENT_KINDS } from '../../content/events.ts';
-import { FLASHBANG, FRAG, cloudRadius, unitById, type Cloud } from '../../sim/index.ts';
+import { CHARGE_REMOTE, CHARGE_TIMED, FLASHBANG, FRAG, STICKY_BOMB, cloudRadius, unitById, type Cloud } from '../../sim/index.ts';
 import { standY } from '../height.ts';
 import { inSquadSight } from '../visibility.ts';
 import { glowTexture } from './shots.ts';
@@ -29,8 +32,22 @@ const ARC_PER_METRE = 0.22;
 const ARC_MIN = 1.2;
 /** Ticks a second, for the flight's speed. */
 const TICKS_PER_SECOND = 20;
-/** Body colours: frag olive, smoke grey, flashbang pale blue-white. */
-const BODY_COLOURS = [0x56683e, 0x9aa0a8, 0xd4dce8];
+/** Body colours: frag olive, smoke grey, flashbang pale blue-white, sticky bomb orange. */
+const BODY_COLOURS = [0x56683e, 0x9aa0a8, 0xd4dce8, 0xd8762a];
+/** Height (m) a sticky bomb is drawn at on a person and on a car. */
+const STUCK_ON_PERSON = 1.15;
+const STUCK_ON_CAR = 1.0;
+/** Planted charges: the most drawn, the box's size (m), and its light's blinks a second:
+ *  a remote charge's, and a timed one's from when it is set to its last moment. */
+const CHARGES_MAX = 16;
+const CHARGE_BOX: [number, number, number] = [0.28, 0.12, 0.2];
+const REMOTE_BLINK = 1;
+const TIMED_BLINK_FROM = 1;
+const TIMED_BLINK_TO = 8;
+/** Charge light colours, lit and unlit. */
+const LIGHT_TIMED = 0xff3030;
+const LIGHT_REMOTE = 0x40ff70;
+const LIGHT_OFF = 0x202020;
 /** Blast flash: sprites alive at once, how long one shows (s), its size (m). */
 const BLASTS = 8;
 const BLAST_LIFE = 0.35;
@@ -82,6 +99,8 @@ export function bounceHeight(t: number, rolled: number, along: number, down: num
 
 export class GrenadeView {
   private bodies: THREE.InstancedMesh;
+  private chargeBoxes: THREE.InstancedMesh;
+  private chargeLights: THREE.InstancedMesh;
   private puffs: THREE.InstancedMesh;
   private blastSprites: THREE.InstancedMesh;
   private blastAt = new Float32Array(BLASTS * 3);
@@ -121,7 +140,9 @@ export class GrenadeView {
       BLASTS,
     );
     this.blastSprites.renderOrder = 9;
-    view.scene.add(this.bodies, this.puffs, this.blastSprites);
+    this.chargeBoxes = emptyInstances(new THREE.BoxGeometry(...CHARGE_BOX), new THREE.MeshLambertMaterial({ color: 0x2b2d30 }), CHARGES_MAX);
+    this.chargeLights = emptyInstances(new THREE.SphereGeometry(0.03, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), CHARGES_MAX);
+    view.scene.add(this.bodies, this.puffs, this.blastSprites, this.chargeBoxes, this.chargeLights);
     // two pooled lights: blasts are rare, and a fixed pool keeps shaders from recompiling
     for (let i = 0; i < 2; i++) {
       const light = new THREE.PointLight(0xffb060, 0, BLAST_REACH, 1.2);
@@ -138,14 +159,25 @@ export class GrenadeView {
     const now = world.tick + alpha;
     let count = 0;
     this.flashSpots.length = 0;
+    let charges = 0;
     for (const thrown of world.throws) {
       if (thrown.kind === FLASHBANG) this.flashSpots.push({ x: thrown.x, y: thrown.y, goes: thrown.goes });
+      if (thrown.kind === CHARGE_TIMED || thrown.kind === CHARGE_REMOTE) {
+        // the squad knows where its own charges are, fog or not
+        if (charges < CHARGES_MAX) this.drawCharge(charges++, thrown.kind === CHARGE_TIMED, thrown.x, thrown.y, now - thrown.at, thrown.goes - thrown.at);
+        continue;
+      }
       if (count >= GRENADES_MAX || now < thrown.at) continue;
       if (!visible(thrown.x, thrown.y) && !visible(thrown.x0, thrown.y0)) continue;
       const thrower = unitById(world, thrown.by);
       const startY = (thrower && thrower.layer ? standY(world.map, thrower.layer, thrown.x0, thrown.y0) : 0) + 1.6;
       let x: number, y: number, z: number;
-      if (now >= thrown.lands) {
+      if (thrown.kind === STICKY_BOMB && now >= thrown.touch && (thrown.on || thrown.car)) {
+        const host = thrown.on ? unitById(world, thrown.on) : undefined;
+        x = mm(thrown.x);
+        z = mm(thrown.y);
+        y = host ? (host.hp > 0 ? (host.layer ? standY(world.map, host.layer, host.x, host.y) : 0) + STUCK_ON_PERSON : 0.2) : STUCK_ON_CAR;
+      } else if (now >= thrown.lands) {
         x = mm(thrown.x);
         y = 0.11;
         z = mm(thrown.y);
@@ -173,8 +205,29 @@ export class GrenadeView {
     }
     this.bodies.count = count;
     markInstancesChanged(this.bodies);
+    this.chargeBoxes.count = charges;
+    this.chargeLights.count = charges;
+    markInstancesChanged(this.chargeBoxes);
+    markInstancesChanged(this.chargeLights);
     this.syncClouds(now, visible);
     this.startNewBlasts(visible);
+  }
+
+  /** Charge `i`: a box on the ground at (x, y) mm with its light on top. A timed one's
+   *  light blinks faster and faster as it runs down (`age` of `span` ticks), from
+   *  TIMED_BLINK_FROM to TIMED_BLINK_TO a second; a remote one's blinks slowly. */
+  private drawCharge(i: number, timed: boolean, x: number, y: number, age: number, span: number): void {
+    const at = scratch.pos.set(mm(x), CHARGE_BOX[1] / 2, mm(y));
+    this.chargeBoxes.setMatrixAt(i, scratch.matrix.compose(at, scratch.quat.identity(), scratch.scale.set(1, 1, 1)));
+    const seconds = Math.max(0, age) / TICKS_PER_SECOND;
+    const total = Math.max(1, span) / TICKS_PER_SECOND;
+    // timed: the rate climbs with the square of the time gone, so the blinks so far are
+    // the rate summed over that time (its integral)
+    const blinks = timed ? TIMED_BLINK_FROM * seconds + ((TIMED_BLINK_TO - TIMED_BLINK_FROM) * Math.min(seconds, total) ** 3) / (3 * total * total) : REMOTE_BLINK * seconds;
+    const lit = blinks % 1 < 0.35;
+    at.y = CHARGE_BOX[1] + 0.02;
+    this.chargeLights.setMatrixAt(i, scratch.matrix.compose(at, scratch.quat.identity(), scratch.scale.set(1, 1, 1)));
+    this.chargeLights.setColorAt(i, scratch.color.setHex(lit ? (timed ? LIGHT_TIMED : LIGHT_REMOTE) : LIGHT_OFF));
   }
 
   private syncClouds(now: number, visible: (x: number, y: number) => boolean): void {

@@ -302,7 +302,7 @@ Placing. Press a kind to arm it (pressed again, or Esc, disarms); while armed, e
 
 Nerve ("Nerve of the squads you place next" row: Side's, Cautious, Careful, Steady, Bold, Reckless; the picked one lit; Side's to start, not kept between visits). Gang, Police and Police car placements made while a step is picked give every member of that squad exactly that nerve (0, 25, 50, 75 or 100), with no spread between members, so a test can put a whole squad at one end. With Side's they take their side's nerve from Tuning, each a little either side of it (chapter 3, Nerve). It changes only squads placed afterwards (decisions.md, 2026-12-15 "Charging and per-squad nerve").
 
-Restock grenades (button): every agent goes back to a full set of frags, smoke grenades and flashbangs (`GRENADE.agent`, `SMOKE.agent`, `FLASH.agent`; chapter 3, Grenades and smoke). A logged sim command (restock), so replays include it. Toast "Every agent has a full set of grenades again".
+Restock grenades (button): every agent goes back to a full set of frags, smoke grenades, flashbangs, sticky bombs and charges (`GRENADE.agent`, `SMOKE.agent`, `FLASH.agent`, `STICKY.agent`, `CHARGE.agent`; chapter 3, Grenades and smoke). A logged sim command (restock), so replays include it. Toast "Every agent has a full set of grenades again".
 
 Every placement, posture change and clear is a logged sim command (place, posture, clear), so replays include them; a placement carries its nerve.
 
@@ -488,6 +488,12 @@ Grenades (Frag button or Shift+X, Smoke button or Shift+C, Flash button or Shift
 - Toast "Frag thrown", "Smoke thrown" or "Flashbang thrown" (with "(paused: press ▶ to carry on)" while paused), or "Nobody selected can throw a frag grenade there" (or a smoke grenade, or a flashbang) when no one could (all out, riding, or no way to land it).
 - The buttons read "Frag N", "Smoke N" and "Flash N", N being how many the selected living agents carry between them, and are lit while armed.
 
+Sticky bombs and charges (Sticky button or Shift+Z, Timer button or Shift+B, Remote button or Shift+N, Detonate button or Shift+M, on their own row under the grenades; src/client/orders.ts, armThrow, giveThrow, detonateCharges):
+- Sticky arms a sticky bomb, thrown exactly as a grenade is above (a tap on a gang member or officer throws at their feet). Toasts as for grenades: "Sticky bomb thrown", "No sticky bombs left", "Nobody selected can throw a sticky bomb there".
+- Timer and Remote arm a charge; the next tap on the map sends the selected agent nearest it with a charge to plant it there (chapter 3). Toast "Timed charge: tap where to plant it" when armed, then "Timed charge: on the way to plant it" (or Remote charge), "No charges left", or while paused "Nobody selected can plant a timed charge there" (or a remote charge) when nobody could.
+- The buttons read "Sticky N", "Timer N" and "Remote N" with agents selected (Timer and Remote show the same shared stock), and are lit while armed.
+- Detonate sets off every remote charge the agents have planted, selected or not. It reads "Detonate N" for the remote charges down and is dimmed with none, when a press toasts "No remote charges planted"; otherwise "Detonated N charges". A logged sim command (detonate), so replays include it.
+
 Facing and width:
 - Touch: press and hold 380 ms (a short vibration where supported) on the ground with agents selected, then drag: an arrow sets the facing; further out it sets the width (7.7). Release sends. Not available while a location order is armed.
 - Mouse: hold the left button still for 350 ms (**hard-coded** `MOUSE_HOLD_MS`, src/client/pointerInput.ts) on the ground, not on an agent, with agents selected, then drag; Shift held at the press makes it a waypoint. Moving more than 5 px first makes it a box select instead.
@@ -530,6 +536,8 @@ Keyboard summary (keys are ignored while typing in a box, and while Ctrl or Cmd 
 | U | Selection to next subgroup |
 | Z X C V B | Line, wedge, column, box, spread |
 | Shift+X, Shift+C, Shift+V | Arm a frag / smoke grenade / flashbang |
+| Shift+Z, Shift+B, Shift+N | Arm a sticky bomb / timed charge / remote charge |
+| Shift+M | Detonate remote charges |
 | G | Cycle spacing |
 | T | Arrive together on/off |
 | H | Stop |

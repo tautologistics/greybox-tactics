@@ -175,6 +175,23 @@ export interface ThrowCmd {
   y: number;
 }
 
+/** Plant a charge (mode 1 timed, 2 remote) at a spot: of the agents named,
+ *  the one carrying a charge who is nearest the spot walks there and sets it. */
+export interface PlantCmd {
+  t: 'plant';
+  tick?: number;
+  ids: number[];
+  mode: number;
+  x: number;
+  y: number;
+}
+
+/** Set off every remote charge the agents have planted. */
+export interface DetonateCmd {
+  t: 'detonate';
+  tick?: number;
+}
+
 /** Testing ground: every agent back to a full set of grenades. */
 export interface RestockCmd {
   t: 'restock';
@@ -183,6 +200,8 @@ export interface RestockCmd {
 
 export type Command =
   | ThrowCmd
+  | PlantCmd
+  | DetonateCmd
   | RestockCmd
   | PlaceCmd
   | PostureCmd

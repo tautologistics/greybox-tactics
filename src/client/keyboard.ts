@@ -10,7 +10,7 @@ import { setSubgroup, pickGroup, agentList, setSelection, toggleSelected, withGr
 import { toast, jumpToAlert, makeEvent } from './status.ts';
 import type { Formation } from '../sim/index.ts';
 import { refreshButtons, setPaused, setSpeed, setRoute } from './controls.ts';
-import { toggleHold, stopSelected, setStance, armDuty, armHoldPoint, armThrow } from './orders.ts';
+import { toggleHold, stopSelected, setStance, armDuty, armHoldPoint, armThrow, detonateCharges } from './orders.ts';
 import { exitSelected } from './boarding.ts';
 import { STANCES } from '../content/combat.ts';
 import { EVENT_KINDS } from '../content/events.ts';
@@ -107,6 +107,16 @@ export function setupKeyboard(): void {
     // Wedge, Column and Box, and every letter is taken
     if (event.shiftKey && (key === 'x' || key === 'c' || key === 'v')) {
       armThrow(key === 'x' ? 1 : key === 'c' ? 2 : 3);
+      return;
+    }
+    // Shift+Z a sticky bomb, Shift+B and Shift+N a timed or remote charge, Shift+M sets off
+    // the remote charges
+    if (event.shiftKey && (key === 'z' || key === 'b' || key === 'n')) {
+      armThrow(key === 'z' ? 4 : key === 'b' ? 5 : 6);
+      return;
+    }
+    if (event.shiftKey && key === 'm') {
+      detonateCharges();
       return;
     }
     const forms: Record<string, Formation> = { z: 'line', x: 'wedge', c: 'column', v: 'box', b: 'spread' };

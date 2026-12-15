@@ -3,7 +3,7 @@
 // at a field of a content table the sim reads live, so an edit takes effect on
 // the next tick (entries marked `city` only when the next city is built).
 // Values are shown in everyday units and stored back as the sim's integers.
-import { AWARE, BACK_TO_POST, DUTY, GANG, HEIGHT, LOOKOUT, PACE, POLICE_RESPONSE, POLICE_HEAT, GANG_WORD, REACTION, STANCES, SUPPRESS, NERVE, UNIT_TYPES, WEAPONS, ZONE, FIGHT_PACE, ENEMY_RAMP, AIM, SQUAD_LINK, POLICE_AWARE, POLICE_CROWD, GRENADE, SMOKE, FLASH } from '../content/combat.ts';
+import { AWARE, BACK_TO_POST, DUTY, GANG, HEIGHT, LOOKOUT, PACE, POLICE_RESPONSE, POLICE_HEAT, GANG_WORD, REACTION, STANCES, SUPPRESS, NERVE, UNIT_TYPES, WEAPONS, ZONE, FIGHT_PACE, ENEMY_RAMP, AIM, SQUAD_LINK, POLICE_AWARE, POLICE_CROWD, GRENADE, SMOKE, FLASH, STICKY, CHARGE } from '../content/combat.ts';
 import { EMS, GANG_BACKUP, VEHICLE } from '../content/vehicles.ts';
 import { CROWD } from '../content/crowd.ts';
 import { TURNS } from '../content/movement.ts';
@@ -279,6 +279,17 @@ addTunable('Weapons', 'Flashbang', 'FLASH', FLASH, 'agent', '', 'Flashbangs per 
 addTunable('Weapons', 'Smoke', 'SMOKE', SMOKE, 'radius', 'm', 'Cloud radius', 'How wide a smoke cloud spreads; no one sees or shoots into, out of or through it.');
 addTunable('Weapons', 'Smoke', 'SMOKE', SMOKE, 'ticks', 's', 'Cloud lasts', 'From landing to gone, including the last moments when it thins and stops blocking.');
 addTunable('Weapons', 'Smoke', 'SMOKE', SMOKE, 'agent', '', 'Smoke grenades per agent', 'Each agent sets out with this many (and Restock grenades gives this many back).');
+addTunable('Weapons', 'Sticky bomb', 'STICKY', STICKY, 'grab', 'm', 'Sticks to anyone within', 'Where it comes down it sticks to the nearest living person this close (not the thrower), or else to a car it hits, and goes where they go.');
+addTunable('Weapons', 'Sticky bomb', 'STICKY', STICKY, 'fuse', 's', 'Goes off after hitting', 'How long after it comes down it explodes, as a frag does (the frag\'s damage and reach).');
+addTunable('Weapons', 'Sticky bomb', 'STICKY', STICKY, 'agent', '', 'Sticky bombs per agent', 'Each agent sets out with this many (and Restock grenades gives this many back).');
+addTunable('Weapons', 'Charges', 'CHARGE', CHARGE, 'reach', 'm', 'Plants from within', 'How close the agent must get to the spot before setting the charge.');
+addTunable('Weapons', 'Charges', 'CHARGE', CHARGE, 'plant', 's', 'Time to set', 'How long setting a charge takes; the agent can\'t fire meanwhile, and gives it up if moved off the spot.');
+addTunable('Weapons', 'Charges', 'CHARGE', CHARGE, 'timer', 's', 'Timed charge goes off after', 'From when it is set.');
+addTunable('Weapons', 'Charges', 'CHARGE', CHARGE, 'damage', 'hp', 'Damage at the centre', 'Less further out, none at the blast radius; anything solid in between shields.');
+addTunable('Weapons', 'Charges', 'CHARGE', CHARGE, 'radius', 'm', 'Blast radius', 'How far a charge hurts people.');
+addTunable('Weapons', 'Charges', 'CHARGE', CHARGE, 'cars', 'hp', 'Damage to cars', 'At the centre, less further out.');
+addTunable('Weapons', 'Charges', 'CHARGE', CHARGE, 'shock', 'm', 'Rattles everyone within', 'How far the blast adds a frag\'s suppression, walls or not.');
+addTunable('Weapons', 'Charges', 'CHARGE', CHARGE, 'agent', '', 'Charges per agent', 'Timed and remote come from the same stock. Each agent sets out with this many (and Restock grenades gives this many back).');
 
 export const TUNABLES: readonly Tunable[] = list;
 

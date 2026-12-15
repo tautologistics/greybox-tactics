@@ -1,11 +1,13 @@
-// Grenades: throwing frags, smoke and flashbangs at a spot, their flight and
-// landing, people running clear of a landed frag, the blast, a flashbang's
-// daze, smoke clouds coming and going, and gang members lobbing a frag at
-// agents who ducked out of sight.
+// Grenades and charges: throwing frags, smoke, flashbangs and sticky bombs at
+// a spot, their flight and landing, a sticky bomb sticking to whoever or
+// whatever it comes down on, agents walking to a spot to plant a timed or
+// remote charge, people running clear of a landed frag, the blasts, a
+// flashbang's daze, smoke clouds coming and going, and gang members lobbing a
+// frag at agents who ducked out of sight.
 // The tick's grenade pass runs just before combat, so a cloud that starts this
 // tick already blocks this tick's shots.
 
-import { AWARE, FLASH, GRENADE, POLICE_RESPONSE, SMOKE, SUPPRESS } from '../content/combat.ts';
+import { AWARE, CHARGE, FLASH, GRENADE, POLICE_RESPONSE, SMOKE, STICKY, SUPPRESS } from '../content/combat.ts';
 import { VEHICLE } from '../content/vehicles.ts';
 import { EV_BOOM, carDamage } from './carDamage.ts';
 import { addEvent } from './civilians.ts';
@@ -19,9 +21,9 @@ import { stopHere } from './riding.ts';
 import { nextInt } from './rng.ts';
 import { unitById } from './spawning.ts';
 import { AGENT, CIVILIAN, CIV_RUN, HOSTILE, POLICE, type Unit } from './unit.ts';
-import { onCar } from './vehicle.ts';
+import { onCar, vehicleById } from './vehicle.ts';
 import { smokeBlocks } from './smoke.ts';
-import { FLASHBANG, FRAG, SMOKE_GRENADE, type World } from './worldState.ts';
+import { CHARGE_REMOTE, CHARGE_TIMED, FLASHBANG, FRAG, NEVER, SMOKE_GRENADE, STICKY_BOMB, type Throw, type World } from './worldState.ts';
 
 /** Where a grenade thrown from (x0, y0) on a floor this high (decimetres) at
  *  (x, y) comes down: (x, y) itself, or, if something taller than GRENADE.over
@@ -132,7 +134,7 @@ export function canThrow(unit: Unit, kind: number): boolean {
 
 /** How many grenades of this kind the unit carries. */
 export function carried(unit: Unit, kind: number): number {
-  return kind === FRAG ? unit.frags : kind === FLASHBANG ? unit.flashes : unit.smokes;
+  return kind === FRAG ? unit.frags : kind === FLASHBANG ? unit.flashes : kind === STICKY_BOMB ? unit.stickies : unit.smokes;
 }
 
 /**
@@ -151,8 +153,17 @@ export function throwGrenade(world: World, unit: Unit, kind: number, x: number, 
     y += nextInt(world.rng, 2 * off + 1) - off;
   }
   if (!landingSpot(world, unit.x, unit.y, floorOf(world, unit), x, y, spot)) return false;
-  // it bounces and rolls on a little, mostly the way it was thrown
   const thrown = dist(unit.x, unit.y, spot.x, spot.y);
+  const at = world.tick + GRENADE.windup;
+  const touch = at + Math.max(6, idiv(thrown, Math.max(1, GRENADE.speed)));
+  if (kind === STICKY_BOMB) {
+    // no bounce or roll: it sticks where it comes down (stickStep)
+    unit.stickies--;
+    world.throws.push({ id: world.nextThrow++, kind, by: unit.id, x0: unit.x, y0: unit.y, downX: spot.x, downY: spot.y, touch, x: spot.x, y: spot.y, at, lands: touch, goes: touch + STICKY.fuse, on: 0, car: 0, ox: 0, oy: 0 });
+    afterThrow(world, unit);
+    return true;
+  }
+  // it bounces and rolls on a little, mostly the way it was thrown
   const roll = idiv(thrown * GRENADE.roll * (1 + nextInt(world.rng, 3)), 300);
   const [ax, ay] = normalize(spot.x - unit.x, spot.y - unit.y);
   const side = nextInt(world.rng, 51) - 25;
@@ -162,10 +173,16 @@ export function throwGrenade(world: World, unit: Unit, kind: number, x: number, 
   if (kind === FRAG) unit.frags--;
   else if (kind === FLASHBANG) unit.flashes--;
   else unit.smokes--;
-  const at = world.tick + GRENADE.windup;
-  const touch = at + Math.max(6, idiv(thrown, Math.max(1, GRENADE.speed)));
   const lands = touch + idiv(dist(spot.x, spot.y, rest.x, rest.y), Math.max(1, GRENADE.rollSpeed));
-  world.throws.push({ id: world.nextThrow++, kind, by: unit.id, x0: unit.x, y0: unit.y, downX: spot.x, downY: spot.y, touch, x: rest.x, y: rest.y, at, lands, goes: kind === FRAG ? lands + GRENADE.fuse : kind === FLASHBANG ? lands + FLASH.fuse : lands });
+  world.throws.push({ id: world.nextThrow++, kind, by: unit.id, x0: unit.x, y0: unit.y, downX: spot.x, downY: spot.y, touch, x: rest.x, y: rest.y, at, lands, goes: kind === FRAG ? lands + GRENADE.fuse : kind === FLASHBANG ? lands + FLASH.fuse : lands, on: 0, car: 0, ox: 0, oy: 0 });
+  afterThrow(world, unit);
+  return true;
+}
+
+/** After any throw: the thrower can't fire during the windup, turns to face
+ *  the throw if standing, and is busy; anything but smoke makes them wanted. */
+function afterThrow(world: World, unit: Unit): void {
+  const last = world.throws[world.throws.length - 1];
   if (!unit.reloading) unit.cooldown = Math.max(unit.cooldown, GRENADE.windup);
   if (!unit.moving || unit.hold) {
     const [fx, fy] = normalize(spot.x - unit.x, spot.y - unit.y);
@@ -175,8 +192,7 @@ export function throwGrenade(world: World, unit: Unit, kind: number, x: number, 
     }
   }
   unit.busyTick = world.tick;
-  if (kind !== SMOKE_GRENADE && unit.kind !== POLICE) unit.wanted = world.tick + POLICE_RESPONSE.wanted;
-  return true;
+  if (last.kind !== SMOKE_GRENADE && unit.kind !== POLICE) unit.wanted = world.tick + POLICE_RESPONSE.wanted;
 }
 
 /** True if nothing solid (a building, wall, crate or car) stands between a
@@ -230,37 +246,49 @@ function runClear(world: World, unit: Unit, gx: number, gy: number): void {
 }
 
 /** Everyone on the street near a landed frag who isn't already heading
- *  clear of it runs. */
-function scatterFrom(world: World, gx: number, gy: number): void {
+ *  clear of it runs (but not `carrier`, who has a sticky bomb on them). */
+function scatterFrom(world: World, gx: number, gy: number, carrier: number): void {
   const reach = GRENADE.radius + 1000;
   for (const unit of world.units) {
-    if (unit.hp <= 0 || unit.ride || unit.layer || dist(unit.x, unit.y, gx, gy) >= reach) continue;
+    if (unit.hp <= 0 || unit.ride || unit.layer || unit.id === carrier || dist(unit.x, unit.y, gx, gy) >= reach) continue;
     if (unit.moving && dist(unit.goalX, unit.goalY, gx, gy) >= GRENADE.radius) continue;
     runClear(world, unit, gx, gy);
   }
 }
 
-/** A frag goes off at (x, y): hurts everyone on the street it reaches (less
- *  further out), cars nearby, rattles everyone close, and is heard far off. */
-function blast(world: World, x: number, y: number, by: number): void {
+/** How hard a blast hits: at the centre (people, cars), how far it reaches
+ *  people, and how far it rattles them. */
+interface BlastSize {
+  damage: number;
+  radius: number;
+  cars: number;
+  shock: number;
+}
+
+/** A frag's or a sticky bomb's blast. */
+const FRAG_BLAST: BlastSize = { damage: 0, radius: 0, cars: 0, shock: 0 };
+
+/** A blast at (x, y): hurts everyone on the street it reaches (less further
+ *  out), cars nearby, rattles everyone close, and is heard far off. */
+function blast(world: World, x: number, y: number, by: number, size: BlastSize): void {
   const thrower = unitById(world, by);
   const blame = thrower ?? ({ id: 0, kind: CIVILIAN, x, y } as Unit);
-  const radius = GRENADE.radius;
+  const radius = size.radius;
   const tx = tileOf(x);
   const ty = tileOf(y);
   if (EV_BOOM >= 0) addEvent(world, EV_BOOM, x, y, !thrower || thrower.kind !== POLICE);
   for (const unit of world.units) {
     if (unit.hp <= 0 || unit.ride || unit.layer) continue;
     const distance = dist(unit.x, unit.y, x, y);
-    if (distance < GRENADE.shock) unit.supp = Math.min(SUPPRESS.max, unit.supp + GRENADE.suppress);
+    if (distance < size.shock) unit.supp = Math.min(SUPPRESS.max, unit.supp + GRENADE.suppress);
     if (distance >= radius || !blastReaches(world, tx, ty, tileOf(unit.x), tileOf(unit.y))) continue;
-    applyDamage(world, unit, blame, Math.max(1, idiv(GRENADE.damage * (radius - distance), radius)));
+    applyDamage(world, unit, blame, Math.max(1, idiv(size.damage * (radius - distance), radius)));
   }
   const carReach = radius + (VEHICLE.length >> 1);
   for (const car of world.vehicles) {
     if (car.wreck) continue;
     const distance = dist(car.x, car.y, x, y);
-    if (distance < carReach || onCar(car, x, y, 0)) carDamage(world, car, Math.max(1, idiv(GRENADE.cars * (carReach - distance), carReach)), thrower ?? null);
+    if (distance < carReach || onCar(car, x, y, 0)) carDamage(world, car, Math.max(1, idiv(size.cars * (carReach - distance), carReach)), thrower ?? null);
   }
 }
 
@@ -288,15 +316,171 @@ function flashbang(world: World, x: number, y: number, by: number): void {
  *  frags go off, smoke grenades start their clouds, and clouds clear. */
 export function grenadeStep(world: World): void {
   if (world.clouds.length) world.clouds = world.clouds.filter((cloud) => cloud.until > world.tick);
+  plantStep(world);
   if (!world.throws.length) return;
+  FRAG_BLAST.damage = GRENADE.damage;
+  FRAG_BLAST.radius = GRENADE.radius;
+  FRAG_BLAST.cars = GRENADE.cars;
+  FRAG_BLAST.shock = GRENADE.shock;
   for (const thrown of world.throws) {
-    if (thrown.kind === FRAG && world.tick === thrown.lands + GRENADE.react && thrown.goes > world.tick) scatterFrom(world, thrown.x, thrown.y);
-    if (world.tick !== thrown.goes) continue;
-    if (thrown.kind === FRAG) blast(world, thrown.x, thrown.y, thrown.by);
+    if (thrown.kind === STICKY_BOMB) stickStep(world, thrown);
+    if ((thrown.kind === FRAG || thrown.kind === STICKY_BOMB) && world.tick === thrown.lands + GRENADE.react && thrown.goes > world.tick) scatterFrom(world, thrown.x, thrown.y, thrown.on);
+    // a remote charge detonated this tick has goes = this tick
+    if (thrown.goes > world.tick) continue;
+    if (thrown.kind === FRAG || thrown.kind === STICKY_BOMB) blast(world, thrown.x, thrown.y, thrown.by, FRAG_BLAST);
+    else if (thrown.kind === CHARGE_TIMED || thrown.kind === CHARGE_REMOTE) chargeBlast(world, thrown);
     else if (thrown.kind === FLASHBANG) flashbang(world, thrown.x, thrown.y, thrown.by);
     else world.clouds.push({ id: thrown.id, x: thrown.x, y: thrown.y, at: world.tick, until: world.tick + SMOKE.ticks });
   }
   world.throws = world.throws.filter((thrown) => thrown.goes > world.tick);
+}
+
+/** A charge goes off: a bigger blast than a frag's, and its planter is wanted. */
+function chargeBlast(world: World, thrown: Throw): void {
+  blast(world, thrown.x, thrown.y, thrown.by, CHARGE);
+  const planter = unitById(world, thrown.by);
+  if (planter && planter.kind !== POLICE) planter.wanted = world.tick + POLICE_RESPONSE.wanted;
+}
+
+/**
+ * A sticky bomb: as it comes down it sticks to the nearest living person
+ * (not the thrower) within STICKY.grab of where it hits, or else to a car it
+ * hits; from then on it goes where they go. A person's bomb stays with their
+ * body; one whose person or car has gone (taken off the map) stays put.
+ */
+function stickStep(world: World, thrown: Throw): void {
+  if (world.tick === thrown.touch) {
+    let best: Unit | null = null;
+    let bd: number = STICKY.grab;
+    for (const unit of world.units) {
+      if (unit.hp <= 0 || unit.id === thrown.by || unit.layer) continue;
+      const distance = dist(unit.x, unit.y, thrown.downX, thrown.downY);
+      if (distance <= bd) {
+        best = unit;
+        bd = distance;
+      }
+    }
+    if (best) thrown.on = best.id;
+    else
+      for (const car of world.vehicles) {
+        if (!onCar(car, thrown.downX, thrown.downY, 0)) continue;
+        const rx = thrown.downX - car.x;
+        const ry = thrown.downY - car.y;
+        thrown.car = car.id;
+        thrown.ox = idiv(rx * car.fx + ry * car.fy, ONE);
+        thrown.oy = idiv(rx * car.fy - ry * car.fx, ONE);
+        break;
+      }
+  }
+  if (world.tick < thrown.touch) return;
+  if (thrown.on) {
+    const host = unitById(world, thrown.on);
+    if (host) {
+      thrown.x = host.x;
+      thrown.y = host.y;
+    }
+  } else if (thrown.car) {
+    const car = vehicleById(world, thrown.car);
+    if (car) {
+      thrown.x = car.x + idiv(thrown.ox * car.fx + thrown.oy * car.fy, ONE);
+      thrown.y = car.y + idiv(thrown.ox * car.fy - thrown.oy * car.fx, ONE);
+    }
+  }
+}
+
+/** Can plant a charge: alive, on foot, not dazed, carrying one. */
+export function canPlant(unit: Unit): boolean {
+  return unit.hp > 0 && unit.ride === 0 && unit.dazed === 0 && unit.charges > 0;
+}
+
+/** The plant order: of the agents named, the one carrying a charge who is
+ *  nearest the spot walks there to plant it (mode 1 timed, 2 remote). False
+ *  if none can, or there is no way there. */
+export function orderPlant(world: World, ids: number[], mode: number, x: number, y: number): boolean {
+  let best: Unit | null = null;
+  let bd = Infinity;
+  for (const id of ids) {
+    const unit = unitById(world, id);
+    if (!unit || unit.kind !== AGENT || !canPlant(unit)) continue;
+    const distance = dist(unit.x, unit.y, x, y);
+    if (distance < bd) {
+      best = unit;
+      bd = distance;
+    }
+  }
+  if (!best) return false;
+  if (bd > CHARGE.reach) {
+    best.goalFx = 0;
+    best.goalFy = 0;
+    best.repaths = 0;
+    best.order = 0;
+    if (!routeUnit(world, best, x, y)) return false;
+    best.speed = best.maxSpeed;
+  }
+  best.plant = mode;
+  best.plantX = x;
+  best.plantY = y;
+  best.planting = 0;
+  return true;
+}
+
+/** Stop going to plant a charge. */
+export function callOffPlant(unit: Unit): void {
+  unit.plant = 0;
+  unit.planting = 0;
+}
+
+/**
+ * Agents with a charge to plant: once within CHARGE.reach of the spot they
+ * stop and start setting it (CHARGE.plant ticks, unable to fire); then it is
+ * down, timed (going off CHARGE.timer ticks later) or waiting to be
+ * detonated. Someone who can't get there (stopped short), is moved off the
+ * spot while setting it, is dazed, gets in a car or falls gives it up.
+ */
+function plantStep(world: World): void {
+  for (const unit of world.units) {
+    if (!unit.plant) continue;
+    if (unit.hp <= 0 || unit.ride || unit.dazed) {
+      callOffPlant(unit);
+      continue;
+    }
+    const near = dist(unit.x, unit.y, unit.plantX, unit.plantY) <= CHARGE.reach;
+    if (unit.planting) {
+      if (!near) callOffPlant(unit);
+      else if (world.tick >= unit.planting) setCharge(world, unit);
+      continue;
+    }
+    if (near) {
+      stopHere(unit);
+      unit.planting = world.tick + CHARGE.plant;
+      if (!unit.reloading) unit.cooldown = Math.max(unit.cooldown, CHARGE.plant);
+      const [fx, fy] = normalize(unit.plantX - unit.x, unit.plantY - unit.y);
+      if (fx || fy) {
+        unit.fx = fx;
+        unit.fy = fy;
+      }
+      unit.busyTick = world.tick;
+    } else if (!unit.moving) callOffPlant(unit);
+  }
+}
+
+/** The charge is set at the spot. */
+function setCharge(world: World, unit: Unit): void {
+  const timed = unit.plant === 1;
+  const x = unit.plantX;
+  const y = unit.plantY;
+  world.throws.push({ id: world.nextThrow++, kind: timed ? CHARGE_TIMED : CHARGE_REMOTE, by: unit.id, x0: x, y0: y, downX: x, downY: y, touch: world.tick, x, y, at: world.tick, lands: world.tick, goes: timed ? world.tick + CHARGE.timer : NEVER, on: 0, car: 0, ox: 0, oy: 0 });
+  unit.charges--;
+  callOffPlant(unit);
+}
+
+/** The player sets off every remote charge their agents have planted: they
+ *  go off this tick. */
+export function detonate(world: World): void {
+  for (const thrown of world.throws) {
+    const planter = unitById(world, thrown.by);
+    if (thrown.kind === CHARGE_REMOTE && (!planter || planter.kind === AGENT)) thrown.goes = world.tick;
+  }
 }
 
 /**
@@ -363,6 +547,8 @@ export function restock(world: World): void {
     unit.frags = GRENADE.agent;
     unit.smokes = SMOKE.agent;
     unit.flashes = FLASH.agent;
+    unit.stickies = STICKY.agent;
+    unit.charges = CHARGE.agent;
   }
 }
 

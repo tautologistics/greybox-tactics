@@ -251,7 +251,7 @@ export interface EmsCall {
  *  flashbang goes off, a smoke grenade starts its cloud). Positions in mm. */
 export interface Throw {
   id: number;
-  /** FRAG, SMOKE_GRENADE or FLASHBANG. */
+  /** FRAG, SMOKE_GRENADE, FLASHBANG, STICKY_BOMB, CHARGE_TIMED or CHARGE_REMOTE. */
   kind: number;
   /** The thrower's unit id. */
   by: number;
@@ -266,6 +266,12 @@ export interface Throw {
   at: number;
   lands: number;
   goes: number;
+  /** A sticky bomb stuck to a person (their unit id) or a car (its id), 0
+   *  if neither; on a car, where on it: along and across its length, mm. */
+  on: number;
+  car: number;
+  ox: number;
+  oy: number;
 }
 
 export const FRAG = 0;
@@ -273,6 +279,16 @@ export const FRAG = 0;
 export const SMOKE_GRENADE = 1;
 
 export const FLASHBANG = 2;
+
+export const STICKY_BOMB = 3;
+
+/** Planted charges: a timed one and one set off by the player. */
+export const CHARGE_TIMED = 4;
+
+export const CHARGE_REMOTE = 5;
+
+/** `goes` of a remote charge not yet detonated. */
+export const NEVER = 0x7fffffff;
 
 /** A smoke cloud from `at` (spreading over SMOKE.grow ticks) until `until`. */
 export interface Cloud {

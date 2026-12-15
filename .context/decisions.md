@@ -777,3 +777,10 @@ them. Stances are now Covert, Engage (the default) and Pursue.
 - The catch starts under 1 m/s (was a stop under 0.3 m/s) and carries the body on at that speed, so there is no dead stop before the turn.
 - His pasted settings became the lab defaults where they differed: corners (0.62 s, 1.95 m, shrink 0.7, outside foot 0.19 m), shuttle (3 m, 2.7 m, 0.75 s, squat 0.09, lean 2) and body shape (SHAPE_TUNED). Show workings stays off by default (a view choice). SHAPE_DEFAULTS stays the other figures' look. The game's own corner rounding (TURNS) is unchanged; whether it should follow the lab is asked.
 
+
+## 2026-12-15 Sticky bombs, timed and remote charges
+Chris asked (12:16Z) for sticky, timed and remote explosives and said "Yes" to doing them next (14:30Z).
+- Sticky bomb: thrown like a frag, no bounce or roll; sticks to the nearest living person within 1.2 m of where it comes down (never the thrower), else a car it lands on (held in the car's own frame so it turns with it), else lies there. Goes off as a frag 2.5 s after it comes down; the person carrying it doesn't run. It doesn't stick to walls: a throw that meets a wall already comes down at the last open tile.
+- Charges: one shared stock (2 per agent) for timed and remote, so the player chooses at planting. The nearest selected agent walks to within 1 m and spends 2 s setting it; any other order calls it off and keeps the charge. Timed goes off 10 s after it is set; Detonate sets off every agent-planted remote charge at once (one button, no per-charge picking yet).
+- Bigger than a frag (220 damage, 7 m, 300 to cars, 12 m rattle). Nobody is warned or runs: a hidden charge is the point. The planter becomes wanted when it goes off, not when it is set.
+- Gangs and police don't carry either yet.

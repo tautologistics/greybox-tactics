@@ -1,5 +1,7 @@
 # Completed
 
+- 2026-12-15: Sticky bombs, timed charges and remote charges: sim rules, buttons and keys
+  (Shift+Z/B/N, Detonate Shift+M), drawing, tunables under Weapons, rules ch. 3 and 7, tests.
 - 2026-12-15: Shuttle turn redone as a catch and a turn (Step out setting); Chris's corner,
   shuttle and body-shape tuning set as lab defaults.
 - 2026-12-15: Lab Grenade station (bounce energy kept, speed kept per bounce, rolling slow-down,

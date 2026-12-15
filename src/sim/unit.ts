@@ -131,6 +131,15 @@ export interface Unit {
   frags: number;
   smokes: number;
   flashes: number;
+  /** Sticky bombs and planted charges carried (STICKY, CHARGE). */
+  stickies: number;
+  charges: number;
+  /** A charge to plant: 0 none, 1 timed, 2 remote, at (plantX, plantY);
+   *  `planting` is the tick it will be set, 0 while still on the way. */
+  plant: number;
+  plantX: number;
+  plantY: number;
+  planting: number;
   /** Ticks left dazed by a flashbang: can't aim or fire, pinned down (FLASH). */
   dazed: number;
   /** Weapons carried (indexes into WEAPONS); `weapon` is the one in hand. */

@@ -5,7 +5,7 @@
 import { rig, selected, SPACINGS, scene } from './stage.ts';
 import { roofTop } from './height.ts';
 import { game } from './state.ts';
-import { type MoveCmd, type MovePlan, planMove, HOSTILE, POLICE, issue, unitById, AGENT } from '../sim/index.ts';
+import { type MoveCmd, type MovePlan, planMove, HOSTILE, POLICE, issue, unitById, AGENT, CHARGE_REMOTE } from '../sim/index.ts';
 import { settings } from './settings.ts';
 import { mm } from './view/kit.ts';
 import { toast } from './status.ts';
@@ -167,27 +167,36 @@ export function giveDuty(x: number, z: number, radius = 0): void {
   toast(`${DUTY_NAMES[duty]}: ${Math.round(ringRadius / 1000)} m ${duty === 1 ? 'zone' : 'ring'}${game.paused ? ' (paused: press ▶ to carry on)' : ''}`);
 }
 
-export const THROW_NAMES = ['', 'Frag', 'Smoke', 'Flashbang'];
+export const THROW_NAMES = ['', 'Frag', 'Smoke', 'Flashbang', 'Sticky bomb', 'Timed charge', 'Remote charge'];
 
-/** Grenades of this kind (1 frag, 2 smoke, 3 flashbang) the selected agents carry between them. */
+/** Armed kinds 5 and 6 are charges, planted rather than thrown. */
+const PLANTED_FROM = 5;
+
+/** What the armed kind is called with a/an, for "Nobody selected can ...". */
+const THROW_ARTICLES = ['', 'a frag grenade', 'a smoke grenade', 'a flashbang', 'a sticky bomb', 'a timed charge', 'a remote charge'];
+/** ... and in the plural, for "No ... left". */
+const THROW_PLURALS = ['', 'frag grenades', 'smoke grenades', 'flashbangs', 'sticky bombs', 'charges', 'charges'];
+
+/** Grenades or charges of this armed kind (1 frag, 2 smoke, 3 flashbang, 4 sticky bomb,
+ *  5 or 6 charges) the selected agents carry between them. */
 export function grenadesLeft(kind: number): number {
   let count = 0;
   for (const id of selected) {
     const unit = unitById(game.world, id);
-    if (unit && unit.kind === AGENT && unit.hp > 0) count += kind === 1 ? unit.frags : kind === 3 ? unit.flashes : unit.smokes;
+    if (unit && unit.kind === AGENT && unit.hp > 0) count += kind === 1 ? unit.frags : kind === 3 ? unit.flashes : kind === 4 ? unit.stickies : kind >= PLANTED_FROM ? unit.charges : unit.smokes;
   }
   return count;
 }
 
-/** Arm a frag (1), smoke (2) or flashbang (3): the next tap marks where it goes.
- *  Pressing the same again calls it off. */
+/** Arm a frag (1), smoke (2), flashbang (3) or sticky bomb (4), or a timed (5) or remote (6)
+ *  charge: the next tap marks where it goes. Pressing the same again calls it off. */
 export function armThrow(kind: number): void {
   if (!selected.size) {
     toast('Select agents first');
     return;
   }
   if (game.throwArmed !== kind && !grenadesLeft(kind)) {
-    toast(`No ${kind === 3 ? 'flashbangs' : THROW_NAMES[kind].toLowerCase() + ' grenades'} left`);
+    toast(`No ${THROW_PLURALS[kind]} left`);
     return;
   }
   game.throwArmed = game.throwArmed === kind ? 0 : kind;
@@ -197,24 +206,66 @@ export function armThrow(kind: number): void {
     if (game.routeArmed) setRoute(false);
   }
   refreshButtons();
-  toast(game.throwArmed ? `${THROW_NAMES[kind]}: tap where it should land` : `${THROW_NAMES[kind]} cancelled`);
+  toast(game.throwArmed ? `${THROW_NAMES[kind]}: tap where ${kind >= PLANTED_FROM ? 'to plant it' : 'it should land'}` : `${THROW_NAMES[kind]} cancelled`);
 }
 
-/** Throw the armed grenade at (x, z) metres: at a gang member's feet if one is tapped. */
+/** Throw the armed grenade at (x, z) metres (at a gang member's feet if one is tapped), or
+ *  send the nearest agent with a charge to plant it there. */
 export function giveThrow(x: number, z: number): void {
   const kind = game.throwArmed;
   game.throwArmed = 0;
+  const ids = [...selected].sort((a, b) => a - b);
+  if (kind >= PLANTED_FROM) {
+    const px = Math.round(x * 1000);
+    const py = Math.round(z * 1000);
+    issue(game.world, { t: 'plant', ids, mode: kind - PLANTED_FROM + 1, x: px, y: py });
+    scene.flashMarker(mm(px), mm(py));
+    refreshButtons();
+    // a paused game applies the order at once, so whether it went is known now
+    const going = ids.some((id) => (unitById(game.world, id)?.plant ?? 0) > 0);
+    if (game.paused && !going) toast(`Nobody selected can plant ${THROW_ARTICLES[kind]} there`);
+    else toast(`${THROW_NAMES[kind]}: on the way to plant it${game.paused ? ' (paused: press ▶ to carry on)' : ''}`);
+    return;
+  }
   const hostile = hostileNear(x, z);
   const target = hostile !== null ? unitById(game.world, hostile) : undefined;
   const px = target ? target.x : Math.round(x * 1000);
   const py = target ? target.y : Math.round(z * 1000);
   const before = game.world.throws.length;
-  issue(game.world, { t: 'throw', ids: [...selected].sort((a, b) => a - b), kind: kind - 1, x: px, y: py });
+  issue(game.world, { t: 'throw', ids, kind: kind - 1, x: px, y: py });
   scene.flashMarker(mm(px), mm(py));
   refreshButtons();
-  // a paused game applies the order at once, so whether it went is known now
-  if (game.world.throws.length === before) toast(`Nobody selected can throw a ${kind === 3 ? "flashbang" : THROW_NAMES[kind].toLowerCase() + " grenade"} there`);
+  if (game.world.throws.length === before) toast(`Nobody selected can throw ${THROW_ARTICLES[kind]} there`);
   else toast(`${THROW_NAMES[kind]} thrown${game.paused ? ' (paused: press ▶ to carry on)' : ''}`);
+}
+
+/** Remote charges the agents have planted and not yet set off. */
+export function remoteCharges(): number {
+  let count = 0;
+  for (const thrown of game.world.throws) if (thrown.kind === CHARGE_REMOTE && unitById(game.world, thrown.by)?.kind !== POLICE) count++;
+  return count;
+}
+
+/** Set off every remote charge the agents have planted. */
+export function detonateCharges(): void {
+  const count = remoteCharges();
+  if (!count) {
+    toast('No remote charges planted');
+    return;
+  }
+  issue(game.world, { t: 'detonate' });
+  toast(`Detonated ${count} charge${count > 1 ? 's' : ''}${game.paused ? ' (paused: press ▶ to carry on)' : ''}`);
+}
+
+let detonateShown = -1;
+/** Every frame: the Detonate button shows how many remote charges are down, and is dim with none. */
+export function syncDetonateBtn(): void {
+  const count = remoteCharges();
+  if (count === detonateShown) return;
+  detonateShown = count;
+  const button = $('detonateBtn');
+  button.textContent = count ? `Detonate ${count}` : 'Detonate';
+  button.classList.toggle('dim', !count);
 }
 
 export function orderMove(x: number, z: number, facing?: [number, number], queue = false): void {

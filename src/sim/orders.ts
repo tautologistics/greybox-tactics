@@ -8,7 +8,7 @@ import { addEvent } from './civilians.ts';
 import type { Command, DutyCmd, HoldCmd, LootCmd, PlaceCmd } from './commands.ts';
 import { crewCar } from './emergency.ts';
 import { chasePoint } from './gangs.ts';
-import { orderThrow, restock } from './grenades.ts';
+import { callOffPlant, detonate, orderPlant, orderThrow, restock } from './grenades.ts';
 import { canHit } from './lineOfFire.ts';
 import { canCarry, setStance, takeDrop } from './loadout.ts';
 import { TILE, nearestWalkable, tileCenter, tileOf } from './map.ts';
@@ -20,9 +20,16 @@ import { addUnit, unitById } from './spawning.ts';
 import { trainState } from './transit.ts';
 import { AGENT, CIVILIAN, DUTY_FIRE, DUTY_GUARD, DUTY_PATROL, HOSTILE, POLICE, setPost, type Unit } from './unit.ts';
 import { PARKED, TRAFFIC, arrivalCar, placeCar, unstamp, vehicleById, CAR_ORDINARY, CAR_POLICE } from './vehicle.ts';
-import { type Drop, FLASHBANG, FRAG, SMOKE_GRENADE, type World } from './worldState.ts';
+import { type Drop, FLASHBANG, FRAG, SMOKE_GRENADE, STICKY_BOMB, type World } from './worldState.ts';
 
 export function applyCommand(world: World, command: Command): void {
+  // any new order on foot calls off going to plant a charge (a new plant
+  // order picks its planter afresh)
+  if (command.t === 'move' || command.t === 'attack' || command.t === 'pickup' || command.t === 'duty' || command.t === 'loot' || command.t === 'stop' || command.t === 'plant')
+    for (const id of command.ids) {
+      const unit = unitById(world, id);
+      if (unit && unit.plant) callOffPlant(unit);
+    }
   // any new order on foot calls off a walk to a car
   if (command.t === 'move' || command.t === 'attack' || command.t === 'pickup' || command.t === 'duty' || command.t === 'loot')
     for (const id of command.ids) {
@@ -90,7 +97,13 @@ export function applyCommand(world: World, command: Command): void {
       addUnit(world, command.kind, command.x, command.y);
       break;
     case 'throw':
-      if (command.kind === FRAG || command.kind === SMOKE_GRENADE || command.kind === FLASHBANG) orderThrow(world, command.ids, command.kind, command.x, command.y);
+      if (command.kind === FRAG || command.kind === SMOKE_GRENADE || command.kind === FLASHBANG || command.kind === STICKY_BOMB) orderThrow(world, command.ids, command.kind, command.x, command.y);
+      break;
+    case 'plant':
+      if (command.mode === 1 || command.mode === 2) orderPlant(world, command.ids, command.mode, command.x, command.y);
+      break;
+    case 'detonate':
+      detonate(world);
       break;
     case 'restock':
       restock(world);

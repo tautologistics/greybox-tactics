@@ -117,6 +117,29 @@ export const SMOKE = { radius: 4500, grow: 30, ticks: 500, thin: 60, agent: 2 };
  */
 export const FLASH = { fuse: 30, radius: 9000, ticks: 80, edge: 40, suppress: 60, agent: 2 };
 
+/**
+ * Sticky bombs (Chris, 2026-12-15: "sticky, timed and remote explosives"):
+ * thrown like frags (GRENADE's range, scatter, windup, speed and arc) but they
+ * don't bounce or roll. Where one comes down it sticks to the nearest living
+ * person (not the thrower) within `grab` mm, or else to a car it comes down
+ * on, and is carried with them; otherwise it lies there. `fuse` ticks after it
+ * comes down it goes off as a frag (GRENADE's damage, radius, cars, shock).
+ * Agents set out with `agent`.
+ */
+export const STICKY = { grab: 1200, fuse: 50, agent: 2 };
+
+/**
+ * Planted charges (Chris, 2026-12-15): an agent walks to the spot and, once
+ * within `reach` mm, spends `plant` ticks setting the charge; it can't fire
+ * meanwhile. A timed charge goes off `timer` ticks after it is set, a remote
+ * one when the player detonates it. Its blast does `damage` at the centre,
+ * less further out, to everyone on the street within `radius` mm with nothing
+ * solid between, `cars` to cars, and rattles everyone within `shock` mm as a
+ * frag does. Nobody runs from a charge: it gives no warning. Agents set out
+ * with `agent` (timed and remote come from the same stock).
+ */
+export const CHARGE = { reach: 1000, plant: 40, timer: 200, damage: 220, radius: 7000, cars: 300, shock: 12000, agent: 2 };
+
 /** The nerve levels the player picks from for agents. */
 export const NERVE_STEPS = [
   { nerve: 0, label: 'Cautious' },

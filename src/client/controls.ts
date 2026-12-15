@@ -4,7 +4,7 @@
 import { type Formation, unitById, FORMATIONS, slotOffsets } from '../sim/index.ts';
 import { $ } from './dom.ts';
 import { selected, canvas, scene, SPACING_NAMES, rig, SPACINGS } from './stage.ts';
-import { orderAt, inMap, previewFor, orderMove, syncHoldBtn, stopSelected, toggleHold, armHoldPoint, setStance, setNerve, armDuty, armThrow, grenadesLeft } from './orders.ts';
+import { orderAt, inMap, previewFor, orderMove, syncHoldBtn, stopSelected, toggleHold, armHoldPoint, setStance, setNerve, armDuty, armThrow, grenadesLeft, detonateCharges } from './orders.ts';
 import { game } from './state.ts';
 import { toast, jumpToAlert } from './status.ts';
 import { agentList, toggleSelected, setSelection, withGroup, focusSelection, setSubgroup, subgroup, refreshSubgroups } from './selection.ts';
@@ -202,6 +202,12 @@ export function refreshButtons(): void {
   $('fragBtn').textContent = selected.size ? `Frag ${grenadesLeft(1)}` : 'Frag';
   $('smokeBtn').textContent = selected.size ? `Smoke ${grenadesLeft(2)}` : 'Smoke';
   $('flashBtn').textContent = selected.size ? `Flash ${grenadesLeft(3)}` : 'Flash';
+  $('stickyBtn').classList.toggle('on', game.throwArmed === 4);
+  $('timerBtn').classList.toggle('on', game.throwArmed === 5);
+  $('remoteBtn').classList.toggle('on', game.throwArmed === 6);
+  $('stickyBtn').textContent = selected.size ? `Sticky ${grenadesLeft(4)}` : 'Sticky';
+  $('timerBtn').textContent = selected.size ? `Timer ${grenadesLeft(5)}` : 'Timer';
+  $('remoteBtn').textContent = selected.size ? `Remote ${grenadesLeft(6)}` : 'Remote';
   $('pausedBar').classList.toggle('show', game.paused);
   syncExitBtn();
   $('pauseBtn').classList.toggle('on', game.paused);
@@ -302,6 +308,10 @@ export function setupControls(): void {
   $('fragBtn').addEventListener('click', () => armThrow(1));
   $('smokeBtn').addEventListener('click', () => armThrow(2));
   $('flashBtn').addEventListener('click', () => armThrow(3));
+  $('stickyBtn').addEventListener('click', () => armThrow(4));
+  $('timerBtn').addEventListener('click', () => armThrow(5));
+  $('remoteBtn').addEventListener('click', () => armThrow(6));
+  $('detonateBtn').addEventListener('click', () => detonateCharges());
   $('resumeBtn').addEventListener('click', () => setPaused(false));
   $('spacingBtn').addEventListener('click', () => {
     game.spacingIdx = (game.spacingIdx + 1) % SPACINGS.length;

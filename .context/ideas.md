@@ -125,11 +125,6 @@
 - Testing ground: set nerve per placed gang squad, to compare a cautious and a reckless squad side by side.
 - Nerve that shifts in a fight: falls as squadmates go down, rises with numbers.
 
-## Explosives (Chris, 2026-12-15, "a future task")
-- Sticky bomb: a grenade that sticks to what it hits (a wall, a car, a person) instead of bouncing and rolling.
-- Planted explosives with a timer: an agent places a charge, which goes off after a set time.
-- Remote-detonated explosives: a placed charge that goes off on the player's command.
-
 ## Mounted weapons (Chris, 2026-12-15)
 - Guns mounted on a vehicle or a building: "mounted weapons, like either on a
   vehicle or on a building of with a somewhat slower turn rate." Heavier

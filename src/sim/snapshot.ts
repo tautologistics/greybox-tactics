@@ -134,6 +134,12 @@ export function hashWorld(world: World): string {
     hasher.int(unit.frags);
     hasher.int(unit.smokes);
     hasher.int(unit.flashes);
+    hasher.int(unit.stickies);
+    hasher.int(unit.charges);
+    hasher.int(unit.plant);
+    hasher.int(unit.plantX);
+    hasher.int(unit.plantY);
+    hasher.int(unit.planting);
     hasher.int(unit.dazed);
     hasher.int(unit.wanted);
     hasher.int(unit.layer);
@@ -179,6 +185,8 @@ export function hashWorld(world: World): string {
     hasher.int(thrown.x);
     hasher.int(thrown.y);
     hasher.int(thrown.goes);
+    hasher.int(thrown.on);
+    hasher.int(thrown.car);
   }
   for (const cloud of world.clouds) {
     hasher.int(cloud.x);
@@ -367,6 +375,12 @@ export function restore(snapshot: Snapshot): World {
       frags: other.frags ?? 0,
       smokes: other.smokes ?? 0,
       flashes: other.flashes ?? 0,
+      stickies: other.stickies ?? 0,
+      charges: other.charges ?? 0,
+      plant: other.plant ?? 0,
+      plantX: other.plantX ?? 0,
+      plantY: other.plantY ?? 0,
+      planting: other.planting ?? 0,
       dazed: other.dazed ?? 0,
       busyTick: other.busyTick ?? -1000,
       wanted: other.wanted ?? -1,
@@ -437,7 +451,7 @@ export function restore(snapshot: Snapshot): World {
     nextGang: copy.nextGang ?? 901,
     posture: copy.posture ? [...copy.posture] : [1, 1],
     calls: copy.calls ?? [],
-    throws: copy.throws ?? [],
+    throws: (copy.throws ?? []).map((thrown) => ({ ...thrown, on: thrown.on ?? 0, car: thrown.car ?? 0, ox: thrown.ox ?? 0, oy: thrown.oy ?? 0 })),
     clouds: copy.clouds ?? [],
     nextThrow: copy.nextThrow ?? 1,
   };

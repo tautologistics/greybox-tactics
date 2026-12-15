@@ -14,7 +14,7 @@ import { EVENT_KINDS } from '../content/events.ts';
 import type { SirenSrc } from './sound.ts';
 import { snapshotPrev, watchMission, updateObjective } from './missionHud.ts';
 import { syncRange } from './worldSetup.ts';
-import { syncHoldBtn } from './orders.ts';
+import { syncDetonateBtn, syncHoldBtn } from './orders.ts';
 import { keyboardCamera } from './keyboard.ts';
 import { selectionAimPoint, agentList } from './selection.ts';
 import { drawOverlays, updatePuck } from './overlays.ts';
@@ -143,6 +143,7 @@ export function runFrame(now: number): void {
   if (game.rangeMode && game.world.tick % 10 === 0) syncRange();
   syncExitBtn();
   syncHoldBtn();
+  syncDetonateBtn();
   const alpha = Math.min(1, game.acc / TICK_MS);
 
   keyboardCamera(dt);

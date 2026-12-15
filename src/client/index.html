@@ -29,6 +29,7 @@ button { font: inherit; color: var(--fg); background: var(--bg); border: 1px sol
   min-width: 40px; height: 40px; padding: 0 10px; cursor: pointer; touch-action: manipulation; }
 button:active { background: var(--bg2); }
 button.on { border-color: var(--acc); color: #fff; background: rgba(31, 182, 255, 0.22); }
+button.dim { opacity: 0.5; }
 button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
 .row { display: flex; gap: 6px; flex-wrap: wrap; }
 #top { top: calc(8px + var(--sat)); left: calc(8px + var(--sal)); right: calc(8px + var(--sar)); display: flex; justify-content: space-between; gap: 8px; }
@@ -284,6 +285,12 @@ body.fold-tl #foldTL, body.fold-tr #foldTR, body.fold-bl #foldBL, body.fold-br #
     <button id="fragBtn" title="Frag grenade: next tap marks where it goes. The selected agent nearest the spot throws one (up to 22 m; it sails over crates and cars but not buildings). It bounces and rolls on a little, then goes off a second after it stops and hurts everyone within 5 m who isn't behind something solid, your agents too; people near it run when it lands (Shift+X)">Frag</button>
     <button id="smokeBtn" title="Smoke grenade: next tap marks where it goes. The selected agent nearest the spot throws one; a 4.5 m cloud spreads there that nobody can see or shoot through, into or out of, for about 22 s (Shift+C)">Smoke</button>
     <button id="flashBtn" title="Flashbang: next tap marks where it goes. The selected agent nearest the spot throws one; it goes off a moment and a half after it stops rolling and dazes everyone within 9 m with a clear line to it, your agents too, for up to 4 s: they can't aim or throw and stay pinned (Shift+V)">Flash</button>
+  </div>
+  <div class="row" id="chargeRow">
+    <button id="stickyBtn" title="Sticky bomb: next tap marks where it goes (tap a gang member to aim at them). The selected agent nearest the spot throws one, like a frag but with no bounce or roll: it sticks to anyone within about a metre of where it comes down, or to a car it hits, goes where they go, and explodes as a frag two and a half seconds after it hits (Shift+Z)">Sticky</button>
+    <button id="timerBtn" title="Timed charge: next tap marks where to plant it. The selected agent nearest the spot with a charge walks there and takes 2 s to set it (no firing meanwhile; moving them off it calls it off). It goes off 10 s later: a bigger blast than a frag, hurting everyone within 7 m with nobody warned (Shift+B)">Timer</button>
+    <button id="remoteBtn" title="Remote charge: planted like a timed charge, but it waits until you press Detonate (Shift+N)">Remote</button>
+    <button id="detonateBtn" class="dim" title="Detonate: sets off every remote charge your agents have planted, at once (Shift+M)">Detonate</button>
   </div>
   <div class="row" id="fmtRow">
     <button id="spacingBtn" title="Spacing (G)">Normal</button>
