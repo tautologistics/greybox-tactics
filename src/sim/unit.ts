@@ -165,6 +165,15 @@ export interface Unit {
   shotCarry: number;
   /** Hundredths of a hit point from earlier hits not yet taken off `hp`\n   *  (see woundFrom in fighting.ts). */
   hurtCarry: number;
+  /** How the gun in hand is carried: CARRY_AWAY, CARRY_LOW or CARRY_UP (content/combat.ts). */
+  carry: number;
+  /** Ticks left bringing the gun up to `raiseTo` (0 = not raising). */
+  raising: number;
+  raiseTo: number;
+  /** Where the gun points while up, length ONE; it swings onto a target at
+   *  the gun's `swing` rate (bringToBear in fighting.ts). */
+  aimX: number;
+  aimY: number;
   /** Hit chance (tenths of a point) lost to the muzzle climbing through a
    *  run of fire; settles back each tick (CLIMB_SETTLE). */
   climbed: number;

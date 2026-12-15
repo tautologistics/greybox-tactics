@@ -757,3 +757,12 @@ them. Stances are now Covert, Engage (the default) and Pursue.
 - Shown on every screen size, not only phones: it is harmless on a desktop and a tablet can be as crowded.
 - Folded corners are saved in the settings (folded), so a phone player sets it once.
 - The folded top-right button turns orange while zone, AWARE or WANTED shows or alerts are waiting, since folding it would otherwise hide those warnings.
+
+## 2026-12-15 Bringing a gun to bear
+- Chris (12:50Z): "when an agent or an actor is engaging a target, that there is a time to turn ... There's a reasonable delay in bringing a weapon around to bear on the intended target." Then (14:05Z): "In covert mode, there needs to be a time to draw the weapon up from a holster or from their side on a strap up to aiming or firing position. In engage mode, the weapon would be held but pointed down, so there's also some time to draw upon a target. The only exception would be like pursue ... where the weapons are already drawn and at the ready, and it's really just more wherever it's currently pointed has to be swung onto target. So I think there's 3 different speeds and potentially animation involved in each of those."
+- Three carries (put away, low ready, up), each stance carrying one (Covert, Engage, Pursue); gang members and officers carry put away until alerted, then up. Raises are timed per gun (draw) and for everyone (AIM.raise); the aim then swings at the gun's swing rate, and a gun fires only once it points exactly at the target. The body turns with the gun when standing; moving, it keeps its walking facing.
+- Starting numbers: draw 0.7 to 1.3 s and swing 180 to 400 degrees a second by gun, low ready to aimed 0.35 s, lowered after 3 s with nothing to shoot. All tunable.
+- Swing per tick uses integer Taylor terms, not engine trig, to keep the sim deterministic across machines.
+- Effect: a 4-on-4 over 8 seeds still never has a quick death and agents still win all 8; fights run 17 to 34 s. The squad-link test's join time went from about 4.5 s to 6 s, its bound raised to match.
+- The figures show the three carries and the swing, read from the sim; no animation lab station for it yet.
+

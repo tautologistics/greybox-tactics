@@ -3,12 +3,12 @@
 // at a field of a content table the sim reads live, so an edit takes effect on
 // the next tick (entries marked `city` only when the next city is built).
 // Values are shown in everyday units and stored back as the sim's integers.
-import { AWARE, BACK_TO_POST, DUTY, GANG, HEIGHT, LOOKOUT, PACE, POLICE_RESPONSE, POLICE_HEAT, GANG_WORD, REACTION, STANCES, SUPPRESS, NERVE, UNIT_TYPES, WEAPONS, ZONE, FIGHT_PACE, ENEMY_RAMP, SQUAD_LINK, POLICE_AWARE, POLICE_CROWD, GRENADE, SMOKE, FLASH } from '../content/combat.ts';
+import { AWARE, BACK_TO_POST, DUTY, GANG, HEIGHT, LOOKOUT, PACE, POLICE_RESPONSE, POLICE_HEAT, GANG_WORD, REACTION, STANCES, SUPPRESS, NERVE, UNIT_TYPES, WEAPONS, ZONE, FIGHT_PACE, ENEMY_RAMP, AIM, SQUAD_LINK, POLICE_AWARE, POLICE_CROWD, GRENADE, SMOKE, FLASH } from '../content/combat.ts';
 import { EMS, GANG_BACKUP, VEHICLE } from '../content/vehicles.ts';
 import { CROWD } from '../content/crowd.ts';
 import { TURNS } from '../content/movement.ts';
 
-export type Unit = 'm' | 's' | 'm/s' | '%' | 'pts' | 'pts/tick' | 'kg' | 'tiles' | 'dm' | 'hp' | '/min' | '';
+export type Unit = 'm' | 's' | 'm/s' | '%' | 'pts' | 'pts/tick' | 'kg' | 'tiles' | 'dm' | 'hp' | '/min' | '°/s' | '';
 
 export interface Tunable {
   id: string;
@@ -24,8 +24,8 @@ export interface Tunable {
 }
 
 /** Sim units per shown unit. */
-const SCALE: Record<Unit, number> = { m: 1000, s: 20, 'm/s': 50, '%': 1, pts: 1, 'pts/tick': 1, kg: 1, tiles: 1, dm: 1, hp: 1, '/min': 1, '': 1 };
-const STEP: Record<Unit, number> = { m: 0.5, s: 0.05, 'm/s': 0.1, '%': 1, pts: 1, 'pts/tick': 1, kg: 1, tiles: 1, dm: 1, hp: 1, '/min': 5, '': 1 };
+const SCALE: Record<Unit, number> = { m: 1000, s: 20, 'm/s': 50, '%': 1, pts: 1, 'pts/tick': 1, kg: 1, tiles: 1, dm: 1, hp: 1, '/min': 1, '°/s': 1, '': 1 };
+const STEP: Record<Unit, number> = { m: 0.5, s: 0.05, 'm/s': 0.1, '%': 1, pts: 1, 'pts/tick': 1, kg: 1, tiles: 1, dm: 1, hp: 1, '/min': 5, '°/s': 10, '': 1 };
 
 export const ACTORS = ['Gangs', 'Police', 'Agents', 'Everyone', 'Traffic', 'Weapons'];
 
@@ -159,6 +159,8 @@ addTunable('Everyone', 'Fight length', 'FIGHT_PACE', FIGHT_PACE, 'burst', '%', '
 addTunable('Everyone', 'Fight length', 'FIGHT_PACE', FIGHT_PACE, 'burstOthers', '%', 'Gangs and police: guard from', 'The same guard for gang members and officers.');
 addTunable('Everyone', 'Fight length', 'FIGHT_PACE', FIGHT_PACE, 'burstCut', '%', 'Damage past the guard', 'Percent of its damage a hit still does once the guard is passed. 100 turns the guard off.');
 addTunable('Everyone', 'Fight length', 'FIGHT_PACE', FIGHT_PACE, 'span', 's', 'Guard span', 'How long the guard adds up hits before starting again.');
+addTunable('Everyone', 'Aiming', 'AIM', AIM, 'raise', 's', 'Engage: low ready to aimed', 'Time to bring a gun held pointed down up onto a target (Engage stance, and the low half of a draw from Covert).');
+addTunable('Everyone', 'Aiming', 'AIM', AIM, 'lower', 's', 'Lowers the gun after', 'Quiet time with nothing to shoot before a gun goes back to the stance\'s carry.');
 addTunable('Everyone', 'Mission ramp', 'ENEMY_RAMP', ENEMY_RAMP, 'toughness', '%', 'Enemy toughness, mission 1', 'How much punishment gang members and officers take in the first mission, percent of the usual. Lower makes them go down faster.');
 addTunable('Everyone', 'Mission ramp', 'ENEMY_RAMP', ENEMY_RAMP, 'damage', '%', 'Enemy damage, mission 1', 'How hard their hits on your agents land in the first mission, percent of the usual.');
 addTunable('Everyone', 'Mission ramp', 'ENEMY_RAMP', ENEMY_RAMP, 'step', '%', 'Added each mission', 'Both of the above rise by this much with every mission.');
@@ -241,6 +243,8 @@ for (const wk of WEAPONS) {
   addTunable('Weapons', weaponLabel, tunableId, wk, 'effective', 'm', 'Best range', 'How close an agent in Pursue stance gets before it stops closing in.');
   addTunable('Weapons', weaponLabel, tunableId, wk, 'damage', 'hp', 'Damage', 'Hit points per hit.');
   addTunable('Weapons', weaponLabel, tunableId, wk, 'rate', '/min', 'Rate of fire', 'Shots a minute, the same as the animation lab\'s Rate of fire for this gun; Fight length > Fire rate slows every gun from this. At most 1200 a minute (one shot a tick) after that.');
+  addTunable('Weapons', weaponLabel, tunableId, wk, 'draw', 's', 'Draw time', 'Covert: from put away (holstered or slung) to aimed.');
+  addTunable('Weapons', weaponLabel, tunableId, wk, 'swing', '°/s', 'Swing speed', 'How fast an aimed gun turns onto a new target; Pursue holds the gun up, so this is all the delay there.');
   addTunable('Weapons', weaponLabel, tunableId, wk, 'accuracy', '%', 'Hit chance up close', 'Hit chance at point blank, before other effects.');
   addTunable('Weapons', weaponLabel, tunableId, wk, 'falloff', 'pts', 'Hit chance lost per 10 m', 'How fast accuracy drops with distance.');
   addTunable('Weapons', weaponLabel, tunableId, wk, 'moving', 'pts', 'Hit chance lost on the move', 'Lost while the shooter is moving.');

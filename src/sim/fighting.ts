@@ -1,7 +1,7 @@
 // Fighting: choosing a target, firing (bursts, cooldowns, suppression),
 // damage, and the tick's combat pass for everyone who carries a gun.
 
-import { CLIMB_SETTLE, DUTY, ENEMY_RAMP, FIGHT_PACE, NERVE, POLICE_CROWD, POLICE_RESPONSE, SQUAD_LINK, STANCES, SUPPRESS, SWITCH_TICKS, TOPUP_AFTER, WEAPONS } from '../content/combat.ts';
+import { AIM, CARRY_AWAY, CARRY_LOW, CARRY_UP, CLIMB_SETTLE, DUTY, ENEMY_RAMP, FIGHT_PACE, NERVE, POLICE_CROWD, POLICE_RESPONSE, SQUAD_LINK, STANCES, SUPPRESS, SWITCH_TICKS, TOPUP_AFTER, WEAPONS } from '../content/combat.ts';
 import { RAIL_RIDE, VEHICLE } from '../content/vehicles.ts';
 import { agentSight, alertGroup, hearShot } from './awareness.ts';
 import { carDamage } from './carDamage.ts';
@@ -10,7 +10,7 @@ import { coverAgainst, hitChance, rangeAt } from './cover.ts';
 import { canHit, clearLine, fireClear, fireLean, floorOf, isEnemy, lookOutLine, missStops, viewBonus } from './lineOfFire.ts';
 import { bestWeapon, dropWeapons, longestReach, startReload, topUp } from './loadout.ts';
 import { TILE, tileOf } from './map.ts';
-import { dist, idiv, normalize } from './math.ts';
+import { ONE, dist, idiv, normalize } from './math.ts';
 import { inZone, zoneTarget } from './mission.ts';
 import { lookFor, peekEvery, pinned } from './nerve.ts';
 import { earnWanted, policeHoldsFire } from './police.ts';
@@ -237,7 +237,6 @@ export function shoot(world: World, unit: Unit, target: Unit): void {
   unit.ammo[unit.weapon]--;
   unit.busyTick = world.tick;
   if (unit.kind !== POLICE) unit.wanted = world.tick + POLICE_RESPONSE.wanted;
-  if (!unit.moving || unit.hold) [unit.fx, unit.fy] = normalize(target.x - unit.x, target.y - unit.y);
   // the round leaves from where the gun is and goes to where the target's body
   // is: either leaning out, if that is how the line is clear
   fireClear(world, unit, target);
@@ -298,12 +297,16 @@ export function fireAtSpot(world: World, unit: Unit): boolean {
     startReload(unit, unit.weapon);
     return true;
   }
+  // the gun has to be up and swung onto the spot first (carryStep)
+  if (!bearsOn(unit, unit.dutyX, unit.dutyY)) {
+    unit.busyTick = world.tick;
+    return true;
+  }
   const wk = WEAPONS[unit.weapon];
   startShotGap(unit, wk);
   unit.ammo[unit.weapon]--;
   unit.busyTick = world.tick;
   unit.wanted = world.tick + POLICE_RESPONSE.wanted;
-  if (!unit.moving) [unit.fx, unit.fy] = normalize(unit.dutyX - unit.x, unit.dutyY - unit.y);
   const sc = DUTY.splash;
   const x1 = unit.dutyX + nextInt(world.rng, sc + 1) - (sc >> 1);
   const y1 = unit.dutyY + nextInt(world.rng, sc + 1) - (sc >> 1);
@@ -373,6 +376,105 @@ export function lookOut(world: World, unit: Unit): void {
   unit.outY = by;
 }
 
+/** How the unit carries its gun with nothing to shoot at: an agent as its
+ *  stance says; a gang member or officer put away until alerted, then up. */
+export function restCarry(unit: Unit): number {
+  if (unit.kind === AGENT) return STANCES[unit.stance].carry;
+  return unit.alert ? CARRY_UP : CARRY_AWAY;
+}
+
+/** Ticks to bring the gun from one carry to a higher one: from put away the
+ *  gun's `draw` (part of it to only reach pointed down), from pointed down AIM.raise. */
+export function raiseTicks(wk: { draw: number }, from: number, to: number): number {
+  if (from === CARRY_LOW) return AIM.raise;
+  return to === CARRY_UP ? wk.draw : Math.max(1, wk.draw - AIM.raise);
+}
+
+/** cos and sin of the angle a gun swings in one tick, scaled by ONE: integer
+ *  Taylor terms, so every machine gets the same numbers (no engine trig). */
+export function swingStep(swing: number): [number, number] {
+  // the angle in 1/ONE radians: degrees a second x pi / 180 / ticks a second
+  // at most about 50 degrees a tick (1000 a second), where the terms still hold
+  const a = Math.min(900, idiv(swing * ONE * 31416, 180 * 10000 * TICK_HZ));
+  const a2 = idiv(a * a, ONE);
+  const a3 = idiv(a2 * a, ONE);
+  const a4 = idiv(a2 * a2, ONE);
+  return [ONE - idiv(a2, 2) + idiv(a4, 24), a - idiv(a3, 6)];
+}
+
+/** Swing the unit's aim one tick toward (tx, ty) at the gun's swing rate.
+ *  True once it points there (within one tick's swing, when it snaps on). */
+export function swingAim(unit: Unit, swing: number, tx: number, ty: number): boolean {
+  const [bx, by] = normalize(tx - unit.x, ty - unit.y);
+  const [c, sn] = swingStep(swing);
+  const dot = unit.aimX * bx + unit.aimY * by;
+  if (dot >= c * ONE) {
+    unit.aimX = bx;
+    unit.aimY = by;
+    return true;
+  }
+  // turn the short way round; straight behind, by the unit's id
+  const cross = unit.aimX * by - unit.aimY * bx;
+  const left = cross > 0 || (cross === 0 && unit.id % 2 === 0);
+  const px = left ? -unit.aimY : unit.aimY;
+  const py = left ? unit.aimX : -unit.aimX;
+  [unit.aimX, unit.aimY] = normalize(unit.aimX * c + px * sn, unit.aimY * c + py * sn);
+  return false;
+}
+
+/**
+ * Each tick, before the cooldown: bring the gun up, or put it back down, and
+ * swing it toward what the unit means to shoot. Wanting to shoot (a target, or
+ * a Fire here spot) means up; otherwise the stance's or side's carry, lowered
+ * only after AIM.lower ticks with no target or shot. A gun coming up starts
+ * pointing the way the unit faces.
+ */
+function carryStep(world: World, unit: Unit): void {
+  const wk = WEAPONS[unit.weapon];
+  const foe = unit.target ? unitById(world, unit.target) : undefined;
+  const aimAt = foe && foe.hp > 0 ? foe : null;
+  const spot = !aimAt && unit.kind === AGENT && unit.duty === DUTY_FIRE;
+  const want = aimAt || spot ? CARRY_UP : restCarry(unit);
+  if (unit.carry < want) {
+    if (!unit.raising || unit.raiseTo !== want) {
+      unit.raising = raiseTicks(wk, unit.carry, want);
+      unit.raiseTo = want;
+    }
+    if (--unit.raising <= 0) {
+      unit.raising = 0;
+      unit.carry = want;
+      if (want === CARRY_UP) {
+        unit.aimX = unit.fx;
+        unit.aimY = unit.fy;
+      }
+    }
+  } else {
+    unit.raising = 0;
+    if (unit.carry > want && world.tick - unit.busyTick >= AIM.lower) unit.carry = want;
+  }
+  if (unit.carry !== CARRY_UP) return;
+  if (!aimAt && !spot) {
+    // nothing to shoot at: the gun points where the unit looks
+    unit.aimX = unit.fx;
+    unit.aimY = unit.fy;
+    return;
+  }
+  if (aimAt) swingAim(unit, wk.swing, aimAt.x, aimAt.y);
+  else swingAim(unit, wk.swing, unit.dutyX, unit.dutyY);
+  // standing, the body turns with the gun
+  if (!unit.moving || unit.hold) {
+    unit.fx = unit.aimX;
+    unit.fy = unit.aimY;
+  }
+}
+
+/** The gun is up and points at (tx, ty): it can fire. */
+export function bearsOn(unit: Unit, tx: number, ty: number): boolean {
+  if (unit.carry !== CARRY_UP) return false;
+  const [bx, by] = normalize(tx - unit.x, ty - unit.y);
+  return unit.aimX === bx && unit.aimY === by;
+}
+
 export function resolveCombat(world: World): void {
   if (world.shots.length) world.shots = world.shots.filter((shot) => world.tick - shot.tick < 6);
   for (const unit of world.units) {
@@ -383,6 +485,7 @@ export function resolveCombat(world: World): void {
     // back into cover: on the move, reloading, pinned down, dead or off the street
     if (unit.outUntil && (unit.moving || unit.reloading || unit.hp <= 0 || unit.layer || unit.ride || pinned(unit))) unit.outUntil = 0;
     if (unit.hp <= 0 || unit.weapon < 0) continue;
+    carryStep(world, unit);
     if (unit.cooldown > 0) {
       unit.cooldown--;
       if (unit.cooldown === 0 && unit.reloading) {
@@ -441,6 +544,8 @@ export function resolveCombat(world: World): void {
       unit.cooldown = POLICE_CROWD.pause;
       continue;
     }
+    // the gun has to be up and swung onto the target first (carryStep, next tick)
+    if (!bearsOn(unit, target.x, target.y)) continue;
     shoot(world, unit, target);
   }
 }

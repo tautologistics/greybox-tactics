@@ -43,6 +43,13 @@ export interface WeaponKind {
   close?: number;
   /** Suppression each shot adds to its target, hit or miss (see SUPPRESS). */
   suppress: number;
+  /** Ticks to bring it up from put away (a pistol from its holster, a long
+   *  gun from its strap at the side) to aimed: Covert agents, and gangs and
+   *  police who haven't been alerted. */
+  draw: number;
+  /** Degrees a second it swings round onto a new target once up: a light gun
+   *  comes round faster than a long, heavy one. */
+  swing: number;
 }
 
 /**
@@ -124,15 +131,31 @@ export const NERVE_STEPS = [
  *  muzzle settles. */
 export const CLIMB_SETTLE = 15;
 
+/** How a gun is carried: put away (holstered or slung), held pointed down,
+ *  or up and aimed. Only an aimed gun fires. */
+export const CARRY_AWAY = 0;
+export const CARRY_LOW = 1;
+export const CARRY_UP = 2;
+
+/**
+ * Bringing a gun to bear (Chris, 2026-12-15: "there needs to be a time to draw
+ * the weapon up from a holster or from their side on a strap ... In engage mode,
+ * the weapon would be held but pointed down ... pursue ... it's really just more
+ * wherever it's currently pointed has to be swung onto target").
+ * `raise`: ticks from pointed down to aimed. `lower`: ticks with no target and
+ * no shot before the gun goes back to how the stance carries it.
+ */
+export const AIM = { raise: 7, lower: 60 };
+
 /** Distance inside which a weapon's `close` penalty applies. */
 export const CLOSE_RANGE = 10000;
 
 export const WEAPONS: WeaponKind[] = [
-  { id: 'pistol', label: 'Pistol', short: 'PST', color: '#d0d0d0', range: 20000, effective: 12000, damage: 18, rate: 100, climb: 0, accuracy: 80, falloff: 12, moving: 15, noise: 0, mag: 12, reload: 30, kg: 1, suppress: 4 },
-  { id: 'smg', label: 'SMG', short: 'SMG', color: '#7fd0ff', range: 18000, effective: 10000, damage: 4, rate: 850, climb: 1, accuracy: 75, falloff: 12, moving: 10, noise: 0, mag: 30, reload: 44, kg: 3, suppress: 3 },
-  { id: 'rifle', label: 'Long rifle', short: 'RFL', color: '#b98cff', range: 45000, effective: 28000, damage: 45, rate: 29, climb: 0, accuracy: 92, falloff: 4, moving: 45, noise: 0, mag: 5, reload: 56, kg: 6, close: 50, suppress: 6 },
-  { id: 'shotgun', label: 'Shotgun', short: 'SHG', color: '#ffb35a', range: 11000, effective: 7000, damage: 40, rate: 67, climb: 0, accuracy: 88, falloff: 25, moving: 15, noise: 0, mag: 6, reload: 48, kg: 4, suppress: 8 },
-  { id: 'mpistol', label: 'Machine pistol', short: 'MPL', color: '#7fe0b0', range: 16000, effective: 8000, damage: 3, rate: 1200, climb: 2, accuracy: 70, falloff: 14, moving: 10, noise: 0, mag: 30, reload: 44, kg: 2, suppress: 2 },
+  { id: 'pistol', label: 'Pistol', short: 'PST', color: '#d0d0d0', range: 20000, effective: 12000, damage: 18, rate: 100, climb: 0, accuracy: 80, falloff: 12, moving: 15, noise: 0, mag: 12, reload: 30, kg: 1, suppress: 4, draw: 14, swing: 400 },
+  { id: 'smg', label: 'SMG', short: 'SMG', color: '#7fd0ff', range: 18000, effective: 10000, damage: 4, rate: 850, climb: 1, accuracy: 75, falloff: 12, moving: 10, noise: 0, mag: 30, reload: 44, kg: 3, suppress: 3, draw: 20, swing: 300 },
+  { id: 'rifle', label: 'Long rifle', short: 'RFL', color: '#b98cff', range: 45000, effective: 28000, damage: 45, rate: 29, climb: 0, accuracy: 92, falloff: 4, moving: 45, noise: 0, mag: 5, reload: 56, kg: 6, close: 50, suppress: 6, draw: 26, swing: 180 },
+  { id: 'shotgun', label: 'Shotgun', short: 'SHG', color: '#ffb35a', range: 11000, effective: 7000, damage: 40, rate: 67, climb: 0, accuracy: 88, falloff: 25, moving: 15, noise: 0, mag: 6, reload: 48, kg: 4, suppress: 8, draw: 22, swing: 240 },
+  { id: 'mpistol', label: 'Machine pistol', short: 'MPL', color: '#7fe0b0', range: 16000, effective: 8000, damage: 3, rate: 1200, climb: 2, accuracy: 70, falloff: 14, moving: 10, noise: 0, mag: 30, reload: 44, kg: 2, suppress: 2, draw: 16, swing: 400 },
 ];
 
 export interface UnitType {
@@ -265,12 +288,15 @@ export interface Stance {
   leash: number;
   /** A driver in this stance runs people over: 0 never (stops for anyone), 1 enemies only (gangs and police), 2 anyone in the way. */
   runOver: number;
+  /** How the gun is carried with no target (CARRY_AWAY, CARRY_LOW, CARRY_UP):
+   *  Covert keeps it put away, Engage holds it pointed down, Pursue has it up. */
+  carry: number;
 }
 
 export const STANCES: Stance[] = [
-  { id: 'covert', label: 'Covert', speed: 70, noticed: 45, fireAtWill: false, chase: false, seekCover: false, leash: 5000, runOver: 0 },
-  { id: 'engage', label: 'Engage', speed: 100, noticed: 100, fireAtWill: true, chase: false, seekCover: true, leash: 5000, runOver: 1 },
-  { id: 'pursue', label: 'Pursue', speed: 100, noticed: 125, fireAtWill: true, chase: true, seekCover: true, leash: 0, runOver: 2 },
+  { id: 'covert', label: 'Covert', speed: 70, noticed: 45, fireAtWill: false, chase: false, seekCover: false, leash: 5000, runOver: 0, carry: 0 },
+  { id: 'engage', label: 'Engage', speed: 100, noticed: 100, fireAtWill: true, chase: false, seekCover: true, leash: 5000, runOver: 1, carry: 1 },
+  { id: 'pursue', label: 'Pursue', speed: 100, noticed: 125, fireAtWill: true, chase: true, seekCover: true, leash: 0, runOver: 2, carry: 2 },
 ];
 
 /**

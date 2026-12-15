@@ -154,6 +154,9 @@ describe('awareness', () => {
     infront(k.a, k.hs[0], 5);
     k.hs[0].fx = -ONE;
     k.hs[0].fy = 0;
+    // a squad still wary turns to the spot it last saw them; walk in from that side
+    heatOf(k.w, 5).x = k.a.x;
+    heatOf(k.w, 5).y = k.a.y;
     expect(runUntil(k.w, 20, () => k.hs[0].alert === 1)).toBeGreaterThanOrEqual(0);
     expect(runUntil(c.w, 1500, () => heatOf(c.w, 5).meter === 0)).toBeGreaterThan(0);
     expect(awareness(c.w).level).toBe(0);

@@ -245,6 +245,7 @@ A stance order sets the stance of every listed agent (other kinds are ignored, a
 | seekCover | in a fight, steps into nearby cover when standing in the open | no | yes | yes | **fixed** `STANCES.seekCover` |
 | leash | how far from its post the agent may move on its own, for cover or a shot; 0 is no limit | 5 m | 5 m | none | **tunable** `stance.<id>.leash`, Tuning > Agents > Stances > "(Stance): strays from its spot" |
 | runOver | who a driver in this stance runs over (chapter 6) | 0 | 1 | 2 | **tunable** `stance.<id>.runOver`, Tuning > Agents > Stances > "(Stance): runs people over" |
+| carry | how the gun is carried at rest, and so how long before a first shot (chapter 3, Bringing a gun to bear) | put away | low ready | up | **fixed** `STANCES.carry` (src/content/combat.ts) |
 
 What each stance does in practice:
 - Covert never picks a target on its own, even when shot at. It fires only at an attack order's target, at anything in a Fire here zone, or, on Guard, at enemies inside the guarded ring (sections 2.9, 2.10). It never takes cover, never helps a squadmate, never closes in, and does not turn to gunfire. It still walks back to its post once things are calm (section 2.17).

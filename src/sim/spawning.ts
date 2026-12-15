@@ -3,7 +3,7 @@
 // same city.
 
 import { AGENT_BUILDS } from '../content/agents.ts';
-import { DEFAULT_STANCE, FLASH, GRENADE, LOOKOUT, PACE, SMOKE } from '../content/combat.ts';
+import { DEFAULT_STANCE, FLASH, STANCES, GRENADE, LOOKOUT, PACE, SMOKE } from '../content/combat.ts';
 import { refreshVision } from './awareness.ts';
 import { applyBuild, equipNextWeapon, fullMags } from './loadout.ts';
 import { type GameMap, ROAD_PERIOD, ROAD_WIDTH, isBlocked, isRoad, nearestWalkable, tileCenter, tileOf } from './map.ts';
@@ -64,6 +64,12 @@ export function makeUnit(id: number, kind: number, x: number, y: number): Unit {
     burstT: -1000,
     shotCarry: 0,
     hurtCarry: 0,
+    // agents start with the gun as their stance carries it; others put away
+    carry: kind === AGENT ? STANCES[DEFAULT_STANCE].carry : 0,
+    raising: 0,
+    raiseTo: 0,
+    aimX: 0,
+    aimY: -1024,
     climbed: 0,
     layer: 0,
     post: 0,

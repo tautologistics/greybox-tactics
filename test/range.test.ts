@@ -265,11 +265,13 @@ describe('squad link', () => {
     };
     const linked = joinTime(50000);
     expect(linked).toBeLessThan(joinTime(0));
-    // all four firing within about 4 s of the order on average (a little
+    // all four firing within about 5 s of the order on average (a little
     // slack: where the first one stops to fire shifts with small route
     // changes, and with it when one seed's others join; and since 2026-12-15
-    // the others need the target in their own or a squadmate's sight)
-    expect(linked / 4).toBeLessThan(95);
+    // the others need the target in their own or a squadmate's sight; and
+    // since the aiming delay each one raises and swings its gun onto the
+    // target before its first shot, about 1 s more: 90 before, 119 after)
+    expect(linked / 4).toBeLessThan(130);
   });
 });
 

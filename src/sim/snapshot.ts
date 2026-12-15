@@ -158,6 +158,11 @@ export function hashWorld(world: World): string {
     hasher.int(unit.burstT);
     hasher.int(unit.shotCarry);
     hasher.int(unit.hurtCarry);
+    hasher.int(unit.carry);
+    hasher.int(unit.raising);
+    hasher.int(unit.raiseTo);
+    hasher.int(unit.aimX);
+    hasher.int(unit.aimY);
     hasher.int(unit.climbed);
     hasher.int(unit.ride);
     hasher.int(unit.board);
@@ -348,6 +353,11 @@ export function restore(snapshot: Snapshot): World {
       burstT: other.burstT ?? -1000,
       shotCarry: other.shotCarry ?? 0,
       hurtCarry: other.hurtCarry ?? 0,
+      carry: other.carry ?? 2,
+      raising: other.raising ?? 0,
+      raiseTo: other.raiseTo ?? 0,
+      aimX: other.aimX ?? other.fx ?? 0,
+      aimY: other.aimY ?? other.fy ?? -1024,
       climbed: other.climbed ?? 0,
       cover: other.cover ?? 0,
       inv: other.inv ?? ((other.weapon ?? -1) >= 0 ? [other.weapon] : []),

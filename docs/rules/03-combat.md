@@ -14,10 +14,11 @@ Combat is resolved once per tick (20 ticks a second), after every unit has thoug
 2. For each unit, in list order:
    1. Its suppression drains by `SUPPRESS.decay` (see Suppression). This happens for every unit, dead or unarmed included. Then, if it is out from cover and is moving, reloading, dead, up on a roof, walkway or train, in a car, or pinned down, it goes back in (see Out from cover).
    2. A dead unit (health 0) or an unarmed one (no weapon in hand) does nothing more.
-   3. If its cooldown is above zero, the cooldown counts down by one tick and the unit does nothing else this tick. If this brings a running reload to zero, that gun's magazine is filled. If the unit is reloading a gun that is not the one in hand (a top-up of a spare), then every 10 ticks (on ticks where tick + unit id is a multiple of 10, **hard-coded** (src/sim/fighting.ts, resolveCombat)) it checks for a target, and if it finds one the spare's reload is abandoned (the spare keeps the rounds it had).
-   4. Otherwise it chooses a target (see Choosing a target) and records it as its current target. If it has a target and is standing still, it also records the cover it holds against that target (display only; see Cover).
-   5. No target: an agent with a Fire here order may fire at the bare spot (see Fire here at a bare spot). Otherwise it may look out from cover for a shot (see Out from cover), and if the unit has had no target and fired no shot for `TOPUP_AFTER` ticks, it tops up its guns (see Ammo). Done for this tick.
-   6. With a target: the unit is marked busy this tick, picks the best gun for the target (see Choosing a gun), and then does one of: reload the gun in hand if it is empty and no better loaded gun reaches; swap guns; or fire if the gun in hand reaches the target. An officer about to fire may hold fire instead because of bystanders in the way; it then waits `POLICE_CROWD.pause` (see chapter 5, Holding fire near bystanders).
+   3. It brings its gun up, puts it down, or swings it toward what it means to shoot (see Bringing a gun to bear). This uses the target it had at the end of last tick, or its Fire here spot.
+   4. If its cooldown is above zero, the cooldown counts down by one tick and the unit does nothing else this tick. If this brings a running reload to zero, that gun's magazine is filled. If the unit is reloading a gun that is not the one in hand (a top-up of a spare), then every 10 ticks (on ticks where tick + unit id is a multiple of 10, **hard-coded** (src/sim/fighting.ts, resolveCombat)) it checks for a target, and if it finds one the spare's reload is abandoned (the spare keeps the rounds it had).
+   5. Otherwise it chooses a target (see Choosing a target) and records it as its current target. If it has a target and is standing still, it also records the cover it holds against that target (display only; see Cover).
+   6. No target: an agent with a Fire here order may fire at the bare spot (see Fire here at a bare spot). Otherwise it may look out from cover for a shot (see Out from cover), and if the unit has had no target and fired no shot for `TOPUP_AFTER` ticks, it tops up its guns (see Ammo). Done for this tick.
+   7. With a target: the unit is marked busy this tick, picks the best gun for the target (see Choosing a gun), and then does one of: reload the gun in hand if it is empty and no better loaded gun reaches; swap guns; or fire if the gun in hand reaches the target and is up and pointing at it (see Bringing a gun to bear; until then it does nothing more this tick). An officer about to fire may hold fire instead because of bystanders in the way; it then waits `POLICE_CROWD.pause` (see chapter 5, Holding fire near bystanders).
 
 The cooldown is one counter shared by firing, reloading, swapping guns and the reaction delay. Because a unit spends the tick on which the counter reaches zero doing nothing, the real gap from one action to the next is the cooldown plus one tick. For example a cooldown of 5 ticks means a shot every 6 ticks. A shot sets the cooldown to its gap less one, so the gap between shots is exactly the gap worked out in Fire pace.
 
@@ -238,7 +239,7 @@ When a unit with a target fires (it reaches this only if the gun in hand reaches
 1. Work out the hit chance, take off the shooter's muzzle climb (see Muzzle climb), but never below 5 (**hard-coded** (src/sim/fighting.ts, MIN_CHANCE)), and roll (see Hit chance).
 2. Set the cooldown from the gun's rate of fire under Fight pace (see Fire pace), add the gun's climb to the shooter's muzzle climb, use one round from the gun's magazine, and mark the unit busy.
 3. Start or restart the shooter's wanted timer, unless the shooter is an officer (see Wanted time and wanted points).
-4. If the shooter is standing still, or held in place by the player, it turns to face the target.
+4. (Facing: a unit no longer turns to the target as it fires. Its gun is already pointing there, and standing still or held, its body turned with the gun as it swung; see Bringing a gun to bear. Until 2026-12-15 it snapped round to face the target here.)
 5. Find the line of fire again (Line of fire) to know where the gun is and where the target's body is: each end's standing spot, or its leaned-out spot if the line was clear only leaning out. Then work out where the round lands: on a hit, the target's body; on a miss, the target's body moved by a random amount up to 1.2 m each way in x and in y (**hard-coded** (src/sim/fighting.ts, shoot)). If both are on the street (neither on a roof or walkway, nor on a train), a miss whose straight path to that point runs into the map (Line of fire case 2) stops where it meets it, on the face of the pillar, wall or crate in the way (src/sim/lineOfFire.ts, missStops: found to within about 1/1000 of the shot's length).
 6. Record the shot (see Shot records). If the shooter fired leaned out, it is out from cover until its next shot is due plus 0.3 s (6 ticks, **tunable** `NERVE.linger`, Tuning > Everyone > Nerve > "Stays out after a shot"), at that leaned-out spot; if it fired from where it stands, it is not out (see Out from cover).
 7. Add the gun's suppression to the target, hit or miss (see Suppression).
@@ -278,6 +279,54 @@ A gun that fires fast climbs off target through a run of fire. Each shot adds th
 Why (decisions.md, 2026-12-13, two entries): first Chris wanted "more time to react and plan; pausing on contact can't work in real-time network play", giving toughness 150%, damage 85%, fire rate 80% and extra agent toughness "because longer fights favour the bigger side (two gang squads both get stuck in)"; then "Fights longer again, lucky shots rarely fatal" (Chris: in a 4v4 "things go south very quickly"; "only in very rare cases are lucky shots quickly fatal") raised toughness to 200 and agents to 240 and added the burst guard. The table comment: "a 4-on-4 runs about 23 s instead of 14, and agents lose less to gangs than gangs to them, leaving time to react in real time (and over a network, where nobody can pause)."
 
 Code: `src/sim/fighting.ts` shotGap, startShotGap, shotSuppress, hitDamage, burstGuard; `src/content/combat.ts` FIGHT_PACE, CLIMB_SETTLE.
+
+## Bringing a gun to bear
+
+A gun has to be up and pointing at what it shoots before it fires. Each armed unit keeps how it carries its gun and the way the gun points (its aim, a direction along the ground):
+
+| Carry | What it looks like | Who carries this way at rest |
+|---|---|---|
+| put away | a pistol holstered, a long gun slung at the side | agents in Covert; gang members and officers not on alert |
+| low ready | held in front, pointed ahead and down | agents in Engage |
+| up | aimed, pointing along its aim | agents in Pursue; gang members and officers on alert |
+
+An agent's rest carry is its stance's `carry` (chapter 2, Stances, **fixed** `STANCES.carry`, src/content/combat.ts).
+
+Every tick, before its cooldown counts down (The combat pass, step 2.3), a unit with a gun in hand:
+
+1. Wants its gun up if it has a living target (from last tick's choice), or, for an agent, a Fire here order. Otherwise it wants its rest carry.
+2. Going up, it raises the gun over a fixed number of ticks, counted from when the raise starts (a new goal restarts the count):
+   - from low ready to up: `AIM.raise`, 0.35 s (7 ticks, **tunable**, Tuning > Everyone > Aiming > "Engage: low ready to aimed"), the same for every gun;
+   - from put away to up: the gun's `draw` (weapons table, **tunable**, "Draw time");
+   - from put away to low ready only: the draw less `AIM.raise`, at least 1 tick.
+   When the gun comes up, it points the way the unit faces.
+3. Going down, it lowers the gun in one go, but only once `AIM.lower` ticks have passed since it was last busy (fired, or had a target): 3 s (60 ticks, **tunable**, Tuning > Everyone > Aiming > "Lowers the gun after").
+4. With the gun up and nothing to shoot, the gun points the way the unit faces.
+5. With the gun up and a target (or Fire here spot), the aim turns toward it at the gun's `swing` (weapons table, degrees a second, **tunable**, "Swing speed"), the short way round (straight behind: by the unit's id, even ids turn left). When the target is within one tick's turn, the aim snaps onto it. The turn per tick is worked in whole numbers from a fixed series, so it is the same on every machine, and is capped at about 50 degrees a tick.
+6. If the unit is standing still, or held in place by the player, its body turns with the gun (it faces along the aim). Moving, it keeps facing the way it walks and can fire while the gun points elsewhere.
+
+A unit fires only when its gun is up and its aim points exactly at the target's (or spot's) centre from where it stands (the snap in step 5). So the delay before the first shot at a new target is, roughly:
+- Covert agent, or a gang member or officer caught unalerted: the gun's draw, then the swing;
+- Engage agent: 0.35 s, then the swing;
+- Pursue agent, or an alerted gang member or officer: the swing alone.
+
+With the shipped numbers:
+
+| Gun | Draw (put away to up) | Swing | Quarter turn (90°) |
+|---|---|---|---|
+| Pistol | 0.7 s | 400 °/s | 0.23 s |
+| SMG | 1.0 s | 300 °/s | 0.3 s |
+| Long rifle | 1.3 s | 180 °/s | 0.5 s |
+| Shotgun | 1.1 s | 240 °/s | 0.38 s |
+| Machine pistol | 0.8 s | 400 °/s | 0.23 s |
+
+This stacks with the reaction delay (gang members and officers set off get a beat before they shoot, see Reaction delay): the reaction cooldown and the raise run at the same time, as the raise happens before the cooldown is counted.
+
+Drawing (chapter 7): animated figures show the three carries and ease between them as the raise runs; aimed, the gun points where the sim's aim points, so it is seen swinging onto the target.
+
+Why (decisions.md, 2026-12-15 "Bringing a gun to bear"; Chris: "In covert mode, there needs to be a time to draw the weapon up from a holster or from their side on a strap up to aiming or firing position. In engage mode, the weapon would be held but pointed down, so there's also some time to draw upon a target. The only exception would be like pursue ... where the weapons are already drawn and at the ready, and it's really just more wherever it's currently pointed has to be swung onto target. So I think there's 3 different speeds"). The draw and swing numbers are starting numbers: lighter guns come up and round faster.
+
+Code: `src/sim/fighting.ts` restCarry, raiseTicks, swingStep, swingAim, carryStep, bearsOn; `src/content/combat.ts` AIM, CARRY_AWAY/CARRY_LOW/CARRY_UP, WEAPONS draw and swing, STANCES carry.
 
 ## Enemy ramp
 
@@ -373,6 +422,8 @@ Five guns. All distances are from unit centre to unit centre. Each row's per-wea
 | damage per hit (before Fight pace) | 18 | 4 | 45 | 40 | 3 | **tunable**, "Damage" |
 | rate: rate of fire, shots a minute (before Fight pace) | 100 | 850 | 29 | 67 | 1200 | **tunable** `weapon.<id>.rate`, "Rate of fire" |
 | climb: hit-chance points lost per shot through a run of fire (see Muzzle climb) | 0 | 1 | 0 | 0 | 2 | **tunable** `weapon.<id>.climb`, "Hit chance lost per shot in a run" |
+| draw: put away to aimed (see Bringing a gun to bear) | 0.7 s (14) | 1.0 s (20) | 1.3 s (26) | 1.1 s (22) | 0.8 s (16) | **tunable** `weapon.<id>.draw`, "Draw time" |
+| swing: how fast an aimed gun turns, degrees a second | 400 | 300 | 180 | 240 | 400 | **tunable** `weapon.<id>.swing`, "Swing speed" |
 | accuracy: hit chance at point blank | 80 | 75 | 92 | 88 | 70 | **tunable**, "Hit chance up close" |
 | falloff: points lost per 10 m | 12 | 12 | 4 | 25 | 14 | **tunable**, "Hit chance lost per 10 m" |
 | moving: points lost while the shooter moves | 15 | 10 | 45 | 15 | 10 | **tunable**, "Hit chance lost on the move" |
@@ -579,7 +630,7 @@ An agent with a Fire here order and no target in the zone (see Choosing a target
 1. It needs a line to the spot: the spot within the longest range of its guns (no height stretch), and a clear line (from a roof, the shot's straight line from gun height down to 1.4 m above the spot, as in Line of fire case 2; on the ground, the line used for picking spots, between tile centres with leaning). Without one it does nothing here (moving closer is chapter 2).
 2. If the gun in hand does not reach the spot, it swaps to a carried gun that does, the one with the most rounds left first (8 ticks). If none reaches, it does nothing.
 3. If the gun in hand is empty, it reloads.
-4. Otherwise it fires: cooldown, one round, busy, wanted timer started (see Wanted time), and it turns to face the spot if standing still.
+4. Otherwise, once its gun is up and pointing at the spot (see Bringing a gun to bear; until then it is marked busy and waits), it fires: cooldown, one round, busy, wanted timer started (see Wanted time). Standing still, its body has turned with the gun.
 5. The round lands at a random point up to 1.5 m from the spot in x and in y (half of `DUTY.splash`, 3 m, **tunable**, Tuning > Agents > Location orders > "Fire here: spread at a bare spot"). The shot is recorded as a miss with no target.
 6. Every living gang member and officer within 3 m (`DUTY.splash`) of where it landed gets the gun's suppression. Gang members there also put their squad on alert towards the shooter (not as struck, so a gang side set to Hold fire ignores it). Officers there are not alerted.
 7. The first car that is not wrecked and not the agent's own, whose body is within 1.5 m of the landing point, takes the gun's table damage (chapter 6).

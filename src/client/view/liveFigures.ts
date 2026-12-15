@@ -6,9 +6,13 @@
 // - where it is and how fast it moves come from its smoothed position, so
 //   the legs walk or run at the speed it actually covers (run from 2.6 m/s);
 // - it faces the way it moves, or the way the sim faces it when standing;
-// - with a target it aims at the target's chest: a long gun seated in the
-//   shoulder, a pistol held out in both hands, as in the lab's shooter;
-//   without one it carries its gun at a low ready; unarmed, its arms swing;
+// - it carries its gun the way the sim says (rules 3.x, Bringing a gun to
+//   bear): put away (a pistol at the hip, a long gun hanging muzzle down at
+//   the side), at a low ready (in front, pointing ahead and down), or up and
+//   aimed (a long gun seated in the shoulder, a pistol held out in both
+//   hands, as in the lab's shooter), easing between them as the sim's raise
+//   runs; aimed, it points where the sim's gun points, so it is seen swinging
+//   onto a target, pitched to the target's chest; unarmed, its arms swing;
 // - each shot it fires (world.shots) kicks the body and tips the muzzle,
 //   with the held gun's lab recoil; the game's own flash and tracer still draw;
 // - firing from behind a crate or low wall it is crouched behind, it crouches
@@ -28,6 +32,7 @@ import * as THREE from 'three';
 import { WEAPONS } from '../../content/combat.ts';
 import type { Unit, World } from '../../sim/index.ts';
 import { AGENT, DRIVEN, ONE, TICK_HZ, tileOf, type Vehicle } from '../../sim/index.ts';
+import { raiseTicks } from '../../sim/fighting.ts';
 import { BODY, type PoseTargets, seatedGrip, type Skeleton } from '../animLab/figure.ts';
 import { type GaitTune, type Ground, Walker } from '../animLab/gait.ts';
 import { labGun } from '../animLab/labWeapons.ts';
@@ -72,8 +77,13 @@ interface Drive {
   at: THREE.Vector3;
   /** The way the sim faces it (on the ground, unit length). */
   facing: THREE.Vector3;
-  /** Where it aims, or null with no target. */
+  /** What it shoots at (for the gun's pitch), or null with no target. */
   aimAt: THREE.Vector3 | null;
+  /** How the gun is carried: 0 put away, 0.5 at a low ready, 1 up and aimed,
+   *  in between while the sim raises it. */
+  lift: number;
+  /** The way the sim's gun points, along the ground (unit length). */
+  aimDir: THREE.Vector3;
   /** The lab gun for its weapon, or null unarmed. */
   gunId: string | null;
   reloading: boolean;
@@ -95,6 +105,24 @@ const CROUCH_MOST = 0.55;
 const CROUCH_LEAST = 0.1;
 /** How fast a crouch or lean eases in and out (share per second). */
 const POSTURE_RATE = 6;
+/** How fast the drawn carry follows the sim's (share per second): quick, as
+ *  the sim already times the raise; this only smooths ticks and the drop
+ *  back down, which the sim does in one go. */
+const LIFT_RATE = 14;
+/** How fast the drawn gun follows the sim's swing (share per second). */
+const SWING_RATE = 20;
+
+/** A carry level as drawn: put away, low ready, aimed. */
+const LIFT_OF = [0, 0.5, 1];
+
+/** How far up the unit's gun is now, 0 put away to 1 aimed. */
+function liftOf(unit: Unit): number {
+  const from = LIFT_OF[unit.carry] ?? 1;
+  if (!unit.raising || unit.weapon < 0) return from;
+  const total = raiseTicks(WEAPONS[unit.weapon], unit.carry, unit.raiseTo);
+  const done = Math.min(1, Math.max(0, 1 - unit.raising / Math.max(1, total)));
+  return from + ((LIFT_OF[unit.raiseTo] ?? 1) - from) * done;
+}
 
 /** One unit's animated figure: a lab station whose targets come from play. */
 class LiveFigure extends Station {
@@ -111,6 +139,10 @@ class LiveFigure extends Station {
   private fresh = true;
   /** Hips lowered now (m), eased toward the drive's crouch. */
   private crouchNow = 0;
+  /** The gun's carry as drawn now (0 put away to 1 aimed), and the way it
+   *  points along the ground, eased toward the sim's. */
+  private liftNow = 0.5;
+  private readonly aimNow = new THREE.Vector3(0, 0, 1);
   /** Where it last leaned out to fire from (m, along the ground), for how
    *  much longer (s), and how far out it is now. */
   private readonly leanNow = new THREE.Vector3();
@@ -133,6 +165,8 @@ class LiveFigure extends Station {
       this.teleported = true;
       this.last.copy(drive.at);
       this.speed = 0;
+      this.liftNow = drive.lift;
+      this.aimNow.copy(drive.aimDir);
       this.fresh = false;
     }
     if (dt > 0) {
@@ -150,6 +184,10 @@ class LiveFigure extends Station {
       this.crouchNow += (drive.crouch - this.crouchNow) * ease;
       // the whole of the sim's lean: where its rounds leave from and incoming rounds land
       this.leanNow.lerp(drive.lean, ease);
+      this.liftNow += (drive.lift - this.liftNow) * Math.min(1, dt * LIFT_RATE);
+      this.aimNow.lerp(drive.aimDir, Math.min(1, dt * SWING_RATE)).setY(0);
+      if (this.aimNow.lengthSq() < 1e-6) this.aimNow.copy(drive.aimDir);
+      this.aimNow.normalize();
     }
     if (drive.gunId !== this.gunId) {
       this.gunId = drive.gunId;
@@ -211,10 +249,14 @@ class LiveFigure extends Station {
     const pelvis = this.walker.update(dt, at.clone(), heading, gait, ground);
     const gun = this.gunId ? labGun(this.gunId) : null;
     const long = gun?.model.stock ?? false;
-    // the upper body faces the target when aiming, else the way it goes
-    const aimFlat = drive.aimAt ? new THREE.Vector3(drive.aimAt.x - at.x, 0, drive.aimAt.z - at.z) : null;
-    if (aimFlat && aimFlat.lengthSq() > 1e-4) aimFlat.normalize();
-    const look = aimFlat && aimFlat.lengthSq() > 0.5 ? aimFlat : heading;
+    // how far the gun is up: `low` 0 put away to 1 at a low ready, `up` 0 low
+    // to 1 aimed; reloading it comes down to the low ready
+    const lift = drive.reloading ? Math.min(0.5, this.liftNow) : this.liftNow;
+    const low = Math.min(1, lift * 2);
+    const up = gun ? Math.max(0, Math.min(1, lift * 2 - 1)) : 0;
+    // the upper body turns with the gun once it is mostly up, else faces the way it goes
+    const aimFlat = up > 0.5 ? this.aimNow.clone() : null;
+    const look = aimFlat ?? heading;
     const body = gun && aimFlat ? look.clone().applyAxisAngle(UP, -(long ? BLADE : BLADE_PISTOL)) : look.clone();
     const right = new THREE.Vector3().crossVectors(body, UP).normalize();
     const lean = gun && aimFlat ? 0.04 * tune.shoot.lean + 0.02 * this.speed : g.lean * (0.04 + 0.035 * this.speed);
@@ -247,27 +289,55 @@ class LiveFigure extends Station {
     const shoulderR = chest.clone().addScaledVector(right, BODY.shoulderHalf);
     const elbowPoleR = chest.clone().addScaledVector(right, 0.7).add(new THREE.Vector3(0, -0.6, 0));
     const elbowPoleL = chest.clone().addScaledVector(right, -0.4).add(new THREE.Vector3(0, -0.8, 0));
-    if (drive.aimAt && aimFlat && !drive.reloading) {
-      const heldOut = chest.clone().addScaledVector(look, 0.46).addScaledVector(UP, 0.1);
-      const from = long ? shoulderR : heldOut;
-      const aim = drive.aimAt.clone().sub(from).normalize();
-      aim.y += Math.tan(rise);
-      aim.normalize();
-      const grip = long ? seatedGrip(shoulderR, right, aim) : heldOut;
-      const support = long ? grip.clone().addScaledVector(aim, gun.model.foregrip) : grip.clone().addScaledVector(right, -0.04).add(new THREE.Vector3(0, -0.03, 0));
-      return { ...base, handR: grip, handL: support, aim, seated: long ? 1 : 0, elbowPoleR, elbowPoleL };
-    }
     // carried at a low ready: in front, pointing ahead and down; reloading,
     // the support hand goes to the magazine
-    const aim = heading.clone().addScaledVector(UP, -0.7).normalize();
-    const grip = chest.clone().addScaledVector(heading, 0.24).addScaledVector(right, 0.08).addScaledVector(UP, -0.26);
+    const lowAim = heading.clone().addScaledVector(UP, -0.7).normalize();
+    const lowGrip = chest.clone().addScaledVector(heading, 0.24).addScaledVector(right, 0.08).addScaledVector(UP, -0.26);
     const magAt = new THREE.Vector3(...gun.model.mag.at);
-    const support = drive.reloading
-      ? grip.clone().addScaledVector(aim, magAt.z).addScaledVector(UP, magAt.y - 0.1)
+    const lowSupport = drive.reloading
+      ? lowGrip.clone().addScaledVector(lowAim, magAt.z).addScaledVector(UP, magAt.y - 0.1)
       : long
-        ? grip.clone().addScaledVector(aim, gun.model.foregrip)
-        : grip.clone().addScaledVector(right, -0.05).addScaledVector(UP, -0.02);
-    return { ...base, handR: grip, handL: support, aim, seated: 0, magIn: !drive.reloading, elbowPoleR, elbowPoleL };
+        ? lowGrip.clone().addScaledVector(lowAim, gun.model.foregrip)
+        : lowGrip.clone().addScaledVector(right, -0.05).addScaledVector(UP, -0.02);
+    let grip = lowGrip;
+    let support = lowSupport;
+    let aim = lowAim;
+    if (low < 1) {
+      // put away: a pistol at the right hip, a long gun hanging muzzle down
+      // at the right side on its sling; the free hand swings with the walk
+      const awayAim = long ? UP.clone().negate().addScaledVector(heading, -0.15).normalize() : UP.clone().negate().addScaledVector(heading, 0.1).normalize();
+      const awayGrip = chest
+        .clone()
+        .addScaledVector(right, BODY.shoulderHalf + 0.03)
+        .addScaledVector(UP, long ? -0.32 : -0.48)
+        .addScaledVector(heading, long ? 0.02 : -0.03);
+      const free = this.swingingArms(chest, heading, right, running, tune).handL;
+      grip = awayGrip.lerp(lowGrip, low);
+      support = free.lerp(lowSupport, low);
+      aim = awayAim.lerp(lowAim, low).normalize();
+    }
+    if (up > 0) {
+      // aimed: where the sim's gun points, pitched to the target's chest (level
+      // with none), plus each shot's muzzle rise
+      const heldOut = chest.clone().addScaledVector(look, 0.46).addScaledVector(UP, 0.1);
+      const from = long ? shoulderR : heldOut;
+      const toward = this.aimNow;
+      let run = 10;
+      let rise0 = AIM_HEIGHT + at.y - from.y;
+      if (drive.aimAt) {
+        run = Math.max(0.5, Math.hypot(drive.aimAt.x - from.x, drive.aimAt.z - from.z));
+        rise0 = drive.aimAt.y - from.y;
+      }
+      const upAim = new THREE.Vector3(toward.x * run, rise0, toward.z * run).normalize();
+      upAim.y += Math.tan(rise);
+      upAim.normalize();
+      const upGrip = long ? seatedGrip(shoulderR, right, upAim) : heldOut;
+      const upSupport = long ? upGrip.clone().addScaledVector(upAim, gun.model.foregrip) : upGrip.clone().addScaledVector(right, -0.04).add(new THREE.Vector3(0, -0.03, 0));
+      grip = grip.clone().lerp(upGrip, up);
+      support = support.clone().lerp(upSupport, up);
+      aim = aim.clone().lerp(upAim, up).normalize();
+    }
+    return { ...base, handR: grip, handL: support, aim, seated: long ? up : 0, magIn: !drive.reloading, elbowPoleR, elbowPoleL };
   }
 
   /** Unarmed: the arms swing opposite the legs, as on the lab's loops. */
@@ -363,6 +433,8 @@ export class LiveFigures {
         at,
         facing: new THREE.Vector3(Math.sin(pose.yaw), 0, Math.cos(pose.yaw)),
         aimAt: target ? new THREE.Vector3(target.x / 1000, (target.layer ? standY(map, target.layer, target.x, target.y) : 0) + AIM_HEIGHT, target.y / 1000) : null,
+        lift: liftOf(unit),
+        aimDir: unit.aimX || unit.aimY ? new THREE.Vector3(unit.aimX, 0, unit.aimY).normalize() : new THREE.Vector3(Math.sin(pose.yaw), 0, Math.cos(pose.yaw)),
         gunId: unit.weapon >= 0 ? (WEAPONS[unit.weapon]?.id ?? null) : null,
         reloading: unit.reloading > 0,
         floor,
@@ -393,7 +465,7 @@ export class LiveFigures {
         // never drawn alive: stand it where it lies, then let it fall
         this.laidOut++;
         const facing = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
-        figure.step({ at, facing, aimAt: null, gunId: null, reloading: false, floor, crouch: 0, lean: ZERO }, 0, this.tune);
+        figure.step({ at, facing, aimAt: null, lift: 0.5, aimDir: facing, gunId: null, reloading: false, floor, crouch: 0, lean: ZERO }, 0, this.tune);
         const turn = ((unit.id * 2654435761) % 360) * (Math.PI / 180);
         figure.fall({ push: facing.clone().applyAxisAngle(UP, turn).multiplyScalar(UNSEEN_PUSH), knock: new THREE.Vector3() }, at, solids);
         figure.ragdoll!.settle();

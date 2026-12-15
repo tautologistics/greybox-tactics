@@ -1,5 +1,8 @@
 # Completed
 
+- 2026-12-15: Bringing a gun to bear: guns carried put away, at low ready or up by stance
+  and alert; timed draw and raise, a per-gun swing onto target, no shot until on target;
+  figures show the carries. Rules ch. 2 and 3, tunables under Everyone > Aiming and Weapons.
 - 2026-12-15: Corner folds: a button in each screen corner folds that corner's controls
   away and back, saved in the settings; the folded top-right button turns orange on news.
 - 2026-12-15: Game fire rates follow the lab: shots a minute per gun with sub-tick carry;

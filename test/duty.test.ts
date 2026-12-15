@@ -78,6 +78,9 @@ describe('location orders', () => {
     const h = hostileAt(w, 30, 12);
     h.fx = ONE;
     h.fy = 0;
+    a.carry = 2; // gun already up and pointing at the spot: this is about where rounds land
+    a.aimX = ONE;
+    a.aimY = 0;
     // keep the hostile out of the zone so the agent can only shoot the spot
     issue(w, { t: 'duty', ids: [a.id], duty: DUTY_FIRE, x: tileCenter(29), y: tileCenter(12), r: 500 });
     let spot = 0;
