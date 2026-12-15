@@ -136,13 +136,14 @@ export const STICKY = { grab: 1200, fuse: 50, agent: 2 };
  * Planted charges (Chris, 2026-12-15): an agent walks to the spot and, once
  * within `reach` mm, spends `plant` ticks setting the charge; it can't fire
  * meanwhile. A timed charge goes off `timer` ticks after it is set, a remote
- * one when the player detonates it. Its blast does `damage` at the centre,
+ * one when the player detonates it; the player can set a timed one's timer
+ * from `timerMin` to `timerMax` ticks. Its blast does `damage` at the centre,
  * less further out, to everyone on the street within `radius` mm with nothing
  * solid between, `cars` to cars, and rattles everyone within `shock` mm as a
  * frag does. Nobody runs from a charge: it gives no warning. Agents set out
  * with `agent` (timed and remote come from the same stock).
  */
-export const CHARGE = { reach: 1000, plant: 40, timer: 200, damage: 220, radius: 7000, cars: 300, shock: 12000, agent: 2 };
+export const CHARGE = { reach: 1000, plant: 40, timer: 200, timerMin: 60, timerMax: 1200, damage: 220, radius: 7000, cars: 300, shock: 12000, agent: 2 };
 
 /** The nerve levels the player picks from for agents. */
 export const NERVE_STEPS = [

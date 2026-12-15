@@ -203,6 +203,9 @@ export interface PlantCmd {
   mode: number;
   x: number;
   y: number;
+  /** A timed charge's timer, ticks (kept within CHARGE.timerMin and
+   *  CHARGE.timerMax); left out for the usual CHARGE.timer. */
+  timer?: number;
 }
 
 /** Set off every remote charge the agents have planted. */

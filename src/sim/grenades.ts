@@ -586,9 +586,11 @@ export function canPlant(unit: Unit): boolean {
 }
 
 /** The plant order: of the agents named, the one carrying a charge who is
- *  nearest the spot walks there to plant it (mode 1 timed, 2 remote). False
- *  if none can, or there is no way there. */
-export function orderPlant(world: World, ids: number[], mode: number, x: number, y: number): boolean {
+ *  nearest the spot walks there to plant it (mode 1 timed, 2 remote); a
+ *  timed one's timer is `timer` ticks if given (within CHARGE.timerMin and
+ *  CHARGE.timerMax), else CHARGE.timer. False if none can, or there is no
+ *  way there. */
+export function orderPlant(world: World, ids: number[], mode: number, x: number, y: number, timer = 0): boolean {
   let best: Unit | null = null;
   let bd = Infinity;
   for (const id of ids) {
@@ -618,6 +620,7 @@ export function orderPlant(world: World, ids: number[], mode: number, x: number,
     best.plantBackY = -1;
   }
   best.plant = mode;
+  best.plantTimer = timer > 0 ? Math.min(CHARGE.timerMax, Math.max(CHARGE.timerMin, timer)) : 0;
   best.plantX = x;
   best.plantY = y;
   best.planting = 0;
@@ -630,12 +633,13 @@ export function callOffPlant(unit: Unit): void {
   unit.planting = 0;
   unit.plantBackX = -1;
   unit.plantBackY = -1;
+  unit.plantTimer = 0;
 }
 
 /**
  * Agents with a charge to plant: once within CHARGE.reach of the spot they
  * stop and start setting it (CHARGE.plant ticks, unable to fire); then it is
- * down, timed (going off CHARGE.timer ticks later) or waiting to be
+ * down, timed (going off its timer, or CHARGE.timer, ticks later) or waiting to be
  * detonated. Someone who can't get there (stopped short), is moved off the
  * spot while setting it, is dazed, gets in a car or falls gives it up.
  */
@@ -672,7 +676,8 @@ function setCharge(world: World, unit: Unit): void {
   const timed = unit.plant === 1;
   const x = unit.plantX;
   const y = unit.plantY;
-  world.throws.push({ id: world.nextThrow++, kind: timed ? CHARGE_TIMED : CHARGE_REMOTE, by: unit.id, x0: x, y0: y, downX: x, downY: y, touch: world.tick, x, y, at: world.tick, lands: world.tick, goes: timed ? world.tick + CHARGE.timer : NEVER, on: 0, car: 0, ox: 0, oy: 0, wall: 0, bankX: 0, bankY: 0, bankT: -1, path: [] });
+  const timer = unit.plantTimer || CHARGE.timer;
+  world.throws.push({ id: world.nextThrow++, kind: timed ? CHARGE_TIMED : CHARGE_REMOTE, by: unit.id, x0: x, y0: y, downX: x, downY: y, touch: world.tick, x, y, at: world.tick, lands: world.tick, goes: timed ? world.tick + timer : NEVER, on: 0, car: 0, ox: 0, oy: 0, wall: 0, bankX: 0, bankY: 0, bankT: -1, path: [] });
   unit.charges--;
   const backX = unit.plantBackX;
   const backY = unit.plantBackY;

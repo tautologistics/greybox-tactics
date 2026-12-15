@@ -121,6 +121,27 @@ describe('planted charges', () => {
     expect(agent.hp).toBe(agent.maxHp);
   });
 
+  it('a timed one set to its own timer goes off then, kept within the least and most', () => {
+    const { w, agent } = yard();
+    issue(w, { t: 'plant', ids: [agent.id], mode: 1, x: mm(18.5), y: mm(20.5), timer: 100 });
+    expect(agent.plantTimer).toBe(100);
+    // the timer survives a save on the way there
+    for (let i = 0; i < 5; i++) step(w);
+    const copy = restore(snapshot(w));
+    copy.map = w.map;
+    expect(hashWorld(copy)).toBe(hashWorld(w));
+    expect(copy.units.find((unit) => unit.id === agent.id)!.plantTimer).toBe(100);
+    stepUntil(w, () => agent.planting > 0);
+    const setAt = agent.planting;
+    stepUntil(w, () => w.throws.length > 0);
+    expect(w.throws[0].goes).toBe(setAt + 100);
+    expect(agent.plantTimer).toBe(0);
+    issue(w, { t: 'plant', ids: [agent.id], mode: 1, x: mm(12.5), y: mm(20.5), timer: 5 });
+    expect(agent.plantTimer).toBe(CHARGE.timerMin);
+    issue(w, { t: 'plant', ids: [agent.id], mode: 1, x: mm(12.5), y: mm(20.5), timer: 99999 });
+    expect(agent.plantTimer).toBe(CHARGE.timerMax);
+  });
+
   it('a remote one waits until it is detonated', () => {
     const { w, agent, person } = yard();
     issue(w, { t: 'plant', ids: [agent.id], mode: 2, x: mm(18.5), y: mm(20.5) });

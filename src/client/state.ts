@@ -10,7 +10,7 @@ import { ACTORS } from './tuning.ts';
 /** Camera bookmarks for this city: V1-V3 (F2-F4 jump, Shift+F2-F4 save). */
 export type View = { x: number; z: number; yaw: number; pitch: number; dist: number };
 
-export type Mode = 'none' | 'tap' | 'pan' | 'orbit' | 'box' | 'facing' | 'multi' | 'rightPending' | 'duty';
+export type Mode = 'none' | 'tap' | 'pan' | 'orbit' | 'box' | 'facing' | 'multi' | 'rightPending' | 'duty' | 'timer';
 
 export interface Ptr {
   x: number;
@@ -75,6 +75,8 @@ export const game = {
   throwArmed: 0 as number,
   /** A location order being dragged out: centre in metres, radius in mm. */
   dutyDrag: null as { cx: number; cz: number; r: number; dragged: boolean } | null,
+  /** A timed charge being placed with a press and drag: the spot (m) and the timer it sets, s. */
+  timerDrag: null as { cx: number; cz: number; seconds: number; dragged: boolean } | null,
   dutyPreview: null as [number, number, number, number] | null,
   exitShown: '' as string,
   tuneTab: ACTORS[0] as string,

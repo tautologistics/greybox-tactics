@@ -142,6 +142,7 @@ export function hashWorld(world: World): string {
     hasher.int(unit.planting);
     hasher.int(unit.plantBackX);
     hasher.int(unit.plantBackY);
+    hasher.int(unit.plantTimer);
     hasher.int(unit.walking);
     hasher.int(unit.dazed);
     hasher.int(unit.wanted);
@@ -400,6 +401,7 @@ export function restore(snapshot: Snapshot): World {
       planting: other.planting ?? 0,
       plantBackX: other.plantBackX ?? -1,
       plantBackY: other.plantBackY ?? -1,
+      plantTimer: other.plantTimer ?? 0,
       walking: other.walking ?? 0,
       dazed: other.dazed ?? 0,
       busyTick: other.busyTick ?? -1000,

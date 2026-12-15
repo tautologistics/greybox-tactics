@@ -7,7 +7,9 @@ import { type Ptr, game, type Mode } from './state.ts';
 import { $ } from './dom.ts';
 import { rig, selected, scene, canvas } from './stage.ts';
 import { slotOffsets, unitById, vehicleById } from '../sim/index.ts';
-import { previewFor, orderAt, inMap, wantQueue, orderMove, dutyDefaultR, giveDuty, DUTY_MIN_R, DUTY_MAX_R } from './orders.ts';
+import { previewFor, orderAt, inMap, wantQueue, orderMove, dutyDefaultR, giveDuty, DUTY_MIN_R, DUTY_MAX_R, giveThrow, TIMED_ARMED, TIMER_PER_METRE, timerForDrag } from './orders.ts';
+import { CHARGE } from '../content/combat.ts';
+import { TICK_HZ } from '../sim/index.ts';
 import { rangePlace } from './worldSetup.ts';
 import { pickAgent, toggleSelected, setSelection, withGroup, focusSelection, selectInRect } from './selection.ts';
 import { lootAtSpot, openLoot } from './lootPanel.ts';
@@ -106,7 +108,20 @@ export function beginDutyDrag(sx: number, sy: number): Mode {
 
 export function endDutyDrag(): void {
   game.dutyDrag = null;
+  game.timerDrag = null;
   game.dutyPreview = null;
+}
+
+/** The ring kind the duty rings draw a timed charge's timer with (red, as its light). */
+export const TIMER_RING = 9;
+
+/** A press with a timed charge armed: the press is the spot, and dragging out sets
+ *  its timer, a ring as wide as the drag (TIMER_PER_METRE seconds a metre). */
+export function beginTimerDrag(sx: number, sy: number): Mode {
+  const ground = orderAt(sx, sy);
+  if (!ground || !inMap(ground.x, ground.z)) return 'tap';
+  game.timerDrag = { cx: ground.x, cz: ground.z, seconds: Math.round(CHARGE.timer / TICK_HZ), dragged: false };
+  return 'timer';
 }
 
 /** If this agent rides a car and agents on foot are selected, send them to climb in. */
@@ -203,6 +218,13 @@ export function finishPointer(event: PointerEvent, cancelled: boolean): void {
         else tapAt(pointer.x0, pointer.y0, false, touch ? 34 : 18);
         break;
       }
+      case 'timer': {
+        const timerDrag = game.timerDrag;
+        endDutyDrag();
+        if (timerDrag && timerDrag.dragged && selected.size) giveThrow(timerDrag.cx, timerDrag.cz, timerDrag.seconds);
+        else tapAt(pointer.x0, pointer.y0, false, touch ? 34 : 18);
+        break;
+      }
       case 'rightPending': {
         // Ctrl+click on an agent still adds or removes it from the selection
         if (game.ctrlOrder && pickAgent(pointer.x, pointer.y, 18) !== null) {
@@ -278,7 +300,7 @@ export function setupPointerInput(): void {
         game.spacePanned = game.spaceHeld;
         canvas.style.cursor = 'grabbing';
       } else if (event.button === 0 && event.altKey) game.mode = 'orbit';
-      else if (event.button === 0) game.mode = game.boxArmed ? 'box' : game.dutyArmed ? beginDutyDrag(pointer.x0, pointer.y0) : 'tap';
+      else if (event.button === 0) game.mode = game.boxArmed ? 'box' : game.dutyArmed ? beginDutyDrag(pointer.x0, pointer.y0) : game.throwArmed === TIMED_ARMED && selected.size ? beginTimerDrag(pointer.x0, pointer.y0) : 'tap';
       // press and hold the left button still, with agents selected and not on an agent:
       // the press becomes the destination and dragging sets the facing and spread, as on touch
       clearTimeout(game.longTimer);
@@ -306,6 +328,11 @@ export function setupPointerInput(): void {
         // no long press while an order waits: the press sets the centre, the drag the ring
         game.mode = beginDutyDrag(pointer.x0, pointer.y0);
         return;
+      }
+      if (game.throwArmed === TIMED_ARMED && selected.size) {
+        // the same for a timed charge: the press is the spot, the drag its timer
+        game.mode = beginTimerDrag(pointer.x0, pointer.y0);
+        if (game.mode === 'timer') return;
       }
       game.mode = 'tap';
       clearTimeout(game.longTimer);
@@ -365,6 +392,21 @@ export function setupPointerInput(): void {
             game.dutyDrag.dragged = true;
             game.dutyPreview = [game.dutyArmed, Math.round(game.dutyDrag.cx * 1000), Math.round(game.dutyDrag.cz * 1000), game.dutyDrag.r];
             modeTag.textContent = `${Math.round(game.dutyDrag.r / 1000)} m ${game.dutyArmed === 1 ? 'zone' : 'ring'}: release to send`;
+            modeTag.style.display = 'block';
+          }
+        }
+        break;
+      case 'timer':
+        if (game.timerDrag && (game.timerDrag.dragged || moved > (touch ? 10 : 5))) {
+          const ground = orderAt(pointer.x, pointer.y);
+          if (ground) {
+            const metres = Math.hypot(ground.x - game.timerDrag.cx, ground.z - game.timerDrag.cz);
+            game.timerDrag.seconds = timerForDrag(metres);
+            game.timerDrag.dragged = true;
+            // the ring shows the timer: TIMER_PER_METRE seconds a metre, snapped to whole seconds
+            const ringMm = Math.round((game.timerDrag.seconds / TIMER_PER_METRE) * 1000);
+            game.dutyPreview = [TIMER_RING, Math.round(game.timerDrag.cx * 1000), Math.round(game.timerDrag.cz * 1000), ringMm];
+            modeTag.textContent = `Timer ${game.timerDrag.seconds} s: release to plant`;
             modeTag.style.display = 'block';
           }
         }

@@ -811,3 +811,10 @@ Chris: "grenades will bounce off of other objects such as cars or people or buil
 - Rolling, it bounces off blocked tiles, moving cars and people's feet, the part of its way across the face turned back, keeping 50% of the roll left each time, at most 4 bounces. The whole path is worked out at the throw, from where people and cars are then: deterministic and cheap, and the drawing follows the stored corners.
 - wallSpot now walks the exact line every 5 cm instead of the Bresenham tiles: the tile line can pick a tile the throw only clips after it has already gone into the wall, which put the face point inside the wall.
 - New tunables `GRENADE.wallBack` and `GRENADE.rebound`; fixed `GRENADE.wallBackMax`, `GRENADE.drop`. Rules: chapter 3, Grenades steps 4 and 5.
+
+## 2026-12-15 Aim at walls; drag out a timed charge's timer
+
+Chris: "there's no actual way to click the wall of something for a sticky bomb or a grenade throw. It kind of clicks through to wherever it the mouse would hit the floor"; "for the timed bomb, it'd be interesting to be able to set the duration of the timer by clicking and holding and then dragging, much like we do like the spread, but for a timer, using like the radius mechanism".
+
+- While a grenade or sticky bomb is armed, orderAt walks the pointer's ray against every blocked tile at its full height and against cars in sight (1.4 m), so the aim point lands inside the wall, crate or car drawn there. The sim already treats an aimed-at blocked tile as the wall to hit (sticky sticks, grenade banks). Other orders keep the ground-or-walkable-roof pick.
+- Timed charge: press on the spot and drag out; a red ring like the duty rings, 1 m per 4 s, whole seconds, 3 to 60 s. The plant command carries `timer` (ticks); the sim clamps it (CHARGE.timerMin/timerMax) and the planter keeps it in plantTimer until it is set. A tap keeps CHARGE.timer.

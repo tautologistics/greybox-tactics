@@ -1,5 +1,7 @@
 # Completed
 
+- 2026-12-15: Aiming a grenade or sticky bomb stops at walls and cars under the pointer; press and
+  drag sets a timed charge's timer (3 to 60 s, red ring); rules ch. 3 and 7, tests.
 - 2026-12-15: Grenades bank off walls in flight (round corners at a slant) and bounce off walls,
   cars and people's feet as they roll; drawn along the sim's path; rules ch. 3, tests.
 - 2026-12-15: Sticky bombs stick to the wall clicked; planters walk back after setting a charge;

@@ -20,9 +20,13 @@ export interface MovePreview {
 /** A location order ring: [order kind, x mm, y mm, radius mm]. */
 export type DutyRing = [number, number, number, number];
 
-/** Ring colour per location order: hold fire on an area orange, guard cyan, patrol yellow. */
+/** The ring kind of a timed charge's timer being dragged out (pointerInput.ts, TIMER_RING). */
+const TIMER_RING = 9;
+
+/** Ring colour per location order: hold fire on an area orange, guard cyan, patrol yellow;
+ *  a timed charge's timer red, as its light. */
 function dutyColour(kind: number): number {
-  return kind === DUTY_FIRE ? 0xff6a3d : kind === DUTY_GUARD ? 0x4dd2ff : 0xffd84d;
+  return kind === TIMER_RING ? 0xff3b30 : kind === DUTY_FIRE ? 0xff6a3d : kind === DUTY_GUARD ? 0x4dd2ff : 0xffd84d;
 }
 
 /** Seconds the tap ring takes to grow and fade away. */

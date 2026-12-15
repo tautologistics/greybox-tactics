@@ -97,6 +97,7 @@ export function makeUnit(id: number, kind: number, x: number, y: number): Unit {
     planting: 0,
     plantBackX: -1,
     plantBackY: -1,
+    plantTimer: 0,
     walking: 0,
     dazed: 0,
     inv: [],

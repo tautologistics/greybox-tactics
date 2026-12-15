@@ -5,20 +5,47 @@
 import { rig, selected, SPACINGS, scene } from './stage.ts';
 import { roofTop } from './height.ts';
 import { game } from './state.ts';
-import { type MoveCmd, type MovePlan, planMove, HOSTILE, POLICE, issue, unitById, AGENT, CHARGE_REMOTE } from '../sim/index.ts';
+import { type MoveCmd, type MovePlan, planMove, HOSTILE, POLICE, issue, unitById, AGENT, CHARGE_REMOTE, TICK_HZ } from '../sim/index.ts';
 import { settings } from './settings.ts';
 import { mm } from './view/kit.ts';
 import { toast } from './status.ts';
 import { $ } from './dom.ts';
-import { DUTY, NERVE_STEPS, WEAPONS, STANCES } from '../content/combat.ts';
+import { CHARGE, DUTY, NERVE_STEPS, WEAPONS, STANCES } from '../content/combat.ts';
 import { refreshButtons, setRoute } from './controls.ts';
 import { carAt, enterCar } from './boarding.ts';
+import { carShown } from './visibility.ts';
+import { VEHICLE } from '../content/vehicles.ts';
 import { lootAtSpot, openLoot } from './lootPanel.ts';
 import { agentList } from './selection.ts';
 import { dropShown, intelShown } from './visibility.ts';
 
-/** Where an order lands: the top of an accessible roof under the pointer, else the ground. */
+/** How tall a car is to a throw being aimed, m (the drawn body's roof). */
+const CAR_TOP = 1.4;
+
+/** How tall whatever stands at (x, z) metres is to a throw being aimed, m: any
+ *  blocked tile at its full height (a building's wall, a crate, a parked car),
+ *  or a car in sight on the move; 0 for open ground. */
+function aimTop(x: number, z: number): number {
+  const map = game.world.map;
+  const tx = Math.floor(x);
+  const tz = Math.floor(z);
+  if (tx < 0 || tz < 0 || tx >= map.w || tz >= map.h) return 0;
+  const i = tz * map.w + tx;
+  if (map.blocked[i]) return map.height[i] / 10;
+  for (const car of game.world.vehicles) {
+    if (!carShown(game.world, settings.fogMode, car)) continue;
+    const rx = x * 1000 - car.x;
+    const rz = z * 1000 - car.y;
+    if (Math.abs(rx * car.fx + rz * car.fy) / 1024 <= VEHICLE.length / 2 && Math.abs(rx * car.fy - rz * car.fx) / 1024 <= VEHICLE.width / 2) return CAR_TOP;
+  }
+  return 0;
+}
+
+/** Where an order lands: the top of an accessible roof under the pointer, else the ground.
+ *  While a grenade or sticky bomb is being aimed, the first thing the pointer is over, a
+ *  wall's face or a car included, so that it can be thrown at it. */
 export function orderAt(sx: number, sy: number) {
+  if (game.throwArmed && game.throwArmed < PLANTED_FROM) return rig.pointAt(sx, sy, aimTop);
   return rig.pointAt(sx, sy, (x, z) => roofTop(game.world.map, x, z));
 }
 
@@ -187,6 +214,20 @@ export const THROW_NAMES = ['', 'Frag', 'Smoke', 'Flashbang', 'Sticky bomb', 'Ti
 /** Armed kinds 5 and 6 are charges, planted rather than thrown. */
 const PLANTED_FROM = 5;
 
+/** The armed kind of a timed charge, whose timer a press and drag sets. */
+export const TIMED_ARMED = 5;
+
+/** A timed charge's timer set by a press and drag: this many seconds a metre dragged
+ *  out from the spot, whole seconds, kept between the sim's least and most. */
+export const TIMER_PER_METRE = 4;
+
+/** The timer a drag this many metres long sets, s. */
+export function timerForDrag(metres: number): number {
+  const least = Math.ceil(CHARGE.timerMin / TICK_HZ);
+  const most = Math.floor(CHARGE.timerMax / TICK_HZ);
+  return Math.max(least, Math.min(most, Math.round(metres * TIMER_PER_METRE)));
+}
+
 /** What the armed kind is called with a/an, for "Nobody selected can ...". */
 const THROW_ARTICLES = ['', 'a frag grenade', 'a smoke grenade', 'a flashbang', 'a sticky bomb', 'a timed charge', 'a remote charge'];
 /** ... and in the plural, for "No ... left". */
@@ -221,25 +262,27 @@ export function armThrow(kind: number): void {
     if (game.routeArmed) setRoute(false);
   }
   refreshButtons();
-  toast(game.throwArmed ? `${THROW_NAMES[kind]}: tap where ${kind >= PLANTED_FROM ? 'to plant it' : 'it should land'}` : `${THROW_NAMES[kind]} cancelled`);
+  const where = kind === TIMED_ARMED ? 'to plant it, or press and drag out to set its timer' : kind >= PLANTED_FROM ? 'to plant it' : 'it should land, or a wall or car to throw it at';
+  toast(game.throwArmed ? `${THROW_NAMES[kind]}: tap where ${where}` : `${THROW_NAMES[kind]} cancelled`);
 }
 
 /** Throw the armed grenade at (x, z) metres (at a gang member's feet if one is tapped), or
- *  send the nearest agent with a charge to plant it there. */
-export function giveThrow(x: number, z: number): void {
+ *  send the nearest agent with a charge to plant it there; a timed one set to go off
+ *  `seconds` after it is set, if given (else the usual CHARGE.timer). */
+export function giveThrow(x: number, z: number, seconds = 0): void {
   const kind = game.throwArmed;
   game.throwArmed = 0;
   const ids = [...selected].sort((a, b) => a - b);
   if (kind >= PLANTED_FROM) {
     const px = Math.round(x * 1000);
     const py = Math.round(z * 1000);
-    issue(game.world, { t: 'plant', ids, mode: kind - PLANTED_FROM + 1, x: px, y: py });
+    issue(game.world, { t: 'plant', ids, mode: kind - PLANTED_FROM + 1, x: px, y: py, ...(seconds > 0 ? { timer: Math.round(seconds * TICK_HZ) } : {}) });
     scene.flashMarker(mm(px), mm(py));
     refreshButtons();
     // a paused game applies the order at once, so whether it went is known now
     const going = ids.some((id) => (unitById(game.world, id)?.plant ?? 0) > 0);
     if (game.paused && !going) toast(`Nobody selected can plant ${THROW_ARTICLES[kind]} there`);
-    else toast(`${THROW_NAMES[kind]}: on the way to plant it${game.paused ? ' (paused: press ▶ to carry on)' : ''}`);
+    else toast(`${THROW_NAMES[kind]}${seconds > 0 ? ` (${seconds} s)` : ''}: on the way to plant it${game.paused ? ' (paused: press ▶ to carry on)' : ''}`);
     return;
   }
   const hostile = hostileNear(x, z);
