@@ -3,12 +3,13 @@
 // shots until it thins, gang members lobbing frags at agents out of sight,
 // and grenades surviving a save.
 import { describe, expect, it } from 'vitest';
-import { GRENADE, SMOKE } from '../src/content/combat.ts';
-import { gangThrow, grenadeStep, landingSpot } from '../src/sim/grenades.ts';
+import { FLASH, GRENADE, SMOKE } from '../src/content/combat.ts';
+import { gangThrow, grenadeStep, landingSpot, rollTo } from '../src/sim/grenades.ts';
 import { clearLine, fireClear } from '../src/sim/lineOfFire.ts';
 import { cloudRadius, smokeBlocks } from '../src/sim/smoke.ts';
-import { AGENT, FRAG, HOSTILE, SMOKE_GRENADE, createWorld, type GameMap, hashWorld, issue, restore, snapshot, step, type World } from '../src/sim/index.ts';
+import { AGENT, FLASHBANG, FRAG, HOSTILE, SMOKE_GRENADE, createWorld, type GameMap, hashWorld, issue, restore, snapshot, step, type World } from '../src/sim/index.ts';
 import { refreshVision } from '../src/sim/awareness.ts';
+import { pinned } from '../src/sim/nerve.ts';
 import type { Unit } from '../src/sim/unit.ts';
 
 function openMap(w: number, h: number): GameMap {
@@ -52,16 +53,35 @@ describe('throwing', () => {
     expect(agent.frags).toBe(GRENADE.agent - 1);
     expect(far.frags).toBe(GRENADE.agent);
     const off = (15000 * GRENADE.scatter) / 100;
-    expect(Math.abs(thrown.x - mm(25.5))).toBeLessThanOrEqual(off);
-    expect(Math.abs(thrown.y - mm(20.5))).toBeLessThanOrEqual(off);
+    expect(Math.abs(thrown.downX - mm(25.5))).toBeLessThanOrEqual(off);
+    expect(Math.abs(thrown.downY - mm(20.5))).toBeLessThanOrEqual(off);
+    // then it rolls on, at most roll% of the throw, mostly onward
+    const rolled = Math.hypot(thrown.x - thrown.downX, thrown.y - thrown.downY);
+    expect(rolled).toBeLessThanOrEqual((17000 * GRENADE.roll * 1.05) / 100);
+    expect(thrown.x).toBeGreaterThanOrEqual(thrown.downX);
+    expect(thrown.lands).toBeGreaterThanOrEqual(thrown.touch);
     expect(thrown.goes).toBe(thrown.lands + GRENADE.fuse);
+  });
+
+  it('rolls no further than the last open tile before something blocked', () => {
+    const { w } = yard();
+    wall(w, 15, 18, 22, 10);
+    const out = { x: 0, y: 0 };
+    rollTo(w, mm(12.5), mm(20.5), mm(19.5), mm(20.5), out);
+    expect(out).toEqual({ x: mm(14.5), y: mm(20.5) });
+    // straight into it: it stays where it came down
+    rollTo(w, mm(14.3), mm(20.5), mm(19.5), mm(20.5), out);
+    expect(out).toEqual({ x: mm(14.3), y: mm(20.5) });
+    // open ground: all the way
+    rollTo(w, mm(12.5), mm(25.5), mm(16.5), mm(25.5), out);
+    expect(out).toEqual({ x: mm(16.5), y: mm(25.5) });
   });
 
   it('throws no further than its range, and none once they are used up', () => {
     const { w, agent } = yard();
     agent.frags = 1;
     issue(w, { t: 'throw', ids: [agent.id], kind: FRAG, x: mm(39.5), y: mm(20.5) });
-    expect(Math.abs(w.throws[0].x - agent.x)).toBeLessThanOrEqual(GRENADE.range + (GRENADE.range * GRENADE.scatter) / 100);
+    expect(Math.abs(w.throws[0].downX - agent.x)).toBeLessThanOrEqual(GRENADE.range + (GRENADE.range * GRENADE.scatter) / 100);
     issue(w, { t: 'throw', ids: [agent.id], kind: FRAG, x: mm(20.5), y: mm(20.5) });
     expect(w.throws.length).toBe(1);
   });
@@ -81,7 +101,7 @@ describe('throwing', () => {
 describe('frag', () => {
   /** A frag that landed long ago and goes off now (nobody gets to run). */
   function goesNow(w: World, by: number, x: number, y: number): void {
-    w.throws.push({ id: w.nextThrow++, kind: FRAG, by, x0: x, y0: y, x, y, at: w.tick - 50, lands: w.tick - 40, goes: w.tick });
+    w.throws.push({ id: w.nextThrow++, kind: FRAG, by, x0: x, y0: y, downX: x, downY: y, touch: w.tick - 40, x, y, at: w.tick - 50, lands: w.tick - 40, goes: w.tick });
     grenadeStep(w);
   }
 
@@ -129,6 +149,75 @@ describe('frag', () => {
     const d = Math.hypot(mm(21.5) - thrown.x, mm(20.5) - thrown.y);
     stays.hp -= Math.floor((GRENADE.damage * (GRENADE.radius - d)) / GRENADE.radius);
     expect(runner.hp).toBeGreaterThan(stays.hp);
+  });
+});
+
+describe('flashbangs', () => {
+  function flashNow(w: World, by: number, x: number, y: number): void {
+    w.throws.push({ id: w.nextThrow++, kind: FLASHBANG, by, x0: x, y0: y, downX: x, downY: y, touch: w.tick - 40, x, y, at: w.tick - 50, lands: w.tick - 40, goes: w.tick });
+    grenadeStep(w);
+  }
+
+  it('dazes everyone in sight of it, longer up close, nobody behind a wall or past its radius', () => {
+    const { w, agent, foe } = yard();
+    const near = foe(mm(20.5), mm(21.5));
+    const mid = foe(mm(26.5), mm(20.5));
+    const out = foe(mm(30.5), mm(20.5));
+    const behind = foe(mm(20.5), mm(17.5));
+    wall(w, 19, 18, 18);
+    wall(w, 20, 18, 18);
+    wall(w, 21, 18, 18);
+    flashNow(w, agent.id, mm(20.5), mm(20.5));
+    expect(near.dazed).toBeGreaterThan(mid.dazed);
+    expect(near.dazed).toBeLessThanOrEqual(FLASH.ticks);
+    expect(mid.dazed).toBeGreaterThanOrEqual((FLASH.ticks * FLASH.edge) / 100);
+    expect(out.dazed).toBe(0);
+    expect(behind.dazed).toBe(0);
+    // it hurts nobody, and the agent who threw it, 10 m off, is out of reach
+    expect(near.hp).toBe(near.maxHp);
+    expect(agent.dazed).toBe(0);
+    expect(near.supp).toBe(FLASH.suppress);
+  });
+
+  it('is stopped by smoke between it and the eyes', () => {
+    const { w, agent, foe } = yard();
+    const hidden = foe(mm(27.5), mm(20.5));
+    w.clouds.push({ id: 99, x: mm(24.5), y: mm(20.5), at: w.tick - SMOKE.grow, until: w.tick + SMOKE.ticks });
+    flashNow(w, agent.id, mm(20.5), mm(20.5));
+    expect(hidden.dazed).toBe(0);
+  });
+
+  it('leaves the dazed pinned, without a target, and unable to throw until it wears off', () => {
+    const { w, agent, foe } = yard();
+    const enemy = foe(mm(18.5), mm(20.5));
+    enemy.alert = 1;
+    enemy.frags = 1;
+    flashNow(w, agent.id, mm(17.5), mm(20.5));
+    expect(enemy.dazed).toBeGreaterThan(0);
+    expect(pinned(enemy)).toBe(true);
+    const ammoBefore = enemy.ammo.slice();
+    for (let i = 0; i < 20; i++) {
+      step(w);
+      expect(enemy.target).toBe(0);
+    }
+    expect(enemy.ammo).toEqual(ammoBefore);
+    expect(gangThrow(w, enemy)).toBe(false);
+    const left = enemy.dazed;
+    for (let i = 0; i < left; i++) step(w);
+    expect(enemy.dazed).toBe(0);
+  });
+
+  it('is thrown like the others, one flashbang an order, and survives a save', () => {
+    const { w, agent } = yard();
+    issue(w, { t: 'throw', ids: [agent.id], kind: FLASHBANG, x: mm(20.5), y: mm(20.5) });
+    expect(agent.flashes).toBe(FLASH.agent - 1);
+    const thrown = w.throws[0];
+    expect(thrown.goes).toBe(thrown.lands + FLASH.fuse);
+    for (let i = 0; i < 10; i++) step(w);
+    const copy = restore(snapshot(w));
+    copy.map = w.map;
+    expect(hashWorld(copy)).toBe(hashWorld(w));
+    expect(copy.units.find((u) => u.kind === AGENT)!.flashes).toBe(agent.flashes);
   });
 });
 
@@ -211,7 +300,9 @@ describe('saving', () => {
     const { w, agent } = yard();
     agent.frags = 0;
     agent.smokes = 0;
+    agent.flashes = 0;
     issue(w, { t: 'restock' });
+    expect(agent.flashes).toBe(FLASH.agent);
     expect(agent.frags).toBe(GRENADE.agent);
     expect(agent.smokes).toBe(SMOKE.agent);
   });

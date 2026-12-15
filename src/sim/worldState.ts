@@ -245,17 +245,22 @@ export interface EmsCall {
 }
 
 /** Word on its way to a gang squad: where the agents were seen, and whether to come and help. */
-/** A grenade thrown: in the thrower's hand until `at`, in the air until
- *  `lands`, then on the ground until `goes` (a frag blows up, a smoke
- *  grenade starts its cloud). Positions in mm. */
+/** A grenade thrown: in the thrower's hand until `at`, in the air until it
+ *  first hits the ground at (downX, downY) at `touch`, bouncing and rolling on to
+ *  (x, y) until `lands`, then lying there until `goes` (a frag blows up, a
+ *  flashbang goes off, a smoke grenade starts its cloud). Positions in mm. */
 export interface Throw {
   id: number;
-  /** 0 frag, 1 smoke. */
+  /** FRAG, SMOKE_GRENADE or FLASHBANG. */
   kind: number;
   /** The thrower's unit id. */
   by: number;
   x0: number;
   y0: number;
+  /** Where it first came down, and when. */
+  downX: number;
+  downY: number;
+  touch: number;
   x: number;
   y: number;
   at: number;
@@ -266,6 +271,8 @@ export interface Throw {
 export const FRAG = 0;
 
 export const SMOKE_GRENADE = 1;
+
+export const FLASHBANG = 2;
 
 /** A smoke cloud from `at` (spreading over SMOKE.grow ticks) until `until`. */
 export interface Cloud {

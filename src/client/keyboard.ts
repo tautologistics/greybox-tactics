@@ -103,9 +103,10 @@ export function setupKeyboard(): void {
       toast(group ? `Subgroup ${group}: ${ids.length} agent${ids.length > 1 ? 's' : ''}` : 'Subgroup cleared');
       return;
     }
-    // Shift+X and Shift+C arm a grenade: plain X and C are already Wedge and Column, and every letter is taken
-    if (event.shiftKey && (key === 'x' || key === 'c')) {
-      armThrow(key === 'x' ? 1 : 2);
+    // Shift+X, Shift+C and Shift+V arm a frag, smoke or flashbang: plain X, C and V are already
+    // Wedge, Column and Box, and every letter is taken
+    if (event.shiftKey && (key === 'x' || key === 'c' || key === 'v')) {
+      armThrow(key === 'x' ? 1 : key === 'c' ? 2 : 3);
       return;
     }
     const forms: Record<string, Formation> = { z: 'line', x: 'wedge', c: 'column', v: 'box', b: 'spread' };

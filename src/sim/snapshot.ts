@@ -133,6 +133,8 @@ export function hashWorld(world: World): string {
     hasher.int(unit.reloading);
     hasher.int(unit.frags);
     hasher.int(unit.smokes);
+    hasher.int(unit.flashes);
+    hasher.int(unit.dazed);
     hasher.int(unit.wanted);
     hasher.int(unit.layer);
     hasher.int(unit.post);
@@ -348,6 +350,8 @@ export function restore(snapshot: Snapshot): World {
       reloading: other.reloading ?? 0,
       frags: other.frags ?? 0,
       smokes: other.smokes ?? 0,
+      flashes: other.flashes ?? 0,
+      dazed: other.dazed ?? 0,
       busyTick: other.busyTick ?? -1000,
       wanted: other.wanted ?? -1,
       layer: other.layer ?? 0,

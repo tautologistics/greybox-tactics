@@ -249,7 +249,7 @@ export class UnitFigures {
     // agents always show their health and ammo: the player manages them
     this.marks.over(pose.x, pose.floor + (animated ? LIVE_MARKS_LIFT : 0), pose.z).health(unit.hp / unit.maxHp, selected, unit.cover);
     if (unit.weapon >= 0) this.marks.ammo(unit);
-    if (unit.supp >= PINNED_SHOWS_AT) this.marks.pinned(unit.supp);
+    if (unit.supp >= PINNED_SHOWS_AT || unit.dazed > 0) this.marks.pinned(unit.supp, unit.dazed > 0);
   }
 
   private drawInCrowd(unit: Unit, pose: UnitPose, animated: boolean): void {
@@ -270,10 +270,10 @@ export class UnitFigures {
   /** A fighter's marks over (x, y, z): only when something is happening to it. */
   private crowdMarks(unit: Unit, x: number, y: number, z: number): void {
     // others show a health bar only when something is happening to them, to keep crowds readable
-    const pinned = unit.supp >= PINNED_SHOWS_AT;
+    const pinned = unit.supp >= PINNED_SHOWS_AT || unit.dazed > 0;
     this.marks.over(x, y, z);
     if (unit.hp < unit.maxHp || unit.cover || pinned) this.marks.health(unit.hp / unit.maxHp, false, unit.cover);
-    if (pinned) this.marks.pinned(unit.supp);
+    if (pinned) this.marks.pinned(unit.supp, unit.dazed > 0);
     const suspicion = unit.kind === HOSTILE ? suspicionOf(unit, this.view.world) : 0;
     if (suspicion > 0) this.marks.suspicion(suspicion);
   }

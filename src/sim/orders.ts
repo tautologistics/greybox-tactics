@@ -20,7 +20,7 @@ import { addUnit, unitById } from './spawning.ts';
 import { trainState } from './transit.ts';
 import { AGENT, CIVILIAN, DUTY_FIRE, DUTY_GUARD, DUTY_PATROL, HOSTILE, POLICE, setPost, type Unit } from './unit.ts';
 import { PARKED, TRAFFIC, arrivalCar, placeCar, unstamp, vehicleById, CAR_ORDINARY, CAR_POLICE } from './vehicle.ts';
-import { type Drop, FRAG, SMOKE_GRENADE, type World } from './worldState.ts';
+import { type Drop, FLASHBANG, FRAG, SMOKE_GRENADE, type World } from './worldState.ts';
 
 export function applyCommand(world: World, command: Command): void {
   // any new order on foot calls off a walk to a car
@@ -90,7 +90,7 @@ export function applyCommand(world: World, command: Command): void {
       addUnit(world, command.kind, command.x, command.y);
       break;
     case 'throw':
-      if (command.kind === FRAG || command.kind === SMOKE_GRENADE) orderThrow(world, command.ids, command.kind, command.x, command.y);
+      if (command.kind === FRAG || command.kind === SMOKE_GRENADE || command.kind === FLASHBANG) orderThrow(world, command.ids, command.kind, command.x, command.y);
       break;
     case 'restock':
       restock(world);

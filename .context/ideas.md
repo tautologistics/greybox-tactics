@@ -124,3 +124,8 @@
 - Reckless charging: close the distance even while able to hit (gangs and police currently stop when they have a shot).
 - Testing ground: set nerve per placed gang squad, to compare a cautious and a reckless squad side by side.
 - Nerve that shifts in a fight: falls as squadmates go down, rises with numbers.
+
+## Explosives (Chris, 2026-12-15, "a future task")
+- Sticky bomb: a grenade that sticks to what it hits (a wall, a car, a person) instead of bouncing and rolling.
+- Planted explosives with a timer: an agent places a charge, which goes off after a set time.
+- Remote-detonated explosives: a placed charge that goes off on the player's command.

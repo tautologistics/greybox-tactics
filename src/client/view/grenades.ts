@@ -1,7 +1,9 @@
 // Grenades and smoke on screen: a grenade in flight follows a high arc from the thrower's
-// hand to where it lands, then lies on the ground until it goes off; each explosion (a
-// grenade's or a car's) gives a big flash and a burst of light; a smoke cloud is a cluster
-// of soft grey puffs that swells as it spreads and shrinks away as it thins.
+// hand to where it first comes down, bounces twice, smaller each time, as it rolls on to
+// where it stops, then lies there until it goes off; each explosion (a grenade's or a car's)
+// gives a big orange flash and a burst of light, and a flashbang a bigger, brighter white
+// one; a smoke cloud is a cluster of soft grey puffs that swells as it spreads and shrinks
+// away as it thins.
 // With fog on, grenades, flashes and clouds out of the squad's sight aren't drawn: the
 // explosion is heard, not seen. A cloud is drawn if its centre or any point just outside its
 // rim is in sight: smoke stops the squad's sight at its edge, so its inside never is.
@@ -9,7 +11,7 @@
 import * as THREE from 'three';
 import { SMOKE } from '../../content/combat.ts';
 import { EVENT_KINDS } from '../../content/events.ts';
-import { FRAG, cloudRadius, unitById, type Cloud } from '../../sim/index.ts';
+import { FLASHBANG, FRAG, cloudRadius, unitById, type Cloud } from '../../sim/index.ts';
 import { standY } from '../height.ts';
 import { inSquadSight } from '../visibility.ts';
 import { glowTexture } from './shots.ts';
@@ -22,6 +24,11 @@ const CLOUDS_MAX = 24;
 /** Height (m) of the arc's top above the straighter line, per metre thrown, and at least. */
 const ARC_PER_METRE = 0.22;
 const ARC_MIN = 1.2;
+/** Height (m) of the first bounce per metre rolled, and at most. */
+const BOUNCE_PER_METRE = 0.25;
+const BOUNCE_MAX = 0.6;
+/** Body colours: frag olive, smoke grey, flashbang pale blue-white. */
+const BODY_COLOURS = [0x56683e, 0x9aa0a8, 0xd4dce8];
 /** Blast flash: sprites alive at once, how long one shows (s), its size (m). */
 const BLASTS = 8;
 const BLAST_LIFE = 0.35;
@@ -30,6 +37,9 @@ const BLAST_SIZE = 7;
 const BLAST_BRIGHTNESS = 160;
 const BLAST_REACH = 18;
 const BLAST_LIGHT_LIFE = 0.4;
+/** A flashbang's flash: this much bigger, and its light this much brighter, than a blast's. */
+const FLASH_SIZE = 1.6;
+const FLASH_BRIGHTNESS = 2.5;
 const BOOM = EVENT_KINDS.findIndex((kind) => kind.id === 'explosion');
 
 /** Where each puff sits in a cloud, as a fraction of its radius (x, height, z, size). Fixed,
@@ -56,12 +66,29 @@ export function cloudInSight(x: number, y: number, radius: number, visible: (x: 
   return RIM.some(([dx, dy]) => visible(x + dx * out, y + dy * out));
 }
 
+/** Height (m) over the ground of a grenade rolling on after it comes down, t (0..1) of the
+ *  way along: a bounce of `first` m over the first half, one half as high over the next
+ *  quarter, then flat. */
+export function bounceHeight(t: number, first: number): number {
+  if (t < 0.5) return first * 4 * (t / 0.5) * (1 - t / 0.5);
+  if (t < 0.75) {
+    const u = (t - 0.5) / 0.25;
+    return first * 0.5 * 4 * u * (1 - u);
+  }
+  return 0;
+}
+
 export class GrenadeView {
   private bodies: THREE.InstancedMesh;
   private puffs: THREE.InstancedMesh;
   private blastSprites: THREE.InstancedMesh;
   private blastAt = new Float32Array(BLASTS * 3);
   private blastAge = new Float32Array(BLASTS).fill(99);
+  /** 1 where the flash in that slot is a flashbang's (white and bigger), else 0. */
+  private blastWhite = new Uint8Array(BLASTS);
+  /** Flashbangs on the ground or in the air, by where they will go off and when, so the
+   *  explosion incident each one makes can be told from a frag's. */
+  private flashSpots: { x: number; y: number; goes: number }[] = [];
   private nextBlast = 0;
   private lights: THREE.PointLight[] = [];
   private nextLight = 0;
@@ -100,7 +127,9 @@ export class GrenadeView {
     const visible = (x: number, y: number): boolean => !fogged || inSquadSight(world, x, y);
     const now = world.tick + alpha;
     let count = 0;
+    this.flashSpots.length = 0;
     for (const thrown of world.throws) {
+      if (thrown.kind === FLASHBANG) this.flashSpots.push({ x: thrown.x, y: thrown.y, goes: thrown.goes });
       if (count >= GRENADES_MAX || now < thrown.at) continue;
       if (!visible(thrown.x, thrown.y) && !visible(thrown.x0, thrown.y0)) continue;
       const thrower = unitById(world, thrown.by);
@@ -110,17 +139,23 @@ export class GrenadeView {
         x = mm(thrown.x);
         y = 0.11;
         z = mm(thrown.y);
+      } else if (now >= thrown.touch) {
+        // rolling on from where it came down, two bounces, the second half as high
+        const t = (now - thrown.touch) / Math.max(1, thrown.lands - thrown.touch);
+        const rolled = Math.hypot(thrown.x - thrown.downX, thrown.y - thrown.downY) / 1000;
+        x = mm(thrown.downX + (thrown.x - thrown.downX) * t);
+        z = mm(thrown.downY + (thrown.y - thrown.downY) * t);
+        y = 0.11 + bounceHeight(t, Math.min(BOUNCE_MAX, rolled * BOUNCE_PER_METRE));
       } else {
-        // a parabola from hand to ground, highest in the middle
-        const t = (now - thrown.at) / Math.max(1, thrown.lands - thrown.at);
-        const length = Math.hypot(thrown.x - thrown.x0, thrown.y - thrown.y0) / 1000;
-        x = mm(thrown.x0 + (thrown.x - thrown.x0) * t);
-        z = mm(thrown.y0 + (thrown.y - thrown.y0) * t);
+        // a parabola from hand to where it comes down, highest in the middle
+        const t = (now - thrown.at) / Math.max(1, thrown.touch - thrown.at);
+        const length = Math.hypot(thrown.downX - thrown.x0, thrown.downY - thrown.y0) / 1000;
+        x = mm(thrown.x0 + (thrown.downX - thrown.x0) * t);
+        z = mm(thrown.y0 + (thrown.downY - thrown.y0) * t);
         y = startY * (1 - t) + 0.11 * t + 4 * Math.max(ARC_MIN, length * ARC_PER_METRE) * t * (1 - t);
       }
-      // frags are olive, smoke grenades grey
       this.bodies.setMatrixAt(count, scratch.matrix.compose(scratch.pos.set(x, y, z), scratch.quat.identity(), scratch.scale.set(1, 1, 1)));
-      this.bodies.setColorAt(count++, scratch.color.setHex(thrown.kind === FRAG ? 0x56683e : 0x9aa0a8));
+      this.bodies.setColorAt(count++, scratch.color.setHex(BODY_COLOURS[thrown.kind] ?? BODY_COLOURS[FRAG]));
     }
     this.bodies.count = count;
     markInstancesChanged(this.bodies);
@@ -170,29 +205,34 @@ export class GrenadeView {
       newest = Math.max(newest, incident.id);
       // only fresh ones: a restored save shouldn't replay old explosions
       if (world.tick - incident.tick > 2 || !visible(incident.x, incident.y)) continue;
+      const white = this.flashSpots.some((spot) => spot.x === incident.x && spot.y === incident.y && Math.abs(spot.goes - incident.tick) <= 2);
       const i = this.nextBlast++ % BLASTS;
       this.blastAt.set([mm(incident.x), 1.2, mm(incident.y)], i * 3);
       this.blastAge[i] = 0;
+      this.blastWhite[i] = white ? 1 : 0;
       const light = this.lights[this.nextLight++ % this.lights.length];
       light.position.set(mm(incident.x), 2, mm(incident.y));
-      light.intensity = BLAST_BRIGHTNESS;
+      light.color.setHex(white ? 0xf0f4ff : 0xffb060);
+      light.intensity = BLAST_BRIGHTNESS * (white ? FLASH_BRIGHTNESS : 1);
+      light.userData.peak = light.intensity;
     }
     this.lastBlastId = newest;
   }
 
   /** Every frame: grow and fade the flashes, dim the lights, face the sprites to the camera. */
   animate(dt: number): void {
-    for (const light of this.lights) if (light.intensity > 0) light.intensity = Math.max(0, light.intensity - dt * (BLAST_BRIGHTNESS / BLAST_LIGHT_LIFE));
+    for (const light of this.lights) if (light.intensity > 0) light.intensity = Math.max(0, light.intensity - dt * ((light.userData.peak ?? BLAST_BRIGHTNESS) / BLAST_LIGHT_LIFE));
     let count = 0;
     for (let i = 0; i < BLASTS; i++) {
       const age = this.blastAge[i];
       if (age >= BLAST_LIFE) continue;
       this.blastAge[i] = age + dt;
       const life = 1 - age / BLAST_LIFE;
-      const size = BLAST_SIZE * (0.5 + 0.7 * (1 - life));
+      const white = this.blastWhite[i] === 1;
+      const size = BLAST_SIZE * (white ? FLASH_SIZE : 1) * (0.5 + 0.7 * (1 - life));
       scratch.pos.set(this.blastAt[i * 3], this.blastAt[i * 3 + 1], this.blastAt[i * 3 + 2]);
       this.blastSprites.setMatrixAt(count, scratch.matrix.compose(scratch.pos, this.view.cameraQuat, scratch.scale.set(size, size, 1)));
-      this.blastSprites.setColorAt(count++, scratch.color.setRGB(life, 0.8 * life, 0.5 * life));
+      this.blastSprites.setColorAt(count++, white ? scratch.color.setRGB(life, life, life) : scratch.color.setRGB(life, 0.8 * life, 0.5 * life));
     }
     this.blastSprites.count = count;
     if (count) markInstancesChanged(this.blastSprites);

@@ -1,5 +1,6 @@
 // The small screen-facing marks drawn over a fighter's head: health bar, ammo or reload strip
-// under it, a cover mark and a suspicion mark to its left, and a pinned-down mark to its right.
+// under it, a cover mark and a suspicion mark to its left, and a pinned-down mark (white while dazed)
+// to its right.
 // All of them are instances of two meshes (a dark backing and a coloured fill), so hundreds
 // of units cost two draw calls. Each frame starts at index 0 and every mark returns the next
 // free index; whatever is past the last index isn't drawn.
@@ -140,11 +141,12 @@ export class OverheadMarks {
     this.place(this.next++, -(BAR_WIDTH / 2 + 0.16), 0.14, 0.1 + grow, meter >= AWARE.know ? 0xff8a2a : 0xffc040, 0.2, 0.16 + grow);
   }
 
-  /** Pinned-down tick right of the bar: a violet mark that grows with suppression. */
-  pinned(suppression: number): void {
+  /** Pinned-down tick right of the bar: a violet mark that grows with suppression, or a
+   *  full-size white one while dazed by a flashbang. */
+  pinned(suppression: number, dazed = false): void {
     if (this.next + 1 > this.capacity) return;
-    const fraction = suppression / SUPPRESS.max;
+    const fraction = dazed ? 1 : suppression / SUPPRESS.max;
     const grow = 0.26 * fraction;
-    this.place(this.next++, BAR_WIDTH / 2 + 0.16, 0.14, 0.1 + grow, fraction > 0.7 ? 0xe080ff : 0xa070d0, 0.2, 0.16 + grow);
+    this.place(this.next++, BAR_WIDTH / 2 + 0.16, 0.14, 0.1 + grow, dazed ? 0xffffff : fraction > 0.7 ? 0xe080ff : 0xa070d0, 0.2, 0.16 + grow);
   }
 }

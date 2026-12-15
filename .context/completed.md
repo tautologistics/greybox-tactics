@@ -1,5 +1,10 @@
 # Completed
 
+- 2026-12-15: Flashbangs (Flash, Shift+V): agents carry 2; they go off 1.5 s
+  after stopping and daze everyone within 9 m with a clear line for up to 4 s
+  (no aim, no throw, pinned; white mark, white flash). Every grenade now
+  bounces and rolls on up to 20% of the throw before it lands
+  (test/grenades.test.ts, 17 tests).
 - 2026-12-15: Grenades and smoke: agents carry 2 frags and 2 smoke grenades
   (Frag Shift+X, Smoke Shift+C), about a third of gang members a frag they lob at agents
   they just lost sight of; frags arc over low cover, hurt within 5 m unless

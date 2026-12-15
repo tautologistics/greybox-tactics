@@ -198,8 +198,10 @@ export function refreshButtons(): void {
   $('patrolBtn').classList.toggle('on', game.dutyArmed === 3);
   $('fragBtn').classList.toggle('on', game.throwArmed === 1);
   $('smokeBtn').classList.toggle('on', game.throwArmed === 2);
+  $('flashBtn').classList.toggle('on', game.throwArmed === 3);
   $('fragBtn').textContent = selected.size ? `Frag ${grenadesLeft(1)}` : 'Frag';
   $('smokeBtn').textContent = selected.size ? `Smoke ${grenadesLeft(2)}` : 'Smoke';
+  $('flashBtn').textContent = selected.size ? `Flash ${grenadesLeft(3)}` : 'Flash';
   $('pausedBar').classList.toggle('show', game.paused);
   syncExitBtn();
   $('pauseBtn').classList.toggle('on', game.paused);
@@ -299,6 +301,7 @@ export function setupControls(): void {
   $('patrolBtn').addEventListener('click', () => armDuty(3));
   $('fragBtn').addEventListener('click', () => armThrow(1));
   $('smokeBtn').addEventListener('click', () => armThrow(2));
+  $('flashBtn').addEventListener('click', () => armThrow(3));
   $('resumeBtn').addEventListener('click', () => setPaused(false));
   $('spacingBtn').addEventListener('click', () => {
     game.spacingIdx = (game.spacingIdx + 1) % SPACINGS.length;

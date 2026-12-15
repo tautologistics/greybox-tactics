@@ -1,10 +1,11 @@
-// Grenades: throwing frags and smoke at a spot, their flight and landing,
-// people running clear of a landed frag, the blast, smoke clouds coming and
-// going, and gang members lobbing a frag at agents who ducked out of sight.
+// Grenades: throwing frags, smoke and flashbangs at a spot, their flight and
+// landing, people running clear of a landed frag, the blast, a flashbang's
+// daze, smoke clouds coming and going, and gang members lobbing a frag at
+// agents who ducked out of sight.
 // The tick's grenade pass runs just before combat, so a cloud that starts this
 // tick already blocks this tick's shots.
 
-import { AWARE, GRENADE, POLICE_RESPONSE, SMOKE, SUPPRESS } from '../content/combat.ts';
+import { AWARE, FLASH, GRENADE, POLICE_RESPONSE, SMOKE, SUPPRESS } from '../content/combat.ts';
 import { VEHICLE } from '../content/vehicles.ts';
 import { EV_BOOM, carDamage } from './carDamage.ts';
 import { addEvent } from './civilians.ts';
@@ -19,7 +20,8 @@ import { nextInt } from './rng.ts';
 import { unitById } from './spawning.ts';
 import { AGENT, CIVILIAN, CIV_RUN, HOSTILE, POLICE, type Unit } from './unit.ts';
 import { onCar } from './vehicle.ts';
-import { FRAG, type World } from './worldState.ts';
+import { smokeBlocks } from './smoke.ts';
+import { FLASHBANG, FRAG, SMOKE_GRENADE, type World } from './worldState.ts';
 
 /** Where a grenade thrown from (x0, y0) on a floor this high (decimetres) at
  *  (x, y) comes down: (x, y) itself, or, if something taller than GRENADE.over
@@ -72,6 +74,49 @@ export function landingSpot(world: World, x0: number, y0: number, floor: number,
 }
 
 const spot = { x: 0, y: 0 };
+const rest = { x: 0, y: 0 };
+
+/** Where a grenade that came down at (x0, y0) rolling toward (x, y) stops:
+ *  there, or short of the first tile it can't roll onto (anything blocked:
+ *  a crate, car, wall or building), in the middle of the last open tile it
+ *  reached, or where it came down if that was the first. Writes to `out`. */
+export function rollTo(world: World, x0: number, y0: number, x: number, y: number, out: { x: number; y: number }): void {
+  const map = world.map;
+  let tx = tileOf(x0);
+  let ty = tileOf(y0);
+  const tx1 = tileOf(x);
+  const ty1 = tileOf(y);
+  const dx = Math.abs(tx1 - tx);
+  const dy = -Math.abs(ty1 - ty);
+  const sx = tx < tx1 ? 1 : -1;
+  const sy = ty < ty1 ? 1 : -1;
+  let err = dx + dy;
+  out.x = x0;
+  out.y = y0;
+  let first = true;
+  for (;;) {
+    if (!first) {
+      if (!inBounds(map, tx, ty) || map.blocked[ty * map.w + tx]) return;
+      out.x = tileCenter(tx);
+      out.y = tileCenter(ty);
+    }
+    if (tx === tx1 && ty === ty1) {
+      out.x = x;
+      out.y = y;
+      return;
+    }
+    first = false;
+    const e2 = 2 * err;
+    if (e2 >= dy) {
+      err += dy;
+      tx += sx;
+    }
+    if (e2 <= dx) {
+      err += dx;
+      ty += sy;
+    }
+  }
+}
 
 /** (x, y) brought within GRENADE.range of the thrower, along the same line. */
 function inReach(unit: Unit, x: number, y: number): [number, number] {
@@ -82,7 +127,12 @@ function inReach(unit: Unit, x: number, y: number): [number, number] {
 
 /** Can throw at all: alive, carrying one of that kind, not riding. */
 export function canThrow(unit: Unit, kind: number): boolean {
-  return unit.hp > 0 && unit.ride === 0 && (kind === FRAG ? unit.frags : unit.smokes) > 0;
+  return unit.hp > 0 && unit.ride === 0 && unit.dazed === 0 && carried(unit, kind) > 0;
+}
+
+/** How many grenades of this kind the unit carries. */
+export function carried(unit: Unit, kind: number): number {
+  return kind === FRAG ? unit.frags : kind === FLASHBANG ? unit.flashes : unit.smokes;
 }
 
 /**
@@ -101,11 +151,21 @@ export function throwGrenade(world: World, unit: Unit, kind: number, x: number, 
     y += nextInt(world.rng, 2 * off + 1) - off;
   }
   if (!landingSpot(world, unit.x, unit.y, floorOf(world, unit), x, y, spot)) return false;
+  // it bounces and rolls on a little, mostly the way it was thrown
+  const thrown = dist(unit.x, unit.y, spot.x, spot.y);
+  const roll = idiv(thrown * GRENADE.roll * (1 + nextInt(world.rng, 3)), 300);
+  const [ax, ay] = normalize(spot.x - unit.x, spot.y - unit.y);
+  const side = nextInt(world.rng, 51) - 25;
+  const ex = spot.x + idiv(ax * roll, ONE) - idiv(ay * idiv(roll * side, 100), ONE);
+  const ey = spot.y + idiv(ay * roll, ONE) + idiv(ax * idiv(roll * side, 100), ONE);
+  rollTo(world, spot.x, spot.y, ex, ey, rest);
   if (kind === FRAG) unit.frags--;
+  else if (kind === FLASHBANG) unit.flashes--;
   else unit.smokes--;
   const at = world.tick + GRENADE.windup;
-  const lands = at + Math.max(6, idiv(dist(unit.x, unit.y, spot.x, spot.y), Math.max(1, GRENADE.speed)));
-  world.throws.push({ id: world.nextThrow++, kind, by: unit.id, x0: unit.x, y0: unit.y, x: spot.x, y: spot.y, at, lands, goes: kind === FRAG ? lands + GRENADE.fuse : lands });
+  const touch = at + Math.max(6, idiv(thrown, Math.max(1, GRENADE.speed)));
+  const lands = touch + idiv(dist(spot.x, spot.y, rest.x, rest.y), Math.max(1, GRENADE.rollSpeed));
+  world.throws.push({ id: world.nextThrow++, kind, by: unit.id, x0: unit.x, y0: unit.y, downX: spot.x, downY: spot.y, touch, x: rest.x, y: rest.y, at, lands, goes: kind === FRAG ? lands + GRENADE.fuse : kind === FLASHBANG ? lands + FLASH.fuse : lands });
   if (!unit.reloading) unit.cooldown = Math.max(unit.cooldown, GRENADE.windup);
   if (!unit.moving || unit.hold) {
     const [fx, fy] = normalize(spot.x - unit.x, spot.y - unit.y);
@@ -115,7 +175,7 @@ export function throwGrenade(world: World, unit: Unit, kind: number, x: number, 
     }
   }
   unit.busyTick = world.tick;
-  if (kind === FRAG && unit.kind !== POLICE) unit.wanted = world.tick + POLICE_RESPONSE.wanted;
+  if (kind !== SMOKE_GRENADE && unit.kind !== POLICE) unit.wanted = world.tick + POLICE_RESPONSE.wanted;
   return true;
 }
 
@@ -204,6 +264,26 @@ function blast(world: World, x: number, y: number, by: number): void {
   }
 }
 
+/** A flashbang goes off at (x, y): a bang heard as far as an explosion, and
+ *  everyone on the street within FLASH.radius who has a clear line to it is
+ *  dazed, longer the closer they are, and pinned down. */
+function flashbang(world: World, x: number, y: number, by: number): void {
+  const thrower = unitById(world, by);
+  if (EV_BOOM >= 0) addEvent(world, EV_BOOM, x, y, !thrower || thrower.kind !== POLICE);
+  const tx = tileOf(x);
+  const ty = tileOf(y);
+  for (const unit of world.units) {
+    if (unit.hp <= 0 || unit.ride || unit.layer) continue;
+    const distance = dist(unit.x, unit.y, x, y);
+    if (distance >= FLASH.radius || !blastReaches(world, tx, ty, tileOf(unit.x), tileOf(unit.y)) || smokeBlocks(world, x, y, unit.x, unit.y)) continue;
+    const ticks = FLASH.ticks - idiv(FLASH.ticks * (100 - FLASH.edge) * distance, 100 * FLASH.radius);
+    unit.dazed = Math.max(unit.dazed, ticks);
+    unit.supp = Math.min(SUPPRESS.max, unit.supp + FLASH.suppress);
+    unit.target = 0;
+    unit.outUntil = 0;
+  }
+}
+
 /** The tick's grenade pass: people scatter from frags that have just landed,
  *  frags go off, smoke grenades start their clouds, and clouds clear. */
 export function grenadeStep(world: World): void {
@@ -213,6 +293,7 @@ export function grenadeStep(world: World): void {
     if (thrown.kind === FRAG && world.tick === thrown.lands + GRENADE.react && thrown.goes > world.tick) scatterFrom(world, thrown.x, thrown.y);
     if (world.tick !== thrown.goes) continue;
     if (thrown.kind === FRAG) blast(world, thrown.x, thrown.y, thrown.by);
+    else if (thrown.kind === FLASHBANG) flashbang(world, thrown.x, thrown.y, thrown.by);
     else world.clouds.push({ id: thrown.id, x: thrown.x, y: thrown.y, at: world.tick, until: world.tick + SMOKE.ticks });
   }
   world.throws = world.throws.filter((thrown) => thrown.goes > world.tick);
@@ -281,6 +362,7 @@ export function restock(world: World): void {
     if (unit.kind !== AGENT) continue;
     unit.frags = GRENADE.agent;
     unit.smokes = SMOKE.agent;
+    unit.flashes = FLASH.agent;
   }
 }
 

@@ -515,21 +515,22 @@ Code: `src/sim/nerve.ts` nerveOf, pinsAt, pinned, peekEvery, lookFor, holdsBack,
 
 ## Grenades and smoke
 
-Two kinds of hand grenade: frags, which explode, and smoke grenades, which make a cloud no one can see or shoot through.
+Three kinds of hand grenade: frags, which explode, smoke grenades, which make a cloud no one can see or shoot through, and flashbangs, which daze everyone who sees the flash.
 
 Who carries them:
-- Each agent sets out with 2 frags (**tunable** `GRENADE.agent`, Tuning > Weapons > Grenades > "Frags per agent") and 2 smoke grenades (**tunable** `SMOKE.agent`, Tuning > Weapons > Smoke > "Smoke grenades per agent"). Thrown ones are gone; nothing refills them in a city. The testing ground's Restock grenades button sets every agent back to those numbers (chapter 7).
-- A gang member carries one frag if (unit id × 7) modulo 100 is below 35 (**tunable** `GRENADE.gangPct`, Tuning > Weapons > Grenades > "Gang members carrying one"), so about a third do. They carry no smoke.
+- Each agent sets out with 2 frags (**tunable** `GRENADE.agent`, Tuning > Weapons > Grenades > "Frags per agent"), 2 smoke grenades (**tunable** `SMOKE.agent`, Tuning > Weapons > Smoke > "Smoke grenades per agent") and 2 flashbangs (**tunable** `FLASH.agent`, Tuning > Weapons > Flashbang > "Flashbangs per agent"). Thrown ones are gone; nothing refills them in a city. The testing ground's Restock grenades button sets every agent back to those numbers (chapter 7).
+- A gang member carries one frag if (unit id × 7) modulo 100 is below 35 (**tunable** `GRENADE.gangPct`, Tuning > Weapons > Grenades > "Gang members carrying one"), so about a third do. They carry no smoke and no flashbangs.
 - Officers carry none.
 - A dead unit's grenades are lost with it; they are not dropped.
 
 The throw (src/sim/grenades.ts, throwGrenade):
-1. Anyone alive, not riding a car or train, with one of that kind can throw, from the ground or a roof.
+1. Anyone alive, not riding a car or train, not dazed, with one of that kind can throw, from the ground or a roof.
 2. A spot further than 22 m (**tunable** `GRENADE.range`, Tuning > Weapons > Grenades > "Throw range") is brought in to 22 m along the same line.
 3. Scatter: the spot moves by a random amount up to 12% of the throw's distance in x and, separately, in y (**tunable** `GRENADE.scatter`, "Lands off the spot by up to"). At 20 m that is up to 2.4 m each way.
-4. The flight: tile by tile from the thrower to the spot, the grenade sails over anything blocked that is no more than 3 m above the thrower's floor (**fixed** `GRENADE.over`, 30 dm): crates, cars, low walls, a single container. The first taller thing stops it, and it drops in the last open tile before it (at that tile's centre). If the spot's own tile is open it lands on the spot exactly. It only ever lands on the street (ground level), never on a roof or walkway. If no open tile lies on the way, there is no throw.
-5. The grenade is used up. It leaves the hand 0.7 s after the order (**fixed** `GRENADE.windup`, 14 ticks); the thrower can't fire meanwhile (its gun's cooldown is set to at least that, unless it is reloading). It flies at 12 m/s (**fixed** `GRENADE.speed`, 600 mm a tick), at least 0.3 s.
-6. A thrower standing still or held turns to face the spot. Throwing a frag makes a non-officer wanted, as firing does (chapter 5). A smoke grenade does not.
+4. The flight: tile by tile from the thrower to the spot, the grenade sails over anything blocked that is no more than 3 m above the thrower's floor (**fixed** `GRENADE.over`, 30 dm): crates, cars, low walls, a single container. The first taller thing stops it, and it comes down in the last open tile before it (at that tile's centre). If the spot's own tile is open it comes down on the spot exactly. It only ever comes down on the street (ground level), never on a roof or walkway. If no open tile lies on the way, there is no throw.
+5. Bounce and roll (src/sim/grenades.ts, rollTo): from where it came down it rolls on by a random third, two thirds or all of 20% of the distance it was thrown (**tunable** `GRENADE.roll`, Tuning > Weapons > Grenades > "Rolls on up to"), along the line of the throw and turned up to a quarter of that distance to either side (**fixed**, ±25%). It rolls tile by tile and stops in the middle of the last open tile before anything blocked (a crate, car, wall or building); if the very next tile is blocked it stays where it came down. Every kind rolls, smoke and flashbangs too.
+6. The grenade is used up. It leaves the hand 0.7 s after the order (**fixed** `GRENADE.windup`, 14 ticks); the thrower can't fire meanwhile (its gun's cooldown is set to at least that, unless it is reloading). It flies at 12 m/s (**fixed** `GRENADE.speed`, 600 mm a tick), at least 0.3 s, then rolls at 4 m/s (**tunable** `GRENADE.rollSpeed`, "Rolling speed"). It lands where it stops: every "after it lands" below counts from then.
+7. A thrower standing still or held turns to face the spot. Throwing a frag or a flashbang makes a non-officer wanted, as firing does (chapter 5). A smoke grenade does not.
 
 Who throws, and when:
 - Agents only on the player's order (chapter 7): of the selected agents, the one nearest the spot that has one of that kind throws a single grenade.
@@ -543,16 +544,24 @@ A frag landing:
   - Every car not yet a wreck within 5 m plus half a car's length, or with the grenade on it, takes 120 (**tunable** `GRENADE.cars`, "Damage to cars") scaled the same way (chapter 6).
   - It makes an explosion event at the spot, heard like a car blowing up: crowds flee and police may be called (reported unless an officer threw it).
 
+A flashbang landing (src/sim/grenades.ts, flashbang):
+- 1.5 s after it lands (**tunable** `FLASH.fuse`, Tuning > Weapons > Flashbang > "Goes off after landing") it goes off. Nobody runs from it first.
+- It hurts no one and damages no car. It makes an explosion event at the spot, heard like a frag: crowds flee and police may be called (reported unless an officer threw it).
+- Everyone alive at ground level on foot within 9 m (**tunable** `FLASH.radius`, "Dazes everyone within") is dazed if nothing blocked stands on any tile strictly between the flashbang's tile and theirs and no smoke cloud lies across the line between: friend or foe, the thrower included. Which way they face doesn't matter. People on roofs, walkways and in cars aren't touched.
+- Dazed for 4 s (**tunable** `FLASH.ticks`, "Dazed for", 80 ticks) right at it, down evenly to 40% of that (**tunable** `FLASH.edge`, "At the edge, dazed for") at the edge of its reach. A second flash sets the longer of the two, not the sum.
+- Each one dazed gains 60 suppression (**tunable** `FLASH.suppress`, "Suppression"), up to the maximum, and drops its target and any look out from cover.
+- While dazed (src/sim/fighting.ts, resolveCombat; src/sim/nerve.ts, pinned): no target and no shot, whatever its nerve; it can't throw; it counts as pinned down; and its suppression doesn't wear off. Once the daze runs out, suppression wears off as usual.
+
 A smoke grenade landing makes a cloud at once (src/sim/smoke.ts):
 - It spreads from nothing to 4.5 m radius (**tunable** `SMOKE.radius`, "Cloud radius") over 1.5 s (**fixed** `SMOKE.grow`, 30 ticks) and is gone 25 s after landing (**tunable** `SMOKE.ticks`, "Cloud lasts"). Its last 3 s (**fixed** `SMOKE.thin`, 60 ticks) it is thinning and blocks nothing.
 - While it blocks, no line that passes within its radius is clear: no one sees, aims or fires into it, out of it or through it, whatever their height (a roof sniper can't shoot over it). That covers target choice, line of fire, leaning out to look, and the squad's sight (the fog), which stops at the first tile inside a cloud.
 - It doesn't hurt anyone or slow anyone down.
 
-Drawing (src/client/view/grenades.ts): a grenade flies on a high arc from the thrower's hand and then lies on the ground until it goes off; an explosion (a grenade's or a car's) gives a large flash and a burst of light; a cloud is a cluster of grey puffs that swells as it spreads and shrinks away as it thins. With fog on, those out of the squad's sight aren't drawn; a cloud counts as in sight if its centre or any point just outside its edge is, since the squad can't see into it.
+Drawing (src/client/view/grenades.ts): a grenade flies on a high arc from the thrower's hand to where it comes down, bounces twice (the second half as high) as it rolls on to where it stops, and lies there until it goes off. Frags are olive, smoke grenades grey, flashbangs pale blue-white. An explosion (a grenade's or a car's) gives a large orange flash and a burst of light; a flashbang's is white, 1.6 times bigger and 2.5 times brighter. A dazed unit's pinned-down mark shows full size and white (src/client/view/overheadMarks.ts); a cloud is a cluster of grey puffs that swells as it spreads and shrinks away as it thins. With fog on, those out of the squad's sight aren't drawn; a cloud counts as in sight if its centre or any point just outside its edge is, since the squad can't see into it.
 
-Why (decisions.md, 2026-12-15 "Grenades and smoke"): grenades and smoke "give suppression, cover and flanking real tools", and were first in the arsenal plan.
+Why (decisions.md, 2026-12-15 "Grenades and smoke"): grenades and smoke "give suppression, cover and flanking real tools", and were first in the arsenal plan. Flashbangs and rolling (decisions.md, 2026-12-15 "Flashbangs; every grenade bounces and rolls"): Chris approved flashbangs that throw like grenades and daze anyone in sight of the flash, and asked that "with all thrown items, there should be some bounces and some potential rolling".
 
-Code: `src/content/combat.ts` GRENADE, SMOKE; `src/sim/grenades.ts`; `src/sim/smoke.ts`; `src/sim/lineOfFire.ts` and `src/sim/vision.ts` (smoke blocking); `src/sim/gangs.ts` (gang throws).
+Code: `src/content/combat.ts` GRENADE, SMOKE, FLASH; `src/sim/grenades.ts`; `src/sim/smoke.ts`; `src/sim/lineOfFire.ts` and `src/sim/vision.ts` (smoke blocking); `src/sim/gangs.ts` (gang throws).
 
 ## Fire here at a bare spot
 

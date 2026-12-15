@@ -10,7 +10,7 @@ export { TICK_HZ, TICK_MS, AGENT, CIVILIAN, HOSTILE, POLICE, AGENT_RADIUS, CIV_R
 export type { Unit } from './unit.ts';
 export { LEG } from './commands.ts';
 export type { MoveCmd, LootCmd, HoldCmd, StopCmd, SpawnCmd, EventCmd, StanceCmd, PickupCmd, AttackCmd, DutyCmd, EnterCmd, BoardCmd, ExitCmd, PlaceCmd, PostureCmd, ClearCmd, ThrowCmd, RestockCmd, Command } from './commands.ts';
-export { FRAG, SMOKE_GRENADE } from './worldState.ts';
+export { FLASHBANG, FRAG, SMOKE_GRENADE } from './worldState.ts';
 export { MISSION_RUNNING, MISSION_EXTRACT, MISSION_WON, MISSION_LOST, EXTRACT_RADIUS, MISSION_GUARDS, TARGET_HP_PCT, POSTURES } from './worldState.ts';
 export type { Drop, Shot, Incident, WorldOptions, SquadMember, Mission, PoliceSquad, Dispatch, World, EmsCall, Warn, Zone, Heat, Throw, Cloud } from './worldState.ts';
 export { createWorld, unitById, allAgents as agents } from './spawning.ts';

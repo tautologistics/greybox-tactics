@@ -3,7 +3,7 @@
 // same city.
 
 import { AGENT_BUILDS } from '../content/agents.ts';
-import { DEFAULT_STANCE, GRENADE, LOOKOUT, PACE, SMOKE } from '../content/combat.ts';
+import { DEFAULT_STANCE, FLASH, GRENADE, LOOKOUT, PACE, SMOKE } from '../content/combat.ts';
 import { refreshVision } from './awareness.ts';
 import { applyBuild, equipNextWeapon, fullMags } from './loadout.ts';
 import { type GameMap, ROAD_PERIOD, ROAD_WIDTH, isBlocked, isRoad, nearestWalkable, tileCenter, tileOf } from './map.ts';
@@ -79,6 +79,8 @@ export function makeUnit(id: number, kind: number, x: number, y: number): Unit {
     cover: 0,
     frags: kind === AGENT ? GRENADE.agent : kind === HOSTILE && (id * 7) % 100 < GRENADE.gangPct ? 1 : 0,
     smokes: kind === AGENT ? SMOKE.agent : 0,
+    flashes: kind === AGENT ? FLASH.agent : 0,
+    dazed: 0,
     inv: [],
     pickup: 0,
     ammo: fullMags(),

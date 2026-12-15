@@ -164,7 +164,7 @@ export interface ClearCmd {
   what: 'gang' | 'police' | 'civ' | 'car';
 }
 
-/** Throw a grenade (kind 0 frag, 1 smoke) at a spot: of the agents named,
+/** Throw a grenade (kind 0 frag, 1 smoke, 2 flashbang) at a spot: of the agents named,
  *  the one carrying that kind who is nearest the spot throws it. */
 export interface ThrowCmd {
   t: 'throw';

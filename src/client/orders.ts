@@ -167,19 +167,19 @@ export function giveDuty(x: number, z: number, radius = 0): void {
   toast(`${DUTY_NAMES[duty]}: ${Math.round(ringRadius / 1000)} m ${duty === 1 ? 'zone' : 'ring'}${game.paused ? ' (paused: press ▶ to carry on)' : ''}`);
 }
 
-export const THROW_NAMES = ['', 'Frag', 'Smoke'];
+export const THROW_NAMES = ['', 'Frag', 'Smoke', 'Flashbang'];
 
-/** Grenades of this kind (1 frag, 2 smoke) the selected agents carry between them. */
+/** Grenades of this kind (1 frag, 2 smoke, 3 flashbang) the selected agents carry between them. */
 export function grenadesLeft(kind: number): number {
   let count = 0;
   for (const id of selected) {
     const unit = unitById(game.world, id);
-    if (unit && unit.kind === AGENT && unit.hp > 0) count += kind === 1 ? unit.frags : unit.smokes;
+    if (unit && unit.kind === AGENT && unit.hp > 0) count += kind === 1 ? unit.frags : kind === 3 ? unit.flashes : unit.smokes;
   }
   return count;
 }
 
-/** Arm a frag (1) or smoke (2) grenade: the next tap marks where it goes.
+/** Arm a frag (1), smoke (2) or flashbang (3): the next tap marks where it goes.
  *  Pressing the same again calls it off. */
 export function armThrow(kind: number): void {
   if (!selected.size) {
@@ -187,7 +187,7 @@ export function armThrow(kind: number): void {
     return;
   }
   if (game.throwArmed !== kind && !grenadesLeft(kind)) {
-    toast(`No ${THROW_NAMES[kind].toLowerCase()} grenades left`);
+    toast(`No ${kind === 3 ? 'flashbangs' : THROW_NAMES[kind].toLowerCase() + ' grenades'} left`);
     return;
   }
   game.throwArmed = game.throwArmed === kind ? 0 : kind;
@@ -213,7 +213,7 @@ export function giveThrow(x: number, z: number): void {
   scene.flashMarker(mm(px), mm(py));
   refreshButtons();
   // a paused game applies the order at once, so whether it went is known now
-  if (game.world.throws.length === before) toast(`Nobody selected can throw a ${THROW_NAMES[kind].toLowerCase()} grenade there`);
+  if (game.world.throws.length === before) toast(`Nobody selected can throw a ${kind === 3 ? "flashbang" : THROW_NAMES[kind].toLowerCase() + " grenade"} there`);
   else toast(`${THROW_NAMES[kind]} thrown${game.paused ? ' (paused: press ▶ to carry on)' : ''}`);
 }
 

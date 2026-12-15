@@ -29,7 +29,8 @@ export function pinsAt(unit: Unit): number {
 /** Pinned down: it stays in cover (no leaning out, to fire or to look) and
  *  doesn't push forward. */
 export function pinned(unit: Unit): boolean {
-  return unit.supp >= pinsAt(unit);
+  // dazed by a flashbang: down behind cover like someone pinned (FLASH)
+  return unit.dazed > 0 || unit.supp >= pinsAt(unit);
 }
 
 /** Ticks between looks out from cover with no shot to take. */

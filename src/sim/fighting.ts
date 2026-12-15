@@ -343,7 +343,9 @@ export function lookOut(world: World, unit: Unit): void {
 export function resolveCombat(world: World): void {
   if (world.shots.length) world.shots = world.shots.filter((shot) => world.tick - shot.tick < 6);
   for (const unit of world.units) {
-    if (unit.supp) unit.supp = Math.max(0, unit.supp - SUPPRESS.decay);
+    // suppression wears off, except while dazed by a flashbang (FLASH)
+    if (unit.dazed > 0) unit.dazed--;
+    else if (unit.supp) unit.supp = Math.max(0, unit.supp - SUPPRESS.decay);
     // back into cover: on the move, reloading, pinned down, dead or off the street
     if (unit.outUntil && (unit.moving || unit.reloading || unit.hp <= 0 || unit.layer || unit.ride || pinned(unit))) unit.outUntil = 0;
     if (unit.hp <= 0 || unit.weapon < 0) continue;
@@ -358,6 +360,11 @@ export function resolveCombat(world: World): void {
         unit.cooldown = 0;
         unit.reloading = 0;
       }
+      continue;
+    }
+    // dazed by a flashbang: can't see to aim, so no target and no shot
+    if (unit.dazed > 0) {
+      unit.target = 0;
       continue;
     }
     const target = pickTarget(world, unit);

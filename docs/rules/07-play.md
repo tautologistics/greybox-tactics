@@ -302,7 +302,7 @@ Placing. Press a kind to arm it (pressed again, or Esc, disarms); while armed, e
 
 Nerve ("Nerve of the squads you place next" row: Side's, Cautious, Careful, Steady, Bold, Reckless; the picked one lit; Side's to start, not kept between visits). Gang, Police and Police car placements made while a step is picked give every member of that squad exactly that nerve (0, 25, 50, 75 or 100), with no spread between members, so a test can put a whole squad at one end. With Side's they take their side's nerve from Tuning, each a little either side of it (chapter 3, Nerve). It changes only squads placed afterwards (decisions.md, 2026-12-15 "Charging and per-squad nerve").
 
-Restock grenades (button): every agent goes back to a full set of frags and smoke grenades (`GRENADE.agent`, `SMOKE.agent`; chapter 3, Grenades and smoke). A logged sim command (restock), so replays include it. Toast "Every agent has a full set of grenades again".
+Restock grenades (button): every agent goes back to a full set of frags, smoke grenades and flashbangs (`GRENADE.agent`, `SMOKE.agent`, `FLASH.agent`; chapter 3, Grenades and smoke). A logged sim command (restock), so replays include it. Toast "Every agent has a full set of grenades again".
 
 Every placement, posture change and clear is a logged sim command (place, posture, clear), so replays include them; a placement carries its nerve.
 
@@ -469,12 +469,12 @@ Move orders, waypoints and hold points:
 - Stop button or H: stop order for the selection.
 - Ordering agents riding a train toasts "Riders get off at the station nearest there, then walk".
 
-Grenades (Frag button or Shift+X, Smoke button or Shift+C; plain X and C stay Wedge and Column; src/client/orders.ts, armThrow, giveThrow):
+Grenades (Frag button or Shift+X, Smoke button or Shift+C, Flash button or Shift+V; plain X, C and V stay Wedge, Column and Box; src/client/orders.ts, armThrow, giveThrow):
 - With agents selected, the button arms that kind; the next tap or left click on the map throws one there instead of any other order. Pressing it again, or Esc, calls it off. Arming a grenade turns off Route mode and any armed location order or box select, and arming a location order calls the grenade off.
-- With nobody selected, pressing one toasts "Select agents first". With none of that kind among the selected agents, "No frag grenades left" or "No smoke grenades left".
+- With nobody selected, pressing one toasts "Select agents first". With none of that kind among the selected agents, "No frag grenades left", "No smoke grenades left" or "No flashbangs left".
 - A tap on (or within 1.6 m of) a visible gang member or officer throws at that person's feet; otherwise at the ground point under the pointer. One grenade per tap, thrown by the selected agent nearest the spot who has one (chapter 3).
-- Toast "Frag thrown" or "Smoke thrown" (with "(paused: press ▶ to carry on)" while paused), or "Nobody selected can throw a frag grenade there" when no one could (all out, riding, or no way to land it).
-- The buttons read "Frag N" and "Smoke N", N being how many the selected living agents carry between them, and are lit while armed.
+- Toast "Frag thrown", "Smoke thrown" or "Flashbang thrown" (with "(paused: press ▶ to carry on)" while paused), or "Nobody selected can throw a frag grenade there" (or a smoke grenade, or a flashbang) when no one could (all out, riding, or no way to land it).
+- The buttons read "Frag N", "Smoke N" and "Flash N", N being how many the selected living agents carry between them, and are lit while armed.
 
 Facing and width:
 - Touch: press and hold 380 ms (a short vibration where supported) on the ground with agents selected, then drag: an arrow sets the facing; further out it sets the width (7.7). Release sends. Not available while a location order is armed.
@@ -517,7 +517,7 @@ Keyboard summary (keys are ignored while typing in a box, and while Ctrl or Cmd 
 | Alt+Shift+1..4, Alt+Shift+0 | Put selection in subgroup / take it out |
 | U | Selection to next subgroup |
 | Z X C V B | Line, wedge, column, box, spread |
-| Shift+X, Shift+C | Arm a frag / smoke grenade |
+| Shift+X, Shift+C, Shift+V | Arm a frag / smoke grenade / flashbang |
 | G | Cycle spacing |
 | T | Arrive together on/off |
 | H | Stop |
