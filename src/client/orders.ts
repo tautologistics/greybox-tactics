@@ -10,7 +10,7 @@ import { settings } from './settings.ts';
 import { mm } from './view/kit.ts';
 import { toast } from './status.ts';
 import { $ } from './dom.ts';
-import { NERVE_STEPS, WEAPONS, STANCES } from '../content/combat.ts';
+import { DUTY, NERVE_STEPS, WEAPONS, STANCES } from '../content/combat.ts';
 import { refreshButtons, setRoute } from './controls.ts';
 import { carAt, enterCar } from './boarding.ts';
 import { lootAtSpot, openLoot } from './lootPanel.ts';
@@ -114,8 +114,11 @@ export function setNerve(nerve: number): void {
 
 export const DUTY_NAMES = ['', 'Fire here', 'Guard', 'Patrol'];
 
-/** Ring a plain tap gives each order, in mm; a press-and-drag sets it instead. */
-export const DUTY_DEFAULT_R = [0, 3000, 10000, 10000];
+/** Ring a plain tap gives each order, in mm, read live from the Tuning
+ *  panel's numbers (DUTY); a press-and-drag sets it instead. */
+export function dutyDefaultR(duty: number): number {
+  return [0, DUTY.fireRadius, DUTY.guardRadius, DUTY.patrolRadius][duty] ?? 0;
+}
 
 export const DUTY_MIN_R = 2000;
 
@@ -143,7 +146,7 @@ export function armDuty(duty: number): void {
 
 export function giveDuty(x: number, z: number, radius = 0): void {
   const duty = game.dutyArmed;
-  const ringRadius = radius || DUTY_DEFAULT_R[duty];
+  const ringRadius = radius || dutyDefaultR(duty);
   game.dutyArmed = 0;
   refreshButtons();
   // fire here on a target aims at where it stands

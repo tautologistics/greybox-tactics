@@ -192,7 +192,7 @@ A world holds, as plain data so it can be hashed and saved:
 - the two side postures for the testing ground (gangs, police), both "Normal" (1) by default;
 - diagnostic counters (path searches this tick and in total), not hashed.
 
-Group numbers: the hostile squads placed at creation are groups 1, 2, 3 and so on; gang backup squads start at group 900; police squads start at group 1000. Several systems tell gangs from police by whether the group is below 1000.
+Group numbers: the hostile squads placed at creation are groups 1, 2, 3 and so on; gang backup squads start at group 901 (900 is the mission's target and guards); police squads start at group 1000. Several systems tell gangs from police by whether the group is below 1000.
 
 Code: src/sim/worldState.ts (World, WorldOptions, POSTURES), src/sim/spawning.ts (createWorld).
 
@@ -405,7 +405,7 @@ At most one of each per city. Each records the tiles it covers.
 
 Measured over 20 seeds each: cities of 64 m and 80 m get only the civic square; 128 m cities always got a civic square and an arcology, a container yard in 19 of 20 and a night market in 8 of 20; 192 m and 256 m cities got a civic square, yard and night market in every seed and an arcology in all but one. The civic square landed on the spawn crossing's block in 20 of 40 seeds at 128 m, 9 of 40 at 192 m and 0 of 40 at 256 m, because a block scanned earlier usually wins the 1 in 9 roll first.
 
-Unclear from the code: the code comment in generateMap calls the spawn crossing's block "the plaza block", the README calls the civic square "the central plaza", and the decision log says landmarks are "one of each, the last three on cities of LANDMARK_BLOCKS 25+". In the code the civic square is usually not central on bigger cities, and a 128 m city often gets no night market (and occasionally no container yard).
+Unclear from the code: the code comment in generateMap calls the spawn crossing's block "the plaza block", and the decision log says landmarks are "one of each, the last three on cities of LANDMARK_BLOCKS 25+". In the code the civic square is usually not central on bigger cities, and a 128 m city often gets no night market (and occasionally no container yard).
 
 Why: from decisions 2026-12-13, Richer maps: "civic square (the plaza, plus a 14 m monument), arcology (hollow 25 m tower on the downtown block nearest the centre, columned hall, counters, four doors), container yard (an industrial long block if any, else a block), night market (the first lane)."
 

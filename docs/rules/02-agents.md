@@ -203,11 +203,11 @@ For each listed agent:
 - Calls off a walk to a car or a train.
 - Riding a car: the car's route is cleared (chapter 6); nothing else changes.
 - On foot: the route, waypoints, arrive-together group, attack pace cap and location order are cleared, the goal and goal facing are reset, and the agent's post becomes where it stands.
+- On foot, every standing order ends too: the attack order (focus and any chase after the target) and the fetch and the rest of the pick-up list. A stopped agent stays stopped; before 2026-12-15 it set off after its target again within 1 s, or on to the next gun on its list (decisions.md, 2026-12-15 "Clean-up of open points").
 
 What Stop does not touch:
-- An attack order. The agent keeps its focus and, if it has no shot, sets off after the target again within 1 s. Confirmed with a probe: an agent stopped mid-attack was walking toward its target again 25 ticks later.
 - Hold. A held agent stays held.
-- A pick-up list. If the agent was fetching a gun, the fetch ends the same tick (it is no longer walking) and the agent sets off for the next gun on its list. Confirmed with a probe.
+- The current target. With a shot it still fires from where it stands, as any idle agent would in its stance.
 
 Code: src/sim/orders.ts (applyCommand, case 'stop'); src/sim/loadout.ts (pickups).
 
@@ -261,16 +261,16 @@ Code: src/content/combat.ts (STANCES, DEFAULT_STANCE); src/sim/loadout.ts (setSt
 
 The target must exist, be alive, and be a gang member or an officer; otherwise the order does nothing. For each listed living agent:
 1. Its focus and current target become the enemy, and any location order and route legs are cleared.
-2. Pace cap: if more than one agent was ordered, each one's chase speed is capped at the top speed of the slowest living listed agent, so a fast agent does not arrive alone. The cap stays until a move, Stop, location order or car or train order clears it, so it also slows later chases such as walking back to the post. With one agent there is no cap.
+2. Pace cap: if more than one agent was ordered, each one's chase speed is capped at the top speed of the slowest living listed agent, so a fast agent does not arrive alone. The cap stays until the target is dead or gone, or a move, Stop, location order or car or train order clears it, so it never slows later moves such as walking back to the post (decisions.md, 2026-12-15 "Clean-up of open points"). With one agent there is no cap.
 3. If it can already hit the target (in range of its longest-reaching gun, with a clear line of fire) it stops where it is; otherwise it sets off toward the target.
 
 The attack order does not change the agent's post, so once the target is down the agent walks back (section 2.17). It does not end a Hold: a held agent keeps the order but does not move until released.
 
 While the focus lasts (each tick, section 2.13 step 6):
-- Target dead or gone: the focus ends; a chase in progress stops.
+- Target dead or gone: the focus and the pace cap end; a chase in progress stops.
 - Can hit it: if stepping into cover, it finishes that step. Otherwise any chase stops, and when standing still in a stance that seeks cover (Engage, Pursue), it looks for cover with a shot at the target, with no leash.
 - Cannot hit it: once a second (on its own staggered tick), if standing still or already chasing, it re-plans a route to where the target now is.
-- An attack order makes its target an enemy for this agent even when it otherwise would not be (an officer while the agent is not wanted), and Covert agents fire at it.
+- An attack order makes its target an enemy for this agent even when it otherwise would not be (an officer while the agent is not wanted), and Covert agents fire at it, and only at it: while they can't hit it they hold fire at everyone else (chapter 3, Choosing a target).
 
 Why: decisions.md, 2026-12-13 "Agent builds and loadouts": "Group attack orders cap each agent's chase speed at the slowest member's (Unit `pace`). Without it the scout ran ahead and was the first agent down in 19 of 30 bot missions." 2026-12-12 "Target choice": "An attack order overrides the score."
 
@@ -280,8 +280,8 @@ Code: src/sim/orders.ts (case 'attack'); src/sim/squad.ts (agentThink); src/sim/
 
 A duty order gives each listed living agent one of three location orders, with a point and a radius. For each agent it clears the attack focus, any fetch, the pace cap, route legs and any chase, and sets the patrol clock back. An unknown duty number clears the duty instead. Radius:
 - The command's radius, if it gives one.
-- Otherwise the content default: Fire here 3 m (**tunable** `DUTY.fireRadius`, Tuning > Agents > Location orders > "Fire here: zone on a tap"), Guard 12 m (**tunable** `DUTY.guardRadius`, "Guard: ring on a tap"), Patrol 10 m (**tunable** `DUTY.patrolRadius`, "Patrol: ring on a tap").
-- The client always sends a radius: a press and drag sets 2 to 40 m, and a plain tap sends 3 m for Fire here and 10 m for Guard and Patrol (**hard-coded** src/client/orders.ts, DUTY_DEFAULT_R, DUTY_MIN_R, DUTY_MAX_R). So the three "on a tap" tunables do not change what a player's tap gives; they apply only to commands sent without a radius (tests, scenarios).
+- Otherwise the content default: Fire here 3 m (**tunable** `DUTY.fireRadius`, Tuning > Agents > Location orders > "Fire here: zone on a tap"), Guard 10 m (**tunable** `DUTY.guardRadius`, "Guard: ring on a tap"), Patrol 10 m (**tunable** `DUTY.patrolRadius`, "Patrol: ring on a tap").
+- The client always sends a radius: a press and drag sets 2 to 40 m (**hard-coded** src/client/orders.ts, DUTY_MIN_R, DUTY_MAX_R), and a plain tap sends those three tunables as they stand when tapped (src/client/orders.ts, dutyDefaultR).
 
 A location order ends on any move, Stop, attack, pick-up, pick-up list, car or train order, or a new location order. While an agent has one, it decides nothing else on its own: no cover seeking, no helping squadmates, no closing in, no walking back to its post (section 2.13).
 
@@ -462,7 +462,7 @@ The leash (section 2.8) is measured from the post. Going back, checked twice a s
 - Not while it has a pick-up list, a fetch, or a target.
 - Not within 3 s (**tunable** `BACK_TO_POST.calm`, Tuning > Agents > Stances > "Goes back after a quiet") of last being hit, or of last having a target or firing.
 - Not if within 1.5 m of its post (**tunable** `BACK_TO_POST.slack`, Tuning > Agents > Stances > "Counts as at its spot within").
-- Otherwise it walks back as a chase, so a target in reach stops it. Its speed is capped by any attack pace cap still in force (section 2.9).
+- Otherwise it walks back as a chase, so a target in reach stops it. No attack pace cap applies: it ends with the target (section 2.9).
 
 This applies in every stance, Covert included, and to agents whose attack target is down. Agents on a location order, walking to a car or station, held or riding never go back this way.
 
@@ -474,15 +474,8 @@ Code: src/sim/unit.ts (setPost); src/sim/squad.ts (agentThink, backToPost); src/
 
 ## 2.18 Contradictions and open points found
 
-- The Tuning panel's "Fire here: zone on a tap", "Guard: ring on a tap" and "Patrol: ring on a tap" (`DUTY.fireRadius`, `DUTY.guardRadius`, `DUTY.patrolRadius`) do not affect the player's taps: the client always sends its own 3 m / 10 m / 10 m. `DUTY.guardRadius` is 12 m while the help, README and decisions.md all say a plain tap gives Guard 10 m, which is what the client sends.
 - Stance speed and weapon weight edits in the Tuning panel reach agents on the map only when their top speed is next recomputed (section 2.2).
-- The Covert leash tunable has no effect (section 2.8). Comments in cover.ts (seekShot: "Engage and Covert") and squad.ts (agentThink: "Engage and Covert only near the post") suggest Covert moves for cover or a shot; the code never lets it.
-- cover.ts says a Pursue bound goes "never past the effective range"; the code allows bounds down to half the best range, which matches decisions.md ("never closer than half that range").
-- In-game help and README say Covert "never ... moves on its own"; Covert agents still walk back to their post (section 2.17).
-- In-game help says Pursue "goes after any enemy it sees"; when idle it closes in only on gang members, not officers.
-- In-game help says agents walk back "once a fight is over (no target for 3 seconds)"; the code also needs 3 s with no hit taken.
-- Stop does not end an attack order, and Stop during a pick-up list sends the agent on to the next gun (section 2.6). Neither is mentioned in the help.
-- A Covert agent on Patrol never stops to fight, while the help and README say patrols "stop to fight".
+- The Covert leash tunable has no effect (section 2.8): Covert never moves for cover or a shot, so the leash is never read for it.
+- A Covert agent on Patrol never stops to fight (the help says so; whether it should is a design question in chapter 9).
 - Guard rings are centred on each guard's own standing point (up to 1.6 m off the tapped spot), not on the tapped spot.
-- The help's list of dropped-gun colours names six kinds, "green machine pistol" and "the gangs' cheap SMG", but there are five weapons; the gangs' gun is the machine pistol.
 - The pickup order does not exclude riders, and an enter order leaves a pick-up list dormant (section 2.11).

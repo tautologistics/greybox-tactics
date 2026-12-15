@@ -134,14 +134,14 @@ Build order (src/sim/spawning.ts, createWorld), all from the seeded random strea
 5. Gang squads: `opts.hostiles` gang members in squads of four at road crossings at least 45 m from the start (**hard-coded**, src/sim/spawning.ts, spawnHostiles). Each squad takes a random unused crossing, members 0.9 m off its centre on the four diagonals, and waits 2 to 12 s (40 + random 0..199 ticks) before first moving. Groups are numbered 1, 2, 3 ... The last squad is short if the count is not a multiple of four. If crossings run out, placing stops.
 6. The mission, if on (7.1).
 7. Guarded zones (src/sim/mission.ts, makeZones): first the mission compound at the target's post (if there is a mission); then gang hideouts. Hideouts go through the gang groups in number order (groups below 900) and give a zone, centred on the tile of the group's first member, to each group that will not get a lookout, until `opts.hideouts` zones are made. When lookouts are on, a group gets a lookout if its position in that order is a multiple of the lookout spacing (**tunable** `LOOKOUT.every`, Tuning > Gangs > Lookouts > "One lookout per this many squads", next city; built-in 2), so those groups are skipped.
-8. Rooftop lookouts, if on (src/sim/spawning.ts, postLookouts): the gang groups plus the mission group are sorted by number, and every `LOOKOUT.every`-th one from the first gets one rifleman-lookout on the nearest roof within reach, one lookout per roof (details in the gangs chapter).
+8. Rooftop lookouts, if on (src/sim/spawning.ts, postLookouts): the gang groups plus the mission group are sorted by number, and every `LOOKOUT.every`-th one from the first gets one lookout (a gang member with a machine pistol) on the nearest roof within reach, one lookout per roof (details in the gangs chapter).
 9. First vision pass.
 
 Consequences worth knowing:
 - With the client defaults (2 gang squads, 2 hideouts, lookouts on, mission on) only one gang hideout is made: group 1 gets a lookout and is skipped, group 2 becomes a hideout, and there is no third squad. Hideouts are limited to the squads that have no lookout. Checked by building seeds 1, 2, 3 and 7 with those settings: zones were always the compound and group 2, and lookouts went to group 1 and the mission group.
 - With lookouts on, the mission group can take a lookout slot in the sorted order (it sorts last, as group 900).
 - Setting `LOOKOUT.every` to 0 in Tuning gives no lookouts at all, and no group is then skipped for hideouts (the modulo by zero never equals 0).
-- Gang backup cars (see the vehicles chapter) take group numbers from a counter that starts at 900 (src/sim/spawning.ts, `nextGang: 900`; src/sim/gangs.ts, gangBackup), the same number as the mission's target group. Unclear from the code: whether the first backup squad in a mission city is meant to join the target's group. As written it does, which would make it part of the compound's zone, the watchful mission squad and the group alerted when the target falls.
+- Gang backup squads (see the vehicles chapter) take group numbers from a counter that starts at 901 (src/sim/spawning.ts, `nextGang`; src/sim/gangs.ts, gangBackup), one past the mission's target group, so they never join it.
 
 What each world option switches is described in its own chapter; in short:
 - `opts.incidents`: a random event every 25 s (**hard-coded** `INCIDENT_EVERY` 500 ticks, src/sim/tick.ts), first at 7.5 s (tick 150 of each 500), of a random kind out of all six event kinds, on a random walkable tile within (half the map - 4) m of the map centre.
@@ -190,21 +190,21 @@ Next-city settings:
 
 | Label in Settings | Field | Default | Choices and what it does |
 |---|---|---|---|
-| Civilians | `settings.civs` | 60 | 0, 30, 60, 120, 200 passers-by. |
+| Civilians (next city) | `settings.civs` | 60 | 0, 30, 60, 120, 200 passers-by. |
 | Traffic (next city) | `settings.traffic` | Some (1) | None (0), Some (1), Busy (2); see 7.4. |
-| Hostiles | `settings.hostiles` | 2 squads (8) | None (0), 1 squad (4), 2 squads (8), 4 squads (16) gang members. The mission's target and guards come on top. |
-| Police | `settings.police` | on | Police in the city at all. |
-| Mission (eliminate and extract) | `settings.mission` | on | 7.1. Off is free play. |
+| Hostiles (next city) | `settings.hostiles` | 2 squads (8) | None (0), 1 squad (4), 2 squads (8), 4 squads (16) gang members. The mission's target and guards come on top. |
+| Police (next city) | `settings.police` | on | Police in the city at all. |
+| Mission (eliminate and extract; next city) | `settings.mission` | on | 7.1. Off is free play. |
 | Gang hideouts: guarded zones that get angrier the closer you come (next city) | `settings.hideouts` | Two (2) | None (0), Two (2), Four (4); clamped 0 to 8. Fewer may be made (7.4). |
 | Corrupt police: cops side with the gangs against your agents (off: cops and gangs fight once guns are out; next city) | `settings.corrupt` | off | `opts.corrupt`. Also toggled by the testing ground's Corrupt cops button. |
 | Police and gang backup drive in by car (next city) | `settings.arrivals` | on | `opts.arrivals`. |
 | Fire engines and ambulances come out (next city) | `settings.ems` | on | `opts.ems`. |
 | Pick up guns by walking over them (off: only what you send agents for, next city) | `settings.autoPickup` | on | `opts.autoPickup`. |
-| Rooftop lookouts (every other enemy squad) | `settings.lookouts` | on | `opts.lookouts`. |
-| City size | `settings.mapSize` | 192 m | 128, 192 or 256 m square. |
-| Alerts | `settings.incidents` | on | Despite the label, this is `opts.incidents`: the random city event every 25 s (7.4). It does not hide alerts from real events. |
+| Rooftop lookouts (every other enemy squad; next city) | `settings.lookouts` | on | `opts.lookouts`. |
+| City size (next city) | `settings.mapSize` | 192 m | 128, 192 or 256 m square. |
+| Alerts: a random gunfight, blast, alarm or siren somewhere in the city now and then (next city) | `settings.incidents` | on | `opts.incidents`: the random city event every 25 s, the first at 7.5 s (7.4). Alerts from real events are shown either way. |
 | Mission number ... (next city) | `settings.level` | 1 | 7.3. |
-| City seed | `settings.seed` | 1 | Whole number 1 to 999999. Used by "Restart with these settings" and at page load. |
+| City seed (next city) | `settings.seed` | 1 | Whole number 1 to 999999. Used by "Restart with these settings" and at page load. |
 | (Squad sheet, not on this sheet) | `settings.squad` | one of each build | 7.17. |
 
 Buttons on the sheet:
@@ -766,17 +766,7 @@ Code: src/client/sound.ts (Sound), src/client/loop.ts (playSounds), src/client/s
 
 ## 7.19 Mismatches and unclear points
 
-Between the code and the in-game help (src/client/index.html), README.md and the decision log:
+Between the code and the in-game help (src/client/index.html) and the decision log:
 
-- Contact pause default. The help's "Time to think" row says the game pauses once for each fight (or slows). The code's default is Keep going (sound cue only); README and the later decision (2026-12-13, Sound) agree with the code. The earlier decision (2026-12-13, Time to think) and `.context/tasks.md` ("default pause") are out of date.
-- Gang hideouts. The help says "The target's compound and a couple of gang hideouts (Settings)" and README says "two by default". With the default settings only one hideout is made, because hideouts go only to squads without a lookout (7.4).
-- Test event key. The help says N makes "gunfire, explosion, alarm, siren in turn". The code cycles through all six kinds, including "Hit by a car" and "Car fire".
-- Esc. The help says Esc closes panels, turns Route off and deselects. In the code each press does only the first of: close a sheet, disarm a testing-ground placement, cancel a hold point, cancel a location order, cancel a facing drag, Route off, deselect (7.10).
-- "Next city" labels. Settings labels say "(next city)" on Traffic, Hideouts, Corrupt police, Arrivals, EMS, Pick up, Mission number, but not on Civilians, Hostiles, Police, Mission, Lookouts, City size, Alerts or City seed, which are also applied only when a city is built.
-- "Alerts" setting. The label suggests it hides alerts; it actually switches off the random city event every 25 s (`opts.incidents`).
-- Camera puck tap. Tapping the puck toggles top-down and isometric; the help only describes dragging it.
 - Camera tilt range. An early decision (2026-12-12, Camera) gives pitch 24° to 89°; the code is 12° to 89°, matching the later decision (2026-12-12, Mouse).
-- Number keys. The help says "Shift adds"; Shift toggles (adds or removes).
-- Mission guards. The help says the target is "guarded by a squad of three that holds its post"; the code puts the target and three guards in one group, and with lookouts on that group may also get a rooftop lookout.
-- Unclear from the code: gang backup groups are numbered from 900, the same as the mission's target group, so the first backup squad in a mission city joins the target's group (7.4). Whether that is intended is not stated anywhere.
 - Unclear from the code: `VEHICLE.hp` (Tuning > Traffic > Damage > "Car strength") says "next city for parked cars" in its help text but is not flagged as a next-city row, so it gets no "(next city)" label.

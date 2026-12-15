@@ -131,7 +131,7 @@ export function makeVehicle(id: number, x: number, y: number, heading: number, m
 }
 
 /** A police or gang car bringing a squad: on a lane `from` mm away from (x, y)
- *  along the road grid, routed to it. Null if there are no roads to use. */
+ *  in a straight line (the lane spot nearest that distance), routed to it by road. Null if there are no roads to use. */
 export function arrivalCar(world: World, x: number, y: number, from: number, role: number, paint: number): Vehicle | null {
   const [columns, rows] = roadNodes(world.map);
   if (columns < 2 || rows < 2) return null;

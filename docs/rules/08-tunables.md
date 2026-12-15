@@ -127,7 +127,7 @@ Every value in the in-game Tuning panel (Settings > Tune behaviour), with its bu
 | `SQUAD_LINK.hear` | Squad link | Hear gunfire within | 35 | m | live | Idle agents turn towards enemy gunfire this close; Pursue ones go to look. |
 | `DUTY.fireRadius` | Location orders | Fire here: zone on a tap | 3 | m | live | Zone size when Fire here is given with a plain tap. |
 | `DUTY.splash` | Location orders | Fire here: spread at a bare spot | 3 | m | live | Shots at an empty spot land this far round it and rattle anyone this close. |
-| `DUTY.guardRadius` | Location orders | Guard: ring on a tap | 12 | m | live | Guard ring size when given with a plain tap. |
+| `DUTY.guardRadius` | Location orders | Guard: ring on a tap | 10 | m | live | Guard ring size when given with a plain tap. |
 | `DUTY.leash` | Location orders | Guard: follows past the ring | 4 | m | live | How far past the ring a guard chases an intruder before going back. |
 | `DUTY.patrolRadius` | Location orders | Patrol: ring on a tap | 10 | m | live | Patrol ring size when given with a plain tap. |
 | `DUTY.resume` | Location orders | Patrol: walks on after | 3 | s | live | Quiet time after a fight before a patrol walks on. |

@@ -80,7 +80,7 @@ export interface WorldOptions {
   /** Mission number in the campaign (1 = first): enemies get tougher and hit
    *  harder as it rises (ENEMY_RAMP). 0 = base tuning. */
   level?: number;
-  /** Each hostile squad (and the mission's guards) posts a rifleman on a nearby roof. */
+  /** Each hostile squad (and the mission's guards) posts a lookout on a nearby roof. */
   lookouts?: boolean;
   /** The player's agents: a build and starting kit each. Replaces `agents` when given. */
   squad?: SquadMember[];

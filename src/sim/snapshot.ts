@@ -388,7 +388,7 @@ export function restore(snapshot: Snapshot): World {
     wordN: copy.wordN ?? 0,
     backups: copy.backups ?? 0,
     backupAt: copy.backupAt ?? 0,
-    nextGang: copy.nextGang ?? 900,
+    nextGang: copy.nextGang ?? 901,
     posture: copy.posture ? [...copy.posture] : [1, 1],
     calls: copy.calls ?? [],
   };

@@ -78,7 +78,9 @@ A unit chooses a target only on ticks when its cooldown is zero (see The combat 
 1. A gang member or officer that is not alerted chooses nothing. (How they become alerted is the awareness material. Agents have no alert state and are always ready.)
 2. An agent with a Fire here order uses the Fire here choice (below) and nothing else.
 3. An agent with no attack order whose stance does not fire at will (Covert; **fixed** `STANCES.fireAtWill` (src/content/combat.ts)) chooses nothing, even when shot at, unless it has a Guard order. A Covert guard only considers enemies inside its guard ring.
-4. An agent with an attack order takes the ordered target if it can hit it now. If it cannot, it falls through to the normal choice below, so while it closes in it shoots other enemies in reach. This applies to a Covert agent with an attack order too: it is not limited to its guard ring or held back by its stance while the ordered target is out of reach.
+4. An agent with an attack order takes the ordered target if it can hit it now. If it cannot:
+   - a stance that fires at will (Engage, Pursue) falls through to the normal choice below, so while it closes in it shoots other enemies in reach;
+   - a Covert agent chooses nothing while it closes in (an attack order replaces any duty, so it has no guard ring then). The attack order is its licence to fire at that one target, not at others (decisions.md, 2026-12-15 "Clean-up of open points").
 5. Sticky target: if the unit already has a target and can still hit it, it keeps it, except on its re-evaluation tick, which comes once every 20 ticks (1 s), on ticks where tick + unit id is a multiple of 20 (**hard-coded** (src/sim/fighting.ts, pickTarget)). Because the unit only reaches this step on ticks when it is ready to fire, a unit firing without a break re-evaluates only when a ready tick lands on its slot. With a shot every 6 ticks (SMG, machine pistol) that happens within about 3 s or, depending on the phase, not at all until a reload or swap shifts the timing; the same holds for other guns whose shot gap shares a factor with 20.
 6. Otherwise it scores every living unit that is an enemy, within reach (the longest range of any gun it carries, stretched by the high ground), with a clear line of fire (and, for a Covert guard, inside the guard ring), and takes the highest score. On a tie the first in the unit list wins.
 
@@ -410,8 +412,7 @@ A unit carrying more than one gun picks one before every shot it could take at i
    - If the gun in hand is empty and no gun qualifies, or the best is the gun in hand: reload the gun in hand.
    - If the best is another gun: swap to it. The swap takes 0.4 s (8 ticks, **fixed** `SWITCH_TICKS` (src/content/combat.ts)) instead of a shot.
    - Otherwise fire the gun in hand, if it reaches the target.
-
-Edge case from this order: if the gun in hand is loaded but does not reach the target, and the only gun that reaches it is empty, the unit neither swaps, reloads nor fires while it keeps that target. The empty gun is only reloaded by a top-up, which needs a spell with no target.
+   - If the gun in hand doesn't reach the target and no loaded gun does, it swaps to a carried gun that reaches (the first in the carried list), taking the same 0.4 s. With that empty gun in hand, the first rule above then reloads it. So a unit never stands idle with a loaded gun that is too short and an empty one that would reach (decisions.md, 2026-12-15 "Clean-up of open points").
 
 Units carry at most 4 guns, no two the same (**fixed** `CARRY_MAX`). Only agents pick up guns; picking up is covered with orders and loot (Settings > "Pick up guns by walking over them", `settings.autoPickup`, default on).
 

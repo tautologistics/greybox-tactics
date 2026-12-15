@@ -110,6 +110,9 @@ export function agentThink(world: World, unit: Unit): void {
     const other = unitById(world, unit.focus);
     if (!other || other.hp <= 0) {
       unit.focus = 0;
+      // the shared pace was set so the attackers arrive together; with the
+      // target gone it would only slow later moves such as the walk back
+      unit.pace = 0;
       if (unit.chasing) stopHere(unit);
       unit.chasing = 0;
     } else if (canHit(world, unit, other)) {
@@ -138,7 +141,8 @@ export function agentThink(world: World, unit: Unit): void {
     const target = unit.target ? unitById(world, unit.target) : undefined;
     if (target && target.hp > 0) {
       // Pursue closes to the gun's effective range; every stance takes cover,
-      // Engage and Covert only near the post
+      // Engage only near the post (Covert never gets here: no fire at will,
+      // so no target of its own)
       if (stance.chase && advanceOn(world, unit, target)) return;
       if (stance.seekCover && !charges(unit) && seekCover(world, unit, target, stance.leash)) return;
     } else if (stance.seekCover && !charges(unit) && unit.hurtTick >= 0 && world.tick - unit.hurtTick <= SQUAD_LINK.recent) {

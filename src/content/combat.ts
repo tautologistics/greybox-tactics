@@ -472,7 +472,7 @@ export const DUTY = {
   fireRadius: 3000,
   /** Shots at a bare spot land this far round it and rattle units this close. */
   splash: 3000,
-  guardRadius: 12000,
+  guardRadius: 10000,
   /** How far past the radius a guard follows an intruder before going back. */
   leash: 4000,
   patrolRadius: 10000,

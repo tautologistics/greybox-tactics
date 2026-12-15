@@ -173,7 +173,8 @@ export function createWorld(options: WorldOptions): World {
     wordN: 0,
     backups: 0,
     backupAt: 0,
-    nextGang: 900,
+    // 900 is the mission's target and guards: backup squads start after it
+    nextGang: 901,
     calls: [],
     posture: [1, 1],
   };
@@ -257,7 +258,7 @@ export function spawnHostiles(world: World): void {
 }
 
 /**
- * Rooftop lookouts: for each hostile group, a rifleman on the nearest
+ * Rooftop lookouts: for each hostile group, a gang member (machine pistol) on the nearest
  * accessible roof to where the group starts (one lookout per roof). They hold
  * the roof edge that overlooks the street, see further, and raise their group.
  */

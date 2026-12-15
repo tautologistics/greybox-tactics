@@ -15,7 +15,7 @@ Group numbers:
 | 0 | A lone hostile with no squad (for example one made by the raw `spawn` command) | Left out of word passing and backup. |
 | 1 to 899 | Street gang squads placed when the city is built, and squads placed by hand in the testing ground | Numbered from 1 in the order they are made. |
 | 900 | The mission's target and its guards | Only when the mission is on. |
-| 900 and up | Gang backup squads (see Gang backup) | Counter `nextGang` starts at 900. See the Unclear note below. |
+| 901 and up | Gang backup squads (see Gang backup) | Counter `nextGang` starts at 901, after the mission's group, so backup never joins the target's squad. |
 | 1000 and up | Police squads | Counted by `nextGroup`, which starts at 1000. Any group below 1000 is a gang for posture and awareness purposes. |
 
 Placing the city's squads, when the city is built:
@@ -31,7 +31,7 @@ The mission (**setting** "Settings > Mission (eliminate and extract)" (`settings
 
 Testing ground placement: a placed gang squad gets one more than the highest gang group below 900 already on the map, or one more than the mission's group if that is higher. If that comes to 900 or more, nothing is placed. A placed squad has 4 members by default (1 to 8), standing about 0.9 m round the tapped point, each idle for a random 2 to 12 s.
 
-Unclear from the code: gang backup takes its group number from `nextGang`, which starts at 900, the same number the mission's target and guards use. With the mission on, the first backup squad therefore joins group 900: it shares the guards' awareness meter, counts as watchful, and is bound to the target's compound as a defender (holds its ground, returns home, never chases past the zone leash). A run with seed 3, 8 hostiles, mission, arrivals and lookouts on confirmed group 900 grew from 5 to 8 members after the first backup. Later backups get 901, 902 and so on. `.context/decisions.md` (2026-12-13, Cars) says backup uses "a new gang group (ids from 900)" while the mission entry (2026-12-13) gives the target "its own squad (group 900)", so the two decisions conflict; it is not clear which is intended. In the testing ground the mission is off, so it does not arise there.
+Gang backup takes its group number from `nextGang`, which starts at 901, one past the mission's group, so even in a mission city every backup squad is a squad of its own (decisions.md, 2026-12-15 "Clean-up of open points"; before then the first backup squad joined group 900, the target's guards).
 
 Why: the mission is placed after the hostile squads "so it doesn't shift their RNG" (decisions.md, 2026-12-13, First mission comes ahead of M3).
 
@@ -234,7 +234,7 @@ How long "knows" lasts, and how it drains, is in Cooling.
 
 Why: "a GTA-like awareness that rises while seen and cools off out of sight" (decisions.md, 2026-12-13, Awareness as a per-gang meter). "One look per squad every few ticks, however many are watching" (code comment).
 
-Unclear from the code: the code comments on `AWARE` and on the watching function, README.md ("attack when it fills") and the in-game help ("let it fill and they know you") describe the squad attacking when the meter fills, while the code sets it off once the meter reaches `AWARE.know` (half). The check against `AWARE.max` is therefore almost never the trigger.
+The squad is set off once the meter reaches `AWARE.know` (half), because from then on any agent it sees is recognised; the check against `AWARE.max` is almost never the trigger. The in-game help says so ("once it is half full they know you and come for you"; decisions.md, 2026-12-15 "Clean-up of open points": the help, not the code, was changed).
 
 Code: src/sim/gangs.ts hostileWatch; src/sim/awareness.ts heatOf; src/sim/worldState.ts Heat.
 
@@ -411,14 +411,14 @@ Every 0.5 s (10 ticks):
 2. No lead: the backup timer is cleared.
 3. A lead and no timer running: the timer is set for 45 s from now.
 4. Timer reached: the next timer is set 45 s on (this happens even if no car can be found below, so a failed call waits a full interval).
-5. The new squad gets group number `nextGang` (see the Unclear note under Gang squads).
+5. The new squad gets group number `nextGang` (901, 902 and so on; see Gang squads).
 6. By train if a train on the map still has to stop at a platform within 30 m of the lead's last-seen point (**fixed** `RAIL_RIDE.arriveNear` (src/content/vehicles.ts)). They ride to that platform, get off and walk to the point.
 7. Otherwise by car: a gang car (purple) starts on a road about 70 m away (**tunable** `VEHICLE.arriveFrom`, Tuning > Traffic > Arrivals > "Police and gang cars start") and drives to the lead's last-seen point. If no start spot or route is found, no backup is sent this time.
 8. The crew is 3 (**tunable** `GANG_BACKUP.squad`, Tuning > Traffic > Arrivals > "Gang members per car"), made like any hostile (health, weapon rotation).
 9. The backup count and `nextGang` go up by one. Each crew member's last-seen point is the lead's; the new squad's meter is set to 1000 with the sighting at that point and its known-since time now.
-10. When a car arrives and unloads, the squad is set off at the first living rider's last-seen point, knowing the agents. Train arrivals are not set off on arrival; they walk to the point with whatever meter they have left.
+10. When a car arrives and unloads, the squad is set off at the first living rider's last-seen point, knowing the agents. A train arrival is set off the same way when its first member steps onto the platform, at that member's last-seen point, and the squad hunts from there (decisions.md, 2026-12-15 "Clean-up of open points"; before then train-borne backup walked in unalerted).
 
-While riding, crew members do not watch, and no member is alerted, so the new squad's meter cools like any other (2 s, then 2 points a tick). A car arrival restores it to 1000 on unloading; a train arrival does not.
+While riding, crew members do not watch, and no member is alerted, so the new squad's meter cools like any other (2 s, then 2 points a tick). Arriving, by car or by train, sets every member off (alerted). The meter goes back to 1000 only if it has cooled to nothing on the way, which makes the squad strangers to the agents again; otherwise it stays where it has cooled to.
 
 Police and gang cars cannot be boarded by agents.
 

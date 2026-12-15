@@ -157,7 +157,8 @@ export function seekCover(world: World, unit: Unit, target: Unit, leash = 0, nee
 }
 
 /**
- * Engage and Covert, with no shot at an enemy a squadmate is fighting: move to
+ * Engage (never Covert, which agentThink keeps from moving on its own), with
+ * no shot at an enemy a squadmate is fighting: move to
  * a spot within the leash of the post that has a clear shot at it, covered if
  * possible, nearest first. Returns true if it set off.
  */
@@ -195,7 +196,8 @@ export function seekShot(world: World, unit: Unit, foe: Unit, leash: number): bo
 /**
  * Pursue: a target further off than the gun's effective range. Bound forward a
  * few metres at a time to the tile that best combines cover against the target,
- * a clear shot at it and ground gained, never past the effective range. With
+ * a clear shot at it and ground gained, never closer than half the effective
+ * range (decisions.md: "never closer than half that range"). With
  * nowhere better in reach, head straight for a point at that range.
  * Returns true if it set off.
  */

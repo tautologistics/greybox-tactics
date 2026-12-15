@@ -14,7 +14,7 @@ import { dist } from './math.ts';
 import { sendSquad } from './police.ts';
 import { addUnit, unitById } from './spawning.ts';
 import { TRAIN, type TrainState, carriageAt, shuttleHalf, trainState } from './transit.ts';
-import { AGENT, AGENT_SPEED, setPost, type Unit } from './unit.ts';
+import { AGENT, AGENT_SPEED, HOSTILE, setPost, type Unit } from './unit.ts';
 import { DRIVEN, PARKED, type Vehicle, exitSpot, stamp, unstamp, vehicleById, CAR_GANG, CAR_ORDINARY, CAR_POLICE } from './vehicle.ts';
 import { planDrive } from './driving.ts';
 import type { World } from './worldState.ts';
@@ -178,6 +178,9 @@ export function trainRiders(world: World): void {
       chasePoint(world, unit, gx, gy);
       unit.chasing = 0;
       setPost(unit, gx, gy);
+      // gang backup off the train is set off at the sighting it was called to,
+      // the same as backup unloading from a car
+      if (unit.kind === HOSTILE && !unit.alert) alertGroup(world, unit.group, unit.lastX, unit.lastY);
     }
   }
 }

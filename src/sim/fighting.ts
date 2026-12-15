@@ -37,6 +37,9 @@ export function pickTarget(world: World, unit: Unit): Unit | null {
   if (unit.focus) {
     const other = unitById(world, unit.focus);
     if (other && canHit(world, unit, other)) return other;
+    // covert with an attack order: the order is the only licence to fire, so
+    // while the ordered target can't be hit, nobody else gets shot either
+    if (unit.kind === AGENT && !STANCES[unit.stance].fireAtWill) return null;
   }
   // keep shooting the same target between re-evaluations so fire doesn't flicker
   if (unit.target && (world.tick + unit.id) % 20 !== 0) {
@@ -65,7 +68,7 @@ export function pickTarget(world: World, unit: Unit): Unit | null {
 export function threatPosedBy(target: Unit, unit: Unit): number {
   if (target.weapon < 0) return 0;
   const wk = WEAPONS[target.weapon];
-  let threat = idiv(wk.damage * 2000, wk.cooldown); // ~1500-2300
+  let threat = idiv(wk.damage * 2000, wk.cooldown); // 2142 (long rifle) to 5500 (SMG) with the built-in table
   if (target.target === unit.id) threat += idiv(threat, 2);
   if (target.hp * 3 < target.maxHp) threat += idiv(threat, 3);
   return threat;
@@ -351,7 +354,19 @@ export function resolveCombat(world: World): void {
       unit.cooldown = SWITCH_TICKS;
       continue;
     }
-    if (rangeAt(world, unit, target, WEAPONS[unit.weapon].range) < dist(unit.x, unit.y, target.x, target.y)) continue;
+    const distance = dist(unit.x, unit.y, target.x, target.y);
+    if (rangeAt(world, unit, target, WEAPONS[unit.weapon].range) < distance) {
+      // the gun in hand doesn't reach and no loaded one does: draw an empty
+      // one that reaches, so it gets reloaded instead of the unit standing idle
+      if (weapon < 0) {
+        const reaches = unit.inv.find((carried) => carried !== unit.weapon && rangeAt(world, unit, target, WEAPONS[carried].range) >= distance);
+        if (reaches !== undefined) {
+          unit.weapon = reaches;
+          unit.cooldown = SWITCH_TICKS;
+        }
+      }
+      continue;
+    }
     // police hold back from shooting near bystanders; gangs don't
     if (unit.kind === POLICE && policeHoldsFire(world, unit, target)) {
       unit.cooldown = POLICE_CROWD.pause;

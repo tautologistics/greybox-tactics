@@ -72,6 +72,12 @@ export function applyCommand(world: World, command: Command): void {
         unit.order = 0;
         unit.pace = 0;
         unit.duty = 0;
+        // Stop ends every standing order: the attack order and the whole
+        // pick-up list, not just the current leg of it
+        unit.focus = 0;
+        unit.chasing = 0;
+        unit.pickup = 0;
+        unit.loot = [];
         unit.goalX = unit.x;
         unit.goalY = unit.y;
         unit.goalFx = 0;

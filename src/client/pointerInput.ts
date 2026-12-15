@@ -7,7 +7,7 @@ import { type Ptr, game, type Mode } from './state.ts';
 import { $ } from './dom.ts';
 import { rig, selected, scene, canvas } from './stage.ts';
 import { slotOffsets, unitById, vehicleById } from '../sim/index.ts';
-import { previewFor, orderAt, inMap, wantQueue, orderMove, DUTY_DEFAULT_R, giveDuty, DUTY_MIN_R, DUTY_MAX_R } from './orders.ts';
+import { previewFor, orderAt, inMap, wantQueue, orderMove, dutyDefaultR, giveDuty, DUTY_MIN_R, DUTY_MAX_R } from './orders.ts';
 import { rangePlace } from './worldSetup.ts';
 import { pickAgent, toggleSelected, setSelection, withGroup, focusSelection, selectInRect } from './selection.ts';
 import { lootAtSpot, openLoot } from './lootPanel.ts';
@@ -100,7 +100,7 @@ export function endFacing(x: number, y: number, send: boolean): void {
 export function beginDutyDrag(sx: number, sy: number): Mode {
   const ground = orderAt(sx, sy);
   if (!ground || !inMap(ground.x, ground.z)) return 'tap';
-  game.dutyDrag = { cx: ground.x, cz: ground.z, r: DUTY_DEFAULT_R[game.dutyArmed], dragged: false };
+  game.dutyDrag = { cx: ground.x, cz: ground.z, r: dutyDefaultR(game.dutyArmed), dragged: false };
   return 'duty';
 }
 
