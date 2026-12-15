@@ -102,8 +102,11 @@ const GROUPS: { title: string; station?: string; sliders: Slider[] }[] = [
     title: 'Shoot and reload',
     station: 'Shoot and reload',
     sliders: [
+      num('Rate of fire', 'Shots a minute while the trigger is held, or as fast as the shooter works the action and fires again (the gap between shots is 60 / this). A self-loading action cycles within the gap; a bolt or pump is worked by hand in it.', 10, 1500, 5, (t) => heldGun(t).rate, (t, v) => (heldGun(t).rate = v)),
+      num('Burst', 'Shots fired before the reload, up to a magazine.', 1, 30, 1, (t) => heldGun(t).burst, (t, v) => (heldGun(t).burst = v)),
       num('Push back', 'Each shot\'s push straight back along the barrel (m/s): a long gun moves shoulder and gun together, a pistol the hands.', 0, 8, 0.05, (t) => heldGun(t).kickBack, (t, v) => (heldGun(t).kickBack = v)),
       num('Muzzle rise', 'How far each shot tips the muzzle up (degrees at the peak).', 0, 30, 0.5, (t) => heldGun(t).muzzleRise, (t, v) => (heldGun(t).muzzleRise = v)),
+      num('Climb', 'Degrees each shot after the first adds to the aim through a burst, coming back down after it: the muzzle walking up under fast fire.', 0, 3, 0.05, (t) => heldGun(t).climb, (t, v) => (heldGun(t).climb = v)),
       num('Lean', 'Torso lean into the gun (1 = as designed), the same for every gun.', 0, 5, 0.05, (t) => t.shoot.lean, (t, v) => (t.shoot.lean = v)),
       num('Spread', 'The farthest a shot strays from where the barrel points (degrees). Holes on the post fade out by 10 seconds.', 0, 10, 0.1, (t) => heldGun(t).spread, (t, v) => (heldGun(t).spread = v)),
     ],
@@ -382,7 +385,7 @@ export function openAnimLab(hooks: LabHooks = {}): void {
     name.style.flex = '1';
     name.style.textAlign = 'center';
     name.textContent = gun.label;
-    name.title = `${gun.burst} shots ${gun.interval.toFixed(2)} s apart${gun.pellets > 1 ? `, ${gun.pellets} pellets each` : ''}, as the game fires it`;
+    name.title = `In the game: a shot every ${gun.gameInterval.toFixed(2)} s, ${gun.mag} to a magazine${gun.pellets > 1 ? `, ${gun.pellets} pellets a shot` : ''}`;
     row.append(prev, name, next);
     return row;
   };

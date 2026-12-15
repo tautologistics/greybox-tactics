@@ -4,7 +4,7 @@
 // the joints marked.
 
 import * as THREE from 'three';
-import { type GunModel, labGun } from './labWeapons.ts';
+import { type GunModel, type GunPart, labGun } from './labWeapons.ts';
 import { solveTwoBone } from './ik.ts';
 
 /** The middle of a long gun's butt plate, from the pistol grip in the gun's
@@ -63,6 +63,9 @@ export interface PoseTargets {
   magIn?: boolean;
   /** A spare magazine in the left hand. */
   magInHand?: boolean;
+  /** How far back the gun's action (slide, bolt or pump) is, 0 (closed) to 1
+   *  (its full travel). A pump takes the support hand back with it. */
+  actionBack?: number;
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -144,6 +147,8 @@ export class Figure {
   /** The points the last pose or skeleton was drawn at. */
   lastSkeleton: Skeleton | undefined;
   private readonly gun = new THREE.Group();
+  /** The gun's moving action, inside the gun. */
+  private gunAction = new THREE.Mesh();
   private gunMag: THREE.Mesh;
   private handMag: THREE.Mesh;
   private model: GunModel = labGun('rifle').model;
@@ -197,13 +202,16 @@ export class Figure {
     }
     this.group.remove(this.handMag);
     this.handMag.geometry?.dispose();
-    for (const part of model.parts) {
+    const partMesh = (part: GunPart): THREE.Mesh => {
       const geometry = part.box ? new THREE.BoxGeometry(...part.box) : new THREE.CylinderGeometry(part.tube![0], part.tube![0], part.tube![1], 8).rotateX(Math.PI / 2);
       const mesh = new THREE.Mesh(geometry, this.metal);
       mesh.position.set(...part.at);
       mesh.castShadow = true;
       this.gun.add(mesh);
-    }
+      return mesh;
+    };
+    for (const part of model.parts) partMesh(part);
+    this.gunAction = partMesh(model.action.part);
     this.gunMag = new THREE.Mesh(new THREE.BoxGeometry(...model.mag.size), this.metal);
     this.gunMag.position.set(...model.mag.at);
     this.gunMag.castShadow = true;
@@ -221,6 +229,17 @@ export class Figure {
     const at = new THREE.Vector3(...this.model.muzzle).applyQuaternion(this.gun.quaternion).add(this.gun.position);
     const along = new THREE.Vector3(0, 0, 1).applyQuaternion(this.gun.quaternion);
     return { at, along };
+  }
+
+  /** The ejection port, and the gun's right and up, in the figure's own
+   *  space as last posed; undefined while no gun is drawn. Spent cases leave
+   *  from here, out to the right. */
+  ejectPort(): { at: THREE.Vector3; right: THREE.Vector3; up: THREE.Vector3; along: THREE.Vector3 } | undefined {
+    if (!this.gun.visible) return undefined;
+    const q = this.gun.quaternion;
+    const at = new THREE.Vector3(...this.model.eject).applyQuaternion(q).add(this.gun.position);
+    // the gun's +x is the shooter's left (see pose), so right is -x
+    return { at, right: new THREE.Vector3(-1, 0, 0).applyQuaternion(q), up: new THREE.Vector3(0, 1, 0).applyQuaternion(q), along: new THREE.Vector3(0, 0, 1).applyQuaternion(q) };
   }
 
   /** Show or hide the orange joint markers. */
@@ -250,7 +269,9 @@ export class Figure {
       const along = t.aim.clone().normalize();
       const grip = seatedGrip(shoulderR, right, along);
       handR = t.handR.clone().lerp(grip, t.seated);
-      handL = t.handL.clone().lerp(grip.addScaledVector(along, this.model.foregrip), t.seated);
+      // a pump carries the support hand back with it
+      const pumped = this.model.action.pump ? this.model.action.travel * (t.actionBack ?? 0) : 0;
+      handL = t.handL.clone().lerp(grip.addScaledVector(along, this.model.foregrip - pumped), t.seated);
     }
     const poleEL = t.elbowPoleL ?? elbowPole(shoulderL, -1);
     const poleER = t.elbowPoleR ?? elbowPole(shoulderR, 1);
@@ -314,6 +335,8 @@ export class Figure {
       this.gun.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, up, along));
       this.gun.position.copy(wristR);
       this.gunMag.visible = t.magIn !== false;
+      const action = this.model.action;
+      this.gunAction.position.set(action.part.at[0], action.part.at[1], action.part.at[2] - action.travel * Math.min(1, Math.max(0, t.actionBack ?? 0)));
     } else this.gun.visible = false;
     this.handMag.visible = !!t.magInHand;
     if (t.magInHand) this.handMag.position.copy(wristL);

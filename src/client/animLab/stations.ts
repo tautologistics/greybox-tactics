@@ -5,8 +5,9 @@
 
 import * as THREE from 'three';
 import { BODY, Figure, type PoseTargets, seatedGrip } from './figure.ts';
-import { gunDefaults, type GunTune, type LabGun, labGun } from './labWeapons.ts';
+import { burstOf, gunDefaults, type GunTune, type LabGun, labGun, shotGap } from './labWeapons.ts';
 import { type GaitTune, type Ground, Walker } from './gait.ts';
+import { Casings } from './casings.ts';
 import { ShotFx, type TargetFace } from './shotFx.ts';
 import { SpringPoint, type SpringTune } from './springs.ts';
 import { Workings } from './workings.ts';
@@ -645,8 +646,57 @@ const BLADE_PISTOL = Math.PI / 12;
 const PISTOL_REACH = 0.46;
 const PISTOL_RAISE = 0.1;
 
-/** Stands and fires a burst at a post with the chosen gun, at the game's
- *  rate of fire, then reloads. */
+/** How a self-loading action cycles after a shot: back over this share of
+ *  its time and forward over the rest, taking at most CYCLE_MAX seconds and
+ *  never more than CYCLE_SHARE of the gap to the next shot. */
+const CYCLE_BACK = 0.35;
+const CYCLE_MAX = 0.1;
+const CYCLE_SHARE = 0.8;
+/** A hand-worked action (bolt, pump): starts this long after the shot (the
+ *  recoil settling), back, a pause, forward, in seconds, all squeezed to fit
+ *  HAND_SHARE of the gap to the next shot if that is shorter. */
+const HAND = { wait: 0.3, back: 0.2, hold: 0.08, forward: 0.2 };
+const HAND_SHARE = 0.9;
+/** A burst's climb comes back down over this many seconds after its last shot. */
+const CLIMB_SETTLE = 0.3;
+
+/** How far back the action is (0 to 1), `since` seconds after a shot, with
+ *  `gap` seconds to the next. */
+export function actionBack(by: 'shot' | 'hand', since: number, gap: number): number {
+  if (since < 0) return 0;
+  const ease = (k: number): number => {
+    const x = Math.min(1, Math.max(0, k));
+    return x * x * (3 - 2 * x);
+  };
+  if (by === 'shot') {
+    const span = Math.min(CYCLE_MAX, CYCLE_SHARE * gap);
+    const back = span * CYCLE_BACK;
+    if (since < back) return ease(since / back);
+    if (since < span) return 1 - ease((since - back) / (span - back));
+    return 0;
+  }
+  const total = HAND.wait + HAND.back + HAND.hold + HAND.forward;
+  const t = since / handSqueeze(gap);
+  if (t < HAND.wait) return 0;
+  if (t < HAND.wait + HAND.back) return ease((t - HAND.wait) / HAND.back);
+  if (t < HAND.wait + HAND.back + HAND.hold) return 1;
+  if (t < total) return 1 - ease((t - HAND.wait - HAND.back - HAND.hold) / HAND.forward);
+  return 0;
+}
+
+/** How much a hand-worked action's timings are squeezed to fit the gap. */
+function handSqueeze(gap: number): number {
+  return Math.min(1, (HAND_SHARE * gap) / (HAND.wait + HAND.back + HAND.hold + HAND.forward));
+}
+
+/** When, after a shot, its case comes out: as the action reaches full travel. */
+function ejectAfter(by: 'shot' | 'hand', gap: number): number {
+  if (by === 'shot') return Math.min(CYCLE_MAX, CYCLE_SHARE * gap) * CYCLE_BACK;
+  return (HAND.wait + HAND.back) * handSqueeze(gap);
+}
+
+/** Stands and fires a burst at a post with the chosen gun at its rate of
+ *  fire, working the action and throwing out each case, then reloads. */
 export class ShootStation extends Station {
   private clock = 0;
   private shotsFired = 0;
@@ -656,6 +706,11 @@ export class ShootStation extends Station {
   private gunId = '';
   private gun: LabGun = labGun('rifle');
   readonly shotFx = new ShotFx();
+  readonly casings = new Casings();
+  /** Cases thrown out this cycle. */
+  private ejected = 0;
+  /** A case is due out in update(), once the figure is posed. */
+  private ejectPending = false;
   /** The post's face towards the shooter. */
   readonly postFace: TargetFace = { centre: new THREE.Vector3(0, 0.9, -4.95), halfWidth: 0.2, halfHeight: 0.9 };
   private readonly facing = new THREE.Vector3(0, 0, -1);
@@ -664,7 +719,7 @@ export class ShootStation extends Station {
     super('Shoot and reload', origin);
     const post = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.8, 0.1), new THREE.MeshStandardMaterial({ color: 0x8a4a3a, roughness: 0.9 }));
     post.position.set(0, 0.9, -5);
-    this.group.add(post, this.shotFx.group);
+    this.group.add(post, this.shotFx.group, this.casings.group);
   }
 
   /** The gun now held. */
@@ -672,9 +727,10 @@ export class ShootStation extends Station {
     return this.gun;
   }
 
-  /** When each shot of the cycle goes off, seconds in. */
-  private shotTimes(): number[] {
-    return Array.from({ length: this.gun.burst }, (_, i) => FIRST_SHOT + i * this.gun.interval);
+  /** When each shot of the cycle goes off, seconds in, at these settings. */
+  private shotTimes(settings: GunTune): number[] {
+    const gap = shotGap(settings);
+    return Array.from({ length: burstOf(this.gun, settings) }, (_, i) => FIRST_SHOT + i * gap);
   }
 
   update(dt: number, tune: LabTune): void {
@@ -686,7 +742,9 @@ export class ShootStation extends Station {
       this.figure.setGun(gun.model);
       this.clock = 0;
       this.shotsFired = 0;
+      this.ejected = 0;
       this.shotFx.clear();
+      this.casings.clear();
     }
     super.update(dt, tune);
     // The shot leaves from the gun as drawn this frame, so the holes show the
@@ -694,19 +752,29 @@ export class ShootStation extends Station {
     const muzzle = this.figure.muzzle();
     if (this.shotPending && muzzle) this.shotFx.fire(muzzle.at, muzzle.along, heldGun(tune).spread, this.postFace, gun.pellets, gun.flash);
     this.shotPending = false;
+    const port = this.figure.ejectPort();
+    if (this.ejectPending && port) this.casings.eject(port.at, port.right, port.up, port.along, gun.model.shell);
+    this.ejectPending = false;
     this.shotFx.update(dt);
+    this.casings.update(dt);
   }
 
   protected targets(dt: number, tune: LabTune): PoseTargets {
     const gun = this.gun;
     const settings = heldGun(tune);
-    const shots = this.shotTimes();
-    const reloadShift = shots[shots.length - 1] + 0.3 - RELOAD_AT;
+    const shots = this.shotTimes(settings);
+    const gap = shotGap(settings);
+    const by = gun.model.action.by;
+    // a hand-worked action is worked after the last shot too, before the
+    // reload starts, chambering the next round
+    const worked = by === 'hand' ? (HAND.wait + HAND.back + HAND.hold + HAND.forward) * handSqueeze(gap) : 0;
+    const reloadShift = shots[shots.length - 1] + 0.3 + worked - RELOAD_AT;
     const cycle = RELOAD_AT + reloadShift + RELOAD_AND_REST;
     this.clock += dt;
     if (this.clock >= cycle) {
       this.clock -= cycle;
       this.shotsFired = 0;
+      this.ejected = 0;
     }
     const c = this.clock;
     // the reload's own clock: its timings below are written for RELOAD_AT
@@ -736,7 +804,21 @@ export class ShootStation extends Station {
     // before its own rise starts, so that frame still counts from the shot before.
     const lastRise = this.shotPending ? this.shotsFired - 2 : this.shotsFired - 1;
     const sinceShot = lastRise >= 0 ? c - shots[lastRise] : 99;
-    const rise = THREE.MathUtils.degToRad(settings.muzzleRise) * (sinceShot / 0.06) * Math.exp(1 - sinceShot / 0.06);
+    // Through a burst each shot after the first also adds Climb, eased in
+    // over the same 60 ms; after the last shot the climb settles back.
+    let climbed = 0;
+    for (let i = 1; i <= lastRise; i++) climbed += Math.min(1, (c - shots[i]) / 0.06);
+    const sinceLast = c - shots[shots.length - 1];
+    if (this.shotsFired >= shots.length && sinceLast > 0.06) climbed *= Math.exp(-(sinceLast - 0.06) / CLIMB_SETTLE);
+    const rise = THREE.MathUtils.degToRad(settings.muzzleRise * (sinceShot / 0.06) * Math.exp(1 - sinceShot / 0.06) + settings.climb * climbed);
+    // the action: cycled by each shot, or worked by hand between shots
+    const lastShot = this.shotsFired - 1;
+    const back = lastShot >= 0 ? actionBack(by, c - shots[lastShot], gap) : 0;
+    // each case comes out as its action reaches full travel
+    if (this.ejected < this.shotsFired && c - shots[this.ejected] >= ejectAfter(by, gap)) {
+      this.ejected++;
+      this.ejectPending = true;
+    }
     const shoulderR = chest.clone().addScaledVector(right, BODY.shoulderHalf);
     // The barrel points at the aim point on the post, not straight ahead: the
     // gun sits off the body's centre, so a barrel parallel to the facing
@@ -795,6 +877,7 @@ export class ShootStation extends Station {
       elbowPoleL: chest.clone().addScaledVector(right, -0.4).add(new THREE.Vector3(0, -0.8, 0)),
       aim,
       seated: long ? 1 - lower : 0,
+      actionBack: lower > 0.5 ? 0 : back,
       magIn: r < 2.3 || r >= 3.7,
       magInHand: r >= 3.05 && r < 3.7,
     };

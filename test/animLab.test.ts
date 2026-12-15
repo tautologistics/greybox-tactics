@@ -8,9 +8,9 @@ import * as THREE from 'three';
 import { solveTwoBone } from '../src/client/animLab/ik.ts';
 import { SpringPoint } from '../src/client/animLab/springs.ts';
 import { GUN_BUTT } from '../src/client/animLab/figure.ts';
-import { freshTune, makeStations, ShootStation, type Station } from '../src/client/animLab/stations.ts';
+import { actionBack, freshTune, makeStations, ShootStation, type Station } from '../src/client/animLab/stations.ts';
 import { landing, ShotFx, strayed } from '../src/client/animLab/shotFx.ts';
-import { LAB_GUNS, labGun } from '../src/client/animLab/labWeapons.ts';
+import { burstOf, LAB_GUNS, labGun, shotGap } from '../src/client/animLab/labWeapons.ts';
 
 const v = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 
@@ -286,25 +286,71 @@ describe('lab gunfire', () => {
     const run = (seconds: number): void => {
       for (let i = 0; i < Math.round(seconds * 60); i++) shoot.update(1 / 60, tune);
     };
-    // the long rifle fires every 2.1 s, as the game: 0.6, 2.7 and 4.8 s
+    // the long rifle fires 29 a minute (about the game's 2.1 s): 0.6, 2.67 and 4.74 s
     run(5);
     expect(shoot.shotFx.markCount).toBe(3);
-    run(4.4); // 9.4 s: the cycle is 9.5 s, the next shots at 10.1, 12.2, 14.3 s
+    // the bolt is worked after the last shot too (0.78 s), then the reload:
+    // the cycle is 10.22 s, the next shots at 10.82, 12.89 and 14.96 s
+    run(5.2);
     expect(shoot.shotFx.markCount).toBe(3);
-    run(5.6); // 15 s: the first three are over 10 s old, the second three are not
+    run(5); // 15.2 s: the first three are over 10 s old, the second three are not
     expect(shoot.shotFx.markCount).toBe(3);
+  });
+
+  it('fires at the set rate and burst, working the action and throwing out a case per shot', () => {
+    const tune = freshTune();
+    tune.shoot.gun = 'mpistol';
+    const settings = tune.shoot.guns.mpistol;
+    // no spread or rise, so every shot lands on the post
+    settings.spread = 0;
+    settings.muzzleRise = 0;
+    settings.climb = 0;
+    settings.rate = 1200;
+    settings.burst = 12;
+    const shoot = makeStations().find((s) => s instanceof ShootStation) as ShootStation;
+    // 12 shots 0.05 s apart from 0.6 s: all fired by 1.2 s
+    for (let i = 0; i < Math.round(1.2 * 60); i++) shoot.update(1 / 60, tune);
+    expect(shoot.shotFx.markCount).toBe(12);
+    // the last case leaves about 18 ms after the last shot
+    for (let i = 0; i < 6; i++) shoot.update(1 / 60, tune);
+    expect(shoot.casings.count).toBe(12);
+    // slower: 300 a minute, 0.2 s apart, so by 1.2 s only 4 have gone
+    const slow = makeStations().find((s) => s instanceof ShootStation) as ShootStation;
+    settings.rate = 300;
+    for (let i = 0; i < Math.round(1.25 * 60); i++) slow.update(1 / 60, tune);
+    expect(slow.shotFx.markCount).toBe(4);
+  });
+
+  it('cycles a self-loading action quickly and a bolt or pump by hand between shots', () => {
+    // the slide is right back 35 ms after a fast gun's shot and home by 0.1 s
+    expect(actionBack('shot', 0.035, 0.05)).toBeLessThan(1);
+    expect(actionBack('shot', 0.014, 0.05)).toBeCloseTo(1, 5);
+    expect(actionBack('shot', 0.05, 0.3)).toBeGreaterThan(0);
+    expect(actionBack('shot', 0.11, 0.3)).toBe(0);
+    // a bolt waits for the recoil, is back at 0.5 s, home by 0.78 s
+    expect(actionBack('hand', 0.2, 2)).toBe(0);
+    expect(actionBack('hand', 0.55, 2)).toBe(1);
+    expect(actionBack('hand', 0.8, 2)).toBe(0);
+    // squeezed into a short gap
+    expect(actionBack('hand', 0.3, 0.5)).toBe(1);
   });
 
   it('draws, fires and holds every gun, each shot on the post with no spread', () => {
     for (const gun of LAB_GUNS) {
       const tune = freshTune();
       tune.shoot.gun = gun.id;
+      // no spread or rise: at a fast gun's rate the muzzle hasn't come back
+      // down before the next shot, so its own rise would send it over the post
       tune.shoot.guns[gun.id].spread = 0;
+      tune.shoot.guns[gun.id].muzzleRise = 0;
+      tune.shoot.guns[gun.id].climb = 0;
       const shoot = makeStations().find((s) => s instanceof ShootStation) as ShootStation;
-      const shots = 0.6 + (gun.burst - 1) * gun.interval;
+      const settings = tune.shoot.guns[gun.id];
+      const burst = burstOf(gun, settings);
+      const shots = 0.6 + (burst - 1) * shotGap(settings);
       for (let i = 0; i < Math.round((shots + 0.1) * 60); i++) shoot.update(1 / 60, tune);
       expect(shoot.held.id).toBe(gun.id);
-      expect(shoot.shotFx.markCount, gun.id).toBe(gun.burst * gun.pellets);
+      expect(shoot.shotFx.markCount, gun.id).toBe(burst * gun.pellets);
       // through the reload and into the next cycle, every joint stays put together
       for (let i = 0; i < 6 * 60; i++) {
         shoot.update(1 / 60, tune);

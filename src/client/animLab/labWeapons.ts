@@ -1,9 +1,9 @@
 // The guns the animation lab's shooter can cycle through: the game's five
-// weapons (names, fire rate, magazine and damage from content/combat.ts),
-// each with a rough stand-in shape for the lab, how it is held, how many
-// shots it fires per cycle, and its own starting recoil and spread. The
-// shapes, holds and recoil are the lab's own look, not game rules; spread
-// starts from the game's accuracy but the game itself rolls a hit chance
+// weapons (names, magazine and damage from content/combat.ts), each with a
+// rough stand-in shape for the lab, its moving action (slide, bolt or pump)
+// and where it throws the spent case, how it is held, and its own starting
+// rate of fire, burst, recoil and spread. These are the lab's own look, not
+// game rules: the game fires at its weapon cooldowns, and rolls a hit chance
 // rather than drawing a cone.
 
 import { WEAPONS } from '../../content/combat.ts';
@@ -29,6 +29,15 @@ export interface GunModel {
   mag: { size: [number, number, number]; at: [number, number, number] };
   /** How far ahead of the grip the support hand holds a long gun, metres. */
   foregrip: number;
+  /** The part that moves back and forward with each shot: a slide or bolt
+   *  carrier the shot drives (`by: 'shot'`), or a bolt handle or pump the
+   *  shooter works between shots (`by: 'hand'`). `travel` is how far back it
+   *  goes, metres. A pump carries the support hand with it. */
+  action: { part: GunPart; travel: number; by: 'shot' | 'hand'; pump?: boolean };
+  /** Where the spent case leaves (the ejection port), and whether it is a
+   *  shotgun shell (bigger, red) rather than a brass case. */
+  eject: [number, number, number];
+  shell?: boolean;
 }
 
 /** Per-gun lab settings: the sliders under Shoot and reload. */
@@ -40,16 +49,25 @@ export interface GunTune {
   muzzleRise: number;
   /** The farthest a shot (or pellet) strays from where the barrel points, degrees. */
   spread: number;
+  /** Shots a minute while the trigger is held (or as fast as the shooter
+   *  works the action and pulls again): the gap between shots is 60 / rate. */
+  rate: number;
+  /** Shots fired each cycle before the reload (no more than the magazine). */
+  burst: number;
+  /** Degrees each shot after the first adds to the aim while the burst goes
+   *  on (on top of each shot's own rise, which settles before the next at a
+   *  slow rate but not a fast one); it comes back down after the burst. */
+  climb: number;
 }
 
 export interface LabGun {
   id: string;
   label: string;
   model: GunModel;
-  /** Shots fired each cycle before the reload (no more than the magazine). */
-  burst: number;
-  /** Seconds between shots: the game's cooldown. */
-  interval: number;
+  /** Rounds in a magazine (the game's): the most a burst can be. */
+  mag: number;
+  /** Seconds between shots in the game: its cooldown at 20 ticks a second. */
+  gameInterval: number;
   /** Pellets per shot: 1, or several for the shotgun. */
   pellets: number;
   /** The game's muzzle flash size for this gun's damage, metres. */
@@ -61,22 +79,26 @@ export interface LabGun {
  *  degrees, a lab starting point only. */
 const spreadFrom = (accuracy: number): number => Math.round(((100 - accuracy) / 8) * 10) / 10;
 
-/** Shapes, holds and starting recoil per game weapon id. */
-const LOOKS: Record<string, { model: GunModel; burst: number; pellets: number; recoil: [number, number]; spread?: number }> = {
+/** Shapes, holds and starting recoil per game weapon id. Recoil and spread
+ *  are Chris's own tuning from the lab (2026-12-15); the pistol, rifle and
+ *  shotgun rates are the game's pace, the automatics' real cyclic rates. */
+const LOOKS: Record<string, { model: GunModel; burst: number; pellets: number; recoil: [number, number]; spread?: number; rate?: number; climb?: number }> = {
   pistol: {
     model: {
       parts: [
-        { box: [0.03, 0.035, 0.19], at: [0, 0.05, 0.06] },
         { box: [0.028, 0.1, 0.035], at: [0, 0, 0] },
+        { box: [0.02, 0.02, 0.16], at: [0, 0.03, 0.06] },
       ],
       stock: false,
       muzzle: [0, 0.05, 0.155],
       mag: { size: [0.022, 0.1, 0.03], at: [0, -0.01, 0] },
       foregrip: 0,
+      action: { part: { box: [0.03, 0.035, 0.19], at: [0, 0.05, 0.06] }, travel: 0.03, by: 'shot' },
+      eject: [-0.02, 0.06, 0.06],
     },
     burst: 3,
     pellets: 1,
-    recoil: [2, 16],
+    recoil: [2.15, 21.5],
   },
   smg: {
     model: {
@@ -90,10 +112,15 @@ const LOOKS: Record<string, { model: GunModel; burst: number; pellets: number; r
       muzzle: [0, 0.06, 0.31],
       mag: { size: [0.03, 0.2, 0.035], at: [0, -0.06, 0.1] },
       foregrip: 0.15,
+      // the bolt's charging handle on the right side
+      action: { part: { box: [0.025, 0.012, 0.015], at: [-0.035, 0.07, 0.12] }, travel: 0.05, by: 'shot' },
+      eject: [-0.03, 0.065, 0.14],
     },
-    burst: 6,
+    burst: 10,
     pellets: 1,
     recoil: [1.6, 4],
+    rate: 850,
+    climb: 0.3,
   },
   rifle: {
     model: {
@@ -107,12 +134,14 @@ const LOOKS: Record<string, { model: GunModel; burst: number; pellets: number; r
       muzzle: [0, 0.07, 0.56],
       mag: { size: [0.035, 0.16, 0.05], at: [0, -0.04, 0.12] },
       foregrip: 0.2,
+      // a bolt action: the handle sticks out to the right and is worked between shots
+      action: { part: { box: [0.05, 0.014, 0.014], at: [-0.045, 0.085, 0.03] }, travel: 0.09, by: 'hand' },
+      eject: [-0.03, 0.08, 0.1],
     },
     burst: 3,
     pellets: 1,
-    recoil: [4, 11.5],
-    // kept from the lab's single-gun days; the accuracy rule would give 1
-    spread: 1.5,
+    recoil: [5.2, 3.5],
+    spread: 0.5,
   },
   shotgun: {
     model: {
@@ -121,33 +150,41 @@ const LOOKS: Record<string, { model: GunModel; burst: number; pellets: number; r
         { box: [0.03, 0.09, 0.04], at: [0, 0.01, 0] },
         { box: [0.04, 0.09, 0.26], at: [0, 0.04, -0.23] },
         { tube: [0.016, 0.45], at: [0, 0.075, 0.42] },
-        { box: [0.045, 0.045, 0.16], at: [0, 0.035, 0.23] },
       ],
       stock: true,
       muzzle: [0, 0.075, 0.645],
       // a couple of shells in the hand: the shotgun is loaded through its side
       mag: { size: [0.03, 0.025, 0.07], at: [0.03, 0.04, 0.1] },
       foregrip: 0.22,
+      // the pump under the barrel, worked by the support hand between shots
+      action: { part: { box: [0.045, 0.045, 0.16], at: [0, 0.035, 0.23] }, travel: 0.09, by: 'hand', pump: true },
+      eject: [-0.03, 0.07, 0.08],
+      shell: true,
     },
     burst: 3,
     pellets: 8,
-    recoil: [4.5, 14],
+    recoil: [6.75, 22.5],
     spread: 2,
   },
   mpistol: {
     model: {
       parts: [
-        { box: [0.035, 0.045, 0.25], at: [0, 0.05, 0.08] },
         { box: [0.028, 0.1, 0.035], at: [0, 0, 0] },
+        { box: [0.024, 0.02, 0.22], at: [0, 0.03, 0.08] },
       ],
       stock: false,
       muzzle: [0, 0.05, 0.205],
       mag: { size: [0.025, 0.22, 0.03], at: [0, -0.07, 0] },
       foregrip: 0,
+      action: { part: { box: [0.035, 0.045, 0.25], at: [0, 0.05, 0.08] }, travel: 0.03, by: 'shot' },
+      eject: [-0.022, 0.06, 0.07],
     },
-    burst: 6,
+    burst: 15,
     pellets: 1,
-    recoil: [1.4, 10],
+    recoil: [2, 18.5],
+    spread: 2.9,
+    rate: 1200,
+    climb: 0.8,
   },
 };
 
@@ -158,18 +195,36 @@ export const LAB_GUNS: LabGun[] = WEAPONS.filter((w) => LOOKS[w.id]).map((w) => 
     id: w.id,
     label: w.label,
     model: look.model,
-    burst: Math.min(look.burst, w.mag),
-    interval: w.cooldown / TICK_HZ,
+    mag: w.mag,
+    gameInterval: w.cooldown / TICK_HZ,
     pellets: look.pellets,
     // the game's flash: 0.35 m plus min(0.45, damage / 90)
     flash: 0.35 + Math.min(0.45, w.damage / 90),
-    defaults: { kickBack: look.recoil[0], muzzleRise: look.recoil[1], spread: look.spread ?? spreadFrom(w.accuracy) },
+    defaults: {
+      kickBack: look.recoil[0],
+      muzzleRise: look.recoil[1],
+      spread: look.spread ?? spreadFrom(w.accuracy),
+      // the automatics start at a real cyclic rate; the rest at the game's pace
+      rate: look.rate ?? Math.round(60 / (w.cooldown / TICK_HZ)),
+      burst: Math.min(look.burst, w.mag),
+      climb: look.climb ?? 0,
+    },
   };
 });
 
 /** The gun with this id, or the long rifle. */
 export function labGun(id: string): LabGun {
   return LAB_GUNS.find((g) => g.id === id) ?? LAB_GUNS.find((g) => g.id === 'rifle') ?? LAB_GUNS[0];
+}
+
+/** Seconds between shots at this setting. */
+export function shotGap(settings: GunTune): number {
+  return 60 / Math.max(1, settings.rate);
+}
+
+/** Shots in a burst at this setting: at least 1, at most a magazine. */
+export function burstOf(gun: LabGun, settings: GunTune): number {
+  return Math.max(1, Math.min(gun.mag, Math.round(settings.burst)));
 }
 
 /** Each gun's starting settings, by id. */
