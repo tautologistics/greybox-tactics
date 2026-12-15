@@ -207,7 +207,10 @@ export class Walker {
         pelvis.y -= smooth((share - 0.35) / 0.5) * Math.max(0, pelvis.y - reach);
         return;
       }
-      if (foot.swinging && this.swingShare(i, tune) < 0.6) return;
+      // Early in a swing the foot is in the air and free, except climbing:
+      // the trailing foot leaves the lower tread just as the hips go up the
+      // flight, so it still has to be reached (on a tall step it wasn't).
+      if (foot.swinging && this.swingShare(i, tune) < 0.6 && foot.target.y <= foot.fromFloor + 0.01) return;
       const hip = pelvis.clone().addScaledVector(right, (i === 0 ? -1 : 1) * BODY.hipHalf);
       const apart = Math.hypot(foot.at.x - hip.x, foot.at.z - hip.z);
       pelvis.y = Math.min(pelvis.y, foot.at.y + BODY.ankle + Math.sqrt(Math.max(0, leg * leg - apart * apart)));
@@ -240,6 +243,12 @@ export class Walker {
  *  foot nearly flat. */
 function landingPitch(tune: GaitTune): number {
   return tune.duty >= 0.5 ? -0.25 : -0.05;
+}
+
+/** 0 below 0, 1 above 1, fast at first and slowing into 1. */
+function easeOut(x: number): number {
+  const k = Math.min(1, Math.max(0, x));
+  return 1 - (1 - k) * (1 - k);
 }
 
 /** 0 below 0, 1 above 1, eased between. */
@@ -283,7 +292,10 @@ function swingLoop(u: number, foot: Foot, toRel: THREE.Vector3, toY: number, hea
     // Up a step: rise early to Foot lift above the new tread, so the toe
     // clears its edge, carry over at that height and set down onto it. The
     // flat-ground arc on top of the climb lifted the knee far too high.
-    foot.at.y = fromY + (toY + tune.lift - fromY) * smooth(u / 0.45) - tune.lift * smooth((u - 0.7) / 0.3) + peeled;
+    // It rises at once rather than easing in: on a tall step the hips are
+    // already well up the flight, and an eased start left the trailing foot
+    // hanging past the leg's reach for the first frames of the swing.
+    foot.at.y = fromY + (toY + tune.lift - fromY) * easeOut(u / 0.45) - tune.lift * smooth((u - 0.7) / 0.3) + peeled;
   } else if (toY < fromY - 0.01) {
     // Down a step: the foot only has to clear the tread the other foot stands
     // on, which is lower than where it left, so it barely lifts (half Foot

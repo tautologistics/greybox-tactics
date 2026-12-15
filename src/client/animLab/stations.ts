@@ -369,21 +369,28 @@ function trackLine(track: Track): THREE.Line {
   return new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color: 0x4a4e57 }));
 }
 
-/** A flight of stairs up, a landing and a flight down, across the first
- *  straight of a track: rise 0.17 m, tread 0.3 m, four steps each way. */
+/** A flight of stairs, a landing and a flight back down, across one
+ *  straight of a track, from x0 to x1: four steps each way, tread 0.3 m, a
+ *  rise of its own (the low flight 0.17 m, the tall one twice that). */
 class Stairs implements Ground {
-  readonly rise = 0.17;
+  readonly rise: number;
   readonly tread = 0.3;
   readonly steps = 4;
   readonly x0: number;
   readonly x1: number;
   readonly z: number;
   readonly halfWidth: number;
-  constructor(x0: number, x1: number, z: number, halfWidth: number) {
+  constructor(x0: number, x1: number, z: number, halfWidth: number, rise: number) {
     this.x0 = x0;
     this.x1 = x1;
     this.z = z;
     this.halfWidth = halfWidth;
+    this.rise = rise;
+  }
+
+  /** On this flight's strip of floor (across the straight it stands on). */
+  covers(z: number): boolean {
+    return Math.abs(z - this.z) <= this.halfWidth;
   }
 
   /** Which tread (1..steps), the landing (steps + 1) or the floor (0) is under x. */
@@ -439,9 +446,9 @@ class Stairs implements Ground {
   }
 
   /** Boxes for the treads and landing. */
-  mesh(): THREE.Group {
+  mesh(color: number): THREE.Group {
     const group = new THREE.Group();
-    const material = new THREE.MeshStandardMaterial({ color: 0x5a5e66, roughness: 0.9 });
+    const material = new THREE.MeshStandardMaterial({ color, roughness: 0.9 });
     for (let lvl = 1; lvl <= this.steps + 1; lvl++) {
       const inset = (lvl - 1) * this.tread;
       const width = this.x1 - this.x0 - 2 * inset;
@@ -454,6 +461,35 @@ class Stairs implements Ground {
   }
 }
 
+/** The stairs on both straights of the loop: each point of floor is on one
+ *  of them or on neither (flat). */
+class BothStairs implements Ground {
+  readonly flights: Stairs[];
+  constructor(flights: Stairs[]) {
+    this.flights = flights;
+  }
+
+  private under(z: number): Stairs | undefined {
+    return this.flights.find((flight) => flight.covers(z));
+  }
+
+  height(x: number, z: number): number {
+    return this.under(z)?.height(x, z) ?? 0;
+  }
+
+  bodyHeight(x: number, z: number): number {
+    return this.under(z)?.bodyHeight(x, z) ?? 0;
+  }
+
+  snap(foot: THREE.Vector3, heading: THREE.Vector3, other: THREE.Vector3): void {
+    this.under(foot.z)?.snap(foot, heading, other);
+  }
+}
+
+/** The tall flight's rise: twice the low one's, so the lab shows how the leg
+ *  IK copes with a step height it wasn't tuned on (Chris, 2026-12-15). */
+const TALL_RISE = 0.34;
+
 /** On a flight: how far ahead of the path the hips are carried (m), and
  *  the torso's extra forward lean going up and going down (radians, before
  *  the Lean setting). */
@@ -462,14 +498,16 @@ const STAIR_LEAN_UP = 0.12;
 const STAIR_LEAN_DOWN = 0.07;
 
 export class StairsStation extends LoopStation {
-  private readonly stairs: Stairs;
+  private readonly both: BothStairs;
 
+  /** The low flight on the first straight (heading +x), the tall one on the
+   *  way back (heading -x), so each lap climbs both. */
   constructor(origin: THREE.Vector3) {
     const track = new Track(7, 1.6);
-    const stairs = new Stairs(-2.4, 2.4, -1.6, 0.6);
-    super('Stairs', origin, track, 'stairs', stairs);
-    this.stairs = stairs;
-    this.group.add(stairs.mesh());
+    const both = new BothStairs([new Stairs(-2.4, 2.4, -1.6, 0.6, 0.17), new Stairs(-2.4, 2.4, 1.6, 0.6, TALL_RISE)]);
+    super('Stairs', origin, track, 'stairs', both);
+    this.both = both;
+    this.group.add(both.flights[0].mesh(0x5a5e66), both.flights[1].mesh(0x6a6456));
   }
 
   /** On a flight of stairs people take one tread per step and slow down:
@@ -478,14 +516,14 @@ export class StairsStation extends LoopStation {
    *  between the flights is walked at the normal stride where it is wide
    *  enough. */
   protected override pace(distance: number, stride: number): Pace {
-    const { pos } = this.track.at(distance);
-    const st = this.stairs;
-    if (Math.abs(pos.z - st.z) > st.halfWidth) return { speed: 1, stride: 1, lead: 0, lean: 0 };
+    const { pos, heading } = this.track.at(distance);
+    const st = this.both.flights.find((flight) => flight.covers(pos.z));
+    if (!st) return { speed: 1, stride: 1, lead: 0, lean: 0 };
     const flight = st.steps * st.tread;
-    // distance to the nearer flight (0 on it)
-    const toUp = Math.max(st.x0 - pos.x, pos.x - (st.x0 + flight), 0);
-    const toDown = Math.max(st.x1 - flight - pos.x, pos.x - st.x1, 0);
-    const outside = Math.min(toUp, toDown);
+    // distance to the flight at each end of the stairs (0 on it)
+    const toStart = Math.max(st.x0 - pos.x, pos.x - (st.x0 + flight), 0);
+    const toEnd = Math.max(st.x1 - flight - pos.x, pos.x - st.x1, 0);
+    const outside = Math.min(toStart, toEnd);
     const k = Math.min(1, outside / 1);
     const onStairs = 1 - k * k * (3 - 2 * k);
     const scale = 1 + onStairs * (st.tread / Math.max(0.05, stride) - 1);
@@ -493,8 +531,13 @@ export class StairsStation extends LoopStation {
     // path is, which left the hips behind the feet; carry them forward over
     // the next step, and lean the torso forward from the hips both ways, a
     // little more going up than down, as people do.
-    const climbing = toUp <= toDown;
-    return { speed: 1 + onStairs * (0.5 - 1), stride: scale, lead: onStairs * STAIR_LEAD, lean: onStairs * (climbing ? STAIR_LEAN_UP : STAIR_LEAN_DOWN) };
+    // walking +x the flight at x0 goes up; walking -x the one at x1 does
+    const climbing = toStart <= toEnd === heading.x > 0;
+    // half speed on the low flight; on a taller one slower again, by the
+    // square root of how much taller, since each step lifts or lowers the
+    // body further (a guess to look at, not a measured figure)
+    const slow = 0.5 * Math.sqrt(0.17 / st.rise);
+    return { speed: 1 + onStairs * (slow - 1), stride: scale, lead: onStairs * STAIR_LEAD, lean: onStairs * (climbing ? STAIR_LEAN_UP : STAIR_LEAN_DOWN) };
   }
 }
 

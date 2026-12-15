@@ -215,6 +215,38 @@ describe('lab stations', () => {
     expect(worstMiss).toBeLessThan(0.01);
   });
 
+  it('on the tall flight, steps twice as high, climbs both ways with the feet on the treads', () => {
+    const tune = freshTune();
+    const station = find(makeStations(), 'Stairs');
+    const track = (station as unknown as { track: { at(d: number): { pos: THREE.Vector3; heading: THREE.Vector3 } }; distance: number });
+    let worstMiss = 0;
+    let highest = 0;
+    let leastLean = 90;
+    let samples = 0;
+    for (let i = 0; i < 60 * 40; i++) {
+      station.update(1 / 60, tune);
+      if (i < 120) continue;
+      const { pos, heading } = track.track.at(track.distance);
+      // the way back runs along -x, over the tall flight
+      if (heading.x > -0.9 || Math.abs(pos.x) > 2.3 || Math.abs(pos.x) < 1.3) continue;
+      samples++;
+      const joints = (station.figure as unknown as { joints: THREE.Mesh[] }).joints;
+      const pelvis = joints[0].position.clone().add(joints[1].position).multiplyScalar(0.5);
+      const chest = joints[6].position.clone().add(joints[7].position).multiplyScalar(0.5);
+      leastLean = Math.min(leastLean, THREE.MathUtils.radToDeg(Math.atan2(chest.clone().sub(pelvis).dot(heading), chest.y - pelvis.y)));
+      highest = Math.max(highest, pelvis.y);
+      for (const leg of station.figure.solved.slice(0, 2)) worstMiss = Math.max(worstMiss, leg.end.distanceTo(leg.target));
+    }
+    expect(samples).toBeGreaterThan(60);
+    // the hips climb with the tall treads (top tread 4 x 0.34 m up)
+    expect(highest).toBeGreaterThan(1.2 + 0.9);
+    expect(leastLean).toBeGreaterThan(5);
+    // just after each foot lands on a tall tread the hips' spring carries them
+    // a little past where the leg reaches, leaving the foot up to 2 cm short
+    // for a few frames (1 cm on the low flight)
+    expect(worstMiss).toBeLessThan(0.025);
+  });
+
   it('draws the workings when asked and nothing when not', () => {
     const tune = freshTune();
     const run = find(makeStations(), 'Run');
