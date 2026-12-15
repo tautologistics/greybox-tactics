@@ -7,7 +7,8 @@ import { type Ptr, game, type Mode } from './state.ts';
 import { $ } from './dom.ts';
 import { rig, selected, scene, canvas } from './stage.ts';
 import { slotOffsets, unitById, vehicleById } from '../sim/index.ts';
-import { previewFor, orderAt, inMap, wantQueue, orderMove, dutyDefaultR, giveDuty, DUTY_MIN_R, DUTY_MAX_R, giveThrow, TIMED_ARMED, TIMER_PX_PER_SECOND, timerForDrag, timerLimits } from './orders.ts';
+import { previewFor, orderAt, inMap, wantQueue, orderMove, dutyDefaultR, giveDuty, DUTY_MIN_R, DUTY_MAX_R, giveThrow, TIMED_ARMED, TIMER_PX_PER_SECOND, timerForDrag, timerLimits, pickedUnreachable } from './orders.ts';
+import { toast } from './status.ts';
 import { CHARGE } from '../content/combat.ts';
 import { TICK_HZ } from '../sim/index.ts';
 import { rangePlace } from './worldSetup.ts';
@@ -181,6 +182,7 @@ export function tapAt(x: number, y: number, add: boolean, radius: number): void 
   if (!add && !game.routeArmed && !game.dutyArmed && !game.throwArmed && boardTap(x, y)) return;
   const ground = orderAt(x, y);
   if (ground) orderMove(ground.x, ground.z, undefined, wantQueue(add));
+  else if (pickedUnreachable) toast('No way up there');
 }
 
 export function multiState(): { mx: number; my: number; d: number; a: number } | null {

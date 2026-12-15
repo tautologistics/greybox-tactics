@@ -15,7 +15,7 @@ import { game } from './state.ts';
 import { orderAt, orderAttack, setStance, hostileNear, dropNear } from './orders.ts';
 import { trainUnder } from './boarding.ts';
 import { trainsAt, issue } from '../sim/index.ts';
-import { subgroup, setSubgroup, setupSelection } from './selection.ts';
+import { subgroup, setSubgroup, setupSelection, pickAgent } from './selection.ts';
 import { lootAtSpot, openLoot, pickup } from './lootPanel.ts';
 import { setupCameraViews } from './cameraViews.ts';
 import { setupControls } from './controls.ts';
@@ -58,6 +58,7 @@ setTimeout(() => toast('Tap ? for controls. Your four agents are selected.'), 40
   },
   rig,
   orderAt,
+  pickAgent,
   trainUnder,
   trains: () => trainsAt(game.world.map, game.world.tick),
   mini,

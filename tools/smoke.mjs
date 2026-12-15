@@ -64,9 +64,20 @@ function key(k, code, o = {}) {
 }
 await sleep(500);
 const tick0 = w.document.getElementById('clock').textContent;
+// the open ground on screen nearest a point, clear of agents: a tap on a building nobody can
+// get onto gives no order, so the order taps look for ground the camera can see
+const openNear = (sx, sy) => {
+  let best = null; let bestD = Infinity;
+  for (let y = 0; y < w.innerHeight; y += 6)
+    for (let x = 0; x < w.innerWidth; x += 6) {
+      const d = (x - sx) ** 2 + (y - sy) ** 2;
+      if (d < bestD && w.graybox?.orderAt(x, y) && w.graybox.pickAgent(x, y, 40) === null) { best = [x, y]; bestD = d; }
+    }
+  return best ?? [sx, sy];
+};
 // mouse: left click on ground (move), right-drag facing, left-drag box, middle-drag pan, alt orbit, wheel
-ptr('pointerdown', canvas, 700, 400); ptr('pointerup', canvas, 700, 400);
-ptr('pointerdown', canvas, 600, 300, { button: 2 }); ptr('pointermove', canvas, 640, 340, { button: 2 }); ptr('pointermove', canvas, 700, 360, { button: 2 }); ptr('pointerup', canvas, 700, 360, { button: 2 });
+{ const [mx, my] = openNear(700, 400); ptr('pointerdown', canvas, mx, my); ptr('pointerup', canvas, mx, my); }
+{ const [fx, fy] = openNear(600, 300); ptr('pointerdown', canvas, fx, fy, { button: 2 }); ptr('pointermove', canvas, fx + 40, fy + 40, { button: 2 }); ptr('pointermove', canvas, fx + 100, fy + 60, { button: 2 }); ptr('pointerup', canvas, fx + 100, fy + 60, { button: 2 }); }
 ptr('pointerdown', canvas, 200, 200); ptr('pointermove', canvas, 400, 500); ptr('pointerup', canvas, 900, 700);
 ptr('pointerdown', canvas, 500, 400, { button: 1 }); ptr('pointermove', canvas, 560, 420, { button: 1 }); ptr('pointerup', canvas, 560, 420, { button: 1 });
 ptr('pointerdown', canvas, 500, 400, { alt: true }); ptr('pointermove', canvas, 540, 380, { alt: true }); ptr('pointerup', canvas, 540, 380);
@@ -77,22 +88,32 @@ await sleep(200);
 key('0','Digit0');
 // touch: tap, pan with fling, long-press order with facing, two-finger
 const T = { type: 'touch' };
-ptr('pointerdown', canvas, 512, 300, { ...T, id: 11 }); ptr('pointerup', canvas, 512, 300, { ...T, id: 11 });
+{ const [tx, ty] = openNear(512, 300); ptr('pointerdown', canvas, tx, ty, { ...T, id: 11 }); ptr('pointerup', canvas, tx, ty, { ...T, id: 11 }); }
 ptr('pointerdown', canvas, 512, 300, { ...T, id: 12 }); for (let i = 1; i < 8; i++) { await sleep(10); ptr('pointermove', canvas, 512 + i * 20, 300 + i * 5, { ...T, id: 12 }); } ptr('pointerup', canvas, 660, 335, { ...T, id: 12 });
-ptr('pointerdown', canvas, 400, 350, { ...T, id: 13 }); await sleep(450); ptr('pointermove', canvas, 470, 330, { ...T, id: 13 }); ptr('pointerup', canvas, 470, 330, { ...T, id: 13 });
+{ const [lx, ly] = openNear(400, 350); ptr('pointerdown', canvas, lx, ly, { ...T, id: 13 }); await sleep(450); ptr('pointermove', canvas, lx + 70, ly - 20, { ...T, id: 13 }); ptr('pointerup', canvas, lx + 70, ly - 20, { ...T, id: 13 }); }
 ptr('pointerdown', canvas, 400, 350, { ...T, id: 14 }); ptr('pointerdown', canvas, 600, 350, { ...T, id: 15 });
 ptr('pointermove', canvas, 380, 330, { ...T, id: 14 }); ptr('pointermove', canvas, 640, 400, { ...T, id: 15 });
 ptr('pointerup', canvas, 640, 400, { ...T, id: 15 }); ptr('pointermove', canvas, 360, 320, { ...T, id: 14 }); ptr('pointerup', canvas, 360, 320, { ...T, id: 14 });
 const ordersAfterTouch = w.graybox.world.log.length;
-// waypoints: shift+click with mouse, and route mode on touch
-ptr('pointerdown', canvas, 650, 420, { shift: true }); ptr('pointerup', canvas, 650, 420, { shift: true });
+// waypoints: shift+click with mouse, and route mode on touch, each on open ground (a tap on a
+// building nobody can get onto gives no order)
+// from a low camera the city's tall blocks can cover the whole screen, so look down first
+const pitchBefore = w.graybox.rig.target.pitch;
+w.graybox.rig.target.pitch = 1.2;
+await sleep(600);
+const [wx, wy] = openNear(650, 420);
+ptr('pointerdown', canvas, wx, wy, { shift: true }); ptr('pointerup', canvas, wx, wy, { shift: true });
 const shiftCmd = w.graybox.world.log[w.graybox.world.log.length - 1];
 w.document.getElementById('routeBtn').click();
-ptr('pointerdown', canvas, 450, 300, { ...T, id: 21 }); ptr('pointerup', canvas, 450, 300, { ...T, id: 21 });
-ptr('pointerdown', canvas, 480, 260, { ...T, id: 22 }); ptr('pointerup', canvas, 480, 260, { ...T, id: 22 });
+const [r1x, r1y] = openNear(450, 300);
+const [r2x, r2y] = openNear(r1x + 150, r1y - 100);
+ptr('pointerdown', canvas, r1x, r1y, { ...T, id: 21 }); ptr('pointerup', canvas, r1x, r1y, { ...T, id: 21 });
+ptr('pointerdown', canvas, r2x, r2y, { ...T, id: 22 }); ptr('pointerup', canvas, r2x, r2y, { ...T, id: 22 });
 const routeCmds = w.graybox.world.log.slice(-2).map((c) => !!c.queue);
 const legs = Math.max(...[...w.graybox.selected].map((id) => w.graybox.world.units[id - 1].legs.length / 3));
 w.document.getElementById('routeBtn').click();
+w.graybox.rig.target.pitch = pitchBefore;
+await sleep(600);
 console.log(JSON.stringify({ shiftQueued: !!shiftCmd?.queue, routeCmds, legs }));
 const yaw0 = w.graybox.rig.target.yaw, pitch0 = w.graybox.rig.target.pitch;
 // puck and minimap
@@ -129,12 +150,20 @@ console.log(JSON.stringify({ordersAfterMouse, ordersAfterTouch, yaw0, yaw1, pitc
   const zoomed = r.target.dist < d0;
   // Ctrl+drag with agents selected: a move with facing and, dragged far, a set width
   key('0', 'Digit0');
+  // look down so the presses below land on open ground (a building nobody can get onto takes no order)
+  const pitchLow = r.target.pitch;
+  const lead = w.graybox.world.units[0];
+  r.target.x = lead.x / 1000; r.target.z = lead.y / 1000; r.target.pitch = 1.2;
+  await sleep(600);
+  const [ox, oy] = openNear(500, 400);
+  // the hold-point click lands well away from the drags, so it is not read as a double-click
+  const [hx, hy] = openNear(ox - 160, oy + 140);
   const nLog = w.graybox.world.log.length;
-  ptr('pointerdown', canvas, 500, 400, { ctrl: true, id: 32 }); ptr('pointermove', canvas, 560, 420, { ctrl: true, id: 32 }); ptr('pointermove', canvas, 760, 470, { ctrl: true, id: 32 }); ptr('pointerup', canvas, 760, 470, { ctrl: true, id: 32 });
+  ptr('pointerdown', canvas, ox, oy, { ctrl: true, id: 32 }); ptr('pointermove', canvas, ox + 60, oy + 20, { ctrl: true, id: 32 }); ptr('pointermove', canvas, ox + 260, oy + 70, { ctrl: true, id: 32 }); ptr('pointerup', canvas, ox + 260, oy + 70, { ctrl: true, id: 32 });
   const cd = w.graybox.world.log[w.graybox.world.log.length - 1];
   const ctrlDrag = w.graybox.world.log.length > nLog && cd.t === 'move' && cd.fx !== undefined;
   // Ctrl+Shift+click: a hold point on the route
-  ptr('pointerdown', canvas, 520, 380, { ctrl: true, shift: true, id: 33 }); ptr('pointerup', canvas, 520, 380, { ctrl: true, shift: true, id: 33 });
+  ptr('pointerdown', canvas, hx, hy, { ctrl: true, shift: true, id: 33 }); ptr('pointerup', canvas, hx, hy, { ctrl: true, shift: true, id: 33 });
   const ch = w.graybox.world.log[w.graybox.world.log.length - 1];
   const ctrlHold = ch.t === 'move' && !!ch.hold;
   // how a Mac's Ctrl+click can arrive: as the right button with Ctrl set, with the release
@@ -143,35 +172,37 @@ console.log(JSON.stringify({ordersAfterMouse, ordersAfterTouch, yaw0, yaw1, pitc
   const macDrag = (down, finish) => {
     const n0 = w.graybox.world.log.length;
     down();
-    ptr('pointermove', canvas, 540, 420, { id: 34, button: 2 });
-    ptr('pointermove', canvas, 740, 470, { id: 34, button: 2 });
+    ptr('pointermove', canvas, ox + 40, oy + 20, { id: 34, button: 2 });
+    ptr('pointermove', canvas, ox + 240, oy + 70, { id: 34, button: 2 });
     finish();
     const c = w.graybox.world.log[w.graybox.world.log.length - 1];
     return w.graybox.world.log.length > n0 && c.t === 'move' && c.fx !== undefined;
   };
   const macCtrl = [
-    macDrag(() => ptr('pointerdown', canvas, 500, 400, { ctrl: true, button: 2, id: 34 }), () => ptr('pointerup', canvas, 740, 470, { ctrl: true, button: 2, id: 34 })),
-    macDrag(() => ptr('pointerdown', canvas, 500, 400, { ctrl: true, button: 2, id: 34 }), () => {
-      ptr('pointercancel', canvas, 740, 470, { id: 34 });
-      ptr('pointermove', canvas, 742, 471, { id: 34, buttons: 0 });
+    macDrag(() => ptr('pointerdown', canvas, ox, oy, { ctrl: true, button: 2, id: 34 }), () => ptr('pointerup', canvas, ox + 240, oy + 70, { ctrl: true, button: 2, id: 34 })),
+    macDrag(() => ptr('pointerdown', canvas, ox, oy, { ctrl: true, button: 2, id: 34 }), () => {
+      ptr('pointercancel', canvas, ox + 240, oy + 70, { id: 34 });
+      ptr('pointermove', canvas, ox + 242, oy + 71, { id: 34, buttons: 0 });
     }),
     macDrag(() => {
       w.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Control', code: 'ControlLeft', ctrlKey: true, bubbles: true }));
-      ptr('pointerdown', canvas, 500, 400, { id: 34 });
+      ptr('pointerdown', canvas, ox, oy, { id: 34 });
     }, () => {
-      ptr('pointerup', canvas, 740, 470, { id: 34 });
+      ptr('pointerup', canvas, ox + 240, oy + 70, { id: 34 });
       w.dispatchEvent(new w.KeyboardEvent('keyup', { key: 'Control', code: 'ControlLeft', bubbles: true }));
     }),
     // Firefox on a Mac: a right-button press, then only the left button's mouseup
-    macDrag(() => ptr('pointerdown', canvas, 500, 400, { ctrl: true, button: 2, id: 34 }), () => ptr('mouseup', canvas, 740, 470, { ctrl: true, id: 34, buttons: 2 })),
+    macDrag(() => ptr('pointerdown', canvas, ox, oy, { ctrl: true, button: 2, id: 34 }), () => ptr('mouseup', canvas, ox + 240, oy + 70, { ctrl: true, id: 34, buttons: 2 })),
   ];
   // press and hold the left button, then drag: a move with facing, no Ctrl needed
   const nHold = w.graybox.world.log.length;
-  ptr('pointerdown', canvas, 500, 400, { id: 35 });
+  ptr('pointerdown', canvas, ox, oy, { id: 35 });
   await sleep(450);
-  ptr('pointermove', canvas, 560, 420, { id: 35 }); ptr('pointermove', canvas, 740, 470, { id: 35 }); ptr('pointerup', canvas, 740, 470, { id: 35 });
+  ptr('pointermove', canvas, ox + 60, oy + 20, { id: 35 }); ptr('pointermove', canvas, ox + 240, oy + 70, { id: 35 }); ptr('pointerup', canvas, ox + 240, oy + 70, { id: 35 });
   const hd = w.graybox.world.log[w.graybox.world.log.length - 1];
   const holdDrag = w.graybox.world.log.length > nHold && hd.t === 'move' && hd.fx !== undefined;
+  r.target.pitch = pitchLow;
+  await sleep(600);
   console.log(JSON.stringify({ spacePan, ctrlPan, tilted, zoomed, ctrlDrag, ctrlHold, macCtrl, holdDrag }));
   if (!holdDrag) errors.push('holding the left button then dragging did not send a move with facing: ' + JSON.stringify(hd));
   if (macCtrl.some((ok) => !ok)) errors.push('a Mac-style Ctrl+drag did not send a move with facing: ' + JSON.stringify(macCtrl));
@@ -383,31 +414,32 @@ st.stanceRow = w.document.querySelectorAll('[data-stance].on').length;
   const duties = [];
   w.document.getElementById('guardBtn').click();
   w.document.activeElement?.blur?.();
-  ptr('pointerdown', canvas, 250, 620, { id: 41 }); ptr('pointerup', canvas, 250, 620, { id: 41 });
+  { const [gx, gy] = openNear(250, 620); ptr('pointerdown', canvas, gx, gy, { id: 41 }); ptr('pointerup', canvas, gx, gy, { id: 41 }); }
   await sleep(400);
   duties.push(gw.log[gw.log.length - 1]);
  
   key('y', 'KeyY');
-  ptr('pointerdown', canvas, 900, 620, { id: 42 }); ptr('pointerup', canvas, 900, 620, { id: 42 });
+  { const [gx, gy] = openNear(900, 620); ptr('pointerdown', canvas, gx, gy, { id: 42 }); ptr('pointerup', canvas, gx, gy, { id: 42 }); }
   await sleep(400);
   duties.push(gw.log[gw.log.length - 1]);
   // press and drag sets the ring
   w.document.getElementById('patrolBtn').click();
-  ptr('pointerdown', canvas, 500, 560, { id: 43 });
-  ptr('pointermove', canvas, 560, 560, { id: 43 });
-  ptr('pointermove', canvas, 680, 560, { id: 43 });
-  ptr('pointerup', canvas, 680, 560, { id: 43 });
+  const [px, py] = openNear(500, 560);
+  ptr('pointerdown', canvas, px, py, { id: 43 });
+  ptr('pointermove', canvas, px + 60, py, { id: 43 });
+  ptr('pointermove', canvas, px + 180, py, { id: 43 });
+  ptr('pointerup', canvas, px + 180, py, { id: 43 });
   await sleep(200);
   const dragged = gw.log[gw.log.length - 1];
   st.dragRing = dragged.t === 'duty' ? dragged.r : -1;
   if (dragged.t !== 'duty' || dragged.duty !== 3 || dragged.r === 10000 || dragged.r < 2000) errors.push('dragging did not set the patrol ring: ' + JSON.stringify({ t: dragged.t, r: dragged.r }));
   // the same with a finger
   w.document.getElementById('guardBtn').click();
-  ptr('pointerdown', canvas, 500, 560, { id: 44, type: 'touch' });
-  ptr('pointermove', canvas, 520, 600, { id: 44, type: 'touch' });
-  ptr('pointermove', canvas, 560, 660, { id: 44, type: 'touch' });
+  ptr('pointerdown', canvas, px, py, { id: 44, type: 'touch' });
+  ptr('pointermove', canvas, px + 20, py + 40, { id: 44, type: 'touch' });
+  ptr('pointermove', canvas, px + 60, py + 100, { id: 44, type: 'touch' });
   await sleep(450); // past the long-press time: must stay a ring drag
-  ptr('pointerup', canvas, 560, 660, { id: 44, type: 'touch' });
+  ptr('pointerup', canvas, px + 60, py + 100, { id: 44, type: 'touch' });
   await sleep(200);
   const fd = gw.log[gw.log.length - 1];
   if (fd.t !== 'duty' || fd.duty !== 2 || fd.r === 10000) errors.push('a finger drag did not set the guard ring: ' + JSON.stringify({ t: fd.t, r: fd.r }));

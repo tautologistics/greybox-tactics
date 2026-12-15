@@ -884,5 +884,6 @@ Chris: "It'd be good to have for the city and the sandbox a couple sliders or se
 
 Chris: "if the rooftop of a building is not navigable, but it's clicked, it shouldn't automatically pass through to the navigable surface below and behind it. A lot of times I'll click the top of a building that has no path to getting up there, and instead ... it'll set them off walking at some point in the distance behind the building."
 
-- The order pick (orders.ts orderAt) now stops at any blocked tile's top or side, not only at accessible roofs. If what it meets has no walkable roof, the order goes to the nearest open ground tile to that spot (sim nearestWalkable), clamped to the point on that tile closest to where was pointed, so the squad goes to the building's foot on the side clicked. Grenade and charge aiming keep their own pick.
+- The order pick (orders.ts orderAt) now stops at any blocked tile's top or side (not a parked car's, so tapping a car still boards it), not only at accessible roofs. If what it meets has no walkable roof, there is no point and no order; a tap toasts "No way up there". Grenade and charge aiming keep their own pick.
+- First tried sending the squad to the building's foot instead; Chris: "it shouldn't accept a waypoint assignment at all. I'd rather that than to have them start walking towards the building when I really want them to be on top."
 - Client-only: the sim and its move rules are unchanged.
