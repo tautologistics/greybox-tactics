@@ -174,7 +174,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
 #brRow { flex-wrap: nowrap; align-items: flex-end; }
 #brRow > #squadRow { flex: 0 1 auto; min-width: 0; }
 body.fold-tl #speedRow > :not(#foldTL), body.fold-tl #objective, body.fold-tl #range, body.fold-tl #stats,
-body.fold-tr #top > .row:last-child > :not(#foldTR), body.fold-tr #mini, body.fold-tr #place,
+body.fold-tr #top > .row:last-child > :not(#foldTR):not(#viewPick),
 body.fold-bl #camPad > :not(#foldBL),
 body.fold-br #orders > :not(#brRow), body.fold-br #squadRow { display: none !important; }
 body.fold-tl #foldTL, body.fold-tr #foldTR, body.fold-bl #foldBL, body.fold-br #foldBR { color: var(--fg); border-style: solid; }

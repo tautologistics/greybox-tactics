@@ -193,6 +193,11 @@ key('p', 'KeyP');
     const b = w.document.getElementById('fold' + c.toUpperCase());
     b.click();
     const folded = body.classList.contains('fold-' + c) && JSON.parse(w.localStorage.getItem('graybox-tactics.settings.v1')).folded.includes(c);
+    if (c === 'tr') {
+      // the view picker and the minimap stay when the top right folds
+      const shown = (id) => w.getComputedStyle(w.document.getElementById(id)).display !== 'none';
+      if (!shown('viewPick') || !shown('mini') || shown('helpBtn')) errors.push('top-right fold should keep the view picker and minimap and hide the rest');
+    }
     b.click();
     out[c] = folded && !body.classList.contains('fold-' + c);
     if (!out[c]) errors.push('corner fold ' + c + ' did not fold and unfold');

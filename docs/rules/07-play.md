@@ -715,7 +715,7 @@ Code: src/client/status.ts (toast, updateWanted, updateAware, updateZone, neares
 
 Each screen corner's cluster of controls has a fold button at its outer end, a dashed square with a corner arrow (src/client/corners.ts):
 - Top left, first in the top bar: folds the pause, speed, sound and clock row, the mission objective, the testing ground panel and the stats readout.
-- Top right, last in the top bar: folds the view picker, the status buttons (zone, AWARE, WANTED, !), ↩ Back, Squad, ? and ⚙, and the minimap with its place name.
+- Top right, last in the top bar: folds the status buttons (zone, AWARE, WANTED, !), ↩ Back, Squad, ? and ⚙. The view picker and the minimap with its place name stay (Chris, 2026-12-15: "the drop-down view selector ... should not be part of the collapsible control cluster. Neither should the minimap.").
 - Bottom left, at the left of the camera pad: folds the camera puck, zoom and view buttons and the saved views.
 - Bottom right, at the right of the bottom row: folds every orders row and the squad chips.
 

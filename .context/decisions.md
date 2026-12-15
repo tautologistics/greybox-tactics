@@ -753,7 +753,8 @@ them. Stances are now Covert, Engage (the default) and Pursue.
 
 ## 2026-12-15 Corner folds
 - Chris: "the view is so cluttered on a mobile device that I almost can't see the screen or interact because of all the buttons and controls. What would be very helpful is each quadrant, the four corners have buttons that expand and collapse all of the controls clustered in that corner".
-- One fold button per corner, at the cluster's outer end so it sits in the corner whether open or folded and never moves under the thumb. Folding hides everything else in that corner (the minimap goes with the top right; the objective, testing ground panel and stats with the top left).
+- Chris (14:32Z): "the drop-down view selector, or that should not be part of the collapsible control cluster. Neither should the minimap." So the top-right fold leaves the view picker and the minimap (with its place name) in place.
+- One fold button per corner, at the cluster's outer end so it sits in the corner whether open or folded and never moves under the thumb. Folding hides everything else in that corner (the objective, testing ground panel and stats go with the top left).
 - Shown on every screen size, not only phones: it is harmless on a desktop and a tablet can be as crowded.
 - Folded corners are saved in the settings (folded), so a phone player sets it once.
 - The folded top-right button turns orange while zone, AWARE or WANTED shows or alerts are waiting, since folding it would otherwise hide those warnings.
