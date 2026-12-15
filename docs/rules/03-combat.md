@@ -540,7 +540,7 @@ A smoke grenade landing makes a cloud at once (src/sim/smoke.ts):
 - While it blocks, no line that passes within its radius is clear: no one sees, aims or fires into it, out of it or through it, whatever their height (a roof sniper can't shoot over it). That covers target choice, line of fire, leaning out to look, and the squad's sight (the fog), which stops at the first tile inside a cloud.
 - It doesn't hurt anyone or slow anyone down.
 
-Drawing (src/client/view/grenades.ts): a grenade flies on a high arc from the thrower's hand and then lies on the ground until it goes off; an explosion (a grenade's or a car's) gives a large flash and a burst of light; a cloud is a cluster of grey puffs that swells as it spreads and shrinks away as it thins. With fog on, those out of the squad's sight aren't drawn.
+Drawing (src/client/view/grenades.ts): a grenade flies on a high arc from the thrower's hand and then lies on the ground until it goes off; an explosion (a grenade's or a car's) gives a large flash and a burst of light; a cloud is a cluster of grey puffs that swells as it spreads and shrinks away as it thins. With fog on, those out of the squad's sight aren't drawn; a cloud counts as in sight if its centre or any point just outside its edge is, since the squad can't see into it.
 
 Why (decisions.md, 2026-12-15 "Grenades and smoke"): grenades and smoke "give suppression, cover and flanking real tools", and were first in the arsenal plan.
 

@@ -216,3 +216,17 @@ describe('saving', () => {
     expect(agent.smokes).toBe(SMOKE.agent);
   });
 });
+
+describe('drawing smoke', () => {
+  it('a grown cloud still counts as in sight from outside, though its inside is hidden', async () => {
+    const { cloudInSight } = await import('../src/client/view/grenades.ts');
+    const { inSquadSight } = await import('../src/client/visibility.ts');
+    const { w } = yard();
+    w.clouds.push({ id: 1, x: mm(18.5), y: mm(20.5), at: w.tick - SMOKE.grow, until: w.tick + SMOKE.ticks });
+    refreshVision(w);
+    const seen = (x: number, y: number): boolean => inSquadSight(w, x, y);
+    // the squad's sight stops at the cloud's edge, so its centre is never in sight
+    expect(seen(mm(18.5), mm(20.5))).toBe(false);
+    expect(cloudInSight(mm(18.5), mm(20.5), SMOKE.radius, seen)).toBe(true);
+  });
+});

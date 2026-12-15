@@ -3,8 +3,8 @@
 // grenade's or a car's) gives a big flash and a burst of light; a smoke cloud is a cluster
 // of soft grey puffs that swells as it spreads and shrinks away as it thins.
 // With fog on, grenades, flashes and clouds out of the squad's sight aren't drawn: the
-// explosion is heard, not seen. Clouds are an exception at their edge: a cloud is drawn if
-// its centre or any puff is in sight, since the squad sees the wall of smoke from outside.
+// explosion is heard, not seen. A cloud is drawn if its centre or any point just outside its
+// rim is in sight: smoke stops the squad's sight at its edge, so its inside never is.
 
 import * as THREE from 'three';
 import { SMOKE } from '../../content/combat.ts';
@@ -43,6 +43,18 @@ const PUFF_LAYOUT: [number, number, number, number][] = [
   [0.35, 0.32, -0.25, 0.5],
   [-0.05, 0.45, 0.35, 0.5],
 ];
+
+/** Directions round a cloud's rim, for cloudInSight. */
+const RIM = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4)]);
+
+/** A cloud is in sight if its centre is, or any point just outside its rim. The squad's
+ *  sight stops at the cloud's edge (smoke blocks it), so a grown cloud's inside is never
+ *  in sight: checking only points inside made a cloud vanish as soon as it had spread. */
+export function cloudInSight(x: number, y: number, radius: number, visible: (x: number, y: number) => boolean): boolean {
+  if (visible(x, y)) return true;
+  const out = radius + 1000;
+  return RIM.some(([dx, dy]) => visible(x + dx * out, y + dy * out));
+}
 
 export class GrenadeView {
   private bodies: THREE.InstancedMesh;
@@ -123,7 +135,7 @@ export class GrenadeView {
       if (count + PUFFS > CLOUDS_MAX * PUFFS) break;
       const radius = this.radiusAt(cloud, now) / 1000;
       if (radius <= 0.05) continue;
-      if (!visible(cloud.x, cloud.y) && !PUFF_LAYOUT.some(([px, , pz]) => visible(cloud.x + px * radius * 1000, cloud.y + pz * radius * 1000))) continue;
+      if (!cloudInSight(cloud.x, cloud.y, radius * 1000, visible)) continue;
       for (const [px, py, pz, size] of PUFF_LAYOUT) {
         scratch.pos.set(mm(cloud.x) + px * radius, py * radius, mm(cloud.y) + pz * radius);
         // flattened a little: smoke hugs the ground
