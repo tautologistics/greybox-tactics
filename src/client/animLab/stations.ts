@@ -5,7 +5,7 @@
 // this frame; springs then smooth those targets and IK solves the limbs.
 
 import * as THREE from 'three';
-import { BODY, type BodyShape, Figure, type PoseTargets, SHAPE_DEFAULTS, seatedGrip } from './figure.ts';
+import { BODY, type BodyShape, Figure, type PoseTargets, seatedGrip } from './figure.ts';
 import { burstOf, gunDefaults, type GunTune, type LabGun, labGun, shotGap } from './labWeapons.ts';
 import { type GaitTune, type Ground, Walker } from './gait.ts';
 import { Casings } from './casings.ts';
@@ -67,8 +67,10 @@ export interface LabTune {
     accel: number;
     /** Metres to stop from full speed. */
     brake: number;
-    /** Seconds to pivot round at each end. */
+    /** Seconds to turn round at each end: the catch and the turn. */
     pivot: number;
+    /** How far past the catching foot the other foot lands, metres. */
+    stepOut: number;
     /** How much further the hips drop braking and pivoting, metres. */
     squat: number;
     /** Lean back to brake and forward to push off (1 = as designed). */
@@ -99,6 +101,22 @@ export interface LabTune {
 
 const UPPER = { lean: 1, armSwing: 1, armLoop: 1 };
 
+/** The standing figure's proportions as Chris tuned them (2026-12-15):
+ *  fuller limbs and a torso widening to the shoulders. Only the Body shape
+ *  station draws them; every other figure keeps SHAPE_DEFAULTS' look. */
+const SHAPE_TUNED: BodyShape = {
+  thigh: { length: 0.45, start: 17, end: 13 },
+  shin: { length: 0.45, start: 13, end: 7.5 },
+  foot: { length: 0.16, start: 8.5, end: 8.5 },
+  torso: { length: 0.52, start: 19, end: 37.5 },
+  neck: { length: 0.2, start: 11, end: 7 },
+  upperArm: { length: 0.32, start: 12, end: 9.5 },
+  forearm: { length: 0.28, start: 9.5, end: 6.5 },
+  shoulders: { width: 0.43, diameter: 14 },
+  hips: { width: 0.22, diameter: 14.5 },
+  head: { width: 19, height: 26 },
+};
+
 export const LAB_DEFAULTS: LabTune = {
   body: { f: 3, z: 0.7, r: 1.5 },
   hands: { f: 8.5, z: 0.7, r: 1 },
@@ -110,9 +128,9 @@ export const LAB_DEFAULTS: LabTune = {
   walk: { speed: 1.4, stride: 0.7, duty: 0.62, lift: 0.06, bob: 0.025, kick: 0.5, reach: 0.12, crouch: 0.02, footLoop: 1, hipLead: 0.05, ...UPPER },
   run: { speed: 4.2, stride: 1.15, duty: 0.34, lift: 0.11, bob: 0.055, kick: 1.4, reach: 0.13, crouch: 0.15, footLoop: 1.9, hipLead: 0.12, ...UPPER, lean: 1.4, armLoop: 0.7 },
   stairs: { speed: 1.3, stride: 0.7, duty: 0.62, lift: 0.14, bob: 0.055, kick: 0.4, reach: 0.1, crouch: 0.03, footLoop: 1, hipLead: 0.05, ...UPPER, lean: 1.25 },
-  corners: { lookAhead: 0.2, max: 0.9, shrink: 1, plant: 0.08 },
-  shuttle: { length: 7, accel: 2.5, brake: 1.6, pivot: 0.5, squat: 0.12, lean: 1 },
-  shape: SHAPE_DEFAULTS,
+  corners: { lookAhead: 0.62, max: 1.95, shrink: 0.7, plant: 0.19 },
+  shuttle: { length: 7, accel: 3, brake: 2.7, pivot: 0.75, stepOut: 0.8, squat: 0.09, lean: 2 },
+  shape: SHAPE_TUNED,
   grenade: GRENADE_DEFAULTS,
   ladder: { speed: 1.1, lean: 1 },
   shoot: { gun: 'rifle', lean: 3, guns: gunDefaults() },

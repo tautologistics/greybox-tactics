@@ -1,5 +1,7 @@
 # Completed
 
+- 2026-12-15: Shuttle turn redone as a catch and a turn (Step out setting); Chris's corner,
+  shuttle and body-shape tuning set as lab defaults.
 - 2026-12-15: Lab Grenade station (bounce energy kept, speed kept per bounce, rolling slow-down,
   throw speed and angle); game grenades bounce with the same settings. Top-right fold keeps
   the view picker and minimap. animation-test branch removed locally (all in main).
