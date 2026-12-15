@@ -1,5 +1,8 @@
 # Completed
 
+- 2026-12-15: Lab Grenade station (bounce energy kept, speed kept per bounce, rolling slow-down,
+  throw speed and angle); game grenades bounce with the same settings. Top-right fold keeps
+  the view picker and minimap. animation-test branch removed locally (all in main).
 - 2026-12-15: Bringing a gun to bear: guns carried put away, at low ready or up by stance
   and alert; timed draw and raise, a per-gun swing onto target, no shot until on target;
   figures show the carries. Rules ch. 2 and 3, tunables under Everyone > Aiming and Weapons.

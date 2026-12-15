@@ -767,3 +767,8 @@ them. Stances are now Covert, Engage (the default) and Pursue.
 - Effect: a 4-on-4 over 8 seeds still never has a quick death and agents still win all 8; fights run 17 to 34 s. The squad-link test's join time went from about 4.5 s to 6 s, its bound raised to match.
 - The figures show the three carries and the swing, read from the sim; no animation lab station for it yet.
 
+## 2026-12-15 Lab Grenade station
+- Chris: "in the animation lab, there's nothing for the grenades in order to play with the amount of bounce or the amount of return energy that occurs with each bounce. And roll."
+- A Grenade station throws overhand along a metre-marked line. Bounce is tuned as energy kept per bounce (restitution squared, as he put it, "return energy"), speed kept along the ground per bounce, and rolling slow-down; throw speed and angle only set up the lab's throw.
+- The game's grenade drawing uses the same three bounce settings (shared grenadeBounce.ts), fitted to where the sim stops the grenade. The sim's own roll distance (GRENADE.roll) is unchanged; the station's label shows the matching percent so the two can be brought together after tuning, as with the fire rates.
+

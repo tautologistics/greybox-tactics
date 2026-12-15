@@ -146,6 +146,17 @@ const GROUPS: { title: string; station?: string; sliders: Slider[] }[] = [
     ],
   },
   {
+    title: 'Grenade',
+    station: 'Grenade',
+    sliders: [
+      num('Throw speed (m/s)', 'How fast it leaves the hand. Lab only: the game\'s throws keep their own range and flight time.', 3, 20, 0.5, (t) => t.grenade.speed, (t, v) => (t.grenade.speed = v)),
+      num('Throw angle (°)', 'Above level as it leaves the hand. Lab only.', 0, 70, 1, (t) => t.grenade.angle, (t, v) => (t.grenade.angle = v)),
+      num('Bounce energy kept (%)', 'Share of its up-and-down energy each bounce gives back: each bounce rises this share of the height it fell from. 0 lands dead; it stops bouncing once a bounce would be under 2 cm. Also how grenades bounce in play.', 0, 80, 1, (t) => t.grenade.energy, (t, v) => (t.grenade.energy = v)),
+      num('Speed kept per bounce (%)', 'Share of its speed along the ground each bounce keeps; the rest is lost to the scuff on the ground. Also how grenades bounce in play.', 0, 100, 1, (t) => t.grenade.keep, (t, v) => (t.grenade.keep = v)),
+      num('Rolling slow-down (m/s²)', 'How fast it slows once rolling: higher stops it sooner.', 0.5, 15, 0.1, (t) => t.grenade.drag, (t, v) => (t.grenade.drag = v)),
+    ],
+  },
+  {
     title: 'Body shape',
     station: 'Body shape',
     sliders: [
@@ -562,6 +573,8 @@ export function openAnimLab(hooks: LabHooks = {}): void {
     stations.forEach((station, i) => {
       tmp.copy(station.origin).setY(station.label === 'Ladder' ? 3.8 : 2.3).project(rig.camera);
       const tag = tags[i];
+      const text = station.note() ? `${station.label}: ${station.note()}` : station.label;
+      if (tag.textContent !== text) tag.textContent = text;
       tag.style.display = tmp.z < 1 ? '' : 'none';
       tag.style.left = `${((tmp.x + 1) / 2) * window.innerWidth}px`;
       tag.style.top = `${((1 - tmp.y) / 2) * window.innerHeight}px`;

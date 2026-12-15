@@ -1,6 +1,7 @@
 // Grenades and smoke on screen: a grenade in flight follows a high arc from the thrower's
-// hand to where it first comes down, bounces twice, smaller each time, as it rolls on to
-// where it stops, then lies there until it goes off; each explosion (a grenade's or a car's)
+// hand to where it first comes down, then bounces and rolls on to where the sim stops it,
+// bouncing as the animation lab's Grenade settings say (bounce energy kept, speed kept per
+// bounce, rolling slow-down; animLab/grenadeBounce.ts), then lies there until it goes off; each explosion (a grenade's or a car's)
 // gives a big orange flash and a burst of light, and a flashbang a bigger, brighter white
 // one; a smoke cloud is a cluster of soft grey puffs that swells as it spreads and shrinks
 // away as it thins.
@@ -15,6 +16,8 @@ import { FLASHBANG, FRAG, cloudRadius, unitById, type Cloud } from '../../sim/in
 import { standY } from '../height.ts';
 import { inSquadSight } from '../visibility.ts';
 import { glowTexture } from './shots.ts';
+import { afterTouch, GRAVITY, type GrenadeTune, hopHeight } from '../animLab/grenadeBounce.ts';
+import { loadTune } from '../animLab/savedTune.ts';
 import { emptyInstances, markInstancesChanged, mm, scratch, type ViewState } from './kit.ts';
 
 const GRENADES_MAX = 32;
@@ -24,9 +27,8 @@ const CLOUDS_MAX = 24;
 /** Height (m) of the arc's top above the straighter line, per metre thrown, and at least. */
 const ARC_PER_METRE = 0.22;
 const ARC_MIN = 1.2;
-/** Height (m) of the first bounce per metre rolled, and at most. */
-const BOUNCE_PER_METRE = 0.25;
-const BOUNCE_MAX = 0.6;
+/** Ticks a second, for the flight's speed. */
+const TICKS_PER_SECOND = 20;
 /** Body colours: frag olive, smoke grey, flashbang pale blue-white. */
 const BODY_COLOURS = [0x56683e, 0x9aa0a8, 0xd4dce8];
 /** Blast flash: sprites alive at once, how long one shows (s), its size (m). */
@@ -66,16 +68,16 @@ export function cloudInSight(x: number, y: number, radius: number, visible: (x: 
   return RIM.some(([dx, dy]) => visible(x + dx * out, y + dy * out));
 }
 
-/** Height (m) over the ground of a grenade rolling on after it comes down, t (0..1) of the
- *  way along: a bounce of `first` m over the first half, one half as high over the next
- *  quarter, then flat. */
-export function bounceHeight(t: number, first: number): number {
-  if (t < 0.5) return first * 4 * (t / 0.5) * (1 - t / 0.5);
-  if (t < 0.75) {
-    const u = (t - 0.5) / 0.25;
-    return first * 0.5 * 4 * u * (1 - u);
-  }
-  return 0;
+/** Height (m) over the ground of a grenade going on after it first comes down, t (0..1)
+ *  of the way to where the sim stops it. Its bounces are worked out from how fast it came
+ *  down (`along` and `down`, m/s) with the lab's settings, then fitted to the `rolled`
+ *  metres the sim gives: bounces and roll keep their shares of the way, and the heights
+ *  shrink with it when the sim's roll is shorter than the lab's would be. */
+export function bounceHeight(t: number, rolled: number, along: number, down: number, tune: GrenadeTune): number {
+  const after = afterTouch(along, down, tune);
+  const total = (after.hops.length ? after.hops[after.hops.length - 1].to : 0) + after.roll;
+  if (total <= 0 || !after.hops.length) return 0;
+  return hopHeight(after.hops, t * total) * Math.min(1, rolled / total);
 }
 
 export class GrenadeView {
@@ -95,6 +97,14 @@ export class GrenadeView {
   /** Newest explosion incident already flashed, so each flashes once. */
   private lastBlastId = 0;
   private view: ViewState;
+
+  /** How grenades bounce: the lab's Grenade settings, read again when the lab closes. */
+  private bounce: GrenadeTune = loadTune().grenade;
+
+  /** Read the lab's saved Grenade settings again. */
+  reloadTune(): void {
+    this.bounce = loadTune().grenade;
+  }
 
   constructor(view: ViewState) {
     this.view = view;
@@ -140,12 +150,16 @@ export class GrenadeView {
         y = 0.11;
         z = mm(thrown.y);
       } else if (now >= thrown.touch) {
-        // rolling on from where it came down, two bounces, the second half as high
+        // bouncing and rolling on from where it came down; it came down at the arc's
+        // speed along the ground and as fast as it fell from the arc's top
         const t = (now - thrown.touch) / Math.max(1, thrown.lands - thrown.touch);
         const rolled = Math.hypot(thrown.x - thrown.downX, thrown.y - thrown.downY) / 1000;
+        const length = Math.hypot(thrown.downX - thrown.x0, thrown.downY - thrown.y0) / 1000;
+        const along = length / (Math.max(1, thrown.touch - thrown.at) / TICKS_PER_SECOND);
+        const down = Math.sqrt(2 * GRAVITY * Math.max(ARC_MIN, length * ARC_PER_METRE));
         x = mm(thrown.downX + (thrown.x - thrown.downX) * t);
         z = mm(thrown.downY + (thrown.y - thrown.downY) * t);
-        y = 0.11 + bounceHeight(t, Math.min(BOUNCE_MAX, rolled * BOUNCE_PER_METRE));
+        y = 0.11 + bounceHeight(t, rolled, along, down, this.bounce);
       } else {
         // a parabola from hand to where it comes down, highest in the middle
         const t = (now - thrown.at) / Math.max(1, thrown.touch - thrown.at);

@@ -12,6 +12,7 @@ import { Casings } from './casings.ts';
 import { ShotFx, type TargetFace } from './shotFx.ts';
 import { SpringPoint, type SpringTune } from './springs.ts';
 import { Workings } from './workings.ts';
+import { GRENADE_DEFAULTS, type GrenadeTune } from './grenadeBounce.ts';
 
 /** A walking or running figure's settings: its gait in real units, and the
  *  upper body as multipliers (1 = as designed). */
@@ -75,6 +76,9 @@ export interface LabTune {
   };
   /** The standing figure's proportions. */
   shape: BodyShape;
+  /** The Grenade station's throw, and how every grenade bounces and rolls,
+   *  in the lab and as drawn in play (grenadeBounce.ts). */
+  grenade: GrenadeTune;
   ladder: {
     /** Climbing moves per second (each lifts one hand and the opposite foot two rungs). */
     speed: number;
@@ -109,6 +113,7 @@ export const LAB_DEFAULTS: LabTune = {
   corners: { lookAhead: 0.2, max: 0.9, shrink: 1, plant: 0.08 },
   shuttle: { length: 7, accel: 2.5, brake: 1.6, pivot: 0.5, squat: 0.12, lean: 1 },
   shape: SHAPE_DEFAULTS,
+  grenade: GRENADE_DEFAULTS,
   ladder: { speed: 1.1, lean: 1 },
   shoot: { gun: 'rifle', lean: 3, guns: gunDefaults() },
 };
@@ -162,6 +167,11 @@ export abstract class Station {
   /** Where each swinging foot will land, for the workings overlay. */
   protected plannedLandings(): THREE.Vector3[] {
     return [];
+  }
+
+  /** A short reading shown with the station's name; most have none. */
+  note(): string {
+    return '';
   }
 
   /** Floor height under a point, for the workings' plumb line. */
@@ -980,7 +990,7 @@ function smoothWindow(x: number, a: number, b: number, c: number, d: number): nu
 }
 
 /** A point eased between keyed points at time t. */
-function keyed(keys: [number, THREE.Vector3][], t: number): THREE.Vector3 {
+export function keyed(keys: [number, THREE.Vector3][], t: number): THREE.Vector3 {
   for (let i = 1; i < keys.length; i++) {
     if (t <= keys[i][0]) {
       const [t0, p0] = keys[i - 1];

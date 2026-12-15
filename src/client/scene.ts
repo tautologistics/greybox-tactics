@@ -139,6 +139,7 @@ export class Scene {
   /** Read the lab's saved settings again for the animated figures. */
   reloadFigureTune(): void {
     this.figures.live.reloadTune();
+    this.grenades.reloadTune();
   }
 
   /** Call when agents join or leave the squad. */

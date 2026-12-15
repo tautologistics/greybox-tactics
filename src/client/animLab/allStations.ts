@@ -1,9 +1,11 @@
 // Every station in the animation lab and where each stands. The first five
 // run along x = 0 to 8.5; the turning stations and the standing figure are
-// in a column at x = -11.
+// in a column at x = -11; the grenade station throws along x from
+// (-11.5, -12), across the far end of the floor.
 
 import * as THREE from 'three';
 import { ShapeStation } from './shape.ts';
+import { GrenadeStation } from './throwStation.ts';
 import { LadderStation, LoopStation, ShootStation, type Station, StairsStation, Track } from './stations.ts';
 import { CornerStation, ShuttleStation } from './turns.ts';
 
@@ -17,5 +19,6 @@ export function makeStations(): Station[] {
     new CornerStation(new THREE.Vector3(-11.5, 0, -5)),
     new ShuttleStation(new THREE.Vector3(-11.5, 0, 2)),
     new ShapeStation(new THREE.Vector3(-11.5, 0, 7)),
+    new GrenadeStation(new THREE.Vector3(-11.5, 0, -12)),
   ];
 }
