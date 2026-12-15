@@ -217,15 +217,21 @@ const PLANTED_FROM = 5;
 /** The armed kind of a timed charge, whose timer a press and drag sets. */
 export const TIMED_ARMED = 5;
 
-/** A timed charge's timer set by a press and drag: this many seconds a metre dragged
- *  out from the spot, whole seconds, kept between the sim's least and most. */
-export const TIMER_PER_METRE = 4;
+/** A timed charge's timer set by a press and drag upward: a vertical meter stands
+ *  on the press, this many screen pixels a second tall, and the drag fills it to the
+ *  pointer (whole seconds, kept between the sim's least and most). Screen pixels, not
+ *  metres, so the meter is the same size at any zoom. */
+export const TIMER_PX_PER_SECOND = 4;
 
-/** The timer a drag this many metres long sets, s. */
-export function timerForDrag(metres: number): number {
-  const least = Math.ceil(CHARGE.timerMin / TICK_HZ);
-  const most = Math.floor(CHARGE.timerMax / TICK_HZ);
-  return Math.max(least, Math.min(most, Math.round(metres * TIMER_PER_METRE)));
+/** The least and most a timer can be set to, s. */
+export function timerLimits(): [number, number] {
+  return [Math.ceil(CHARGE.timerMin / TICK_HZ), Math.floor(CHARGE.timerMax / TICK_HZ)];
+}
+
+/** The timer a drag this many pixels up from the press sets, s. */
+export function timerForDrag(up: number): number {
+  const [least, most] = timerLimits();
+  return Math.max(least, Math.min(most, Math.round(up / TIMER_PX_PER_SECOND)));
 }
 
 /** What the armed kind is called with a/an, for "Nobody selected can ...". */
@@ -262,7 +268,7 @@ export function armThrow(kind: number): void {
     if (game.routeArmed) setRoute(false);
   }
   refreshButtons();
-  const where = kind === TIMED_ARMED ? 'to plant it, or press and drag out to set its timer' : kind >= PLANTED_FROM ? 'to plant it' : 'it should land, or a wall or car to throw it at';
+  const where = kind === TIMED_ARMED ? 'to plant it, or press and drag up to set its timer' : kind >= PLANTED_FROM ? 'to plant it' : 'it should land, or a wall or car to throw it at';
   toast(game.throwArmed ? `${THROW_NAMES[kind]}: tap where ${where}` : `${THROW_NAMES[kind]} cancelled`);
 }
 

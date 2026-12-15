@@ -7,7 +7,7 @@ import { type Ptr, game, type Mode } from './state.ts';
 import { $ } from './dom.ts';
 import { rig, selected, scene, canvas } from './stage.ts';
 import { slotOffsets, unitById, vehicleById } from '../sim/index.ts';
-import { previewFor, orderAt, inMap, wantQueue, orderMove, dutyDefaultR, giveDuty, DUTY_MIN_R, DUTY_MAX_R, giveThrow, TIMED_ARMED, TIMER_PER_METRE, timerForDrag } from './orders.ts';
+import { previewFor, orderAt, inMap, wantQueue, orderMove, dutyDefaultR, giveDuty, DUTY_MIN_R, DUTY_MAX_R, giveThrow, TIMED_ARMED, TIMER_PX_PER_SECOND, timerForDrag, timerLimits } from './orders.ts';
 import { CHARGE } from '../content/combat.ts';
 import { TICK_HZ } from '../sim/index.ts';
 import { rangePlace } from './worldSetup.ts';
@@ -27,6 +27,24 @@ export const MOUSE_HOLD_MS = 350;
 export const boxEl = $('boxsel');
 
 export const modeTag = $('modeTag');
+
+/** The vertical meter a timed charge's timer is dragged up on, with its seconds above. */
+const timerMeter = $('timerMeter');
+const timerTrack = timerMeter.querySelector('.track') as HTMLElement;
+const timerFill = timerMeter.querySelector('.fill') as HTMLElement;
+const timerNum = timerMeter.querySelector('.num') as HTMLElement;
+
+/** Stand the meter with its foot on the press (sx, sy), filled to `seconds`. */
+function showTimerMeter(sx: number, sy: number, seconds: number): void {
+  const most = timerLimits()[1];
+  const tall = most * TIMER_PX_PER_SECOND;
+  timerTrack.style.height = `${tall}px`;
+  timerFill.style.height = `${Math.round((seconds / most) * tall)}px`;
+  timerNum.textContent = `${seconds} s`;
+  timerMeter.style.left = `${sx}px`;
+  timerMeter.style.top = `${sy}px`;
+  timerMeter.style.display = 'block';
+}
 
 export function showBox(x0: number, y0: number, x1: number, y1: number): void {
   boxEl.style.display = 'block';
@@ -110,17 +128,16 @@ export function endDutyDrag(): void {
   game.dutyDrag = null;
   game.timerDrag = null;
   game.dutyPreview = null;
+  timerMeter.style.display = 'none';
 }
 
-/** The ring kind the duty rings draw a timed charge's timer with (red, as its light). */
-export const TIMER_RING = 9;
-
-/** A press with a timed charge armed: the press is the spot, and dragging out sets
- *  its timer, a ring as wide as the drag (TIMER_PER_METRE seconds a metre). */
+/** A press with a timed charge armed: the press is the spot, and dragging up fills a
+ *  vertical meter standing on it, which sets its timer (TIMER_PX_PER_SECOND pixels a
+ *  second). A meter, not a ring: a ring on the ground reads as the blast's reach. */
 export function beginTimerDrag(sx: number, sy: number): Mode {
   const ground = orderAt(sx, sy);
   if (!ground || !inMap(ground.x, ground.z)) return 'tap';
-  game.timerDrag = { cx: ground.x, cz: ground.z, seconds: Math.round(CHARGE.timer / TICK_HZ), dragged: false };
+  game.timerDrag = { cx: ground.x, cz: ground.z, sx, sy, seconds: Math.round(CHARGE.timer / TICK_HZ), dragged: false };
   return 'timer';
 }
 
@@ -398,17 +415,12 @@ export function setupPointerInput(): void {
         break;
       case 'timer':
         if (game.timerDrag && (game.timerDrag.dragged || moved > (touch ? 10 : 5))) {
-          const ground = orderAt(pointer.x, pointer.y);
-          if (ground) {
-            const metres = Math.hypot(ground.x - game.timerDrag.cx, ground.z - game.timerDrag.cz);
-            game.timerDrag.seconds = timerForDrag(metres);
-            game.timerDrag.dragged = true;
-            // the ring shows the timer: TIMER_PER_METRE seconds a metre, snapped to whole seconds
-            const ringMm = Math.round((game.timerDrag.seconds / TIMER_PER_METRE) * 1000);
-            game.dutyPreview = [TIMER_RING, Math.round(game.timerDrag.cx * 1000), Math.round(game.timerDrag.cz * 1000), ringMm];
-            modeTag.textContent = `Timer ${game.timerDrag.seconds} s: release to plant`;
-            modeTag.style.display = 'block';
-          }
+          const drag = game.timerDrag;
+          drag.seconds = timerForDrag(drag.sy - pointer.y);
+          drag.dragged = true;
+          showTimerMeter(drag.sx, drag.sy, drag.seconds);
+          modeTag.textContent = `Timer ${drag.seconds} s: release to plant`;
+          modeTag.style.display = 'block';
         }
         break;
       case 'tap':

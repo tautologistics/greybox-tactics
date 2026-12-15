@@ -833,3 +833,9 @@ Chris: "under certain distances, an underhand throw would actually make more sen
 - A throw coming down within GRENADE.underhand (6 m, tunable "Toss underhand below") with no blocked tile on the line, not banked or stuck, is underhand (Throw.under = 1). Landing, roll and timing are unchanged: it is how it is drawn (from the hip, low arc), so balance doesn't move.
 - Any blocked tile, even a crate, keeps it overhand: a low toss wouldn't clear it.
 - The lab Grenade station now alternates overhand and underhand throws (hand swings back past the hip, hips sink, lets go about waist high, at most 6 m/s at 25°) so the motion can be tuned there before game figures get throw animations.
+
+## 2026-12-15 Timer set on a meter
+
+Chris: "For the timer, instead of a circle though, perhaps like either like a pie chart with a number or like a vertical meter with a number to indicate the amount of time set. Circle just looks like you're trying to set the blast radius, which is completely the wrong thing."
+
+- Dragging up from the press fills a vertical meter (an HTML overlay standing on the press, 4 px a second, 60 s tall) with the seconds above it. Screen pixels rather than metres, so it doesn't change with zoom. Replaces the red ground ring (TIMER_RING removed).

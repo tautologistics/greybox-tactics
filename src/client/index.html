@@ -113,6 +113,10 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
   border-radius: 10px; padding: 4px 4px 4px 12px; font-weight: 700; display: none; align-items: center; gap: 10px; }
 #pausedBar.show { display: flex; }
 #pausedBar button { background: #1a1000; color: #ffd27a; border-color: #1a1000; }
+#timerMeter { position: fixed; z-index: 6; display: none; pointer-events: none; width: 44px; transform: translate(-50%, -100%); text-align: center; }
+#timerMeter .num { font-weight: 700; font-size: 15px; color: #fff; background: rgba(20,20,24,.85); border: 1px solid #ff3b30; border-radius: 6px; padding: 1px 4px; margin-bottom: 4px; }
+#timerMeter .track { position: relative; margin: 0 auto; width: 14px; background: rgba(20,20,24,.7); border: 1px solid rgba(255,255,255,.5); border-radius: 4px; overflow: hidden; }
+#timerMeter .fill { position: absolute; left: 0; right: 0; bottom: 0; background: #ff3b30; }
 #modeTag { position: fixed; z-index: 6; left: 50%; bottom: calc(150px + var(--sab)); transform: translateX(-50%); background: rgba(31,182,255,.9); color: #001018;
   border-radius: 8px; padding: 4px 10px; font-weight: 600; display: none; pointer-events: none; }
 .sheet { position: fixed; z-index: 8; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: center; justify-content: center; padding: 16px; }
@@ -348,6 +352,7 @@ body.fold-tl #foldTL, body.fold-tr #foldTR, body.fold-bl #foldBL, body.fold-br #
 <div id="toast"></div>
 <div id="pausedBar" role="status">Paused <button id="resumeBtn">▶ Carry on</button></div>
 <div id="modeTag">Drag to set facing, release to send</div>
+<div id="timerMeter"><div class="num"></div><div class="track"><div class="fill"></div></div></div>
 
 <div class="sheet" id="resultSheet" role="dialog" aria-label="Mission result">
   <div class="card">
