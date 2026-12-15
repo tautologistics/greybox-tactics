@@ -1,5 +1,5 @@
 // Orders: turning each issued command into changes to the world (move, hold,
-// attack, duty, loot, stance, placing test units) and the issue() entry point
+// attack, duty, loot, stance, grenades, placing test units) and the issue() entry point
 // that logs every command for replay.
 
 import { DUTY, PICKUP_REACH } from '../content/combat.ts';
@@ -8,6 +8,7 @@ import { addEvent } from './civilians.ts';
 import type { Command, DutyCmd, HoldCmd, LootCmd, PlaceCmd } from './commands.ts';
 import { crewCar } from './emergency.ts';
 import { chasePoint } from './gangs.ts';
+import { orderThrow, restock } from './grenades.ts';
 import { canHit } from './lineOfFire.ts';
 import { canCarry, setStance, takeDrop } from './loadout.ts';
 import { TILE, nearestWalkable, tileCenter, tileOf } from './map.ts';
@@ -19,7 +20,7 @@ import { addUnit, unitById } from './spawning.ts';
 import { trainState } from './transit.ts';
 import { AGENT, CIVILIAN, DUTY_FIRE, DUTY_GUARD, DUTY_PATROL, HOSTILE, POLICE, setPost, type Unit } from './unit.ts';
 import { PARKED, TRAFFIC, arrivalCar, placeCar, unstamp, vehicleById, CAR_ORDINARY, CAR_POLICE } from './vehicle.ts';
-import type { Drop, World } from './worldState.ts';
+import { type Drop, FRAG, SMOKE_GRENADE, type World } from './worldState.ts';
 
 export function applyCommand(world: World, command: Command): void {
   // any new order on foot calls off a walk to a car
@@ -87,6 +88,12 @@ export function applyCommand(world: World, command: Command): void {
       break;
     case 'spawn':
       addUnit(world, command.kind, command.x, command.y);
+      break;
+    case 'throw':
+      if (command.kind === FRAG || command.kind === SMOKE_GRENADE) orderThrow(world, command.ids, command.kind, command.x, command.y);
+      break;
+    case 'restock':
+      restock(world);
       break;
     case 'place':
       applyPlace(world, command);

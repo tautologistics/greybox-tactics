@@ -1,0 +1,218 @@
+// Grenades and smoke: where a throw lands, the frag's blast and who it
+// reaches, people running clear of a landed frag, smoke stopping sight and
+// shots until it thins, gang members lobbing frags at agents out of sight,
+// and grenades surviving a save.
+import { describe, expect, it } from 'vitest';
+import { GRENADE, SMOKE } from '../src/content/combat.ts';
+import { gangThrow, grenadeStep, landingSpot } from '../src/sim/grenades.ts';
+import { clearLine, fireClear } from '../src/sim/lineOfFire.ts';
+import { cloudRadius, smokeBlocks } from '../src/sim/smoke.ts';
+import { AGENT, FRAG, HOSTILE, SMOKE_GRENADE, createWorld, type GameMap, hashWorld, issue, restore, snapshot, step, type World } from '../src/sim/index.ts';
+import { refreshVision } from '../src/sim/awareness.ts';
+import type { Unit } from '../src/sim/unit.ts';
+
+function openMap(w: number, h: number): GameMap {
+  return { w, h, seed: 0, blocked: new Uint8Array(w * h), height: new Uint8Array(w * h), low: new Uint8Array(w * h), spawnX: 1, spawnY: 1 };
+}
+
+const mm = (tiles: number): number => Math.round(tiles * 1000);
+
+/** An open 40 x 40 tile yard with one agent at (10.5, 20.5) and a gang member to copy from. */
+function yard(): { w: World; agent: Unit; foe: (x: number, y: number) => Unit } {
+  const w = createWorld({ seed: 3, agents: 1, civilians: 0, incidents: false, size: 64 });
+  w.map = openMap(40, 40);
+  w.vehicles = [];
+  const agent = w.units[0];
+  Object.assign(agent, { x: mm(10.5), y: mm(20.5), layer: 0, ride: 0, moving: false, path: [], postX: mm(10.5), postY: mm(20.5) });
+  let next = 900;
+  const foe = (x: number, y: number): Unit => {
+    const unit: Unit = { ...agent, id: next++, kind: HOSTILE, x, y, group: 5, nerve: -1, frags: 0, smokes: 0, inv: [...agent.inv], ammo: [...agent.ammo], path: [], legs: [], loot: [] };
+    w.units.push(unit);
+    return unit;
+  };
+  return { w, agent, foe };
+}
+
+function wall(w: World, x: number, y0: number, y1: number, height = 60): void {
+  for (let y = y0; y <= y1; y++) {
+    w.map.blocked[y * w.map.w + x] = 1;
+    w.map.height[y * w.map.w + x] = height;
+  }
+}
+
+describe('throwing', () => {
+  it('lands within the scatter of the spot, from the agent nearest it, one grenade an order', () => {
+    const { w, agent } = yard();
+    const far = { ...agent, id: 77, x: mm(2.5), y: mm(20.5), inv: [...agent.inv], ammo: [...agent.ammo], path: [], legs: [], loot: [] };
+    w.units.push(far);
+    issue(w, { t: 'throw', ids: [far.id, agent.id], kind: FRAG, x: mm(25.5), y: mm(20.5) });
+    expect(w.throws.length).toBe(1);
+    const thrown = w.throws[0];
+    expect(thrown.by).toBe(agent.id);
+    expect(agent.frags).toBe(GRENADE.agent - 1);
+    expect(far.frags).toBe(GRENADE.agent);
+    const off = (15000 * GRENADE.scatter) / 100;
+    expect(Math.abs(thrown.x - mm(25.5))).toBeLessThanOrEqual(off);
+    expect(Math.abs(thrown.y - mm(20.5))).toBeLessThanOrEqual(off);
+    expect(thrown.goes).toBe(thrown.lands + GRENADE.fuse);
+  });
+
+  it('throws no further than its range, and none once they are used up', () => {
+    const { w, agent } = yard();
+    agent.frags = 1;
+    issue(w, { t: 'throw', ids: [agent.id], kind: FRAG, x: mm(39.5), y: mm(20.5) });
+    expect(Math.abs(w.throws[0].x - agent.x)).toBeLessThanOrEqual(GRENADE.range + (GRENADE.range * GRENADE.scatter) / 100);
+    issue(w, { t: 'throw', ids: [agent.id], kind: FRAG, x: mm(20.5), y: mm(20.5) });
+    expect(w.throws.length).toBe(1);
+  });
+
+  it('sails over crates and cars but drops at the foot of a building', () => {
+    const { w, agent } = yard();
+    const out = { x: 0, y: 0 };
+    wall(w, 14, 15, 25, 10); // a row of crates
+    expect(landingSpot(w, agent.x, agent.y, 0, mm(20.5), mm(20.5), out)).toBe(true);
+    expect(out.x).toBe(mm(20.5));
+    wall(w, 17, 15, 25, 60); // a building wall
+    expect(landingSpot(w, agent.x, agent.y, 0, mm(20.5), mm(20.5), out)).toBe(true);
+    expect(out.x).toBe(mm(16.5));
+  });
+});
+
+describe('frag', () => {
+  /** A frag that landed long ago and goes off now (nobody gets to run). */
+  function goesNow(w: World, by: number, x: number, y: number): void {
+    w.throws.push({ id: w.nextThrow++, kind: FRAG, by, x0: x, y0: y, x, y, at: w.tick - 50, lands: w.tick - 40, goes: w.tick });
+    grenadeStep(w);
+  }
+
+  it('hurts less further out, nobody past its radius, and nobody behind a wall', () => {
+    const { w, agent, foe } = yard();
+    const near = foe(mm(20.5), mm(21.5));
+    const mid = foe(mm(23.5), mm(20.5));
+    const out = foe(mm(26.5), mm(20.5));
+    const behind = foe(mm(20.5), mm(17.5));
+    wall(w, 19, 18, 18);
+    wall(w, 20, 18, 18);
+    wall(w, 21, 18, 18);
+    for (const unit of [near, mid, out, behind]) unit.hp = unit.maxHp = 1000;
+    goesNow(w, agent.id, mm(20.5), mm(20.5));
+    expect(near.hp).toBeLessThan(mid.hp);
+    expect(mid.hp).toBeLessThan(1000);
+    expect(out.hp).toBe(1000);
+    expect(behind.hp).toBe(1000);
+    // everyone close is rattled, even those it couldn't reach
+    expect(behind.supp).toBeGreaterThan(0);
+    expect(w.throws.length).toBe(0);
+  });
+
+  it('kills a gang member it lands next to who does not move', () => {
+    const { w, agent, foe } = yard();
+    const target = foe(mm(20.5), mm(20.5));
+    goesNow(w, agent.id, mm(20.8), mm(20.5));
+    expect(target.hp).toBe(0);
+  });
+
+  it('sends people near it running clear once it lands, so they take less', () => {
+    const { w, agent } = yard();
+    // a squadmate standing near the spot (no gang member, who would start a fight)
+    const runner: Unit = { ...agent, id: 50, x: mm(21.5), y: mm(20.5), postX: mm(21.5), postY: mm(20.5), path: [], legs: [], loot: [], inv: [...agent.inv], ammo: [...agent.ammo] };
+    w.units.push(runner);
+    runner.hp = runner.maxHp = 1000;
+    const stays = { hp: 1000 };
+    agent.frags = 1;
+    issue(w, { t: 'throw', ids: [agent.id], kind: FRAG, x: mm(21), y: mm(20.5) });
+    const thrown = w.throws[0];
+    while (w.tick <= thrown.lands + GRENADE.react) step(w);
+    expect(runner.moving).toBe(true);
+    while (w.tick <= thrown.goes) step(w);
+    // standing still at that distance would have cost this much
+    const d = Math.hypot(mm(21.5) - thrown.x, mm(20.5) - thrown.y);
+    stays.hp -= Math.floor((GRENADE.damage * (GRENADE.radius - d)) / GRENADE.radius);
+    expect(runner.hp).toBeGreaterThan(stays.hp);
+  });
+});
+
+describe('smoke', () => {
+  it('stops sight and shots through it until it thins away', () => {
+    const { w, agent, foe } = yard();
+    const enemy = foe(mm(30.5), mm(20.5));
+    enemy.alert = 1;
+    expect(fireClear(w, agent, enemy)).toBe(true);
+    issue(w, { t: 'throw', ids: [agent.id], kind: SMOKE_GRENADE, x: mm(20.5), y: mm(20.5) });
+    expect(agent.smokes).toBe(SMOKE.agent - 1);
+    const thrown = w.throws[0];
+    while (w.tick < thrown.lands + SMOKE.grow) step(w);
+    const cloud = w.clouds[0];
+    expect(cloudRadius(cloud, w.tick)).toBe(SMOKE.radius);
+    expect(smokeBlocks(w, agent.x, agent.y, enemy.x, enemy.y)).toBe(true);
+    expect(fireClear(w, agent, enemy)).toBe(false);
+    expect(clearLine(w, agent, enemy)).toBe(false);
+    // the squad doesn't see past it either
+    refreshVision(w);
+    expect(w.vision.vis[20 * w.map.w + 28]).toBe(0);
+    expect(w.vision.vis[20 * w.map.w + 13]).toBe(1);
+    // a line beside it is clear
+    expect(smokeBlocks(w, agent.x, mm(30.5), enemy.x, mm(30.5))).toBe(false);
+    while (w.tick < cloud.until - SMOKE.thin) step(w);
+    expect(fireClear(w, { ...agent, x: mm(10.5), y: mm(20.5) }, { ...enemy, x: mm(30.5), y: mm(20.5) })).toBe(true);
+    while (w.tick <= cloud.until) step(w);
+    expect(w.clouds.length).toBe(0);
+  });
+});
+
+describe('gang members', () => {
+  it('lob a frag at where they last saw an agent who went out of sight', () => {
+    const { w, agent, foe } = yard();
+    const thrower = foe(mm(24.5), mm(20.5));
+    thrower.frags = 1;
+    thrower.alert = 1;
+    // the agent is behind a row of stacked containers: out of sight, but a
+    // grenade sails over them
+    wall(w, 13, 15, 25, 26);
+    w.heat.push({ group: 5, meter: 1000, seen: w.tick, x: agent.x, y: agent.y, fed: 0 } as never);
+    while ((w.tick + thrower.id) % 20 !== 0) w.tick++;
+    w.heat[0].seen = w.tick;
+    expect(gangThrow(w, thrower)).toBe(true);
+    expect(thrower.frags).toBe(0);
+    expect(w.throws[0].x).toBeLessThan(mm(14));
+  });
+
+  it('do not throw with a friend near the spot, or at an agent too close', () => {
+    const { w, agent, foe } = yard();
+    const thrower = foe(mm(24.5), mm(20.5));
+    thrower.frags = 1;
+    thrower.alert = 1;
+    foe(mm(11.5), mm(21.5));
+    w.heat.push({ group: 5, meter: 1000, seen: 0, x: agent.x, y: agent.y, fed: 0 } as never);
+    while ((w.tick + thrower.id) % 20 !== 0) w.tick++;
+    w.heat[0].seen = w.tick;
+    expect(gangThrow(w, thrower)).toBe(false);
+    w.units.pop();
+    thrower.x = mm(14.5);
+    expect(gangThrow(w, thrower)).toBe(false);
+  });
+});
+
+describe('saving', () => {
+  it('keeps grenades in the air and clouds hanging across a save', () => {
+    const { w, agent } = yard();
+    issue(w, { t: 'throw', ids: [agent.id], kind: SMOKE_GRENADE, x: mm(20.5), y: mm(20.5) });
+    issue(w, { t: 'throw', ids: [agent.id], kind: FRAG, x: mm(28.5), y: mm(28.5) });
+    for (let i = 0; i < 30; i++) step(w);
+    const copy = restore(snapshot(w));
+    copy.map = w.map;
+    expect(copy.throws.length).toBe(w.throws.length);
+    expect(copy.clouds.length).toBe(w.clouds.length);
+    expect(hashWorld(copy)).toBe(hashWorld(w));
+    expect(copy.units.find((u) => u.kind === AGENT)!.frags).toBe(agent.frags);
+  });
+
+  it('restocks every agent in the testing ground', () => {
+    const { w, agent } = yard();
+    agent.frags = 0;
+    agent.smokes = 0;
+    issue(w, { t: 'restock' });
+    expect(agent.frags).toBe(GRENADE.agent);
+    expect(agent.smokes).toBe(SMOKE.agent);
+  });
+});

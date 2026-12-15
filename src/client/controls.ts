@@ -4,7 +4,7 @@
 import { type Formation, unitById, FORMATIONS, slotOffsets } from '../sim/index.ts';
 import { $ } from './dom.ts';
 import { selected, canvas, scene, SPACING_NAMES, rig, SPACINGS } from './stage.ts';
-import { orderAt, inMap, previewFor, orderMove, syncHoldBtn, stopSelected, toggleHold, armHoldPoint, setStance, setNerve, armDuty } from './orders.ts';
+import { orderAt, inMap, previewFor, orderMove, syncHoldBtn, stopSelected, toggleHold, armHoldPoint, setStance, setNerve, armDuty, armThrow, grenadesLeft } from './orders.ts';
 import { game } from './state.ts';
 import { toast, jumpToAlert } from './status.ts';
 import { agentList, toggleSelected, setSelection, withGroup, focusSelection, setSubgroup, subgroup, refreshSubgroups } from './selection.ts';
@@ -196,6 +196,10 @@ export function refreshButtons(): void {
   $('fireBtn').classList.toggle('on', game.dutyArmed === 1);
   $('guardBtn').classList.toggle('on', game.dutyArmed === 2);
   $('patrolBtn').classList.toggle('on', game.dutyArmed === 3);
+  $('fragBtn').classList.toggle('on', game.throwArmed === 1);
+  $('smokeBtn').classList.toggle('on', game.throwArmed === 2);
+  $('fragBtn').textContent = selected.size ? `Frag ${grenadesLeft(1)}` : 'Frag';
+  $('smokeBtn').textContent = selected.size ? `Smoke ${grenadesLeft(2)}` : 'Smoke';
   $('pausedBar').classList.toggle('show', game.paused);
   syncExitBtn();
   $('pauseBtn').classList.toggle('on', game.paused);
@@ -293,6 +297,8 @@ export function setupControls(): void {
   $('fireBtn').addEventListener('click', () => armDuty(1));
   $('guardBtn').addEventListener('click', () => armDuty(2));
   $('patrolBtn').addEventListener('click', () => armDuty(3));
+  $('fragBtn').addEventListener('click', () => armThrow(1));
+  $('smokeBtn').addEventListener('click', () => armThrow(2));
   $('resumeBtn').addEventListener('click', () => setPaused(false));
   $('spacingBtn').addEventListener('click', () => {
     game.spacingIdx = (game.spacingIdx + 1) % SPACINGS.length;

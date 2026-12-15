@@ -687,3 +687,15 @@ them. Stances are now Covert, Engage (the default) and Pursue.
 - The attack-order cover step now also skips charging agents (it ignored nerve before; other cover steps already did).
 - Per-squad nerve: the testing ground has a "Nerve of the squads you place next" row (Side's, Cautious .. Reckless). A placed gang, police or police-car squad gets exactly that nerve, all members alike, so a test can pin a squad at one end. Unit.nerve is now -1 for gangs and police meaning "their side's"; the place command carries `nerve` so replays keep it.
 - Tuning row "Takes no cover at or above" is now "Charges at or above"; new row "Charges to within".
+
+## 2026-12-15 Grenades and smoke
+- Chris approved grenades and smoke as the third of the batch ("they give suppression, cover and flanking real tools, and they were the first thing in the arsenal plan"). Flashbangs, melee, shields and mines stay in tasks.md.
+- Thrown at a spot, the selected agent nearest it throws one per tap (Frag X, Smoke C). 22 m reach, scatter up to 12% of the distance each way, 0.7 s windup, 12 m/s flight. It sails over anything up to 3 m above the thrower's floor (crates, cars, a single container) and drops in front of anything taller: lobbing over cover is the point, through a building isn't.
+- Grenades land only on the street. Roof landings would need a roof-to-roof flight model and blast shielding by height; left open.
+- Frag: goes off 1 s after landing, 140 at the centre falling to nothing at 5 m, shielded by any blocked tile between (no height test: a crate shields like a wall), 50 suppression within 9 m whatever is in the way. Damage is not scaled by the fight pace, as car explosions aren't. Friendly fire is on.
+- People near a landed frag run clear 0.4 s after it lands, all kinds alike, unless the way out is long. That makes a frag a tool to flush people from cover as much as to hurt them, which is the flanking and suppression role Chris named.
+- Smoke: 4.5 m cloud, spreads over 1.5 s, blocks every sight and fire line through, into or out of it for 22 s, thins for its last 3 s and is gone at 25 s. A ground-level circle with no height, so roof snipers can't shoot over it (simple, and it keeps smoke worth throwing). Fog stops at the first smoky tile.
+- Gangs: about a third carry one frag (by id, deterministic). One throws at the squad's last sighting of an agent when it was seen or shot at in the last 4 s, 7 to 22 m off, not at a spot a fellow gang member's frag is already heading for and never with a gang member within 6 m of where it lands. Using the squad's sighting record rather than the unit's own alert point keeps them from grenading a noise. Officers carry none: they are meant to hold back near bystanders.
+- Throwing a frag makes the thrower wanted, as a shot does; smoke doesn't.
+- Rendering: arc and lying grenade, a flash and pooled light for every explosion incident (cars too, which had no flash before), grey puff clusters for clouds, all hidden out of the squad's sight with fog on.
+- New Tuning group Weapons > Grenades and Weapons > Smoke for the values a player would tune; flight details stay fixed in src/content/combat.ts.

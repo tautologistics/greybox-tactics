@@ -94,7 +94,8 @@ slice done), M3 Verticality (rooftops done). See `roadmap.md`.
    pistol, SMG buff; see decisions). Chris to judge whether the SMG now feels
    like the all-rounder and whether the violet mark reads.
 2. Skills (lockpicking, hacking, hotwiring) once there is something to use them on.
-3. Arsenal breadth: grenades, smoke, flashbangs, melee, shields, mines.
+3. Arsenal breadth: ~~grenades, smoke~~ (done 2026-12-15), flashbangs, melee,
+   shields, mines. Grenade open points are in docs/rules/09-open-points.md.
 4. Agents beyond four: recruit and lose agents between missions (with M7).
 
 ## Batch picked by Chris (2026-12-13 00:22 ET)

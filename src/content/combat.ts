@@ -62,6 +62,32 @@ export const SUPPRESS = { max: 100, decay: 1, aim: 30, pin: 60 };
  */
 export const NERVE = { peekSlow: 100, peekFast: 6, lookShort: 10, lookLong: 50, linger: 6, holdBack: 20, charge: 80, rushTo: 4000, spread: 15 };
 
+/**
+ * Hand grenades (Chris approved 2026-12-15: grenades and smoke give
+ * suppression, cover and flanking real tools). Thrown at a spot up to `range`
+ * mm away, landing up to `scatter` percent of the distance off it; the throw
+ * takes `windup` ticks and the grenade flies at `speed` mm a tick. It sails
+ * over anything up to `over` decimetres above the thrower's floor and drops at
+ * the foot of anything taller. A frag goes off `fuse` ticks after it lands:
+ * `damage` hit points at the centre, less further out, none from `radius` mm
+ * (people behind anything solid are shielded), `cars` to cars it reaches, and
+ * `suppress` to everyone within `shock` mm. People near a landed frag run
+ * clear `react` ticks after it lands. Agents set out with `agent` frags; a
+ * gang member carries one if (id * 7) mod 100 is below `gangPct`, and throws
+ * it at an agent it lost sight of in the last `recent` ticks, but never
+ * closer than `minThrow` mm or with a friend within `radius` of the spot.
+ */
+export const GRENADE = { range: 22000, scatter: 12, windup: 14, speed: 600, over: 30, fuse: 20, damage: 140, radius: 5000, cars: 120, suppress: 50, shock: 9000, react: 8, agent: 2, gangPct: 35, recent: 80, minThrow: 7000 };
+
+/**
+ * Smoke grenades: thrown like frags (GRENADE's range, scatter, windup, speed
+ * and arc); on landing a cloud spreads to `radius` mm over `grow` ticks and
+ * hangs there `ticks` ticks in all. No one sees or shoots through it, or out
+ * of it, until its last `thin` ticks, when it thins away. Agents set out with
+ * `agent` smoke grenades.
+ */
+export const SMOKE = { radius: 4500, grow: 30, ticks: 500, thin: 60, agent: 2 };
+
 /** The nerve levels the player picks from for agents. */
 export const NERVE_STEPS = [
   { nerve: 0, label: 'Cautious' },

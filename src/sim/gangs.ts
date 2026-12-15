@@ -6,6 +6,7 @@ import { GANG_BACKUP, PAINT_GANG, VEHICLE } from '../content/vehicles.ts';
 import { alertGroup, heatOf, watchful } from './awareness.ts';
 import { COVERT, rushIn, seekCover } from './cover.ts';
 import { crewCar } from './emergency.ts';
+import { gangThrow } from './grenades.ts';
 import { canHit, clearLine, floorOf, viewBonus } from './lineOfFire.ts';
 import { TILE, isBlocked, isRoad, tileCenter, tileOf } from './map.ts';
 import { ONE, dist, idiv, normalize } from './math.ts';
@@ -317,6 +318,8 @@ export function hostileThink(world: World, unit: Unit): void {
     if (HOSTILES_SEEK_COVER && !charges(unit)) seekCover(world, unit, target);
     return;
   }
+  // no shot at the agent it was fighting: a frag at where it last saw them
+  gangThrow(world, unit);
   if (unit.moving) return;
   const nest = zoneOf(world, unit.group);
   if (world.tick - unit.alertTick > (nest ? idiv(GANG.search * ZONE.huntPct, 100) : GANG.search)) {

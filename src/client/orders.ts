@@ -131,6 +131,7 @@ export function armDuty(duty: number): void {
   }
   game.dutyArmed = game.dutyArmed === duty ? 0 : duty;
   if (game.dutyArmed) {
+    game.throwArmed = 0;
     game.boxArmed = false;
     if (game.routeArmed) setRoute(false);
   }
@@ -166,8 +167,59 @@ export function giveDuty(x: number, z: number, radius = 0): void {
   toast(`${DUTY_NAMES[duty]}: ${Math.round(ringRadius / 1000)} m ${duty === 1 ? 'zone' : 'ring'}${game.paused ? ' (paused: press ▶ to carry on)' : ''}`);
 }
 
+export const THROW_NAMES = ['', 'Frag', 'Smoke'];
+
+/** Grenades of this kind (1 frag, 2 smoke) the selected agents carry between them. */
+export function grenadesLeft(kind: number): number {
+  let count = 0;
+  for (const id of selected) {
+    const unit = unitById(game.world, id);
+    if (unit && unit.kind === AGENT && unit.hp > 0) count += kind === 1 ? unit.frags : unit.smokes;
+  }
+  return count;
+}
+
+/** Arm a frag (1) or smoke (2) grenade: the next tap marks where it goes.
+ *  Pressing the same again calls it off. */
+export function armThrow(kind: number): void {
+  if (!selected.size) {
+    toast('Select agents first');
+    return;
+  }
+  if (game.throwArmed !== kind && !grenadesLeft(kind)) {
+    toast(`No ${THROW_NAMES[kind].toLowerCase()} grenades left`);
+    return;
+  }
+  game.throwArmed = game.throwArmed === kind ? 0 : kind;
+  if (game.throwArmed) {
+    game.dutyArmed = 0;
+    game.boxArmed = false;
+    if (game.routeArmed) setRoute(false);
+  }
+  refreshButtons();
+  toast(game.throwArmed ? `${THROW_NAMES[kind]}: tap where it should land` : `${THROW_NAMES[kind]} cancelled`);
+}
+
+/** Throw the armed grenade at (x, z) metres: at a gang member's feet if one is tapped. */
+export function giveThrow(x: number, z: number): void {
+  const kind = game.throwArmed;
+  game.throwArmed = 0;
+  const hostile = hostileNear(x, z);
+  const target = hostile !== null ? unitById(game.world, hostile) : undefined;
+  const px = target ? target.x : Math.round(x * 1000);
+  const py = target ? target.y : Math.round(z * 1000);
+  const before = game.world.throws.length;
+  issue(game.world, { t: 'throw', ids: [...selected].sort((a, b) => a - b), kind: kind - 1, x: px, y: py });
+  scene.flashMarker(mm(px), mm(py));
+  refreshButtons();
+  // a paused game applies the order at once, so whether it went is known now
+  if (game.world.throws.length === before) toast(`Nobody selected can throw a ${THROW_NAMES[kind].toLowerCase()} grenade there`);
+  else toast(`${THROW_NAMES[kind]} thrown${game.paused ? ' (paused: press ▶ to carry on)' : ''}`);
+}
+
 export function orderMove(x: number, z: number, facing?: [number, number], queue = false): void {
   if (selected.size === 0 || !inMap(x, z)) return;
+  if (game.throwArmed) return giveThrow(x, z);
   if (game.dutyArmed) return giveDuty(x, z);
   if (!facing && !queue) {
     const car = carAt(x, z);

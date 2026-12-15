@@ -238,6 +238,11 @@ export function setupWorldSetup(): void {
     newWorld(game.world.opts.seed);
     toast(settings.corrupt ? 'Corrupt police: cops side with the gangs against your agents' : 'Honest police: cops and gangs fight once guns are out');
   });
+  $('rangeRestock').addEventListener('click', () => {
+    issue(game.world, { t: 'restock' });
+    refreshButtons();
+    toast('Every agent has a full set of grenades again');
+  });
   $('rangeTune').addEventListener('click', () => openSheet('tuneSheet'));
   $('rangeLeave').addEventListener('click', () => enterRange(false));
   $('rangeMin').addEventListener('click', () => {

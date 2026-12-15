@@ -22,7 +22,7 @@ export function makeVision(map: GameMap): Vision {
 /** Eye height (decimetres) above the floor; matches HEIGHT.eye in the combat data. */
 export const EYE = 17;
 
-function castSightRay(map: GameMap, vision: Vision, x0: number, y0: number, x1: number, y1: number, r2: number, floor: number): void {
+function castSightRay(map: GameMap, vision: Vision, x0: number, y0: number, x1: number, y1: number, r2: number, floor: number, smoke: Uint8Array | null): void {
   let x = x0;
   let y = y0;
   const dx = Math.abs(x1 - x0);
@@ -40,6 +40,8 @@ function castSightRay(map: GameMap, vision: Vision, x0: number, y0: number, x1: 
     vision.seen[i] = 1;
     // from a roof, only buildings taller than the roof block the view
     if ((x !== x0 || y !== y0) && isOpaque(map, i) && map.height[i] > floor) return;
+    // the edge of a smoke cloud is seen, nothing in or past it
+    if (smoke && smoke[i] && (x !== x0 || y !== y0)) return;
     if (x === x1 && y === y1) return;
     const e2 = 2 * err;
     if (e2 >= dy) {
@@ -55,10 +57,11 @@ function castSightRay(map: GameMap, vision: Vision, x0: number, y0: number, x1: 
 
 /**
  * Recompute visibility from viewer tiles [tx, ty, ...]. `floors` gives each
- * viewer's floor height in decimetres (0 = ground, the default) and `extra`
- * each viewer's extra view radius in tiles (from a roof).
+ * viewer's floor height in decimetres (0 = ground, the default), `extra`
+ * each viewer's extra view radius in tiles (from a roof), and `smoke` the
+ * tiles inside smoke clouds (smokyTiles), which stop sight.
  */
-export function updateVision(map: GameMap, vision: Vision, viewers: number[], radius = VIEW_TILES, floors?: number[], extra?: number[]): void {
+export function updateVision(map: GameMap, vision: Vision, viewers: number[], radius = VIEW_TILES, floors?: number[], extra?: number[], smoke: Uint8Array | null = null): void {
   vision.vis.fill(0);
   for (let at = 0; at < viewers.length; at += 2) {
     const x0 = viewers[at];
@@ -67,10 +70,10 @@ export function updateVision(map: GameMap, vision: Vision, viewers: number[], ra
     const reach = radius + (extra ? extra[at >> 1] : 0);
     const r2 = reach * reach;
     for (let offset = -reach; offset <= reach; offset++) {
-      castSightRay(map, vision, x0, y0, x0 + offset, y0 - reach, r2, floor);
-      castSightRay(map, vision, x0, y0, x0 + offset, y0 + reach, r2, floor);
-      castSightRay(map, vision, x0, y0, x0 - reach, y0 + offset, r2, floor);
-      castSightRay(map, vision, x0, y0, x0 + reach, y0 + offset, r2, floor);
+      castSightRay(map, vision, x0, y0, x0 + offset, y0 - reach, r2, floor, smoke);
+      castSightRay(map, vision, x0, y0, x0 + offset, y0 + reach, r2, floor, smoke);
+      castSightRay(map, vision, x0, y0, x0 - reach, y0 + offset, r2, floor, smoke);
+      castSightRay(map, vision, x0, y0, x0 + reach, y0 + offset, r2, floor, smoke);
     }
   }
   vision.version++;

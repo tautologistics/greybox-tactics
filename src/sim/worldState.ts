@@ -215,6 +215,10 @@ export interface World {
   nextGang: number;
   /** Fire engines and ambulances called or on their way (see EMS). */
   calls: EmsCall[];
+  /** Grenades thrown and not yet gone off, smoke clouds hanging, and the next id for either. */
+  throws: Throw[];
+  clouds: Cloud[];
+  nextThrow: number;
   /** How gangs [0] and police [1] behave: 0 hold back, 1 normal, 2 hunt (see POSTURES). */
   posture: number[];
 }
@@ -241,6 +245,37 @@ export interface EmsCall {
 }
 
 /** Word on its way to a gang squad: where the agents were seen, and whether to come and help. */
+/** A grenade thrown: in the thrower's hand until `at`, in the air until
+ *  `lands`, then on the ground until `goes` (a frag blows up, a smoke
+ *  grenade starts its cloud). Positions in mm. */
+export interface Throw {
+  id: number;
+  /** 0 frag, 1 smoke. */
+  kind: number;
+  /** The thrower's unit id. */
+  by: number;
+  x0: number;
+  y0: number;
+  x: number;
+  y: number;
+  at: number;
+  lands: number;
+  goes: number;
+}
+
+export const FRAG = 0;
+
+export const SMOKE_GRENADE = 1;
+
+/** A smoke cloud from `at` (spreading over SMOKE.grow ticks) until `until`. */
+export interface Cloud {
+  id: number;
+  x: number;
+  y: number;
+  at: number;
+  until: number;
+}
+
 export interface Warn {
   group: number;
   x: number;

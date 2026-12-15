@@ -505,6 +505,47 @@ Why: Chris, 2026-12-14: "that might be where like an aggro level comes into play
 
 Code: `src/sim/nerve.ts` nerveOf, pinsAt, pinned, peekEvery, lookFor, holdsBack, charges; `src/content/combat.ts` NERVE, NERVE_STEPS; `src/sim/orders.ts` (nerve order); `src/sim/gangs.ts`, `src/sim/police.ts`, `src/sim/squad.ts` (cover and holding back).
 
+## Grenades and smoke
+
+Two kinds of hand grenade: frags, which explode, and smoke grenades, which make a cloud no one can see or shoot through.
+
+Who carries them:
+- Each agent sets out with 2 frags (**tunable** `GRENADE.agent`, Tuning > Weapons > Grenades > "Frags per agent") and 2 smoke grenades (**tunable** `SMOKE.agent`, Tuning > Weapons > Smoke > "Smoke grenades per agent"). Thrown ones are gone; nothing refills them in a city. The testing ground's Restock grenades button sets every agent back to those numbers (chapter 7).
+- A gang member carries one frag if (unit id × 7) modulo 100 is below 35 (**tunable** `GRENADE.gangPct`, Tuning > Weapons > Grenades > "Gang members carrying one"), so about a third do. They carry no smoke.
+- Officers carry none.
+- A dead unit's grenades are lost with it; they are not dropped.
+
+The throw (src/sim/grenades.ts, throwGrenade):
+1. Anyone alive, not riding a car or train, with one of that kind can throw, from the ground or a roof.
+2. A spot further than 22 m (**tunable** `GRENADE.range`, Tuning > Weapons > Grenades > "Throw range") is brought in to 22 m along the same line.
+3. Scatter: the spot moves by a random amount up to 12% of the throw's distance in x and, separately, in y (**tunable** `GRENADE.scatter`, "Lands off the spot by up to"). At 20 m that is up to 2.4 m each way.
+4. The flight: tile by tile from the thrower to the spot, the grenade sails over anything blocked that is no more than 3 m above the thrower's floor (**fixed** `GRENADE.over`, 30 dm): crates, cars, low walls, a single container. The first taller thing stops it, and it drops in the last open tile before it (at that tile's centre). If the spot's own tile is open it lands on the spot exactly. It only ever lands on the street (ground level), never on a roof or walkway. If no open tile lies on the way, there is no throw.
+5. The grenade is used up. It leaves the hand 0.7 s after the order (**fixed** `GRENADE.windup`, 14 ticks); the thrower can't fire meanwhile (its gun's cooldown is set to at least that, unless it is reloading). It flies at 12 m/s (**fixed** `GRENADE.speed`, 600 mm a tick), at least 0.3 s.
+6. A thrower standing still or held turns to face the spot. Throwing a frag makes a non-officer wanted, as firing does (chapter 5). A smoke grenade does not.
+
+Who throws, and when:
+- Agents only on the player's order (chapter 7): of the selected agents, the one nearest the spot that has one of that kind throws a single grenade.
+- Gang members on their own, checked twice a second (ticks where tick + unit id is a multiple of 20), when all of these hold: alerted, on foot at ground level, carrying a frag; their squad's awareness of the agents is at least half full (`AWARE.know`) and was last refreshed by seeing or being shot at by an agent no more than 4 s ago (**fixed** `GRENADE.recent`, 80 ticks); that spot is between 7 m (**fixed** `GRENADE.minThrow`) and the throw range away; no frag thrown by a gang member is already heading within 10 m (twice the blast radius) of it. They aim at the spot, or if the throw can't get there (step 4 stops it more than 2 m short), 1.5 m then 3 m to either side across the line of the throw. They don't throw if any gang member stands within 6 m (the blast radius + 1 m) of where it would land. This runs before they decide whether to move, so a gang member who has lost sight of the agents but knows roughly where they are throws one round the corner or over the containers they hide behind.
+
+A frag landing:
+- 0.4 s after it lands (**tunable** `GRENADE.react`, "People run clear after"), everyone alive at ground level on foot within 6 m (the blast radius + 1 m) who isn't already walking to somewhere at least 5 m from it runs clear: gang members, officers, civilians and agents alike, held agents included. Each runs at full speed to the point 6.5 m from the grenade straight away from it (or straight back, if standing on it), by the street. If that route is more than 15 m long (3 × the radius) it doesn't run and stops where it is. Running clear drops the move order the unit had; agents and fighters walk all the way rather than stopping to shoot (src/sim/grenades.ts, runClear).
+- 1 s after it lands (**tunable** `GRENADE.fuse`, "Goes off after landing") it explodes:
+  - Everyone at ground level within 9 m (**tunable** `GRENADE.shock`, "Rattles everyone within") gains 50 suppression (**tunable** `GRENADE.suppress`, "Suppression"), up to the maximum, walls or not.
+  - Everyone at ground level within 5 m (**tunable** `GRENADE.radius`, "Blast radius") with nothing blocked on any tile strictly between the grenade's tile and theirs takes 140 (**tunable** `GRENADE.damage`, "Damage at the centre") × (5 m − distance) / 5 m, at least 1. Friend or foe, the thrower included. This damage isn't scaled by the fight pace (as car explosions aren't). People on roofs, walkways and in cars aren't touched.
+  - Every car not yet a wreck within 5 m plus half a car's length, or with the grenade on it, takes 120 (**tunable** `GRENADE.cars`, "Damage to cars") scaled the same way (chapter 6).
+  - It makes an explosion event at the spot, heard like a car blowing up: crowds flee and police may be called (reported unless an officer threw it).
+
+A smoke grenade landing makes a cloud at once (src/sim/smoke.ts):
+- It spreads from nothing to 4.5 m radius (**tunable** `SMOKE.radius`, "Cloud radius") over 1.5 s (**fixed** `SMOKE.grow`, 30 ticks) and is gone 25 s after landing (**tunable** `SMOKE.ticks`, "Cloud lasts"). Its last 3 s (**fixed** `SMOKE.thin`, 60 ticks) it is thinning and blocks nothing.
+- While it blocks, no line that passes within its radius is clear: no one sees, aims or fires into it, out of it or through it, whatever their height (a roof sniper can't shoot over it). That covers target choice, line of fire, leaning out to look, and the squad's sight (the fog), which stops at the first tile inside a cloud.
+- It doesn't hurt anyone or slow anyone down.
+
+Drawing (src/client/view/grenades.ts): a grenade flies on a high arc from the thrower's hand and then lies on the ground until it goes off; an explosion (a grenade's or a car's) gives a large flash and a burst of light; a cloud is a cluster of grey puffs that swells as it spreads and shrinks away as it thins. With fog on, those out of the squad's sight aren't drawn.
+
+Why (decisions.md, 2026-12-15 "Grenades and smoke"): grenades and smoke "give suppression, cover and flanking real tools", and were first in the arsenal plan.
+
+Code: `src/content/combat.ts` GRENADE, SMOKE; `src/sim/grenades.ts`; `src/sim/smoke.ts`; `src/sim/lineOfFire.ts` and `src/sim/vision.ts` (smoke blocking); `src/sim/gangs.ts` (gang throws).
+
 ## Fire here at a bare spot
 
 An agent with a Fire here order and no target in the zone (see Choosing a target) fires at the order's centre instead:

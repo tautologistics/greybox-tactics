@@ -10,7 +10,7 @@ import { setSubgroup, pickGroup, agentList, setSelection, toggleSelected, withGr
 import { toast, jumpToAlert, makeEvent } from './status.ts';
 import type { Formation } from '../sim/index.ts';
 import { refreshButtons, setPaused, setSpeed, setRoute } from './controls.ts';
-import { toggleHold, stopSelected, setStance, armDuty, armHoldPoint } from './orders.ts';
+import { toggleHold, stopSelected, setStance, armDuty, armHoldPoint, armThrow } from './orders.ts';
 import { exitSelected } from './boarding.ts';
 import { STANCES } from '../content/combat.ts';
 import { EVENT_KINDS } from '../content/events.ts';
@@ -176,6 +176,12 @@ export function setupKeyboard(): void {
       case '?':
         openSheet('helpSheet');
         break;
+      case 'x':
+        armThrow(1);
+        break;
+      case 'c':
+        armThrow(2);
+        break;
       case 'y':
         // Fire here -> Guard -> Patrol -> off
         armDuty(game.dutyArmed === 3 ? 3 : game.dutyArmed + 1);
@@ -187,6 +193,7 @@ export function setupKeyboard(): void {
           syncRange();
         } else if (game.holdPtArmed) armHoldPoint();
         else if (game.dutyArmed) armDuty(game.dutyArmed);
+        else if (game.throwArmed) armThrow(game.throwArmed);
         else if (game.mode === 'facing') {
           endFacing(0, 0, false);
           game.mode = 'none';

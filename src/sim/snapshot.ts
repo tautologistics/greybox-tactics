@@ -14,7 +14,7 @@ import { stepWorld } from './tick.ts';
 import { AGENT, CALM, CIVILIAN, type Unit } from './unit.ts';
 import { PARKED, type Vehicle, applyCells, parkedFromMap, unstamp } from './vehicle.ts';
 import { makeVision, packBits, unpackBits, updateVision } from './vision.ts';
-import type { Dispatch, Drop, EmsCall, Heat, Incident, Mission, PoliceSquad, Warn, World, WorldOptions, Zone } from './worldState.ts';
+import type { Cloud, Dispatch, Drop, EmsCall, Heat, Incident, Mission, PoliceSquad, Throw, Warn, World, WorldOptions, Zone } from './worldState.ts';
 
 export function hashWorld(world: World): string {
   const hasher = new Hasher();
@@ -131,6 +131,8 @@ export function hashWorld(world: World): string {
       hasher.int(unit.ammo[weapon]);
     }
     hasher.int(unit.reloading);
+    hasher.int(unit.frags);
+    hasher.int(unit.smokes);
     hasher.int(unit.wanted);
     hasher.int(unit.layer);
     hasher.int(unit.post);
@@ -158,6 +160,20 @@ export function hashWorld(world: World): string {
     hasher.int(unit.railGoal);
   }
   hasher.int(world.squadHurtTick);
+  hasher.int(world.nextThrow);
+  for (const thrown of world.throws) {
+    hasher.int(thrown.id);
+    hasher.int(thrown.kind);
+    hasher.int(thrown.by);
+    hasher.int(thrown.x);
+    hasher.int(thrown.y);
+    hasher.int(thrown.goes);
+  }
+  for (const cloud of world.clouds) {
+    hasher.int(cloud.x);
+    hasher.int(cloud.y);
+    hasher.int(cloud.until);
+  }
   for (const drop of world.drops) {
     hasher.int(drop.id);
     hasher.int(drop.weapon);
@@ -235,6 +251,9 @@ export interface Snapshot {
   nextGang?: number;
   posture?: number[];
   calls?: EmsCall[];
+  throws?: Throw[];
+  clouds?: Cloud[];
+  nextThrow?: number;
 }
 
 export function snapshot(world: World): Snapshot {
@@ -275,6 +294,9 @@ export function snapshot(world: World): Snapshot {
       nextGang: world.nextGang,
       posture: world.posture,
       calls: world.calls,
+      throws: world.throws,
+      clouds: world.clouds,
+      nextThrow: world.nextThrow,
     }),
   );
 }
@@ -323,6 +345,8 @@ export function restore(snapshot: Snapshot): World {
       pickup: other.pickup ?? 0,
       ammo: other.ammo ?? fullMags(),
       reloading: other.reloading ?? 0,
+      frags: other.frags ?? 0,
+      smokes: other.smokes ?? 0,
       busyTick: other.busyTick ?? -1000,
       wanted: other.wanted ?? -1,
       layer: other.layer ?? 0,
@@ -391,6 +415,9 @@ export function restore(snapshot: Snapshot): World {
     nextGang: copy.nextGang ?? 901,
     posture: copy.posture ? [...copy.posture] : [1, 1],
     calls: copy.calls ?? [],
+    throws: copy.throws ?? [],
+    clouds: copy.clouds ?? [],
+    nextThrow: copy.nextThrow ?? 1,
   };
   copy.opts.traffic ??= 0;
   copy.opts.arrivals ??= false;

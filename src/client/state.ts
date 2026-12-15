@@ -71,6 +71,8 @@ export const game = {
   lootDrops: [] as Drop[],
   /** Location order waiting for its tap (0 = none). */
   dutyArmed: 0 as number,
+  /** A grenade waiting for its spot: 0 none, 1 frag, 2 smoke (the sim's kind + 1). */
+  throwArmed: 0 as number,
   /** A location order being dragged out: centre in metres, radius in mm. */
   dutyDrag: null as { cx: number; cz: number; r: number; dragged: boolean } | null,
   dutyPreview: null as [number, number, number, number] | null,

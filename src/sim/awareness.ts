@@ -14,6 +14,7 @@ import { statDelta } from './loadout.ts';
 import { TILE, tileOf } from './map.ts';
 import { dist, idiv, normalize } from './math.ts';
 import { zoneLevelAt, zoneOf } from './mission.ts';
+import { smokyTiles } from './smoke.ts';
 import { unitById } from './spawning.ts';
 import { AGENT, AGENT_SPEED, HOSTILE, POLICE, type Unit } from './unit.ts';
 import { updateVision } from './vision.ts';
@@ -33,7 +34,7 @@ export function refreshVision(world: World): void {
     floors.push(floor);
     extra.push(viewBonus(floor) + STAT_EFFECT.sight * statDelta(unit, 'sight'));
   }
-  updateVision(world.map, world.vision, viewers, undefined, floors, extra);
+  updateVision(world.map, world.vision, viewers, undefined, floors, extra, smokyTiles(world));
   for (const inc of world.incidents) senseIncident(world, inc);
 }
 

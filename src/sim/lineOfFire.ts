@@ -11,7 +11,8 @@
 // behind one fires over it, or is fired at over it, and it gives them half
 // cover instead (cover.ts). On the street a shooter may lean out to one side
 // to fire around a corner, and a target that is itself firing can be hit
-// leaning out the same way. All integer arithmetic: positions in mm, heights
+// leaning out the same way. Smoke clouds stop sight and shots alike
+// (smoke.ts). All integer arithmetic: positions in mm, heights
 // in decimetres.
 
 import { HEIGHT } from '../content/combat.ts';
@@ -22,6 +23,7 @@ import { VEHICLE } from '../content/vehicles.ts';
 import { dist, idiv, normalize, ONE } from './math.ts';
 import { gangRecognises } from './gangs.ts';
 import { pinned } from './nerve.ts';
+import { smokeBlocks } from './smoke.ts';
 import { policeFoe, policeKnows, policeRecognises } from './police.ts';
 import { type Mover, TRAIN, trainsAt } from './transit.ts';
 import { AGENT, CIVILIAN, HOSTILE, POLICE, type Unit } from './unit.ts';
@@ -82,6 +84,8 @@ export function hasHighGround(world: World, shooter: Unit, target: Unit): boolea
 }
 
 export function clearLine(world: World, shooter: Unit, target: Unit): boolean {
+  // nobody sees into, out of or through a smoke cloud
+  if (smokeBlocks(world, shooter.x, shooter.y, target.x, target.y)) return false;
   if (!shooter.layer && !target.layer && shooter.ride >= 0 && target.ride >= 0) return tileLine(world.map, tileOf(shooter.x), tileOf(shooter.y), tileOf(target.x), tileOf(target.y));
   return tileLine(world.map, tileOf(shooter.x), tileOf(shooter.y), tileOf(target.x), tileOf(target.y), floorOf(world, shooter) + HEIGHT.eye, floorOf(world, target) + HEIGHT.eye);
 }
@@ -402,7 +406,7 @@ export function lookOutLine(world: World, unit: Unit, foe: Unit): boolean {
   fireLean.y = 0;
   fireLean.tx = 0;
   fireLean.ty = 0;
-  if (unit.layer || foe.layer || unit.ride || foe.ride || trainBlocks(world, unit, foe)) return false;
+  if (unit.layer || foe.layer || unit.ride || foe.ride || trainBlocks(world, unit, foe) || smokeBlocks(world, unit.x, unit.y, foe.x, foe.y)) return false;
   return leanedPath(world.map, world, unit.x, unit.y, foe.x, foe.y, true, true, true, 0, 0);
 }
 
@@ -417,7 +421,7 @@ export function fireClear(world: World, shooter: Unit, target: Unit): boolean {
   fireLean.y = 0;
   fireLean.tx = 0;
   fireLean.ty = 0;
-  if (trainBlocks(world, shooter, target)) return false;
+  if (trainBlocks(world, shooter, target) || smokeBlocks(world, shooter.x, shooter.y, target.x, target.y)) return false;
   const skipA = shooter.ride > 0 ? shooter.ride : 0;
   const skipB = target.ride > 0 ? target.ride : 0;
   if (shooter.layer || target.layer || shooter.ride < 0 || target.ride < 0) {

@@ -3,7 +3,7 @@
 // This file only wires the view together: it owns the renderer, the lights and the state
 // every part reads (ViewState), and hands each job to a part in ./view/:
 //   ground and fog overlay, buildings, stairs and walkways, cars, raised rail and expressway,
-//   people (with their overhead marks and routes), gunfire, weapons on the ground,
+//   people (with their overhead marks and routes), gunfire, grenades and smoke, weapons on the ground,
 //   map markers, order previews.
 // The rest of the game talks to the view through the methods here, so the parts can change
 // without touching the interface code.
@@ -22,6 +22,7 @@ import { MapMarkers } from './view/mapMarkers.ts';
 import { OrderPreview, type DutyRing, type MovePreview } from './view/orderPreview.ts';
 import { Routes } from './view/routes.ts';
 import { Gunfire } from './view/shots.ts';
+import { GrenadeView } from './view/grenades.ts';
 import { Stairs } from './view/stairs.ts';
 import { RaisedTransit } from './view/transit.ts';
 import { UnitFigures } from './view/units.ts';
@@ -45,6 +46,7 @@ export class Scene {
   private figures: UnitFigures;
   private routes: Routes;
   private gunfire: Gunfire;
+  private grenades: GrenadeView;
   private drops: DroppedWeapons;
   private markers: MapMarkers;
   private orders: OrderPreview;
@@ -77,6 +79,7 @@ export class Scene {
     this.figures = new UnitFigures(this.view);
     this.routes = new Routes(this.view);
     this.gunfire = new Gunfire(this.view);
+    this.grenades = new GrenadeView(this.view);
     this.drops = new DroppedWeapons(this.view);
     this.markers = new MapMarkers(this.view);
     this.orders = new OrderPreview(this.view);
@@ -160,7 +163,7 @@ export class Scene {
   }
 
   /**
-   * Draw people, routes, gunfire, weapons on the ground and map markers for this frame. prev holds each unit's
+   * Draw people, routes, gunfire, grenades and smoke, weapons on the ground and map markers for this frame. prev holds each unit's
    * [x, y] from the previous tick; alpha (0..1) is how far we are towards the current one.
    * planAll (while paused): every agent's route, waypoints and destination show, not only
    * the selection's.
@@ -169,6 +172,7 @@ export class Scene {
     this.figures.sync(prev, alpha, selected, animDt, focusX, focusZ);
     this.routes.sync(prev, alpha, selected, showPaths, planAll);
     this.gunfire.sync();
+    this.grenades.sync(alpha);
     this.drops.sync();
     this.markers.sync(prev, alpha);
   }
@@ -209,6 +213,7 @@ export class Scene {
     view.cameraRight.set(1, 0, 0).applyQuaternion(view.cameraQuat);
     view.cameraUp.set(0, 1, 0).applyQuaternion(view.cameraQuat);
     this.gunfire.animate(dt);
+    this.grenades.animate(dt);
     this.orders.animate(dt);
     this.markers.animate(time);
     if (this.frame++ % SEE_THROUGH_EVERY_FRAMES === 0) this.buildings.findBuildingsInTheWay(camera, this.xray);

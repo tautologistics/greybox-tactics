@@ -125,6 +125,9 @@ export interface Unit {
   outY: number;
   /** Cover held against the current target: 0 none, 1 half, 2 full (display only). */
   cover: number;
+  /** Frag and smoke grenades carried (GRENADE, SMOKE). */
+  frags: number;
+  smokes: number;
   /** Weapons carried (indexes into WEAPONS); `weapon` is the one in hand. */
   inv: number[];
   /** Agents: dropped weapon ordered to fetch (0 = none). */

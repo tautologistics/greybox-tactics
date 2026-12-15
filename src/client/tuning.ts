@@ -3,7 +3,7 @@
 // at a field of a content table the sim reads live, so an edit takes effect on
 // the next tick (entries marked `city` only when the next city is built).
 // Values are shown in everyday units and stored back as the sim's integers.
-import { AWARE, BACK_TO_POST, DUTY, GANG, HEIGHT, LOOKOUT, PACE, POLICE_RESPONSE, POLICE_HEAT, GANG_WORD, REACTION, STANCES, SUPPRESS, NERVE, UNIT_TYPES, WEAPONS, ZONE, FIGHT_PACE, ENEMY_RAMP, SQUAD_LINK, POLICE_AWARE, POLICE_CROWD } from '../content/combat.ts';
+import { AWARE, BACK_TO_POST, DUTY, GANG, HEIGHT, LOOKOUT, PACE, POLICE_RESPONSE, POLICE_HEAT, GANG_WORD, REACTION, STANCES, SUPPRESS, NERVE, UNIT_TYPES, WEAPONS, ZONE, FIGHT_PACE, ENEMY_RAMP, SQUAD_LINK, POLICE_AWARE, POLICE_CROWD, GRENADE, SMOKE } from '../content/combat.ts';
 import { EMS, GANG_BACKUP, VEHICLE } from '../content/vehicles.ts';
 import { CROWD } from '../content/crowd.ts';
 import { TURNS } from '../content/movement.ts';
@@ -250,6 +250,22 @@ for (const wk of WEAPONS) {
   addTunable('Weapons', weaponLabel, tunableId, wk, 'suppress', 'pts', 'Suppression per shot', 'Added to the target, hit or miss (out of 100).');
   addTunable('Weapons', weaponLabel, tunableId, wk, 'kg', 'kg', 'Weight', 'Counted against an agent’s carrying strength.');
 }
+
+// grenades: what agents and gang members throw (agents with the Frag and Smoke buttons)
+addTunable('Weapons', 'Grenades', 'GRENADE', GRENADE, 'range', 'm', 'Throw range', 'Furthest a grenade can be thrown; a spot further off is thrown at as far as it goes.');
+addTunable('Weapons', 'Grenades', 'GRENADE', GRENADE, 'scatter', '%', 'Lands off the spot by up to', 'Percent of the throw\'s distance it can land away from the spot, in each direction.');
+addTunable('Weapons', 'Grenades', 'GRENADE', GRENADE, 'fuse', 's', 'Goes off after landing', 'How long a frag lies on the ground before it explodes.');
+addTunable('Weapons', 'Grenades', 'GRENADE', GRENADE, 'damage', 'hp', 'Damage at the centre', 'Less further out, none at the blast radius; anything solid in between shields.');
+addTunable('Weapons', 'Grenades', 'GRENADE', GRENADE, 'radius', 'm', 'Blast radius', 'How far a frag hurts people.');
+addTunable('Weapons', 'Grenades', 'GRENADE', GRENADE, 'cars', 'hp', 'Damage to cars', 'At the centre, less further out.');
+addTunable('Weapons', 'Grenades', 'GRENADE', GRENADE, 'suppress', 'pts', 'Suppression', 'Added to everyone close enough to be rattled (out of 100).');
+addTunable('Weapons', 'Grenades', 'GRENADE', GRENADE, 'shock', 'm', 'Rattles everyone within', 'How far the blast adds its suppression, walls or not.');
+addTunable('Weapons', 'Grenades', 'GRENADE', GRENADE, 'react', 's', 'People run clear after', 'How long after a frag lands that people near it start running clear.');
+addTunable('Weapons', 'Grenades', 'GRENADE', GRENADE, 'agent', '', 'Frags per agent', 'Each agent sets out with this many (and Restock grenades gives this many back).');
+addTunable('Weapons', 'Grenades', 'GRENADE', GRENADE, 'gangPct', '%', 'Gang members carrying one', 'About this share of gang members carry one frag.');
+addTunable('Weapons', 'Smoke', 'SMOKE', SMOKE, 'radius', 'm', 'Cloud radius', 'How wide a smoke cloud spreads; no one sees or shoots into, out of or through it.');
+addTunable('Weapons', 'Smoke', 'SMOKE', SMOKE, 'ticks', 's', 'Cloud lasts', 'From landing to gone, including the last moments when it thins and stops blocking.');
+addTunable('Weapons', 'Smoke', 'SMOKE', SMOKE, 'agent', '', 'Smoke grenades per agent', 'Each agent sets out with this many (and Restock grenades gives this many back).');
 
 export const TUNABLES: readonly Tunable[] = list;
 

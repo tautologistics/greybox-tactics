@@ -1,5 +1,11 @@
 # Completed
 
+- 2026-12-15: Grenades and smoke: agents carry 2 frags and 2 smoke grenades
+  (Frag X, Smoke C), about a third of gang members a frag they lob at agents
+  they just lost sight of; frags arc over low cover, hurt within 5 m unless
+  shielded, rattle within 9 m and send people running clear; smoke blocks
+  sight and fire for 22 s; drawn arcs, blasts and clouds; Restock grenades
+  in the testing ground (test/grenades.test.ts, 11 tests).
 - 2026-12-14: Animation lab (Settings > Animation lab, or #animlab): five
   stick figures walking, running, on stairs, on a ladder and shooting then
   reloading, with sliders for springs, joint limits and gait

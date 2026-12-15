@@ -32,3 +32,4 @@ The help, Settings labels, README and code comments listed here before 2026-12-1
 ## Design questions
 - **Covert on patrol** never stops to fight or fires (ch. 2.10).
 - **Engage** is left as it is while Chris thinks it over (2026-12-14).
+- **Grenades (2026-12-15, ch. 3 Grenades and smoke):** officers carry none; grenades are lost with a dead carrier rather than dropped; they only land on the street, so a roof can't be grenaded and people on roofs, walkways and in cars are untouched; gang members never throw from a roof; held agents run clear of a frag like everyone else, leaving their hold spot; smoke blocks every line through it whatever the height, so a roof sniper can't shoot over it.

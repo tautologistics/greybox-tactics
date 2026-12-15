@@ -7,6 +7,7 @@ import { civilianThink, gawkers, updateIncidents } from './civilians.ts';
 import type { Command } from './commands.ts';
 import { emsStep } from './emergency.ts';
 import { resolveCombat } from './fighting.ts';
+import { grenadeStep } from './grenades.ts';
 import { joinCorruptAllies, gangBackup, gangWord, hostileThink, huntNearestAgents } from './gangs.ts';
 import { pickups } from './loadout.ts';
 import { updateMission } from './mission.ts';
@@ -71,6 +72,7 @@ export function stepWorld(world: World): void {
   separate(world);
   for (const unit of world.units) if (!unit.ride) pushOutOfWalls(world.map, unit);
   for (const unit of world.units) checkProgress(world, unit);
+  grenadeStep(world);
   resolveCombat(world);
   pickups(world);
   updateIncidents(world);

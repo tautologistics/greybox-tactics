@@ -164,7 +164,26 @@ export interface ClearCmd {
   what: 'gang' | 'police' | 'civ' | 'car';
 }
 
+/** Throw a grenade (kind 0 frag, 1 smoke) at a spot: of the agents named,
+ *  the one carrying that kind who is nearest the spot throws it. */
+export interface ThrowCmd {
+  t: 'throw';
+  tick?: number;
+  ids: number[];
+  kind: number;
+  x: number;
+  y: number;
+}
+
+/** Testing ground: every agent back to a full set of grenades. */
+export interface RestockCmd {
+  t: 'restock';
+  tick?: number;
+}
+
 export type Command =
+  | ThrowCmd
+  | RestockCmd
   | PlaceCmd
   | PostureCmd
   | ClearCmd
