@@ -75,6 +75,7 @@ export function makeUnit(id: number, kind: number, x: number, y: number): Unit {
     outY: 0,
     routeX: 0,
     routeY: 0,
+    picked: -100,
     cover: 0,
     frags: kind === AGENT ? GRENADE.agent : kind === HOSTILE && (id * 7) % 100 < GRENADE.gangPct ? 1 : 0,
     smokes: kind === AGENT ? SMOKE.agent : 0,

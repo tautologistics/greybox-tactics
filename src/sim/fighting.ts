@@ -1,15 +1,15 @@
 // Fighting: choosing a target, firing (bursts, cooldowns, suppression),
 // damage, and the tick's combat pass for everyone who carries a gun.
 
-import { DUTY, ENEMY_RAMP, FIGHT_PACE, NERVE, POLICE_CROWD, POLICE_RESPONSE, STANCES, SUPPRESS, SWITCH_TICKS, TOPUP_AFTER, WEAPONS } from '../content/combat.ts';
+import { DUTY, ENEMY_RAMP, FIGHT_PACE, NERVE, POLICE_CROWD, POLICE_RESPONSE, SQUAD_LINK, STANCES, SUPPRESS, SWITCH_TICKS, TOPUP_AFTER, WEAPONS } from '../content/combat.ts';
 import { RAIL_RIDE, VEHICLE } from '../content/vehicles.ts';
-import { alertGroup, hearShot } from './awareness.ts';
+import { agentSight, alertGroup, hearShot } from './awareness.ts';
 import { carDamage } from './carDamage.ts';
 import { addEvent } from './civilians.ts';
 import { coverAgainst, hitChance, rangeAt } from './cover.ts';
-import { canHit, fireClear, fireLean, isEnemy, lookOutLine, missStops } from './lineOfFire.ts';
+import { canHit, clearLine, fireClear, fireLean, floorOf, isEnemy, lookOutLine, missStops, viewBonus } from './lineOfFire.ts';
 import { bestWeapon, dropWeapons, longestReach, startReload, topUp } from './loadout.ts';
-import { tileOf } from './map.ts';
+import { TILE, tileOf } from './map.ts';
 import { dist, idiv, normalize } from './math.ts';
 import { inZone, zoneTarget } from './mission.ts';
 import { lookFor, peekEvery, pinned } from './nerve.ts';
@@ -22,6 +22,33 @@ import { trainState } from './transit.ts';
 import { AGENT, CIVILIAN, DUTY_FIRE, DUTY_GUARD, HOSTILE, POLICE, type Unit, typeOf } from './unit.ts';
 import { onCar, vehicleById } from './vehicle.ts';
 import type { World } from './worldState.ts';
+
+/** Ticks a unit keeps its current target before choosing again. */
+const REPICK_TICKS = 20;
+
+/** How far this unit picks out someone to shoot at: its type's sight (an agent's own,
+ *  with its sight stat) plus the extra a roof gives. */
+export function shootSight(world: World, unit: Unit): number {
+  const own = unit.kind === AGENT ? agentSight(unit) : typeOf(unit.kind).spot;
+  return own + viewBonus(floorOf(world, unit)) * TILE;
+}
+
+/**
+ * The unit can tell where the target is, so it may choose it: the target is aiming at
+ * it (the muzzle gives it away), or within its sight, or, for an agent, within the sight
+ * of a squadmate inside the squad link (it calls the target out). The caller has already
+ * checked the line of fire. Without this, a long gun could choose targets past anyone's
+ * sight. Stance and recognition are left to isEnemy.
+ */
+export function seesToShoot(world: World, unit: Unit, target: Unit, distance: number): boolean {
+  if (target.target === unit.id || distance <= shootSight(world, unit)) return true;
+  if (unit.kind !== AGENT || SQUAD_LINK.radius <= 0) return false;
+  for (const mate of world.units) {
+    if (mate.kind !== AGENT || mate === unit || mate.hp <= 0 || mate.ride || dist(mate.x, mate.y, unit.x, unit.y) > SQUAD_LINK.radius) continue;
+    if (dist(mate.x, mate.y, target.x, target.y) <= shootSight(world, mate) && clearLine(world, mate, target)) return true;
+  }
+  return false;
+}
 
 export function pickTarget(world: World, unit: Unit): Unit | null {
   if ((unit.kind === HOSTILE || unit.kind === POLICE) && !unit.alert) return null;
@@ -41,11 +68,12 @@ export function pickTarget(world: World, unit: Unit): Unit | null {
     // while the ordered target can't be hit, nobody else gets shot either
     if (unit.kind === AGENT && !STANCES[unit.stance].fireAtWill) return null;
   }
-  // keep shooting the same target between re-evaluations so fire doesn't flicker
-  if (unit.target && (world.tick + unit.id) % 20 !== 0) {
+  // keep shooting the same target between re-evaluations (once a second) so fire doesn't flicker
+  if (unit.target && world.tick - unit.picked < REPICK_TICKS) {
     const foe = unitById(world, unit.target);
     if (foe && canHit(world, unit, foe)) return foe;
   }
+  unit.picked = world.tick;
   const tactics = typeOf(unit.kind).tactics;
   let best: Unit | null = null;
   let bs = -Infinity;
@@ -53,7 +81,7 @@ export function pickTarget(world: World, unit: Unit): Unit | null {
   for (const target of world.units) {
     if (target.hp <= 0 || !isEnemy(world, unit, target) || (zoneOnly && !inZone(unit, target))) continue;
     const distance = dist(unit.x, unit.y, target.x, target.y);
-    if (distance > rangeAt(world, unit, target, range) || !fireClear(world, unit, target)) continue;
+    if (distance > rangeAt(world, unit, target, range) || !fireClear(world, unit, target) || !seesToShoot(world, unit, target, distance)) continue;
     const score = tactics * threatPosedBy(target, unit) - idiv((100 - tactics) * distance, 10);
     if (score > bs) {
       best = target;

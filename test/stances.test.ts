@@ -25,7 +25,7 @@ function arm(unit: Unit, weapon: number): void {
 /**
  * Two tough agents on an open 64x32 map, side by side at x = 10: `a` with a
  * pistol (too short to reach), `b` with a long rifle that can. One tough,
- * alerted hostile 30 m off, unarmed unless `armed`.
+ * alerted hostile 26 m off (inside sight, past the pistol), unarmed unless `armed`.
  */
 function field(stance: number, armed = false): { w: World; a: Unit; b: Unit; h: Unit } {
   const w = createWorld({ seed: 4, agents: 2, civilians: 0, incidents: false, size: 64 });
@@ -44,7 +44,7 @@ function field(stance: number, armed = false): { w: World; a: Unit; b: Unit; h: 
   arm(a, PISTOL);
   arm(b, RIFLE);
   issue(w, { t: 'stance', ids: [a.id, b.id], stance });
-  issue(w, { t: 'spawn', kind: HOSTILE, x: tileCenter(40), y: tileCenter(16) });
+  issue(w, { t: 'spawn', kind: HOSTILE, x: tileCenter(36), y: tileCenter(16) });
   const h = w.units[w.units.length - 1];
   h.hp = h.maxHp = 1000000;
   h.alert = 1;

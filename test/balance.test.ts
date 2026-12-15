@@ -50,8 +50,9 @@ describe('balance bands', () => {
   it('the tuning panel numbers reach the fights', () => {
     const sc = named('4 agents vs 2 squads');
     const base = rate(sc);
-    // gangs that take ages to open fire lose more often
-    applyChanges({ 'REACTION.base': 200 });
+    // gangs that take ages to open fire lose more often (20 s: since targets must be
+    // in sight, 2026-12-15, a 10 s delay no longer moved this rate across 16 seeds)
+    applyChanges({ 'REACTION.base': 400 });
     expect(rate(sc)).toBeGreaterThan(base);
   });
 

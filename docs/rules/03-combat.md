@@ -81,8 +81,15 @@ A unit chooses a target only on ticks when its cooldown is zero (see The combat 
 4. An agent with an attack order takes the ordered target if it can hit it now. If it cannot:
    - a stance that fires at will (Engage, Pursue) falls through to the normal choice below, so while it closes in it shoots other enemies in reach;
    - a Covert agent chooses nothing while it closes in (an attack order replaces any duty, so it has no guard ring then). The attack order is its licence to fire at that one target, not at others (decisions.md, 2026-12-15 "Clean-up of open points").
-5. Sticky target: if the unit already has a target and can still hit it, it keeps it, except on its re-evaluation tick, which comes once every 20 ticks (1 s), on ticks where tick + unit id is a multiple of 20 (**hard-coded** (src/sim/fighting.ts, pickTarget)). Because the unit only reaches this step on ticks when it is ready to fire, a unit firing without a break re-evaluates only when a ready tick lands on its slot. With a shot every 6 ticks (SMG, machine pistol) that happens within about 3 s or, depending on the phase, not at all until a reload or swap shifts the timing; the same holds for other guns whose shot gap shares a factor with 20.
-6. Otherwise it scores every living unit that is an enemy, within reach (the longest range of any gun it carries, stretched by the high ground), with a clear line of fire (and, for a Covert guard, inside the guard ring), and takes the highest score. On a tie the first in the unit list wins.
+5. Sticky target: if the unit already has a target and can still hit it, it keeps it until 20 ticks (1 s) have passed since it last chose from scratch (**hard-coded** `REPICK_TICKS` (src/sim/fighting.ts); the tick is kept on the unit as `picked`). The first time it is ready to fire after that, it chooses again. So a fast gun re-picks about once a second like any other. A sticky target is kept even if it has moved out of the shooter's sight, as long as it can still be hit: a shooter keeps track of someone it is already firing at.
+6. Otherwise it scores every living unit that is an enemy, within reach (the longest range of any gun it carries, stretched by the high ground), with a clear line of fire, that it can place (below) (and, for a Covert guard, inside the guard ring), and takes the highest score. On a tie the first in the unit list wins.
+
+Placing a target (src/sim/fighting.ts, seesToShoot), any one of:
+- the candidate's current target is this shooter: its muzzle gives it away;
+- the candidate is within the shooter's own sight: its type's spotting range (agents 28 m with their sight stat, gang members 24 m, officers 26 m; `agent.spot`, `gang.spot`, `cop.spot`) plus one tile per `HEIGHT.viewPer` of the shooter's floor height, up to `HEIGHT.viewMax` tiles, as for fog;
+- for an agent only: the candidate is within that sight of another living agent on foot who stands within the squad link (`SQUAD_LINK.radius`) of the shooter and has a clear line of sight to it. The squadmate calls the target out.
+
+Stance and recognition (who counts as an enemy) are separate (above); this only says where the shooter can tell someone is.
 
 Score:
 
@@ -96,7 +103,7 @@ score = tactics × threat − (100 − tactics) × distance(mm) / 10
   - plus a third again (of the running total) if the candidate is below a third of its maximum health.
 - Distance is between unit centres, in millimetres. Each metre of distance costs (100 − tactics) × 100 points: 3000 for an agent, 7500 for a gang member, 5500 for an officer. So for a gang member, an enemy 10 m further off needs 30,000 more points of tactics × threat, which is 1200 threat points at tactics 25.
 
-Choosing does not check facing or whether the shooter has spotted that particular unit: any enemy within gun reach with a clear line of fire can be chosen. A long rifle (45 m) can therefore pick targets well beyond the spotting ranges (24 to 28 m).
+Choosing does not check facing. A long rifle (45 m) reaches past every spotting range, so beyond 28 m an agent needs a squadmate closer in to call a target out, the high ground, or a target that is shooting at it.
 
 Fire here choice (agent with a Fire here order):
 
@@ -107,11 +114,12 @@ Fire here choice (agent with a Fire here order):
 The zone radius comes from the order (a plain tap gives 3 m, **tunable** `DUTY.fireRadius`, Tuning > Agents > Location orders > "Fire here: zone on a tap"; dragging sets 2 to 40 m, chapter 2).
 
 Why:
+- Placing and the once-a-second choice (decisions.md, 2026-12-15 "Targets in sight; once-a-second re-pick"): Chris asked to fix both open points.
 - Score (decisions.md, 2026-12-12 "Target choice: threat versus distance"): "Each shooter scores enemies in range as tactics x threat minus (100 - tactics) x distance. Threat is firepower per second, +50% if it is aiming at the shooter, +33% if nearly dead." "An attack order overrides the score. Targets are re-picked once a second so fire doesn't flicker. Chris wants this to become a per-agent skill." The threat comment in the code adds that "nearly dead" matters because "one more hit removes its gun from the fight".
 - Covert holds fire (code comment and decisions.md, 2026-12-14 "Covert, Engage, Pursue"): "a covert agent never answers fire or breaks cover on its own" (Chris); "only attack and location orders make it fight".
 - Fire here (decisions.md, 2026-12-13 "Time to think, see-through buildings, location orders"): targets "any hostile or officer in the zone in line of fire, alerted or not, whatever the stance".
 
-Code: `src/sim/fighting.ts` pickTarget, threatPosedBy; `src/sim/mission.ts` zoneTarget, inZone; `src/sim/squad.ts` canShoot.
+Code: `src/sim/fighting.ts` pickTarget, seesToShoot, shootSight, threatPosedBy; `src/sim/mission.ts` zoneTarget, inZone; `src/sim/squad.ts` canShoot.
 
 ## Line of fire
 

@@ -81,7 +81,7 @@ describe('clean-up of open points', () => {
     const { w, agent, foe } = field();
     // SMG in hand, loaded; long rifle carried, empty; target past the SMG's reach
     Object.assign(agent, { inv: [1, 2], weapon: 1, ammo: [0, 30, 0, 0, 0] });
-    foe(40.5, 40.5);
+    foe(36.5, 40.5); // 26 m: inside sight, past the SMG
     resolveCombat(w);
     expect(agent.weapon).toBe(2);
     agent.cooldown = 0;

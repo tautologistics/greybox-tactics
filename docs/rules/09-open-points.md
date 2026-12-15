@@ -10,17 +10,17 @@ list. Found 2026-12-14.
 ## Behaviour that looks unintended (the code may need to change)
 1. **Some live tuning edits don't reach agents on the map.** Stance speed and weapon weight apply only after the agent's next stance order or pickup (ch. 2.2).
 2. **The Covert leash tunable has no effect.** Covert never moves for cover or to help, the only uses of the leash (ch. 2.8).
-3. **Target re-picks aren't once a second for fast guns.** The check runs only on ticks when the gun is ready to fire (ch. 3 Choosing a target).
-4. **Very small and zero damage.** SMG and machine pistol hits on agents always do 1, so the enemy ramp can't change them. A 1-damage hit on someone in a car does 0 (ch. 3 Damage).
-5. **No sight check in target choice.** A long rifle can pick targets past every spotting range (ch. 3 Choosing a target).
-6. **Misses and Fire here alert gangs but not police.** The 2026-12-13 decision says Fire here alerts police too (ch. 3).
-7. **Wanted on every shot.** Any non-officer who fires is wanted, seen or not, even with police off. The help and Tuning text say "seen firing" (ch. 3, ch. 5).
-8. **Stay out posture still allows extra squads** from the wanted level (ch. 5 Police posture).
-9. **Replays ignore tuning,** so a replay made with changed tuning reports a desync (ch. 1 Replays).
-10. **Fog and line of sight disagree from roofs.** Fog uses its own eye height with no slope (ch. 1 Squad sight).
-11. **Hideout count depends on lookouts.** Squads picked for a lookout get no hideout, so the default city has one hideout, not two. The help now says so; whether the setting should mean what it says is open (ch. 7.4).
-12. **HUD hints lag the rules.** The KNOWN countdown ignores police forgetting. The WANTED button flashes only while officers target an agent who is still wanted (ch. 5).
-13. **Smaller points:** lookouts and zone squads keep their hunting speed; `POLICE_HEAT.hitGang` isn't in Tuning; the level 0 and 1 entries of the escalation tables are never read (ch. 4, ch. 5).
+3. **Very small and zero damage.** SMG and machine pistol hits on agents always do 1, so the enemy ramp can't change them. A 1-damage hit on someone in a car does 0 (ch. 3 Damage).
+4. **Misses and Fire here alert gangs but not police.** The 2026-12-13 decision says Fire here alerts police too (ch. 3).
+5. **Wanted on every shot.** Any non-officer who fires is wanted, seen or not, even with police off. The help and Tuning text say "seen firing" (ch. 3, ch. 5).
+6. **Stay out posture still allows extra squads** from the wanted level (ch. 5 Police posture).
+7. **Replays ignore tuning,** so a replay made with changed tuning reports a desync (ch. 1 Replays).
+8. **Fog and line of sight disagree from roofs.** Fog uses its own eye height with no slope (ch. 1 Squad sight).
+9. **Hideout count depends on lookouts.** Squads picked for a lookout get no hideout, so the default city has one hideout, not two. The help now says so; whether the setting should mean what it says is open (ch. 7.4).
+10. **HUD hints lag the rules.** The KNOWN countdown ignores police forgetting. The WANTED button flashes only while officers target an agent who is still wanted (ch. 5).
+11. **Smaller points:** lookouts and zone squads keep their hunting speed; `POLICE_HEAT.hitGang` isn't in Tuning; the level 0 and 1 entries of the escalation tables are never read (ch. 4, ch. 5).
+
+Fixed on 2026-12-15 (decisions.md, "Targets in sight; once-a-second re-pick"): target choice without a sight check, and fast guns re-picking rarely.
 
 Fixed on 2026-12-15 (decisions.md, "Clean-up of open points"): gang backup joining the mission guards, squads said to attack when the meter fills (the help was corrected), the duty radii in Tuning, Covert attack orders firing at others, the idle gun, train-borne backup arriving unalerted, Stop leaving the attack order and pick-up list, and the attack pace cap outliving the target.
 

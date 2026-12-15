@@ -66,6 +66,8 @@ export interface Unit {
    *  stretch, which rounding the first corner takes the way in from. */
   routeX: number;
   routeY: number;
+  /** Tick it last chose a target from scratch; it keeps that target for a second. */
+  picked: number;
   goalX: number;
   goalY: number;
   /** Facing to take on arrival (0,0 = keep). */

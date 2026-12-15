@@ -267,8 +267,9 @@ describe('squad link', () => {
     expect(linked).toBeLessThan(joinTime(0));
     // all four firing within about 4 s of the order on average (a little
     // slack: where the first one stops to fire shifts with small route
-    // changes, and with it when one seed's others join)
-    expect(linked / 4).toBeLessThan(85);
+    // changes, and with it when one seed's others join; and since 2026-12-15
+    // the others need the target in their own or a squadmate's sight)
+    expect(linked / 4).toBeLessThan(95);
   });
 });
 
