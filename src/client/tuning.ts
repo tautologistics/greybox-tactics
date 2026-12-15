@@ -244,6 +244,7 @@ for (const wk of WEAPONS) {
   addTunable('Weapons', weaponLabel, tunableId, wk, 'accuracy', '%', 'Hit chance up close', 'Hit chance at point blank, before other effects.');
   addTunable('Weapons', weaponLabel, tunableId, wk, 'falloff', 'pts', 'Hit chance lost per 10 m', 'How fast accuracy drops with distance.');
   addTunable('Weapons', weaponLabel, tunableId, wk, 'moving', 'pts', 'Hit chance lost on the move', 'Lost while the shooter is moving.');
+  addTunable('Weapons', weaponLabel, tunableId, wk, 'climb', 'pts', 'Hit chance lost per shot in a run', 'Muzzle climb: each shot takes this off the next one\'s hit chance; it settles back 15% a tick once firing stops.');
   if (wk.close !== undefined) addTunable('Weapons', weaponLabel, tunableId, wk, 'close', 'pts', 'Clumsy up close by', 'Hit chance lost at point blank, fading out by 10 m.');
   addTunable('Weapons', weaponLabel, tunableId, wk, 'mag', '', 'Magazine', 'Rounds per magazine.');
   addTunable('Weapons', weaponLabel, tunableId, wk, 'reload', 's', 'Reload time', 'Time to reload.');

@@ -63,6 +63,7 @@ export function makeUnit(id: number, kind: number, x: number, y: number): Unit {
     burst: 0,
     burstT: -1000,
     shotCarry: 0,
+    hurtCarry: 0,
     climbed: 0,
     layer: 0,
     post: 0,

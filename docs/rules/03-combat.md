@@ -98,7 +98,7 @@ score = tactics × threat − (100 − tactics) × distance(mm) / 10
 - `tactics` is the shooter's type's target sense, 0 to 100 (see Unit types): agents 70 (**tunable** `agent.tactics`, Tuning > Agents > Senses and fighting > "Target sense"), gang members 25 (**tunable** `gang.tactics`, Tuning > Gangs > Fighting > "Target sense"), officers 45 (**tunable** `cop.tactics`, Tuning > Police > Fighting > "Target sense"). 0 shoots whoever is closest, 100 the biggest threat.
 - `threat` is how dangerous the candidate is to the shooter (**hard-coded** (src/sim/fighting.ts, threatPosedBy)):
   - unarmed: 0;
-  - otherwise weapon damage × rate of fire × 5 / 3 (the table's own numbers, before Fight pace): pistol 3000, SMG 15583, long rifle 2175, shotgun 4466, machine pistol 18000;
+  - otherwise weapon damage × rate of fire × 5 / 3 (the table's own numbers, before Fight pace): pistol 3000, SMG 5666, long rifle 2175, shotgun 4466, machine pistol 6000;
   - plus half again if the candidate's current target is this shooter;
   - plus a third again (of the running total) if the candidate is below a third of its maximum health.
 - Distance is between unit centres, in millimetres. Each metre of distance costs (100 − tactics) × 100 points: 3000 for an agent, 7500 for a gang member, 5500 for an officer. So for a gang member, an enemy 10 m further off needs 30,000 more points of tactics × threat, which is 1200 threat points at tactics 25.
@@ -273,7 +273,7 @@ With the shipped numbers the average gap is: pistol 15 ticks (0.75 s, 80 a minut
 
 ### Muzzle climb
 
-A gun that fires fast climbs off target through a run of fire. Each shot adds the gun's climb (hit-chance points, the weapons table) to the shooter's muzzle climb, and the next shot's hit chance is cut by that much. Every tick, before anything else in the shooter's combat pass, the climb settles by `CLIMB_SETTLE`% (15%, **fixed**, src/content/combat.ts), at least a tenth of a point. Climb is kept in tenths of a point. Under steady fire the climb levels off at about the SMG's 12 points and the machine pistol's 43; it is mostly gone half a second after the trigger is let go. This mirrors the animation lab's Climb (chapter 7), where the same guns tip the muzzle up through a burst.
+A gun that fires fast climbs off target through a run of fire. Each shot adds the gun's climb (hit-chance points, the weapons table) to the shooter's muzzle climb, and the next shot's hit chance is cut by that much. Every tick, before anything else in the shooter's combat pass, the climb settles by `CLIMB_SETTLE`% (15%, **fixed**, src/content/combat.ts), at least a tenth of a point. Climb is kept in tenths of a point. Under steady fire the climb levels off at about the SMG's 4 points and the machine pistol's 11; it is mostly gone half a second after the trigger is let go. This mirrors the animation lab's Climb (chapter 7), where the same guns tip the muzzle up through a burst.
 
 Why (decisions.md, 2026-12-13, two entries): first Chris wanted "more time to react and plan; pausing on contact can't work in real-time network play", giving toughness 150%, damage 85%, fire rate 80% and extra agent toughness "because longer fights favour the bigger side (two gang squads both get stuck in)"; then "Fights longer again, lucky shots rarely fatal" (Chris: in a 4v4 "things go south very quickly"; "only in very rare cases are lucky shots quickly fatal") raised toughness to 200 and agents to 240 and added the burst guard. The table comment: "a 4-on-4 runs about 23 s instead of 14, and agents lose less to gangs than gangs to them, leaving time to react in real time (and over a network, where nobody can pause)."
 
@@ -305,51 +305,51 @@ Code: `src/sim/fighting.ts` enemyRamp, hitDamage.
 
 A hit's damage goes through three steps: the scaled hit, the burst guard, then the vehicle shield.
 
-**1. Scaled hit.** All arithmetic is whole numbers, rounding towards zero.
+**1. Scaled hit.** All arithmetic is whole numbers, rounding towards zero, kept in hundredths of a hit point until step 3.
 
 - d = gun damage × `FIGHT_PACE.damage` (a hundredths scale).
-- Target is an agent: d = d / (toughness × agents / 100) = d / 480 with shipped numbers. If the shooter is a gang member or officer, d = d × ramp damage / 100.
-- Target is a gang member or officer: d = d / toughness (d / 200). If the shooter is an agent, d = d × 100 / ramp toughness.
-- Any other target: d = d / 100. (No gunfire path targets civilians today, see Who counts as an enemy, so this branch is not reached by shooting.)
-- At least 1.
+- Target is an agent: d = d × 100 / (toughness × agents / 100) = d × 100 / 480 with shipped numbers. If the shooter is a gang member or officer, d = d × ramp damage / 100.
+- Target is a gang member or officer: d = d × 100 / toughness (d × 100 / 200). If the shooter is an agent, d = d × 100 / ramp toughness.
+- Any other target: d as it is. (No gunfire path targets civilians today, see Who counts as an enemy, so this branch is not reached by shooting.)
+- Never below 0.
 
-Resulting damage per hit with shipped numbers:
+Resulting damage per hit with shipped numbers, in hit points:
 
 | Gun | Agent hit by gang or police (base / mission 1 / mission 8) | Gang or officer hit by agent (base / mission 1 / mission 8) | Gang hit by police, or officer hit by gang |
 |---|---|---|---|
-| Pistol | 3 / 2 / 4 | 7 / 10 / 5 | 7 |
-| SMG | 1 / 1 / 1 | 4 / 5 / 2 | 4 |
-| Long rifle | 7 / 4 / 9 | 19 / 27 / 13 | 19 |
-| Shotgun | 7 / 4 / 9 | 17 / 24 / 12 | 17 |
-| Machine pistol | 1 / 1 / 1 | 3 / 4 / 2 | 3 |
+| Pistol | 3.18 / 2.22 / 4.45 | 7.65 / 10.92 / 5.46 | 7.65 |
+| SMG | 0.7 / 0.49 / 0.98 | 1.7 / 2.42 / 1.21 | 1.7 |
+| Long rifle | 7.96 / 5.57 / 11.14 | 19.12 / 27.31 / 13.65 | 19.12 |
+| Shotgun | 7.08 / 4.95 / 9.91 | 17 / 24.28 / 12.14 | 17 |
+| Machine pistol | 0.53 / 0.37 / 0.74 | 1.27 / 1.81 / 0.9 | 1.27 |
 
-The rounding is strong on agents: an SMG or machine pistol hit always does 1, so the enemy ramp has no effect on them.
+Until 2026-12-15 each hit was rounded down to whole hit points, at least 1, so an SMG or machine pistol hit on an agent always did 1 and the enemy ramp had no effect on them. Keeping hundredths lets a light, fast gun's small hits add up exactly (step 3).
 
 **2. Burst guard.** Only for agents, gang members and officers:
 
 1. If 20 ticks (`FIGHT_PACE.span`) or more have passed since the unit's current burst window began, a new window begins now with nothing counted. The window is fixed from its first hit, not sliding.
-2. The cap is maxHealth × 25% for agents (`FIGHT_PACE.burst`) or 35% for others (`FIGHT_PACE.burstOthers`), rounded down: 25 for a 100-health agent, 28 for a gang member (80), 24 for an officer (70).
+2. The cap is maxHealth × 25% for agents (`FIGHT_PACE.burst`) or 35% for others (`FIGHT_PACE.burstOthers`): 25 for a 100-health agent, 28 for a gang member (80), 24.5 for an officer (70).
 3. The part of this hit that still fits under the cap (cap minus what the window has already counted) lands in full. The rest lands at 35% (`FIGHT_PACE.burstCut`), rounded down.
 4. The window counts the hit's full amount before the cut.
-5. The result is at least 1.
 
 **3. Vehicle shield and applying the damage.**
 
-1. Target aboard a train: damage × 35%, at least 1 (**fixed** `RAIL_RIDE.passThrough` (src/content/vehicles.ts)). The carriage takes no harm.
-2. Target in a car that exists and is not wrecked: the rider takes damage × 30%, rounded down, which can be 0 (**tunable** `VEHICLE.passThrough`, Tuning > Traffic > Damage > "Shots through to riders"); the car takes the rest (chapter 6). A 1-damage hit on a car rider therefore does nothing to the rider.
-3. Health drops by the damage, not below 0.
-4. The target's "last hurt" tick is set; for an agent, the squad's "last hurt" tick too (used by squad link and going back to post, chapter 2).
-5. A gang member or officer hit is put on alert with its whole squad towards the shooter's position, as struck (so a side set to Hold fire or Stay out still answers), knowing the agents by sight if the shooter is an agent (gang squads only).
-6. If the shooter is an agent and police are on, wanted points are added (see Wanted time and wanted points).
-7. If health is now 0, the unit goes down (see Hurt, down and death).
+1. Whole hit points: the hit's hundredths plus what the target has carried from earlier hits (its hurt carry), divided by 100, rounded down; the part of a point left over is carried to the target's next gunfire hit. For example three machine pistol hits on an agent (0.53 each) take 0, 1 and 0 hit points, with 0.59 left to carry. A hit that takes 0 hit points still counts as a hit in the steps below.
+2. Target aboard a train: damage × 35%, at least 1 if it was any (**fixed** `RAIL_RIDE.passThrough` (src/content/vehicles.ts)). The carriage takes no harm.
+3. Target in a car that exists and is not wrecked: the rider takes damage × 30%, rounded down, which can be 0 (**tunable** `VEHICLE.passThrough`, Tuning > Traffic > Damage > "Shots through to riders"); the car takes the rest (chapter 6). A 1-damage hit on a car rider therefore does nothing to the rider.
+4. Health drops by the damage, not below 0.
+5. The target's "last hurt" tick is set; for an agent, the squad's "last hurt" tick too (used by squad link and going back to post, chapter 2).
+6. A gang member or officer hit is put on alert with its whole squad towards the shooter's position, as struck (so a side set to Hold fire or Stay out still answers), knowing the agents by sight if the shooter is an agent (gang squads only).
+7. If the shooter is an agent and police are on, wanted points are added (see Wanted time and wanted points).
+8. If health is now 0, the unit goes down (see Hurt, down and death).
 
-Damage from other causes (car blasts, being run over) goes straight into step 3 of this list with its own amount, without the scaled hit or the burst guard (chapter 6). No explosive weapons are handled in the combat code.
+Damage from other causes (car blasts, being run over) goes straight into step 4 of this list with its own amount, without the scaled hit or the burst guard (chapter 6). No explosive weapons are handled in the combat code.
 
 Why:
 - Burst guard (decisions.md, 2026-12-13): "within FIGHT_PACE.span ticks (1 s), damage past burst% of maxHp (agents 25, others burstOthers 35) lands at burstCut 35%." The code comment: gunfire "landing faster than a fighter can take it (several guns on one target, a lucky run of hits) loses most of its bite ... as if they dived for cover. Focus fire still wins, but a full-health fighter goes down in a couple of seconds only in rare cases."
 - Vehicle shield: decisions.md 2026-12-13 "Cars" (shots at a rider: "the car takes 100 - passThrough %") and "Trains part two" ("the carriage stopping most of it (passThrough 35%)").
 
-Code: `src/sim/fighting.ts` hitDamage, enemyRamp, burstGuard, applyDamage; `src/sim/awareness.ts` alertGroup.
+Code: `src/sim/fighting.ts` hitDamage, enemyRamp, burstGuard, woundFrom, applyDamage; `src/sim/awareness.ts` alertGroup.
 
 ## Health and armour
 
@@ -370,9 +370,9 @@ Five guns. All distances are from unit centre to unit centre. Each row's per-wea
 |---|---|---|---|---|---|---|
 | range: furthest it can hit | 20 m | 18 m | 45 m | 11 m | 16 m | **tunable**, "Range" |
 | effective: where a Pursue agent stops closing in (chapter 2) | 12 m | 10 m | 28 m | 7 m | 8 m | **tunable**, "Best range" |
-| damage per hit (before Fight pace) | 18 | 11 | 45 | 40 | 9 | **tunable**, "Damage" |
+| damage per hit (before Fight pace) | 18 | 4 | 45 | 40 | 3 | **tunable**, "Damage" |
 | rate: rate of fire, shots a minute (before Fight pace) | 100 | 850 | 29 | 67 | 1200 | **tunable** `weapon.<id>.rate`, "Rate of fire" |
-| climb: hit-chance points lost per shot through a run of fire (see Muzzle climb) | 0 | 3 | 0 | 0 | 8 | **fixed** `WEAPONS.climb` |
+| climb: hit-chance points lost per shot through a run of fire (see Muzzle climb) | 0 | 1 | 0 | 0 | 2 | **tunable** `weapon.<id>.climb`, "Hit chance lost per shot in a run" |
 | accuracy: hit chance at point blank | 80 | 75 | 92 | 88 | 70 | **tunable**, "Hit chance up close" |
 | falloff: points lost per 10 m | 12 | 12 | 4 | 25 | 14 | **tunable**, "Hit chance lost per 10 m" |
 | moving: points lost while the shooter moves | 15 | 10 | 45 | 15 | 10 | **tunable**, "Hit chance lost on the move" |
@@ -392,6 +392,7 @@ Why:
 - Long rifle cooldown 42 (was 30), close 50, shotgun falloff 25 (was 35) and range 11 m (was 10): "Weapon retune so loadouts trade off" (decisions.md, 2026-12-13 "Agent builds and loadouts").
 - SMG damage 11, accuracy 75, falloff 12, and the machine pistol "(old SMG numbers, 16 m range, 2 kg, green)" for gangs, which "decouples the agents' SMG from enemy strength" (decisions.md, 2026-12-13 "SMGs get a job").
 - Rates of fire follow the animation lab (decisions.md, 2026-12-15 "Game fire rates follow the lab"; Chris: "Yes, follow the lab"). Before then each gun had a cooldown in ticks (pistol 12, SMG 4, long rifle 42, shotgun 18, machine pistol 4); the pistol, long rifle and shotgun rates are those cooldowns as shots a minute. The SMG's and machine pistol's suppression per shot went from 10 to 3 and 2 so the suppression they put out each second stays about where it was, and they got muzzle climb so a 4-on-4 still lasts.
+- SMG damage 11 to 4 and machine pistol 9 to 3, muzzle climb 3 and 8 to 1 and 2 (decisions.md, 2026-12-15 "Fight length held by damage, not climb"; Chris: "accuracy should be tuned independently, but yes, longer duration of constant fire should affect accuracy to an extent ... the right thing here is to just reduce the damage").
 - Effective ranges are "Starting numbers" (decisions.md, 2026-12-14 "Covert, Engage, Pursue").
 
 Code: `src/content/combat.ts` WEAPONS; `src/client/tuning.ts`.

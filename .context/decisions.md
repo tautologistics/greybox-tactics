@@ -742,3 +742,11 @@ them. Stances are now Covert, Engage (the default) and Pursue.
 - With only the rates changed, the range test's 4-on-4 had 21% of deaths within 2 s of full health (the limit is 8%), undoing the 2026-12-13 "fights last longer" work. Muzzle climb fixes that and mirrors the lab's Climb: each SMG shot costs 3 hit-chance points and each machine pistol shot 8, settling 15% a tick. Probe over 8 seeds: quick deaths 0.06, every fight still won, durations 14 to 37 s (before the change 15 to 37 s). Climb 6/12 also gave 0 quick deaths but felt like a nerf to the whole point of the faster guns.
 - SMG and machine pistol suppression per shot cut from 10 to 3 and 2 so pinning per second stays close (about 34 and 32 a second, from 40 each).
 - Threat and the gun-choice score use damage × rate in place of damage ÷ cooldown; for the three slow guns the order is unchanged.
+
+## 2026-12-15 Fight length held by damage, not climb
+- Chris on the fire-rate change: "the fire rates I think can be up ... accuracy should be tuned independently, but yes, longer duration of constant fire should affect accuracy to an extent ... the right thing here is to just reduce the damage ... this will be tuned over time for both experience and balance."
+- Hits are now worked in hundredths of a hit point and the remainder carried on the target (hurtCarry), with no 1-point floor. The old floor hid how much the fast guns hurt agents (an SMG hit was 1.95, rounded to 1) and made small damage values impossible to tune. The burst guard counts in hundredths too.
+- SMG damage 11 to 4, machine pistol 9 to 3; climb 3 and 8 to 1 and 2, now tunable per gun (weapon.<id>.climb). Probe over 8 seeds: quick deaths 0.00, all won, 12 to 35 s. With the old damage and hundredths, quick deaths were 0.28, which is why damage had to come down rather than climb staying high.
+- Per second the fast guns still out-damage their old selves (SMG on a gang member about 19 hit points a second at full accuracy against 13 before), so the higher rate is felt.
+- Muzzle flash is sized from damage, so the SMG's and machine pistol's flashes are a little smaller (0.39 m and 0.38 m).
+- The roof-chase test now checks the hostiles leave the roof they chased onto; their patrol can take them up another roof later.

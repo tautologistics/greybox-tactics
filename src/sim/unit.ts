@@ -157,12 +157,14 @@ export interface Unit {
   alertTick: number;
   /** Tick this unit last took a hit (-1 = never). */
   hurtTick: number;
-  /** Gunfire damage taken since `burstT` (the burst guard; see FIGHT_PACE.burst). */
+  /** Gunfire damage taken since `burstT`, hundredths of a hit point (the burst guard; see FIGHT_PACE.burst). */
   burst: number;
   burstT: number;
   /** The part of a tick (thousandths) the last gap between shots ran past its
    *  whole ticks, added to the next gap so a fast gun keeps its rate. */
   shotCarry: number;
+  /** Hundredths of a hit point from earlier hits not yet taken off `hp`\n   *  (see woundFrom in fighting.ts). */
+  hurtCarry: number;
   /** Hit chance (tenths of a point) lost to the muzzle climbing through a
    *  run of fire; settles back each tick (CLIMB_SETTLE). */
   climbed: number;

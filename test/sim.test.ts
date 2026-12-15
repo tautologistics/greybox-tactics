@@ -1331,8 +1331,9 @@ describe('enemies on roofs', () => {
     }
     expect(climbed).toBeGreaterThanOrEqual(2);
     expect(a.hp).toBe(0);
-    run(w, 1200); // nothing left to find: back to patrolling the streets
-    expect(hs.every((h) => h.layer === 0)).toBe(true);
+    run(w, 1200); // nothing left to find: off that roof and back on patrol
+    // (a patrol route may cross another roof, so only the chased-onto one counts)
+    expect(hs.every((h) => h.layer !== rid)).toBe(true);
   });
 });
 

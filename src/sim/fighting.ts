@@ -144,19 +144,21 @@ export function enemyRamp(world: World): { toughness: number; damage: number } {
   };
 }
 
-/** Hit points a weapon hit takes, with FIGHT_PACE applied (toughness only for
- *  fighters) and the mission's enemy ramp (enemies' toughness, their hits on agents). */
+/** Hundredths of a hit point a weapon hit takes, with FIGHT_PACE applied
+ *  (toughness only for fighters) and the mission's enemy ramp (enemies'
+ *  toughness, their hits on agents). Kept in hundredths so a light, fast gun's
+ *  small hits add up exactly (see woundFrom) instead of each rounding to 1. */
 export function hitDamage(world: World, wk: { damage: number }, target: Unit, src: Unit): number {
   let damage = wk.damage * FIGHT_PACE.damage;
   const ramp = enemyRamp(world);
   if (target.kind === AGENT) {
-    damage = idiv(damage, Math.max(1, idiv(FIGHT_PACE.toughness * FIGHT_PACE.agents, 100)));
+    damage = idiv(damage * 100, Math.max(1, idiv(FIGHT_PACE.toughness * FIGHT_PACE.agents, 100)));
     if (src.kind === HOSTILE || src.kind === POLICE) damage = idiv(damage * ramp.damage, 100);
   } else if (target.kind === HOSTILE || target.kind === POLICE) {
-    damage = idiv(damage, Math.max(1, FIGHT_PACE.toughness));
+    damage = idiv(damage * 100, Math.max(1, FIGHT_PACE.toughness));
     if (src.kind === AGENT) damage = idiv(damage * 100, Math.max(1, ramp.toughness));
-  } else damage = idiv(damage, 100);
-  return Math.max(1, damage);
+  }
+  return Math.max(0, damage);
 }
 
 /**
@@ -164,7 +166,7 @@ export function hitDamage(world: World, wk: { damage: number }, target: Unit, sr
  * on one target, a lucky run of hits) loses most of its bite past FIGHT_PACE.burst
  * percent of their health in one short span, as if they dived for cover. Focus fire
  * still wins, but a full-health fighter goes down in a couple of seconds only
- * in rare cases.
+ * in rare cases. Works in hundredths of a hit point, as hitDamage gives them.
  */
 export function burstGuard(world: World, target: Unit, dmg: number): number {
   if (target.kind !== AGENT && target.kind !== HOSTILE && target.kind !== POLICE) return dmg;
@@ -172,16 +174,25 @@ export function burstGuard(world: World, target: Unit, dmg: number): number {
     target.burstT = world.tick;
     target.burst = 0;
   }
-  const cap = idiv(target.maxHp * (target.kind === AGENT ? FIGHT_PACE.burst : FIGHT_PACE.burstOthers), 100);
+  const cap = target.maxHp * (target.kind === AGENT ? FIGHT_PACE.burst : FIGHT_PACE.burstOthers);
   const free = Math.max(0, Math.min(dmg, cap - target.burst));
   const over = dmg - free;
   target.burst += dmg;
-  return Math.max(1, free + idiv(over * FIGHT_PACE.burstCut, 100));
+  return free + idiv(over * FIGHT_PACE.burstCut, 100);
+}
+
+/** Whole hit points from a hit's hundredths: the part of a point left over
+ *  waits on the target (hurtCarry) for its next hit, so small hits add up. */
+export function woundFrom(target: Unit, hundredths: number): number {
+  const total = hundredths + target.hurtCarry;
+  const whole = idiv(total, 100);
+  target.hurtCarry = total - whole * 100;
+  return whole;
 }
 
 export function applyDamage(world: World, target: Unit, src: Unit, dmg: number): void {
   // aboard a train: the carriage stops most of it (and takes no harm)
-  if (target.ride < 0) dmg = Math.max(1, idiv(dmg * RAIL_RIDE.passThrough, 100));
+  if (target.ride < 0 && dmg > 0) dmg = Math.max(1, idiv(dmg * RAIL_RIDE.passThrough, 100));
   if (target.ride > 0) {
     // the car takes most of it
     const car = vehicleById(world, target.ride);
@@ -255,7 +266,7 @@ export function shoot(world: World, unit: Unit, target: Unit): void {
     unit.outY = fireLean.y;
   } else unit.outUntil = 0;
   target.supp = Math.min(SUPPRESS.max, target.supp + shotSuppress(wk));
-  if (hit) applyDamage(world, target, unit, burstGuard(world, target, hitDamage(world, wk, target, unit)));
+  if (hit) applyDamage(world, target, unit, woundFrom(target, burstGuard(world, target, hitDamage(world, wk, target, unit))));
   else {
     if (target.kind === HOSTILE) alertGroup(world, target.group, unit.x, unit.y, unit.kind === AGENT, true);
     // a stray round that lands on a car dents it
