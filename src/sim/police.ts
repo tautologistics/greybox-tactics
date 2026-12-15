@@ -7,7 +7,7 @@ import { EVENT_KINDS } from '../content/events.ts';
 import { PAINT_POLICE, VEHICLE } from '../content/vehicles.ts';
 import { alertGroup, heatOf } from './awareness.ts';
 import { addEvent } from './civilians.ts';
-import { COVERT, seekCover } from './cover.ts';
+import { COVERT, rushIn, seekCover } from './cover.ts';
 import { crewCar } from './emergency.ts';
 import { chasePoint, gangFighting, isLeader, suspiciousThink } from './gangs.ts';
 import { canHit, clearLine } from './lineOfFire.ts';
@@ -401,6 +401,7 @@ export function policeThink(world: World, unit: Unit): void {
       unit.lastX = target.x;
       unit.lastY = target.y;
       unit.alertTick = world.tick;
+      if (rushIn(world, unit, target)) return;
       if (unit.chasing === 2) {
         if (!unit.moving) unit.chasing = 0;
         return;

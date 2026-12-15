@@ -4,7 +4,7 @@
 import { AWARE, GANG, GANG_WORD, HOSTILES_SEEK_COVER, LOOKOUT, PACE, STANCES, UNIT_TYPES, ZONE } from '../content/combat.ts';
 import { GANG_BACKUP, PAINT_GANG, VEHICLE } from '../content/vehicles.ts';
 import { alertGroup, heatOf, watchful } from './awareness.ts';
-import { COVERT, seekCover } from './cover.ts';
+import { COVERT, rushIn, seekCover } from './cover.ts';
 import { crewCar } from './emergency.ts';
 import { canHit, clearLine, floorOf, viewBonus } from './lineOfFire.ts';
 import { TILE, isBlocked, isRoad, tileCenter, tileOf } from './map.ts';
@@ -307,6 +307,7 @@ export function hostileThink(world: World, unit: Unit): void {
     unit.lastX = target.x;
     unit.lastY = target.y;
     unit.alertTick = world.tick;
+    if (rushIn(world, unit, target)) return;
     if (unit.chasing === 2) {
       if (!unit.moving) unit.chasing = 0;
       return;

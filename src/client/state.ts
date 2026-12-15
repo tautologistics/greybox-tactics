@@ -59,6 +59,8 @@ export const game = {
   rangeMode: false as boolean,
   rangeSetup: [] as Command[],
   rangeArm: null as 'gang' | 'police' | 'civ' | 'car' | 'copcar' | null,
+  /** Testing ground: nerve given to gang and police squads placed from now on (-1: their side's). */
+  rangeNerve: -1 as number,
   missionSeen: -1 as number,
   prevCars: new Float64Array(0) as Float64Array,
   /** Last wanted level shown, and the tick of the last gang word shown, on the WANTED button. */

@@ -174,7 +174,8 @@ addTunable('Everyone', 'Nerve', 'NERVE', NERVE, 'lookShort', 's', 'A look lasts,
 addTunable('Everyone', 'Nerve', 'NERVE', NERVE, 'lookLong', 's', 'A look lasts, Reckless', 'The same for a Reckless fighter.');
 addTunable('Everyone', 'Nerve', 'NERVE', NERVE, 'linger', 's', 'Stays out after a shot', 'After firing leaned out, how long past the next shot being due it stays out.');
 addTunable('Everyone', 'Nerve', 'NERVE', NERVE, 'holdBack', '%', 'Holds back at or below', 'Gangs and police this careful wait in cover rather than push in on someone they can\'t hit.');
-addTunable('Everyone', 'Nerve', 'NERVE', NERVE, 'charge', '%', 'Takes no cover at or above', 'Fighters this bold stay where they are in the open instead of stepping into cover.');
+addTunable('Everyone', 'Nerve', 'NERVE', NERVE, 'charge', '%', 'Charges at or above', 'Fighters this bold take no cover, and with a shot they keep running at the target, firing as they go.');
+addTunable('Everyone', 'Nerve', 'NERVE', NERVE, 'rushTo', 'm', 'Charges to within', 'How close a charging fighter runs in before it stops to fire.');
 addTunable('Everyone', 'High ground', 'HEIGHT', HEIGHT, 'rise', 'dm', 'Counts as high ground from', 'A shooter at least this much higher than its target has the high ground.');
 addTunable('Everyone', 'High ground', 'HEIGHT', HEIGHT, 'aim', 'pts', 'Aim bonus', 'Hit chance added from the high ground.');
 addTunable('Everyone', 'High ground', 'HEIGHT', HEIGHT, 'range', '%', 'Range bonus', 'Extra weapon range from the high ground, percent.');

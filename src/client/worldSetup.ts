@@ -6,6 +6,7 @@ import { game } from './state.ts';
 import { createWorld, agents, issue, type Command, TRAFFIC, AGENT, HOSTILE, POLICE, CIVILIAN, step, POSTURES, enemyRamp, CAR_ORDINARY, CAR_POLICE } from '../sim/index.ts';
 import { settings, saveSettings } from './settings.ts';
 import { trafficFor } from '../content/vehicles.ts';
+import { NERVE_STEPS } from '../content/combat.ts';
 import { $ } from './dom.ts';
 import { downSeen, incidentsHeard, carried, seenIncidents, scene, mini, rig, history, selected } from './stage.ts';
 import { snapshotPrev, updateObjective } from './missionHud.ts';
@@ -74,6 +75,7 @@ export function rangeDo(command: Command): void {
 export function syncRange(): void {
   if (!game.rangeMode) return;
   document.querySelectorAll<HTMLButtonElement>('[data-place]').forEach((button) => button.classList.toggle('on', button.dataset.place === game.rangeArm));
+  document.querySelectorAll<HTMLButtonElement>('[data-range-nerve]').forEach((button) => button.classList.toggle('on', Number(button.dataset.rangeNerve) === game.rangeNerve));
   document.querySelectorAll<HTMLButtonElement>('[data-posture]').forEach((button) => {
     const [side, lv] = button.dataset.posture!.split(':').map(Number);
     button.classList.toggle('on', game.world.posture[side] === lv);
@@ -139,13 +141,18 @@ export function rangeSteps(steps: number): void {
   syncRange();
 }
 
+/** The nerve field of a place command: the picked one, or none (their side's). */
+function placedNerve(): { nerve?: number } {
+  return game.rangeNerve >= 0 ? { nerve: game.rangeNerve } : {};
+}
+
 /** In the testing ground with a kind picked: place it at the tapped point. True if it did. */
 export function rangePlace(x: number, y: number): boolean {
   if (!game.rangeMode || !game.rangeArm) return false;
   // gang or police tapped onto a train: aboard it, off at its next stop
   const tr = game.rangeArm === 'gang' || game.rangeArm === 'police' ? trainUnder(x, y) : null;
   if (tr) {
-    rangeDo({ t: 'place', what: game.rangeArm, x: Math.round(tr.x), y: Math.round(tr.y), train: tr.lane ?? 0 });
+    rangeDo({ t: 'place', what: game.rangeArm, x: Math.round(tr.x), y: Math.round(tr.y), train: tr.lane ?? 0, ...placedNerve() });
     toast(`${game.rangeArm === 'gang' ? 'Gang' : 'Police'} aboard that train: they get off at its next stop`);
     return true;
   }
@@ -153,7 +160,7 @@ export function rangePlace(x: number, y: number): boolean {
   if (!ground || !inMap(ground.x, ground.z)) return true;
   const what = game.rangeArm;
   const before = game.world.vehicles.length;
-  rangeDo({ t: 'place', what, x: Math.round(ground.x * 1000), y: Math.round(ground.z * 1000) });
+  rangeDo({ t: 'place', what, x: Math.round(ground.x * 1000), y: Math.round(ground.z * 1000), ...(what === 'civ' || what === 'car' ? {} : placedNerve()) });
   if (what === 'car' && game.world.vehicles.length === before) toast('Cars go on an open street, away from other cars');
   if (what === 'copcar') toast(game.world.vehicles.length === before ? 'No street to drive in on near there' : 'A police car is on its way with four officers; they get out there and stay until cleared');
   return true;
@@ -161,6 +168,21 @@ export function rangePlace(x: number, y: number): boolean {
 
 /** Start-up wiring for this part of the interface; main.ts runs each part's in turn. */
 export function setupWorldSetup(): void {
+  // nerve for squads placed from now on: their side's, or one of the agents' five steps
+  for (const { nerve, label } of [{ nerve: -1, label: "Side's" }, ...NERVE_STEPS]) {
+    const button = document.createElement('button');
+    button.textContent = label;
+    button.dataset.rangeNerve = String(nerve);
+    button.title =
+      nerve < 0
+        ? 'Squads you place take their side\'s nerve from Tuning, each member a little either side of it'
+        : `Every member of the squads you place has nerve ${nerve} (${label})`;
+    button.addEventListener('click', () => {
+      game.rangeNerve = nerve;
+      syncRange();
+    });
+    $('rangeNerve').appendChild(button);
+  }
   for (const [side, id] of [[0, 'gangPosture'], [1, 'policePosture']] as const) {
     const row = $(id);
     POSTURES[side].forEach((name, lv) => {

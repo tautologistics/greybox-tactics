@@ -114,8 +114,9 @@ export interface Unit {
   pace: number;
   /** How rattled the unit is by fire aimed at it, 0 to SUPPRESS.max. */
   supp: number;
-  /** Agents: how much risk it takes, 0-100 (NERVE; gangs and police use their
-   *  type's, see nerveOf). */
+  /** How much risk it takes, 0-100 (NERVE). Agents always have their own;
+   *  gangs and police have -1, meaning their side's (see nerveOf), unless a
+   *  testing-ground squad was placed with a nerve of its own. */
   nerve: number;
   /** Leaned out from cover until this tick (0 = not): while out its body is
    *  at (x + outX, y + outY), where it can be hit and fires from. */

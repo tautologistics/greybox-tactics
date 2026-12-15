@@ -300,7 +300,9 @@ Placing. Press a kind to arm it (pressed again, or Esc, disarms); while armed, e
 - Car: a car driving the nearest open street; toast "Cars go on an open street, away from other cars" when none could be placed.
 - Gang or Police tapped onto a train: they board that train and get off at its next stop (police then hold that platform as their scene). Toast "Gang/Police aboard that train: they get off at its next stop".
 
-Every placement, posture change and clear is a logged sim command (place, posture, clear), so replays include them.
+Nerve ("Nerve of the squads you place next" row: Side's, Cautious, Careful, Steady, Bold, Reckless; the picked one lit; Side's to start, not kept between visits). Gang, Police and Police car placements made while a step is picked give every member of that squad exactly that nerve (0, 25, 50, 75 or 100), with no spread between members, so a test can put a whole squad at one end. With Side's they take their side's nerve from Tuning, each a little either side of it (chapter 3, Nerve). It changes only squads placed afterwards (decisions.md, 2026-12-15 "Charging and per-squad nerve").
+
+Every placement, posture change and clear is a logged sim command (place, posture, clear), so replays include them; a placement carries its nerve.
 
 Postures ("Gangs" and "Police" rows; one button per level, the current one lit). Default Normal for both, which is also how cities run.
 

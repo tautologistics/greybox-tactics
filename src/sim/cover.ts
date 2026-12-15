@@ -2,12 +2,13 @@
 // hit chance that results, and finding a covered spot nearby in a fight.
 
 import { STAT_EFFECT } from '../content/agents.ts';
-import { ADVANCE_TILES, CLOSE_RANGE, COVER_PENALTY, COVER_SEEK_TILES, HEIGHT, LOOKOUT, SUPPRESS, WEAPONS } from '../content/combat.ts';
+import { ADVANCE_TILES, CLOSE_RANGE, COVER_PENALTY, COVER_SEEK_TILES, HEIGHT, LOOKOUT, NERVE, SUPPRESS, WEAPONS } from '../content/combat.ts';
 import { hasHighGround, fireLine, floorOf } from './lineOfFire.ts';
 import { longestReach, statDelta } from './loadout.ts';
 import { type GameMap, TILE, isBlocked, isOpaque, tileCenter, tileOf } from './map.ts';
 import { dist, idiv } from './math.ts';
 import { routeUnit } from './movement.ts';
+import { charges, pinned } from './nerve.ts';
 import { pathLength } from './path.ts';
 import { stopHere } from './riding.ts';
 import { CIVILIAN, type Unit } from './unit.ts';
@@ -114,6 +115,23 @@ function stepTo(world: World, unit: Unit, x: number, y: number, maxPath: number)
   unit.speed = unit.maxSpeed;
   unit.chasing = 2;
   return true;
+}
+
+/**
+ * Charging (nerve at or above NERVE.charge) with a shot at the target: keep
+ * running at it, firing on the move, until NERVE.rushTo mm off, rather than
+ * stopping where the shot opened up (Chris, 2026-12-14: "completely
+ * disregarding any risk to themselves, and just charging straight in").
+ * Re-aims at the target twice a second. True while it is rushing in.
+ */
+export function rushIn(world: World, unit: Unit, target: Unit): boolean {
+  if (!charges(unit) || pinned(unit) || unit.layer || target.layer || target.ride) return false;
+  const now = dist(unit.x, unit.y, target.x, target.y);
+  if (now <= NERVE.rushTo) return false;
+  if ((world.tick + unit.id) % 10 !== 0) return unit.moving && unit.chasing === 2;
+  const gx = target.x + idiv((unit.x - target.x) * NERVE.rushTo, Math.max(1, now));
+  const gy = target.y + idiv((unit.y - target.y) * NERVE.rushTo, Math.max(1, now));
+  return stepTo(world, unit, gx, gy, now * 2);
 }
 
 /**

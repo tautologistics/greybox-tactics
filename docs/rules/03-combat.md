@@ -485,7 +485,7 @@ Code: `src/sim/fighting.ts` shoot, lookOut, resolveCombat; `src/sim/lineOfFire.t
 How much risk a fighter takes, from 0 (Cautious) to 100 (Reckless). It is a separate setting from the stances (Covert, Engage, Pursue), which say when to shoot and how far to chase.
 
 - Agents: each has its own, 50 (Steady) to start; the player sets it for the selected agents from the Nerve row (Cautious 0, Careful 25, Steady 50, Bold 75, Reckless 100; chapter 7). Changing an agent's guns resets it to its type's starting value (**fixed** `UNIT_TYPES.nerve`).
-- Gang members and officers: their side's nerve (`gang.nerve`, `cop.nerve`) moved by up to 15 either way by unit id ((id × 7919) modulo 31, minus 15; **fixed** `NERVE.spread` (src/content/combat.ts)), so a squad isn't all of one mind. Kept to 0-100.
+- Gang members and officers: their side's nerve (`gang.nerve`, `cop.nerve`) moved by up to 15 either way by unit id ((id × 7919) modulo 31, minus 15; **fixed** `NERVE.spread` (src/content/combat.ts)), so a squad isn't all of one mind. Kept to 0-100. A squad placed in the testing ground with a nerve picked has exactly that nerve instead, every member alike (chapter 7, Testing ground).
 
 What it changes, in proportion between the ends:
 
@@ -498,9 +498,8 @@ What it changes, in proportion between the ends:
 Values in between are worked out in whole ticks, rounded down.
 
 - Holds back: a gang member or officer at nerve 20 or less (**tunable** `NERVE.holdBack`, Tuning > Everyone > Nerve > "Holds back at or below") waits in cover rather than moving towards where it last saw the agents when it can't hit them, as if pinned. With the shipped side values (60 and 40, 15 either way) none do.
-- Takes no cover: at nerve 80 or more (**tunable** `NERVE.charge`, Tuning > Everyone > Nerve > "Takes no cover at or above"), a unit doesn't step into cover: agents skip their stance's cover seeking, gang members and officers their cover step (chapters 2, 4 and 5). Together with never being pinned and looking out often and long, that is charging in with no regard for the risk.
-
-Not yet: a Reckless unit doesn't run straight at a foe it can already hit; gang members and officers stop when they have a shot, as before.
+- Charges: at nerve 80 or more (**tunable** `NERVE.charge`, Tuning > Everyone > Nerve > "Charges at or above"), a unit doesn't step into cover: agents skip their stance's cover seeking, gang members and officers their cover step (chapters 2, 4 and 5). And with a shot at its target it doesn't stop where the shot opened up: it keeps running at the target, firing as it goes (with the moving penalty to its aim), until it is within 4 m (**tunable** `NERVE.rushTo`, Tuning > Everyone > Nerve > "Charges to within"). Together with never being pinned and looking out often and long, that is charging in with no regard for the risk.
+- How a charge runs (src/sim/cover.ts, rushIn): it heads for the point 4 m short of the target on the straight line between them, by the shortest route, at full top speed, and gives that up if the route is more than twice the straight distance. It aims afresh twice a second (on ticks where tick + unit id is a multiple of 10) while running. Not when pinned down (possible below nerve 100), when either side is off the street (roof, walkway, train) or the target is in a car. Gang members and officers charge whenever they are alerted with a target they can hit; agents only in Engage or Pursue with an attack order, or in Pursue on their own target (chapter 2). Covert agents never charge.
 
 Why: Chris, 2026-12-14: "that might be where like an aggro level comes into play. Like before it was, we had like covert, normal, and aggressive. But I think we've kind of drifted towards those being actually like engagement protocols. And this is a different dimension that I'm talking about now of a spectrum between extremely cautious and completely disregarding any risk to themselves, and just charging straight in. And there's probably a mix in there."
 

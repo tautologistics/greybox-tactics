@@ -167,6 +167,11 @@ export function applyCommand(world: World, command: Command): void {
 /** How far off a police car placed in the testing ground starts driving in (mm). */
 export const PLACED_CAR_FROM = 30000;
 
+/** A placed squad's nerve: the one the command gives, kept to 0-100, or -1 (their side's). */
+function placedNerve(cmd: PlaceCmd): number {
+  return cmd.nerve === undefined || cmd.nerve < 0 ? -1 : Math.max(0, Math.min(100, Math.floor(cmd.nerve)));
+}
+
 export function applyPlace(world: World, cmd: PlaceCmd): void {
   const max = world.map.w * TILE - 1;
   const may = world.map.h * TILE - 1;
@@ -182,7 +187,7 @@ export function applyPlace(world: World, cmd: PlaceCmd): void {
     const car = arrivalCar(world, x, y, PLACED_CAR_FROM, CAR_POLICE, PAINT_POLICE);
     if (!car) return;
     const group = world.nextGroup++;
-    crewCar(world, car, POLICE, Math.max(1, Math.min(VEHICLE.seats, cmd.n ?? 4)), group);
+    for (const unit of crewCar(world, car, POLICE, Math.max(1, Math.min(VEHICLE.seats, cmd.n ?? 4)), group)) unit.nerve = placedNerve(cmd);
     world.squads.push({ group, x, y, until: 0x3fffffff, exitX: car.x, exitY: car.y, leaving: 0 });
     return;
   }
@@ -208,7 +213,10 @@ export function applyPlace(world: World, cmd: PlaceCmd): void {
     const door = world.map.rail!.stations[station].door;
     const sx = tileCenter(door % world.map.w);
     const sy = tileCenter(Math.floor(door / world.map.w));
-    for (const unit of boardSquad(world, kind, squadSize, group, cmd.train, station, sx, sy, false)) unit.idle = 40 + nextInt(world.rng, 200);
+    for (const unit of boardSquad(world, kind, squadSize, group, cmd.train, station, sx, sy, false)) {
+      unit.idle = 40 + nextInt(world.rng, 200);
+      unit.nerve = placedNerve(cmd);
+    }
     if (kind === POLICE) world.squads.push({ group, x: sx, y: sy, until: 0x3fffffff, exitX: sx, exitY: sy, leaving: 0 });
     return;
   }
@@ -216,6 +224,7 @@ export function applyPlace(world: World, cmd: PlaceCmd): void {
     const unit = addUnit(world, kind, x + ((index & 1) * 2 - 1) * 900 + (index >> 2) * 1000, y + (((index >> 1) & 1) * 2 - 1) * 900);
     unit.group = group;
     unit.idle = 40 + nextInt(world.rng, 200);
+    unit.nerve = placedNerve(cmd);
   }
   // a squad placed by hand stays until it's cleared
   if (kind === POLICE) world.squads.push({ group, x, y, until: 0x3fffffff, exitX: x, exitY: y, leaving: 0 });

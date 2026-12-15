@@ -310,6 +310,7 @@ Code: src/sim/awareness.ts hostilesHear; src/sim/civilians.ts addEvent; src/sim/
 An alerted (non-lookout) hostile, each tick:
 
 1. If it has a target it can hit: it refreshes its last-seen point and alert time from the target.
+   - If its nerve is 80 or more and it is more than 4 m from the target, it charges: it keeps running at the target, firing as it goes (chapter 3, Nerve), and skips the rest of this step.
    - If it is stepping into cover (chasing state 2), it keeps going; once stopped, it clears that state.
    - Otherwise it stops if moving, and, unless its nerve is 80 or more (it takes no cover, chapter 3, Nerve), steps into nearby cover within 4 tiles (hostiles seek cover is **fixed** `HOSTILES_SEEK_COVER` (src/content/combat.ts), true; distance **fixed** `COVER_SEEK_TILES`).
 2. If moving: carries on.

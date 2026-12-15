@@ -333,7 +333,7 @@ export function restore(snapshot: Snapshot): World {
       build: other.build ?? -1,
       pace: other.pace ?? 0,
       supp: other.supp ?? 0,
-      nerve: other.nerve ?? 50,
+      nerve: other.nerve ?? (other.kind === AGENT ? 50 : -1),
       outUntil: other.outUntil ?? 0,
       outX: other.outX ?? 0,
       outY: other.outY ?? 0,

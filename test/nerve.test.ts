@@ -25,7 +25,7 @@ function pillar() {
   w.map.height[i] = 40;
   const agent = w.units[0];
   Object.assign(agent, { x: mm(15.5), y: mm(11.5), layer: 0, ride: 0, focus: 0, outUntil: 0, moving: false, reloading: 0, cooldown: 0 });
-  const foe: Unit = { ...agent, id: 999, kind: HOSTILE, x: mm(15.5), y: mm(3.5), target: 0, outUntil: 0, alert: 1 };
+  const foe: Unit = { ...agent, id: 999, kind: HOSTILE, x: mm(15.5), y: mm(3.5), target: 0, outUntil: 0, alert: 1, nerve: -1 };
   w.units.push(foe);
   return { w, agent, foe };
 }

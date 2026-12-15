@@ -4,7 +4,7 @@
 
 import { BACK_TO_POST, DUTY, HEIGHT, SQUAD_LINK, STANCES } from '../content/combat.ts';
 import { squadSees } from './awareness.ts';
-import { advanceOn, rangeAt, seekCover, seekShot } from './cover.ts';
+import { advanceOn, rangeAt, rushIn, seekCover, seekShot } from './cover.ts';
 import { chasePoint } from './gangs.ts';
 import { canHit, clearLine, fireClear, fireLine, floorOf, isEnemy, shotPath } from './lineOfFire.ts';
 import { longestReach } from './loadout.ts';
@@ -116,12 +116,15 @@ export function agentThink(world: World, unit: Unit): void {
       if (unit.chasing) stopHere(unit);
       unit.chasing = 0;
     } else if (canHit(world, unit, other)) {
+      // a charging Engage or Pursue agent keeps running at it (Covert never
+      // moves on its own, so it stops where the shot opened up)
+      if (STANCES[unit.stance].fireAtWill && rushIn(world, unit, other)) return;
       if (unit.chasing === 2) {
         if (!unit.moving) unit.chasing = 0;
       } else {
         if (unit.chasing && unit.moving) stopHere(unit);
         unit.chasing = 0;
-        if (!unit.moving && STANCES[unit.stance].seekCover) seekCover(world, unit, other);
+        if (!unit.moving && STANCES[unit.stance].seekCover && !charges(unit)) seekCover(world, unit, other);
       }
     } else if ((!unit.moving || unit.chasing) && (world.tick + unit.id) % 20 === 0) chasePoint(world, unit, other.x, other.y);
     return;
@@ -143,6 +146,7 @@ export function agentThink(world: World, unit: Unit): void {
       // Pursue closes to the gun's effective range; every stance takes cover,
       // Engage only near the post (Covert never gets here: no fire at will,
       // so no target of its own)
+      if (stance.chase && canHit(world, unit, target) && rushIn(world, unit, target)) return;
       if (stance.chase && advanceOn(world, unit, target)) return;
       if (stance.seekCover && !charges(unit) && seekCover(world, unit, target, stance.leash)) return;
     } else if (stance.seekCover && !charges(unit) && unit.hurtTick >= 0 && world.tick - unit.hurtTick <= SQUAD_LINK.recent) {

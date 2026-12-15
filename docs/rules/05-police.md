@@ -346,7 +346,7 @@ Code: awareness.ts alertGroup; fighting.ts applyDamage, shoot.
 Each tick, for each living officer on foot, in this order:
 
 1. Every 4 ticks, look (spotting, then suspicion).
-2. **On alert, with a target it can hit** (in range, clear line of fire, an enemy): note where the target is, restart its alert clock, and fight from where it stands: stop if moving and, unless its nerve is 80 or more (chapter 3, Nerve), step to nearby cover against the target if it is standing in the open (cover rules are in the fighting chapter). If it is already on its way to cover, it keeps going until it gets there.
+2. **On alert, with a target it can hit** (in range, clear line of fire, an enemy): note where the target is, restart its alert clock, and fight from where it stands: stop if moving and, unless its nerve is 80 or more (chapter 3, Nerve), step to nearby cover against the target if it is standing in the open (cover rules are in the fighting chapter). If it is already on its way to cover, it keeps going until it gets there. With nerve 80 or more it doesn't stop at all while more than 4 m off: it charges, running at the target and firing as it goes (chapter 3, Nerve).
 3. **On alert, no target to hit:**
    - if moving, keep moving;
    - if its alert clock is more than 15 s old (**tunable** `POLICE.search`, Tuning > Police > Wanted > "Gives up the hunt after"), give up: off alert, back to walking pace, a 1 s pause (20 ticks, **hard-coded** src/sim/police.ts, policeThink), and the squad's leave time pushed to at least now + 22.5 s (half of `POLICE.stay`, **hard-coded** halving);

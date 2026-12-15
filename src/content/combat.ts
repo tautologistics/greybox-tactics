@@ -60,7 +60,7 @@ export const SUPPRESS = { max: 100, decay: 1, aim: 30, pin: 60 };
  * fired leaning out it stays out the gun's cooldown and `linger` ticks more.
  * Gangs and police: each one up to `spread` either side of its side's nerve.
  */
-export const NERVE = { peekSlow: 100, peekFast: 6, lookShort: 10, lookLong: 50, linger: 6, holdBack: 20, charge: 80, spread: 15 };
+export const NERVE = { peekSlow: 100, peekFast: 6, lookShort: 10, lookLong: 50, linger: 6, holdBack: 20, charge: 80, rushTo: 4000, spread: 15 };
 
 /** The nerve levels the player picks from for agents. */
 export const NERVE_STEPS = [

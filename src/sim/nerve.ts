@@ -9,9 +9,10 @@ import { AGENT, type Unit, typeOf } from './unit.ts';
 
 /** The unit's nerve, 0-100: an agent's own (the player sets it); a gang
  *  member's or officer's side's, moved up to NERVE.spread either way by its id
- *  so a squad isn't all of one mind. */
+ *  so a squad isn't all of one mind; or, for a testing-ground squad placed
+ *  with a nerve, exactly that, so a test can pin a whole squad to one end. */
 export function nerveOf(unit: Unit): number {
-  if (unit.kind === AGENT) return unit.nerve;
+  if (unit.kind === AGENT || unit.nerve >= 0) return unit.nerve;
   const spread = NERVE.spread;
   const offset = ((unit.id * 7919) >>> 0) % (spread * 2 + 1) - spread;
   return Math.max(0, Math.min(100, typeOf(unit.kind).nerve + offset));

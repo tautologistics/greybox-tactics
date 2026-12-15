@@ -145,6 +145,8 @@ export interface PlaceCmd {
   n?: number;
   /** Gang or police: aboard the train on this track (0 or 1), off at its next stop. */
   train?: number;
+  /** Gang or police: the whole squad's nerve, 0-100 (absent or below 0: their side's). */
+  nerve?: number;
 }
 
 /** Testing ground: how a side behaves. side 0 gangs, 1 police; level 0-2 (see POSTURES). */

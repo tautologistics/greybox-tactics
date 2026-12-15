@@ -268,7 +268,8 @@ The attack order does not change the agent's post, so once the target is down th
 
 While the focus lasts (each tick, section 2.13 step 6):
 - Target dead or gone: the focus and the pace cap end; a chase in progress stops.
-- Can hit it: if stepping into cover, it finishes that step. Otherwise any chase stops, and when standing still in a stance that seeks cover (Engage, Pursue), it looks for cover with a shot at the target, with no leash.
+- Can hit it, Engage or Pursue at nerve 80 or more, more than 4 m off: it charges, running at the target and firing as it goes (section 2.14, chapter 3 Nerve).
+- Can hit it otherwise: if stepping into cover, it finishes that step. Otherwise any chase stops, and when standing still in a stance that seeks cover (Engage, Pursue) and not charging, it looks for cover with a shot at the target, with no leash.
 - Cannot hit it: once a second (on its own staggered tick), if standing still or already chasing, it re-plans a route to where the target now is.
 - An attack order makes its target an enemy for this agent even when it otherwise would not be (an officer while the agent is not wanted), and Covert agents fire at it, and only at it: while they can't hit it they hold fire at everyone else (chapter 3, Choosing a target).
 
@@ -409,9 +410,11 @@ Pursue bounds (a Pursue agent standing still with a target further off than the 
 - If no tile works (or its route is too long): head straight for the point on the line to the target at 80 % of the best range, with a route allowance of twice the current distance.
 - A target within the best range is not bounded toward; the agent takes cover instead (step 9a).
 
+Charging (nerve 80 or more, chapter 3, Nerve): a charging agent takes no cover in any of the above. In Pursue, standing still with a target it can hit that is more than 4 m off (`NERVE.rushTo`), it runs at the target instead, firing as it goes, before any bound; it aims afresh when it gets there. With an attack order in Engage or Pursue it does the same with its ordered target (section 2.9). Covert agents never charge.
+
 Why: decisions.md, 2026-12-14 "Covert, Engage, Pursue": Engage moves "into cover when it has a target or is shot at (cover without a shot back if the shooter is out of reach), and to a covered spot with a shot when helping a squadmate (`seekShot`). With no such spot it stays put." Pursue "bounds up to ADVANCE_TILES at a time to the tile that best mixes cover, a clear shot and ground gained (`advanceOn`), never closer than half that range." 2026-12-12 "Cover model": the 4 m seek radius is content data.
 
-Code: src/sim/cover.ts (seekCover, seekShot, advanceOn, stepTo, spotTaken, withinLeash, coverAgainst); src/sim/squad.ts (agentThink, attackerOf).
+Code: src/sim/cover.ts (seekCover, seekShot, advanceOn, rushIn, stepTo, spotTaken, withinLeash, coverAgainst); src/sim/squad.ts (agentThink, attackerOf).
 
 ## 2.15 Squad link: helping a squadmate
 

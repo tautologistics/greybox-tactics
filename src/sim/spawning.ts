@@ -69,7 +69,7 @@ export function makeUnit(id: number, kind: number, x: number, y: number): Unit {
     build: -1,
     pace: 0,
     supp: 0,
-    nerve: 50,
+    nerve: kind === AGENT ? 50 : -1,
     outUntil: 0,
     outX: 0,
     outY: 0,
