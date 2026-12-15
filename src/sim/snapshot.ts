@@ -156,6 +156,8 @@ export function hashWorld(world: World): string {
     hasher.int(unit.dutyT);
     hasher.int(unit.burst);
     hasher.int(unit.burstT);
+    hasher.int(unit.shotCarry);
+    hasher.int(unit.climbed);
     hasher.int(unit.ride);
     hasher.int(unit.board);
     hasher.int(unit.rail);
@@ -343,6 +345,8 @@ export function restore(snapshot: Snapshot): World {
       hurtTick: other.hurtTick ?? -1,
       burst: other.burst ?? 0,
       burstT: other.burstT ?? -1000,
+      shotCarry: other.shotCarry ?? 0,
+      climbed: other.climbed ?? 0,
       cover: other.cover ?? 0,
       inv: other.inv ?? ((other.weapon ?? -1) >= 0 ? [other.weapon] : []),
       pickup: other.pickup ?? 0,

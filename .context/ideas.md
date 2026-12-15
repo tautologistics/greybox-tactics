@@ -129,3 +129,10 @@
 - Sticky bomb: a grenade that sticks to what it hits (a wall, a car, a person) instead of bouncing and rolling.
 - Planted explosives with a timer: an agent places a charge, which goes off after a set time.
 - Remote-detonated explosives: a placed charge that goes off on the player's command.
+
+## Mounted weapons (Chris, 2026-12-15)
+- Guns mounted on a vehicle or a building: "mounted weapons, like either on a
+  vehicle or on a building of with a somewhat slower turn rate." Heavier
+  firepower, traverse slower than a carried gun (ties in with the time to
+  bring a gun to bear, tasks.md Natural turns). Questions for later: who can
+  man one, whether it can be knocked out, field of fire limits.

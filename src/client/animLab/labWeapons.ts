@@ -2,11 +2,12 @@
 // weapons (names, magazine and damage from content/combat.ts), each with a
 // rough stand-in shape for the lab, its moving action (slide, bolt or pump)
 // and where it throws the spent case, how it is held, and its own starting
-// rate of fire, burst, recoil and spread. These are the lab's own look, not
-// game rules: the game fires at its weapon cooldowns, and rolls a hit chance
-// rather than drawing a cone.
+// burst, recoil and spread. The rate of fire starts at the game's own (the
+// weapon table's shots a minute, which the game fires at, slowed by the fight
+// pace); the rest are the lab's own look, not game rules: the game rolls a hit
+// chance rather than drawing a cone.
 
-import { WEAPONS } from '../../content/combat.ts';
+import { FIGHT_PACE, WEAPONS } from '../../content/combat.ts';
 import { TICK_HZ } from '../../sim/unit.ts';
 
 /** One box or cylinder of a gun's stand-in shape, in the gun's own space:
@@ -66,7 +67,8 @@ export interface LabGun {
   model: GunModel;
   /** Rounds in a magazine (the game's): the most a burst can be. */
   mag: number;
-  /** Seconds between shots in the game: its cooldown at 20 ticks a second. */
+  /** Seconds between shots in the game: its rate slowed by the fight pace,
+   *  at most one shot a tick. */
   gameInterval: number;
   /** Pellets per shot: 1, or several for the shotgun. */
   pellets: number;
@@ -81,8 +83,8 @@ const spreadFrom = (accuracy: number): number => Math.round(((100 - accuracy) / 
 
 /** Shapes, holds and starting recoil per game weapon id. Recoil and spread
  *  are Chris's own tuning from the lab (2026-12-15); the pistol, rifle and
- *  shotgun rates are the game's pace, the automatics' real cyclic rates. */
-const LOOKS: Record<string, { model: GunModel; burst: number; pellets: number; recoil: [number, number]; spread?: number; rate?: number; climb?: number }> = {
+ *  rates of fire come from the game's weapon table. */
+const LOOKS: Record<string, { model: GunModel; burst: number; pellets: number; recoil: [number, number]; spread?: number; climb?: number }> = {
   pistol: {
     model: {
       parts: [
@@ -119,7 +121,6 @@ const LOOKS: Record<string, { model: GunModel; burst: number; pellets: number; r
     burst: 10,
     pellets: 1,
     recoil: [1.6, 4],
-    rate: 850,
     climb: 0.3,
   },
   rifle: {
@@ -183,7 +184,6 @@ const LOOKS: Record<string, { model: GunModel; burst: number; pellets: number; r
     pellets: 1,
     recoil: [2, 18.5],
     spread: 2.9,
-    rate: 1200,
     climb: 0.8,
   },
 };
@@ -196,7 +196,7 @@ export const LAB_GUNS: LabGun[] = WEAPONS.filter((w) => LOOKS[w.id]).map((w) => 
     label: w.label,
     model: look.model,
     mag: w.mag,
-    gameInterval: w.cooldown / TICK_HZ,
+    gameInterval: Math.max(1 / TICK_HZ, 60 / ((w.rate * FIGHT_PACE.rate) / 100)),
     pellets: look.pellets,
     // the game's flash: 0.35 m plus min(0.45, damage / 90)
     flash: 0.35 + Math.min(0.45, w.damage / 90),
@@ -204,8 +204,8 @@ export const LAB_GUNS: LabGun[] = WEAPONS.filter((w) => LOOKS[w.id]).map((w) => 
       kickBack: look.recoil[0],
       muzzleRise: look.recoil[1],
       spread: look.spread ?? spreadFrom(w.accuracy),
-      // the automatics start at a real cyclic rate; the rest at the game's pace
-      rate: look.rate ?? Math.round(60 / (w.cooldown / TICK_HZ)),
+      // the game's own rate (the automatics' real cyclic rates)
+      rate: w.rate,
       burst: Math.min(look.burst, w.mag),
       climb: look.climb ?? 0,
     },

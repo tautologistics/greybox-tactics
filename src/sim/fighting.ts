@@ -1,7 +1,7 @@
 // Fighting: choosing a target, firing (bursts, cooldowns, suppression),
 // damage, and the tick's combat pass for everyone who carries a gun.
 
-import { DUTY, ENEMY_RAMP, FIGHT_PACE, NERVE, POLICE_CROWD, POLICE_RESPONSE, SQUAD_LINK, STANCES, SUPPRESS, SWITCH_TICKS, TOPUP_AFTER, WEAPONS } from '../content/combat.ts';
+import { CLIMB_SETTLE, DUTY, ENEMY_RAMP, FIGHT_PACE, NERVE, POLICE_CROWD, POLICE_RESPONSE, SQUAD_LINK, STANCES, SUPPRESS, SWITCH_TICKS, TOPUP_AFTER, WEAPONS } from '../content/combat.ts';
 import { RAIL_RIDE, VEHICLE } from '../content/vehicles.ts';
 import { agentSight, alertGroup, hearShot } from './awareness.ts';
 import { carDamage } from './carDamage.ts';
@@ -19,7 +19,7 @@ import { nextInt } from './rng.ts';
 import { unitById } from './spawning.ts';
 import { spotClear } from './squad.ts';
 import { trainState } from './transit.ts';
-import { AGENT, CIVILIAN, DUTY_FIRE, DUTY_GUARD, HOSTILE, POLICE, type Unit, typeOf } from './unit.ts';
+import { AGENT, CIVILIAN, DUTY_FIRE, DUTY_GUARD, HOSTILE, POLICE, TICK_HZ, type Unit, typeOf } from './unit.ts';
 import { onCar, vehicleById } from './vehicle.ts';
 import type { World } from './worldState.ts';
 
@@ -96,15 +96,35 @@ export function pickTarget(world: World, unit: Unit): Unit | null {
 export function threatPosedBy(target: Unit, unit: Unit): number {
   if (target.weapon < 0) return 0;
   const wk = WEAPONS[target.weapon];
-  let threat = idiv(wk.damage * 2000, wk.cooldown); // 2142 (long rifle) to 5500 (SMG) with the built-in table
+  // damage x shots a second x 100: 2175 (long rifle) to 18000 (machine pistol) with the built-in table
+  let threat = idiv(wk.damage * wk.rate * 5, 3);
   if (target.target === unit.id) threat += idiv(threat, 2);
   if (target.hp * 3 < target.maxHp) threat += idiv(threat, 3);
   return threat;
 }
 
-/** Ticks until the next shot, with FIGHT_PACE.rate applied. */
-export function gunCooldown(wk: { cooldown: number }): number {
-  return Math.max(1, idiv(wk.cooldown * 100, Math.max(1, FIGHT_PACE.rate)));
+/** The least hit chance muzzle climb leaves (hitChance's own floor). */
+const MIN_CHANCE = 5;
+
+/** Ticks a minute. */
+const TICKS_A_MINUTE = 60 * TICK_HZ;
+
+/** The gap from one shot to the next, in thousandths of a tick: the gun's
+ *  rate (shots a minute) with FIGHT_PACE.rate applied. */
+export function shotGap(wk: { rate: number }): number {
+  return idiv(TICKS_A_MINUTE * 1000 * 100, Math.max(1, wk.rate * FIGHT_PACE.rate));
+}
+
+/** Set the unit's cooldown so its next shot comes one shot gap after this
+ *  one. Gaps come in whole ticks; the part of a tick left over is carried to
+ *  the next gap, so 1.25 ticks fires 1, 1, 1, 2 ticks apart. A unit acts on
+ *  the tick after its cooldown reaches zero (see resolveCombat), so a gap of
+ *  n ticks is a cooldown of n - 1. At most one shot a tick (1200 a minute). */
+export function startShotGap(unit: Unit, wk: { rate: number }): void {
+  const total = shotGap(wk) + unit.shotCarry;
+  const ticks = Math.max(1, idiv(total, 1000));
+  unit.shotCarry = Math.max(0, total - ticks * 1000);
+  unit.cooldown = ticks - 1;
 }
 
 /** Suppression a shot adds: slower fire adds more per shot, so a burst still
@@ -191,7 +211,8 @@ const missEnd = { x: 0, y: 0 };
 
 export function shoot(world: World, unit: Unit, target: Unit): void {
   const wk = WEAPONS[unit.weapon];
-  let chance = hitChance(world, unit, target);
+  // the muzzle has walked up through a run of fire
+  let chance = Math.max(MIN_CHANCE, hitChance(world, unit, target) - idiv(unit.climbed, 10));
   if (unit.ride > 0) {
     const car = vehicleById(world, unit.ride);
     if (car && car.speed > 0) chance = idiv(chance * VEHICLE.driveBy, 100);
@@ -200,7 +221,8 @@ export function shoot(world: World, unit: Unit, target: Unit): void {
     if (train && train.stop < 0) chance = idiv(chance * RAIL_RIDE.rideBy, 100);
   }
   const hit = nextInt(world.rng, 100) < chance;
-  unit.cooldown = gunCooldown(wk);
+  startShotGap(unit, wk);
+  unit.climbed += wk.climb * 10;
   unit.ammo[unit.weapon]--;
   unit.busyTick = world.tick;
   if (unit.kind !== POLICE) unit.wanted = world.tick + POLICE_RESPONSE.wanted;
@@ -266,7 +288,7 @@ export function fireAtSpot(world: World, unit: Unit): boolean {
     return true;
   }
   const wk = WEAPONS[unit.weapon];
-  unit.cooldown = gunCooldown(wk);
+  startShotGap(unit, wk);
   unit.ammo[unit.weapon]--;
   unit.busyTick = world.tick;
   unit.wanted = world.tick + POLICE_RESPONSE.wanted;
@@ -344,6 +366,7 @@ export function resolveCombat(world: World): void {
   if (world.shots.length) world.shots = world.shots.filter((shot) => world.tick - shot.tick < 6);
   for (const unit of world.units) {
     // suppression wears off, except while dazed by a flashbang (FLASH)
+    if (unit.climbed) unit.climbed -= Math.max(1, idiv(unit.climbed * CLIMB_SETTLE, 100));
     if (unit.dazed > 0) unit.dazed--;
     else if (unit.supp) unit.supp = Math.max(0, unit.supp - SUPPRESS.decay);
     // back into cover: on the move, reloading, pinned down, dead or off the street

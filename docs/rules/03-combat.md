@@ -19,7 +19,7 @@ Combat is resolved once per tick (20 ticks a second), after every unit has thoug
    5. No target: an agent with a Fire here order may fire at the bare spot (see Fire here at a bare spot). Otherwise it may look out from cover for a shot (see Out from cover), and if the unit has had no target and fired no shot for `TOPUP_AFTER` ticks, it tops up its guns (see Ammo). Done for this tick.
    6. With a target: the unit is marked busy this tick, picks the best gun for the target (see Choosing a gun), and then does one of: reload the gun in hand if it is empty and no better loaded gun reaches; swap guns; or fire if the gun in hand reaches the target. An officer about to fire may hold fire instead because of bystanders in the way; it then waits `POLICE_CROWD.pause` (see chapter 5, Holding fire near bystanders).
 
-The cooldown is one counter shared by firing, reloading, swapping guns and the reaction delay. Because a unit spends the tick on which the counter reaches zero doing nothing, the real gap from one action to the next is the cooldown plus one tick. For example a cooldown of 5 ticks means a shot every 6 ticks.
+The cooldown is one counter shared by firing, reloading, swapping guns and the reaction delay. Because a unit spends the tick on which the counter reaches zero doing nothing, the real gap from one action to the next is the cooldown plus one tick. For example a cooldown of 5 ticks means a shot every 6 ticks. A shot sets the cooldown to its gap less one, so the gap between shots is exactly the gap worked out in Fire pace.
 
 Code: `src/sim/tick.ts` stepWorld; `src/sim/fighting.ts` resolveCombat.
 
@@ -98,7 +98,7 @@ score = tactics × threat − (100 − tactics) × distance(mm) / 10
 - `tactics` is the shooter's type's target sense, 0 to 100 (see Unit types): agents 70 (**tunable** `agent.tactics`, Tuning > Agents > Senses and fighting > "Target sense"), gang members 25 (**tunable** `gang.tactics`, Tuning > Gangs > Fighting > "Target sense"), officers 45 (**tunable** `cop.tactics`, Tuning > Police > Fighting > "Target sense"). 0 shoots whoever is closest, 100 the biggest threat.
 - `threat` is how dangerous the candidate is to the shooter (**hard-coded** (src/sim/fighting.ts, threatPosedBy)):
   - unarmed: 0;
-  - otherwise weapon damage × 2000 / weapon cooldown (the table's own numbers, before Fight pace): pistol 3000, SMG 5500, long rifle 2142, shotgun 4444, machine pistol 4500;
+  - otherwise weapon damage × rate of fire × 5 / 3 (the table's own numbers, before Fight pace): pistol 3000, SMG 15583, long rifle 2175, shotgun 4466, machine pistol 18000;
   - plus half again if the candidate's current target is this shooter;
   - plus a third again (of the running total) if the candidate is below a third of its maximum health.
 - Distance is between unit centres, in millimetres. Each metre of distance costs (100 − tactics) × 100 points: 3000 for an agent, 7500 for a gang member, 5500 for an officer. So for a gang member, an enemy 10 m further off needs 30,000 more points of tactics × threat, which is 1200 threat points at tactics 25.
@@ -235,8 +235,8 @@ Code: `src/sim/cover.ts` hitChance; `src/sim/fighting.ts` shoot; `src/sim/rng.ts
 
 When a unit with a target fires (it reaches this only if the gun in hand reaches the target, see The combat pass):
 
-1. Work out the hit chance and roll (see Hit chance).
-2. Set the cooldown to the gun's shot cooldown under Fight pace (see Fire pace), use one round from the gun's magazine, and mark the unit busy.
+1. Work out the hit chance, take off the shooter's muzzle climb (see Muzzle climb), but never below 5 (**hard-coded** (src/sim/fighting.ts, MIN_CHANCE)), and roll (see Hit chance).
+2. Set the cooldown from the gun's rate of fire under Fight pace (see Fire pace), add the gun's climb to the shooter's muzzle climb, use one round from the gun's magazine, and mark the unit busy.
 3. Start or restart the shooter's wanted timer, unless the shooter is an officer (see Wanted time and wanted points).
 4. If the shooter is standing still, or held in place by the player, it turns to face the target.
 5. Find the line of fire again (Line of fire) to know where the gun is and where the target's body is: each end's standing spot, or its leaned-out spot if the line was clear only leaning out. Then work out where the round lands: on a hit, the target's body; on a miss, the target's body moved by a random amount up to 1.2 m each way in x and in y (**hard-coded** (src/sim/fighting.ts, shoot)). If both are on the street (neither on a roof or walkway, nor on a train), a miss whose straight path to that point runs into the map (Line of fire case 2) stops where it meets it, on the face of the pillar, wall or crate in the way (src/sim/lineOfFire.ts, missStops: found to within about 1/1000 of the shot's length).
@@ -252,11 +252,11 @@ Code: `src/sim/fighting.ts` shoot, gunNoise; `src/sim/worldState.ts` Shot.
 
 ## Fire pace
 
-Gun cooldowns, damage and toughness are scaled by one set of percentages, `FIGHT_PACE`, so fights can be lengthened or shortened as a whole. All of them are **tunable** under Tuning > Everyone > Fight length:
+Rates of fire, damage and toughness are scaled by one set of percentages, `FIGHT_PACE`, so fights can be lengthened or shortened as a whole. All of them are **tunable** under Tuning > Everyone > Fight length:
 
 | Field | Value | Label | What it does |
 |---|---|---|---|
-| `FIGHT_PACE.rate` | 80% | "Fire rate" | Shot cooldown = gun cooldown × 100 / rate, at least 1 tick. |
+| `FIGHT_PACE.rate` | 80% | "Fire rate" | Every gun fires at its rate of fire × this ÷ 100 shots a minute, at most one shot a tick (1200 a minute). |
 | `FIGHT_PACE.damage` | 85% | "Damage" | Every gun hit is scaled by this (see Damage). |
 | `FIGHT_PACE.toughness` | 200% | "Toughness" | Agents, gang members and officers take damage divided by this. |
 | `FIGHT_PACE.agents` | 240% | "Agents tougher still" | Agents' damage is divided by this as well, on top of toughness. |
@@ -267,11 +267,17 @@ Gun cooldowns, damage and toughness are scaled by one set of percentages, `FIGHT
 
 Fire pace does not scale reload time, gun swaps, the reaction delay or car damage from stray rounds.
 
-With the shipped numbers, the gap between shots (cooldown + 1 tick, see The combat pass) is: pistol 16 ticks (0.8 s), SMG 6 (0.3 s), long rifle 53 (2.65 s), shotgun 23 (1.15 s), machine pistol 6 (0.3 s).
+The gap between shots is 1200 ticks ÷ (rate of fire × Fire rate ÷ 100), worked to a thousandth of a tick. A gun can only fire on a whole tick, so each shot waits the whole ticks of its gap and the part left over is carried to the shooter's next shot (the unit's shot carry). For example a gap of 1.25 ticks gives gaps of 1, 1, 1 and 2 ticks, five shots every 5 ticks, so the rate over a run of fire is right. The carry stays with the unit, is not cleared between targets, and never makes a gap shorter than 1 tick.
+
+With the shipped numbers the average gap is: pistol 15 ticks (0.75 s, 80 a minute), SMG 1.76 (0.088 s, 680 a minute), long rifle 51.7 (2.59 s, 23 a minute), shotgun 22.4 (1.12 s, 54 a minute), machine pistol 1.25 (0.0625 s, 960 a minute).
+
+### Muzzle climb
+
+A gun that fires fast climbs off target through a run of fire. Each shot adds the gun's climb (hit-chance points, the weapons table) to the shooter's muzzle climb, and the next shot's hit chance is cut by that much. Every tick, before anything else in the shooter's combat pass, the climb settles by `CLIMB_SETTLE`% (15%, **fixed**, src/content/combat.ts), at least a tenth of a point. Climb is kept in tenths of a point. Under steady fire the climb levels off at about the SMG's 12 points and the machine pistol's 43; it is mostly gone half a second after the trigger is let go. This mirrors the animation lab's Climb (chapter 7), where the same guns tip the muzzle up through a burst.
 
 Why (decisions.md, 2026-12-13, two entries): first Chris wanted "more time to react and plan; pausing on contact can't work in real-time network play", giving toughness 150%, damage 85%, fire rate 80% and extra agent toughness "because longer fights favour the bigger side (two gang squads both get stuck in)"; then "Fights longer again, lucky shots rarely fatal" (Chris: in a 4v4 "things go south very quickly"; "only in very rare cases are lucky shots quickly fatal") raised toughness to 200 and agents to 240 and added the burst guard. The table comment: "a 4-on-4 runs about 23 s instead of 14, and agents lose less to gangs than gangs to them, leaving time to react in real time (and over a network, where nobody can pause)."
 
-Code: `src/sim/fighting.ts` gunCooldown, shotSuppress, hitDamage, burstGuard; `src/content/combat.ts` FIGHT_PACE.
+Code: `src/sim/fighting.ts` shotGap, startShotGap, shotSuppress, hitDamage, burstGuard; `src/content/combat.ts` FIGHT_PACE, CLIMB_SETTLE.
 
 ## Enemy ramp
 
@@ -365,12 +371,13 @@ Five guns. All distances are from unit centre to unit centre. Each row's per-wea
 | range: furthest it can hit | 20 m | 18 m | 45 m | 11 m | 16 m | **tunable**, "Range" |
 | effective: where a Pursue agent stops closing in (chapter 2) | 12 m | 10 m | 28 m | 7 m | 8 m | **tunable**, "Best range" |
 | damage per hit (before Fight pace) | 18 | 11 | 45 | 40 | 9 | **tunable**, "Damage" |
-| cooldown between shots (before Fight pace) | 0.6 s (12) | 0.2 s (4) | 2.1 s (42) | 0.9 s (18) | 0.2 s (4) | **tunable**, "Time between shots" |
+| rate: rate of fire, shots a minute (before Fight pace) | 100 | 850 | 29 | 67 | 1200 | **tunable** `weapon.<id>.rate`, "Rate of fire" |
+| climb: hit-chance points lost per shot through a run of fire (see Muzzle climb) | 0 | 3 | 0 | 0 | 8 | **fixed** `WEAPONS.climb` |
 | accuracy: hit chance at point blank | 80 | 75 | 92 | 88 | 70 | **tunable**, "Hit chance up close" |
 | falloff: points lost per 10 m | 12 | 12 | 4 | 25 | 14 | **tunable**, "Hit chance lost per 10 m" |
 | moving: points lost while the shooter moves | 15 | 10 | 45 | 15 | 10 | **tunable**, "Hit chance lost on the move" |
 | close: points lost at point blank, fading to 0 at 10 m | none | none | 50 | none | none | **tunable** (rifle only), "Clumsy up close by" |
-| suppress: added to the target per shot (before Fight pace) | 4 | 10 | 6 | 8 | 10 | **tunable**, "Suppression per shot" |
+| suppress: added to the target per shot (before Fight pace) | 4 | 3 | 6 | 8 | 2 | **tunable**, "Suppression per shot" |
 | mag: rounds per magazine | 12 | 30 | 5 | 6 | 30 | **tunable**, "Magazine" |
 | reload time | 1.5 s (30) | 2.2 s (44) | 2.8 s (56) | 2.4 s (48) | 2.2 s (44) | **tunable**, "Reload time" |
 | kg: weight against an agent's carrying strength | 1 | 3 | 6 | 4 | 2 | **tunable**, "Weight" |
@@ -384,6 +391,7 @@ Why:
 - Shotgun cooldown 22 to 18 "so it beats the long rifle inside about 8 m" (decisions.md, 2026-12-12 "Loot and weapon choice").
 - Long rifle cooldown 42 (was 30), close 50, shotgun falloff 25 (was 35) and range 11 m (was 10): "Weapon retune so loadouts trade off" (decisions.md, 2026-12-13 "Agent builds and loadouts").
 - SMG damage 11, accuracy 75, falloff 12, and the machine pistol "(old SMG numbers, 16 m range, 2 kg, green)" for gangs, which "decouples the agents' SMG from enemy strength" (decisions.md, 2026-12-13 "SMGs get a job").
+- Rates of fire follow the animation lab (decisions.md, 2026-12-15 "Game fire rates follow the lab"; Chris: "Yes, follow the lab"). Before then each gun had a cooldown in ticks (pistol 12, SMG 4, long rifle 42, shotgun 18, machine pistol 4); the pistol, long rifle and shotgun rates are those cooldowns as shots a minute. The SMG's and machine pistol's suppression per shot went from 10 to 3 and 2 so the suppression they put out each second stays about where it was, and they got muzzle climb so a 4-on-4 still lasts.
 - Effective ranges are "Starting numbers" (decisions.md, 2026-12-14 "Covert, Engage, Pursue").
 
 Code: `src/content/combat.ts` WEAPONS; `src/client/tuning.ts`.
@@ -415,7 +423,7 @@ Code: `src/content/combat.ts` UNIT_TYPES; `src/sim/unit.ts` typeOf; `src/sim/loa
 A unit carrying more than one gun picks one before every shot it could take at its target:
 
 1. Consider each carried gun that reaches the target (its range, stretched by the high ground) and has at least one round in its magazine.
-2. Score = hit chance with that gun × damage × 100 / cooldown (the table's own numbers). Highest score wins; on a tie, the earlier gun in the carried list.
+2. Score = hit chance with that gun × damage × rate of fire ÷ 12 (the table's own numbers). Highest score wins; on a tie, the earlier gun in the carried list.
 3. Then:
    - If the gun in hand is empty and no gun qualifies, or the best is the gun in hand: reload the gun in hand.
    - If the best is another gun: swap to it. The swap takes 0.4 s (8 ticks, **fixed** `SWITCH_TICKS` (src/content/combat.ts)) instead of a shot.
@@ -424,7 +432,7 @@ A unit carrying more than one gun picks one before every shot it could take at i
 
 Units carry at most 4 guns, no two the same (**fixed** `CARRY_MAX`). Only agents pick up guns; picking up is covered with orders and loot (Settings > "Pick up guns by walking over them", `settings.autoPickup`, default on).
 
-Why (decisions.md, 2026-12-12 "Loot and weapon choice"): "Before each shot an agent with more than one gun picks the one with the highest hitChance x damage / cooldown at the target's range; a swap costs SWITCH_TICKS (0.4 s) instead of a shot. Targeting and cover seeking use the longest carried range."
+Why (decisions.md, 2026-12-12 "Loot and weapon choice"): "Before each shot an agent with more than one gun picks the one with the highest hitChance x damage / cooldown at the target's range; a swap costs SWITCH_TICKS (0.4 s) instead of a shot. Targeting and cover seeking use the longest carried range." Dividing by the cooldown and multiplying by the rate of fire rank the guns the same way; the score has used the rate since 2026-12-15 (see Weapons).
 
 Code: `src/sim/loadout.ts` bestWeapon, canCarry, longestReach; `src/sim/fighting.ts` resolveCombat.
 
@@ -460,7 +468,7 @@ Code: `src/sim/awareness.ts` alertGroup; `src/content/combat.ts` REACTION, ZONE.
 Fire aimed at a unit rattles it, hit or miss.
 
 - Each unit has a suppression level from 0 to 100 (**fixed** `SUPPRESS.max` (src/content/combat.ts)).
-- Every shot at a unit adds the gun's per-shot suppression × 100 / `FIGHT_PACE.rate`, rounded down: pistol 5, SMG 12, long rifle 7, shotgun 10, machine pistol 12 with shipped numbers. A shot at a bare spot adds the same to every gang member and officer within its spread of where it lands (see below). The level never goes above the maximum.
+- Every shot at a unit adds the gun's per-shot suppression × 100 / `FIGHT_PACE.rate`, rounded down: pistol 5, SMG 3, long rifle 7, shotgun 10, machine pistol 2 with shipped numbers. Since the SMG and machine pistol fire many times as often, that is about 34 and 32 a second (40 each before 2026-12-15) against the pistol's 7. A shot at a bare spot adds the same to every gang member and officer within its spread of where it lands (see below). The level never goes above the maximum.
 - It drains by 1 per tick (**tunable** `SUPPRESS.decay`, Tuning > Everyone > Suppression > "Fades by"), so a full bar empties in 5 s.
 - A rattled unit's hit chance drops by 30 × level / 100 points (**tunable** `SUPPRESS.aim`, Tuning > Everyone > Suppression > "Aim lost when fully rattled").
 - Pinned down: at 60 or more (**tunable** `SUPPRESS.pin`, Tuning > Everyone > Suppression > "Pinned down at") for a Steady nerve of 50, less for a more careful unit and more for a bolder one (see Nerve). A pinned unit, agent or not:

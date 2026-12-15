@@ -178,6 +178,13 @@ follow-ups; more mission types.
   Lab done 2026-12-15: the Shuttle run station brakes, squats, pivots on
   the planted foot and pushes off back (docs/rules/07-play.md). Still open:
   the sim's stop-and-pivot and using that pose on the live figures.
+- [ ] Time to bring a gun to bear (Chris, 2026-12-15): "when an agent or an
+  actor is engaging a target, that there is a time to turn. That's not this
+  instant blip to a new direction, much like with running and walking.
+  There's a reasonable delay in bringing a weapon around to bear on the
+  intended target." Today a unit faces its target the tick it fires. Needs a
+  facing that turns at a limited rate in the sim (no shot until the gun is
+  within a few degrees of the target), and the live figures turning with it.
 
 - Decide real-time versus pause or slow motion after playtesting (2026-12-13:
   pause or slow on first contact is in, default pause; see decisions).

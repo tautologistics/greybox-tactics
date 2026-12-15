@@ -122,7 +122,8 @@ export function bestWeapon(world: World, unit: Unit, target: Unit): number {
   for (const weapon of unit.inv) {
     const wk = WEAPONS[weapon];
     if (rangeAt(world, unit, target, wk.range) < distance || unit.ammo[weapon] <= 0) continue;
-    const score = idiv(hitChance(world, unit, target, weapon) * wk.damage * 100, wk.cooldown);
+    // hit chance x damage x shots a minute / 12: the same as x 100 / ticks between shots
+    const score = idiv(hitChance(world, unit, target, weapon) * wk.damage * wk.rate, 12);
     if (score > bs) {
       best = weapon;
       bs = score;

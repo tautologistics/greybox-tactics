@@ -1,5 +1,7 @@
 # Completed
 
+- 2026-12-15: Game fire rates follow the lab: shots a minute per gun with sub-tick carry,
+  muzzle climb for the SMG and machine pistol, suppression per second kept. Rules ch. 3 and 7.
 - 2026-12-15: Animation lab Corners (triangle run, tunable rounding, outside
   foot planted wider), Shuttle run (accelerate, brake, pivot, push off) and
   Body shape (standing figure with lengths and diameters per section).

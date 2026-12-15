@@ -8,7 +8,7 @@ import { EMS, GANG_BACKUP, VEHICLE } from '../content/vehicles.ts';
 import { CROWD } from '../content/crowd.ts';
 import { TURNS } from '../content/movement.ts';
 
-export type Unit = 'm' | 's' | 'm/s' | '%' | 'pts' | 'pts/tick' | 'kg' | 'tiles' | 'dm' | 'hp' | '';
+export type Unit = 'm' | 's' | 'm/s' | '%' | 'pts' | 'pts/tick' | 'kg' | 'tiles' | 'dm' | 'hp' | '/min' | '';
 
 export interface Tunable {
   id: string;
@@ -24,8 +24,8 @@ export interface Tunable {
 }
 
 /** Sim units per shown unit. */
-const SCALE: Record<Unit, number> = { m: 1000, s: 20, 'm/s': 50, '%': 1, pts: 1, 'pts/tick': 1, kg: 1, tiles: 1, dm: 1, hp: 1, '': 1 };
-const STEP: Record<Unit, number> = { m: 0.5, s: 0.05, 'm/s': 0.1, '%': 1, pts: 1, 'pts/tick': 1, kg: 1, tiles: 1, dm: 1, hp: 1, '': 1 };
+const SCALE: Record<Unit, number> = { m: 1000, s: 20, 'm/s': 50, '%': 1, pts: 1, 'pts/tick': 1, kg: 1, tiles: 1, dm: 1, hp: 1, '/min': 1, '': 1 };
+const STEP: Record<Unit, number> = { m: 0.5, s: 0.05, 'm/s': 0.1, '%': 1, pts: 1, 'pts/tick': 1, kg: 1, tiles: 1, dm: 1, hp: 1, '/min': 5, '': 1 };
 
 export const ACTORS = ['Gangs', 'Police', 'Agents', 'Everyone', 'Traffic', 'Weapons'];
 
@@ -240,7 +240,7 @@ for (const wk of WEAPONS) {
   addTunable('Weapons', weaponLabel, tunableId, wk, 'range', 'm', 'Range', 'Furthest it can hit.');
   addTunable('Weapons', weaponLabel, tunableId, wk, 'effective', 'm', 'Best range', 'How close an agent in Pursue stance gets before it stops closing in.');
   addTunable('Weapons', weaponLabel, tunableId, wk, 'damage', 'hp', 'Damage', 'Hit points per hit.');
-  addTunable('Weapons', weaponLabel, tunableId, wk, 'cooldown', 's', 'Time between shots', 'Shorter fires faster.');
+  addTunable('Weapons', weaponLabel, tunableId, wk, 'rate', '/min', 'Rate of fire', 'Shots a minute, the same as the animation lab\'s Rate of fire for this gun; Fight length > Fire rate slows every gun from this. At most 1200 a minute (one shot a tick) after that.');
   addTunable('Weapons', weaponLabel, tunableId, wk, 'accuracy', '%', 'Hit chance up close', 'Hit chance at point blank, before other effects.');
   addTunable('Weapons', weaponLabel, tunableId, wk, 'falloff', 'pts', 'Hit chance lost per 10 m', 'How fast accuracy drops with distance.');
   addTunable('Weapons', weaponLabel, tunableId, wk, 'moving', 'pts', 'Hit chance lost on the move', 'Lost while the shooter is moving.');

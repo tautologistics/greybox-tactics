@@ -25,7 +25,7 @@ export function closeSheets(): void {
   canvas.focus();
 }
 
-export const unitLabel = (tunable: Tunable): string => (tunable.unit === 'pts/tick' ? 'pts per tick' : tunable.unit);
+export const unitLabel = (tunable: Tunable): string => (tunable.unit === 'pts/tick' ? 'pts per tick' : tunable.unit === '/min' ? 'shots/min' : tunable.unit);
 
 export const fmt = (value: number): string => String(Math.round(value * 1000) / 1000);
 

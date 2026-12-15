@@ -15,8 +15,15 @@ export interface WeaponKind {
    *  land, and past `close` range for guns that are clumsy up close. */
   effective: number;
   damage: number;
-  /** Ticks between shots. */
-  cooldown: number;
+  /** Shots a minute: while the trigger is held for an automatic, or as fast
+   *  as the shooter works the action and fires again. The same number as the
+   *  animation lab's Rate of fire for the gun, so the game fires as the lab
+   *  shows (FIGHT_PACE.rate still scales it). */
+  rate: number;
+  /** Hit chance lost per shot through a run of fire, as the muzzle walks up
+   *  (the animation lab's Climb); it comes back as the shooter pauses
+   *  (CLIMB_SETTLE). */
+  climb: number;
   /** Hit chance at point blank. */
   accuracy: number;
   /** Hit chance lost per 10 m of distance. */
@@ -112,15 +119,20 @@ export const NERVE_STEPS = [
   { nerve: 100, label: 'Reckless' },
 ];
 
+/** Percent of the hit chance lost to muzzle climb (WeaponKind.climb) that
+ *  comes back each tick: 15 is back to about a third in 0.3 s, as the lab's
+ *  muzzle settles. */
+export const CLIMB_SETTLE = 15;
+
 /** Distance inside which a weapon's `close` penalty applies. */
 export const CLOSE_RANGE = 10000;
 
 export const WEAPONS: WeaponKind[] = [
-  { id: 'pistol', label: 'Pistol', short: 'PST', color: '#d0d0d0', range: 20000, effective: 12000, damage: 18, cooldown: 12, accuracy: 80, falloff: 12, moving: 15, noise: 0, mag: 12, reload: 30, kg: 1, suppress: 4 },
-  { id: 'smg', label: 'SMG', short: 'SMG', color: '#7fd0ff', range: 18000, effective: 10000, damage: 11, cooldown: 4, accuracy: 75, falloff: 12, moving: 10, noise: 0, mag: 30, reload: 44, kg: 3, suppress: 10 },
-  { id: 'rifle', label: 'Long rifle', short: 'RFL', color: '#b98cff', range: 45000, effective: 28000, damage: 45, cooldown: 42, accuracy: 92, falloff: 4, moving: 45, noise: 0, mag: 5, reload: 56, kg: 6, close: 50, suppress: 6 },
-  { id: 'shotgun', label: 'Shotgun', short: 'SHG', color: '#ffb35a', range: 11000, effective: 7000, damage: 40, cooldown: 18, accuracy: 88, falloff: 25, moving: 15, noise: 0, mag: 6, reload: 48, kg: 4, suppress: 8 },
-  { id: 'mpistol', label: 'Machine pistol', short: 'MPL', color: '#7fe0b0', range: 16000, effective: 8000, damage: 9, cooldown: 4, accuracy: 70, falloff: 14, moving: 10, noise: 0, mag: 30, reload: 44, kg: 2, suppress: 10 },
+  { id: 'pistol', label: 'Pistol', short: 'PST', color: '#d0d0d0', range: 20000, effective: 12000, damage: 18, rate: 100, climb: 0, accuracy: 80, falloff: 12, moving: 15, noise: 0, mag: 12, reload: 30, kg: 1, suppress: 4 },
+  { id: 'smg', label: 'SMG', short: 'SMG', color: '#7fd0ff', range: 18000, effective: 10000, damage: 11, rate: 850, climb: 3, accuracy: 75, falloff: 12, moving: 10, noise: 0, mag: 30, reload: 44, kg: 3, suppress: 3 },
+  { id: 'rifle', label: 'Long rifle', short: 'RFL', color: '#b98cff', range: 45000, effective: 28000, damage: 45, rate: 29, climb: 0, accuracy: 92, falloff: 4, moving: 45, noise: 0, mag: 5, reload: 56, kg: 6, close: 50, suppress: 6 },
+  { id: 'shotgun', label: 'Shotgun', short: 'SHG', color: '#ffb35a', range: 11000, effective: 7000, damage: 40, rate: 67, climb: 0, accuracy: 88, falloff: 25, moving: 15, noise: 0, mag: 6, reload: 48, kg: 4, suppress: 8 },
+  { id: 'mpistol', label: 'Machine pistol', short: 'MPL', color: '#7fe0b0', range: 16000, effective: 8000, damage: 9, rate: 1200, climb: 8, accuracy: 70, falloff: 14, moving: 10, noise: 0, mag: 30, reload: 44, kg: 2, suppress: 2 },
 ];
 
 export interface UnitType {

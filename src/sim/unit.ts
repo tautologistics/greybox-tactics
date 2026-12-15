@@ -160,6 +160,12 @@ export interface Unit {
   /** Gunfire damage taken since `burstT` (the burst guard; see FIGHT_PACE.burst). */
   burst: number;
   burstT: number;
+  /** The part of a tick (thousandths) the last gap between shots ran past its
+   *  whole ticks, added to the next gap so a fast gun keeps its rate. */
+  shotCarry: number;
+  /** Hit chance (tenths of a point) lost to the muzzle climbing through a
+   *  run of fire; settles back each tick (CLIMB_SETTLE). */
+  climbed: number;
   /** Level it stands on: 0 = the ground, otherwise a roof id. */
   layer: number;
   /** Lookouts: 1 = holds a fixed post (postX, postY) and never patrols or chases. */

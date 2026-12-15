@@ -228,7 +228,7 @@ Every value in the in-game Tuning panel (Settings > Tune behaviour), with its bu
 | `weapon.pistol.range` | Pistol | Range | 20 | m | live | Furthest it can hit. |
 | `weapon.pistol.effective` | Pistol | Best range | 12 | m | live | How close an agent in Pursue stance gets before it stops closing in. |
 | `weapon.pistol.damage` | Pistol | Damage | 18 | hp | live | Hit points per hit. |
-| `weapon.pistol.cooldown` | Pistol | Time between shots | 0.6 | s | live | Shorter fires faster. |
+| `weapon.pistol.rate` | Pistol | Rate of fire | 100 | /min | live | Shots a minute, the same as the animation lab's Rate of fire for this gun; Fight length > Fire rate slows every gun from this. At most 1200 a minute (one shot a tick) after that. |
 | `weapon.pistol.accuracy` | Pistol | Hit chance up close | 80 | % | live | Hit chance at point blank, before other effects. |
 | `weapon.pistol.falloff` | Pistol | Hit chance lost per 10 m | 12 | pts | live | How fast accuracy drops with distance. |
 | `weapon.pistol.moving` | Pistol | Hit chance lost on the move | 15 | pts | live | Lost while the shooter is moving. |
@@ -239,18 +239,18 @@ Every value in the in-game Tuning panel (Settings > Tune behaviour), with its bu
 | `weapon.smg.range` | SMG | Range | 18 | m | live | Furthest it can hit. |
 | `weapon.smg.effective` | SMG | Best range | 10 | m | live | How close an agent in Pursue stance gets before it stops closing in. |
 | `weapon.smg.damage` | SMG | Damage | 11 | hp | live | Hit points per hit. |
-| `weapon.smg.cooldown` | SMG | Time between shots | 0.2 | s | live | Shorter fires faster. |
+| `weapon.smg.rate` | SMG | Rate of fire | 850 | /min | live | Shots a minute, the same as the animation lab's Rate of fire for this gun; Fight length > Fire rate slows every gun from this. At most 1200 a minute (one shot a tick) after that. |
 | `weapon.smg.accuracy` | SMG | Hit chance up close | 75 | % | live | Hit chance at point blank, before other effects. |
 | `weapon.smg.falloff` | SMG | Hit chance lost per 10 m | 12 | pts | live | How fast accuracy drops with distance. |
 | `weapon.smg.moving` | SMG | Hit chance lost on the move | 10 | pts | live | Lost while the shooter is moving. |
 | `weapon.smg.mag` | SMG | Magazine | 30 | - | live | Rounds per magazine. |
 | `weapon.smg.reload` | SMG | Reload time | 2.2 | s | live | Time to reload. |
-| `weapon.smg.suppress` | SMG | Suppression per shot | 10 | pts | live | Added to the target, hit or miss (out of 100). |
+| `weapon.smg.suppress` | SMG | Suppression per shot | 3 | pts | live | Added to the target, hit or miss (out of 100). |
 | `weapon.smg.kg` | SMG | Weight | 3 | kg | live | Counted against an agent’s carrying strength. |
 | `weapon.rifle.range` | Long rifle | Range | 45 | m | live | Furthest it can hit. |
 | `weapon.rifle.effective` | Long rifle | Best range | 28 | m | live | How close an agent in Pursue stance gets before it stops closing in. |
 | `weapon.rifle.damage` | Long rifle | Damage | 45 | hp | live | Hit points per hit. |
-| `weapon.rifle.cooldown` | Long rifle | Time between shots | 2.1 | s | live | Shorter fires faster. |
+| `weapon.rifle.rate` | Long rifle | Rate of fire | 29 | /min | live | Shots a minute, the same as the animation lab's Rate of fire for this gun; Fight length > Fire rate slows every gun from this. At most 1200 a minute (one shot a tick) after that. |
 | `weapon.rifle.accuracy` | Long rifle | Hit chance up close | 92 | % | live | Hit chance at point blank, before other effects. |
 | `weapon.rifle.falloff` | Long rifle | Hit chance lost per 10 m | 4 | pts | live | How fast accuracy drops with distance. |
 | `weapon.rifle.moving` | Long rifle | Hit chance lost on the move | 45 | pts | live | Lost while the shooter is moving. |
@@ -262,7 +262,7 @@ Every value in the in-game Tuning panel (Settings > Tune behaviour), with its bu
 | `weapon.shotgun.range` | Shotgun | Range | 11 | m | live | Furthest it can hit. |
 | `weapon.shotgun.effective` | Shotgun | Best range | 7 | m | live | How close an agent in Pursue stance gets before it stops closing in. |
 | `weapon.shotgun.damage` | Shotgun | Damage | 40 | hp | live | Hit points per hit. |
-| `weapon.shotgun.cooldown` | Shotgun | Time between shots | 0.9 | s | live | Shorter fires faster. |
+| `weapon.shotgun.rate` | Shotgun | Rate of fire | 67 | /min | live | Shots a minute, the same as the animation lab's Rate of fire for this gun; Fight length > Fire rate slows every gun from this. At most 1200 a minute (one shot a tick) after that. |
 | `weapon.shotgun.accuracy` | Shotgun | Hit chance up close | 88 | % | live | Hit chance at point blank, before other effects. |
 | `weapon.shotgun.falloff` | Shotgun | Hit chance lost per 10 m | 25 | pts | live | How fast accuracy drops with distance. |
 | `weapon.shotgun.moving` | Shotgun | Hit chance lost on the move | 15 | pts | live | Lost while the shooter is moving. |
@@ -273,13 +273,13 @@ Every value in the in-game Tuning panel (Settings > Tune behaviour), with its bu
 | `weapon.mpistol.range` | Machine pistol | Range | 16 | m | live | Furthest it can hit. |
 | `weapon.mpistol.effective` | Machine pistol | Best range | 8 | m | live | How close an agent in Pursue stance gets before it stops closing in. |
 | `weapon.mpistol.damage` | Machine pistol | Damage | 9 | hp | live | Hit points per hit. |
-| `weapon.mpistol.cooldown` | Machine pistol | Time between shots | 0.2 | s | live | Shorter fires faster. |
+| `weapon.mpistol.rate` | Machine pistol | Rate of fire | 1200 | /min | live | Shots a minute, the same as the animation lab's Rate of fire for this gun; Fight length > Fire rate slows every gun from this. At most 1200 a minute (one shot a tick) after that. |
 | `weapon.mpistol.accuracy` | Machine pistol | Hit chance up close | 70 | % | live | Hit chance at point blank, before other effects. |
 | `weapon.mpistol.falloff` | Machine pistol | Hit chance lost per 10 m | 14 | pts | live | How fast accuracy drops with distance. |
 | `weapon.mpistol.moving` | Machine pistol | Hit chance lost on the move | 10 | pts | live | Lost while the shooter is moving. |
 | `weapon.mpistol.mag` | Machine pistol | Magazine | 30 | - | live | Rounds per magazine. |
 | `weapon.mpistol.reload` | Machine pistol | Reload time | 2.2 | s | live | Time to reload. |
-| `weapon.mpistol.suppress` | Machine pistol | Suppression per shot | 10 | pts | live | Added to the target, hit or miss (out of 100). |
+| `weapon.mpistol.suppress` | Machine pistol | Suppression per shot | 2 | pts | live | Added to the target, hit or miss (out of 100). |
 | `weapon.mpistol.kg` | Machine pistol | Weight | 2 | kg | live | Counted against an agent’s carrying strength. |
 | `GRENADE.range` | Grenades | Throw range | 22 | m | live | Furthest a grenade can be thrown; a spot further off is thrown at as far as it goes. |
 | `GRENADE.scatter` | Grenades | Lands off the spot by up to | 12 | % | live | Percent of the throw's distance it can land away from the spot, in each direction. |
