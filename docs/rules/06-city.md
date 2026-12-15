@@ -2,7 +2,7 @@
 
 This chapter covers the life of the city around a fight: civilians walking about and reacting to trouble, the incidents (events) that drive those reactions and how the player learns of them, fire engines and ambulances, traffic and the cars agents can take, car damage, fires and explosions, and the raised railway with its trains. Police and gang arrivals by car or train are only touched on here; their logic is in chapters 4 (police) and 5 (gangs).
 
-Source: src/sim/civilians.ts, src/content/crowd.ts, src/content/events.ts, src/sim/emergency.ts, src/sim/vehicle.ts, src/sim/driving.ts, src/sim/roadNetwork.ts, src/content/vehicles.ts, src/sim/carDamage.ts, src/sim/riding.ts, src/sim/transit.ts, src/sim/lineOfFire.ts (firesFromCar, trainBlocks), src/sim/fighting.ts (applyDamage, shoot, casualty), src/sim/tick.ts, src/client/boarding.ts, src/client/visibility.ts.
+Source: src/sim/civilians.ts, themes/starter/content/crowd.ts, themes/starter/content/events.ts, src/sim/emergency.ts, src/sim/vehicle.ts, src/sim/driving.ts, src/sim/roadNetwork.ts, themes/starter/content/vehicles.ts, src/sim/carDamage.ts, src/sim/riding.ts, src/sim/transit.ts, src/sim/lineOfFire.ts (firesFromCar, trainBlocks), src/sim/fighting.ts (applyDamage, shoot, casualty), src/sim/tick.ts, src/client/boarding.ts, src/client/visibility.ts.
 
 ## 6.1 Where it sits in the tick
 
@@ -55,7 +55,7 @@ A civilian with nothing else to do (calm, not walking, no reaction waiting, not 
 1. If a pause is running, count it down by one tick and stop.
 2. If the path budget is used up this tick, wait for the next tick.
 3. Choose a walk. 65 % of walks are errands (**tunable** `CROWD.errand`, Tuning > Everyone > Walking about > "Errands"); the choice is a hash of the civilian's id and the tick, not a draw from the world's random stream.
-   - An errand goes to a sidewalk tile 15 to 45 tiles away (**fixed** `CROWD.errandMin`, src/content/crowd.ts; **tunable** `CROWD.errandMax`, Tuning > Everyone > Walking about > "Longest errand"). The spot is picked on a square ring that far out on a random side, slid across the street grid off any road tile (up to 4 steps), and must be walkable, not road, and next to a road tile. Up to 10 tries; if none fits there is no walk this time.
+   - An errand goes to a sidewalk tile 15 to 45 tiles away (**fixed** `CROWD.errandMin`, themes/starter/content/crowd.ts; **tunable** `CROWD.errandMax`, Tuning > Everyone > Walking about > "Longest errand"). The spot is picked on a square ring that far out on a random side, slid across the street grid off any road tile (up to 4 steps), and must be walkable, not road, and next to a road tile. Up to 10 tries; if none fits there is no walk this time.
    - Otherwise a short stroll to a random walkable tile within 8 tiles (**fixed** `CROWD.stroll`), up to 12 tries.
 4. Set the next pause: 1.5 s plus up to 7 s more (**fixed** `CROWD.pause` 30 ticks; **tunable** `CROWD.pauseMore`, Tuning > Everyone > Walking about > "Pauses between walks", default 7 s). The pause only counts down once the civilian has arrived and is calm again, so it is a pause after the walk.
 5. Route to the chosen tile at the civilian's own walking pace, clearing any onlooker target and facing.
@@ -122,7 +122,7 @@ An incident is a short-lived event at a point: it lasts for its kind's life, the
 | Hit by a car | 45 m | 14 m | 55 % | 14 m | 15 s | yes |
 | Car fire | 50 m | 12 m | 50 % | 16 m | 20 s | no |
 
-All values are **fixed** `EVENT_KINDS[i].hear / fear / curiosity / watch / life / police` (src/content/events.ts). Each kind also has a marker colour.
+All values are **fixed** `EVENT_KINDS[i].hear / fear / curiosity / watch / life / police` (themes/starter/content/events.ts). Each kind also has a marker colour.
 
 Where incidents come from:
 
@@ -162,7 +162,7 @@ Code: src/sim/civilians.ts senseIncident; src/sim/awareness.ts refreshVision; sr
 
 ## 6.8 Traffic
 
-**How much.** Parked cars from the map are always there; moving traffic is set by **setting** "Settings > Traffic (next city)" (`settings.traffic`, default 1 = Some; 0 = None, 2 = Busy). Some gives max(4, floor(size x size / 2400)) cars for a city of `size` metres (**fixed** src/content/vehicles.ts, trafficFor), Busy twice that:
+**How much.** Parked cars from the map are always there; moving traffic is set by **setting** "Settings > Traffic (next city)" (`settings.traffic`, default 1 = Some; 0 = None, 2 = Busy). Some gives max(4, floor(size x size / 2400)) cars for a city of `size` metres (**fixed** themes/starter/content/vehicles.ts, trafficFor), Busy twice that:
 
 | City size | Some | Busy |
 |---|---|---|
@@ -204,7 +204,7 @@ The count becomes world option `opts.traffic` (at most 200; headless and the tes
 
 Why: "Traffic uses its own RNG stream so turning choices don't shift other sim randomness" and "Curb parking only (road tiles 0 to 1) so crossings stay clear for traffic" (decisions.md, 2026-12-13, Vehicles v1). Cars never drive through people because a car that stopped for agents "then after a couple of seconds drove through them like ghosts"; the squeeze-past now applies only to cars, and after turnAfter ordinary traffic turns round (decisions.md, 2026-12-13, Cars never drive through people).
 
-Code: src/content/vehicles.ts trafficFor; src/sim/vehicle.ts spawnTraffic, placeCar; src/sim/driving.ts planTraffic, blockedAhead, turnRound, fleeIncidents, stepVehicles; src/sim/roadNetwork.ts.
+Code: themes/starter/content/vehicles.ts trafficFor; src/sim/vehicle.ts spawnTraffic, placeCar; src/sim/driving.ts planTraffic, blockedAhead, turnRound, fleeIncidents, stepVehicles; src/sim/roadNetwork.ts.
 
 ## 6.9 Cars the squad takes and drives; running people over
 
@@ -418,7 +418,7 @@ Code: src/sim/riding.ts applyBoard, walkToPlatform, railThink, placeRider, rideT
 
 ## 6.19 Fighting on and around trains
 
-- **Shooting out:** anyone aboard a train (any kind) can shoot out of its windows. While the train is moving (not standing at a platform) hit chance is 60 % of normal (**fixed** `RAIL_RIDE.rideBy`, src/content/vehicles.ts).
+- **Shooting out:** anyone aboard a train (any kind) can shoot out of its windows. While the train is moving (not standing at a platform) hit chance is 60 % of normal (**fixed** `RAIL_RIDE.rideBy`, themes/starter/content/vehicles.ts).
 - **Being shot:** riders can be targeted. A hit on a train rider does 35 % of its damage, at least 1 (**fixed** `RAIL_RIDE.passThrough`). The carriage takes no harm; trains cannot be damaged.
 - **Carriages as cover:** a carriage body (8.4 m long, 2.6 m wide, from the deck up to 3 m above it) blocks a line of fire that crosses it at a height within that band, unless the shooter or the target is inside that carriage. It blocks fire only, not sight. A train standing in a station is therefore cover for people on the platform and the street.
 - **Police and gang backup by train:** when police or gang backup is sent somewhere, it comes by train instead of by car if a train on the map still has a platform ahead within 30 m of the destination (**fixed** `RAIL_RIDE.arriveNear`). The squad is put aboard that train, gets off at that platform and walks to the destination. Carriages carrying them are tinted blue or red. When and how many: chapters 4 and 5.

@@ -2,6 +2,9 @@
   "name": "greybox-tactics",
   "private": true,
   "type": "module",
+  "imports": {
+    "#theme/*": "./themes/starter/*"
+  },
   "version": "0.1.0",
   "description": "Graybox mechanics prototype for an original cyberpunk squad-tactics game",
   "scripts": {

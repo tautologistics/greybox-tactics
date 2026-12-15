@@ -2,7 +2,7 @@
 // edges, cars in the street and crates out in the open; not the crate or car
 // someone is crouched behind, and not a corner someone leans out past.
 import { describe, expect, it } from 'vitest';
-import { HEIGHT, SUPPRESS } from '../src/content/combat.ts';
+import { HEIGHT, SUPPRESS } from '#theme/content/combat.ts';
 import { carBlocks, createWorld, fireClear, fireLean, type GameMap, makeVehicle, PARKED, shotPath, TRAFFIC } from '../src/sim/index.ts';
 import { fireLine, lookOutLine, missStops } from '../src/sim/lineOfFire.ts';
 

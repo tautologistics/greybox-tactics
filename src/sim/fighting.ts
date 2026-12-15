@@ -1,8 +1,8 @@
 // Fighting: choosing a target, firing (bursts, cooldowns, suppression),
 // damage, and the tick's combat pass for everyone who carries a gun.
 
-import { AIM, CARRY_AWAY, CARRY_LOW, CARRY_UP, CLIMB_SETTLE, DUTY, ENEMY_RAMP, FIGHT_PACE, NERVE, POLICE_CROWD, POLICE_RESPONSE, SQUAD_LINK, STANCES, SUPPRESS, SWITCH_TICKS, TOPUP_AFTER, WEAPONS } from '../content/combat.ts';
-import { RAIL_RIDE, VEHICLE } from '../content/vehicles.ts';
+import { AIM, CARRY_AWAY, CARRY_LOW, CARRY_UP, CLIMB_SETTLE, DUTY, ENEMY_RAMP, FIGHT_PACE, NERVE, POLICE_CROWD, POLICE_RESPONSE, SQUAD_LINK, STANCES, SUPPRESS, SWITCH_TICKS, TOPUP_AFTER, WEAPONS } from '#theme/content/combat.ts';
+import { RAIL_RIDE, VEHICLE } from '#theme/content/vehicles.ts';
 import { agentSight, alertGroup, hearShot } from './awareness.ts';
 import { carDamage } from './carDamage.ts';
 import { addEvent } from './civilians.ts';

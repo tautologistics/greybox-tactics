@@ -3,10 +3,10 @@
 // at a field of a content table the sim reads live, so an edit takes effect on
 // the next tick (entries marked `city` only when the next city is built).
 // Values are shown in everyday units and stored back as the sim's integers.
-import { AWARE, BACK_TO_POST, DUTY, GANG, HEIGHT, LOOKOUT, PACE, POLICE_RESPONSE, POLICE_HEAT, GANG_WORD, REACTION, STANCES, SUPPRESS, NERVE, UNIT_TYPES, WEAPONS, ZONE, FIGHT_PACE, ENEMY_RAMP, AIM, SQUAD_LINK, POLICE_AWARE, POLICE_CROWD, GRENADE, SMOKE, FLASH, STICKY, CHARGE, TAKE_COVER } from '../content/combat.ts';
-import { EMS, GANG_BACKUP, VEHICLE } from '../content/vehicles.ts';
-import { CROWD } from '../content/crowd.ts';
-import { TURNS } from '../content/movement.ts';
+import { AWARE, BACK_TO_POST, DUTY, GANG, HEIGHT, LOOKOUT, PACE, POLICE_RESPONSE, POLICE_HEAT, GANG_WORD, REACTION, STANCES, SUPPRESS, NERVE, UNIT_TYPES, WEAPONS, ZONE, FIGHT_PACE, ENEMY_RAMP, AIM, SQUAD_LINK, POLICE_AWARE, POLICE_CROWD, GRENADE, SMOKE, FLASH, STICKY, CHARGE, TAKE_COVER } from '#theme/content/combat.ts';
+import { EMS, GANG_BACKUP, VEHICLE } from '#theme/content/vehicles.ts';
+import { CROWD } from '#theme/content/crowd.ts';
+import { TURNS } from '#theme/content/movement.ts';
 
 export type Unit = 'm' | 's' | 'm/s' | '%' | 'pts' | 'pts/tick' | 'kg' | 'tiles' | 'dm' | 'hp' | '/min' | '°/s' | '';
 

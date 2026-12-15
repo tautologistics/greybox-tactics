@@ -2,7 +2,7 @@
 // at the target until NERVE.rushTo off, others stop where the shot opened up;
 // the testing ground can place a squad with a nerve of its own.
 import { describe, expect, it } from 'vitest';
-import { NERVE } from '../src/content/combat.ts';
+import { NERVE } from '#theme/content/combat.ts';
 import { AGENT, HOSTILE, POLICE, createWorld, issue, step, type World } from '../src/sim/index.ts';
 import { rushIn } from '../src/sim/cover.ts';
 import { nerveOf } from '../src/sim/nerve.ts';

@@ -1,7 +1,7 @@
 // The testing ground and mission strength: fight pace, enemy numbers, squad link range.
 import { describe, expect, it } from 'vitest';
-import { VEHICLE } from '../src/content/vehicles.ts';
-import { SQUAD_LINK } from '../src/content/combat.ts';
+import { VEHICLE } from '#theme/content/vehicles.ts';
+import { SQUAD_LINK } from '#theme/content/combat.ts';
 import { TRAIN, servesLane, shuttleHalf, trainState, trainsAt } from '../src/sim/transit.ts';
 import { tileOf } from '../src/sim/map.ts';
 import { AGENT, CIVILIAN, HOSTILE, POLICE, createWorld, enemyRamp, fireClear, hashWorld, issue, restore, snapshot, step, type World } from '../src/sim/index.ts';

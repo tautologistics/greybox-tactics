@@ -6,7 +6,7 @@
 // one thrown at a wall sticks to the wall. A planter walks back to where they
 // were once the charge is set, and a charge outlives its planter.
 import { describe, expect, it } from 'vitest';
-import { CHARGE, GRENADE, STICKY } from '../src/content/combat.ts';
+import { CHARGE, GRENADE, STICKY } from '#theme/content/combat.ts';
 import { applyDamage } from '../src/sim/fighting.ts';
 import { dist } from '../src/sim/math.ts';
 import { AGENT, CHARGE_REMOTE, CHARGE_TIMED, CIVILIAN, STICKY_BOMB, createWorld, type GameMap, hashWorld, issue, makeVehicle, restore, snapshot, step, TRAFFIC, type World } from '../src/sim/index.ts';

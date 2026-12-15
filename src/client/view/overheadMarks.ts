@@ -6,7 +6,7 @@
 // free index; whatever is past the last index isn't drawn.
 
 import * as THREE from 'three';
-import { AWARE, SUPPRESS, WEAPONS } from '../../content/combat.ts';
+import { AWARE, SUPPRESS, WEAPONS } from '#theme/content/combat.ts';
 import type { Unit } from '../../sim/index.ts';
 import { FIGURE_HEIGHT, emptyInstances, markInstancesChanged, scratch, type ViewState } from './kit.ts';
 

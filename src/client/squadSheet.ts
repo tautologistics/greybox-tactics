@@ -1,9 +1,9 @@
 // The squad sheet: each agent's build and kit, with the weight they carry.
 
-import { WEAPONS, CARRY_MAX } from '../content/combat.ts';
+import { WEAPONS, CARRY_MAX } from '#theme/content/combat.ts';
 import { $ } from './dom.ts';
 import { settings, saveSettings } from './settings.ts';
-import { AGENT_BUILDS, capacity, STAT_KEYS, STAT_LABELS, STAT_EFFECT } from '../content/agents.ts';
+import { AGENT_BUILDS, capacity, STAT_KEYS, STAT_LABELS, STAT_EFFECT } from '#theme/content/agents.ts';
 import { fitKit } from '../sim/index.ts';
 
 /** Weight of a kit in kilograms. */

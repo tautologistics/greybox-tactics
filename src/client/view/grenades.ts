@@ -15,8 +15,8 @@
 // rim is in sight: smoke stops the squad's sight at its edge, so its inside never is.
 
 import * as THREE from 'three';
-import { SMOKE } from '../../content/combat.ts';
-import { EVENT_KINDS } from '../../content/events.ts';
+import { SMOKE } from '#theme/content/combat.ts';
+import { EVENT_KINDS } from '#theme/content/events.ts';
 import { CHARGE_REMOTE, CHARGE_TIMED, FLASHBANG, FRAG, STICKY_BOMB, cloudRadius, unitById, type Cloud, type Throw } from '../../sim/index.ts';
 import { standY } from '../height.ts';
 import { inSquadSight } from '../visibility.ts';

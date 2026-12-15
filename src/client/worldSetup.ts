@@ -5,8 +5,8 @@
 import { game } from './state.ts';
 import { createWorld, agents, issue, type Command, TRAFFIC, AGENT, HOSTILE, POLICE, CIVILIAN, step, POSTURES, enemyRamp, CAR_ORDINARY, CAR_POLICE } from '../sim/index.ts';
 import { settings, saveSettings } from './settings.ts';
-import { trafficFor } from '../content/vehicles.ts';
-import { NERVE_STEPS } from '../content/combat.ts';
+import { trafficFor } from '#theme/content/vehicles.ts';
+import { NERVE_STEPS } from '#theme/content/combat.ts';
 import { $ } from './dom.ts';
 import { downSeen, incidentsHeard, carried, seenIncidents, scene, mini, rig, history, selected } from './stage.ts';
 import { snapshotPrev, updateObjective } from './missionHud.ts';

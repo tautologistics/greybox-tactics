@@ -2,8 +2,8 @@
 // and driving. A rider stays a normal unit with a ride field; the train or car
 // stands for them while they are aboard.
 
-import { EVENT_KINDS } from '../content/events.ts';
-import { RAIL_RIDE, VEHICLE } from '../content/vehicles.ts';
+import { EVENT_KINDS } from '#theme/content/events.ts';
+import { RAIL_RIDE, VEHICLE } from '#theme/content/vehicles.ts';
 import { alertGroup } from './awareness.ts';
 import { parkCar } from './carDamage.ts';
 import { addEvent } from './civilians.ts';

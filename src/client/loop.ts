@@ -5,12 +5,12 @@ import { scene, rig, sound, incidentsHeard, seenIncidents, carried, downSeen, se
 import { refreshButtons, syncExitBtn } from './controls.ts';
 import { TICK_HZ, AGENT, HOSTILE, POLICE, DRIVEN, TICK_MS, step, unitById, CIVILIAN, CAR_AMBULANCE, CAR_FIRE, CAR_POLICE } from '../sim/index.ts';
 import { game } from './state.ts';
-import { STANCES, WEAPONS } from '../content/combat.ts';
+import { STANCES, WEAPONS } from '#theme/content/combat.ts';
 import { settings } from './settings.ts';
 import { $ } from './dom.ts';
 import { toast, knownIncidents, updateWanted, updateAware, updateZone } from './status.ts';
 import { mm } from './view/kit.ts';
-import { EVENT_KINDS } from '../content/events.ts';
+import { EVENT_KINDS } from '#theme/content/events.ts';
 import type { SirenSrc } from './sound.ts';
 import { snapshotPrev, watchMission, updateObjective } from './missionHud.ts';
 import { syncRange } from './worldSetup.ts';

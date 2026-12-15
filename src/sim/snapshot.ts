@@ -1,8 +1,8 @@
 // Saving and checking runs: a hash of the whole world for determinism tests,
 // snapshots to save and restore, and replays from a command log.
 
-import { DEFAULT_STANCE } from '../content/combat.ts';
-import { VEHICLE } from '../content/vehicles.ts';
+import { DEFAULT_STANCE } from '#theme/content/combat.ts';
+import { VEHICLE } from '#theme/content/vehicles.ts';
 import { type Command, LEG } from './commands.ts';
 import { fullMags } from './loadout.ts';
 import { tileOf } from './map.ts';
@@ -10,6 +10,7 @@ import { generateMap } from './mapGen.ts';
 import { Hasher } from './math.ts';
 import { seedRng } from './rng.ts';
 import { createWorld } from './spawning.ts';
+import { type ThemeStamp, checkThemeStamp, themeStamp } from './theme.ts';
 import { stepWorld } from './tick.ts';
 import { AGENT, CALM, CIVILIAN, type Unit } from './unit.ts';
 import { PARKED, type Vehicle, applyCells, parkedFromMap, unstamp } from './vehicle.ts';
@@ -291,11 +292,14 @@ export interface Snapshot {
   legStride?: number;
   clouds?: Cloud[];
   nextThrow?: number;
+  /** The theme the run was saved under (left out by saves from before themes). */
+  theme?: ThemeStamp;
 }
 
 export function snapshot(world: World): Snapshot {
   return JSON.parse(
     JSON.stringify({
+      theme: themeStamp(),
       opts: world.opts,
       tick: world.tick,
       rng: Array.from(world.rng),
@@ -340,6 +344,7 @@ export function snapshot(world: World): Snapshot {
 }
 
 export function restore(snapshot: Snapshot): World {
+  checkThemeStamp(snapshot.theme, 'This save');
   const copy: Snapshot = JSON.parse(JSON.stringify(snapshot));
   const size = copy.opts.size ?? 128;
   copy.opts.rail ??= false;
@@ -519,14 +524,17 @@ export interface Replay {
   ticks: number;
   commands: Command[];
   hash: string;
+  /** The theme the replay was recorded under (left out by replays from before themes). */
+  theme?: ThemeStamp;
 }
 
 export function makeReplay(world: World): Replay {
-  return { opts: world.opts, ticks: world.tick, commands: world.log.slice(), hash: hashWorld(world) };
+  return { theme: themeStamp(), opts: world.opts, ticks: world.tick, commands: world.log.slice(), hash: hashWorld(world) };
 }
 
 /** Re-run a replay from scratch and return the final world. */
 export function runReplay(replay: Replay): World {
+  checkThemeStamp(replay.theme, 'This replay');
   const world = createWorld(replay.opts);
   world.queue = replay.commands.map((command) => ({ ...command }));
   while (world.tick < replay.ticks) stepWorld(world);

@@ -1,9 +1,9 @@
 // Car damage: wrecks, fires and explosions, people bailing out of a burning
 // car, and cars running people over.
 
-import { POLICE_RESPONSE, STANCES } from '../content/combat.ts';
-import { EVENT_KINDS } from '../content/events.ts';
-import { EMS, VEHICLE } from '../content/vehicles.ts';
+import { POLICE_RESPONSE, STANCES } from '#theme/content/combat.ts';
+import { EVENT_KINDS } from '#theme/content/events.ts';
+import { EMS, VEHICLE } from '#theme/content/vehicles.ts';
 import { addEvent } from './civilians.ts';
 import { applyDamage } from './fighting.ts';
 import { TILE, nearestWalkable, tileCenter, tileOf } from './map.ts';

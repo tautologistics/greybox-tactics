@@ -25,8 +25,8 @@ Every number or switch is marked where it is used:
 - **world option** `opts.name`: set when a city is built (setup or testing
   ground), not by the player directly.
 - **testing ground**: set only by the testing ground's controls.
-- **fixed** `TABLE.field` (src/content/file.ts): data in a content table, not in
-  the Tuning panel.
+- **fixed** `TABLE.field` (themes/starter/content/file.ts): data in the starter
+  theme's content tables, not in the Tuning panel.
 - **hard-coded** (src/sim/file.ts, function): a literal in the logic itself.
 
 Where a chapter or chapter 9 cites "the README", it means the long README that

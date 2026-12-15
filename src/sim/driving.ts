@@ -2,8 +2,8 @@
 // for traffic, and the per-tick step that moves every car along its lane,
 // stops it for people and cars ahead, and turns it away from trouble.
 
-import { EVENT_KINDS } from '../content/events.ts';
-import { VEHICLE } from '../content/vehicles.ts';
+import { EVENT_KINDS } from '#theme/content/events.ts';
+import { VEHICLE } from '#theme/content/vehicles.ts';
 import { ONE, dist, normalize } from './math.ts';
 import { nextInt } from './rng.ts';
 import { BLOCK_MM, HEADING_DX, HEADING_DY, ROAD_MIDDLE_MM, hasNode, laneCentre, linkOpen, nextNode, roadNodes, straightOpen, turnPoints } from './roadNetwork.ts';

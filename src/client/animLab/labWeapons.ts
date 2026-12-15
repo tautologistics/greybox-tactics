@@ -7,7 +7,7 @@
 // pace); the rest are the lab's own look, not game rules: the game rolls a hit
 // chance rather than drawing a cone.
 
-import { FIGHT_PACE, WEAPONS } from '../../content/combat.ts';
+import { FIGHT_PACE, WEAPONS } from '#theme/content/combat.ts';
 import { TICK_HZ } from '../../sim/unit.ts';
 
 /** One box or cylinder of a gun's stand-in shape, in the gun's own space:

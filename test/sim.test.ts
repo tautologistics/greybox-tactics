@@ -1,8 +1,8 @@
 // Core sim: maths, pathfinding, formations, determinism, the purity rules
 // that keep the sim free of browser and floating-point state, and the basic
 // rules of senses, combat, cover, loot, police, missions and the city.
-import { AWARE, LOOKOUT, POLICE_RESPONSE, SUPPRESS, UNIT_TYPES, WEAPONS } from '../src/content/combat.ts';
-import { AGENT_BUILDS, capacity } from '../src/content/agents.ts';
+import { AWARE, LOOKOUT, POLICE_RESPONSE, SUPPRESS, UNIT_TYPES, WEAPONS } from '#theme/content/combat.ts';
+import { AGENT_BUILDS, capacity } from '#theme/content/agents.ts';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -383,7 +383,7 @@ describe('determinism', () => {
 
 describe('sim purity', () => {
   it('sim code uses no nondeterministic or engine-approximated APIs', () => {
-    for (const dir of [join(__dirname, '..', 'src', 'sim'), join(__dirname, '..', 'src', 'content')]) {
+    for (const dir of [join(__dirname, '..', 'src', 'sim'), join(__dirname, '..', 'themes', 'starter', 'content')]) {
     const banned = [
       /Math\.random/,
       /Date\.now/,

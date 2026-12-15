@@ -2,7 +2,7 @@
 // police recognise agents; a remembered Covert agent isn't shot at from
 // further than they'd be recognised; police hold fire near bystanders.
 import { describe, expect, it } from 'vitest';
-import { AWARE, POLICE_AWARE, POLICE_CROWD, STANCES, UNIT_TYPES } from '../src/content/combat.ts';
+import { AWARE, POLICE_AWARE, POLICE_CROWD, STANCES, UNIT_TYPES } from '#theme/content/combat.ts';
 import { HOSTILE, ONE, POLICE, createWorld, heatOf, issue, makeVision, step, tileCenter, type GameMap, type Unit, type World } from '../src/sim/index.ts';
 import { gangDistracted, gangReach } from '../src/sim/gangs.ts';
 import { isEnemy } from '../src/sim/lineOfFire.ts';

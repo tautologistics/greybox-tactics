@@ -2,7 +2,7 @@
 // members, police), its kinds, moods and duties, and the shared movement and
 // size constants. Plain data: behaviour lives in the system files beside this.
 
-import { UNIT_TYPES } from '../content/combat.ts';
+import { UNIT_TYPES } from '#theme/content/combat.ts';
 import { LEG } from './commands.ts';
 
 export const TICK_HZ = 20;

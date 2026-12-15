@@ -9,7 +9,7 @@ import { rig, selected, scene, canvas } from './stage.ts';
 import { slotOffsets, unitById, vehicleById } from '../sim/index.ts';
 import { previewFor, orderAt, inMap, wantQueue, orderMove, dutyDefaultR, giveDuty, DUTY_MIN_R, DUTY_MAX_R, giveThrow, TIMED_ARMED, TIMER_PX_PER_SECOND, timerForDrag, timerLimits, pickedUnreachable } from './orders.ts';
 import { toast } from './status.ts';
-import { CHARGE } from '../content/combat.ts';
+import { CHARGE } from '#theme/content/combat.ts';
 import { TICK_HZ } from '../sim/index.ts';
 import { rangePlace } from './worldSetup.ts';
 import { pickAgent, toggleSelected, setSelection, withGroup, focusSelection, selectInRect } from './selection.ts';

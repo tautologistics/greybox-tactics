@@ -3,7 +3,7 @@
 // looks out from cover for a shot and for how long, and whether it holds
 // back or charges. Looking out itself is in fighting.ts (lookOut).
 
-import { NERVE, SUPPRESS } from '../content/combat.ts';
+import { NERVE, SUPPRESS } from '#theme/content/combat.ts';
 import { idiv } from './math.ts';
 import { AGENT, type Unit, typeOf } from './unit.ts';
 

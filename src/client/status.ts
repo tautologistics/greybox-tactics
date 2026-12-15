@@ -5,12 +5,12 @@ import { $ } from './dom.ts';
 import { rig, history } from './stage.ts';
 import { game } from './state.ts';
 import { AGENT, wantedLevel, POLICE, awareness, zoneAlarm, HOSTILE, issue } from '../sim/index.ts';
-import { AWARE } from '../content/combat.ts';
+import { AWARE } from '#theme/content/combat.ts';
 import { settings } from './settings.ts';
 import { mm } from './view/kit.ts';
 import { incidentView, intelShown } from './visibility.ts';
 import { jumpCameraTo } from './cameraViews.ts';
-import { EVENT_KINDS } from '../content/events.ts';
+import { EVENT_KINDS } from '#theme/content/events.ts';
 
 
 export function toast(msg: string, ms = 2200): void {

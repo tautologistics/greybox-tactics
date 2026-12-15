@@ -9,8 +9,8 @@
 // The tick's grenade pass runs just before combat, so a cloud that starts this
 // tick already blocks this tick's shots.
 
-import { AWARE, CHARGE, FLASH, GRENADE, HEIGHT, NERVE, POLICE_RESPONSE, SMOKE, STICKY, SUPPRESS } from '../content/combat.ts';
-import { VEHICLE } from '../content/vehicles.ts';
+import { AWARE, CHARGE, FLASH, GRENADE, HEIGHT, NERVE, POLICE_RESPONSE, SMOKE, STICKY, SUPPRESS } from '#theme/content/combat.ts';
+import { VEHICLE } from '#theme/content/vehicles.ts';
 import { EV_BOOM, carDamage } from './carDamage.ts';
 import { addEvent } from './civilians.ts';
 import { applyDamage } from './fighting.ts';

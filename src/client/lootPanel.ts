@@ -12,8 +12,8 @@ import { selected, scene } from './stage.ts';
 import { toast } from './status.ts';
 import { openSheet, closeSheets } from './sheets.ts';
 import { $ } from './dom.ts';
-import { AGENT_BUILDS } from '../content/agents.ts';
-import { CARRY_MAX, WEAPONS } from '../content/combat.ts';
+import { AGENT_BUILDS } from '#theme/content/agents.ts';
+import { CARRY_MAX, WEAPONS } from '#theme/content/combat.ts';
 import { dropShown } from './visibility.ts';
 
 /**

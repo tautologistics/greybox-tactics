@@ -2,7 +2,7 @@
 // nearby that shields them from the enemies the squad knows about while still letting them
 // shoot back, without two of them heading for the same spot.
 
-import { TAKE_COVER } from '../content/combat.ts';
+import { TAKE_COVER } from '#theme/content/combat.ts';
 import type { CoverCmd } from './commands.ts';
 import { coverAgainst } from './cover.ts';
 import { fireLine, isEnemy } from './lineOfFire.ts';

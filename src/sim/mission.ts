@@ -1,8 +1,8 @@
 // The mission and gang zones: the target to eliminate, extraction, and the
 // turf each gang guards with its alarm level.
 
-import { LOOKOUT, STANCES, ZONE } from '../content/combat.ts';
-import { EVENT_KINDS } from '../content/events.ts';
+import { LOOKOUT, STANCES, ZONE } from '#theme/content/combat.ts';
+import { EVENT_KINDS } from '#theme/content/events.ts';
 import { alertGroup } from './awareness.ts';
 import { addEvent } from './civilians.ts';
 import { isEnemy } from './lineOfFire.ts';

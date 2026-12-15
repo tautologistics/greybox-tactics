@@ -93,9 +93,9 @@ The ramp is read live from `opts.level` and the ENEMY_RAMP table, so a Tuning ch
 
 The testing ground's ± buttons show a toast "Enemies as in mission N: toughness T%, damage D%".
 
-Why: "Enemies scale by mission (Chris: 'Scale enemies by mission', after asking for kinder fights early in the progression). There's no campaign yet, so WorldOptions.level is the mission number (0 = base tuning, used by tests and headless runs) ... Only agent-vs-enemy hits scale (gang vs police unchanged)" (decisions, 2026-12-13). The ramp comment in src/content/combat.ts: "early missions kinder, tougher later".
+Why: "Enemies scale by mission (Chris: 'Scale enemies by mission', after asking for kinder fights early in the progression). There's no campaign yet, so WorldOptions.level is the mission number (0 = base tuning, used by tests and headless runs) ... Only agent-vs-enemy hits scale (gang vs police unchanged)" (decisions, 2026-12-13). The ramp comment in themes/starter/content/combat.ts: "early missions kinder, tougher later".
 
-Code: src/sim/fighting.ts (enemyRamp, hitDamage), src/content/combat.ts (ENEMY_RAMP), src/client/settingsSheet.ts (sLevel, nextCityBtn), src/client/worldSetup.ts (rangeLvDown, rangeLvUp).
+Code: src/sim/fighting.ts (enemyRamp, hitDamage), themes/starter/content/combat.ts (ENEMY_RAMP), src/client/settingsSheet.ts (sLevel, nextCityBtn), src/client/worldSetup.ts (rangeLvDown, rangeLvUp).
 
 ## 7.4 Building a city from settings
 
@@ -123,7 +123,7 @@ A city is built by `createWorld` from the settings whenever the player starts on
 | `opts.corrupt` | `settings.corrupt` | off | off |
 | `opts.traffic` | `settings.traffic` | 1 (Some) | 0; clamped 0 to 200 |
 
-Traffic count: Off gives 0 cars; Some gives trafficFor(size) and Busy twice that, where trafficFor(size) = max(4, floor(size x size / 2400)) (**fixed** `trafficFor` in src/content/vehicles.ts): 6 cars at 128 m, 15 at 192 m, 27 at 256 m.
+Traffic count: Off gives 0 cars; Some gives trafficFor(size) and Busy twice that, where trafficFor(size) = max(4, floor(size x size / 2400)) (**fixed** `trafficFor` in themes/starter/content/vehicles.ts): 6 cars at 128 m, 15 at 192 m, 27 at 256 m.
 
 Build order (src/sim/spawning.ts, createWorld), all from the seeded random stream so a seed always makes the same city:
 
@@ -154,7 +154,7 @@ What each world option switches is described in its own chapter; in short:
 
 Why: city size: "Chris found 128 m claustrophobic. City size is a world option (128/192/256 m, default 192 in the client; sim default stays 128 so old replays match)" (decisions, 2026-12-12). Arrivals: "a world option (default off headless, on in the client) so old police timings/tests hold" (decisions, 2026-12-13, Cars). Walk-over pick-up "stays on by default (world option autoPickup) so existing play and tests are unchanged; the client setting turns it off for players who want to choose" (decisions, 2026-12-13, Pick-up list).
 
-Code: src/sim/spawning.ts (createWorld, spawnHostiles, postLookouts, crossings), src/sim/mission.ts (makeZones), src/client/worldSetup.ts (newWorld), src/content/vehicles.ts (trafficFor).
+Code: src/sim/spawning.ts (createWorld, spawnHostiles, postLookouts, crossings), src/sim/mission.ts (makeZones), src/client/worldSetup.ts (newWorld), themes/starter/content/vehicles.ts (trafficFor).
 
 ## 7.5 The Settings sheet
 
@@ -524,7 +524,7 @@ Attack: tapping or clicking a visible gang member or officer (7.10 step 6b) orde
 
 Stance: the Covert / Engage / Pursue buttons, or K to cycle, set the selection's stance; with nobody selected only the buttons change (toast "... (select agents to apply)"). The buttons light the selection's stance when all selected agents share one.
 
-Nerve: the Cautious / Careful / Steady / Bold / Reckless buttons (nerve 0, 25, 50, 75, 100; **fixed** `NERVE_STEPS` (src/content/combat.ts)) set the selected agents' nerve (chapter 3, Nerve), with a toast naming it; with nobody selected only the buttons change. The buttons light the selection's nerve when all selected agents share one. Gang and police nerve are set in Tuning (`gang.nerve`, `cop.nerve`).
+Nerve: the Cautious / Careful / Steady / Bold / Reckless buttons (nerve 0, 25, 50, 75, 100; **fixed** `NERVE_STEPS` (themes/starter/content/combat.ts)) set the selected agents' nerve (chapter 3, Nerve), with a toast naming it; with nobody selected only the buttons change. The buttons light the selection's nerve when all selected agents share one. Gang and police nerve are set in Tuning (`gang.nerve`, `cop.nerve`).
 Why: Chris, 2026-12-14: a spectrum "between extremely cautious and completely disregarding any risk to themselves, and just charging straight in. And there's probably a mix in there", separate from the stances, which are "actually like engagement protocols".
 Location orders (Fire here, Guard, Patrol):
 - Arm with the button or Y (Y steps Fire here, Guard, Patrol, off). Needs a selection ("Select agents first"). Arming one turns off Box and Route. Pressing the armed one again cancels; Esc cancels.
@@ -765,7 +765,7 @@ Who may fetch: the selected agents who are alive and on foot, or every living ag
 
 Who gets which gun (src/client/lootPanel.ts, planPickups):
 1. Take the guns heaviest first (ties by drop id).
-2. For each, consider every candidate who would still have room once the guns already given out are counted: not already carrying (or planned to carry) that kind, fewer than 4 guns (**fixed** `CARRY_MAX` 4, src/content/combat.ts), and the weight within the agent's capacity.
+2. For each, consider every candidate who would still have room once the guns already given out are counted: not already carrying (or planned to carry) that kind, fewer than 4 guns (**fixed** `CARRY_MAX` 4, themes/starter/content/combat.ts), and the weight within the agent's capacity.
 3. Give it to the candidate with the best score: 100 if the gun fills a range band the agent has nothing in (short under 13 m range, long over 25 m, else medium), plus 10 x (aim - 3) for a long gun or 10 x (3 - aim) for a short gun, minus 20 x (load after taking it / capacity), minus distance in metres / 10. An agent without a build counts aim as 3.
 4. Guns nobody can take are left out.
 
@@ -785,7 +785,7 @@ Opened with the Squad button (or from the result sheet). It edits `settings.squa
 - Each card: "Agent N: <build>", a one-line description, a build picker, the five stats as 1-to-5 pips (Aim, Speed, Sight, Toughness, Strength), and a button per weapon.
 - Changing the build resets that agent's kit to the build's own.
 - Weapon buttons: tap to pack or drop. The first packed is in hand (marked ✋). A weapon cannot be packed if the agent already has 4, or if its weight would pass the build's capacity. An agent may be left with nothing.
-- Weight line: "X / Y kg", in amber with ", slowed" when the load is over half the capacity (**fixed** `STAT_EFFECT.loadFree` 50, src/content/agents.ts).
+- Weight line: "X / Y kg", in amber with ", slowed" when the load is over half the capacity (**fixed** `STAT_EFFECT.loadFree` 50, themes/starter/content/agents.ts).
 - "Restart this city with this squad": rebuilds the current seed with all current settings and unpauses (toast "Squad ready"). "Default squad" restores one of each build.
 - When a city is built, each member's kit is checked again in order: unknown, duplicate, fifth or over-capacity weapons are dropped (src/sim/loadout.ts, fitKit).
 

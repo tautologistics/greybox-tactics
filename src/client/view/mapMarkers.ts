@@ -6,8 +6,8 @@
 //   round the guessed spot where only heard.
 
 import * as THREE from 'three';
-import { EVENT_KINDS } from '../../content/events.ts';
-import { POLICE_RESPONSE, ZONE } from '../../content/combat.ts';
+import { EVENT_KINDS } from '#theme/content/events.ts';
+import { POLICE_RESPONSE, ZONE } from '#theme/content/combat.ts';
 import { EXTRACT_RADIUS, HOSTILE, MISSION_EXTRACT, MISSION_RUNNING, type Incident } from '../../sim/index.ts';
 import { incidentView, intelShown, zoneShown } from '../visibility.ts';
 import { groundRing, mm, type ViewState } from './kit.ts';

@@ -2,8 +2,8 @@
 // police, all drawn from the seeded random stream so a seed always makes the
 // same city.
 
-import { AGENT_BUILDS } from '../content/agents.ts';
-import { CHARGE, DEFAULT_STANCE, FLASH, STANCES, GRENADE, LOOKOUT, PACE, SMOKE, STICKY } from '../content/combat.ts';
+import { AGENT_BUILDS } from '#theme/content/agents.ts';
+import { CHARGE, DEFAULT_STANCE, FLASH, STANCES, GRENADE, LOOKOUT, PACE, SMOKE, STICKY } from '#theme/content/combat.ts';
 import { refreshVision } from './awareness.ts';
 import { applyBuild, equipNextWeapon, fullMags } from './loadout.ts';
 import { type GameMap, ROAD_PERIOD, ROAD_WIDTH, isBlocked, isRoad, nearestWalkable, tileCenter, tileOf } from './map.ts';

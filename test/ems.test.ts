@@ -1,6 +1,6 @@
 // Emergency services: fire engines, paramedics, staying away from gunfire.
 import { describe, expect, it } from 'vitest';
-import { EMS, VEHICLE } from '../src/content/vehicles.ts';
+import { EMS, VEHICLE } from '#theme/content/vehicles.ts';
 import {
   AGENT,
   CIVILIAN,

@@ -5,7 +5,7 @@
 import type { FogMode } from './visibility.ts';
 import { sunStart, type LightingMode, type SunSettings } from './view/lighting.ts';
 import type { SquadMember } from '../sim/index.ts';
-import { AGENT_BUILDS } from '../content/agents.ts';
+import { AGENT_BUILDS } from '#theme/content/agents.ts';
 import { applyChanges, changes } from './tuning.ts';
 
 

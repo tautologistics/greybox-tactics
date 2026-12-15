@@ -1,6 +1,6 @@
 // When agents treat police as a threat, and how police and gang recognition of agents wears off.
 import { describe, expect, it } from 'vitest';
-import { AWARE, POLICE_AWARE, STANCES } from '../src/content/combat.ts';
+import { AWARE, POLICE_AWARE, STANCES } from '#theme/content/combat.ts';
 import { HOSTILE, ONE } from '../src/sim/index.ts';
 import { POLICE, createWorld, heatOf, issue, makeVision, step, tileCenter, type GameMap, type Unit, type World } from '../src/sim/index.ts';
 import { isEnemy } from '../src/sim/lineOfFire.ts';

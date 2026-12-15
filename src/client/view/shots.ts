@@ -8,7 +8,7 @@
 // Shots the squad can't see aren't drawn when fog is on: gunfire out of sight is heard, not seen.
 
 import * as THREE from 'three';
-import { WEAPONS } from '../../content/combat.ts';
+import { WEAPONS } from '#theme/content/combat.ts';
 import { AGENT, unitById } from '../../sim/index.ts';
 import { standY } from '../height.ts';
 import { inSquadSight } from '../visibility.ts';

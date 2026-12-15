@@ -2,7 +2,7 @@
 // its post, Pursue closes to its gun's effective range, and every agent walks
 // back to its post once the fight is over.
 import { describe, expect, it } from 'vitest';
-import { BACK_TO_POST, STANCES, WEAPONS } from '../src/content/combat.ts';
+import { BACK_TO_POST, STANCES, WEAPONS } from '#theme/content/combat.ts';
 import { AGENT, HOSTILE, createWorld, dist, issue, makeVision, step, tileCenter, type GameMap, type Unit, type World } from '../src/sim/index.ts';
 
 const COVERT = STANCES.findIndex((s) => s.id === 'covert');

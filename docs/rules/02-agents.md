@@ -2,7 +2,7 @@
 
 This chapter covers the player's agents: their builds, stats and kit, every order the player can give them, how they find their way and walk, and what they decide for themselves each tick (stances, taking cover, helping squadmates, going back to their post, picking up guns). How a shot resolves (hit chance, damage, ammo, weapon choice) is in chapter 3; how gangs and police notice agents is in chapters 4 and 5; riding cars and trains is in chapter 6.
 
-Source: src/content/agents.ts, src/content/movement.ts (TURNS), src/content/combat.ts (STANCES, BACK_TO_POST, DUTY, SQUAD_LINK, COVER_SEEK_TILES, ADVANCE_TILES, CARRY_MAX, PICKUP_REACH), src/sim/loadout.ts, src/sim/commands.ts, src/sim/orders.ts, src/sim/movement.ts, src/sim/path.ts, src/sim/formation.ts, src/sim/assign.ts, src/sim/squad.ts, src/sim/cover.ts, src/sim/awareness.ts (squadSees, hearShot), src/sim/tick.ts, src/sim/unit.ts, and on the client side src/client/orders.ts, src/client/lootPanel.ts, src/client/tuning.ts, src/client/settings.ts.
+Source: themes/starter/content/agents.ts, themes/starter/content/movement.ts (TURNS), themes/starter/content/combat.ts (STANCES, BACK_TO_POST, DUTY, SQUAD_LINK, COVER_SEEK_TILES, ADVANCE_TILES, CARRY_MAX, PICKUP_REACH), src/sim/loadout.ts, src/sim/commands.ts, src/sim/orders.ts, src/sim/movement.ts, src/sim/path.ts, src/sim/formation.ts, src/sim/assign.ts, src/sim/squad.ts, src/sim/cover.ts, src/sim/awareness.ts (squadSees, hearShot), src/sim/tick.ts, src/sim/unit.ts, and on the client side src/client/orders.ts, src/client/lootPanel.ts, src/client/tuning.ts, src/client/settings.ts.
 
 ## 2.1 Agent builds and stats
 
@@ -10,13 +10,13 @@ Every agent built from the Squad sheet has a build: five stats on a 1 to 5 scale
 
 | Stat | Effect per point away from 3 | Value | Marking |
 |---|---|---|---|
-| Aim | hit chance with every weapon (see chapter 3) | 5 points | **fixed** `STAT_EFFECT.aim` (src/content/agents.ts) |
+| Aim | hit chance with every weapon (see chapter 3) | 5 points | **fixed** `STAT_EFFECT.aim` (themes/starter/content/agents.ts) |
 | Speed | running speed | 8 % | **fixed** `STAT_EFFECT.speed` |
 | Sight | view radius for fog of war (tiles) and noticing range for the squad's own sight checks (metres) | 2 tiles / 2 m | **fixed** `STAT_EFFECT.sight` |
 | Toughness | health | 15 hp | **fixed** `STAT_EFFECT.tough` |
 | Strength | carrying capacity | 2 kg on top of a 4 kg base | **fixed** `STAT_EFFECT.carryPer`, `STAT_EFFECT.carryBase` |
 
-The four builds (all **fixed** `AGENT_BUILDS` in src/content/agents.ts):
+The four builds (all **fixed** `AGENT_BUILDS` in themes/starter/content/agents.ts):
 
 | Build | Aim | Speed | Sight | Tough | Strength | Starting kit (first in hand) | Health | Capacity |
 |---|---|---|---|---|---|---|---|---|
@@ -26,22 +26,22 @@ The four builds (all **fixed** `AGENT_BUILDS` in src/content/agents.ts):
 | Heavy | 2 | 2 | 2 | 5 | 4 | SMG, shotgun | 130 | 12 kg |
 
 Rules:
-- Health is the agent unit type's base health, 100 (**fixed** `UNIT_TYPES[0].hp`, src/content/combat.ts), plus 15 per toughness point above 3 (less below). Health and maximum health are both set to this.
+- Health is the agent unit type's base health, 100 (**fixed** `UNIT_TYPES[0].hp`, themes/starter/content/combat.ts), plus 15 per toughness point above 3 (less below). Health and maximum health are both set to this.
 - Capacity in kg = 4 + 2 x strength.
 - Aim adds 5 hit-chance points per point above 3 (scout and heavy -5, marksman +10). The rest of the hit-chance formula is in chapter 3.
 - Sight: the agent's noticing range for the squad's own checks (used by Pursue closing in and by squad link, sections 2.15 and 2.16) is 28 m (**tunable** `agent.spot`, Tuning > Agents > Senses and fighting > "Closes in on enemies within") plus 2 m per sight point above 3: scout 32 m, marksman 30 m, gunner and heavy 26 m. The fog-of-war view radius is 28 tiles (**hard-coded** src/sim/vision.ts, VIEW_TILES) plus 2 tiles per sight point, plus any roof-height bonus.
 - An agent without a build (one added with Settings > Add agent, or a world made without a squad list, as in most tests) is an ordinary operative: 100 health, no stat changes, no weight limit (only the four slots), and a weapon from the agent type's rotation SMG, long rifle, SMG, pistol, handed out by how many agents already exist (**fixed** `UNIT_TYPES[0].weapons`).
 - The squad comes from Settings (`settings.squad`, default one agent of each build with its own kit), edited on the Squad sheet, and applies to the next city. At most 12 agents (**hard-coded** src/sim/spawning.ts, createWorld; and src/client/stage.ts, MAX_AGENTS); members with an unknown build are dropped. Agents start in a block, four to a row, 1 m apart, at the map's spawn point.
-- Every agent starts in Engage stance (**fixed** `DEFAULT_STANCE`, src/content/combat.ts) with every magazine full.
+- Every agent starts in Engage stance (**fixed** `DEFAULT_STANCE`, themes/starter/content/combat.ts) with every magazine full.
 
 Why: decisions.md, 2026-12-13 "Agent builds and loadouts": four builds of 15 points each "so each is good at something and poor at something". The heavy carries the SMG first "so it can fight at range; with the shotgun in hand it walked in alone and died first".
 
-Code: src/content/agents.ts (STAT_EFFECT, AGENT_BUILDS, capacity); src/sim/loadout.ts (applyBuild, buildOf, statDelta, equipNextWeapon); src/sim/spawning.ts (createWorld, makeUnit, addUnit); src/sim/awareness.ts (agentSight, refreshVision).
+Code: themes/starter/content/agents.ts (STAT_EFFECT, AGENT_BUILDS, capacity); src/sim/loadout.ts (applyBuild, buildOf, statDelta, equipNextWeapon); src/sim/spawning.ts (createWorld, makeUnit, addUnit); src/sim/awareness.ts (agentSight, refreshVision).
 
 ## 2.2 Kit, weight and running speed
 
 What an agent carries:
-- Up to 4 weapons (**fixed** `CARRY_MAX`, src/content/combat.ts), no two of the same kind, and no heavier in total than the build's capacity. The weapon in hand is one of them.
+- Up to 4 weapons (**fixed** `CARRY_MAX`, themes/starter/content/combat.ts), no two of the same kind, and no heavier in total than the build's capacity. The weapon in hand is one of them.
 - Weapon weights: pistol 1 kg, SMG 3 kg, long rifle 6 kg, shotgun 4 kg, machine pistol 2 kg (**tunable** `weapon.<id>.kg`, Tuning > Weapons > (weapon) > "Weight", for example `weapon.rifle.kg`).
 - A starting kit is trimmed in order: a weapon is skipped if the index is unknown, it repeats an earlier one, four are already packed, or it would take the total over capacity. The first weapon left is in hand; an empty kit leaves the agent unarmed. The Squad sheet applies the same trim and greys out weapons that would not fit.
 
@@ -205,7 +205,7 @@ Finishing a route: if the last leg was a hold point the agent waits there; it st
 
 Why: decisions.md, 2026-12-15 "Rounded corners": Chris, "Right now they just abruptly pivot and change, go in another direction... sharp corners should be rounded out a little bit." 2026-12-12 "Grid A* now, navmesh later if needed": an 8-way grid with octile A* and smoothing "is enough for a 128 m city block and is easy to make deterministic". 2026-12-12 "Waypoint routes": a stuck unit re-routes to its current leg and keeps the rest; a unit crowded at an intermediate waypoint skips on.
 
-Code: src/content/movement.ts (TURNS); src/sim/movement.ts (routeUnit, appendLeg, rerouteKeepingLegs, moveUnit, turnReach, roundCorner, plainGround, updateLayer, separate, pushOutOfWalls, checkProgress, skipCrowdedWaypoint, finishRoute); src/sim/path.ts (findPath, smoothPath, pathLength); src/sim/tick.ts (stepWorld).
+Code: themes/starter/content/movement.ts (TURNS); src/sim/movement.ts (routeUnit, appendLeg, rerouteKeepingLegs, moveUnit, turnReach, roundCorner, plainGround, updateLayer, separate, pushOutOfWalls, checkProgress, skipCrowdedWaypoint, finishRoute); src/sim/path.ts (findPath, smoothPath, pathLength); src/sim/tick.ts (stepWorld).
 
 ## 2.6 Stop
 
@@ -250,12 +250,12 @@ A stance order sets the stance of every listed agent (other kinds are ignored, a
 |---|---|---|---|---|---|
 | speed | movement speed, % of full | 70 % | 100 % | 100 % | **tunable** `stance.<id>.speed`, Tuning > Agents > Stances > "(Stance): speed" |
 | noticed | how far enemies notice the agent, % of their range (chapters 4, 5) | 45 % | 100 % | 125 % | **tunable** `stance.<id>.noticed`, Tuning > Agents > Stances > "(Stance): noticed from" |
-| fireAtWill | fires at enemies on its own; false holds fire even when shot at | no | yes | yes | **fixed** `STANCES.fireAtWill` (src/content/combat.ts) |
+| fireAtWill | fires at enemies on its own; false holds fire even when shot at | no | yes | yes | **fixed** `STANCES.fireAtWill` (themes/starter/content/combat.ts) |
 | chase | goes after enemies: closes on gang members the squad sees when idle, and bounds toward a target beyond its gun's best range | no | no | yes | **fixed** `STANCES.chase` |
 | seekCover | in a fight, steps into nearby cover when standing in the open | no | yes | yes | **fixed** `STANCES.seekCover` |
 | leash | how far from its post the agent may move on its own, for cover or a shot; 0 is no limit | 5 m | 5 m | none | **tunable** `stance.<id>.leash`, Tuning > Agents > Stances > "(Stance): strays from its spot" |
 | runOver | who a driver in this stance runs over (chapter 6) | 0 | 1 | 2 | **tunable** `stance.<id>.runOver`, Tuning > Agents > Stances > "(Stance): runs people over" |
-| carry | how the gun is carried at rest, and so how long before a first shot (chapter 3, Bringing a gun to bear) | put away | low ready | up | **fixed** `STANCES.carry` (src/content/combat.ts) |
+| carry | how the gun is carried at rest, and so how long before a first shot (chapter 3, Bringing a gun to bear) | put away | low ready | up | **fixed** `STANCES.carry` (themes/starter/content/combat.ts) |
 
 What each stance does in practice:
 - Covert never picks a target on its own, even when shot at. It fires only at an attack order's target, at anything in a Fire here zone, or, on Guard, at enemies inside the guarded ring (sections 2.9, 2.10). It never takes cover, never helps a squadmate, never closes in, and does not turn to gunfire. It still walks back to its post once things are calm (section 2.17).
@@ -266,7 +266,7 @@ The Covert leash is never used: Covert neither seeks cover nor helps, which are 
 
 Why: decisions.md, 2026-12-14 "Covert, Engage, Pursue; agents go back to their post": "Chris: under fire, Ready agents chased and strayed far from where he had put them." The leash comment in combat.ts: "Keeps an agent near where the player put it (Chris, 2026-12-14: agents under fire strayed far from where he had placed them)". fighting.ts: "covert: hold fire even when shot at (Chris, 2026-12-14: a covert agent never answers fire or breaks cover on its own), except at enemies inside an area you were told to guard". The stance replaced the 2026-12-12 Covert/Ready/Aggressive set.
 
-Code: src/content/combat.ts (STANCES, DEFAULT_STANCE); src/sim/loadout.ts (setStance); src/sim/orders.ts (case 'stance'); src/sim/fighting.ts (pickTarget); src/sim/squad.ts (agentThink, assistThink); src/client/orders.ts (setStance).
+Code: themes/starter/content/combat.ts (STANCES, DEFAULT_STANCE); src/sim/loadout.ts (setStance); src/sim/orders.ts (case 'stance'); src/sim/fighting.ts (pickTarget); src/sim/squad.ts (agentThink, assistThink); src/client/orders.ts (setStance).
 
 ## 2.9 Attack order
 
@@ -331,7 +331,7 @@ Who can take a gun (fixed rule): the agent has a free slot (fewer than 4 guns), 
 
 Taking a gun: it goes into the agent's kit with its rounds; if the agent was unarmed it goes into its hand; the agent's top speed is recomputed for the new weight (section 2.2).
 
-Each tick, after combat, for each living agent on foot, every gun within 1.2 m (**fixed** `PICKUP_REACH`, src/content/combat.ts) that it can take is picked up if it is the gun the agent was sent for, on its pick-up list, or auto pick-up is on (**setting** "Settings > Pick up guns by walking over them (off: only what you send agents for, next city)" (`settings.autoPickup`, default on); **world option** `opts.autoPickup`, sim default on). Walking over guns does not stop a move.
+Each tick, after combat, for each living agent on foot, every gun within 1.2 m (**fixed** `PICKUP_REACH`, themes/starter/content/combat.ts) that it can take is picked up if it is the gun the agent was sent for, on its pick-up list, or auto pick-up is on (**setting** "Settings > Pick up guns by walking over them (off: only what you send agents for, next city)" (`settings.autoPickup`, default on); **world option** `opts.autoPickup`, sim default on). Walking over guns does not stop a move.
 
 Fetching:
 - When the agent picks up the gun it was sent for, it stops, its post becomes where it stands, and it goes on with its list.
@@ -402,7 +402,7 @@ A spot counts as taken if any other living non-civilian stands within 0.8 m of i
 
 Stepping into cover:
 - Tried once a second, only if the agent's own tile has no cover against the enemy.
-- Looks at every walkable tile within 4 tiles each way (**fixed** `COVER_SEEK_TILES`, src/content/combat.ts) that has cover against the enemy and, if a shot is needed, is within reach of the agent's longest gun with a clear line of fire to the enemy.
+- Looks at every walkable tile within 4 tiles each way (**fixed** `COVER_SEEK_TILES`, themes/starter/content/combat.ts) that has cover against the enemy and, if a shot is needed, is within reach of the agent's longest gun with a clear line of fire to the enemy.
 - With a leash, only tiles whose centre is within the leash of the agent's post count.
 - Score: 100 per cover level, less 10 per tile of sideways distance and 10 per tile of forward distance. Best score wins.
 - Route allowance: 7 m (the search range plus 3 tiles).
@@ -416,7 +416,7 @@ Shot-seeking (squad link help in Engage; section 2.15):
 
 Pursue bounds (a Pursue agent standing still with a target further off than the best range of the gun in hand):
 - Best range: pistol 12 m, SMG 10 m, long rifle 28 m, shotgun 7 m, machine pistol 8 m (**tunable** `weapon.<id>.effective`, Tuning > Weapons > (weapon) > "Best range").
-- Tried once a second. Looks at every walkable tile within 6 tiles each way (**fixed** `ADVANCE_TILES`, src/content/combat.ts) that is at least 2 m closer to the target than the agent is now and no closer than half the best range.
+- Tried once a second. Looks at every walkable tile within 6 tiles each way (**fixed** `ADVANCE_TILES`, themes/starter/content/combat.ts) that is at least 2 m closer to the target than the agent is now and no closer than half the best range.
 - Score: 100 per cover level against the target, plus 50 for a clear line of fire to it, plus 15 per metre gained (ground gained only counts down to the best range), less 5 per metre from where the agent stands.
 - Route allowance: 10 m (the search range plus 4 tiles).
 - If no tile works (or its route is too long): head straight for the point on the line to the target at 80 % of the best range, with a route allowance of twice the current distance.

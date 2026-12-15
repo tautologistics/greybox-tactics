@@ -2,8 +2,8 @@
 // attack, duty, loot, stance, grenades, placing test units) and the issue() entry point
 // that logs every command for replay.
 
-import { DUTY, PICKUP_REACH } from '../content/combat.ts';
-import { PAINT_POLICE, VEHICLE } from '../content/vehicles.ts';
+import { DUTY, PICKUP_REACH } from '#theme/content/combat.ts';
+import { PAINT_POLICE, VEHICLE } from '#theme/content/vehicles.ts';
 import { addEvent } from './civilians.ts';
 import type { Command, DutyCmd, HoldCmd, LootCmd, PlaceCmd } from './commands.ts';
 import { crewCar } from './emergency.ts';

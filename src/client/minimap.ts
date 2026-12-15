@@ -14,8 +14,8 @@ const DISTRICT_RGB = [
   [16, -4, -14],
   [8, 6, -16],
 ];
-import { EVENT_KINDS } from '../content/events.ts';
-import { ZONE } from '../content/combat.ts';
+import { EVENT_KINDS } from '#theme/content/events.ts';
+import { ZONE } from '#theme/content/combat.ts';
 import { incidentView, FOG_MODES, type FogMode, intelShown, unitKnown, zoneShown } from './visibility.ts';
 
 import { SUBGROUP_COLORS } from './groups.ts';

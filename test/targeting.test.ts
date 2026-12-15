@@ -2,7 +2,7 @@
 // sight, a squadmate's for agents, or aiming at it), and a fresh choice once a
 // second whatever the gun's rate of fire.
 import { describe, expect, it } from 'vitest';
-import { WEAPONS } from '../src/content/combat.ts';
+import { WEAPONS } from '#theme/content/combat.ts';
 import { createWorld, type GameMap } from '../src/sim/index.ts';
 import { pickTarget } from '../src/sim/fighting.ts';
 import { HOSTILE, type Unit } from '../src/sim/unit.ts';

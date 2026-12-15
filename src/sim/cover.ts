@@ -1,8 +1,8 @@
 // Cover: how much a wall or low obstacle protects someone from a shooter, the
 // hit chance that results, and finding a covered spot nearby in a fight.
 
-import { STAT_EFFECT } from '../content/agents.ts';
-import { ADVANCE_TILES, CLOSE_RANGE, COVER_PENALTY, COVER_SEEK_TILES, HEIGHT, LOOKOUT, NERVE, SUPPRESS, WEAPONS } from '../content/combat.ts';
+import { STAT_EFFECT } from '#theme/content/agents.ts';
+import { ADVANCE_TILES, CLOSE_RANGE, COVER_PENALTY, COVER_SEEK_TILES, HEIGHT, LOOKOUT, NERVE, SUPPRESS, WEAPONS } from '#theme/content/combat.ts';
 import { hasHighGround, fireLine, floorOf } from './lineOfFire.ts';
 import { longestReach, statDelta } from './loadout.ts';
 import { type GameMap, TILE, isBlocked, isOpaque, tileCenter, tileOf } from './map.ts';

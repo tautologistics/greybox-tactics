@@ -85,7 +85,7 @@ Rules the simulation code keeps:
 - No `Math.random`, clock or date reads.
 - No DOM, window or rendering library in the simulation.
 
-The purity rule is enforced by a test that reads every file in src/sim and src/content (with `//` comments stripped) and fails if any of these appear: `Math.random`, `Date.now`, `new Date`, `performance.now`, `Math.sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `exp`, `log`, `pow`, `cbrt`, `hypot`, the words `document` or `window`, or an import from `three`. `Math.sqrt` is allowed only because the integer square root corrects its result.
+The purity rule is enforced by a test that reads every file in src/sim and themes/starter/content (with `//` comments stripped) and fails if any of these appear: `Math.random`, `Date.now`, `new Date`, `performance.now`, `Math.sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `exp`, `log`, `pow`, `cbrt`, `hypot`, the words `document` or `window`, or an import from `three`. `Math.sqrt` is allowed only because the integer square root corrects its result.
 
 Random numbers come from seeded generators (xoshiro128**, four 32-bit words of state, seeded through a splitmix-style mixer; an all-zero state is forced to non-zero). A random integer in [0, n) is the next 32-bit output modulo n. Each stream is independent:
 
@@ -138,37 +138,52 @@ Why: the hash exists for "replays, tests and desync checks" (decisions 2026-12-1
 
 Code: src/sim/snapshot.ts (hashWorld), src/sim/math.ts (Hasher).
 
+## The theme
+
+The engine holds no design values of its own. Every number, table and name it plays with (weapons, unit types, stances, agent builds, crowds, cars, timings) comes from one theme, loaded when the game is built. The starter theme (themes/starter) is the default; `THEME=<name or folder>` at build time loads another. A theme must export the same modules and names as the starter. A new tunable or table value is added to the starter theme in the same change.
+
+A theme's stamp is its id, its version and a hash of all its values. The hash is a 32-bit FNV-1a over the theme's content as JSON, worked out at the moment it is taken, so it includes any Tuning panel changes made since start.
+
+Why (decisions.md, 2026-12-15 "Starter theme is the default; the engine has no values of its own"): Chris: "The current set of... parameters... can be used as a starter theme. And the starter becomes the default, because obviously a theme has to be loaded for the engine to have anything to do. Having defaults or placeholders baked directly into the engine, I don't know that makes sense." and "any new parameters that we do introduce, we'll also make sure we need to mirror them into the starter theme so that they're complete."
+
+Code: themes/starter/index.ts (THEME), src/sim/theme.ts (themeStamp, checkThemeStamp), package.json ("imports": `#theme/*`), tools/build.mjs (THEME).
+
 ## Snapshots and restore
 
 A snapshot is a JSON copy of the world's state that can be restored later and run on identically.
 
 Saved: the world options, tick, world random stream, all units, incidents, id counters, explored and visible tiles (packed 32 per number), squad-hurt tick, dropped weapons, police squads and dispatches, group counters, the mission, the command log and queue, vehicles, the traffic stream, awareness records, zones, wanted state, gang word, gang backup, postures and emergency calls.
 
+Saved too: the theme's stamp (see "The theme").
+
 Not saved, because they are rebuilt: the map (regenerated from the seed, size and railway option, which gives the same city), recent shots and diagnostic counters (start empty), and the vision version number (starts at 0).
 
 On restore:
 
-1. The map is generated again from `opts.seed`, `opts.size` (128 if missing) and `opts.rail` (off if missing).
-2. Fields missing from older saves get their default values, for every unit field, world field and world option (for example police on/off, dispatch on, mission off, level 0, traffic 0, arrivals and emergency services off, hideouts 0, auto pick-up on, size 128).
-3. Parked cars: the fresh map has the generated parked cars stamped into it. If the snapshot has vehicles, those generated cars are lifted out of the map, the saved vehicles replace them, and every saved car that is parked is stamped back in where it now stands. A snapshot with no vehicles keeps the freshly generated parked cars.
-4. Explored and visible tiles are unpacked. If the snapshot has none, the squad's sight is recomputed once from the tiles of every agent (living or not), from ground level and with the plain 28-tile radius.
+1. A snapshot with a theme stamp is refused (an error) if the stamp's theme id differs from the loaded theme's, or if its hash differs (the same theme with different values, for example other Tuning changes). A snapshot from before themes has no stamp and is let through.
+2. The map is generated again from `opts.seed`, `opts.size` (128 if missing) and `opts.rail` (off if missing).
+3. Fields missing from older saves get their default values, for every unit field, world field and world option (for example police on/off, dispatch on, mission off, level 0, traffic 0, arrivals and emergency services off, hideouts 0, auto pick-up on, size 128).
+4. Parked cars: the fresh map has the generated parked cars stamped into it. If the snapshot has vehicles, those generated cars are lifted out of the map, the saved vehicles replace them, and every saved car that is parked is stamped back in where it now stands. A snapshot with no vehicles keeps the freshly generated parked cars.
+5. Explored and visible tiles are unpacked. If the snapshot has none, the squad's sight is recomputed once from the tiles of every agent (living or not), from ground level and with the plain 28-tile radius.
 
 A test runs a world for 300 ticks, snapshots and restores it, checks the hashes match, then runs both on for 500 ticks and checks again.
 
 The client has no save or load of snapshots; they are used by tests and tools.
 
-Code: src/sim/snapshot.ts (snapshot, restore), src/sim/vision.ts (packBits, unpackBits), test/sim.test.ts ("snapshot and restore mid-run continues identically").
+Code: src/sim/snapshot.ts (snapshot, restore), src/sim/theme.ts (checkThemeStamp), src/sim/vision.ts (packBits, unpackBits), test/sim.test.ts ("snapshot and restore mid-run continues identically").
 
 ## Replays
 
-A replay is the world options, the number of ticks run, a copy of the command log, and the world hash at the end.
+A replay is the theme's stamp, the world options, the number of ticks run, a copy of the command log, and the world hash at the end.
+
+- A replay whose stamp names another theme, or the same theme with different values, is refused before it runs, the same way as a snapshot. A replay from before themes has no stamp and runs as before.
 
 - Running a replay creates a new world from the options, puts the logged commands in the queue, and steps until the tick count is reached. Each command is applied at the start of its own tick (see "Commands").
 - A test checks that a replay of a scripted 1000-tick run (moves, a queued waypoint, events, stance changes and an attack order with gangs, police and a mission) gives the recorded hash, and that two identical runs give the same hash while a different seed gives a different one.
 - In the game, Settings > "Copy replay" copies the replay as text to the clipboard. If any Tuning panel values differ from their defaults, they are added under `tuning`.
 - The command-line tool (`tools/sim-cli.ts replay <file>`) re-runs a replay and reports MATCH or DESYNC against the recorded hash.
 
-Unclear from the code: the replay runner and the command-line tool do not apply the `tuning` values that a copied replay carries, so a replay made with changed tuning reports DESYNC there. A replay also records the tuning in force when it was copied, not when each value was changed during the run.
+Unclear from the code: the replay runner and the command-line tool do not apply the `tuning` values that a copied replay carries, so a replay made with changed tuning is refused there (its theme hash differs; before themes it reported DESYNC). A replay also records the tuning in force when it was copied, not when each value was changed during the run.
 
 Why: "A replay is the seed plus every order with its tick. The sim is deterministic, so the same replay plays out identically." (in-game help, src/client/index.html). City size stayed a world option with a sim default of 128 m "so old replays match" (decisions 2026-12-12, Bigger default city and sight). Map generation changes make old replays play on a different city (decisions 2026-12-12, Cover model: "replays from before this commit play on a different city").
 
@@ -546,7 +561,7 @@ Who looks: every agent with health above 0, including agents riding in a car or 
 How far: each agent sees a disc of 28 tiles (28 m) radius (**hard-coded** `VIEW_TILES` 28, src/sim/vision.ts), plus:
 
 - **Height**: one extra tile per 1 m of floor height (**tunable** `HEIGHT.viewPer`, Tuning > Everyone > High ground > "One extra tile of sight per", default 10 dm), at most 16 extra tiles (**tunable** `HEIGHT.viewMax`, Tuning > Everyone > High ground > "Most extra sight", default 16). Floor height is the roof, footbridge or platform's height, or the railway's height for a train rider, otherwise 0.
-- **Eyesight**: 2 tiles per point of the agent's sight stat above 3, or minus 2 per point below (**fixed** `STAT_EFFECT.sight` 2, src/content/agents.ts; the stat is **fixed** `AGENT_BUILDS[].stats.sight`, src/content/agents.ts). An agent without a build counts as 3.
+- **Eyesight**: 2 tiles per point of the agent's sight stat above 3, or minus 2 per point below (**fixed** `STAT_EFFECT.sight` 2, themes/starter/content/agents.ts; the stat is **fixed** `AGENT_BUILDS[].stats.sight`, themes/starter/content/agents.ts). An agent without a build counts as 3.
 
 | Agent build | Sight stat | Sight on the ground |
 |---|---|---|
@@ -575,14 +590,14 @@ Why: "Vision (visible now, explored ever) is computed in the deterministic sim a
 
 Unclear from the code: decisions 2026-12-13 (Vehicles v1) says riders "are skipped by vision"; the squad's sight still counts agents riding in cars and on trains as viewers, so this most likely means riders cannot be spotted or targeted, not that they cannot see.
 
-Code: src/sim/awareness.ts (refreshVision), src/sim/vision.ts (updateVision, castSightRay, VIEW_TILES), src/sim/lineOfFire.ts (floorOf, viewBonus), src/sim/loadout.ts (statDelta), src/content/combat.ts (HEIGHT), src/content/agents.ts (STAT_EFFECT, AGENT_BUILDS).
+Code: src/sim/awareness.ts (refreshVision), src/sim/vision.ts (updateVision, castSightRay, VIEW_TILES), src/sim/lineOfFire.ts (floorOf, viewBonus), src/sim/loadout.ts (statDelta), themes/starter/content/combat.ts (HEIGHT), themes/starter/content/agents.ts (STAT_EFFECT, AGENT_BUILDS).
 
 ## Line of sight between two tiles
 
 A separate test answers "can this tile see that one", used for spotting and for fire lines (the combat, gangs and police chapters say where).
 
 - **Both units on the ground at eye height** (neither on a roof or train): a straight grid line between the two tiles is clear if no tile strictly between them is opaque or off the map. Any opaque tile blocks, including rubble.
-- **Either end raised**: the line rises or falls from one eye height to the other (eye height is 1.7 m above each unit's floor, **fixed** `HEIGHT.eye` 17 dm, src/content/combat.ts). At each step between the ends, the sight height is worked out by straight interpolation (truncated); an opaque tile blocks if it is at least as tall as the sight height there. Off-map tiles block.
+- **Either end raised**: the line rises or falls from one eye height to the other (eye height is 1.7 m above each unit's floor, **fixed** `HEIGHT.eye` 17 dm, themes/starter/content/combat.ts). At each step between the ends, the sight height is worked out by straight interpolation (truncated); an opaque tile blocks if it is at least as tall as the sight height there. Off-map tiles block.
 - The start and end tiles never block.
 - Like squad sight, the line can pass diagonally between two tiles that touch only at a corner.
 

@@ -1,0 +1,20 @@
+# Themes
+
+A theme is everything the engine plays with but does not define: every design number,
+table and name (weapons, unit types, stances, agent builds, crowds, cars, timings), and
+later the animation data, look and sound. The engine has no values of its own, so a build
+always loads exactly one theme.
+
+- `starter/` is the default theme: the values the graybox prototype is tuned with.
+- Engine code reads theme data only through the `#theme/...` import. package.json points
+  it at `themes/starter`; `THEME=<name> npm run build` loads `themes/<name>`, and
+  `THEME=<folder>` loads a theme kept anywhere else.
+- A theme must export the same modules and names as `starter/` (see `starter/index.ts`).
+  Its files import nothing outside their own folder (test/themeBoundary.test.ts).
+- A new tunable or table value goes into the starter theme in the same change, so the
+  starter is always complete.
+- Saves and replays record the theme's id and a hash of its values, and refuse to load
+  under a different theme or different values.
+
+Licence: to be set (the plan suggests PolyForm Noncommercial 1.0.0 for theme code and
+data and CC BY-NC 4.0 for theme assets; commercial use needs a licence from Chris).

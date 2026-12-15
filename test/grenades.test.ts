@@ -4,7 +4,7 @@
 // banking off walls and bouncing off walls, cars and people as they roll,
 // and grenades surviving a save.
 import { describe, expect, it } from 'vitest';
-import { FLASH, GRENADE, SMOKE } from '../src/content/combat.ts';
+import { FLASH, GRENADE, SMOKE } from '#theme/content/combat.ts';
 import { gangThrow, grenadeStep, landingSpot, rollOn, rollTo } from '../src/sim/grenades.ts';
 import { ONE } from '../src/sim/math.ts';
 import { clearLine, fireClear } from '../src/sim/lineOfFire.ts';

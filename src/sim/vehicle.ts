@@ -4,7 +4,7 @@
 // Routes and driving live in roadNetwork.ts and driving.ts. Pure integer maths,
 // like the rest of the sim.
 
-import { VEHICLE } from '../content/vehicles.ts';
+import { VEHICLE } from '#theme/content/vehicles.ts';
 import { planDrive } from './driving.ts';
 import { CAR_HEIGHT, type GameMap, TILE, nearestWalkable, tileCenter, tileOf } from './map.ts';
 import { ONE, dist } from './math.ts';

@@ -2,9 +2,9 @@
 // squads to a scene, holding a cordon, hunting wanted agents, and leaving once
 // it is quiet.
 
-import { AWARE, GANG, PACE, POLICE_AWARE, POLICE_CROWD, POLICE_HEAT, POLICE_RESPONSE, STANCES } from '../content/combat.ts';
-import { EVENT_KINDS } from '../content/events.ts';
-import { PAINT_POLICE, VEHICLE } from '../content/vehicles.ts';
+import { AWARE, GANG, PACE, POLICE_AWARE, POLICE_CROWD, POLICE_HEAT, POLICE_RESPONSE, STANCES } from '#theme/content/combat.ts';
+import { EVENT_KINDS } from '#theme/content/events.ts';
+import { PAINT_POLICE, VEHICLE } from '#theme/content/vehicles.ts';
 import { alertGroup, heatOf } from './awareness.ts';
 import { addEvent } from './civilians.ts';
 import { COVERT, rushIn, seekCover } from './cover.ts';

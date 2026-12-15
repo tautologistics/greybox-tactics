@@ -2,8 +2,8 @@
 // walking along them each tick, staying on the right floor, keeping people from
 // overlapping or clipping walls, and noticing when someone is stuck.
 
-import { CROWD } from '../content/crowd.ts';
-import { TURNS } from '../content/movement.ts';
+import { CROWD } from '#theme/content/crowd.ts';
+import { TURNS } from '#theme/content/movement.ts';
 import { hungarian } from './assign.ts';
 import { LEG, type MoveCmd } from './commands.ts';
 import { type Formation, legalizeSlots, placeSlots, slotOffsets } from './formation.ts';

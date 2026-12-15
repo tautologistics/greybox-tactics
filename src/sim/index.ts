@@ -2,6 +2,7 @@
 // through this file, so anything left out here stays internal to the sim.
 export * from './math.ts';
 export { setPost } from './unit.ts';
+export { themeStamp, checkThemeStamp, type ThemeStamp } from './theme.ts';
 export * from './rng.ts';
 export * from './nerve.ts';
 export * from './map.ts';

@@ -2,8 +2,8 @@
 // explosions they see or hear (fleeing, backing off, gathering to look), and
 // the events (gunfire, alarms, sirens) that drive those reactions.
 
-import { CROWD } from '../content/crowd.ts';
-import { EVENT_KINDS, type EventKind } from '../content/events.ts';
+import { CROWD } from '#theme/content/crowd.ts';
+import { EVENT_KINDS, type EventKind } from '#theme/content/events.ts';
 import { VIEW_MM, hostilesHear } from './awareness.ts';
 import { ROAD_PERIOD, ROAD_WIDTH, TILE, isBlocked, isRoad, tileCenter, tileOf } from './map.ts';
 import { ONE, dist, idiv, normalize } from './math.ts';

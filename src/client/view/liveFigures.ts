@@ -34,7 +34,7 @@
 // (agents first), and the MAX_BODIES nearest dead; the rest stay boxes.
 
 import * as THREE from 'three';
-import { WEAPONS } from '../../content/combat.ts';
+import { WEAPONS } from '#theme/content/combat.ts';
 import type { Unit, World } from '../../sim/index.ts';
 import { AGENT, DRIVEN, HOSTILE, ONE, POLICE, TICK_HZ, tileOf, type Vehicle } from '../../sim/index.ts';
 import { raiseTicks } from '../../sim/fighting.ts';

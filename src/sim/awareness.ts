@@ -2,9 +2,9 @@
 // how much gangs have noticed the squad (heat), and how alerts spread through a
 // gang.
 
-import { STAT_EFFECT } from '../content/agents.ts';
-import { AWARE, POLICE_AWARE, REACTION, SQUAD_LINK, STANCES, UNIT_TYPES, ZONE } from '../content/combat.ts';
-import type { EventKind } from '../content/events.ts';
+import { STAT_EFFECT } from '#theme/content/agents.ts';
+import { AWARE, POLICE_AWARE, REACTION, SQUAD_LINK, STANCES, UNIT_TYPES, ZONE } from '#theme/content/combat.ts';
+import type { EventKind } from '#theme/content/events.ts';
 import { senseIncident } from './civilians.ts';
 import { COVERT } from './cover.ts';
 import { wantedLevel } from './police.ts';

@@ -15,11 +15,11 @@
 // (smoke.ts). All integer arithmetic: positions in mm, heights
 // in decimetres.
 
-import { HEIGHT } from '../content/combat.ts';
+import { HEIGHT } from '#theme/content/combat.ts';
 import { rangeAt } from './cover.ts';
 import { longestReach } from './loadout.ts';
 import { CAR_HEIGHT, type GameMap, isBlocked, layerHeight, TILE, tileCenter, tileOf } from './map.ts';
-import { VEHICLE } from '../content/vehicles.ts';
+import { VEHICLE } from '#theme/content/vehicles.ts';
 import { dist, idiv, normalize, ONE } from './math.ts';
 import { gangRecognises } from './gangs.ts';
 import { pinned } from './nerve.ts';

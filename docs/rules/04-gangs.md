@@ -2,7 +2,7 @@
 
 This chapter covers the hostile gang squads: how they are placed and numbered, how they patrol, post lookouts and hold hideouts, how they notice the player's agents through a per-squad awareness meter, what sets a squad off, how it hunts, gives up and cools down, how word and backup spread between gangs, and how gangs and police treat each other. The police's own meter and behaviour are in chapter 5; this chapter mentions police only where the code is shared.
 
-Source: `src/sim/gangs.ts`, `src/sim/awareness.ts`, `src/sim/mission.ts` (zones), `src/sim/spawning.ts` (placing squads and lookouts), `src/sim/lineOfFire.ts` (who is an enemy), `src/sim/fighting.ts` (hits that alert), `src/sim/police.ts` (gang and police relations), `src/content/combat.ts` (AWARE, GANG, GANG_WORD, ZONE, LOOKOUT, PACE, REACTION), `src/content/vehicles.ts` (GANG_BACKUP), `src/client/tuning.ts`, `src/client/status.ts`.
+Source: `src/sim/gangs.ts`, `src/sim/awareness.ts`, `src/sim/mission.ts` (zones), `src/sim/spawning.ts` (placing squads and lookouts), `src/sim/lineOfFire.ts` (who is an enemy), `src/sim/fighting.ts` (hits that alert), `src/sim/police.ts` (gang and police relations), `themes/starter/content/combat.ts` (AWARE, GANG, GANG_WORD, ZONE, LOOKOUT, PACE, REACTION), `themes/starter/content/vehicles.ts` (GANG_BACKUP), `src/client/tuning.ts`, `src/client/status.ts`.
 
 ## Gang squads and group numbers
 
@@ -24,7 +24,7 @@ Placing the city's squads, when the city is built:
 - Squads are four strong (**hard-coded**, src/sim/spawning.ts, spawnHostiles). The last squad is smaller if the count is not a multiple of four.
 - Each squad stands at a different road crossing at least 45 m from where the agents start (**hard-coded**, src/sim/spawning.ts, spawnHostiles), picked at random from the city's seed. Members stand at the four corners 0.9 m from the crossing's centre. If crossings run out, no more squads are made.
 - Each member starts idle for a random 2 to 12 s (40 to 239 ticks) (**hard-coded**, src/sim/spawning.ts, spawnHostiles), so squads do not all set off at once.
-- Health is 80 (**tunable** `gang.hp`, Tuning > Gangs > Fighting > "Health", next city). Weapons are handed out in turn as hostiles are made: pistol, machine pistol, machine pistol, shotgun (**fixed** `UNIT_TYPES[1].weapons` (src/content/combat.ts)).
+- Health is 80 (**tunable** `gang.hp`, Tuning > Gangs > Fighting > "Health", next city). Weapons are handed out in turn as hostiles are made: pistol, machine pistol, machine pistol, shotgun (**fixed** `UNIT_TYPES[1].weapons` (themes/starter/content/combat.ts)).
 - All hostiles start with a top speed of 4.4 m/s (220 mm per tick, **hard-coded** `AGENT_SPEED`, src/sim/unit.ts) until a patrol order slows them.
 
 The mission (**setting** "Settings > Mission (eliminate and extract)" (`settings.mission`, default on); **world option** `opts.mission`, default off) adds a target with 150% health plus 3 guards in group 900 (**hard-coded** `TARGET_HP_PCT`, `MISSION_GUARDS`, src/sim/worldState.ts). They are placed after the street squads. The mission itself is described in its own chapter; for this chapter what matters is that group 900 always has a guarded zone (see Guarded zones) and is always watchful (see Noticing agents).
@@ -98,7 +98,7 @@ When the city is built (only with **setting** "Settings > Rooftop lookouts (ever
 1. The hostile groups present (the street squads and, if the mission is on, group 900) are sorted by number.
 2. Every 2nd group in that list, starting with the first, gets a lookout (**tunable** `LOOKOUT.every`, Tuning > Gangs > Lookouts > "One lookout per this many squads", next city; 1 gives every squad one). Group 900 sorts last, so whether the target's guards get one depends on how many street squads there are.
 3. The lookout goes on the nearest roof tile to the squad's first member, within 28 tiles (28 m) in each direction (**tunable** `LOOKOUT.reach`, Tuning > Gangs > Lookouts > "Roof search radius", next city), on a roof at least 4 m high (40 dm, **tunable** `LOOKOUT.minHeight`, Tuning > Gangs > Lookouts > "Lowest roof used", next city). Raised walkways do not count, and only one lookout goes on any one roof. If no roof qualifies, that group gets no lookout.
-4. It carries a machine pistol only (**fixed** `LOOKOUT.weapon` (src/content/combat.ts), weapon 4), faces its squad's starting point, and has a top speed of the patrol pace. Being alerted raises it to 4.4 m/s like any hostile, and standing down does not lower it again for a lookout.
+4. It carries a machine pistol only (**fixed** `LOOKOUT.weapon` (themes/starter/content/combat.ts), weapon 4), faces its squad's starting point, and has a top speed of the patrol pace. Being alerted raises it to 4.4 m/s like any hostile, and standing down does not lower it again for a lookout.
 5. Its post is where it was placed.
 
 How a lookout behaves:
@@ -207,7 +207,7 @@ Code: src/sim/gangs.ts hostileWatch, gangReach, gangRecognises, gangDistracted; 
 
 Each hostile squad (group) has one awareness record, made the first time it is needed. It holds the meter (0 to 1000), the tick it last saw the agents, where, the tick a look last fed the meter, and when it last passed word. Police squads keep records of the same shape (chapter 5).
 
-Thresholds, in meter points (the top of the meter is 1000, **fixed** `AWARE.max` (src/content/combat.ts), not in the Tuning panel):
+Thresholds, in meter points (the top of the meter is 1000, **fixed** `AWARE.max` (themes/starter/content/combat.ts), not in the Tuning panel):
 
 | Level | Meter | Meaning |
 |---|---|---|
@@ -290,7 +290,7 @@ Code: src/sim/awareness.ts alertGroup; src/sim/fighting.ts applyDamage, shoot, f
 
 When an event with a fear radius above 0 happens (an incident: gunfire, an explosion and so on), every living hostile that is not alerted and is within 60% of the event's hearing distance (**hard-coded**, src/sim/awareness.ts, hostilesHear) sets its squad off at the event, without knowing the agents.
 
-| Event | Hearing distance (**fixed** `EVENT_KINDS[].hear` (src/content/events.ts)) | Gangs react within |
+| Event | Hearing distance (**fixed** `EVENT_KINDS[].hear` (themes/starter/content/events.ts)) | Gangs react within |
 |---|---|---|
 | Gunfire | 70 m | 42 m |
 | Explosion | 130 m | 78 m |
@@ -312,7 +312,7 @@ An alerted (non-lookout) hostile, each tick:
 1. If it has a target it can hit: it refreshes its last-seen point and alert time from the target.
    - If its nerve is 80 or more and it is more than 4 m from the target, it charges: it keeps running at the target, firing as it goes (chapter 3, Nerve), and skips the rest of this step.
    - If it is stepping into cover (chasing state 2), it keeps going; once stopped, it clears that state.
-   - Otherwise it stops if moving, and, unless its nerve is 80 or more (it takes no cover, chapter 3, Nerve), steps into nearby cover within 4 tiles (hostiles seek cover is **fixed** `HOSTILES_SEEK_COVER` (src/content/combat.ts), true; distance **fixed** `COVER_SEEK_TILES`).
+   - Otherwise it stops if moving, and, unless its nerve is 80 or more (it takes no cover, chapter 3, Nerve), steps into nearby cover within 4 tiles (hostiles seek cover is **fixed** `HOSTILES_SEEK_COVER` (themes/starter/content/combat.ts), true; distance **fixed** `COVER_SEEK_TILES`).
 2. If moving: carries on.
 3. Gives up if no alert update has come for longer than the hunt time: 25 s (`GANG.search`), or 50 s for a zone squad (`ZONE.huntPct`). It stops being alerted, its top speed drops to the patrol pace, and it idles a random 3 to 8 s (60 to 159 ticks, **hard-coded**, src/sim/gangs.ts, hostileThink) before patrolling again. Members give up one by one, each on its own alert time.
 4. If it is pinned down (suppression at 60 or more for nerve 50, **tunable** `SUPPRESS.pin`, Tuning > Everyone > Suppression > "Pinned down at"; the threshold moves with nerve, chapter 3, Nerve), or its nerve is 20 or less (**tunable** `NERVE.holdBack`), it holds where it is. While it holds behind cover it still looks out for a shot now and then (chapter 3, Out from cover), unless pinned.
@@ -413,7 +413,7 @@ Every 0.5 s (10 ticks):
 3. A lead and no timer running: the timer is set for 45 s from now.
 4. Timer reached: the next timer is set 45 s on (this happens even if no car can be found below, so a failed call waits a full interval).
 5. The new squad gets group number `nextGang` (901, 902 and so on; see Gang squads).
-6. By train if a train on the map still has to stop at a platform within 30 m of the lead's last-seen point (**fixed** `RAIL_RIDE.arriveNear` (src/content/vehicles.ts)). They ride to that platform, get off and walk to the point.
+6. By train if a train on the map still has to stop at a platform within 30 m of the lead's last-seen point (**fixed** `RAIL_RIDE.arriveNear` (themes/starter/content/vehicles.ts)). They ride to that platform, get off and walk to the point.
 7. Otherwise by car: a gang car (purple) starts on a road about 70 m away (**tunable** `VEHICLE.arriveFrom`, Tuning > Traffic > Arrivals > "Police and gang cars start") and drives to the lead's last-seen point. If no start spot or route is found, no backup is sent this time.
 8. The crew is 3 (**tunable** `GANG_BACKUP.squad`, Tuning > Traffic > Arrivals > "Gang members per car"), made like any hostile (health, weapon rotation).
 9. The backup count and `nextGang` go up by one. Each crew member's last-seen point is the lead's; the new squad's meter is set to 1000 with the sighting at that point and its known-since time now.

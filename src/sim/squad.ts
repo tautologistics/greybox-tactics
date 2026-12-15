@@ -2,7 +2,7 @@
 // returning fire, taking cover, helping a squadmate who is in a fight, closing
 // in (Pursue stance), and going back to their post once a fight is over.
 
-import { BACK_TO_POST, DUTY, HEIGHT, SQUAD_LINK, STANCES } from '../content/combat.ts';
+import { BACK_TO_POST, DUTY, HEIGHT, SQUAD_LINK, STANCES } from '#theme/content/combat.ts';
 import { squadSees } from './awareness.ts';
 import { advanceOn, rangeAt, rushIn, seekCover, seekShot } from './cover.ts';
 import { chasePoint } from './gangs.ts';

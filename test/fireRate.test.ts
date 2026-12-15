@@ -4,7 +4,7 @@
 // a tick. Automatics lose hit chance as the muzzle climbs through a run of fire.
 
 import { describe, expect, it } from 'vitest';
-import { CLIMB_SETTLE, FIGHT_PACE, WEAPONS } from '../src/content/combat.ts';
+import { CLIMB_SETTLE, FIGHT_PACE, WEAPONS } from '#theme/content/combat.ts';
 import { shotGap, startShotGap } from '../src/sim/fighting.ts';
 import type { Unit } from '../src/sim/unit.ts';
 

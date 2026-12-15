@@ -2,7 +2,7 @@
 // enemies, with shots back where it can, and no two pick the same spot.
 import { describe, expect, it } from 'vitest';
 import { AGENT, HOSTILE, createWorld, issue, makeVision, tileCenter, tileOf, type GameMap, type Unit, type World } from '../src/sim/index.ts';
-import { TAKE_COVER } from '../src/content/combat.ts';
+import { TAKE_COVER } from '#theme/content/combat.ts';
 
 /** An open 40x24 street with a low wall at x = 20 (rows 6 to 17) and a building at 8-11 x 2-5. */
 function coverMap(): GameMap {

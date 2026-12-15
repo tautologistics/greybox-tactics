@@ -2,7 +2,7 @@
 // grenades.ts so the line-of-fire and sight code can ask without pulling in
 // the throwing and blast code. Integer arithmetic only, positions in mm.
 
-import { SMOKE } from '../content/combat.ts';
+import { SMOKE } from '#theme/content/combat.ts';
 import { TILE } from './map.ts';
 import { idiv } from './math.ts';
 import type { Cloud, World } from './worldState.ts';

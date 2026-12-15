@@ -2,7 +2,7 @@
 // much suppression pins a fighter (and so keeps it in cover), how readily it
 // looks out from cover for a shot, and that it is only hittable while out.
 import { describe, expect, it } from 'vitest';
-import { NERVE, SUPPRESS } from '../src/content/combat.ts';
+import { NERVE, SUPPRESS } from '#theme/content/combat.ts';
 import { createWorld, type GameMap, issue, step } from '../src/sim/index.ts';
 import { lookOut, resolveCombat } from '../src/sim/fighting.ts';
 import { fireClear } from '../src/sim/lineOfFire.ts';

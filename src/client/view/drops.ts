@@ -7,7 +7,7 @@
 // tappable is hidden.
 
 import * as THREE from 'three';
-import { WEAPONS } from '../../content/combat.ts';
+import { WEAPONS } from '#theme/content/combat.ts';
 import { unitById } from '../../sim/index.ts';
 import { labGun, type GunModel, type GunPart } from '../animLab/labWeapons.ts';
 import { standY } from '../height.ts';

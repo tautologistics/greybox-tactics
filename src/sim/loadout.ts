@@ -1,8 +1,8 @@
 // Loadout: what each agent build carries and how it changes speed and armour,
 // weapons and magazines, picking up and dropping guns, and reloading.
 
-import { AGENT_BUILDS, type AgentBuild, STAT_EFFECT, capacity } from '../content/agents.ts';
-import { CARRY_MAX, DEFAULT_STANCE, PICKUP_REACH, STANCES, WEAPONS } from '../content/combat.ts';
+import { AGENT_BUILDS, type AgentBuild, STAT_EFFECT, capacity } from '#theme/content/agents.ts';
+import { CARRY_MAX, DEFAULT_STANCE, PICKUP_REACH, STANCES, WEAPONS } from '#theme/content/combat.ts';
 import { hitChance, rangeAt } from './cover.ts';
 import { isBlocked, tileOf } from './map.ts';
 import { dist, idiv } from './math.ts';

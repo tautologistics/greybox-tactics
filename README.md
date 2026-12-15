@@ -41,8 +41,12 @@ The in-game `?` button lists every control.
 
 ## Layout
 
-- `src/content/` Data tables: weapons, unit types, stances, agent builds,
-  events, vehicles, crowds. Most values are exposed in the in-game Tuning panel.
+- `themes/starter/` The starter theme: every design number and table (weapons,
+  unit types, stances, agent builds, events, vehicles, crowds). Most values are
+  exposed in the in-game Tuning panel. The engine has no values of its own; code
+  reads them through the `#theme/...` import, which package.json points at the
+  starter. `THEME=<name or folder> npm run build` builds with another theme.
+  A new tunable or table value goes into the starter theme in the same change.
 - `src/sim/` The deterministic simulation. No DOM, no Three.js, no
   `Math.random`, no trig, no clocks; a test enforces this.
 - `src/client/` Three.js renderer, camera, HUD and input. Reads sim state and

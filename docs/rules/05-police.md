@@ -1,7 +1,7 @@
 # 5. Police and being wanted
 
 This chapter covers the police: how trouble gets reported and squads are sent, how they arrive (by car, by train or on foot), the per-agent wanted time and the squad's wanted level (stars), what police notice and recognise and how that recognition wears off, who fights whom, how officers hunt, hold a cordon and leave, the testing ground's police posture and corrupt police, and the WANTED button.
-Source: src/sim/police.ts, src/content/combat.ts (POLICE_RESPONSE, POLICE_HEAT, POLICE_AWARE, AWARE, UNIT_TYPES), src/sim/awareness.ts (coolHeat, alertGroup, awareness), src/sim/lineOfFire.ts (isEnemy, policeEngaging), src/sim/fighting.ts, src/sim/civilians.ts (addEvent), src/sim/riding.ts, src/sim/gangs.ts, src/sim/orders.ts, src/client/status.ts, src/client/tuning.ts, src/client/settings.ts.
+Source: src/sim/police.ts, themes/starter/content/combat.ts (POLICE_RESPONSE, POLICE_HEAT, POLICE_AWARE, AWARE, UNIT_TYPES), src/sim/awareness.ts (coolHeat, alertGroup, awareness), src/sim/lineOfFire.ts (isEnemy, policeEngaging), src/sim/fighting.ts, src/sim/civilians.ts (addEvent), src/sim/riding.ts, src/sim/gangs.ts, src/sim/orders.ts, src/client/status.ts, src/client/tuning.ts, src/client/settings.ts.
 
 ## Police on or off, and the switches around them
 
@@ -25,7 +25,7 @@ Each officer is a unit of the police type (`UNIT_TYPES[2]`).
 | Health | 70 | **tunable** `cop.hp`, Tuning > Police > Fighting > "Health" (applies to officers created after the change) |
 | Sight (spotting) range | 26 m (26000) before the target's stance | **tunable** `cop.spot`, Tuning > Police > Wanted > "Sight range" |
 | Target sense | 45 (0 shoots the closest, 100 the biggest threat) | **tunable** `cop.tactics`, Tuning > Police > Fighting > "Target sense" |
-| Weapon rotation at wanted level 0 or 1 | pistol, shotgun, pistol | **fixed** `UNIT_TYPES[2].weapons` (src/content/combat.ts) |
+| Weapon rotation at wanted level 0 or 1 | pistol, shotgun, pistol | **fixed** `UNIT_TYPES[2].weapons` (themes/starter/content/combat.ts) |
 
 - At levels 0 and 1 a new officer takes the next weapon in the rotation, counted by how many police units are already in the world's unit list (living, fallen, or aboard a car), so the rotation runs across squads, not within one. At level 2 and up the squad gets the level's kit instead (see "What each level brings").
 - Officers carry one weapon each.
@@ -59,7 +59,7 @@ Code: fighting.ts shoot, fireAtSpot; carDamage.ts runOvers; police.ts wantedBy.
 
 ## How trouble is reported
 
-Police are called by events, not by sight. An event kind with the `police` flag brings a squad when it is reported (**fixed** `EVENT_KINDS[i].police`, src/content/events.ts):
+Police are called by events, not by sight. An event kind with the `police` flag brings a squad when it is reported (**fixed** `EVENT_KINDS[i].police`, themes/starter/content/events.ts):
 
 | Event | Reported |
 |---|---|
@@ -107,7 +107,7 @@ When a dispatch falls due (checked every tick):
 
 1. **Arrival tile.** A road tile 30 to 55 m from the scene is picked (**tunable** `POLICE.arriveMin`, Tuning > Police > Response > "Car stops at least", and `POLICE.arriveMax`, "Car stops at most"). Up to 48 random tiles in the square around the scene are tried (**hard-coded** src/sim/police.ts, arrivalTile); a tile must be at least 2 tiles inside the map edge, a road, not blocked, and within that distance band. The first such tile the squad's agents cannot currently see is taken; failing that, the first valid tile seen; failing that, any walkable tile within 55 m. If even that fails, the dispatch is dropped.
 2. A new police group number is taken and the squad's size is fixed (by level).
-3. **By train** (only with `opts.arrivals`): if a train on either track still has a stop ahead at a platform within 30 m of the scene (**fixed** `RAIL_RIDE.arriveNear`, src/content/vehicles.ts), the squad is put aboard that train (the nearest such platform), gets off there and walks to the scene.
+3. **By train** (only with `opts.arrivals`): if a train on either track still has a stop ahead at a platform within 30 m of the scene (**fixed** `RAIL_RIDE.arriveNear`, themes/starter/content/vehicles.ts), the squad is put aboard that train (the nearest such platform), gets off there and walks to the scene.
 4. **By car** (only with `opts.arrivals`, and only if no train serves the scene): a police car is created on a road lane about 70 m in a straight line from the arrival tile (**tunable** `VEHICLE.arriveFrom`, Tuning > Traffic > Arrivals > "Police and gang cars start"). Up to 24 lane spots are tried, taking the one whose straight-line distance is closest to 70 m, on open road, with no other car within 7 m; it must be able to plan a route to the arrival tile. The officers start aboard it.
 5. **On foot** (arrivals off, or neither a train nor a car could be found): the officers appear at the arrival tile, spread about 0.7 m either side (**hard-coded** src/sim/police.ts, dispatchPolice), a police siren event is raised there, and the squad is sent to the scene at full running speed (4.4 m/s, **hard-coded** `AGENT_SPEED`, src/sim/unit.ts) in a wedge, 1.6 m apart, keeping together (**hard-coded** src/sim/police.ts, sendSquad).
 6. At level 2 and up each officer gets the level's weapon (the kit rotates through the squad by position) and extra health (armour).
@@ -135,7 +135,7 @@ Points per hit and per kill (a kill earns the hit points plus the kill points):
 |---|---|---|
 | Civilian | 6 (**tunable** `HEAT.hitCivilian`, Tuning > Police > Wanted level > "Points per civilian hit") | 25 (**tunable** `HEAT.killCivilian`, "Points per civilian killed") |
 | Officer | 8 (**tunable** `HEAT.hitOfficer`, "Points per officer hit") | 40 (**tunable** `HEAT.killOfficer`, "Points per officer killed") |
-| Gang member | 1 (**fixed** `POLICE_HEAT.hitGang`, src/content/combat.ts) | 4 (**tunable** `HEAT.killGang`, "Points per gang member killed") |
+| Gang member | 1 (**fixed** `POLICE_HEAT.hitGang`, themes/starter/content/combat.ts) | 4 (**tunable** `HEAT.killGang`, "Points per gang member killed") |
 | Another agent | 0 | 0 |
 
 - Points are earned for any damage whose source is an agent while police are on: gunshots, run-overs (the driver is the source), and a car's explosion when an agent was the last to damage that car.
@@ -169,7 +169,7 @@ Code: police.ts earnWanted, wantedLevel, policeHeat; fighting.ts applyDamage.
 
 - Levels 0 and 1 use the plain POLICE_RESPONSE numbers and the officer type's rotation (see "Calling a squad" and "The officer"). The level 0 and 1 entries of POLICE_HEAT's squad, max, delay, armour and kit lists are never read for those levels; reinforce for 0 and 1 is read and is 0 (never) (**fixed** `POLICE_HEAT.reinforce[0..1]`).
 - Level 2 to 4 values are all tunable under Tuning > Police > Escalation: `HEAT_SQUAD.N` "Squad size at N stars", `HEAT_MAX.N` "Most officers at N stars", `HEAT_DELAY.N` "Response time at N stars", `HEAT_ARMOUR.N` "Armour at N stars", `HEAT_REINF.N` "Extra squad every, at N stars" (0 = none), for N = 2, 3, 4.
-- The weapon kits are **fixed** `POLICE_HEAT.kit` (src/content/combat.ts). The first officer gets the first weapon, and so on, wrapping round.
+- The weapon kits are **fixed** `POLICE_HEAT.kit` (themes/starter/content/combat.ts). The first officer gets the first weapon, and so on, wrapping round.
 - Armour is added to the officer's health and maximum health when the squad is created.
 
 Extra squads (every tick, while police are on):

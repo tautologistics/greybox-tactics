@@ -1,8 +1,8 @@
 // Gang behaviour: patrols, lookouts, growing suspicion of the squad, chasing
 // and hunting, calling the rest of the gang, and backup arriving by car.
 
-import { AWARE, GANG, GANG_WORD, HOSTILES_SEEK_COVER, LOOKOUT, PACE, STANCES, UNIT_TYPES, ZONE } from '../content/combat.ts';
-import { GANG_BACKUP, PAINT_GANG, VEHICLE } from '../content/vehicles.ts';
+import { AWARE, GANG, GANG_WORD, HOSTILES_SEEK_COVER, LOOKOUT, PACE, STANCES, UNIT_TYPES, ZONE } from '#theme/content/combat.ts';
+import { GANG_BACKUP, PAINT_GANG, VEHICLE } from '#theme/content/vehicles.ts';
 import { alertGroup, heatOf, watchful } from './awareness.ts';
 import { COVERT, rushIn, seekCover } from './cover.ts';
 import { crewCar } from './emergency.ts';

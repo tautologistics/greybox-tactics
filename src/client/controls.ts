@@ -8,7 +8,7 @@ import { orderAt, inMap, previewFor, orderMove, syncHoldBtn, stopSelected, takeC
 import { game } from './state.ts';
 import { toast, jumpToAlert } from './status.ts';
 import { agentList, toggleSelected, setSelection, withGroup, focusSelection, setSubgroup, subgroup, refreshSubgroups } from './selection.ts';
-import { AGENT_BUILDS } from '../content/agents.ts';
+import { AGENT_BUILDS } from '#theme/content/agents.ts';
 import { SUBGROUPS } from './groups.ts';
 import { sizeMinimap } from './settingsSheet.ts';
 import { syncRange } from './worldSetup.ts';

@@ -1,7 +1,7 @@
 // Emergency services: ambulances for the wounded and fire engines for burning
 // cars, from the call to the crew driving away.
 
-import { EMS, PAINT_AMBULANCE, PAINT_FIRE, VEHICLE } from '../content/vehicles.ts';
+import { EMS, PAINT_AMBULANCE, PAINT_FIRE, VEHICLE } from '#theme/content/vehicles.ts';
 import { gunfireNear } from './carDamage.ts';
 import { casualty } from './fighting.ts';
 import { nearestWalkable, tileCenter, tileOf } from './map.ts';
