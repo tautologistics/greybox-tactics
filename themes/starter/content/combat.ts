@@ -585,6 +585,14 @@ export const TAKE_COVER = {
   shot: 120,
   /** Points off for each tile of the way there. */
   perTile: 12,
+  /** Points off for each tile a spot is nearer the enemies than the agent is now (averaged over
+   *  them), and points gained for each tile further: heavily away from danger (Chris: "nearest, but
+   *  with a heavy weight towards away from sources of danger"). Away stays under the walk cost, so
+   *  the nearest good spot still wins over running off. */
+  closer: 60,
+  away: 8,
+  /** A spot closer than this (tiles) to an enemy, and closer to it than the agent is now, is never picked. */
+  keepOff: 5,
   /** Spots picked by one order stay at least this many tiles apart. */
   apart: 2,
   /** A route longer than this (tiles) is skipped: it means the far side of a building. */

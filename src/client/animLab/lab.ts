@@ -145,9 +145,10 @@ const GROUPS: { title: string; station?: string; sliders: Slider[] }[] = [
       num('Speed-up distance (m)', 'How far it takes to reach Run\'s speed from a stand (a lower top speed is reached sooner, at the same rate).', 0.5, 8, 0.1, (t) => t.shuttle.accel, (t, v) => (t.shuttle.accel = v)),
       num('Braking distance (m)', 'How far it takes to stop from Run\'s speed, at the same rate from any speed. Braking ends where the pivot\'s catch starts.', 0.5, 8, 0.1, (t) => t.shuttle.brake, (t, v) => (t.shuttle.brake = v)),
       num('Pivot time (s)', 'How long the turn round takes: catching on the planted foot while the other steps out, then turning on both feet. A fast catch takes longer, so it never brakes harder than 8 m/s².', 0.2, 2, 0.05, (t) => t.shuttle.pivot, (t, v) => (t.shuttle.pivot = v)),
-      num('Step out (m)', 'How far behind the catching foot, along the way out, the other foot lands, with the body half turned, before it turns the rest of the way.', 0.3, 1.4, 0.05, (t) => t.shuttle.stepOut, (t, v) => (t.shuttle.stepOut = v)),
+      num('Step out (m)', 'How far behind the catching foot, along the way out, the other foot lands, with the body half turned, before it turns the rest of the way. Never so far that the back leg straightens: it lands closer if it would, so the knee stays bent to push off.', 0.3, 1.4, 0.05, (t) => t.shuttle.stepOut, (t, v) => (t.shuttle.stepOut = v)),
       num('Squat (m)', 'How much lower the hips sit while braking and pivoting, on top of Run\'s knee bend.', 0, 0.35, 0.01, (t) => t.shuttle.squat, (t, v) => (t.shuttle.squat = v)),
       num('Lean', 'Lean into the turn: to the side as the body turns side-on in the catch, then forward into the way out to push off (1 = as designed). Braking leans back only a little.', 0, 3, 0.05, (t) => t.shuttle.lean, (t, v) => (t.shuttle.lean = v)),
+      num('Ease out (s)', 'How long the lean and low stance the pivot ends in take to ease away as it runs off, here and at the Corners loop\'s pivots, so the body rises and straightens gradually instead of snapping upright.', 0.1, 2, 0.05, (t) => t.shuttle.ease, (t, v) => (t.shuttle.ease = v)),
     ],
   },
   {

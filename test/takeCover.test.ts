@@ -44,11 +44,15 @@ function scene(withEnemy: boolean): { w: World; agents: Unit[] } {
 const postTile = (a: Unit): [number, number] => [tileOf(a.postX), tileOf(a.postY)];
 
 describe('take cover', () => {
-  it('each agent runs to its own spot behind the wall, facing the enemy', () => {
+  it('each agent falls back to its own spot behind the building, away from the enemy, rather than up to the wall nearer it', () => {
     const { w, agents } = scene(true);
     issue(w, { t: 'cover', ids: agents.map((a) => a.id) });
     const posts = agents.map(postTile);
-    for (const [x] of posts) expect(x).toBe(19); // tucked behind the low wall, still able to shoot over it
+    // the low wall at x = 20 is 6 tiles toward the enemy at x = 32; the building at 8-11 is behind them
+    for (const [x, y] of posts) {
+      expect(x).toBeLessThan(14);
+      expect(x <= 12 && y <= 6).toBe(true);
+    }
     for (let i = 0; i < posts.length; i++)
       for (let j = i + 1; j < posts.length; j++) {
         const apart = Math.max(Math.abs(posts[i][0] - posts[j][0]), Math.abs(posts[i][1] - posts[j][1]));
@@ -58,6 +62,34 @@ describe('take cover', () => {
       expect(a.moving).toBe(true);
       expect(a.goalFx).toBeGreaterThan(0); // the enemy is to the east
     }
+  });
+
+  it('with the wall weighed as before (no pull away), they take the wall to shoot from', () => {
+    const { w, agents } = scene(true);
+    const saved = { closer: TAKE_COVER.closer, away: TAKE_COVER.away };
+    TAKE_COVER.closer = 0;
+    TAKE_COVER.away = 0;
+    try {
+      issue(w, { t: 'cover', ids: agents.map((a) => a.id) });
+      for (const [x] of agents.map(postTile)) expect(x).toBe(19); // tucked behind the low wall, still able to shoot over it
+    } finally {
+      Object.assign(TAKE_COVER, saved);
+    }
+  });
+
+  it('never runs up beside an enemy: no spot ends within Keep off of one, nor nearer it than the agent was', () => {
+    const { w, agents } = scene(false);
+    // an enemy just past the wall, 8 tiles east of the agents, the wall a tile from it
+    issue(w, { t: 'spawn', kind: HOSTILE, x: tileCenter(22), y: tileCenter(12) });
+    w.vision.vis[12 * w.map.w + 22] = 1;
+    const enemy = w.units[w.units.length - 1];
+    const before = agents.map((a) => Math.hypot(a.x - enemy.x, a.y - enemy.y));
+    issue(w, { t: 'cover', ids: agents.map((a) => a.id) });
+    agents.forEach((a, i) => {
+      const after = Math.hypot(a.postX - enemy.x, a.postY - enemy.y);
+      expect(after).toBeGreaterThanOrEqual(Math.min(before[i], TAKE_COVER.keepOff * 1000));
+      expect(after).toBeGreaterThan(before[i] - 2000); // a step or so nearer for cover at most
+    });
   });
 
   it('with no enemy known, an agent picks a spot with sides shielded', () => {

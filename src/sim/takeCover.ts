@@ -48,7 +48,21 @@ function knownThreats(world: World, agent: Unit): Unit[] {
   return found.slice(0, TAKE_COVER.maxThreats).map((f) => f.unit);
 }
 
-/** How good tile (x, y) is for this agent: cover and shots against each threat, less the walk. */
+/** Whether tile (x, y) is closer than keepOff to a weighed enemy, and closer to it than the agent
+ *  is now: such a spot is never picked, so nobody runs up beside an enemy to take cover. */
+function besideThreat(agent: Unit, x: number, y: number, threats: Unit[]): boolean {
+  const cx = tileCenter(x);
+  const cy = tileCenter(y);
+  for (const threat of threats) {
+    const there = dist(cx, cy, threat.x, threat.y);
+    if (there < TAKE_COVER.keepOff * TILE && there < dist(agent.x, agent.y, threat.x, threat.y)) return true;
+  }
+  return false;
+}
+
+/** How good tile (x, y) is for this agent: cover and shots against each threat, less the walk,
+ *  and weighted heavily away from the threats: a spot nearer them than the agent is now loses
+ *  much more per tile than one further off gains. */
 function rateSpot(world: World, agent: Unit, x: number, y: number, threats: Unit[], range: number): number {
   const map = world.map;
   const walk = Math.max(Math.abs(x - tileOf(agent.x)), Math.abs(y - tileOf(agent.y)));
@@ -60,6 +74,11 @@ function rateSpot(world: World, agent: Unit, x: number, y: number, threats: Unit
   }
   const cx = tileCenter(x);
   const cy = tileCenter(y);
+  // how much nearer (negative) or further (positive) the spot is from the threats, averaged, in mm
+  let further = 0;
+  for (const threat of threats) further += dist(cx, cy, threat.x, threat.y) - dist(agent.x, agent.y, threat.x, threat.y);
+  further = Math.trunc(further / threats.length);
+  score += Math.trunc((further * (further < 0 ? TAKE_COVER.closer : TAKE_COVER.away)) / TILE);
   for (const threat of threats) {
     const sx = tileOf(threat.x);
     const sy = tileOf(threat.y);
@@ -97,6 +116,7 @@ function sendToCover(world: World, agent: Unit, ids: Set<number>, claimed: numbe
       if (x < 0 || y < 0 || x >= map.w || y >= map.h || isBlocked(map, x, y)) continue;
       if (claimed.some(([cx, cy]) => Math.max(Math.abs(cx - x), Math.abs(cy - y)) < TAKE_COVER.apart)) continue;
       if (heldByOther(world, ids, tileCenter(x), tileCenter(y))) continue;
+      if (besideThreat(agent, x, y, threats)) continue;
       spots.push({ x, y, score: rateSpot(world, agent, x, y, threats, range) });
     }
   }

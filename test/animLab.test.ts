@@ -477,6 +477,66 @@ describe('turning stations', () => {
     expect(checked).toBe(true);
   });
 
+  it('the shuttle and corner runners leave a pivot without a jolt: lean and hip height ease away', () => {
+    const tune = freshTune();
+    const stations = makeStations();
+    const aim = (station: Station, dt: number): PoseTargets => {
+      station.update(dt, tune);
+      return station.aimed!;
+    };
+    const forwardLean = (pose: PoseTargets): number => {
+      const heading = new THREE.Vector3(pose.facing.x, 0, pose.facing.z).normalize();
+      const spine = pose.chest.clone().sub(pose.pelvis);
+      return Math.atan2(spine.dot(heading), spine.y);
+    };
+    for (const name of ['Shuttle run', 'Corners']) {
+      const station = find(stations, name) as ShuttleStation | CornerStation;
+      const pivoting = (): boolean => ('state' in station ? station.state === 'pivot' : station.pivoting);
+      let was = false;
+      let last: PoseTargets | null = null;
+      let exits = 0;
+      let since = Infinity;
+      for (let i = 0; i < 12 * 60; i++) {
+        // pivoting as this frame starts: the frame that ends a turn still
+        // poses from it, so the first frame off is the next one
+        const now = pivoting();
+        const pose = aim(station, 1 / 60);
+        if (last && was && !now) {
+          // the frame after the turn ends is close to the turn's last frame
+          expect(Math.abs(forwardLean(pose) - forwardLean(last))).toBeLessThan(0.06);
+          expect(Math.abs(pose.pelvis.y - last.pelvis.y)).toBeLessThan(0.03);
+          exits++;
+          since = 0;
+        }
+        // and on through the ease the lean never jumps (the hips' target
+        // bobs with each stride, which the springs smooth)
+        if (last && since < tune.shuttle.ease) expect(Math.abs(forwardLean(pose) - forwardLean(last))).toBeLessThan(0.06);
+        since += 1 / 60;
+        was = now;
+        last = pose;
+      }
+      expect(exits).toBeGreaterThan(0);
+    }
+  });
+
+  it('the foot that steps out in a pivot never lands so far that its knee straightens', () => {
+    const tune = freshTune();
+    tune.shuttle.stepOut = 1.4;
+    const shuttle = find(makeStations(), 'Shuttle run') as ShuttleStation;
+    let worst = 0;
+    for (let i = 0; i < 8 * 60; i++) {
+      const pose = (shuttle as unknown as { targets(dt: number, t: LabTune): PoseTargets }).targets(1 / 60, tune);
+      if (shuttle.state !== 'pivot') continue;
+      const right = new THREE.Vector3().crossVectors(new THREE.Vector3(pose.facing.x, 0, pose.facing.z).normalize(), new THREE.Vector3(0, 1, 0));
+      const free = 1 - shuttle.pivotTurn.plantFoot;
+      const foot = (free === 0 ? pose.footL : pose.footR).clone().setY((free === 0 ? pose.footL : pose.footR).y + BODY.ankle);
+      const hip = pose.pelvis.clone().addScaledVector(right, (free === 0 ? -1 : 1) * BODY.hipHalf);
+      worst = Math.max(worst, hip.distanceTo(foot) / (BODY.thigh + BODY.shin));
+    }
+    expect(worst).toBeGreaterThan(0.5);
+    expect(worst).toBeLessThan(0.9);
+  });
+
   it('a walker on the shuttle line stops and steps round instead of pivoting', () => {
     const tune = freshTune();
     tune.shuttle.top = tune.walk.speed;
@@ -507,6 +567,23 @@ describe('turning stations', () => {
     tune.shuttle.pivotAbove = tune.run.speed + 1;
     corners.update(1 / 60, tune);
     expect(corners.path.pivots.length).toBe(0);
+  });
+
+  it('stepping down the tall flight, the leg behind never folds into a deep squat', () => {
+    const tune = freshTune();
+    const stairs = find(makeStations(), 'Stairs') as Station & { walker: { feet: { swinging: boolean; at: THREE.Vector3 }[] } };
+    let lowest = Infinity;
+    for (let i = 0; i < 120 * 60; i++) {
+      stairs.update(1 / 60, tune);
+      const pose = stairs.aimed!;
+      const planted = stairs.walker.feet.filter((foot) => !foot.swinging).map((foot) => foot.at.y);
+      // the tall flight's straight, going down (x falling)
+      if (!planted.length || Math.abs(pose.pelvis.z - 1.6) > 0.7 || pose.pelvis.x > -0.5 || pose.pelvis.x < -2.7) continue;
+      lowest = Math.min(lowest, pose.pelvis.y - Math.max(...planted));
+    }
+    // hips at least this far above the higher planted foot (they sank to
+    // 0.42 m when the last step on the landing stopped well short of the edge)
+    expect(lowest).toBeGreaterThan(0.47);
   });
 
   it('builds the standing figure to the shape settings', () => {

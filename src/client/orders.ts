@@ -41,16 +41,20 @@ function aimTop(x: number, z: number): number {
   return 0;
 }
 
-/** The last orderAt met a building, crate or low wall with no way onto it (and so gave no point). */
+/** The last orderAt landed on the top of a building, crate or low wall with no way onto it
+ *  (and so gave no point). */
 export let pickedUnreachable = false;
 
 /** Where an order lands: the top of an accessible roof under the pointer, else the ground.
- *  A building, crate or low wall with no way onto it stops the pointer too, and gives no
- *  point at all (pickedUnreachable is set), so no order goes out: not to the ground seen past
- *  it, nor to its foot (Chris: "if the rooftop of a building is not navigable, but it's
- *  clicked, it shouldn't automatically pass through to the navigable surface below and
- *  behind it", then "it shouldn't accept a waypoint assignment at all"). A parked car does
- *  not stop it: tapping a car picks the car, to board it.
+ *  The pointer passes through the walls of buildings, crates and low walls (the camera fades
+ *  what stands in front of it) to the ground or roof seen past them (Chris: "I can't expect people
+ *  to only specify waypoints when they have a direct line of sight unobstructed by a
+ *  building... The rule should only hold for rooftops."). On the top of one with no way onto
+ *  it, it gives no point at all (pickedUnreachable is set), so no order goes out: not to the
+ *  ground seen past it, nor to its foot (Chris: "if the rooftop of a building is not
+ *  navigable, but it's clicked, it shouldn't automatically pass through to the navigable
+ *  surface below and behind it", then "it shouldn't accept a waypoint assignment at all").
+ *  A parked car does not stop it: tapping a car picks the car, to board it.
  *  While a grenade or sticky bomb is being aimed, the first thing the pointer is over, a
  *  wall's face or a car included, so that it can be thrown at it. */
 export function orderAt(sx: number, sy: number) {
@@ -59,19 +63,15 @@ export function orderAt(sx: number, sy: number) {
   const map = game.world.map;
   const carTiles = new Set<number>();
   for (const car of game.world.vehicles) for (const tile of car.cells) carTiles.add(tile);
-  let stoppedBySolid = false;
-  const point = rig.pointAt(sx, sy, (x, z) => {
-    const roof = roofTop(map, x, z);
-    if (roof > 0) return roof;
+  const solidTop = (x: number, z: number): number => {
     const tx = Math.floor(x);
     const tz = Math.floor(z);
     if (tx < 0 || tz < 0 || tx >= map.w || tz >= map.h) return 0;
     const i = tz * map.w + tx;
-    if (!map.blocked[i] || carTiles.has(i)) return 0;
-    stoppedBySolid = true;
-    return map.height[i] / 10;
-  });
-  if (!point || !stoppedBySolid || point.y === 0 || roofTop(map, point.x, point.z) > 0) return point;
+    return !map.blocked[i] || carTiles.has(i) ? 0 : map.height[i] / 10;
+  };
+  const point = rig.pointAt(sx, sy, (x, z) => roofTop(map, x, z) || solidTop(x, z), undefined, undefined, true);
+  if (!point || point.y === 0 || roofTop(map, point.x, point.z) > 0) return point;
   pickedUnreachable = true;
   return null;
 }

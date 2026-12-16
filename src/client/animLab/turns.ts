@@ -155,8 +155,6 @@ export class CornerStation extends LoopStation {
   private readonly lastPelvis = new THREE.Vector3(0, BODY.stand, 0);
   /** This frame's settings, for pace(). */
   private tune: LabTune | null = null;
-  /** Forward lean (radians) the last pivot launched with, easing away. */
-  private leanAfter = 0;
 
   constructor(origin: THREE.Vector3) {
     super('Corners', origin, new CornerPath({ reach: 0.84, shrink: 1 }), 'run');
@@ -197,7 +195,7 @@ export class CornerStation extends LoopStation {
   protected override pace(distance: number, _stride: number): { speed: number; stride: number; lead: number; lean: number } {
     if (!this.tune) return { speed: 1, stride: 1, lead: 0, lean: 0 };
     const share = this.speedAt(distance, this.tune) / Math.max(0.1, this.tune.run.speed);
-    return { speed: share, stride: Math.max(0.3, share), lead: 0, lean: this.leanAfter / Math.max(0.1, this.tune.run.lean) };
+    return { speed: share, stride: Math.max(0.3, share), lead: 0, lean: 0 };
   }
 
   protected override targets(dt: number, tune: LabTune): PoseTargets {
@@ -217,12 +215,14 @@ export class CornerStation extends LoopStation {
         // off along the next side from the corner, the body easing back onto it
         this.pivotTurn.finish(this.walker);
         this.pivoting = false;
-        this.leanAfter = this.pivotTurn.leanOut;
         const corner = this.nextPivot();
         if (corner) {
           this.distance = corner.at + 0.001;
           this.offset.copy(pose.pelvis).sub(this.track.at(this.distance).pos).setY(0);
         }
+        // the run off eases out of the pivot's lean and low hips
+        this.easeInto(tune.shuttle.ease);
+        return this.targets(0, tune);
       }
       return pose;
     }
@@ -233,12 +233,12 @@ export class CornerStation extends LoopStation {
       const ahead = (((corner.at - this.distance) % this.track.length) + this.track.length) % this.track.length;
       if (ahead <= catchOf(speed, tune.shuttle.pivot).distance) {
         this.pivoting = true;
-        this.pivotTurn.start(this.walker, this.lastPelvis, speed, corner.inDir, corner.angle, tune.shuttle, 0);
+        this.pivotTurn.start(this.walker, this.lastPelvis, speed, corner.inDir, corner.angle, tune.shuttle, 0, tune.run.crouch);
+        this.easeInto(EASE_IN);
         return this.targets(0, tune);
       }
     }
     this.offset.multiplyScalar(Math.exp(-dt / BACK_ON_LINE));
-    this.leanAfter *= Math.exp(-dt / LAUNCH_LEAN_EASE);
     const pose = super.targets(dt, tune);
     this.lastPelvis.copy(pose.pelvis);
     return pose;
@@ -263,10 +263,12 @@ export class CornerStation extends LoopStation {
 const FLAT: Ground = { height: () => 0 };
 /** Seconds for the extra lean back and forward to mostly settle. */
 const LEAN_EASE = 0.12;
+/** Seconds over which a figure eases into a turn from running or walking,
+ *  and into walking off after a stop turn (out of a pivot takes the Shuttle
+ *  run's Ease out). */
+const EASE_IN = 0.15;
 /** Seconds for the body to mostly drift back onto the line after a turn. */
 const BACK_ON_LINE = 0.6;
-/** Seconds for a pivot's launch lean to mostly ease off as it speeds up. */
-const LAUNCH_LEAN_EASE = 0.35;
 /** Lean back while braking, and forward pushing off (radians at Lean 1, at
  *  the hardest of each). Braking's is slight: the body turns side-on to stop
  *  instead of leaning back. */
@@ -369,7 +371,9 @@ export class ShuttleStation extends Station {
       if (this.pivotTurn.done) {
         this.pivotTurn.finish(this.walker);
         this.launch(pose.pelvis, PUSH_SPEED);
-        this.extraLean = this.pivotTurn.leanOut;
+        // the run off eases out of the pivot's lean and low hips
+        this.easeInto(tune.ease);
+        return this.targets(0, lab);
       }
       return pose;
     }
@@ -379,6 +383,8 @@ export class ShuttleStation extends Station {
       if (this.stopTurn.done) {
         this.stopTurn.finish(this.walker);
         this.launch(pose.pelvis, 0);
+        this.easeInto(EASE_IN);
+        return this.targets(0, lab);
       }
       return pose;
     }
@@ -424,13 +430,15 @@ export class ShuttleStation extends Station {
       const inDir = new THREE.Vector3(this.dir, 0, 0);
       if (pivots) {
         this.state = 'pivot';
-        this.pivotTurn.start(this.walker, this.lastPelvis, this.speed, inDir, null, tune, -this.extraLean);
+        this.pivotTurn.start(this.walker, this.lastPelvis, this.speed, inDir, null, tune, -this.extraLean, gaitAt(lab.walk, lab.run, tune.top, tune.top).crouch);
+        this.easeInto(EASE_IN);
         this.speed = 0;
         return this.targets(0, lab);
       }
       this.state = 'stop';
       this.speed = 0;
       this.stopTurn.start(this.walker, this.lastPelvis, inDir, 1);
+      this.easeInto(EASE_IN);
       return this.targets(0, lab);
     }
     this.speed = this.braking ? Math.max(0, this.speed - decel * dt) : Math.min(top, this.speed + accel * dt);

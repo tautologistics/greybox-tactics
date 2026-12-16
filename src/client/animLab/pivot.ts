@@ -32,6 +32,10 @@ const SET_OVER = 0.3;
 const SET_LEAN = 0.45;
 /** Heels raised (radians) at the middle of the turn on both feet. */
 const BALL_PITCH = 0.35;
+/** The most of its full length (hip to ankle) the foot that steps out may be
+ *  from its hip as the turn ends and the body rises to go: it lands closer
+ *  than Step out if it would be further, so that knee stays bent to push off. */
+const BENT_REACH = 0.86;
 /** Share of the catch over which the catching foot settles flat. */
 const SETTLE = 0.25;
 /** Speed (m/s) a launch starts from. */
@@ -107,9 +111,10 @@ export class PivotTurn {
   /**
    * Start a turn from running along `inDir` at `speed`, the hips at `pelvis`.
    * `angle` is the turn (signed, + left); null for an about-turn either way,
-   * toward the foot that is down.
+   * toward the foot that is down. `crouch` is the run's knee bend (metres
+   * the hips sit below standing), which the turn rises back to as it ends.
    */
-  start(walker: Walker, pelvis: THREE.Vector3, speed: number, inDir: THREE.Vector3, angle: number | null, tune: PivotTune, backLean: number): void {
+  start(walker: Walker, pelvis: THREE.Vector3, speed: number, inDir: THREE.Vector3, angle: number | null, tune: PivotTune, backLean: number, crouch: number): void {
     this.time = 0;
     const timing = catchOf(speed, tune.pivot);
     this.catchTime = timing.time;
@@ -143,11 +148,20 @@ export class PivotTurn {
       .addScaledVector(across, side * BODY.hipHalf);
     // the free foot lands behind the catching one along the way out, on its
     // own side of the body as it will face
+    // as far as Step out, but no further than leaves that knee bent where the
+    // hips end, set over the front foot and back up at the run's height
     const rightOut = new THREE.Vector3().crossVectors(this.outDir, UP).normalize();
-    this.feetTo[free]
-      .copy(plant)
-      .addScaledVector(this.outDir, -tune.stepOut)
-      .addScaledVector(rightOut, (free === 1 ? 1 : -1) * 2 * BODY.hipHalf);
+    const freeSide = free === 1 ? 1 : -1;
+    const longest = BENT_REACH * (BODY.thigh + BODY.shin);
+    const hipHeight = BODY.stand - crouch - BODY.ankle;
+    let stepOut = Math.max(0, tune.stepOut);
+    for (;;) {
+      this.feetTo[free].copy(plant).addScaledVector(this.outDir, -stepOut).addScaledVector(rightOut, freeSide * 2 * BODY.hipHalf);
+      const hip = plant.clone().lerp(this.feetTo[free], SET_OVER).addScaledVector(rightOut, freeSide * BODY.hipHalf);
+      const flat = hip.distanceTo(this.feetTo[free]);
+      if (stepOut <= 0 || flat * flat + hipHeight * hipHeight <= longest * longest) break;
+      stepOut = Math.max(0, stepOut - 0.01);
+    }
     this.pelvisFrom.copy(pelvis);
     this.leanFrom = backLean;
   }

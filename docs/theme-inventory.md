@@ -4,7 +4,7 @@ Phase 1 of the engine/theme split (plan: engine-theme-split.md in the project fi
 
 Rule of thumb used: units of measure, the clock, the grid and per-tick work budgets are engine. Every design number (speeds, ranges, damage, timers, odds, counts, names, colours) is theme.
 
-## Content values (themes/starter/content): 59 exports, 486 numbers
+## Content values (themes/starter/content): 59 exports, 489 numbers
 
 58 theme, 1 engine. The engine has no values of its own: the build loads a theme, the starter by default. The ones tagged engine are candidates to move back into engine code.
 
@@ -53,7 +53,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `STICKY` | themes/starter/content/combat.ts | 3 fields | 3 | theme |
 | `SUPPRESS` | themes/starter/content/combat.ts | 4 fields | 4 | theme |
 | `SWITCH_TICKS` | themes/starter/content/combat.ts | number | 1 | theme |
-| `TAKE_COVER` | themes/starter/content/combat.ts | 9 fields | 9 | theme |
+| `TAKE_COVER` | themes/starter/content/combat.ts | 12 fields | 12 | theme |
 | `TOPUP_AFTER` | themes/starter/content/combat.ts | number | 1 | theme |
 | `UNIT_TYPES` | themes/starter/content/combat.ts | list of 3 | 23 | theme |
 | `WEAPONS` | themes/starter/content/combat.ts | list of 5 | 76 | theme |
@@ -168,60 +168,60 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 03-combat | 174 | hard-coded | `coverAgainst` | src/sim/cover.ts | If the shooter is within one tile of the target (the 8 tiles around it, or the same tile), there is no cover ( | theme |
 | 03-combat | 181 | fixed | `COVER_PENALTY` | - | Cover penalty to the shooter's hit chance ( | theme |
 | 03-combat | 201 | hard-coded | `heldByOther` | src/sim/takeCover.ts | a tile where another fighter (not one of this order's agents) stands or is heading, within 0.8 m ( | theme |
-| 03-combat | 208 | hard-coded | `sendToCover` | src/sim/takeCover.ts | Of the best 8 ( | theme |
-| 03-combat | 223 | hard-coded | `hitChance` | src/sim/cover.ts | Subtract 5 if the target is moving ( | theme |
-| 03-combat | 224 | fixed | `CLOSE_RANGE` | - | Guns with a close-range penalty (only the long rifle): inside 10 m ( | theme |
-| 03-combat | 227 | fixed | `STAT_EFFECT.aim` | - | Add 5 points per point of the agent's aim stat above 3, or subtract per point below ( | theme |
-| 03-combat | 230 | hard-coded | `hitChance` | src/sim/cover.ts | Clamp to 5 to 95 ( | theme |
-| 03-combat | 235 | fixed | `RAIL_RIDE.rideBy` | - | From a train that is between stations: multiply by 60% ( | theme |
-| 03-combat | 262 | hard-coded | `MIN_CHANCE` | src/sim/fighting.ts | Work out the hit chance, take off the shooter's muzzle climb (see Muzzle climb), but never below 5 ( | theme |
-| 03-combat | 266 | hard-coded | `shoot` | src/sim/fighting.ts | Then work out where the round lands: on a hit, the target's body; on a miss, the target's body moved by a random amount up to 1.2 m each way in x a... | theme |
-| 03-combat | 269 | hard-coded | `shoot` | src/sim/fighting.ts | Then, if the landing point is on the body of a car (within 0.2 m of it, | theme |
-| 03-combat | 300 | fixed | - | - | Every tick, before anything else in the shooter's combat pass, the climb settles by `CLIMB_SETTLE`% (15%, | theme |
-| 03-combat | 316 | fixed | `STANCES.carry` | - | An agent's rest carry is its stance's `carry` (chapter 2, Stances, | theme |
-| 03-combat | 359 | hard-coded | `enemyRamp` | src/sim/fighting.ts | Mission N (1 or more): toughness = 70 + (N − 1) × 10, and damage = 70 + (N − 1) × 10, each kept between 10% ( | theme |
-| 03-combat | 410 | fixed | `RAIL_RIDE.passThrough` | - | Target aboard a train: damage × 35%, at least 1 if it was any ( | theme |
-| 03-combat | 428 | fixed | - | - | Agents: 100 health ( | theme |
-| 03-combat | 428 | fixed | `STAT_EFFECT.tough` | - | With a build, 100 + 15 per point of toughness above 3, or less per point below ( | theme |
-| 03-combat | 458 | fixed | `WEAPONS.noise` | - | / noise: event kind each burst makes / 0 (gunfire) / 0 / 0 / 0 / 0 / | theme |
-| 03-combat | 459 | fixed | - | - | / id, label, short (HUD tag), color (dropped gun) / PST / SMG / RFL / SHG / MPL / | theme |
-| 03-combat | 478 | fixed | `UNIT_TYPES.hp`, `gang.hp`, `cop.hp` | - | / hp / 100 / 80 / 70 / agent | theme |
-| 03-combat | 479 | fixed | `UNIT_TYPES.weapons` | - | / weapons: handed out in turn as units are created / SMG, long rifle, SMG, pistol / pistol, machine pistol, machine pistol, shotgun / pistol, shotg... | theme |
-| 03-combat | 482 | fixed | `UNIT_TYPES.nerve`, `gang.nerve` | - | / nerve: risk it takes, 0 to 100 (see Nerve) / 50 (each agent's own, set by the player) / 60 / 40 / agent | theme |
-| 03-combat | 487 | fixed | `LOOKOUT.weapon` | - | Rooftop lookouts carry a machine pistol ( | theme |
-| 03-combat | 488 | fixed | `POLICE_HEAT.kit` | - | Officers sent at wanted level 2 or more carry that level's rotation ( | theme |
-| 03-combat | 504 | fixed | `SWITCH_TICKS` | - | The swap takes 0.4 s (8 ticks, | theme |
-| 03-combat | 508 | fixed | `CARRY_MAX` | - | Units carry at most 4 guns, no two the same ( | theme |
-| 03-combat | 520 | fixed | `TOPUP_AFTER` | - | Top-up: once a unit has had no target and fired no shot for 1.5 s (30 ticks, | theme |
-| 03-combat | 531 | hard-coded | `alertGroup` | src/sim/awareness.ts | The extra is fixed per unit: (unit id × 7) modulo (spread + 1) ticks ( | theme |
-| 03-combat | 545 | fixed | `SUPPRESS.max` | - | Each unit has a suppression level from 0 to 100 ( | theme |
-| 03-combat | 578 | fixed | `UNIT_TYPES.nerve` | - | Changing an agent's guns resets it to its type's starting value ( | theme |
-| 03-combat | 579 | fixed | `NERVE.spread` | - | Gang members and officers: their side's nerve (`gang.nerve`, `cop.nerve`) moved by up to 15 either way by unit id ((id × 7919) modulo 31, minus 15; | theme |
-| 03-combat | 613 | hard-coded | - | - | Leaning out to throw (src/sim/grenades.ts, leanToThrow): a thrower on foot at ground level whose throw a wall would stop short of the spot (the ban... | theme |
-| 03-combat | 614 | fixed | `GRENADE.over` | - | The flight: tile by tile from the thrower (or its lean) to the spot, the grenade sails over anything blocked that is no more than 3 m above the thr... | theme |
-| 03-combat | 616 | hard-coded | - | - | Banking off a wall (src/sim/grenades.ts, bankOff and wallSpot): going along the line every 5 cm ( | theme |
-| 03-combat | 616 | hard-coded | - | - | It hits the face it goes in through 0.15 m in front of it ( | theme |
-| 03-combat | 616 | fixed | `GRENADE.drop` | - | It hits the face it goes in through 0.15 m in front of it (**hard-coded** WALL_GAP) and drops back off it 0.5 s later ( | theme |
-| 03-combat | 616 | fixed | `GRENADE.wallBackMax` | - | It hits the face it goes in through 0.15 m in front of it (**hard-coded** WALL_GAP) and drops back off it 0.5 s later (**fixed** `GRENADE.drop`, 10... | theme |
-| 03-combat | 617 | fixed | - | - | Bounce and roll (src/sim/grenades.ts, rollOn): from where it came down it rolls on by a random third, two thirds or all of 20% of the distance it w... | theme |
-| 03-combat | 617 | hard-coded | - | - | It looks every 0.1 m ( | theme |
-| 03-combat | 617 | hard-coded | - | - | Rolling into the feet of a living person on foot at ground level (within 0.3 m of their middle, | theme |
-| 03-combat | 617 | hard-coded | - | - | After 4 bounces ( | theme |
-| 03-combat | 618 | fixed | `GRENADE.windup` | - | It leaves the hand 0.7 s after the order ( | theme |
-| 03-combat | 618 | fixed | `GRENADE.speed` | - | It flies at 12 m/s ( | theme |
-| 03-combat | 623 | fixed | `GRENADE.recent` | - | Gang members on their own, checked twice a second (ticks where tick + unit id is a multiple of 20), when all of these hold: alerted, on foot at gro... | theme |
-| 03-combat | 623 | fixed | `GRENADE.minThrow` | - | Gang members on their own, checked twice a second (ticks where tick + unit id is a multiple of 20), when all of these hold: alerted, on foot at gro... | theme |
-| 03-combat | 642 | fixed | `SMOKE.grow` | - | It spreads from nothing to 4.5 m radius (**tunable** `SMOKE.radius`, "Cloud radius") over 1.5 s ( | theme |
-| 03-combat | 642 | fixed | `SMOKE.thin` | - | Its last 3 s ( | theme |
-| 03-combat | 648 | hard-coded | `WALL_GAP` | src/sim/grenades.ts | It sticks 0.15 m in front of the face it meets ( | theme |
-| 03-combat | 657 | fixed | `CHARGE.timerMin` | - | A timed charge goes off 10 s after it is set (**tunable** `CHARGE.timer`, "Timed charge goes off after"), or after the timer the player set by drag... | theme |
-| 03-combat | 657 | fixed | `CHARGE.timerMax` | - | A timed charge goes off 10 s after it is set (**tunable** `CHARGE.timer`, "Timed charge goes off after"), or after the timer the player set by drag... | theme |
-| 03-combat | 661 | hard-coded | - | - | Drawing (src/client/view/grenades.ts): a grenade flies on a high arc from the thrower's hand to where it comes down (an underhand toss leaves the h... | theme |
-| 03-combat | 661 | hard-coded | - | - | Drawing (src/client/view/grenades.ts): a grenade flies on a high arc from the thrower's hand to where it comes down (an underhand toss leaves the h... | theme |
-| 03-combat | 688 | hard-coded | `gunNoise` | src/sim/fighting.ts | Each shot (aimed or at a bare spot) with a gun whose noise kind is not −1 makes a gunfire event at the shooter's position, unless an event of the s... | theme |
-| 03-combat | 698 | hard-coded | `dropWeapons` | src/sim/loadout.ts | Dropped guns lie at the body: the first at the body itself, then 0.45 m east, 0.45 m south, 0.45 m west, 0.45 m north, repeating ( | theme |
-| 03-combat | 726 | fixed | `POLICE_HEAT.hitGang` | - | / Gang member / 1 ( | theme |
-| 03-combat | 728 | fixed | `POLICE_HEAT.cap` | - | The total never goes above 400 ( | theme |
+| 03-combat | 210 | hard-coded | `sendToCover` | src/sim/takeCover.ts | Of the best 8 ( | theme |
+| 03-combat | 225 | hard-coded | `hitChance` | src/sim/cover.ts | Subtract 5 if the target is moving ( | theme |
+| 03-combat | 226 | fixed | `CLOSE_RANGE` | - | Guns with a close-range penalty (only the long rifle): inside 10 m ( | theme |
+| 03-combat | 229 | fixed | `STAT_EFFECT.aim` | - | Add 5 points per point of the agent's aim stat above 3, or subtract per point below ( | theme |
+| 03-combat | 232 | hard-coded | `hitChance` | src/sim/cover.ts | Clamp to 5 to 95 ( | theme |
+| 03-combat | 237 | fixed | `RAIL_RIDE.rideBy` | - | From a train that is between stations: multiply by 60% ( | theme |
+| 03-combat | 264 | hard-coded | `MIN_CHANCE` | src/sim/fighting.ts | Work out the hit chance, take off the shooter's muzzle climb (see Muzzle climb), but never below 5 ( | theme |
+| 03-combat | 268 | hard-coded | `shoot` | src/sim/fighting.ts | Then work out where the round lands: on a hit, the target's body; on a miss, the target's body moved by a random amount up to 1.2 m each way in x a... | theme |
+| 03-combat | 271 | hard-coded | `shoot` | src/sim/fighting.ts | Then, if the landing point is on the body of a car (within 0.2 m of it, | theme |
+| 03-combat | 302 | fixed | - | - | Every tick, before anything else in the shooter's combat pass, the climb settles by `CLIMB_SETTLE`% (15%, | theme |
+| 03-combat | 318 | fixed | `STANCES.carry` | - | An agent's rest carry is its stance's `carry` (chapter 2, Stances, | theme |
+| 03-combat | 361 | hard-coded | `enemyRamp` | src/sim/fighting.ts | Mission N (1 or more): toughness = 70 + (N − 1) × 10, and damage = 70 + (N − 1) × 10, each kept between 10% ( | theme |
+| 03-combat | 412 | fixed | `RAIL_RIDE.passThrough` | - | Target aboard a train: damage × 35%, at least 1 if it was any ( | theme |
+| 03-combat | 430 | fixed | - | - | Agents: 100 health ( | theme |
+| 03-combat | 430 | fixed | `STAT_EFFECT.tough` | - | With a build, 100 + 15 per point of toughness above 3, or less per point below ( | theme |
+| 03-combat | 460 | fixed | `WEAPONS.noise` | - | / noise: event kind each burst makes / 0 (gunfire) / 0 / 0 / 0 / 0 / | theme |
+| 03-combat | 461 | fixed | - | - | / id, label, short (HUD tag), color (dropped gun) / PST / SMG / RFL / SHG / MPL / | theme |
+| 03-combat | 480 | fixed | `UNIT_TYPES.hp`, `gang.hp`, `cop.hp` | - | / hp / 100 / 80 / 70 / agent | theme |
+| 03-combat | 481 | fixed | `UNIT_TYPES.weapons` | - | / weapons: handed out in turn as units are created / SMG, long rifle, SMG, pistol / pistol, machine pistol, machine pistol, shotgun / pistol, shotg... | theme |
+| 03-combat | 484 | fixed | `UNIT_TYPES.nerve`, `gang.nerve` | - | / nerve: risk it takes, 0 to 100 (see Nerve) / 50 (each agent's own, set by the player) / 60 / 40 / agent | theme |
+| 03-combat | 489 | fixed | `LOOKOUT.weapon` | - | Rooftop lookouts carry a machine pistol ( | theme |
+| 03-combat | 490 | fixed | `POLICE_HEAT.kit` | - | Officers sent at wanted level 2 or more carry that level's rotation ( | theme |
+| 03-combat | 506 | fixed | `SWITCH_TICKS` | - | The swap takes 0.4 s (8 ticks, | theme |
+| 03-combat | 510 | fixed | `CARRY_MAX` | - | Units carry at most 4 guns, no two the same ( | theme |
+| 03-combat | 522 | fixed | `TOPUP_AFTER` | - | Top-up: once a unit has had no target and fired no shot for 1.5 s (30 ticks, | theme |
+| 03-combat | 533 | hard-coded | `alertGroup` | src/sim/awareness.ts | The extra is fixed per unit: (unit id × 7) modulo (spread + 1) ticks ( | theme |
+| 03-combat | 547 | fixed | `SUPPRESS.max` | - | Each unit has a suppression level from 0 to 100 ( | theme |
+| 03-combat | 580 | fixed | `UNIT_TYPES.nerve` | - | Changing an agent's guns resets it to its type's starting value ( | theme |
+| 03-combat | 581 | fixed | `NERVE.spread` | - | Gang members and officers: their side's nerve (`gang.nerve`, `cop.nerve`) moved by up to 15 either way by unit id ((id × 7919) modulo 31, minus 15; | theme |
+| 03-combat | 615 | hard-coded | - | - | Leaning out to throw (src/sim/grenades.ts, leanToThrow): a thrower on foot at ground level whose throw a wall would stop short of the spot (the ban... | theme |
+| 03-combat | 616 | fixed | `GRENADE.over` | - | The flight: tile by tile from the thrower (or its lean) to the spot, the grenade sails over anything blocked that is no more than 3 m above the thr... | theme |
+| 03-combat | 618 | hard-coded | - | - | Banking off a wall (src/sim/grenades.ts, bankOff and wallSpot): going along the line every 5 cm ( | theme |
+| 03-combat | 618 | hard-coded | - | - | It hits the face it goes in through 0.15 m in front of it ( | theme |
+| 03-combat | 618 | fixed | `GRENADE.drop` | - | It hits the face it goes in through 0.15 m in front of it (**hard-coded** WALL_GAP) and drops back off it 0.5 s later ( | theme |
+| 03-combat | 618 | fixed | `GRENADE.wallBackMax` | - | It hits the face it goes in through 0.15 m in front of it (**hard-coded** WALL_GAP) and drops back off it 0.5 s later (**fixed** `GRENADE.drop`, 10... | theme |
+| 03-combat | 619 | fixed | - | - | Bounce and roll (src/sim/grenades.ts, rollOn): from where it came down it rolls on by a random third, two thirds or all of 20% of the distance it w... | theme |
+| 03-combat | 619 | hard-coded | - | - | It looks every 0.1 m ( | theme |
+| 03-combat | 619 | hard-coded | - | - | Rolling into the feet of a living person on foot at ground level (within 0.3 m of their middle, | theme |
+| 03-combat | 619 | hard-coded | - | - | After 4 bounces ( | theme |
+| 03-combat | 620 | fixed | `GRENADE.windup` | - | It leaves the hand 0.7 s after the order ( | theme |
+| 03-combat | 620 | fixed | `GRENADE.speed` | - | It flies at 12 m/s ( | theme |
+| 03-combat | 625 | fixed | `GRENADE.recent` | - | Gang members on their own, checked twice a second (ticks where tick + unit id is a multiple of 20), when all of these hold: alerted, on foot at gro... | theme |
+| 03-combat | 625 | fixed | `GRENADE.minThrow` | - | Gang members on their own, checked twice a second (ticks where tick + unit id is a multiple of 20), when all of these hold: alerted, on foot at gro... | theme |
+| 03-combat | 644 | fixed | `SMOKE.grow` | - | It spreads from nothing to 4.5 m radius (**tunable** `SMOKE.radius`, "Cloud radius") over 1.5 s ( | theme |
+| 03-combat | 644 | fixed | `SMOKE.thin` | - | Its last 3 s ( | theme |
+| 03-combat | 650 | hard-coded | `WALL_GAP` | src/sim/grenades.ts | It sticks 0.15 m in front of the face it meets ( | theme |
+| 03-combat | 659 | fixed | `CHARGE.timerMin` | - | A timed charge goes off 10 s after it is set (**tunable** `CHARGE.timer`, "Timed charge goes off after"), or after the timer the player set by drag... | theme |
+| 03-combat | 659 | fixed | `CHARGE.timerMax` | - | A timed charge goes off 10 s after it is set (**tunable** `CHARGE.timer`, "Timed charge goes off after"), or after the timer the player set by drag... | theme |
+| 03-combat | 663 | hard-coded | - | - | Drawing (src/client/view/grenades.ts): a grenade flies on a high arc from the thrower's hand to where it comes down (an underhand toss leaves the h... | theme |
+| 03-combat | 663 | hard-coded | - | - | Drawing (src/client/view/grenades.ts): a grenade flies on a high arc from the thrower's hand to where it comes down (an underhand toss leaves the h... | theme |
+| 03-combat | 690 | hard-coded | `gunNoise` | src/sim/fighting.ts | Each shot (aimed or at a bare spot) with a gun whose noise kind is not −1 makes a gunfire event at the shooter's position, unless an event of the s... | theme |
+| 03-combat | 700 | hard-coded | `dropWeapons` | src/sim/loadout.ts | Dropped guns lie at the body: the first at the body itself, then 0.45 m east, 0.45 m south, 0.45 m west, 0.45 m north, repeating ( | theme |
+| 03-combat | 728 | fixed | `POLICE_HEAT.hitGang` | - | / Gang member / 1 ( | theme |
+| 03-combat | 730 | fixed | `POLICE_HEAT.cap` | - | The total never goes above 400 ( | theme |
 | 04-gangs | 24 | hard-coded | `spawnHostiles` | src/sim/spawning.ts | Squads are four strong ( | theme |
 | 04-gangs | 25 | hard-coded | `spawnHostiles` | src/sim/spawning.ts | Each squad stands at a different road crossing at least 45 m from where the agents start ( | theme |
 | 04-gangs | 26 | hard-coded | `spawnHostiles` | src/sim/spawning.ts | Each member starts idle for a random 2 to 12 s (40 to 239 ticks) ( | theme |

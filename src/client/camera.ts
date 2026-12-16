@@ -135,7 +135,7 @@ export class CameraRig {
    * meets (top(x, z) gives its height in metres, 0 for none), else the ground.
    * y of the result is the surface height.
    */
-  pointAt(sx: number, sy: number, top: (x: number, z: number) => number, maxH = 26, out = new THREE.Vector3()): THREE.Vector3 | null {
+  pointAt(sx: number, sy: number, top: (x: number, z: number) => number, maxH = 26, out = new THREE.Vector3(), throughWalls = false): THREE.Vector3 | null {
     const ground = this.groundAt(sx, sy, out);
     if (!ground) return null;
     const origin = ray.ray.origin;
@@ -146,13 +146,17 @@ export class CameraRig {
     const t1 = -origin.y / direction.y;
     const horiz = Math.hypot(direction.x, direction.z) * (t1 - t0);
     const steps = Math.min(4000, Math.max(1, Math.ceil(horiz / 0.25)));
+    let above = Infinity;
     for (let step = 0; step <= steps; step++) {
       const along = t0 + ((t1 - t0) * step) / steps;
       const y = origin.y + direction.y * along;
       const x = origin.x + direction.x * along;
       const z = origin.z + direction.z * along;
       const groundHeight = top(x, z);
-      if (groundHeight > 0 && y <= groundHeight) return out.set(x, groundHeight, z);
+      // through walls: only a top counts, where the ray was still above it a
+      // step before; a ray that comes in through the side goes on past
+      if (groundHeight > 0 && y <= groundHeight && (!throughWalls || above > groundHeight)) return out.set(x, groundHeight, z);
+      above = y;
     }
     return out.set(ground.x, 0, ground.z);
   }

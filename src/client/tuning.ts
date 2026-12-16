@@ -145,6 +145,9 @@ addTunable('Agents', 'Take cover', 'TAKE_COVER', TAKE_COVER, 'cover', 'pts', 'Co
 addTunable('Agents', 'Take cover', 'TAKE_COVER', TAKE_COVER, 'exposed', 'pts', 'Exposure cost', 'Points off for each enemy with a clear line to the spot and no cover from it.');
 addTunable('Agents', 'Take cover', 'TAKE_COVER', TAKE_COVER, 'shot', 'pts', 'Shot worth', 'Points for each enemy in gun range the agent could shoot from the spot.');
 addTunable('Agents', 'Take cover', 'TAKE_COVER', TAKE_COVER, 'perTile', 'pts', 'Walk cost', 'Points off for each tile of the way to the spot.');
+addTunable('Agents', 'Take cover', 'TAKE_COVER', TAKE_COVER, 'closer', 'pts', 'Toward-enemy cost', 'Points off for each tile a spot is nearer the enemies than the agent is now (averaged over them).');
+addTunable('Agents', 'Take cover', 'TAKE_COVER', TAKE_COVER, 'away', 'pts', 'Away-from-enemy worth', 'Points for each tile a spot is further from the enemies than the agent is now (averaged over them).');
+addTunable('Agents', 'Take cover', 'TAKE_COVER', TAKE_COVER, 'keepOff', 'tiles', 'Keep off enemies', 'A spot closer than this to an enemy, and closer to it than the agent is now, is never picked.');
 addTunable('Agents', 'Take cover', 'TAKE_COVER', TAKE_COVER, 'apart', 'tiles', 'Spots apart', 'Spots picked by one Cover order stay at least this far apart.');
 addTunable('Agents', 'Take cover', 'TAKE_COVER', TAKE_COVER, 'maxPath', 'tiles', 'Longest way there', 'A spot whose route is longer than this is skipped (it is round the far side of a building).');
 addTunable('Agents', 'Stances', 'BACK_TO_POST', BACK_TO_POST, 'calm', 's', 'Goes back after a quiet', 'How long with no target, no hit taken and no shot fired before an agent walks back to where you put it.');

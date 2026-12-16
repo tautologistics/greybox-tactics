@@ -87,6 +87,9 @@ export interface LabTune {
     squat: number;
     /** Lean back to brake and forward to push off (1 = as designed). */
     lean: number;
+    /** Seconds the pivot's lean and low stance take to ease away as it
+     *  runs off, so nothing snaps back upright. */
+    ease: number;
   };
   /** The figures' proportions (lab figures, and combatants in play). */
   shape: BodyShape;
@@ -142,7 +145,7 @@ export const LAB_DEFAULTS: LabTune = {
   run: { speed: 4.2, stride: 1.15, duty: 0.34, lift: 0.11, bob: 0.055, kick: 1.4, reach: 0.13, crouch: 0.15, footLoop: 1.9, hipLead: 0.12, ...UPPER, lean: 1.4, armLoop: 0.7 },
   stairs: { speed: 1.3, stride: 0.7, duty: 0.62, lift: 0.14, bob: 0.055, kick: 0.4, reach: 0.1, crouch: 0.03, footLoop: 1, hipLead: 0.05, ...UPPER, lean: 1.25 },
   corners: { lookAhead: 0.62, max: 1.95, shrink: 0.7, plant: 0.19, pivotOver: 140 },
-  shuttle: { length: 7, top: 4.2, pivotAbove: 2.5, catchFrom: 3.5, accel: 3, brake: 2.7, pivot: 0.75, stepOut: 0.8, squat: 0.09, lean: 2 },
+  shuttle: { length: 7, top: 4.2, pivotAbove: 2.5, catchFrom: 3.5, accel: 3, brake: 2.7, pivot: 0.75, stepOut: 0.6, squat: 0.2, lean: 1.55, ease: 0.6 },
   shape: SHAPE_TUNED,
   grenade: GRENADE_DEFAULTS,
   ladder: { speed: 1.1, lean: 1 },
@@ -163,6 +166,12 @@ export function freshTune(): LabTune {
 
 const UP = new THREE.Vector3(0, 1, 0);
 
+/** 0 below 0, 1 above 1, eased between. */
+function smoothstep(x: number): number {
+  const k = Math.min(1, Math.max(0, x));
+  return k * k * (3 - 2 * k);
+}
+
 /** Station base: a figure, the springs that smooth it and the props around it. */
 export abstract class Station {
   readonly group = new THREE.Group();
@@ -179,6 +188,12 @@ export abstract class Station {
   };
   /** Set by a station that jumped its figure, so springs don't fly across. */
   protected teleported = true;
+  /** The pose last aimed at, and a change of motion being eased: how far
+   *  each part was from where the new motion put it, fading over `length`
+   *  seconds. */
+  private lastAim: PoseTargets | null = null;
+  private easeNext = 0;
+  private easing: { delta: THREE.Vector3[]; time: number; length: number } | null = null;
   /** Where the body is along its path this frame. The springs work on each
    *  part's place relative to this point, so a figure moving at a steady speed
    *  doesn't trail behind its feet; they smooth the bob, sway, lean and kicks. */
@@ -213,6 +228,39 @@ export abstract class Station {
   /** Where the parts should be this frame, in the station's own space. */
   protected abstract targets(dt: number, tune: LabTune): PoseTargets;
 
+  /** Call from targets() in the frame a new motion starts (the pose it returns
+   *  is the new motion's first): the body, head and hands start where the last
+   *  frame left them and ease over to the new motion over `seconds`, slowly at
+   *  first, so a change of motion never snaps (the feet are the motion's own). */
+  protected easeInto(seconds: number): void {
+    this.easeNext = Math.max(this.easeNext, seconds);
+  }
+
+  /** The targets the last frame aimed at (after easing, before the springs). */
+  get aimed(): PoseTargets | null {
+    return this.lastAim;
+  }
+
+  /** This frame's targets, with any change of motion eased. */
+  aim(dt: number, tune: LabTune): PoseTargets {
+    const raw = this.targets(dt, tune);
+    const parts = (pose: PoseTargets): THREE.Vector3[] => [pose.pelvis, pose.chest, pose.head, pose.handL, pose.handR];
+    if (this.teleported) this.easing = null;
+    else if (this.easeNext > 0 && this.lastAim) {
+      const was = parts(this.lastAim);
+      this.easing = { delta: parts(raw).map((part, i) => was[i].clone().sub(part)), time: 0, length: this.easeNext };
+    }
+    this.easeNext = 0;
+    if (this.easing) {
+      const left = 1 - smoothstep(this.easing.time / this.easing.length);
+      parts(raw).forEach((part, i) => part.addScaledVector(this.easing!.delta[i], left));
+      this.easing.time += dt;
+      if (this.easing.time >= this.easing.length) this.easing = null;
+    }
+    this.lastAim = { ...raw, pelvis: raw.pelvis.clone(), chest: raw.chest.clone(), head: raw.head.clone(), handL: raw.handL.clone(), handR: raw.handR.clone() };
+    return raw;
+  }
+
   /** Push the hands and chest, as a shot's recoil does (velocities in m/s). */
   protected kick(hands: THREE.Vector3, chest: THREE.Vector3): void {
     this.springs.handL.kick(hands);
@@ -222,7 +270,7 @@ export abstract class Station {
   }
 
   update(dt: number, tune: LabTune): void {
-    const raw = this.targets(dt, tune);
+    const raw = this.aim(dt, tune);
     const root = this.root;
     const rel = (p: THREE.Vector3): THREE.Vector3 => p.clone().sub(root);
     const s = this.springs;
@@ -498,6 +546,15 @@ export function trackLine(track: LoopPath): THREE.Line {
   return new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color: 0x4a4e57 }));
 }
 
+/** Going down a flight: a foot that would land on the landing less than this
+ *  far (m) back from the top tread is set at the edge instead (and one that
+ *  would step down while the other foot is further back takes a short step to
+ *  the edge first), its ankle this far back (m) so the toes reach the nose,
+ *  unless that leaves it less than this far (m) ahead of the other foot. */
+const EDGE_PULL = 0.6;
+const TOES_OVER = 0.15;
+const MIN_STEP = 0.15;
+
 /** A flight of stairs, a landing and a flight back down, across one
  *  straight of a track, from x0 to x1: four steps each way, tread 0.3 m, a
  *  rise of its own (the low flight 0.17 m, the tall one twice that). */
@@ -561,6 +618,22 @@ class Stairs implements Ground {
       foot.x += Math.sign(heading.x) * this.tread;
       this.centre(foot);
     }
+    // Going down: a foot planned onto the landing within a short step of the
+    // top tread goes to the edge, toes at the nose, as people do before
+    // stepping down. Left where it fell it could stay most of a stride back
+    // from the edge, and the step down to the tread below was then so long
+    // that the leg behind folded into a deep squat to let the hips reach.
+    // And a foot planned down onto the top tread while the other is still
+    // further back on the landing than that takes a short step to the edge
+    // first.
+    const way = Math.sign(heading.x);
+    const edge = way > 0 ? this.x1 - this.steps * this.tread : this.x0 + this.steps * this.tread;
+    const atEdge = edge - way * TOES_OVER;
+    const room = (atEdge - other.x) * way > MIN_STEP;
+    const top = this.steps + 1;
+    const toEdge = (edge - foot.x) * way;
+    if (this.level(foot.x) === top && toEdge > 0 && toEdge < EDGE_PULL && room) foot.x = atEdge;
+    else if (this.level(foot.x) === this.steps && this.level(other.x) === top && (edge - other.x) * way >= EDGE_PULL && room) foot.x = atEdge;
     foot.y = this.height(foot.x, foot.z);
   }
 
@@ -619,10 +692,13 @@ class BothStairs implements Ground {
  *  IK copes with a step height it wasn't tuned on (Chris, 2026-12-15). */
 const TALL_RISE = 0.34;
 
-/** On a flight: how far ahead of the path the hips are carried (m), and
- *  the torso's extra forward lean going up and going down (radians, before
- *  the Lean setting). */
+/** On a flight: how far ahead of the path the hips are carried going up and
+ *  going down (m), and the torso's extra forward lean going up and going down
+ *  (radians, before the Lean setting). Going down the hips go further ahead,
+ *  over the foot on the lower tread, so the leg behind doesn't fold into a
+ *  deep squat while they wait behind it (Chris, on the tall flight). */
 const STAIR_LEAD = 0.12;
+const STAIR_LEAD_DOWN = 0.25;
 const STAIR_LEAN_UP = 0.12;
 const STAIR_LEAN_DOWN = 0.07;
 
@@ -666,7 +742,7 @@ export class StairsStation extends LoopStation {
     // square root of how much taller, since each step lifts or lowers the
     // body further (a guess to look at, not a measured figure)
     const slow = 0.5 * Math.sqrt(0.17 / st.rise);
-    return { speed: 1 + onStairs * (slow - 1), stride: scale, lead: onStairs * STAIR_LEAD, lean: onStairs * (climbing ? STAIR_LEAN_UP : STAIR_LEAN_DOWN) };
+    return { speed: 1 + onStairs * (slow - 1), stride: scale, lead: onStairs * (climbing ? STAIR_LEAD : STAIR_LEAD_DOWN), lean: onStairs * (climbing ? STAIR_LEAN_UP : STAIR_LEAN_DOWN) };
   }
 }
 
