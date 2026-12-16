@@ -4,18 +4,20 @@
 
 import { describe, expect, it } from 'vitest';
 import { WEAPONS } from '#theme/content/combat.ts';
-import { TRACER_DEFAULTS, TracerFx, tailBrightness, tracerSpan } from '../src/client/view/tracerFx.ts';
-import { freshTune } from '../src/client/animLab/stations.ts';
+import * as THREE from 'three';
+import { afterglowLeft, TRACER_DEFAULTS, TracerFx, tailBrightness, tracerSpan } from '../src/client/view/tracerFx.ts';
+import { freshTune, ShootStation } from '../src/client/animLab/stations.ts';
 import { LAB_GUNS } from '../src/client/animLab/labWeapons.ts';
 
 describe('tracers', () => {
-  it('the round flies to the landing point and the tail then fades into it', () => {
+  it('the round flies to the landing point, and its tail fades out there over the afterglow', () => {
     // a 20 m shot, 4 m tail
-    expect(tracerSpan(1, 20, 4)).toEqual({ head: 1, end: 0, flying: true, drawn: true });
-    expect(tracerSpan(10, 20, 4)).toEqual({ head: 10, end: 6, flying: true, drawn: true });
-    // landed: the round is gone, the tail shrinks into the landing point
-    expect(tracerSpan(22, 20, 4)).toEqual({ head: 20, end: 18, flying: false, drawn: true });
-    expect(tracerSpan(24, 20, 4).drawn).toBe(false);
+    expect(tracerSpan(1, 20, 4)).toEqual({ head: 1, end: 0, flying: true });
+    expect(tracerSpan(10, 20, 4)).toEqual({ head: 10, end: 6, flying: true });
+    expect(tracerSpan(20, 20, 4)).toEqual({ head: 20, end: 16, flying: false });
+    expect(afterglowLeft(0, 0.12)).toBe(1);
+    expect(afterglowLeft(0.06, 0.12)).toBeCloseTo(0.5);
+    expect(afterglowLeft(0.2, 0.12)).toBe(0);
   });
 
   it('the tail is brightest at the round and falls off faster with a larger drop-off', () => {
@@ -38,12 +40,40 @@ describe('tracers', () => {
     expect(freshTune().tracer).toEqual(TRACER_DEFAULTS);
     const fx = new TracerFx(4, 1);
     fx.launch(0, 0, 0, 0, 0, -20, 100);
-    // 0.1 s at 100 m/s: 10 m out, still flying, its round shown
+    // its first frame shows it at the muzzle
+    fx.update(0.1, TRACER_DEFAULTS);
+    expect(fx.group.children.find((c) => c.visible && c.type === 'Sprite')!.position.z).toBeCloseTo(0);
+    // 0.1 s on at 100 m/s: 10 m out, still flying
     fx.update(0.1, TRACER_DEFAULTS);
     const round = fx.group.children.find((c) => c.visible && c.type === 'Sprite')!;
     expect(round.position.z).toBeCloseTo(-10);
-    // 0.2 s more: landed and its tail gone (30 m flown, 4 m tail past 20 m)
+    // 0.2 s more: landed; the round shows where it hit for that frame, then goes out and the
+    // tail fades over the afterglow (0.12 s)
     fx.update(0.2, TRACER_DEFAULTS);
+    expect(fx.group.children.find((c) => c.visible && c.type === 'Sprite')!.position.z).toBeCloseTo(-20);
+    fx.update(0.05, TRACER_DEFAULTS);
     expect(fx.group.children.some((c) => c.visible && c.type === 'Sprite')).toBe(false);
+    const tails = fx.group.children.find((c) => c.type === 'LineSegments') as THREE.LineSegments;
+    expect(tails.geometry.drawRange.count).toBeGreaterThan(0);
+    fx.update(0.1, TRACER_DEFAULTS);
+    expect(tails.geometry.drawRange.count).toBe(0);
+  });
+
+  it('the lab shooter\'s rifle tracers stay on screen for several frames over its 4 m', () => {
+    const tune = freshTune();
+    tune.shoot.gun = 'rifle';
+    const station = new ShootStation(new THREE.Vector3());
+    const rounds = (station.shotFx as unknown as { rounds: TracerFx }).rounds;
+    const tails = rounds.group.children.find((c) => c.type === 'LineSegments') as THREE.LineSegments;
+    let roundFrames = 0;
+    let tailFrames = 0;
+    for (let i = 0; i < 60 * 6; i++) {
+      station.update(1 / 60, tune);
+      if (rounds.group.children.some((c) => c.type === 'Sprite' && c.visible)) roundFrames++;
+      if (tails.geometry.drawRange.count > 0) tailFrames++;
+    }
+    // a burst of 3: before the round showed only about one frame a shot, the tail two
+    expect(roundFrames).toBeGreaterThanOrEqual(3 * 3);
+    expect(tailFrames).toBeGreaterThanOrEqual(3 * 8);
   });
 });
