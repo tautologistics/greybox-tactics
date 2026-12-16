@@ -237,7 +237,7 @@ export function setupWorldSetup(): void {
     settings.corrupt = !settings.corrupt;
     saveSettings();
     newWorld(game.world.opts.seed);
-    toast(settings.corrupt ? 'Corrupt police: cops side with the gangs against your agents' : 'Honest police: cops and gangs fight once guns are out');
+    toast(settings.corrupt ? 'Corrupt police: cops side with the gangs against your agents' : 'Honest police: cops and gangs fight once a gang is shooting');
   });
   $('rangeRestock').addEventListener('click', () => {
     issue(game.world, { t: 'restock' });

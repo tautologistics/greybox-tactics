@@ -28,12 +28,22 @@ export function wantedBy(world: World, agent: Unit): boolean {
   return agent.wanted > world.tick || (world.posture[1] === 2 && (agent.kind === AGENT || agent.kind === HOSTILE));
 }
 
-/** Who police and that unit fight: anyone wanted, and gang members with guns out
- *  (alerted or shooting), who fight police back, unless the police are corrupt. */
+/** Who police and that unit fight: anyone wanted, and gang members in a fight
+ *  (shooting at someone), who fight police back, unless the police are corrupt.
+ *  A gang member who is only alerted (gone to look at a noise, or running) is
+ *  no threat (Chris, 2026-12-16: "Just their mere presence, even if they're
+ *  running, isn't a threat per se"). */
 export function policeFoe(world: World, suspect: Unit): boolean {
-  if (suspect.kind === HOSTILE) return !world.opts.corrupt && (suspect.alert > 0 || wantedBy(world, suspect));
+  if (suspect.kind === HOSTILE) return !world.opts.corrupt && (gangShooting(world, suspect) || wantedBy(world, suspect));
   // corrupt police side with a gang against the agents it's fighting
   return wantedBy(world, suspect) || (world.opts.corrupt && suspect.kind === AGENT && gangFighting(world, suspect));
+}
+
+/** This gang member is shooting at someone: alerted with a living target. */
+export function gangShooting(world: World, member: Unit): boolean {
+  if (!member.alert || !member.target) return false;
+  const aim = unitById(world, member.target);
+  return !!aim && aim.hp > 0;
 }
 
 /** A police squad knows this agent by sight: its meter is at AWARE.know or above

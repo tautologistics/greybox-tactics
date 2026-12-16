@@ -91,7 +91,7 @@ export interface WorldOptions {
   arrivals?: boolean;
   /** Fire engines come for burning cars and ambulances for people down. */
   ems?: boolean;
-  /** Corrupt police: cops and gangs leave each other alone (off: they fight once either has guns out). */
+  /** Corrupt police: cops and gangs leave each other alone (off: they fight once a gang is shooting). */
   corrupt?: boolean;
   /** Gang squads that hold a guarded hideout instead of walking the streets. */
   hideouts?: number;

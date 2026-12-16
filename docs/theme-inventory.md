@@ -71,9 +71,9 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `RAIL_RIDE` | themes/starter/content/vehicles.ts | 3 fields | 3 | theme |
 | `VEHICLE` | themes/starter/content/vehicles.ts | 29 fields | 29 | theme |
 
-## Hard-coded and fixed values in the rules book: 299 marks
+## Hard-coded and fixed values in the rules book: 300 marks
 
-288 theme, 11 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
+289 theme, 11 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
 
 | Chapter | Line | Mark | Names | Where | Rule (start of sentence) | Tag |
 |---|---|---|---|---|---|---|
@@ -238,7 +238,8 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 04-gangs | 190 | hard-coded | `hostileWatch` | src/sim/gangs.ts | An agent is out of view when the angle from the hostile's facing is more than about 109.5 degrees either side (cosine below minus one third), so th... | theme |
 | 04-gangs | 210 | fixed | `AWARE.max` | - | Thresholds, in meter points (the top of the meter is 1000, | theme |
 | 04-gangs | 245 | hard-coded | `suspiciousThink` | src/sim/gangs.ts | The leader of a street squad (not a zone squad), when it is more than 6 m (**tunable** `AWARE.investigate`, Tuning > Gangs > Awareness > "Comes to ... | theme |
-| 04-gangs | 291 | hard-coded | `hostilesHear` | src/sim/awareness.ts | When an event with a fear radius above 0 happens (an incident: gunfire, an explosion and so on), every living hostile that is not alerted and is wi... | theme |
+| 04-gangs | 291 | fixed | - | - | When an event that gangs look into happens ( | theme |
+| 04-gangs | 291 | hard-coded | `hostilesHear` | src/sim/awareness.ts | When an event that gangs look into happens (**fixed** `EVENT_KINDS[].gangsLook`: gunfire, an explosion, someone hit by a car, a car fire; not an al... | theme |
 | 04-gangs | 293 | fixed | - | - | / Event / Hearing distance ( | theme |
 | 04-gangs | 315 | fixed | `HOSTILES_SEEK_COVER` | - | Otherwise it stops if moving, and, unless its nerve is 80 or more (it takes no cover, chapter 3, Nerve), steps into nearby cover within 4 tiles (ho... | theme |
 | 04-gangs | 315 | fixed | `COVER_SEEK_TILES` | - | Otherwise it stops if moving, and, unless its nerve is 80 or more (it takes no cover, chapter 3, Nerve), steps into nearby cover within 4 tiles (ho... | theme |
@@ -246,8 +247,8 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 04-gangs | 321 | hard-coded | `hostileThink` | src/sim/gangs.ts | If it is more than 2.5 m from the last-seen point ( | theme |
 | 04-gangs | 375 | hard-coded | `gangWord` | src/sim/gangs.ts | Sending (every 0.5 s, 10 ticks, | theme |
 | 04-gangs | 416 | fixed | `RAIL_RIDE.arriveNear` | - | By train if a train on the map still has to stop at a platform within 30 m of the lead's last-seen point ( | theme |
-| 04-gangs | 460 | hard-coded | `joinCorruptAllies` | src/sim/gangs.ts | Every 0.5 s (10 ticks, | theme |
-| 04-gangs | 460 | hard-coded | `ALLY_REACH` | src/sim/gangs.ts | Every 0.5 s (10 ticks, **hard-coded**, src/sim/gangs.ts, joinCorruptAllies): for each living, alerted officer or gang member whose target is a livi... | theme |
+| 04-gangs | 461 | hard-coded | `joinCorruptAllies` | src/sim/gangs.ts | Every 0.5 s (10 ticks, | theme |
+| 04-gangs | 461 | hard-coded | `ALLY_REACH` | src/sim/gangs.ts | Every 0.5 s (10 ticks, **hard-coded**, src/sim/gangs.ts, joinCorruptAllies): for each living, alerted officer or gang member whose target is a livi... | theme |
 | 05-police | 28 | fixed | - | - | / Weapon rotation at wanted level 0 or 1 / pistol, shotgun, pistol / | theme |
 | 05-police | 63 | fixed | - | - | An event kind with the `police` flag brings a squad when it is reported ( | theme |
 | 05-police | 76 | hard-coded | - | src/sim/tick.ts | Reportable sources include agents' and gang members' gunfire, a car exploding, a run-over, the mission's alarm when the target goes down, the rando... | theme |

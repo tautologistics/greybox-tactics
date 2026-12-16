@@ -994,3 +994,9 @@ Chris: "the lab turns, those need to be as part of the gameplay. Every animation
 - Still a gap: the sim keeps full speed into sharp corners; braking in and the lab's pivot or stop-turn pose are not in play yet (.context/tasks.md, Natural turns).
 - Show workings is in the game's Settings, sharing the lab's saved flag (saveTune), so either switch changes both.
 - Walk-to-run knee dip (Chris: "this weird dip where the knee bends down real deep ... every time they start running from a stop"): causes were the walk stride stretched to 1.4× and the step cycle lagging the ground covered while accelerating, so the feet spread and the leg-reach clamp dropped the hips (0.58 m at 2.4 m/s). Fix: the lab's smooth walkToRun blend, stride never stretched past the gait's, and a Walker catch-up that advances the phase to the ground covered (not on stairs, where it broke the tread footing). Hips now stay above 0.84 m (test/liveFigures.test.ts).
+
+## 2026-12-16 Police leave alerted gangs alone unless they are shooting
+Chris, asked why police and gangs fought far from the agents: random city events every 25 s put nearby gangs on alert and called police to the same spot, and policeFoe counted any alerted gang member as a foe; arriving sirens also put gangs within 54 m on alert. Chris: "Just their mere presence, even if they're running, isn't a threat per se."
+- policeFoe(gang member) = shooting at someone (alerted with a living target, gangShooting) or wanted; no longer merely alerted.
+- New event field gangsLook: sirens and alarms don't send gangs to look (sirens used to via fear > 0).
+- A deliberate police-gang war can come later as a mission or story event.

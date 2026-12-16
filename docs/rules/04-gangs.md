@@ -288,13 +288,13 @@ Code: src/sim/awareness.ts alertGroup; src/sim/fighting.ts applyDamage, shoot, f
 
 ## Hearing
 
-When an event with a fear radius above 0 happens (an incident: gunfire, an explosion and so on), every living hostile that is not alerted and is within 60% of the event's hearing distance (**hard-coded**, src/sim/awareness.ts, hostilesHear) sets its squad off at the event, without knowing the agents.
+When an event that gangs look into happens (**fixed** `EVENT_KINDS[].gangsLook`: gunfire, an explosion, someone hit by a car, a car fire; not an alarm or a police siren), every living hostile that is not alerted and is within 60% of the event's hearing distance (**hard-coded**, src/sim/awareness.ts, hostilesHear) sets its squad off at the event, without knowing the agents. Until 2026-12-16 every event with a fear radius did this, sirens included, so each police squad arriving with its siren drew the gangs within 54 m onto the scene.
 
 | Event | Hearing distance (**fixed** `EVENT_KINDS[].hear` (themes/starter/content/events.ts)) | Gangs react within |
 |---|---|---|
 | Gunfire | 70 m | 42 m |
 | Explosion | 130 m | 78 m |
-| Police siren | 90 m | 54 m |
+| Police siren | 90 m | never (`gangsLook` off) |
 | Hit by a car | 45 m | 27 m |
 | Car fire | 50 m | 30 m |
 | Alarm | 55 m | never (fear 0) |
@@ -445,9 +445,10 @@ Code: src/sim/orders.ts applyCommand (posture); src/sim/awareness.ts alertGroup;
 
 ## Gangs and police
 
-With honest police (**setting** "Settings > Corrupt police: cops side with the gangs against your agents (off: cops and gangs fight once guns are out; next city)" (`settings.corrupt`, default off); **world option** `opts.corrupt`, default off; the testing ground's "Corrupt cops" button toggles the same setting and restarts the setup):
+With honest police (**setting** "Settings > Corrupt police: cops side with the gangs against your agents (off: cops and gangs fight once a gang is shooting; next city)" (`settings.corrupt`, default off); **world option** `opts.corrupt`, default off; the testing ground's "Corrupt cops" button toggles the same setting and restarts the setup):
 
-- Police treat a gang member as a foe while it is alerted or wanted (attacked police, or was seen attacking, within 20 s). The gang member treats officers the same way under the same condition, so an alerted gang and police fight each other.
+- Police treat a gang member as a foe while it is shooting at someone (alerted, with a living target) or wanted (attacked police, or was seen attacking, within 20 s). The gang member treats officers the same way under the same condition, so police and a gang in a gunfight fight each other. A gang member who is only alerted (gone to look at a noise, searching, or running) is left alone.
+- Why (2026-12-16): random city events (chapter 2) put nearby gangs on alert and brought police to the same spot, and police then shot gang members who had only come to look, so large police-gang fights broke out far from the agents. Chris: "Just their mere presence, even if they're running, isn't a threat per se."
 - A police shot that hits or misses a gang member sets that gang's squad off at the officer's position, as struck but without knowing the agents (no meter change).
 - Gang gunfire is a noise like any other: it alerts other gangs in hearing and can bring police (chapter 5).
 - With the police posture "Shoot on sight", police count every gang member as wanted.
@@ -461,7 +462,7 @@ With corrupt police:
 
 Why: Chris: "unless a story includes corruption, cops and gangs should be aggressive to each other when there's a battle or weapons drawn"; for corruption, "not just off but aligned" (decisions.md, 2026-12-13, Police vs gangs).
 
-Code: src/sim/police.ts policeFoe, wantedBy; src/sim/gangs.ts gangFighting, joinCorruptAllies, ALLY_REACH; src/sim/lineOfFire.ts isEnemy.
+Code: src/sim/police.ts policeFoe, gangShooting, wantedBy; src/sim/gangs.ts gangFighting, joinCorruptAllies, ALLY_REACH; src/sim/lineOfFire.ts isEnemy.
 
 ## Shared with police
 

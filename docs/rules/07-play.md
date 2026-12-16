@@ -204,7 +204,7 @@ Next-city settings:
 | Police (next city) | `settings.police` | on | Police in the city at all. |
 | Mission (eliminate and extract; next city) | `settings.mission` | on | 7.1. Off is free play. |
 | Gang hideouts: guarded zones that get angrier the closer you come (next city) | `settings.hideouts` | Two (2) | None (0), Two (2), Four (4); clamped 0 to 8. Fewer may be made (7.4). |
-| Corrupt police: cops side with the gangs against your agents (off: cops and gangs fight once guns are out; next city) | `settings.corrupt` | off | `opts.corrupt`. Also toggled by the testing ground's Corrupt cops button. |
+| Corrupt police: cops side with the gangs against your agents (off: cops and gangs fight once a gang is shooting; next city) | `settings.corrupt` | off | `opts.corrupt`. Also toggled by the testing ground's Corrupt cops button. |
 | Police and gang backup drive in by car (next city) | `settings.arrivals` | on | `opts.arrivals`. |
 | Fire engines and ambulances come out (next city) | `settings.ems` | on | `opts.ems`. |
 | Pick up guns by walking over them (off: only what you send agents for, next city) | `settings.autoPickup` | on | `opts.autoPickup`. |
@@ -327,7 +327,7 @@ Postures ("Gangs" and "Police" rows; one button per level, the current one lit).
 
 Enemy strength: − and + change the mission number by one (1 to 99), which is the saved setting, so it also applies to the next city; the testing ground is rebuilt with its placements. Toast "Enemies as in mission N: toughness T%, damage D%".
 
-Corrupt cops: flips `settings.corrupt` (also saved for the next city) and rebuilds with the placements. Toast "Corrupt police: cops side with the gangs against your agents" or "Honest police: cops and gangs fight once guns are out".
+Corrupt cops: flips `settings.corrupt` (also saved for the next city) and rebuilds with the placements. Toast "Corrupt police: cops side with the gangs against your agents" or "Honest police: cops and gangs fight once a gang is shooting".
 
 Clear (each a sim command):
 - Gangs: removes every gang member not riding in a car (train riders are removed too).

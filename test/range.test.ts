@@ -94,7 +94,7 @@ describe('testing ground', () => {
     expect(w.units.filter((u) => u.kind === AGENT && u.hp < u.maxHp).length).toBeGreaterThan(0);
   });
 
-  it('police and gangs fight once the gang has guns out; corrupt police join the gang instead', () => {
+  it('police and gangs fight once the gang is shooting; corrupt police join the gang instead', () => {
     for (const corrupt of [false, true]) {
       const w = createWorld({ seed: 4, size: 80, hostiles: 0, civilians: 0, mission: false, lookouts: false, hideouts: 0, incidents: false, traffic: 0, corrupt });
       const a = w.units.find((u) => u.kind === AGENT)!;
@@ -123,6 +123,26 @@ describe('testing ground', () => {
         expect(copsOnAgents).toBeGreaterThan(0);
       } else expect(duel).toBeGreaterThan(0);
     }
+  });
+
+  it('honest police leave an alerted gang alone until it is shooting at someone', () => {
+    // Chris, 2026-12-16: "Just their mere presence, even if they're running, isn't a threat per se."
+    const w = createWorld({ seed: 4, size: 80, hostiles: 0, civilians: 0, mission: false, lookouts: false, hideouts: 0, incidents: false, traffic: 0 });
+    const a = w.units.find((u) => u.kind === AGENT)!;
+    issue(w, { t: 'place', what: 'police', x: a.x + 30000, y: a.y + 20000 });
+    issue(w, { t: 'place', what: 'gang', x: a.x + 36000, y: a.y + 20000 });
+    step(w);
+    for (const u of w.units) if (u.kind === HOSTILE) u.alert = 1; // gone to look at a noise
+    let duel = 0;
+    for (let i = 0; i < 200; i++) {
+      step(w);
+      for (const s of w.shots) {
+        const f = w.units.find((u) => u.id === s.from);
+        const t = w.units.find((u) => u.id === s.to);
+        if (f && t && ((f.kind === POLICE && t.kind === HOSTILE) || (f.kind === HOSTILE && t.kind === POLICE))) duel++;
+      }
+    }
+    expect(duel).toBe(0);
   });
 
   it('with corrupt police, a gang near police fighting the agents joins in', () => {

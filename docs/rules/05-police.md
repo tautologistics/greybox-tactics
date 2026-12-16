@@ -9,7 +9,7 @@ Source: src/sim/police.ts, themes/starter/content/combat.ts (POLICE_RESPONSE, PO
 - With police off: nothing is reported, the wanted level is always 0, no wanted points are earned or drained, and the WANTED button and the agents' blue chip outlines never show. Agents still get a wanted time when they fire (gangs use it, see "Being wanted").
 - **world option** `opts.dispatch` (default on; the testing ground turns it off): with it off no squad is ever called, neither by reported trouble nor by the wanted level. Police placed by hand still work.
 - **setting** "Settings > Police and gang backup drive in by car (next city)" (`settings.arrivals`, default on), which becomes the **world option** `opts.arrivals` (sim default off): with it on, squads come by train or car; with it off they appear on foot near the scene. The testing ground runs with it off.
-- **setting** "Settings > Corrupt police: cops side with the gangs against your agents (off: cops and gangs fight once guns are out; next city)" (`settings.corrupt`, default off), which becomes the **world option** `opts.corrupt`. See "Corrupt police".
+- **setting** "Settings > Corrupt police: cops side with the gangs against your agents (off: cops and gangs fight once a gang is shooting; next city)" (`settings.corrupt`, default off), which becomes the **world option** `opts.corrupt`. See "Corrupt police".
 - The police posture (Stay out / Normal / Shoot on sight) is a testing ground control, see "Police posture".
 
 Why: "`police` is a world option, off by default in the sim (tests, harness) and on by default in the client" (decisions.md, 2026-12-13 Police). Arrivals are a world option "(default off headless, on in the client) so old police timings/tests hold" (decisions.md, Cars, 2026-12-13). `opts.dispatch` exists because in the testing ground "police cars showed up on their own from the firefight and interfered"; Chris wanted "to control exactly what actors are engaged or added" (decisions.md, 2026-12-13).
@@ -124,7 +124,7 @@ A car arriving:
 - If any officer was put on alert while still in the car (for example by fresh trouble near the scene), the squad sets off after that officer's last known point. Otherwise it is sent to the scene at full running speed.
 - Police cars cannot be boarded by agents.
 
-The siren event is not reported (no more police), but it is loud and frightening: people close to it (its fear range is 12 m) run from it, and idle gang members within 54 m (60% of its 90 m hearing range) are sent to look, without knowing who they are after (event and gang reactions are covered in other chapters).
+The siren event is not reported (no more police), but it is loud and frightening: people close to it (its fear range is 12 m) run from it, but gangs don't come to look at it (`gangsLook` off since 2026-12-16; event and gang reactions are covered in other chapters).
 
 Why: squads spawn "preferring tiles the agents can't see, make a siren event and walk in" (decisions.md, 2026-12-13 Police). "Police dispatch and gang backup come by train when a train on the map still stops at a platform within RAIL_RIDE.arriveNear 30 m of the scene, else by car; they get off there and walk to it" (decisions.md, 2026-12-13 Trains part two). Police cars keep waiting for people in the road rather than turning round (decisions.md, 2026-12-13 "Cars never drive through people").
 

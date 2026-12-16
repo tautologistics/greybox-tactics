@@ -172,7 +172,7 @@ export function awareness(world: World): Awareness {
 
 /** Loud events put idle hostiles on alert and send them to look. */
 export function hostilesHear(world: World, inc: Incident, kind: EventKind): void {
-  if (kind.fear <= 0) return;
+  if (!kind.gangsLook) return;
   const reach = idiv(kind.hear * 6, 10);
   for (const unit of world.units) {
     if (unit.kind !== HOSTILE || unit.hp <= 0 || unit.alert) continue;

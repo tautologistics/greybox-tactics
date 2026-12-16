@@ -66,7 +66,7 @@ An attack order overrides all of this for the agent given it: the ordered target
 
 Why:
 - Police versus agents (decisions.md, 2026-12-14 "Police as a threat; recognition wears off"): "Agents count an officer as an enemy only while that agent is wanted (policeFoe), or while the officer is going after agents: shooting at one, or alert with its squad knowing the agent (policeEngaging in lineOfFire.ts). Recognition alone (policeKnows) no longer makes agents open fire. Police still shoot agents they know by sight; gang/police relations unchanged." The code comment cites Chris, 2026-12-14: "recognition alone is no reason to open fire". The decision takes "active wanted level" to mean the agent's own wanted time for who agents may fire on.
-- Police versus gangs (decisions.md, 2026-12-13): Chris wanted cops and gangs to be aggressive to each other when there is a battle or weapons drawn, "unless a story includes corruption"; corrupt police are "not just off but aligned" with the gangs.
+- Police versus gangs (decisions.md, 2026-12-13): Chris wanted cops and gangs to be aggressive to each other when there is a battle or weapons drawn, "unless a story includes corruption"; corrupt police are "not just off but aligned" with the gangs. Since 2026-12-16 "weapons drawn" means a gang member shooting at someone, not one only alerted (chapter 4, Gangs and police).
 - Drive-bys (decisions.md, 2026-12-13 "Cars: damage, run-overs, drive-bys, arrivals"): an agent may fire from a car as a passenger, or as the driver once stopped; riders are targetable.
 - Trains (decisions.md, 2026-12-13 "Trains part two"): anyone aboard shoots out and can be shot.
 
