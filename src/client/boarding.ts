@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Getting in and out of vehicles: which car or train carriage is under the
 // pointer, and sending the selection to climb in, board or get off. A car or
 // carriage is only pickable where the scene draws it.

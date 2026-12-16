@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // What the mouse wheel and trackpad do to a camera rig, shared by the game view
 // and the animation lab so both behave the same: plain scroll tilts (or zooms,
 // per the setting), sideways scroll rotates, Shift+scroll rotates, Ctrl or

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The player's agents when not under a direct order: guard and patrol duties,
 // returning fire, taking cover, helping a squadmate who is in a fight, closing
 // in (Pursue stance), and going back to their post once a fight is over.

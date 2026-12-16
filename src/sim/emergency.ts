@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Emergency services: ambulances for the wounded and fire engines for burning
 // cars, from the call to the crew driving away.
 

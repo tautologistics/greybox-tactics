@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Client session state: everything the interface changes as the player plays
 // (the running world, the selection, armed orders, pointer gestures, HUD
 // bookkeeping). It lives in one object because the input, HUD, overlay and

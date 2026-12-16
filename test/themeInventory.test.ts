@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The theme inventory (docs/theme-inventory.md) is generated: it must match what
 // tools/theme-inventory.ts writes from today's content and rules book.
 import { readFileSync } from 'node:fs';

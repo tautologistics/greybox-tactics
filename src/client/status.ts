@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Status buttons and notices: toasts, the WANTED, awareness and zone buttons,
 // incidents the player knows about, and the test helper that makes an event.
 

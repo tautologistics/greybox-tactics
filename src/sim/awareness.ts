@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Awareness: what each side knows. The squad's shared sight for fog of war,
 // how much gangs have noticed the squad (heat), and how alerts spread through a
 // gang.

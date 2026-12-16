@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Mouse and touch on the 3D view: select, box-select, move with facing and
 // spread (right-drag, Ctrl-drag or press-and-hold), pan, orbit and pinch. Mac
 // browsers report Ctrl and button releases unreliably, so several fallbacks

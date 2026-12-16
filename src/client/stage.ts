@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The pieces every part of the interface shares: the canvas, the 3D scene, the
 // camera rig, sound, the minimap and the current selection.
 

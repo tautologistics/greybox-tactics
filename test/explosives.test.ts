@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Sticky bombs and planted charges: a sticky bomb sticks to the person it
 // comes down by and goes where they go, then goes off; an agent walks to a
 // spot to plant a charge and gives it up when ordered elsewhere; a timed

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The simulation's public face: a fixed 20 Hz tick, integer state, commands in,
 // state out. No rendering, DOM or network code lives in the simulation. The
 // client changes the game only through issue(), and every issued command is

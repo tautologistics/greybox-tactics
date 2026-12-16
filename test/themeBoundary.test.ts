@@ -1,6 +1,9 @@
+// SPDX-License-Identifier: Apache-2.0
 // The line between the engine and the themes: engine code reaches theme data only through
 // the "#theme" import (so the build can swap the theme), and a theme's files reach nothing
 // outside its own folder. Saves and replays carry the theme's stamp and refuse another.
+// Every source file names its licence on its first line: the engine Apache-2.0, the themes
+// PolyForm Noncommercial 1.0.0 (README.md, Licensing).
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -9,10 +12,10 @@ import { WEAPONS } from '#theme/content/combat.ts';
 
 const root = resolve(__dirname, '..');
 
-function filesUnder(dir: string): string[] {
+function filesUnder(dir: string, pattern = /\.(ts|mjs)$/): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
-    return statSync(path).isDirectory() ? filesUnder(path) : /\.(ts|mjs)$/.test(name) ? [path] : [];
+    return statSync(path).isDirectory() ? filesUnder(path, pattern) : pattern.test(name) ? [path] : [];
   });
 }
 
@@ -42,6 +45,25 @@ describe('theme boundary', () => {
         }
       }
     }
+  });
+
+  it('every source file names its licence on its first line', () => {
+    const sources = /\.(ts|mjs|js)$/;
+    const expected: [string, string][] = [
+      ['src', 'Apache-2.0'],
+      ['tools', 'Apache-2.0'],
+      ['test', 'Apache-2.0'],
+      ['themes', 'PolyForm-Noncommercial-1.0.0'],
+    ];
+    let checked = 0;
+    for (const [dir, licence] of expected) {
+      for (const file of filesUnder(join(root, dir), sources)) {
+        const first = readFileSync(file, 'utf8').split('\n', 1)[0];
+        expect(first, relative(root, file)).toBe(`// SPDX-License-Identifier: ${licence}`);
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(100);
   });
 
   it('saves and replays carry the theme stamp and refuse different theme values', () => {

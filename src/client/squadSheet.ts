@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The squad sheet: each agent's build and kit, with the weight they carry.
 
 import { WEAPONS, CARRY_MAX } from '#theme/content/combat.ts';

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Where things stand vertically, in metres, for drawing and picking. Reads the
 // sim's roof and stair layers; never writes sim state.
 

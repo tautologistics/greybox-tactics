@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Shots stop where the city is in the way: buildings and their corners, roof
 // edges, cars in the street and crates out in the open; not the crate or car
 // someone is crouched behind, and not a corner someone leans out past.

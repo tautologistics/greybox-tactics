@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Writes docs/rules/08-tunables.md, the generated list of every number in the
 // Tuning panel with its built-in value. test/rulesDocs.test.ts fails when the
 // file is out of date, so a new, renamed or re-valued tunable can't ship

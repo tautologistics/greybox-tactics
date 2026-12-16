@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The small screen-facing marks drawn over a fighter's head: health bar, ammo or reload strip
 // under it, a cover mark and a suspicion mark to its left, and a pinned-down mark (white while dazed)
 // to its right.

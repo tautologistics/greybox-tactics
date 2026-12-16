@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The ground: streets, pavements and park grass as one map-sized texture, a faint tile grid,
 // and the fog overlay, a map-sized dark texture just above the ground that blacks out
 // unexplored tiles and dims explored ones the squad can't see right now.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // xoshiro128** seeded with splitmix32. State is four uint32s so it snapshots
 // and hashes trivially. All draws go through the world's single generator in a
 // fixed order, which keeps runs reproducible.

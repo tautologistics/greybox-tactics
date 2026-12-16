@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The routes of moving agents: a line along the path still ahead, a dot at each waypoint
 // still to reach (larger and amber where the agent will wait), and, while paused for
 // planning, a dot where each agent ends up.

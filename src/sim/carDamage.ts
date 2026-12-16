@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Car damage: wrecks, fires and explosions, people bailing out of a burning
 // car, and cars running people over.
 

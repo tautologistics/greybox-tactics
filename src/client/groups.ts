@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Squad subgroups as the interface shows them: their colours and how many
 // there can be. Shared by the panels, the minimap and the 3D view so a
 // subgroup looks the same everywhere.

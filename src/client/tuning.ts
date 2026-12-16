@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The tuning panel's list: every behaviour number a player may want to play
 // with, grouped by who it drives and then by what it controls. Each entry points
 // at a field of a content table the sim reads live, so an edit takes effect on

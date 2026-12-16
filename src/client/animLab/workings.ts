@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Drawn over a lab figure on request, to show how its pose was worked out:
 // the paths its feet and hands have taken, where a swinging foot will land,
 // how far each spring is stretched between where a part is aimed and where

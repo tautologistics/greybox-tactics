@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Stairs up to climbable roofs, and the decks and rails of raised walkways between them.
 // They follow the buildings' fog rule (hidden until the squad has seen the tile) but don't
 // fade: they are thin, and popping in reads fine at their size.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Picking up weapons: tapping weapons on the ground opens a list of everything
 // lying at that spot. Tapping a weapon sends the selected agent it suits best and
 // who has room for it; Pick up all shares the whole spot out the same way, each

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Selecting agents: picking by tap or box, toggling, and subgroups that are
 // selected together.
 

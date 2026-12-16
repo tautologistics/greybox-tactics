@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Distraction (hunting a noise, working a scene) shrinks how far gangs and
 // police recognise agents; a remembered Covert agent isn't shot at from
 // further than they'd be recognised; police hold fire near bystanders.

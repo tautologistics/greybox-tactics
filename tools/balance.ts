@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Balance report: runs scripted fights over many seeds and prints win rates,
 // so a change to weapons, units, tactics or the tuning panel's numbers can be
 // judged by numbers.

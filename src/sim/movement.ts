@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Movement: planning routes for orders (formations, waypoints, queued legs),
 // walking along them each tick, staying on the right floor, keeping people from
 // overlapping or clipping walls, and noticing when someone is stuck.

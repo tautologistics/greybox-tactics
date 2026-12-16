@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Loadout: what each agent build carries and how it changes speed and armour,
 // weapons and magazines, picking up and dropping guns, and reloading.
 

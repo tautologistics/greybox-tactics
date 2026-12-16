@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Corner folds: on a small screen the four clusters of controls (top left:
 // pause and speed; top right: view, status and menus with the minimap; bottom
 // left: camera pad; bottom right: orders and squad chips) cover much of the

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The view picker: a small dropdown at the top of the screen that switches
 // between the game's city, the testing ground and the animation lab. It sat
 // in Settings before, where nobody new would find it. The same picker is

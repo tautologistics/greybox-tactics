@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Vehicles: parking, traffic, stopping for people, driving and riding.
 import { describe, expect, it } from 'vitest';
 import {

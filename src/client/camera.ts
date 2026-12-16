@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Camera rig: a target point on the ground, yaw, pitch (top-down .. low
 // isometric) and distance. Keyboard, buttons and jumps set targets that the
 // rig eases towards; direct manipulation (drag, pinch) moves target and

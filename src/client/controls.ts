@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The HUD's own controls: formation buttons, the squad chips (tap, drag,
 // subgroup and weapon), pause and speed, and the row of order buttons.
 

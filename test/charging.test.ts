@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Charging and per-squad nerve: a Reckless fighter with a shot keeps running
 // at the target until NERVE.rushTo off, others stop where the shot opened up;
 // the testing ground can place a squad with a nerve of its own.

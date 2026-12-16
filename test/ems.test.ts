@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Emergency services: fire engines, paramedics, staying away from gunfire.
 import { describe, expect, it } from 'vitest';
 import { EMS, VEHICLE } from '#theme/content/vehicles.ts';

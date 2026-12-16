@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Weapons, unit types and stances for the default (cyberpunk) theme. Pure data:
 // the sim reads these numbers and names no weapon or stance in its code.
 // Distances are millimetres, times are ticks (20 per second), chances 0-100.

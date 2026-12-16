@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Walking and running: an agent set to walk walks its move orders, a
 // double-click (the hurry command) runs the leg just ordered, a route can mix
 // walked and run legs, and the setting and each leg's run survive a save

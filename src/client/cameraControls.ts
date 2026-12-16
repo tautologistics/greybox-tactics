@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Camera controls outside the 3D view: the on-screen camera puck and dragging
 // or tapping on the minimap.
 

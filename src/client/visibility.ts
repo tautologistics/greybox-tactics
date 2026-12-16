@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // What the player is allowed to see: the one fog-of-war rule that the 3D view, the minimap,
 // tapping on things and the status panels all share.
 //

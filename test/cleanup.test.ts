@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The 2026-12-15 clean-up of open points: each test pins one fix so the old
 // behaviour can't creep back (backup group numbers, Covert attack orders,
 // Stop clearing standing orders, the attack pace cap, and the idle gun).

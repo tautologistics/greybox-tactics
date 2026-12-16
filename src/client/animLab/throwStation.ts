@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The animation lab's Grenade station: a figure throws a grenade along a line
 // marked every metre, again and again, overhand and then underhand by turns
 // (the game tosses a short throw underhand). It flies from the hand,

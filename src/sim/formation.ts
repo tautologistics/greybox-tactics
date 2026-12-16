@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Formation slot layout and legalisation against the map.
 // Offsets are (right, forward) in mm; they are rotated by the order's facing.
 

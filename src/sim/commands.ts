@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Commands: everything the player (or a test) can ask the simulation to do.
 // The client never changes the world directly; it issues one of these, and the
 // world logs it with its tick so a run can be replayed exactly.

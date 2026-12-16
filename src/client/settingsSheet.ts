@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The settings sheet and the buttons that start over: every setting's control,
 // the place name under the minimap, and new city, restart and replay.
 

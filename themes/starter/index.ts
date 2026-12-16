@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // The starter theme: every design number, table and name the engine plays with
 // (weapons, factions, crowds, cars, timings), as tuned for the graybox prototype. The
 // engine has no values of its own: the build loads one theme through the #theme import

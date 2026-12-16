@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // How people take the corners of their routes: they start turning a little
 // before the corner and curve onto the next stretch, further ahead the
 // faster they go, instead of pivoting on the spot (Chris, 2026-12-15).

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Keyboard shortcuts and keyboard camera movement.
 
 import { rig, selected, SPACINGS, SPACING_NAMES, canvas, SPEEDS } from './stage.ts';

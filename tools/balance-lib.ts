@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Shared by the balance report (tools/balance.ts) and the balance test that
 // runs in CI (test/balance.test.ts). Each run is a scripted fight on one seed;
 // the bot plays like a sensible player clicking: every 5 s it attacks the

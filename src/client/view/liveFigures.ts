@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Animated figures in play: the
 // animation lab's stick figures stand in for the game's box figures, driven
 // by what each unit is doing. The sim is untouched; this only reads it.

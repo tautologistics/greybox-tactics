@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Fire rates: each gun fires at its weapon table rate (shots a minute, the
 // animation lab's Rate of fire) slowed by FIGHT_PACE.rate, with the part of a
 // tick carried from gap to gap so a fast gun keeps its rate; at most one shot

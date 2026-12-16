@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Cars: how they drive and who fits in. Distances in millimetres, speeds in
 // millimetres per tick (20 ticks a second), times in ticks.
 

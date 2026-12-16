@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Driving: planning a route for a car the squad drives, picking random turns
 // for traffic, and the per-tick step that moves every car along its lane,
 // stops it for people and cars ahead, and turns it away from trouble.

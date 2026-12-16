@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The road graph cars drive on. Street layout (see map.ts): a road is
 // ROAD_WIDTH tiles wide every ROAD_PERIOD tiles, both ways. Across a road the
 // first two tiles are the curb (parked cars), then one lane each way:

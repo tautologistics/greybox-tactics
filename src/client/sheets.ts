@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The pull-up sheets and the tuning sheet: tabs by actor, a row per tunable
 // value, presets, and copying or pasting changes.
 

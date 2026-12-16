@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // A* on the tile grid (8-way, no corner cutting, integer octile costs) plus
 // line-of-sight smoothing into millimetre waypoints. Ties break on tile index
 // so results are identical on every runtime.

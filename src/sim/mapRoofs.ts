@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Walkable roofs: picks buildings whose roof people can stand on and puts a
 // stair beside each, so agents and lookouts can get up there.
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // World state: the shape of a running game (units, vehicles, mission, police
 // dispatch, alarms, heat) and the options a world is created with. Kept as plain
 // data so it can be hashed, snapshotted and restored.

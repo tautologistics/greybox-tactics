@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Turning round at speed, and turning round from a stand. A pivot turn is a
 // runner's sharp change of direction, used by the shuttle run at each end and
 // by the corners station at corners too sharp to round: the body starts to

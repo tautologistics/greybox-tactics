@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Second-order spring smoothing for animation targets: each body part chases
 // where it should be with a stiffness (Hz), a damping ratio and a response
 // (anticipation or overshoot), so motion has weight instead of snapping.

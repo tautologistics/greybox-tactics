@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Deterministic integer math. The sim never uses floats for state, never calls
 // Math.sin/cos/atan2/pow/exp (implementation-approximated in JS engines), and
 // never calls Math.random / Date.now. Lengths are integer millimetres.

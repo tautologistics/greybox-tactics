@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Cover: how much a wall or low obstacle protects someone from a shooter, the
 // hit chance that results, and finding a covered spot nearby in a fight.
 

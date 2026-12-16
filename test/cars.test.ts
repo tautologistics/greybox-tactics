@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Cars in a fight: damage, running people over, drive-bys and arriving by car.
 import { describe, expect, it } from 'vitest';
 import { VEHICLE, GANG_BACKUP } from '#theme/content/vehicles.ts';

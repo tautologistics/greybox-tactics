@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Riding: boarding and leaving trains and cars, where riders sit while aboard,
 // and driving. A rider stays a normal unit with a ride field; the train or car
 // stands for them while they are aboard.

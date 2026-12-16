@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The 3D view of the city. It reads the sim's state and never writes it.
 //
 // This file only wires the view together: it owns the renderer, the lights and the state

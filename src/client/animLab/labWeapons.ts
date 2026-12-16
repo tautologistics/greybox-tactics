@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The guns the animation lab's shooter can cycle through: the game's five
 // weapons (names, magazine and damage from content/combat.ts), each with a
 // rough stand-in shape for the lab, its moving action (slide, bolt or pump)

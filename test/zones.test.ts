@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Guarded zones: alert levels by depth, attacking intruders, not chasing far.
 import { describe, expect, it } from 'vitest';
 import { STANCES, ZONE } from '#theme/content/combat.ts';

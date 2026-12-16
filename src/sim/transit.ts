@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Trains on the raised railway and cars on the raised expressway. Both run to a
 // fixed timetable, so where each one is follows from the map and the tick alone:
 // nothing to save, and replays and network peers agree without sending them.

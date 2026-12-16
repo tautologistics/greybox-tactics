@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Sound cues, all made on the fly with Web Audio (no sound files): gunshots by
 // weapon, explosions, crashes, car alarms, fires catching, sirens on police
 // cars, fire engines and ambulances, and two plain cues for the player (a fight

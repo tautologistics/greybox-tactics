@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Fog of war: what the player's agents can see now, and what they have ever
 // seen. Tile grid, integer rays from each agent to the edge of its view square,
 // stopping at the first blocked tile (which is itself seen, so walls show).

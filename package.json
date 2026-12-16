@@ -1,6 +1,7 @@
 {
   "name": "greybox-tactics",
   "private": true,
+  "license": "SEE LICENSE IN README.md",
   "type": "module",
   "imports": {
     "#theme/*": "./themes/starter/*"

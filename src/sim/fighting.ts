@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Fighting: choosing a target, firing (bursts, cooldowns, suppression),
 // damage, and the tick's combat pass for everyone who carries a gun.
 

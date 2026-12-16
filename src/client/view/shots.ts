@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Gunfire: a faint line for each recent shot, a red tracer streak flying down every Nth round a
 // gun fires (as set in Settings; off draws none) that dimly lights the ground and walls it
 // passes, a mark where it lands (an X on a hit, red

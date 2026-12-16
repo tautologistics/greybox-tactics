@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The generated city: blocks, roads and raised walkways connect as they should.
 import { describe, expect, it } from 'vitest';
 import { AGENT, PARKED, createWorld, dist, isRoad, issue, step, type World } from '../src/sim/index.ts';

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Headless smoke test of the client: real game code, stubbed WebGL and 2D canvas.
 // Drives mouse, touch, keyboard and every button, and fails on any error.
 // Usage: node tools/smoke.mjs

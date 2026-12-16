@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Starting a game: a new city from a seed, or the testing ground, where the
 // player places gangs, police, civilians and cars by hand. Testing-ground
 // placements are kept so Reset can replay them.

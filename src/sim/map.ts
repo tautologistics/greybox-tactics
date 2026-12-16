@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The city map as the rest of the game sees it: a tile grid (1 tile = 1 m =
 // 1000 mm) with blocked tiles, per-tile heights in decimetres (sight and fire
 // use them across levels), districts, landmarks, roofs and raised decks, and the

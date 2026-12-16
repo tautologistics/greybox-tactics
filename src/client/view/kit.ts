@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Small things every part of the 3D view shares: unit conversion, the state the parts read
 // (current world, fog mode, camera orientation), scratch maths objects, and mesh helpers.
 

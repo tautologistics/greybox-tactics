@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Min-cost assignment (Hungarian / Kuhn-Munkres, O(n^3)) on integer costs.
 // Used to hand formation slots to units so total travel is minimal and paths
 // rarely cross.

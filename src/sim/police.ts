@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Police: how trouble gets reported, the squad's wanted level, dispatching
 // squads to a scene, holding a cordon, hunting wanted agents, and leaving once
 // it is quiet.

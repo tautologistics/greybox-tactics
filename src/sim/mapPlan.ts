@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // City planning on the block grid, before any tile is laid: which district each
 // block belongs to, which neighbouring blocks merge into one big lot or a park,
 // where market lanes run, and which blocks get a landmark.

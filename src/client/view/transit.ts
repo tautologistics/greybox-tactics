@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The raised railway and expressway: their decks, the trains and the expressway's cars.
 //
 // Decks are drawn as a row of one-metre pieces so each piece can show or hide with the fog

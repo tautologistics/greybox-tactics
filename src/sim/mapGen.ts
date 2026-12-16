@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Making a city from a seed: lays the street grid, plans districts and merged
 // blocks, fills each block with lots, then adds roofs, footbridges and raised
 // transit. The same seed always makes the same city, because every step draws

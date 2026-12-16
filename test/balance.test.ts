@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Balance bands, run on every check: broad limits that catch a change which
 // makes fights trivial or hopeless. The full report is `npm run balance`.
 import { afterEach, describe, expect, it } from 'vitest';

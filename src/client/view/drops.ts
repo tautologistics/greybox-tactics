@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Weapons lying on the ground: each drawn as the gun itself, the same stand-in shape the
 // figures carry (animLab/labWeapons.ts), laid on its side in that weapon's colour, turning
 // slowly and bobbing a little so it reads as something to pick up rather than part of the

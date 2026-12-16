@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Agent builds: each agent has five stats on a 1-5 scale, 3 being an ordinary
 // operative. Every build spends the same 15 points, so being better at one
 // thing means being worse at another. Stat effects are data here too.

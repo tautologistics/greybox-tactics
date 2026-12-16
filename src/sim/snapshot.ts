@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Saving and checking runs: a hash of the whole world for determinism tests,
 // snapshots to save and restore, and replays from a command log.
 

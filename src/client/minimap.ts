@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Minimap, north-up or turning with the camera (centred on the view, forward
 // up, an N on the rim): a static base image of the city, a fog layer, units,
 // events and the camera footprint drawn each frame. Events your squad can see

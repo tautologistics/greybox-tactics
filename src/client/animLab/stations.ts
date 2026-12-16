@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The lab's stations: one figure each, walking a loop, running a loop,
 // walking over a flight of stairs, climbing a ladder, and firing then
 // reloading (the corner, shuttle and body-shape stations are in turns.ts and

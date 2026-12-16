@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The testing ground and mission strength: fight pace, enemy numbers, squad link range.
 import { describe, expect, it } from 'vitest';
 import { VEHICLE } from '#theme/content/vehicles.ts';

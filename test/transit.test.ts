@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The raised railway and expressway, and units riding trains.
 import { describe, expect, it } from 'vitest';
 import { AGENT, RAIL_HEIGHT, ROAD_WIDTH, SKYWAY_HEIGHT, TRAIN, createWorld, generateMap, hashWorld, isRoad, issue, restore, skyCarsAt, snapshot, step, tileCenter, tileOf, trainState, trainsAt } from '../src/sim/index.ts';

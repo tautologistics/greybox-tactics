@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Event kinds for the default (cyberpunk) theme. Pure data: the sim reads these
 // numbers and never hard-codes a kind. A theme pack can replace this table.
 // Distances are millimetres, times are ticks (20 per second), chances 0-100.

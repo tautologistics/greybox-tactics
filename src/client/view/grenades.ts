@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Grenades and smoke on screen: a grenade in flight follows a high arc from the thrower's
 // hand to where it first comes down (or to the wall it banks off, from which it drops back),
 // then bounces and rolls on to where the sim stops it, turning at each wall, car or person

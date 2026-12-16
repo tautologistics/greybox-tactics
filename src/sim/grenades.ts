@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Grenades and charges: throwing frags, smoke, flashbangs and sticky bombs at
 // a spot, their flight and landing, banking off a wall in the way and
 // bouncing off walls, cars and people as they roll, a sticky bomb sticking to the wall it hits

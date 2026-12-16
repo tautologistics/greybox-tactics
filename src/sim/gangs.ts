@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Gang behaviour: patrols, lookouts, growing suspicion of the squad, chasing
 // and hunting, calling the rest of the gang, and backup arriving by car.
 

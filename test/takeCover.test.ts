@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Take cover: each selected agent picks its own nearby spot shielded from the known
 // enemies, with shots back where it can, and no two pick the same spot.
 import { describe, expect, it } from 'vitest';

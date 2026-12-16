@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Civilians and incidents: everyday walking, reacting to gunfire and
 // explosions they see or hear (fleeing, backing off, gathering to look), and
 // the events (gunfire, alarms, sirens) that drive those reactions.

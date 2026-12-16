@@ -57,6 +57,23 @@ The in-game `?` button lists every control.
   runner, balance runs, and the rules index generator.
 - `scenarios/` Scripted scenarios for the CLI.
 
+## Licensing
+
+- **Engine:** everything outside `themes/`, `docs/rules/` and
+  `docs/theme-inventory.md` is licensed under the [Apache License 2.0](LICENSE)
+  (with [NOTICE](NOTICE)), commercial use included.
+- **Themes:** everything in `themes/` is licensed under the
+  [PolyForm Noncommercial License 1.0.0](themes/LICENSE.md): free for
+  non-commercial use. Theme art, sound and text, when there is any, are
+  CC BY-NC 4.0.
+- **Rules book:** `docs/rules/` and `docs/theme-inventory.md` describe the
+  starter theme, so they are [CC BY-NC 4.0](docs/LICENSE.md).
+- **Commercial use** of the themes or the rules book needs a licence: see
+  [COMMERCIAL.md](COMMERCIAL.md).
+
+Every source file names its licence in its first line
+(`SPDX-License-Identifier`), and `test/themeBoundary.test.ts` checks it.
+
 ## Commands
 
 ```

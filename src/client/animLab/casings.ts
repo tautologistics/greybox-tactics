@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Spent cases for the animation lab shooter: each one thrown out of the gun's
 // ejection port to the right, a little up and back, falling under gravity,
 // bouncing once or twice on the ground and lying there until it fades.

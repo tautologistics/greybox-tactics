@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The animated figures in play: they walk where the units go, aim at their
 // targets, stay whole, and fall limp when they die, onto, off and against
 // what is around them.

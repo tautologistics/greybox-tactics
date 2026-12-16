@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The tuning panel's list: values show, change, reset and apply correctly.
 import { describe, expect, it } from 'vitest';
 import { AWARE, POLICE_RESPONSE } from '#theme/content/combat.ts';

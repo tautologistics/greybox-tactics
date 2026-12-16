@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Take cover: the player's order for the selected agents to each find their own spot
 // nearby that shields them from the enemies the squad knows about while still letting them
 // shoot back, without two of them heading for the same spot.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The animation lab's building blocks: the two-bone IK solver keeps bone
 // lengths, reaches what it can and respects the bend limit; the springs
 // settle on their target; and every station runs for a while without its

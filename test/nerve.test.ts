@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Nerve: how much risk a fighter takes. These pin down what it changes: how
 // much suppression pins a fighter (and so keeps it in cover), how readily it
 // looks out from cover for a shot, and that it is only hittable while out.

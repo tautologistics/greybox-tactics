@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Rounded turns: a unit following a route curves onto the next stretch a
 // little before each corner instead of pivoting on the waypoint, more when
 // running than walking, and never into a wall.

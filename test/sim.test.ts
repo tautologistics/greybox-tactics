@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Core sim: maths, pathfinding, formations, determinism, the purity rules
 // that keep the sim free of browser and floating-point state, and the basic
 // rules of senses, combat, cover, loot, police, missions and the city.

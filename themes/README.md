@@ -16,5 +16,6 @@ always loads exactly one theme.
 - Saves and replays record the theme's id and a hash of its values, and refuse to load
   under a different theme or different values.
 
-Licence: to be set (the plan suggests PolyForm Noncommercial 1.0.0 for theme code and
-data and CC BY-NC 4.0 for theme assets; commercial use needs a licence from Chris).
+Licence: everything here is PolyForm Noncommercial 1.0.0 (`LICENSE.md`): free for
+non-commercial use; commercial use needs a licence (`../COMMERCIAL.md`). Every file's
+first line is `// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0`.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Client entry: starts each part of the interface in order, then the first city and
 // the frame loop. Every change to the game goes through sim commands (issue), so a
 // replay of the command log reproduces any session exactly.

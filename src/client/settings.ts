@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Player settings and tuning changes: their defaults, and saving them in the
 // browser so they survive a reload. Saved settings are migrated here when a
 // default changes (for example the fog of war mode).

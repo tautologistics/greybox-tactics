@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The lab's settings as saved in this browser: the lab reads and writes
 // them, and the in-game animated figures read them too, so tuning in the lab
 // shows up in play.

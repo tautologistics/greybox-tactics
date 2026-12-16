@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Stances in a fight: Covert holds fire and stays put, Engage moves only near
 // its post, Pursue closes to its gun's effective range, and every agent walks
 // back to its post once the fight is over.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Camera jumps and saved views: jumping to a spot, going back, and the three
 // bookmarked views per city.
 

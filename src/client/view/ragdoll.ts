@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // A limp body for an animated figure that has died: every drawn point of the
 // figure becomes a weight that falls under gravity, held together only by its
 // bones (sticks of fixed length), so with nothing holding it up the knees

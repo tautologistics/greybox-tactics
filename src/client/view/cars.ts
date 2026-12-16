@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Cars on the street: traffic, parked cars, police and gang cars, fire engines and
 // ambulances, and the squad's own car. Each is two boxes, a body and a cabin, so their
 // direction reads from above. Which cars show under fog is decided by carShown, shared

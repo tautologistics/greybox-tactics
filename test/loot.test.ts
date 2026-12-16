@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The pick-up list: which agent fetches which dropped gun, and when it stops.
 import { describe, expect, it } from 'vitest';
 import {

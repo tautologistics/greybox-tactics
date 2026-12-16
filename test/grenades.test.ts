@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Grenades and smoke: where a throw lands, the frag's blast and who it
 // reaches, people running clear of a landed frag, smoke stopping sight and
 // shots until it thins, gang members lobbing frags at agents out of sight,

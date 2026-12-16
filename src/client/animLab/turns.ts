@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The lab's turning stations. Corners: a runner goes round a triangle with
 // three different corner angles, each corner rounded the way the game rounds
 // the corners of a route (TURNS, src/sim/movement.ts), with the foot on the

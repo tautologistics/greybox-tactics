@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Choosing a target (2026-12-15): only someone the shooter can place (in its own
 // sight, a squadmate's for agents, or aiming at it), and a fresh choice once a
 // second whatever the gun's rate of fire.

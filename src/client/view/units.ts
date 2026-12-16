@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // People: agents, gang members, police and civilians.
 //
 // Every kind goes through the same steps, so a rule fixed for one kind holds for all:

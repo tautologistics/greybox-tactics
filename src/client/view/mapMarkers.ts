@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Rings on the ground that tell the player about the mission and the city's response:
 // - the target's gold ring and the extraction ring with its beacon;
 // - the red rings of a guarded zone (edge, warning, core) while its defenders live;

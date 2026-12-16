@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // HTML overlays drawn over the 3D view: agents' floating numbers with their
 // faint lines down, and edge arrows for agents off screen. Numbers float above
 // the tallest thing nearby so they never hide behind a building.

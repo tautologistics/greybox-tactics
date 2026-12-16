@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Giving orders: where a tap lands (roof or ground), move orders with
 // formation, facing and waypoints, attack, stance, location duties (fire here,
 // guard, patrol), hold and stop. Each becomes a sim command through issue().

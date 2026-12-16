@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The theme this build plays: its id and a hash of every value in it, so a saved run or
 // replay names the theme it was made under and refuses to load under another (or under the
 // same theme with different numbers) rather than quietly playing out differently.

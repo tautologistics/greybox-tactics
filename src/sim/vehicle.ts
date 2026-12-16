@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Cars: what a car is (parked, in traffic or driven by the squad; ordinary,
 // police, gang, fire engine or ambulance), creating and placing them, and
 // stamping a parked car into the map as a low obstacle so it gives half cover.

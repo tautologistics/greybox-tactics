@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The frame loop: stepping the simulation at a fixed rate, pausing on contact,
 // sounds, and refreshing the scene, minimap and HUD every frame.
 

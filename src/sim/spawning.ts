@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Creating a world: the map, the squad, crowds, gangs, rooftop lookouts and
 // police, all drawn from the seeded random stream so a seed always makes the
 // same city.

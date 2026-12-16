@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The tick: advancing the world one step (1/20 s) in a fixed order of systems,
 // so the same commands always give the same result.
 

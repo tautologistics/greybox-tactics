@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The mission and gang zones: the target to eliminate, extraction, and the
 // turf each gang guards with its alarm level.
 

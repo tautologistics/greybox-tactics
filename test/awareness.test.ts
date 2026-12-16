@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // How hostile squads notice agents: stance, lookouts, suspicion, going to look.
 import { describe, expect, it } from 'vitest';
 import { AWARE, STANCES } from '#theme/content/combat.ts';

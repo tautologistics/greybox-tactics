@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The light over the city: a sky light (from above, a darker tint from below)
 // and one sun or moon that casts shadows. The Lighting setting picks the
 // colours and fills in the Sun settings (height, direction, brightness, sky

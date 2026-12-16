@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Headless runner for the simulation. Agent-friendly: everything prints as
 // plain text or JSON lines.
 //

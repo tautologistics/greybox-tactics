@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Filling one block with what stands on it: buildings split into lots with
 // alleys between them, parks, yards, plazas, the landmarks, market stalls and
 // street clutter. Each function draws on the tile grid inside its rectangle.

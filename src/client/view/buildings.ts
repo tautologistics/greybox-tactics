@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Buildings, low cover, park trees and shipping containers, drawn as boxes.
 //
 // Two effects need care:

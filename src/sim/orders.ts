@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Orders: turning each issued command into changes to the world (move, hold,
 // attack, duty, loot, stance, grenades, placing test units) and the issue() entry point
 // that logs every command for replay.

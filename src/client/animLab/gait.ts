@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Foot placement for walking and running: each foot stays planted on the
 // ground until its turn to step (the heel peeling up over the toes at the end),
 // then swings round a loop drawn relative to the hips (heel up behind, through

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The mission on screen: the objective bar, jumping to the objective, progress
 // toasts and the result screen.
 

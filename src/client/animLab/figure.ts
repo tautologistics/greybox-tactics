@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // A jointed stick figure for the animation lab: fixed bone lengths, a pose
 // worked out each frame from where the pelvis, chest, head, hands and feet
 // should be (the arms and legs by two-bone IK), drawn as grey segments with

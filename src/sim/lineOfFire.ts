@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Line of fire: who counts as an enemy, whether a shot can get from one person
 // to another past buildings, roof edges, raised walkways, crates, cars and
 // passing trains, and the height advantage of shooting from above.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Units: what every actor in the city is made of (agents, civilians, gang
 // members, police), its kinds, moods and duties, and the shared movement and
 // size constants. Plain data: behaviour lives in the system files beside this.

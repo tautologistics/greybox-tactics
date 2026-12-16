@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Two-bone inverse kinematics (hip-knee-ankle, shoulder-elbow-wrist): where
 // the middle joint goes so the limb reaches a target, bending toward a pole,
 // within a limit on how far the joint may fold.

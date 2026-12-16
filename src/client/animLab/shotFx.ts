@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The animation lab shooter's gunfire, drawn the way the game draws its own:
 // a glow and a short flare at the muzzle with a brief warm light, a tracer
 // line from the muzzle to where the shot lands (one per pellet for a

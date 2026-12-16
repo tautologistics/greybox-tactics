@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The lab's standing figure, built from the Body shape settings: each
 // section's length and its diameter at each end, so proportions can be
 // tried out on their own. It stands at ease, breathing, beside a ruler

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Location orders: fire on a spot, guard a post, patrol a ring.
 import { describe, expect, it } from 'vitest';
 import { DUTY, STANCES } from '#theme/content/combat.ts';

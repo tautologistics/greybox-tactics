@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // The animation lab: a full-screen experiment, apart from the game, with five
 // stick figures each doing one thing (walking, running, climbing stairs,
 // climbing a ladder, shooting and reloading) and sliders for the springs, IK

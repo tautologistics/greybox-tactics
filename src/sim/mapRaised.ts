@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Raised walkways and transit: footbridges between buildings across a street,
 // the raised railway with its stations, and the expressway, each with its
 // pillars and stairs. Each deck is a layer of its own, like a roof.

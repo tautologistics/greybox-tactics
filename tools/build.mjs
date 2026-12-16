@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Bundles the client into one self-contained HTML file: dist/index.html.
 // Usage: [THEME=<name or folder>] node tools/build.mjs [--watch]
 import { build, context } from 'esbuild';

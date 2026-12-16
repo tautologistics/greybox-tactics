@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Camera rig maths: the ground must stay glued to fingers and cursor.
 import { describe, expect, it } from 'vitest';
 import { CameraRig, PITCH_ISO, PITCH_MAX } from '../src/client/camera.ts';

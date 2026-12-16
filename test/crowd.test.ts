@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Civilian crowds: walking pace, errands, onlookers round a body, fleeing shots.
 import { describe, expect, it } from 'vitest';
 import { CROWD } from '#theme/content/crowd.ts';

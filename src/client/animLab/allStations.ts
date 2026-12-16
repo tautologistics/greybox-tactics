@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Every station in the animation lab and where each stands. The first five
 // run along x = 0 to 8.5; the turning stations and the standing figure are
 // in a column at x = -11; the grenade station throws along x from

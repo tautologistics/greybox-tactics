@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Keeps the rules reference (docs/rules) from drifting from the code: the
 // generated tunable index must match the Tuning panel, and every tunable must
 // be described in one of the chapters.

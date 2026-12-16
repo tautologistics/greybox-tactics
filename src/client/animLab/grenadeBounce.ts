@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // How a thrown grenade bounces and rolls once it comes down, worked out from
 // a few physical settings the animation lab's Grenade station tunes: how much
 // of its up-and-down energy each bounce gives back, how much of its speed

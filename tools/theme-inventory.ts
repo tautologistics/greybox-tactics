@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Writes docs/theme-inventory.md: phase 1 of the engine/theme split. It lists every value
 // exported from the starter theme's content and every number the rules book marks hard-coded or fixed,
 // each tagged engine or theme, so the line between the open engine and the non-commercial

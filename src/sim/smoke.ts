@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Smoke: whether a smoke cloud stands between two points. Kept apart from
 // grenades.ts so the line-of-fire and sight code can ask without pulling in
 // the throwing and blast code. Integer arithmetic only, positions in mm.

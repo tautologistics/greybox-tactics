@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // When agents treat police as a threat, and how police and gang recognition of agents wears off.
 import { describe, expect, it } from 'vitest';
 import { AWARE, POLICE_AWARE, STANCES } from '#theme/content/combat.ts';

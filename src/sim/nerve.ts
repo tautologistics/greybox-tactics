@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Nerve: how much risk a fighter takes, 0 to 100 (NERVE). These read it as
 // the numbers the fight uses: how much suppression pins it, how often it
 // looks out from cover for a shot and for how long, and whether it holds

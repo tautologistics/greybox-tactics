@@ -1,0 +1,9 @@
+Greybox tactics engine
+Copyright 2026 tautologistics (https://github.com/tautologistics)
+
+This product includes software developed as part of the Greybox tactics
+project (https://github.com/tautologistics/greybox-tactics).
+
+Everything in this repository outside themes/, docs/rules/ and
+docs/theme-inventory.md is licensed under the Apache License, Version 2.0
+(see LICENSE). Those three are not: see themes/LICENSE.md and docs/LICENSE.md.

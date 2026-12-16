@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 /**
  * How people on the street move and what draws a crowd. Times in ticks
  * (20 a second), distances in mm.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Feedback while the player gives orders: where each agent of a move will stand (tinted
 // when beside cover), the arrow showing which way they will face, a ring that pops where
 // the player tapped, and rings for the location orders (fire on an area, guard, patrol) of the

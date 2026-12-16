@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // Hold: held agents and hold points on a route wait until released.
 import { describe, expect, it } from 'vitest';
 import {
