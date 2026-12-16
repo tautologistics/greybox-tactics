@@ -19,6 +19,11 @@ import { setPaused, buildSquadChips, refreshButtons } from './controls.ts';
 import { agentList } from './selection.ts';
 import { changes } from './tuning.ts';
 import { loadTune, saveTune } from './animLab/savedTune.ts';
+import { bodyLook, setBodyLook, setBodyModel } from './animLab/bodyLook.ts';
+import { makeStandIn, type BodyLook } from './animLab/skinnedBody.ts';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
+import * as THREE from 'three';
 
 export function syncSettingsForm(): void {
   ($('sLeftMove') as HTMLInputElement).checked = settings.leftMove;
@@ -56,6 +61,8 @@ export function syncSettingsForm(): void {
   ($('sTracers') as HTMLInputElement).checked = settings.tracers;
   // the lab keeps this switch with its own settings, so the two can't disagree
   ($('sWorkings') as HTMLInputElement).checked = loadTune().showWorkings;
+  ($('sBodyLook') as HTMLSelectElement).value = bodyLook.look;
+  $('sBodyModelName').textContent = bodyLook.modelName ? `(now: ${bodyLook.modelName})` : '';
   ($('sTracerEvery') as HTMLInputElement).value = String(settings.tracerEvery);
   ($('sSeed') as HTMLInputElement).value = String(settings.seed);
   ($('sLevel') as HTMLInputElement).value = String(settings.level);
@@ -225,6 +232,37 @@ export function setupSettingsSheet(): void {
     tune.showWorkings = (event.target as HTMLInputElement).checked;
     saveTune(tune);
     scene.reloadFigureTune();
+  });
+  // Spike (2026-12-16): figures drawn as a skeleton or a skinned model
+  $('sBodyLook').addEventListener('change', (event) => {
+    const look = (event.target as HTMLSelectElement).value as BodyLook;
+    setBodyLook(look);
+    if (look === 'custom' && !bodyLook.model) toast('No model loaded yet: showing the stand-in');
+  });
+  $('sBodyModel').addEventListener('change', async (event) => {
+    const file = (event.target as HTMLInputElement).files?.[0];
+    if (!file) return;
+    try {
+      const gltf = await new GLTFLoader().parseAsync(await file.arrayBuffer(), '');
+      const missing = setBodyModel(gltf.scene, file.name);
+      if (missing.length) toast(`${file.name} lacks these bones: ${missing.join(', ')}`);
+      else {
+        toast(`Figures now drawn with ${file.name}`);
+        syncSettingsForm();
+      }
+    } catch (error) {
+      toast(`Couldn't read ${file.name}: ${(error as Error).message}`);
+    }
+  });
+  $('sStandInSave').addEventListener('click', async () => {
+    const scene = new THREE.Scene();
+    scene.add(makeStandIn(new THREE.MeshStandardMaterial({ color: 0xb8bcc4 })));
+    const glb = (await new GLTFExporter().parseAsync(scene, { binary: true })) as ArrayBuffer;
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([glb], { type: 'model/gltf-binary' }));
+    link.download = 'greybox-stand-in.glb';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   });
   $('sTracerEvery').addEventListener('change', (event) => {
     const every = Math.round(Number((event.target as HTMLInputElement).value));

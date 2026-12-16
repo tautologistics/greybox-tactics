@@ -7,6 +7,8 @@
 import * as THREE from 'three';
 import { type GunModel, type GunPart, labGun } from './labWeapons.ts';
 import { solveTwoBone } from './ik.ts';
+import { FittedBody, makeStandIn } from './skinnedBody.ts';
+import { bodyLook, lookInForce } from './bodyLook.ts';
 
 /** The middle of a long gun's butt plate, from the pistol grip in the gun's
  *  own frame: this far back along the barrel and this far up. The same for
@@ -204,6 +206,15 @@ export class Figure {
   /** Set by setShape: each segment then has its own tapered cylinder, already
    *  as thick as it should be, and only its length is scaled. */
   private shaped = false;
+  /** Spike: each segment's tapered cylinder from setShape, kept while the thin
+   *  skeleton or a model is drawn instead. */
+  private readonly shapedGeos: (THREE.BufferGeometry | undefined)[] = [];
+  private readonly headScale = new THREE.Vector3(0.1, 0.12, 0.1);
+  private jointsOn = true;
+  /** Spike: the model drawn over the joints, for the stand-in and Your model looks. */
+  private fitted: FittedBody | undefined;
+  private lookVersion = 0;
+  private lookNow = 'sticks';
 
   constructor(colour = 0xb8bcc4) {
     const limb = new THREE.MeshStandardMaterial({ color: colour, roughness: 0.8 });
@@ -300,18 +311,50 @@ export class Figure {
     const bar = (b: { diameter: number }): Section => ({ length: 0, start: b.diameter, end: b.diameter });
     const sections: Section[] = [...leg, ...leg, shape.foot, shape.foot, sole, sole, shape.torso, shape.neck, bar(shape.shoulders), bar(shape.hips), ...arm, ...arm];
     sections.forEach((section, i) => {
-      const mesh = this.segments[i];
-      if (this.shaped) mesh.geometry.dispose();
+      this.shapedGeos[i]?.dispose();
       // a three.js cylinder's top is +y, which place() turns toward the segment's end
-      mesh.geometry = new THREE.CylinderGeometry(r(section.end), r(section.start), 1, 12);
+      this.shapedGeos[i] = new THREE.CylinderGeometry(r(section.end), r(section.start), 1, 12);
     });
-    this.head.scale.set(shape.head.width / 200, shape.head.height / 200, shape.head.width / 200);
+    this.headScale.set(shape.head.width / 200, shape.head.height / 200, shape.head.width / 200);
     this.shaped = true;
+    this.lookVersion = 0; // put the new shape on at the next place()
   }
 
   /** Show or hide the orange joint markers. */
   showJoints(on: boolean): void {
-    for (const mesh of this.joints) mesh.visible = on;
+    this.jointsOn = on;
+    const model = this.lookNow === 'standin' || this.lookNow === 'custom';
+    for (const mesh of this.joints) mesh.visible = on && !model;
+  }
+
+  /** Spike: draw this figure in the look now in force (bodyLook.ts): sticks
+   *  (its shape where set), a thin skeleton, or a model fitted to the joints. */
+  private applyLook(): void {
+    const look = lookInForce();
+    this.lookVersion = bodyLook.version;
+    this.lookNow = look;
+    const model = look === 'standin' || look === 'custom';
+    if (this.fitted) {
+      this.group.remove(this.fitted.root);
+      this.fitted = undefined;
+    }
+    if (model) {
+      try {
+        this.fitted = new FittedBody(look === 'custom' && bodyLook.model ? bodyLook.model : makeStandIn(this.limb));
+        this.group.add(this.fitted.root);
+      } catch {
+        this.fitted = undefined; // a model without the bones: keep the sticks
+      }
+    }
+    const drawn = model && this.fitted ? 'model' : look;
+    this.segments.forEach((mesh, i) => {
+      mesh.visible = drawn !== 'model';
+      mesh.geometry = drawn === 'sticks' && this.shapedGeos[i] ? this.shapedGeos[i]! : this.segmentGeo;
+    });
+    this.head.visible = drawn !== 'model';
+    if (drawn === 'skeleton') this.head.scale.set(0.05, 0.06, 0.05);
+    else this.head.scale.copy(this.headScale);
+    this.showJoints(this.jointsOn);
   }
 
   /** Solve the limbs for these targets and place every part. */
@@ -437,11 +480,16 @@ export class Figure {
       [p.shoulderR, p.elbowR, 0.045],
       [p.elbowR, p.wristR, 0.04],
     ];
-    for (let i = 0; i < pairs.length; i++) placeSegment(this.segments[i], pairs[i][0], pairs[i][1], this.shaped ? 0 : pairs[i][2]);
+    if (this.lookVersion !== bodyLook.version) this.applyLook();
+    // the thin skeleton's bones are 2.4 cm across; a shaped stick figure's
+    // segments are already as thick as they should be
+    const radius = (i: number): number => (this.lookNow === 'skeleton' ? 0.012 : this.lookNow === 'sticks' && this.shaped ? 0 : pairs[i][2]);
+    for (let i = 0; i < pairs.length; i++) placeSegment(this.segments[i], pairs[i][0], pairs[i][1], radius(i));
     const marks = [p.hipL, p.hipR, p.kneeL, p.kneeR, p.ankleL, p.ankleR, p.shoulderL, p.shoulderR, p.elbowL, p.elbowR, p.wristL, p.wristR];
     for (let i = 0; i < marks.length; i++) this.joints[i].position.copy(marks[i]);
     this.head.position.copy(p.head);
     this.lastSkeleton = p;
+    this.fitted?.fit(p);
   }
 }
 

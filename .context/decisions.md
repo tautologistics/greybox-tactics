@@ -1000,3 +1000,10 @@ Chris, asked why police and gangs fought far from the agents: random city events
 - policeFoe(gang member) = shooting at someone (alerted with a living target, gangShooting) or wanted; no longer merely alerted.
 - New event field gangsLook: sirens and alarms don't send gangs to look (sirens used to via fear > 0).
 - A deliberate police-gang war can come later as a mission or story event.
+
+## 2026-12-16 Spike: skinned models over the figure's skeleton (branch spike/skinned-figures)
+Chris asked for a quick test: thin skeleton figures, and a nicer model on top, in a format he can get from drawings.
+- Format: glTF binary (.glb), one skinned mesh, Mixamo-style humanoid bone names, T or A pose, about 1.8 m, Y up, metres, under ~10k triangles. Image-to-3D tools export glb; Mixamo can auto-rig (exports fbx, convert in Blender).
+- Fit by rotation only: each driven bone aimed at the figure's next solved point, roll from hips/shoulder lines and knee/elbow bend; model scaled to 0.9 m legs; hips placed on the pelvis. Hands follow the forearm (no wrist twist in the skeleton).
+- Looks: sticks, thin skeleton, stand-in mannequin (procedural, Mixamo names), or the player's own glb loaded in the page (never uploaded, memory only).
+- Open: hand twist from the gun, model tinting by side, models whose proportions differ (bone stretching or IK on the model's own lengths), and whether to keep it.
