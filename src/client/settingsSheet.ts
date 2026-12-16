@@ -254,6 +254,9 @@ export function setupSettingsSheet(): void {
       toast(`Couldn't read ${file.name}: ${(error as Error).message}`);
     }
   });
+  // the claude.ai page viewer doesn't save .glb files, so the button only
+  // shows when the game is opened from its own file (dist/index.html)
+  if ((window as unknown as { claude?: unknown }).claude) ($('sStandInSave').parentElement as HTMLElement).hidden = true;
   $('sStandInSave').addEventListener('click', async () => {
     const scene = new THREE.Scene();
     scene.add(makeStandIn(new THREE.MeshStandardMaterial({ color: 0xb8bcc4 })));
