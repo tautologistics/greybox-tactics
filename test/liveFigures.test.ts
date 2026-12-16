@@ -383,5 +383,31 @@ describe('animated figures in play', () => {
     // the sim's x is the view's x: heading back the way it came
     expect(fig.heading.x).toBeLessThan(-0.9);
   });
-});
 
+  it('pivots on a planted foot when sent back mid-run, and steps round from a walk', () => {
+    // about-turns in play (2026-12-16): the sim stands the unit to turn and
+    // the figure plays the lab's Shuttle pivot (from a run) or stop turn
+    for (const run of [true, false]) {
+      const w = range();
+      const live = new LiveFigures(new THREE.Scene());
+      const a = w.units.find((u) => u.kind === AGENT)!;
+      issue(w, { t: 'pace', ids: [a.id], walk: !run });
+      issue(w, { t: 'move', ids: [a.id], x: a.x + 20000, y: a.y, formation: 'line', spacing: 1500, together: false, run });
+      play(w, live, 40);
+      issue(w, { t: 'move', ids: [a.id], x: a.x - 10000, y: a.y, formation: 'line', spacing: 1500, together: false, run });
+      const kinds = new Set<string>();
+      let simTurned = false;
+      play(w, live, 60, () => {
+        const fig = (live as unknown as { figures: Map<number, { turnKind: string | null; figure: { solved: { end: THREE.Vector3 }[] } }> }).figures.get(a.id)!;
+        if (fig.turnKind) kinds.add(fig.turnKind);
+        if (a.turn > 0) simTurned = true;
+        for (const leg of fig.figure.solved) expect(Number.isFinite(leg.end.x + leg.end.y + leg.end.z)).toBe(true);
+      });
+      expect(simTurned).toBe(true);
+      expect([...kinds]).toEqual([run ? 'pivot' : 'stop']);
+      const fig = (live as unknown as { figures: Map<number, { heading: THREE.Vector3; turnKind: string | null }> }).figures.get(a.id)!;
+      expect(fig.turnKind).toBeNull();
+      expect(fig.heading.x).toBeLessThan(-0.9);
+    }
+  });
+});

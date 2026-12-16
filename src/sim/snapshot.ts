@@ -102,6 +102,9 @@ export function hashWorld(world: World): string {
     hasher.int(unit.fy);
     hasher.int(unit.speed);
     hasher.int(unit.nowSpeed);
+    hasher.int(unit.turn);
+    hasher.int(unit.turnX);
+    hasher.int(unit.turnY);
     hasher.int(unit.pathIdx);
     hasher.int(unit.path.length);
     hasher.int(unit.moving ? 1 : 0);
@@ -380,6 +383,9 @@ export function restore(snapshot: Snapshot): World {
       stance: other.stance ?? DEFAULT_STANCE,
       alert: other.alert ?? 0,
       nowSpeed: other.nowSpeed ?? 0,
+      turn: other.turn ?? 0,
+      turnX: other.turnX ?? 0,
+      turnY: other.turnY ?? 0,
       group: other.group ?? 0,
       lastX: other.lastX ?? 0,
       lastY: other.lastY ?? 0,

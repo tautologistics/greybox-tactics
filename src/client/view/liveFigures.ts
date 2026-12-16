@@ -45,6 +45,8 @@ import { type GaitTune, type Ground, Walker } from '../animLab/gait.ts';
 import { labGun } from '../animLab/labWeapons.ts';
 import { loadTune } from '../animLab/savedTune.ts';
 import { walkToRun } from '../animLab/turns.ts';
+import { PivotTurn, StopTurn } from '../animLab/pivot.ts';
+import { TURNS } from '#theme/content/movement.ts';
 import { easeBank, type LabTune, outsidePlantFor, Station, torso } from '../animLab/stations.ts';
 import { DEATH_PUSH, mapSolids, Ragdoll, type SolidAt } from './ragdoll.ts';
 import { standY } from '../height.ts';
@@ -117,7 +119,14 @@ interface Drive {
   /** Where the sim has it leaned out to from cover, off where it stands (m);
    *  zero when it isn't out. */
   lean: THREE.Vector3;
+  /** Standing to turn round in the sim (TURNS.pivotOver): the way it will
+   *  set off (unit length), and whether it pivots (a runner) or steps round
+   *  (a walker); null when not. */
+  turning?: { out: THREE.Vector3; pivot: boolean } | null;
 }
+
+/** Seconds to ease out of stepping round into walking off (the lab's). */
+const STEP_ROUND_EASE = 0.15;
 
 /** Firing over low cover: the gun (about this high standing, m) is brought
  *  down to this far above the cover's top, the hips lowered at most this
@@ -146,6 +155,15 @@ function liftOf(unit: Unit): number {
   const total = raiseTicks(WEAPONS[unit.weapon], unit.carry, unit.raiseTo);
   const done = Math.min(1, Math.max(0, 1 - unit.raising / Math.max(1, total)));
   return from + ((LIFT_OF[unit.raiseTo] ?? 1) - from) * done;
+}
+
+/** A unit standing to turn round in the sim: the way it will set off and
+ *  whether it pivots (its pace over TURNS.pivotAbove) or steps round. */
+function turningOf(unit: Unit): { out: THREE.Vector3; pivot: boolean } | null {
+  if (unit.turn <= 0 || unit.pathIdx >= unit.path.length) return null;
+  const out = new THREE.Vector3(unit.path[unit.pathIdx] - unit.x, 0, unit.path[unit.pathIdx + 1] - unit.y);
+  if (out.lengthSq() < 1) out.set(unit.fx, 0, unit.fy);
+  return { out: out.normalize(), pivot: unit.speed > TURNS.pivotAbove };
 }
 
 /** Agents, gangs and police: the figures built to the lab's Body shape. */
@@ -187,6 +205,13 @@ class LiveFigure extends Station {
   readonly lyingAt = new THREE.Vector3();
   /** Built to the lab's Body shape (a combatant), not the plain figure. */
   shaped = false;
+  /** Turning round as the lab's figures do (pivot.ts): a runner's pivot, a
+   *  walker's stop turn, or neither. */
+  private turnKind: 'pivot' | 'stop' | null = null;
+  private readonly pivotTurn = new PivotTurn();
+  private readonly stopTurn = new StopTurn();
+  /** The hips as last placed, for a turn to start from. */
+  private readonly lastPelvis = new THREE.Vector3(0, BODY.stand, 0);
 
   constructor() {
     super('live', new THREE.Vector3());
@@ -208,8 +233,14 @@ class LiveFigure extends Station {
       this.bend = 0;
       this.bank = 0;
       this.fresh = false;
+      this.turnKind = null;
     }
-    if (dt > 0) {
+    if (dt > 0 && this.turnKind) {
+      // turning round: the turn sets the heading; keep the speed honest
+      const moved = new THREE.Vector3().subVectors(drive.at, this.last).setY(0);
+      this.speed += (moved.length() / dt - this.speed) * Math.min(1, dt * 8);
+      this.bend = 0;
+    } else if (dt > 0) {
       const moved = new THREE.Vector3().subVectors(drive.at, this.last).setY(0);
       // eased, so a stop-start between sim ticks doesn't stutter the gait
       this.speed += (moved.length() / dt - this.speed) * Math.min(1, dt * 8);
@@ -301,12 +332,20 @@ class LiveFigure extends Station {
     const at = drive.at.clone().add(this.leanNow);
     this.root.set(at.x, at.y, at.z);
     const heading = this.heading;
-    // round a bend as the lab's Corners loop does: the outside foot set down
-    // wider to push off, and the body tipped into it from the feet up
-    const plant = outsidePlantFor(tune.corners.plant, gait.speed, this.bend);
-    const pelvis = this.walker.update(dt, at.clone(), heading, gait, ground, 0, plant > 0 ? this.inward.clone().negate() : undefined, plant);
-    this.bank = easeBank(this.bank, g.lean, gait.speed, this.bend, dt);
-    pelvis.addScaledVector(this.inward, (pelvis.y - at.y) * Math.tan(this.bank));
+    const turned = this.turnRound(dt, drive, at, tune);
+    let pelvis: THREE.Vector3;
+    if (turned) {
+      pelvis = turned.pelvis.clone();
+      this.bank = 0;
+    } else {
+      // round a bend as the lab's Corners loop does: the outside foot set down
+      // wider to push off, and the body tipped into it from the feet up
+      const plant = outsidePlantFor(tune.corners.plant, gait.speed, this.bend);
+      pelvis = this.walker.update(dt, at.clone(), heading, gait, ground, 0, plant > 0 ? this.inward.clone().negate() : undefined, plant);
+      this.bank = easeBank(this.bank, g.lean, gait.speed, this.bend, dt);
+      pelvis.addScaledVector(this.inward, (pelvis.y - at.y) * Math.tan(this.bank));
+    }
+    this.lastPelvis.copy(pelvis);
     const gun = this.gunId ? labGun(this.gunId) : null;
     const long = gun?.model.stock ?? false;
     // how far the gun is up: `low` 0 put away to 1 at a low ready, `up` 0 low
@@ -320,7 +359,8 @@ class LiveFigure extends Station {
     const body = gun && aimFlat ? look.clone().applyAxisAngle(UP, -(long ? BLADE : BLADE_PISTOL)) : look.clone();
     const right = new THREE.Vector3().crossVectors(body, UP).normalize();
     const lean = gun && aimFlat ? 0.04 * tune.shoot.lean + 0.02 * this.speed : g.lean * (0.04 + 0.035 * this.speed);
-    const [chest, head] = torso(pelvis, body, right, lean, this.bank * this.inward.dot(right));
+    // turning round, the turn's own lean and twist unless the gun is up
+    const [chest, head] = turned && !aimFlat ? [turned.chest.clone(), turned.head.clone()] : torso(pelvis, body, right, lean, this.bank * this.inward.dot(right));
     const base: PoseTargets = {
       pelvis,
       chest,
@@ -333,7 +373,7 @@ class LiveFigure extends Station {
       handL: new THREE.Vector3(),
       handR: new THREE.Vector3(),
     };
-    if (!gun) return { ...base, ...this.swingingArms(chest, heading, right, mix, tune) };
+    if (!gun) return { ...base, ...(turned ? { handL: turned.handL, handR: turned.handR } : this.swingingArms(chest, heading, right, mix, tune)) };
 
     const settings = tune.shoot.guns[gun.id] ?? gun.defaults;
     if (this.shotPending) {
@@ -398,6 +438,46 @@ class LiveFigure extends Station {
       aim = aim.clone().lerp(upAim, up).normalize();
     }
     return { ...base, handR: grip, handL: support, aim, seated: long ? up : 0, magIn: !drive.reloading, elbowPoleR, elbowPoleL };
+  }
+
+  /**
+   * Turning round as the sim has it standing to turn (TURNS.pivotOver): on
+   * the ground, a runner pivots on a planted foot (the lab's Shuttle run
+   * settings, timed to the sim's TURNS.pivotTicks) and a walker steps round
+   * (the lab's stop turn), as the lab's Corners and Shuttle run figures do.
+   * The pose this frame, or null when not turning (on a roof or stairs it
+   * just turns as it stands).
+   */
+  private turnRound(dt: number, drive: Drive, at: THREE.Vector3, tune: LabTune): PoseTargets | null {
+    if (!this.turnKind && drive.turning && Math.abs(at.y) < 0.01) {
+      const out = drive.turning.out;
+      const angle = Math.atan2(this.heading.z * out.x - this.heading.x * out.z, this.heading.dot(out));
+      if (drive.turning.pivot) {
+        this.turnKind = 'pivot';
+        // turned nearly about, it turns toward the foot that is down, as at the shuttle's ends
+        this.pivotTurn.start(this.walker, this.lastPelvis, this.speed, this.heading, Math.abs(angle) > 2.9 ? null : angle, this.pivotTune(tune), 0, tune.run.crouch);
+      } else {
+        this.turnKind = 'stop';
+        this.stopTurn.start(this.walker, this.lastPelvis, this.heading, angle >= 0 ? 1 : -1);
+      }
+    }
+    if (!this.turnKind) return null;
+    const pivot = this.turnKind === 'pivot';
+    const pose = pivot ? this.pivotTurn.update(dt, this.walker, tune.run, this.pivotTune(tune)) : this.stopTurn.update(dt, this.walker, tune.walk);
+    this.heading.copy(pose.facing).setY(0).normalize();
+    if (pivot ? this.pivotTurn.done : this.stopTurn.done) {
+      if (pivot) this.pivotTurn.finish(this.walker);
+      else this.stopTurn.finish(this.walker);
+      this.turnKind = null;
+      // the run off eases out of the turn's lean and low hips
+      this.easeInto(pivot ? tune.shuttle.ease : STEP_ROUND_EASE);
+    }
+    return pose;
+  }
+
+  /** The lab's Shuttle run pivot settings, over the sim's pivot time. */
+  private pivotTune(tune: LabTune): typeof tune.shuttle {
+    return { ...tune.shuttle, pivot: TURNS.pivotTicks / TICK_HZ };
   }
 
   /** Unarmed: the arms swing opposite the legs, as on the lab's loops. */
@@ -500,6 +580,7 @@ export class LiveFigures {
         floor,
         crouch: target ? crouchOver(map, unit, target) : 0,
         lean: unit.outUntil > world.tick ? new THREE.Vector3(unit.outX / 1000, 0, unit.outY / 1000) : ZERO,
+        turning: turningOf(unit),
       },
       dt,
       this.tune,

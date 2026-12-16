@@ -77,6 +77,14 @@ export interface Unit {
   speed: number;
   /** Speed it is actually moving at, mm a tick: eases toward `speed` and down to a stop (SPEED_RAMP). */
   nowSpeed: number;
+  /** Turning round (TURNS.pivotOver): 0 not; -2 a new route, to be checked
+   *  on its first step; -1 braking first, carried on the way it was going;
+   *  more than 0, ticks left standing to turn. */
+  turn: number;
+  /** The way it last moved, length ONE (0,0 before it has): the way a turn
+   *  starts from, and the way it carries on while braking into one. */
+  turnX: number;
+  turnY: number;
   /** Waypoints [x,y,...] in mm. */
   path: number[];
   pathIdx: number;

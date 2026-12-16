@@ -40,4 +40,14 @@ export const TURNS = {
    *  person goes to the corner and turns there; in the lab's Corners loop a
    *  runner brakes into such a corner and pivots. */
   pivotOver: 140,
+  /** mm a tick: going faster than this (its pace; 125 is 2.5 m/s, the lab's
+   *  Shuttle run Pivot above), a person turning round past pivotOver brakes
+   *  and pivots on a planted foot; slower, they stop and step round. */
+  pivotAbove: 125,
+  /** Ticks a runner stands turning at such a corner once braked: 15 is
+   *  0.75 s, the lab's Shuttle run Pivot time (the catch and the turn). */
+  pivotTicks: 15,
+  /** Ticks a walker stands stepping round: 18 is 0.9 s, the lab's stop turn
+   *  (three steps of 0.3 s). */
+  stepRoundTicks: 18,
 };

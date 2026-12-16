@@ -256,6 +256,9 @@ addTunable('Everyone', 'Movement', 'TURNS', TURNS, 'lookAhead', 's', 'Start a tu
 addTunable('Everyone', 'Movement', 'TURNS', TURNS, 'max', 'm', 'Never start a turn further out than', 'Caps how far before a corner the curve starts, however fast.');
 addTunable('Everyone', 'Movement', 'TURNS', TURNS, 'shrink', '%', 'Tight turns curve in closer by', 'Past a right angle the curve starts nearer the corner: 100 shrinks it to nothing at an about-turn, 0 rounds every corner as wide.');
 addTunable('Everyone', 'Movement', 'TURNS', TURNS, 'pivotOver', '°', 'Don\'t round corners sharper than', 'A corner turning further than this is not curved round at all: people go to the corner and turn there (in the animation lab a runner pivots there).');
+addTunable('Everyone', 'Movement', 'TURNS', TURNS, 'pivotAbove', 'm/s', 'Pivot at a sharp corner above', 'Faster than this when they reach a sharp corner (or turn back on a new order), people brake hard, plant a foot and pivot, as in the animation lab\'s Shuttle. Slower, they stop and step round.');
+addTunable('Everyone', 'Movement', 'TURNS', TURNS, 'pivotTicks', 's', 'A pivot takes', 'How long a runner stands at a sharp corner while pivoting before setting off the other way.');
+addTunable('Everyone', 'Movement', 'TURNS', TURNS, 'stepRoundTicks', 's', 'Stepping round takes', 'How long a walker stands at a sharp corner while stepping round to face the new way.');
 
 // ---- weapons
 for (const wk of WEAPONS) {

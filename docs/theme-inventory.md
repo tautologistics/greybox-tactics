@@ -4,7 +4,7 @@ Phase 1 of the engine/theme split (plan: engine-theme-split.md in the project fi
 
 Rule of thumb used: units of measure, the clock, the grid and per-tick work budgets are engine. Every design number (speeds, ranges, damage, timers, odds, counts, names, colours) is theme.
 
-## Content values (themes/starter/content): 60 exports, 501 numbers
+## Content values (themes/starter/content): 60 exports, 504 numbers
 
 59 theme, 1 engine. The engine has no values of its own: the build loads a theme, the starter by default. The ones tagged engine are candidates to move back into engine code.
 
@@ -61,7 +61,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `CROWD` | themes/starter/content/crowd.ts | 18 fields | 18 | theme |
 | `EVENT_KINDS` | themes/starter/content/events.ts | list of 6 | 30 | theme |
 | `SPEED_RAMP` | themes/starter/content/movement.ts | 2 fields | 2 | theme |
-| `TURNS` | themes/starter/content/movement.ts | 4 fields | 4 | theme |
+| `TURNS` | themes/starter/content/movement.ts | 7 fields | 7 | theme |
 | `EMS` | themes/starter/content/vehicles.ts | 13 fields | 13 | theme |
 | `GANG_BACKUP` | themes/starter/content/vehicles.ts | 3 fields | 3 | theme |
 | `PAINT_AMBULANCE` | themes/starter/content/vehicles.ts | number | 1 | theme |
@@ -71,9 +71,9 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `RAIL_RIDE` | themes/starter/content/vehicles.ts | 3 fields | 3 | theme |
 | `VEHICLE` | themes/starter/content/vehicles.ts | 29 fields | 29 | theme |
 
-## Hard-coded and fixed values in the rules book: 300 marks
+## Hard-coded and fixed values in the rules book: 303 marks
 
-289 theme, 11 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
+292 theme, 11 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
 
 | Chapter | Line | Mark | Names | Where | Rule (start of sentence) | Tag |
 |---|---|---|---|---|---|---|
@@ -136,23 +136,25 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 02-agents | 176 | hard-coded | `CLIMB` | src/sim/path.ts | A stair landing links the ground and its roof at a cost of 40, the same as about 4 m of walking ( | theme |
 | 02-agents | 177 | hard-coded | `routeUnit` | src/sim/movement.ts | Path budget: the search gives up after expanding 40,000 tiles for agents, gangs and police (4,000 for civilians) ( | theme |
 | 02-agents | 180 | hard-coded | `CIV_PATHS_PER_TICK` | src/sim/tick.ts | The per-tick route budget limits only civilians (3 wander routes, plus 6 for reactions, per tick; | engine |
-| 02-agents | 213 | hard-coded | `checkProgress` | src/sim/movement.ts | Stuck walkers ( | theme |
-| 02-agents | 268 | fixed | `STANCES.fireAtWill` | - | / fireAtWill / fires at enemies on its own; false holds fire even when shot at / no / yes / yes / | theme |
-| 02-agents | 269 | fixed | `STANCES.chase` | - | / chase / goes after enemies: closes on gang members the squad sees when idle, and bounds toward a target beyond its gun's best range / no / no / y... | theme |
-| 02-agents | 270 | fixed | `STANCES.seekCover` | - | / seekCover / in a fight, steps into nearby cover when standing in the open / no / yes / yes / | theme |
-| 02-agents | 273 | fixed | `STANCES.carry` | - | / carry / how the gun is carried at rest, and so how long before a first shot (chapter 3, Bringing a gun to bear) / put away / low ready / up / | theme |
-| 02-agents | 311 | hard-coded | `DUTY_MIN_R` | src/client/orders.ts | The client always sends a radius: a press and drag sets 2 to 40 m ( | theme |
-| 02-agents | 321 | hard-coded | `applyDuty` | src/sim/orders.ts | On giving: the first agent's post is the walkable tile at the point; each other agent's is one of eight points 1.6 m round it, an eighth of a turn ... | theme |
-| 02-agents | 325 | hard-coded | `dutyThink` | src/sim/squad.ts | With nobody to go after: if more than 1.5 m from its guard point ( | theme |
-| 02-agents | 331 | hard-coded | `dutyThink` | src/sim/squad.ts | Walking on: 3 s after the last fight (**tunable** `DUTY.resume`, Tuning > Agents > Location orders > "Patrol: walks on after"), checked four times ... | theme |
-| 02-agents | 341 | hard-coded | `dropWeapons` | src/sim/loadout.ts | The first lands where the body lies, the others 0.45 m off it, one along each direction of the two map axes ( | theme |
-| 02-agents | 343 | hard-coded | - | - | It is drawn about 0.7 m long, enlarged up to 3 times life but never shrunk ( | theme |
-| 02-agents | 349 | fixed | `PICKUP_REACH` | - | Each tick, after combat, for each living agent on foot, every gun within 1.2 m ( | theme |
-| 02-agents | 364 | hard-coded | `suitability` | src/client/lootPanel.ts | Suitability, in order of weight: the gun fills a range band the agent has nothing in (under 13 m, 13 to 25 m, over 25 m of range), then long guns t... | theme |
-| 02-agents | 388 | hard-coded | - | src/sim/squad.ts | Several steps only run on the agent's own staggered slot: "once a second" means when (tick + agent id) is a multiple of 20, "twice a second" a mult... | theme |
-| 02-agents | 416 | hard-coded | `spotTaken` | src/sim/cover.ts | A spot counts as taken if any other living non-civilian stands within 0.8 m of it, or is walking to a goal within 0.8 m of it ( | theme |
-| 02-agents | 420 | fixed | `COVER_SEEK_TILES` | - | Looks at every walkable tile within 4 tiles each way ( | theme |
-| 02-agents | 434 | fixed | `ADVANCE_TILES` | - | Looks at every walkable tile within 6 tiles each way ( | theme |
+| 02-agents | 196 | hard-coded | `TURN_STRETCH` | - | A sharp corner is a waypoint on the route, not its last point and not a hold point, where the route turns further than `TURNS.pivotOver` (140°), bo... | theme |
+| 02-agents | 197 | hard-coded | `TURN_LOOK` | - | A new route (a new order, a regroup, a chase) whose way 1.5 m ahead ( | theme |
+| 02-agents | 222 | hard-coded | `checkProgress` | src/sim/movement.ts | Stuck walkers ( | theme |
+| 02-agents | 277 | fixed | `STANCES.fireAtWill` | - | / fireAtWill / fires at enemies on its own; false holds fire even when shot at / no / yes / yes / | theme |
+| 02-agents | 278 | fixed | `STANCES.chase` | - | / chase / goes after enemies: closes on gang members the squad sees when idle, and bounds toward a target beyond its gun's best range / no / no / y... | theme |
+| 02-agents | 279 | fixed | `STANCES.seekCover` | - | / seekCover / in a fight, steps into nearby cover when standing in the open / no / yes / yes / | theme |
+| 02-agents | 282 | fixed | `STANCES.carry` | - | / carry / how the gun is carried at rest, and so how long before a first shot (chapter 3, Bringing a gun to bear) / put away / low ready / up / | theme |
+| 02-agents | 320 | hard-coded | `DUTY_MIN_R` | src/client/orders.ts | The client always sends a radius: a press and drag sets 2 to 40 m ( | theme |
+| 02-agents | 330 | hard-coded | `applyDuty` | src/sim/orders.ts | On giving: the first agent's post is the walkable tile at the point; each other agent's is one of eight points 1.6 m round it, an eighth of a turn ... | theme |
+| 02-agents | 334 | hard-coded | `dutyThink` | src/sim/squad.ts | With nobody to go after: if more than 1.5 m from its guard point ( | theme |
+| 02-agents | 340 | hard-coded | `dutyThink` | src/sim/squad.ts | Walking on: 3 s after the last fight (**tunable** `DUTY.resume`, Tuning > Agents > Location orders > "Patrol: walks on after"), checked four times ... | theme |
+| 02-agents | 350 | hard-coded | `dropWeapons` | src/sim/loadout.ts | The first lands where the body lies, the others 0.45 m off it, one along each direction of the two map axes ( | theme |
+| 02-agents | 352 | hard-coded | - | - | It is drawn about 0.7 m long, enlarged up to 3 times life but never shrunk ( | theme |
+| 02-agents | 358 | fixed | `PICKUP_REACH` | - | Each tick, after combat, for each living agent on foot, every gun within 1.2 m ( | theme |
+| 02-agents | 373 | hard-coded | `suitability` | src/client/lootPanel.ts | Suitability, in order of weight: the gun fills a range band the agent has nothing in (under 13 m, 13 to 25 m, over 25 m of range), then long guns t... | theme |
+| 02-agents | 397 | hard-coded | - | src/sim/squad.ts | Several steps only run on the agent's own staggered slot: "once a second" means when (tick + agent id) is a multiple of 20, "twice a second" a mult... | theme |
+| 02-agents | 425 | hard-coded | `spotTaken` | src/sim/cover.ts | A spot counts as taken if any other living non-civilian stands within 0.8 m of it, or is walking to a goal within 0.8 m of it ( | theme |
+| 02-agents | 429 | fixed | `COVER_SEEK_TILES` | - | Looks at every walkable tile within 4 tiles each way ( | theme |
+| 02-agents | 443 | fixed | `ADVANCE_TILES` | - | Looks at every walkable tile within 6 tiles each way ( | theme |
 | 03-combat | 13 | hard-coded | `resolveCombat` | src/sim/fighting.ts | Shot records older than 6 ticks (0.3 s) are dropped ( | theme |
 | 03-combat | 18 | hard-coded | `resolveCombat` | src/sim/fighting.ts | If the unit is reloading a gun that is not the one in hand (a top-up of a spare), then every 10 ticks (on ticks where tick + unit id is a multiple ... | theme |
 | 03-combat | 81 | fixed | `STANCES.fireAtWill` | - | An agent with no attack order whose stance does not fire at will (Covert; | theme |
@@ -360,23 +362,24 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 07-play | 374 | hard-coded | - | src/client/animLab/throwStation.ts | Overhand, it leaves the hand at Throw speed (10 m/s) and Throw angle (30° above level); underhand, the hand swings back low past the hip as the hip... | theme |
 | 07-play | 431 | hard-coded | `MAX_LIVE` | src/client/view/liveFigures.ts | With Settings' Animated figures on (`settings.animFigures`, default on), the living people nearest the point the camera looks at are drawn as the a... | theme |
 | 07-play | 431 | hard-coded | `MAX_BODIES` | - | With Settings' Animated figures on (`settings.animFigures`, default on), the living people nearest the point the camera looks at are drawn as the a... | theme |
-| 07-play | 439 | hard-coded | `BOX_MUZZLE_OUT`, `BOX_MUZZLE_UP` | src/client/view/shots.ts | A shooter drawn as a plain box (beyond the animated figures' limit) has no gun drawn, so its shots start 0.6 m out toward the target and 1.4 m abov... | theme |
-| 07-play | 462 | hard-coded | `finishPointer` | src/client/pointerInput.ts | Pick radius 18 px with a mouse, 34 px on touch, measured to the agent's projected position 0.45 m above where it stands ( | theme |
-| 07-play | 502 | hard-coded | `CAR_TOP` | src/client/orders.ts | A tap on (or within 1.6 m of) a visible gang member or officer throws at that person's feet; otherwise at the first thing under the pointer: a buil... | theme |
-| 07-play | 509 | hard-coded | `TIMER_PX_PER_SECOND` | src/client/orders.ts | A vertical meter stands on the press, 4 px tall for every second up to the most (60 s, so 240 px; | theme |
-| 07-play | 517 | hard-coded | `MOUSE_HOLD_MS` | src/client/pointerInput.ts | Mouse: hold the left button still for 350 ms ( | theme |
-| 07-play | 527 | hard-coded | `hostileNear` | src/client/orders.ts | The pick reach is 1.6 m from the tap point ( | theme |
-| 07-play | 531 | fixed | `NERVE_STEPS` | - | Nerve: the Cautious / Careful / Steady / Bold / Reckless buttons (nerve 0, 25, 50, 75, 100; | theme |
-| 07-play | 535 | hard-coded | `DUTY_DEFAULT_R` | src/client/orders.ts | A plain tap gives Fire here a 3 m zone and Guard or Patrol a 10 m ring ( | theme |
-| 07-play | 535 | hard-coded | `DUTY_MIN_R`, `DUTY_MAX_R` | - | Pressing and dragging more than 5 px (10 px on touch) sizes the ring to the drag, 2 to 40 m ( | theme |
-| 07-play | 601 | hard-coded | `PITCH_MIN`, `PITCH_MAX`, `PITCH_ISO`, `DIST_MIN`, `DIST_MAX` | src/client/camera.ts | All | theme |
-| 07-play | 666 | hard-coded | `SPEEDS` | src/client/stage.ts | to step down and up ( | engine |
-| 07-play | 682 | hard-coded | `FIGHT_OVER` | src/client/loop.ts | Otherwise, if the last contact was within 20 s ( | theme |
-| 07-play | 766 | hard-coded | `SPOT_RADIUS` | src/client/lootPanel.ts | Every shown gun within 1.5 m of that spot is listed ( | theme |
-| 07-play | 772 | fixed | `CARRY_MAX` | - | For each, consider every candidate who would still have room once the guns already given out are counted: not already carrying (or planned to carry... | theme |
-| 07-play | 792 | fixed | `STAT_EFFECT.loadFree` | - | Weight line: "X / Y kg", in amber with ", slowed" when the load is over half the capacity ( | theme |
-| 07-play | 826 | hard-coded | `MAX_VOICES` | src/client/sound.ts | At most 32 sounds at once count against new gunshots ( | theme |
-| 07-play | 827 | hard-coded | `REACH` | src/client/sound.ts | All reaches are | theme |
+| 07-play | 436 | hard-coded | `STEP_ROUND_EASE` | - | When the turn ends it eases back into the walk or run (the Shuttle's ease, 0.35 s at the default; 0.15 s after a stop turn, | theme |
+| 07-play | 440 | hard-coded | `BOX_MUZZLE_OUT`, `BOX_MUZZLE_UP` | src/client/view/shots.ts | A shooter drawn as a plain box (beyond the animated figures' limit) has no gun drawn, so its shots start 0.6 m out toward the target and 1.4 m abov... | theme |
+| 07-play | 463 | hard-coded | `finishPointer` | src/client/pointerInput.ts | Pick radius 18 px with a mouse, 34 px on touch, measured to the agent's projected position 0.45 m above where it stands ( | theme |
+| 07-play | 503 | hard-coded | `CAR_TOP` | src/client/orders.ts | A tap on (or within 1.6 m of) a visible gang member or officer throws at that person's feet; otherwise at the first thing under the pointer: a buil... | theme |
+| 07-play | 510 | hard-coded | `TIMER_PX_PER_SECOND` | src/client/orders.ts | A vertical meter stands on the press, 4 px tall for every second up to the most (60 s, so 240 px; | theme |
+| 07-play | 518 | hard-coded | `MOUSE_HOLD_MS` | src/client/pointerInput.ts | Mouse: hold the left button still for 350 ms ( | theme |
+| 07-play | 528 | hard-coded | `hostileNear` | src/client/orders.ts | The pick reach is 1.6 m from the tap point ( | theme |
+| 07-play | 532 | fixed | `NERVE_STEPS` | - | Nerve: the Cautious / Careful / Steady / Bold / Reckless buttons (nerve 0, 25, 50, 75, 100; | theme |
+| 07-play | 536 | hard-coded | `DUTY_DEFAULT_R` | src/client/orders.ts | A plain tap gives Fire here a 3 m zone and Guard or Patrol a 10 m ring ( | theme |
+| 07-play | 536 | hard-coded | `DUTY_MIN_R`, `DUTY_MAX_R` | - | Pressing and dragging more than 5 px (10 px on touch) sizes the ring to the drag, 2 to 40 m ( | theme |
+| 07-play | 602 | hard-coded | `PITCH_MIN`, `PITCH_MAX`, `PITCH_ISO`, `DIST_MIN`, `DIST_MAX` | src/client/camera.ts | All | theme |
+| 07-play | 667 | hard-coded | `SPEEDS` | src/client/stage.ts | to step down and up ( | engine |
+| 07-play | 683 | hard-coded | `FIGHT_OVER` | src/client/loop.ts | Otherwise, if the last contact was within 20 s ( | theme |
+| 07-play | 767 | hard-coded | `SPOT_RADIUS` | src/client/lootPanel.ts | Every shown gun within 1.5 m of that spot is listed ( | theme |
+| 07-play | 773 | fixed | `CARRY_MAX` | - | For each, consider every candidate who would still have room once the guns already given out are counted: not already carrying (or planned to carry... | theme |
+| 07-play | 793 | fixed | `STAT_EFFECT.loadFree` | - | Weight line: "X / Y kg", in amber with ", slowed" when the load is over half the capacity ( | theme |
+| 07-play | 827 | hard-coded | `MAX_VOICES` | src/client/sound.ts | At most 32 sounds at once count against new gunshots ( | theme |
+| 07-play | 828 | hard-coded | `REACH` | src/client/sound.ts | All reaches are | theme |
 
 ## Theme data in the client
 

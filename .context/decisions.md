@@ -1004,3 +1004,12 @@ Chris, asked why police and gangs fought far from the agents: random city events
 ## 2026-12-16 Run: 1.4 m steps, 7 cm knee bend
 Chris found running figures short-stepping and cramped. Run Stride 1.15 → 1.4 m and Knee bend 0.15 → 0.07 m (the lab defaults the game's figures use). Saved lab settings still holding the old defaults take the new ones (savedTune MOVED_DEFAULTS); hand-set values stay. The 12-16 knee-dip test still guards starts from a stop.
 Two gait fixes came with it: on level ground the hips ease down ahead of each landing (40-90% of the swing) to where the leg will reach, as on stairs going down; and a foot handed back by a pivot or stop turn counts as just landed (landAhead NaN → set from where it stands), so the step cycle doesn't jump at the run off. The pivot step-out test's limit is 0.92 of the leg (was 0.9): with hips at 0.89 m even a foot right under them is 0.9 away.
+
+## 2026-12-16 About-turns in play
+Chris picked "about-turns in play" from the list of next steps ("Do 1 then 5").
+- Sim (src/sim/movement.ts): a waypoint where the route turns past TURNS.pivotOver, with both stretches at least 0.5 m and on the ground, is a sharp corner: the walker slows to stop there (as at a route's end) and stands TURNS.pivotTicks (15) if it arrived faster than TURNS.pivotAbove (2.5 m/s), else TURNS.stepRoundTicks (18), its facing swinging round, then sets off from standing. Values are the lab's Shuttle Pivot above, Pivot time, and the stop turn's three 0.3 s steps.
+- A new route that heads back past pivotOver from the way the walker was moving brakes along the old way (if open ground) and then turns. Checked once per route (Unit.turn = -2 on routeUnit): a per-tick check fired when crowd pushing carried units past waypoints, and units with queued waypoints behind them looped brake-turn-brake.
+- The 0.5 m stretch minimum keeps A*'s own tiny zigzags from counting as about-turns; the 1.5 m lookahead for the reversal check is for the same reason.
+- New Unit fields turn, turnX, turnY are in the snapshot and hash.
+- Figures (src/client/view/liveFigures.ts): while unit.turn > 0 on the ground, play PivotTurn (sim chose a pivot) with the lab's shuttle tune but pivot time from TURNS.pivotTicks, or StopTurn, then ease back into the gait.
+- Left out on purpose: arrive-together pacing ignores turn time; the game keeps SPEED_RAMP for the launch; no about-turns off the ground. The lab's Corners station still reads its own shuttle Pivot above; same default as TURNS.pivotAbove.

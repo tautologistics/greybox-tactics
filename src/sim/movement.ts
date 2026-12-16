@@ -115,6 +115,8 @@ export function routeUnit(world: World, unit: Unit, gx: number, gy: number): boo
   unit.pathIdx = 0;
   unit.routeX = unit.x;
   unit.routeY = unit.y;
+  // a new route: on its first step, see whether it goes back the way it was going
+  if (unit.turn === 0) unit.turn = -2;
   unit.goalX = gx;
   unit.goalY = gy;
   unit.legs = [gx, gy, unit.path.length, 0, 0];
@@ -449,14 +451,61 @@ function roundCorner(
   return Math.max(1, used);
 }
 
-/** Ground left before the unit must stand still (its route's end or a hold point), counted no further than `cap`. */
-function groundToStop(unit: Unit, cap: number): number {
+/**
+ * Whether the waypoint at path index i is a corner too sharp to round
+ * (TURNS.pivotOver), where the unit stops and turns round: on plain ground,
+ * not its route's last point, and not a hold point (it stops there anyway).
+ */
+export function sharpCornerAt(map: GameMap, unit: Unit, i: number): boolean {
+  if (i + 3 >= unit.path.length || holdLegAt(unit, i + 2) >= 0) return false;
+  const wx = unit.path[i];
+  const wy = unit.path[i + 1];
+  const nx = unit.path[i + 2];
+  const ny = unit.path[i + 3];
+  const px = i >= 2 ? unit.path[i - 2] : unit.routeX;
+  const py = i >= 2 ? unit.path[i - 1] : unit.routeY;
+  if ((wx === px && wy === py) || (wx === nx && wy === ny)) return false;
+  if (dist(px, py, wx, wy) < TURN_STRETCH || dist(wx, wy, nx, ny) < TURN_STRETCH) return false;
+  if (!plainGround(map, wx, wy) || !plainGround(map, nx, ny)) return false;
+  const [ix, iy] = normalize(wx - px, wy - py);
+  const [ox, oy] = normalize(nx - wx, ny - wy);
+  return idiv(ix * ox + iy * oy, ONE) < cosDegrees(TURNS.pivotOver);
+}
+
+/** Ticks a unit stands turning round once stopped: a runner's pivot, or a
+ *  walker stepping round (by its pace, TURNS.pivotAbove). */
+export function turnTicks(unit: Unit): number {
+  return unit.speed > TURNS.pivotAbove ? TURNS.pivotTicks : TURNS.stepRoundTicks;
+}
+
+/** Turn its facing a step from the way it came (turnX, turnY) toward
+ *  (ox, oy), round the side the turn goes, `done` of `total` ticks in. */
+function faceRound(unit: Unit, ox: number, oy: number, done: number, total: number): void {
+  const ix = unit.turnX;
+  const iy = unit.turnY;
+  if (ix === 0 && iy === 0) return;
+  const cross = idiv(ix * oy - iy * ox, ONE);
+  // the way round: square to the way in, on the side it turns to (right
+  // about for a turn exactly back)
+  const side = cross >= 0 ? 1 : -1;
+  const sx = -iy * side;
+  const sy = ix * side;
+  const across = 2 * Math.min(done, total - done);
+  const fx = ix * (total - done) + ox * done + sx * across;
+  const fy = iy * (total - done) + oy * done + sy * across;
+  if (fx !== 0 || fy !== 0) [unit.fx, unit.fy] = normalize(fx, fy);
+}
+
+/** Ground left before the unit must stand still (its route's end, a hold
+ *  point or, given the map, a corner too sharp to round), counted no further
+ *  than `cap`. */
+function groundToStop(unit: Unit, cap: number, map?: GameMap): number {
   let x = unit.x;
   let y = unit.y;
   let total = 0;
   for (let i = unit.pathIdx; i + 1 < unit.path.length; i += 2) {
     total += dist(x, y, unit.path[i], unit.path[i + 1]);
-    if (total >= cap || holdLegAt(unit, i + 2) >= 0) return total;
+    if (total >= cap || holdLegAt(unit, i + 2) >= 0 || (map && sharpCornerAt(map, unit, i))) return total;
     x = unit.path[i];
     y = unit.path[i + 1];
   }
@@ -466,10 +515,10 @@ function groundToStop(unit: Unit, cap: number): number {
 /**
  * This tick's speed: up toward `speed` by SPEED_RAMP.speedUp's rate, down by
  * slowDown's, and never faster than it can still stop in before the route's
- * end or a hold point. It always keeps at least one tick's slowing so it gets
- * there.
+ * end, a hold point or (given the map) a corner too sharp to round. It always
+ * keeps at least one tick's slowing so it gets there.
  */
-export function rampSpeed(unit: Unit): number {
+export function rampSpeed(unit: Unit, map?: GameMap): number {
   const up = SPEED_RAMP.speedUp > 0 ? Math.ceil(AGENT_SPEED / SPEED_RAMP.speedUp) : Infinity;
   const down = SPEED_RAMP.slowDown > 0 ? Math.ceil(AGENT_SPEED / SPEED_RAMP.slowDown) : Infinity;
   let want = unit.speed;
@@ -477,7 +526,7 @@ export function rampSpeed(unit: Unit): number {
     // slowing by `down` each tick, k ticks cover down * k(k+1)/2: the most
     // k that fits in the ground left sets the speed now, so the last step in
     // is no faster than `down`
-    const stopIn = groundToStop(unit, idiv(want * want, 2 * down) + want);
+    const stopIn = groundToStop(unit, idiv(want * want, 2 * down) + want, map);
     const k = idiv(isqrt(down * (down + 8 * stopIn)) - down, 2 * down);
     want = Math.min(want, Math.max(down, k * down));
   }
@@ -485,12 +534,89 @@ export function rampSpeed(unit: Unit): number {
   return now < want ? Math.min(want, now + up) : Math.max(want, now - down);
 }
 
+/** How far along its route (mm) a unit looks for the way it is to go. */
+const TURN_LOOK = 1500;
+/** A corner is only turned round at if both stretches are at least this long
+ *  (mm): a short zigzag in a route is walked as it comes. */
+const TURN_STRETCH = 500;
+
+/** The point `ahead` mm along the unit's route from where it stands (its
+ *  route's end if that is nearer). */
+function pointAlong(unit: Unit, ahead: number): [number, number] {
+  let x = unit.x;
+  let y = unit.y;
+  let left = ahead;
+  for (let i = unit.pathIdx; i + 1 < unit.path.length; i += 2) {
+    const px = unit.path[i];
+    const py = unit.path[i + 1];
+    const d = dist(x, y, px, py);
+    if (d >= left && d > 0) return [x + idiv((px - x) * left, d), y + idiv((py - y) * left, d)];
+    left -= d;
+    x = px;
+    y = py;
+  }
+  return [x, y];
+}
+
+/**
+ * Turning round (TURNS.pivotOver; Chris, 2026-12-15: past some threshold a
+ * 180 means leaning, squatting slightly and putting a foot out to push off).
+ * At a sharp corner it has braked into (sharpCornerAt), or when a new route
+ * sets off further round from the way it is moving than pivotOver (judged
+ * once, on the route's first step): it brakes first at SPEED_RAMP.slowDown's rate, carried on the
+ * way it was going (stopping short of a wall), then stands turnTicks turning
+ * to face its next point, and sets off from a stand. True while it is
+ * braking or turning (it doesn't follow its route this tick).
+ */
+function turnRound(unit: Unit, map: GameMap): boolean {
+  // the way it is to go: toward a point TURN_LOOK along its route, so a
+  // waypoint it was pushed a little past (a crowd, a squad mate) doesn't
+  // read as a turn back
+  const [tx, ty] = pointAlong(unit, TURN_LOOK);
+  const [ox, oy] = tx === unit.x && ty === unit.y ? [unit.turnX, unit.turnY] : normalize(tx - unit.x, ty - unit.y);
+  if (unit.turn === -2) {
+    // a new route's first step: does it go back the way it was going?
+    unit.turn = 0;
+    if (unit.nowSpeed > 0 && (unit.turnX !== 0 || unit.turnY !== 0) && idiv(ox * unit.turnX + oy * unit.turnY, ONE) < cosDegrees(TURNS.pivotOver)) unit.turn = -1;
+  }
+  if (unit.turn === 0) return false;
+  if (unit.turn === -1) {
+    const down = SPEED_RAMP.slowDown > 0 ? Math.ceil(AGENT_SPEED / SPEED_RAMP.slowDown) : unit.nowSpeed;
+    unit.nowSpeed = Math.max(0, unit.nowSpeed - down);
+    const nx = unit.x + idiv(unit.turnX * unit.nowSpeed, ONE);
+    const ny = unit.y + idiv(unit.turnY * unit.nowSpeed, ONE);
+    if (unit.nowSpeed > 0 && unit.layer === 0 && plainGround(map, nx, ny) && circleFree(map, nx, ny, unit.radius - 20)) {
+      unit.x = nx;
+      unit.y = ny;
+      return true;
+    }
+    unit.nowSpeed = 0;
+    unit.turn = turnTicks(unit);
+  }
+  unit.nowSpeed = 0;
+  unit.turn--;
+  const total = turnTicks(unit);
+  faceRound(unit, ox, oy, total - unit.turn, total);
+  if (unit.turn === 0) {
+    // round: off along the way out, from a stand
+    unit.turnX = ox;
+    unit.turnY = oy;
+    unit.fx = ox;
+    unit.fy = oy;
+    unit.bestDist = Infinity;
+    unit.noProgress = 0;
+  }
+  return true;
+}
+
 export function moveUnit(unit: Unit, map?: GameMap): void {
   if (!unit.moving || unit.pathIdx >= unit.path.length || unit.hp <= 0 || unit.hold) {
     unit.nowSpeed = 0;
+    if (!unit.hold) unit.turn = 0;
     return;
   }
-  unit.nowSpeed = rampSpeed(unit);
+  if (map && turnRound(unit, map)) return;
+  unit.nowSpeed = rampSpeed(unit, map);
   let budget = unit.nowSpeed;
   let moved = false;
   let dxTotal = 0;
@@ -548,6 +674,11 @@ export function moveUnit(unit: Unit, map?: GameMap): void {
       if (last) break;
       // on to the next leg of a player's route: walked or run as that leg was ordered
       if (unit.walking && !unit.order && legEndsAt(unit, unit.pathIdx)) unit.speed = legSpeed(unit);
+      if (map && sharpCornerAt(map, unit, unit.pathIdx - 2)) {
+        // braked into a corner too sharp to round: stand and turn round here
+        unit.turn = turnTicks(unit);
+        break;
+      }
       const hk = holdLegAt(unit, unit.pathIdx);
       if (hk >= 0) {
         // a hold point: wait here until released
@@ -568,6 +699,8 @@ export function moveUnit(unit: Unit, map?: GameMap): void {
   }
   if (moved && (dxTotal !== 0 || dyTotal !== 0)) {
     const [fx, fy] = normalize(dxTotal, dyTotal);
+    unit.turnX = fx;
+    unit.turnY = fy;
     // turn smoothly: blend towards the new heading
     const bx = unit.fx + fx;
     const by = unit.fy + fy;
@@ -691,7 +824,7 @@ export function pushOutOfWalls(map: GameMap, unit: Unit): void {
 }
 
 export function checkProgress(world: World, unit: Unit): void {
-  if (!unit.moving || unit.hold) return;
+  if (!unit.moving || unit.hold || unit.turn) return;
   if (unit.pathIdx >= unit.path.length) {
     finishRoute(unit);
     return;
