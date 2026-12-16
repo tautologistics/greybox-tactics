@@ -1016,3 +1016,6 @@ Two gait fixes came with it: on level ground the hips ease down ahead of each la
 
 ## 2026-12-16 Spike: the lab loads models too
 Chris: "The animation lab should also have the option to load the models." The lab panel opens with a Figure look group (look picker, model file picker, size note), sharing bodyLook with the game's Settings; loading lives in bodyLook.loadBodyModelFile for both.
+
+## 2026-12-16 Spike: a loaded model is scaled to its height and its legs stretched
+Chris: "Yes, scale and then stretch the legs for the moment." Replaces "size shown, not adjusted" above. A model is scaled whole so floor to head top (HeadTop_End bone if present, else the mesh top) is the figure's 1.80 m, then each thigh and shin bone's offset is set to 0.45 m (moving the knee and ankle bones along their segments, which stretches the skinned mesh between joints; bone.scale would also scale the foot and children). Knees and ankles then land on the figure's exactly. Chris's Ch15 model: own 1.81 m, drawn 1.85 m, thighs +10%, shins +23%. Stopgap: the lasting fix is the figure taking the chosen rig's proportions.

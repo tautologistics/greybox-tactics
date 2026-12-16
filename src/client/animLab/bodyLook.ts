@@ -57,10 +57,12 @@ export function setBodyModel(model: THREE.Object3D, name: string): string[] {
   return [];
 }
 
-/** The loaded model's size against the figure, for the player to judge it by:
- *  "1.74 m tall (figure 1.80), thigh 48% of the leg (figure 50%)". */
+/** How the loaded model is fitted, for the player to judge it by: "1.79 m,
+ *  drawn 1.88 m tall with legs stretched 15% (figure 1.80)". */
 export function sizeNote(size: ModelSize): string {
-  return `${size.height.toFixed(2)} m tall (figure ${FIGURE_HEIGHT.toFixed(2)}), thigh ${Math.round(size.thighShare * 100)}% of the leg (figure 50%)`;
+  const pct = (factor: number): string => `${factor >= 1 ? '' : '-'}${Math.abs(Math.round((factor - 1) * 100))}%`;
+  const legs = Math.abs(size.thighStretch - size.shinStretch) < 0.02 ? `legs stretched ${pct((size.thighStretch + size.shinStretch) / 2)}` : `thighs stretched ${pct(size.thighStretch)}, shins ${pct(size.shinStretch)}`;
+  return `${size.ownHeight.toFixed(2)} m, drawn ${size.drawnHeight.toFixed(2)} m tall with ${legs} (figure ${FIGURE_HEIGHT.toFixed(2)})`;
 }
 
 /** Read a .glb the player picked and use it for "Your model" (the game's

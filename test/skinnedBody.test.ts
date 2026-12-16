@@ -72,27 +72,55 @@ describe('skinned body (spike)', () => {
     const template = new THREE.Group();
     template.add(armature);
     const body = new FittedBody(template);
-    expect(body.scale).toBeCloseTo(2, 3);
+    // sized by its height: twice the stand-in's own scale
+    expect(body.scale).toBeCloseTo(measureModel(makeStandIn(new THREE.MeshBasicMaterial())).scale * 2, 3);
     figure.group.add(body.root);
     body.fit(p);
     expect(body.jointAt('legL').distanceTo(p.kneeL)).toBeLessThan(0.02);
     expect(body.jointAt('handR').distanceTo(p.wristR)).toBeLessThan(0.06);
   });
 
-  it("measures a model's height at the figure's leg length, whatever units and turn it came in", () => {
+  it("measures a model's own height and the stretch its legs need, whatever units and turn it came in", () => {
     const plain = measureModel(makeStandIn(new THREE.MeshBasicMaterial()));
-    // the stand-in's capsule ends stand a little past its head-top bone
-    expect(plain.height).toBeGreaterThan(1.75);
-    expect(plain.height).toBeLessThan(1.95);
+    // the stand-in is the figure: nothing to scale or stretch
+    expect(plain.scale).toBeCloseTo(1, 1);
+    expect(plain.thighStretch).toBeCloseTo(1, 1);
+    expect(plain.shinStretch).toBeCloseTo(1, 1);
+    expect(plain.drawnHeight).toBeCloseTo(1.8, 1);
     expect(plain.thighShare).toBeCloseTo(0.5, 2);
     const inner = makeStandIn(new THREE.MeshBasicMaterial());
     const armature = new THREE.Group();
     armature.scale.setScalar(0.37);
     armature.rotation.x = -Math.PI / 2; // a Z-up file
     armature.add(inner);
-    const odd = measureModel(armature);
-    expect(odd.height).toBeCloseTo(plain.height, 2);
-    expect(odd.thighShare).toBeCloseTo(0.5, 2);
+    const file = new THREE.Group(); // the loader's scene around the armature
+    file.add(armature);
+    const odd = measureModel(file);
+    expect(odd.ownHeight).toBeCloseTo(plain.ownHeight * 0.37, 3);
+    expect(odd.scale).toBeCloseTo(plain.scale / 0.37, 2);
+    expect(odd.thighStretch).toBeCloseTo(plain.thighStretch, 3);
+    expect(odd.drawnHeight).toBeCloseTo(plain.drawnHeight, 3);
+  });
+
+  it('stretches a short-legged model so its knees and ankles still land on the figure', () => {
+    const model = makeStandIn(new THREE.MeshBasicMaterial());
+    // thighs of 0.35 m and shins of 0.4 m: legs short for its height
+    model.traverse((node) => {
+      if (/(Left|Right)Leg$/.test(node.name)) node.position.y = -0.35;
+      if (/(Left|Right)Foot$/.test(node.name)) node.position.y = -0.4;
+    });
+    model.updateMatrixWorld(true);
+    const size = measureModel(model);
+    expect(size.thighStretch).toBeGreaterThan(1.15);
+    expect(size.shinStretch).toBeGreaterThan(1.03);
+    expect(size.drawnHeight).toBeGreaterThan(1.8);
+    const figure = posed();
+    const p = figure.lastSkeleton!;
+    const body = new FittedBody(model);
+    figure.group.add(body.root);
+    body.fit(p);
+    expect(body.jointAt('legL').distanceTo(p.kneeL)).toBeLessThan(0.02);
+    expect(body.jointAt('footR').distanceTo(p.ankleR)).toBeLessThan(0.03);
   });
 
   it('a figure switches look when told, drawing the model in place of the sticks', () => {
