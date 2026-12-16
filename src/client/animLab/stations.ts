@@ -837,8 +837,14 @@ export class LadderStation extends Station {
   }
 }
 
+/** How far the post stands from the shooter and how wide it is, metres.
+ *  Chris (2026-12-16): "double the width of the board and move the ... actor
+ *  to twice the distance it currently is from the board" (was 5 m and 0.4 m),
+ *  which also gives a tracer more of a run to be seen on. */
+export const POST_DISTANCE = 10;
+const POST_WIDTH = 0.8;
 /** Where on the post the shooter aims: its middle at chest height. */
-const AIM_POINT = new THREE.Vector3(0, 1.3, -4.95);
+const AIM_POINT = new THREE.Vector3(0, 1.3, -POST_DISTANCE + 0.05);
 /** The first shot of each cycle, seconds in. */
 const FIRST_SHOT = 0.6;
 /** The reload's timings below are written for one that starts here; each
@@ -922,13 +928,13 @@ export class ShootStation extends Station {
   /** A case is due out in update(), once the figure is posed. */
   private ejectPending = false;
   /** The post's face towards the shooter. */
-  readonly postFace: TargetFace = { centre: new THREE.Vector3(0, 0.9, -4.95), halfWidth: 0.2, halfHeight: 0.9 };
+  readonly postFace: TargetFace = { centre: new THREE.Vector3(0, 0.9, -POST_DISTANCE + 0.05), halfWidth: POST_WIDTH / 2, halfHeight: 0.9 };
   private readonly facing = new THREE.Vector3(0, 0, -1);
 
   constructor(origin: THREE.Vector3) {
     super('Shoot and reload', origin);
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.8, 0.1), new THREE.MeshStandardMaterial({ color: 0x8a4a3a, roughness: 0.9 }));
-    post.position.set(0, 0.9, -5);
+    const post = new THREE.Mesh(new THREE.BoxGeometry(POST_WIDTH, 1.8, 0.1), new THREE.MeshStandardMaterial({ color: 0x8a4a3a, roughness: 0.9 }));
+    post.position.set(0, 0.9, -POST_DISTANCE);
     this.group.add(post, this.shotFx.group, this.casings.group);
   }
 

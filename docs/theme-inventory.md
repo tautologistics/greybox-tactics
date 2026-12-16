@@ -71,9 +71,9 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `RAIL_RIDE` | themes/starter/content/vehicles.ts | 3 fields | 3 | theme |
 | `VEHICLE` | themes/starter/content/vehicles.ts | 29 fields | 29 | theme |
 
-## Hard-coded and fixed values in the rules book: 300 marks
+## Hard-coded and fixed values in the rules book: 301 marks
 
-289 theme, 11 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
+290 theme, 11 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
 
 | Chapter | Line | Mark | Names | Where | Rule (start of sentence) | Tag |
 |---|---|---|---|---|---|---|
@@ -355,6 +355,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 07-play | 286 | hard-coded | `SPACINGS` | src/client/stage.ts | Spacing: the Spacing button or G cycles Tight 1 m, Normal 1.5 m, Loose 2.2 m ( | theme |
 | 07-play | 309 | hard-coded | `PLACED_CAR_FROM` | src/sim/orders.ts | Police car: a police car starts about 30 m away along the roads ( | theme |
 | 07-play | 363 | hard-coded | `TALL_RISE` | src/client/animLab/stations.ts | Stairs: a loop whose first straight crosses four steps up (0.17 m rise, 0.3 m tread), a landing and four down, and whose way back crosses a tall fl... | theme |
+| 07-play | 365 | hard-coded | `POST_DISTANCE` | src/client/animLab/stations.ts | Shoot and reload: in a fighting stance aiming at a post 10 m off (0.8 m wide, 1.8 m tall; | theme |
 | 07-play | 367 | hard-coded | `CORNER_ANGLES`, `LONGEST_SIDE` | src/client/animLab/turns.ts | Corners: a runner goes round a triangle at the Run settings, with inside angles of 30°, 50° and 100° (turns of 150°, 130° and 80°) and its longest ... | theme |
 | 07-play | 373 | hard-coded | - | src/client/animLab/throwStation.ts | Overhand, it leaves the hand at Throw speed (10 m/s) and Throw angle (30° above level); underhand, the hand swings back low past the hip as the hip... | theme |
 | 07-play | 429 | hard-coded | `MAX_LIVE` | src/client/view/liveFigures.ts | With Settings' Animated figures on (`settings.animFigures`, default on), the living people nearest the point the camera looks at are drawn as the a... | theme |

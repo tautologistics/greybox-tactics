@@ -130,7 +130,7 @@ const GROUPS: { title: string; station?: string; sliders: Slider[] }[] = [
     sliders: [
       num('Speed (% of real)', 'Share of each gun\'s own bullet speed (Tuning > Weapons > Bullet speed) a tracer is drawn flying at; real rounds are too fast to follow on screen. At 25% a rifle round flies at 212 m/s, a pistol\'s at 90.', 1, 100, 1, (t) => t.tracer.speed, (t, v) => (t.tracer.speed = v)),
       num('Tail length (m)', 'The fading tail behind the round, as the eye keeps seeing a bright point for a moment after it has moved on. After the round lands the tail fades into the landing point.', 0, 20, 0.1, (t) => t.tracer.tail, (t, v) => (t.tracer.tail = v)),
-      num('Afterglow (s)', 'Once the round lands, how long its tail takes to fade out where it is, as the eye keeps an afterimage of a bright streak. Keeps a short, fast shot visible: a rifle round crosses the lab\'s 4 m in about one frame.', 0, 1, 0.01, (t) => t.tracer.afterglow, (t, v) => (t.tracer.afterglow = v)),
+      num('Afterglow (s)', 'Once the round lands, how long its tail takes to fade out where it is, as the eye keeps an afterimage of a bright streak. Keeps a short, fast shot visible: at 25% a rifle round crosses 4 m in about one frame.', 0, 1, 0.01, (t) => t.tracer.afterglow, (t, v) => (t.tracer.afterglow = v)),
       num('Tail drop-off', 'How quickly the tail dims from the round back: 1 dims evenly along it; higher keeps only the part near the round bright.', 0.2, 6, 0.1, (t) => t.tracer.fade, (t, v) => (t.tracer.fade = v)),
       num('Brightness', 'Of the round and its tail (1 = as designed).', 0, 3, 0.05, (t) => t.tracer.brightness, (t, v) => (t.tracer.brightness = v)),
       num('Round size (m)', 'How big the glowing round is drawn across.', 0, 1, 0.01, (t) => t.tracer.size, (t, v) => (t.tracer.size = v)),
@@ -348,7 +348,9 @@ export function openAnimLab(hooks: LabHooks = {}): void {
   button('All', () => focus(new THREE.Vector3(-1.5, 0, 0), 0.9, 32));
   for (const station of stations)
     button(station.label, () => {
-      focus(station.origin, station.label === 'Ladder' ? 1.6 : 0.9, 7);
+      // the shooter's view takes in its 10 m range from beside the middle of it
+      if (station.label === 'Shoot and reload') focus(station.origin.clone().setZ(station.origin.z - 5), 0.9, 12);
+      else focus(station.origin, station.label === 'Ladder' ? 1.6 : 0.9, 7);
       // open that animation's settings too
       const section = sections.get(station.label);
       if (section) {

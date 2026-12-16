@@ -59,7 +59,7 @@ describe('tracers', () => {
     expect(tails.geometry.drawRange.count).toBe(0);
   });
 
-  it('the lab shooter\'s rifle tracers stay on screen for several frames over its 4 m', () => {
+  it('the lab shooter\'s rifle tracers stay on screen for several frames over its range', () => {
     const tune = freshTune();
     tune.shoot.gun = 'rifle';
     const station = new ShootStation(new THREE.Vector3());
@@ -72,7 +72,7 @@ describe('tracers', () => {
       if (rounds.group.children.some((c) => c.type === 'Sprite' && c.visible)) roundFrames++;
       if (tails.geometry.drawRange.count > 0) tailFrames++;
     }
-    // a burst of 3: before the round showed only about one frame a shot, the tail two
+    // a burst of 3: before, over the old 5 m post, the round showed about one frame a shot
     expect(roundFrames).toBeGreaterThanOrEqual(3 * 3);
     expect(tailFrames).toBeGreaterThanOrEqual(3 * 8);
   });

@@ -16,7 +16,8 @@ export function makeStations(): Station[] {
     new LoopStation('Run', new THREE.Vector3(0, 0, -1), new Track(5, 2.4), 'run'),
     new StairsStation(new THREE.Vector3(0, 0, 4.8)),
     new LadderStation(new THREE.Vector3(8.5, 0, -4.5)),
-    new ShootStation(new THREE.Vector3(8.5, 0, 4.5)),
+    // set back so its post, 10 m off, stands where the 5 m one did, clear of the ladder
+    new ShootStation(new THREE.Vector3(8.5, 0, 9.5)),
     new CornerStation(new THREE.Vector3(-11.5, 0, -5)),
     new ShuttleStation(new THREE.Vector3(-11.5, 0, 2)),
     new ShapeStation(new THREE.Vector3(-11.5, 0, 7)),
