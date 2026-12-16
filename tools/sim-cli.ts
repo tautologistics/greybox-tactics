@@ -3,7 +3,7 @@
 // plain text or JSON lines.
 //
 //   node tools/sim-cli.ts run scenarios/squad-crossing.json [--trace out.jsonl]
-//   node tools/sim-cli.ts replay replay.json
+//   node tools/sim-cli.ts replay replay.json   (applies the replay's `tuning`, if any)
 //   node tools/sim-cli.ts map [seed]
 //
 // A scenario: { "seed": 1, "civilians": 30, "ticks": 600,
@@ -12,6 +12,7 @@
 //   "expect": { "hash": "optional frozen hash", "arrived": [1,2,3,4] } }
 
 import { readFileSync, writeFileSync } from 'node:fs';
+import { applyChanges } from '../src/client/tuning.ts';
 import {
   type Command,
   createWorld,
@@ -77,7 +78,10 @@ if (cmd === 'run' && file) {
   }
   process.exit(ok ? 0 : 1);
 } else if (cmd === 'replay' && file) {
-  const r: Replay = JSON.parse(readFileSync(file, 'utf8'));
+  const r: Replay & { tuning?: Record<string, number> } = JSON.parse(readFileSync(file, 'utf8'));
+  // a replay copied with Tuning changes carries them: put them in force
+  // first, so the theme stamp matches and the run plays out as it did
+  if (r.tuning) console.log(`tuning: ${applyChanges(r.tuning)} values set from the replay`);
   const w = runReplay(r);
   const hash = hashWorld(w);
   console.log(`ticks ${w.tick}  hash ${hash}  recorded ${r.hash}  ${hash === r.hash ? 'MATCH' : 'DESYNC'}`);

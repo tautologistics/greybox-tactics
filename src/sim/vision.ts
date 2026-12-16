@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Fog of war: what the player's agents can see now, and what they have ever
-// seen. Tile grid, integer rays from each agent to the edge of its view square,
-// stopping at the first blocked tile (which is itself seen, so walls show).
+// seen. Tile grid, integer rays from each agent to the edge of its view square:
+// at street level a ray stops at the first building (whose wall is seen); from
+// a roof or other height each tile gets the same sloped test as a line of fire.
 
 import { inBounds, isOpaque, type GameMap } from './map.ts';
 
@@ -23,7 +24,7 @@ export function makeVision(map: GameMap): Vision {
 /** Eye height (decimetres) above the floor; matches HEIGHT.eye in the combat data. */
 export const EYE = 17;
 
-function castSightRay(map: GameMap, vision: Vision, x0: number, y0: number, x1: number, y1: number, r2: number, floor: number, smoke: Uint8Array | null): void {
+function castSightRay(map: GameMap, vision: Vision, x0: number, y0: number, x1: number, y1: number, r2: number, smoke: Uint8Array | null): void {
   let x = x0;
   let y = y0;
   const dx = Math.abs(x1 - x0);
@@ -39,11 +40,61 @@ function castSightRay(map: GameMap, vision: Vision, x0: number, y0: number, x1: 
     const i = y * map.w + x;
     vision.vis[i] = 1;
     vision.seen[i] = 1;
-    // from a roof, only buildings taller than the roof block the view
-    if ((x !== x0 || y !== y0) && isOpaque(map, i) && map.height[i] > floor) return;
+    // at street level every building blocks the view; its wall is seen
+    if ((x !== x0 || y !== y0) && isOpaque(map, i)) return;
     // the edge of a smoke cloud is seen, nothing in or past it
     if (smoke && smoke[i] && (x !== x0 || y !== y0)) return;
     if (x === x1 && y === y1) return;
+    const e2 = 2 * err;
+    if (e2 >= dy) {
+      err += dy;
+      x += sx;
+    }
+    if (e2 <= dx) {
+      err += dx;
+      y += sy;
+    }
+  }
+}
+
+/**
+ * From above the street (a roof, a walkway, a train) each tile in reach is
+ * tested on its own with the same sloped line as a line of fire (tileLine):
+ * seen when a person standing on it, eye height above its floor (a
+ * building's top, or the street), could be seen from this eye over
+ * everything between. Smoke between stops the view, as at street level.
+ */
+function seeFromAbove(map: GameMap, vision: Vision, x0: number, y0: number, reach: number, floor: number, smoke: Uint8Array | null): void {
+  const r2 = reach * reach;
+  const eye = floor + EYE;
+  for (let ty = Math.max(0, y0 - reach); ty <= Math.min(map.h - 1, y0 + reach); ty++) {
+    for (let tx = Math.max(0, x0 - reach); tx <= Math.min(map.w - 1, x0 + reach); tx++) {
+      const ddx = tx - x0;
+      const ddy = ty - y0;
+      if (ddx * ddx + ddy * ddy > r2) continue;
+      const i = ty * map.w + tx;
+      if (vision.vis[i]) continue;
+      const top = isOpaque(map, i) ? map.height[i] : 0;
+      if (smoke && smokeBetween(map, smoke, x0, y0, tx, ty)) continue;
+      if (!tileLine(map, x0, y0, tx, ty, eye, top + EYE)) continue;
+      vision.vis[i] = 1;
+      vision.seen[i] = 1;
+    }
+  }
+}
+
+/** True if a smoky tile lies strictly between two tiles. */
+function smokeBetween(map: GameMap, smoke: Uint8Array, x0: number, y0: number, x1: number, y1: number): boolean {
+  let x = x0;
+  let y = y0;
+  const dx = Math.abs(x1 - x0);
+  const dy = -Math.abs(y1 - y0);
+  const sx = x0 < x1 ? 1 : -1;
+  const sy = y0 < y1 ? 1 : -1;
+  let err = dx + dy;
+  for (;;) {
+    if (x === x1 && y === y1) return false;
+    if ((x !== x0 || y !== y0) && smoke[y * map.w + x]) return true;
     const e2 = 2 * err;
     if (e2 >= dy) {
       err += dy;
@@ -70,11 +121,15 @@ export function updateVision(map: GameMap, vision: Vision, viewers: number[], ra
     const floor = floors ? floors[at >> 1] : 0;
     const reach = radius + (extra ? extra[at >> 1] : 0);
     const r2 = reach * reach;
+    if (floor > 0) {
+      seeFromAbove(map, vision, x0, y0, reach, floor, smoke);
+      continue;
+    }
     for (let offset = -reach; offset <= reach; offset++) {
-      castSightRay(map, vision, x0, y0, x0 + offset, y0 - reach, r2, floor, smoke);
-      castSightRay(map, vision, x0, y0, x0 + offset, y0 + reach, r2, floor, smoke);
-      castSightRay(map, vision, x0, y0, x0 - reach, y0 + offset, r2, floor, smoke);
-      castSightRay(map, vision, x0, y0, x0 + reach, y0 + offset, r2, floor, smoke);
+      castSightRay(map, vision, x0, y0, x0 + offset, y0 - reach, r2, smoke);
+      castSightRay(map, vision, x0, y0, x0 + offset, y0 + reach, r2, smoke);
+      castSightRay(map, vision, x0, y0, x0 - reach, y0 + offset, r2, smoke);
+      castSightRay(map, vision, x0, y0, x0 + reach, y0 + offset, r2, smoke);
     }
   }
   vision.version++;

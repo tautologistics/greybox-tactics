@@ -23,7 +23,21 @@ function fnv1a(text: string): string {
 
 /** The loaded theme's stamp, worked out now (Tuning edits the theme's values in place). */
 export function themeStamp(): ThemeStamp {
-  return { id: THEME.id, version: THEME.version, hash: fnv1a(JSON.stringify(THEME.content)) };
+  return { id: THEME.id, version: THEME.version, hash: fnv1a(sortedJson(THEME.content)) };
+}
+
+/** JSON with every object's keys in sorted order. A module's exports come
+ *  out in a different order under Node, Vitest and the browser bundle, so
+ *  plain JSON.stringify gave the same values a different stamp in each and a
+ *  replay copied in the browser was refused by the command-line tool. */
+function sortedJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map((item) => sortedJson(item ?? null)).join(',')}]`;
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    const keys = Object.keys(record).filter((key) => record[key] !== undefined && typeof record[key] !== 'function').sort();
+    return `{${keys.map((key) => `${JSON.stringify(key)}:${sortedJson(record[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
 }
 
 /** Throw unless a saved run's stamp matches the theme loaded now. A save with no stamp

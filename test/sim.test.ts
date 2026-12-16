@@ -1171,12 +1171,16 @@ describe('rooftops', () => {
     expect(tileLine(m, 2, 1, 25, 1)).toBe(false); // ground to ground: blocked
     expect(tileLine(m, 2, 1, 25, 1, 100 + 17, 17)).toBe(true); // from a 10 m roof: over it
     expect(tileLine(m, 2, 1, 25, 1, 40 + 17, 17)).toBe(false); // from a 4 m roof: still behind it
-    // from a roof the view reaches further, and over lower buildings
+    // from a roof the view reaches further, and over lower buildings, with the
+    // same slope as a line of fire: the ground just behind the building stays
+    // hidden, further back it shows (2026-12-16, roof sight)
     const v = makeVision(m);
-    updateVision(m, v, [2, 1], 10, [100], [8]);
-    expect(v.vis[1 * m.w + 17]).toBe(1);
-    updateVision(m, v, [2, 1], 10);
+    updateVision(m, v, [2, 1], 10, [100], [16]);
+    expect(v.vis[1 * m.w + 25]).toBe(1);
     expect(v.vis[1 * m.w + 17]).toBe(0);
+    expect(tileLine(m, 2, 1, 17, 1, 100 + 17, 17)).toBe(false);
+    updateVision(m, v, [2, 1], 26);
+    expect(v.vis[1 * m.w + 25]).toBe(0);
   });
 
   it('the high ground aims better and reaches further; a roof parapet is half cover from below', () => {

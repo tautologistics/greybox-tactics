@@ -86,30 +86,30 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 01-world | 57 | hard-coded | `INCIDENT_EVERY` | src/sim/tick.ts | Random incidents: when world option `opts.incidents` is on, one random event kind starts at a random walkable tile within (width/2 - 4) tiles of th... | theme |
 | 01-world | 68 | hard-coded | `SPEEDS` | src/client/stage.ts | Game speeds are 1/4x, 1/2x, 1x and 2x ( | engine |
 | 01-world | 105 | hard-coded | - | src/sim/spawning.ts | All of these are | theme |
-| 01-world | 225 | hard-coded | `AGENT_RADIUS`, `CIV_RADIUS`, `AGENT_SPEED`, `CIV_SPEED`, `CIV_RUN` | src/sim/unit.ts | Radius, base speed and civilian health are | theme |
-| 01-world | 279 | hard-coded | `spawnHostiles` | src/sim/spawning.ts | Distances and offsets are | theme |
-| 01-world | 291 | hard-coded | `LOW_MAX` | src/sim/map.ts | It blocks walking but not sight; it blocks fire only when the shot passes below its top and it is more than 2 tiles from both ends (chapter 3, Line... | theme |
-| 01-world | 295 | hard-coded | - | - | Heights used by generation (all | theme |
-| 01-world | 329 | hard-coded | `ROAD_WIDTH`, `ROAD_PERIOD` | src/sim/map.ts | A street is 6 tiles wide and one starts every 26 tiles in both directions ( | theme |
-| 01-world | 372 | hard-coded | `DISTRICT_BLOCKS`, `DISTRICT_MAX` | src/sim/mapPlan.ts | The number of district seeds is the number of blocks divided by 7, rounded, kept between 2 and 8 ( | theme |
-| 01-world | 391 | hard-coded | `PARK_EVERY` | src/sim/mapPlan.ts | **Parks** come first: a city of 16 or more blocks gets floor(blocks / 30) parks, at least 1 ( | theme |
-| 01-world | 392 | hard-coded | `MERGE_PCT` | src/sim/mapPlan.ts | **Long blocks** next: floor(blocks x 12 / 100) of them, at least 1 on a city of 9 or more blocks ( | theme |
-| 01-world | 394 | hard-coded | `buildPark` | src/sim/mapLots.ts | All park sizes and counts are | theme |
-| 01-world | 405 | hard-coded | `MARKET_LANE_BLOCKS` | src/sim/mapPlan.ts | The number wanted is floor(Market blocks / 4), at least 1 if there are 2 or more Market blocks ( | theme |
-| 01-world | 417 | hard-coded | `LANDMARK_BLOCKS` | src/sim/mapPlan.ts | **Arcology** (cities of 25 blocks or more, | theme |
-| 01-world | 431 | hard-coded | `LOTS` | src/sim/mapLots.ts | The district table (all | theme |
-| 01-world | 464 | hard-coded | `clutter` | src/sim/mapLots.ts | All counts and sizes are | theme |
-| 01-world | 488 | hard-coded | `ROOF_ACCESS_PCT` | src/sim/mapRoofs.ts | It then has a 44% chance ( | theme |
-| 01-world | 513 | hard-coded | `BRIDGE_EVERY` | src/sim/mapRaised.ts | Number: floor(blocks / 20), at least 1 on a city of 9 or more blocks ( | theme |
-| 01-world | 514 | hard-coded | `WALK_MIN_WALL` | src/sim/mapRaised.ts | Candidate spots: on every street except the first on each axis, at every position along each block's stretch (kept 3 tiles from the crossings), the... | theme |
-| 01-world | 515 | hard-coded | `WALK_HEIGHT` | src/sim/mapRaised.ts | Deck height: 1.5 m under the lower wall, but no more than 5 m ( | theme |
-| 01-world | 527 | hard-coded | `TRANSIT_MIN` | src/sim/mapRaised.ts | Cities of 20 blocks or more ( | theme |
-| 01-world | 530 | hard-coded | `RAIL_HEIGHT`, `SKYWAY_HEIGHT` | src/sim/mapRaised.ts | **Heights**: railway 6 m, expressway 9 m ( | theme |
-| 01-world | 532 | hard-coded | `PILLAR_EVERY` | src/sim/mapRaised.ts | A pillar is blocked and opaque, as tall as its line ( | theme |
-| 01-world | 561 | hard-coded | `VIEW_TILES` | src/sim/vision.ts | How far: each agent sees a disc of 28 tiles (28 m) radius ( | theme |
-| 01-world | 564 | fixed | `STAT_EFFECT.sight` | - | **Eyesight**: 2 tiles per point of the agent's sight stat above 3, or minus 2 per point below ( | theme |
-| 01-world | 600 | fixed | `HEIGHT.eye` | - | **Either end raised**: the line rises or falls from one eye height to the other (eye height is 1.7 m above each unit's floor, | theme |
-| 01-world | 604 | hard-coded | - | src/sim/vision.ts | Unclear from the code: vision.ts keeps its own copy of the eye height (`EYE` 17, | theme |
+| 01-world | 226 | hard-coded | `AGENT_RADIUS`, `CIV_RADIUS`, `AGENT_SPEED`, `CIV_SPEED`, `CIV_RUN` | src/sim/unit.ts | Radius, base speed and civilian health are | theme |
+| 01-world | 280 | hard-coded | `spawnHostiles` | src/sim/spawning.ts | Distances and offsets are | theme |
+| 01-world | 292 | hard-coded | `LOW_MAX` | src/sim/map.ts | It blocks walking but not sight; it blocks fire only when the shot passes below its top and it is more than 2 tiles from both ends (chapter 3, Line... | theme |
+| 01-world | 296 | hard-coded | - | - | Heights used by generation (all | theme |
+| 01-world | 330 | hard-coded | `ROAD_WIDTH`, `ROAD_PERIOD` | src/sim/map.ts | A street is 6 tiles wide and one starts every 26 tiles in both directions ( | theme |
+| 01-world | 373 | hard-coded | `DISTRICT_BLOCKS`, `DISTRICT_MAX` | src/sim/mapPlan.ts | The number of district seeds is the number of blocks divided by 7, rounded, kept between 2 and 8 ( | theme |
+| 01-world | 392 | hard-coded | `PARK_EVERY` | src/sim/mapPlan.ts | **Parks** come first: a city of 16 or more blocks gets floor(blocks / 30) parks, at least 1 ( | theme |
+| 01-world | 393 | hard-coded | `MERGE_PCT` | src/sim/mapPlan.ts | **Long blocks** next: floor(blocks x 12 / 100) of them, at least 1 on a city of 9 or more blocks ( | theme |
+| 01-world | 395 | hard-coded | `buildPark` | src/sim/mapLots.ts | All park sizes and counts are | theme |
+| 01-world | 406 | hard-coded | `MARKET_LANE_BLOCKS` | src/sim/mapPlan.ts | The number wanted is floor(Market blocks / 4), at least 1 if there are 2 or more Market blocks ( | theme |
+| 01-world | 418 | hard-coded | `LANDMARK_BLOCKS` | src/sim/mapPlan.ts | **Arcology** (cities of 25 blocks or more, | theme |
+| 01-world | 432 | hard-coded | `LOTS` | src/sim/mapLots.ts | The district table (all | theme |
+| 01-world | 465 | hard-coded | `clutter` | src/sim/mapLots.ts | All counts and sizes are | theme |
+| 01-world | 489 | hard-coded | `ROOF_ACCESS_PCT` | src/sim/mapRoofs.ts | It then has a 44% chance ( | theme |
+| 01-world | 514 | hard-coded | `BRIDGE_EVERY` | src/sim/mapRaised.ts | Number: floor(blocks / 20), at least 1 on a city of 9 or more blocks ( | theme |
+| 01-world | 515 | hard-coded | `WALK_MIN_WALL` | src/sim/mapRaised.ts | Candidate spots: on every street except the first on each axis, at every position along each block's stretch (kept 3 tiles from the crossings), the... | theme |
+| 01-world | 516 | hard-coded | `WALK_HEIGHT` | src/sim/mapRaised.ts | Deck height: 1.5 m under the lower wall, but no more than 5 m ( | theme |
+| 01-world | 528 | hard-coded | `TRANSIT_MIN` | src/sim/mapRaised.ts | Cities of 20 blocks or more ( | theme |
+| 01-world | 531 | hard-coded | `RAIL_HEIGHT`, `SKYWAY_HEIGHT` | src/sim/mapRaised.ts | **Heights**: railway 6 m, expressway 9 m ( | theme |
+| 01-world | 533 | hard-coded | `PILLAR_EVERY` | src/sim/mapRaised.ts | A pillar is blocked and opaque, as tall as its line ( | theme |
+| 01-world | 562 | hard-coded | `VIEW_TILES` | src/sim/vision.ts | How far: each agent sees a disc of 28 tiles (28 m) radius ( | theme |
+| 01-world | 565 | fixed | `STAT_EFFECT.sight` | - | **Eyesight**: 2 tiles per point of the agent's sight stat above 3, or minus 2 per point below ( | theme |
+| 01-world | 606 | fixed | `HEIGHT.eye` | - | **Either end raised**: the line rises or falls from one eye height to the other (eye height is 1.7 m above each unit's floor, | theme |
+| 01-world | 610 | hard-coded | - | src/sim/vision.ts | Unclear from the code: vision.ts keeps its own copy of the eye height (`EYE` 17, | theme |
 | 02-agents | 13 | fixed | `STAT_EFFECT.aim` | - | / Aim / hit chance with every weapon (see chapter 3) / 5 points / | theme |
 | 02-agents | 14 | fixed | `STAT_EFFECT.speed` | - | / Speed / running speed / 8 % / | theme |
 | 02-agents | 15 | fixed | `STAT_EFFECT.sight` | - | / Sight / view radius for fog of war (tiles) and noticing range for the squad's own sight checks (metres) / 2 tiles / 2 m / | theme |

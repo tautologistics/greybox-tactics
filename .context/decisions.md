@@ -963,3 +963,15 @@ Chris (earlier): "a ramp up and ramp down from stop to walking and walking to ru
 ## 2026-12-16 Flaky smoke check fixed; corner rounding stays
 
 The pick-up list smoke check marks the drop tiles explored instead of waiting for vision. Chris: "The game corners are fine the way they are, just don't worry about it right now."
+
+## 2026-12-16 Roof sight matches the line of fire
+
+Chris (10:04Z): "Definitely fix the roof site." vision.ts: a viewer above the street (floor > 0) now tests every tile in its reach disc with tileLine's sloped test (eye floor+17 dm to a person's eye on that tile, building top or street) plus a smoke check between (seeFromAbove, smokeBetween). Street-level viewers keep the fan of rays. Fog from a roof now equals where agents can spot or shoot someone standing (test/roofSight.test.ts: 0 disagreements; before, ~5,400 tiles revealed that the line said were hidden in one city). Cost: about reach² lines per raised agent every 4 ticks.
+
+## 2026-12-16 Replays carry their tuning; stable theme stamp
+
+Chris (10:04Z) on replays after Tuning changes: "unless there's like a straightforward fix. We just have to I guess deal with it or account for it."
+- tools/sim-cli.ts replay applies the replay's `tuning` (src/client/tuning.ts applyChanges) before running.
+- themeStamp hashed JSON.stringify of module namespaces, whose key order differs between Node, Vitest and the esbuild bundle, so the same values stamped differently in each. It now hashes sorted-key JSON (theme.ts sortedJson). Old saves and replays are refused once.
+- Left as a limit: edits made part way through a run aren't logged with their tick; restart the city after tuning for an exact replay.
+- test/tunedReplay.test.ts records under tuning in Vitest and checks the CLI (Node) reports MATCH.

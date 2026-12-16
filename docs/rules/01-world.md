@@ -181,13 +181,14 @@ A replay is the theme's stamp, the world options, the number of ticks run, a cop
 - Running a replay creates a new world from the options, puts the logged commands in the queue, and steps until the tick count is reached. Each command is applied at the start of its own tick (see "Commands").
 - A test checks that a replay of a scripted 1000-tick run (moves, a queued waypoint, events, stance changes and an attack order with gangs, police and a mission) gives the recorded hash, and that two identical runs give the same hash while a different seed gives a different one.
 - In the game, Settings > "Copy replay" copies the replay as text to the clipboard. If any Tuning panel values differ from their defaults, they are added under `tuning`.
-- The command-line tool (`tools/sim-cli.ts replay <file>`) re-runs a replay and reports MATCH or DESYNC against the recorded hash.
+- The command-line tool (`tools/sim-cli.ts replay <file>`) first puts the replay's `tuning` values in force (any value it doesn't list goes back to its default), then re-runs it and reports MATCH or DESYNC against the recorded hash. (Since 2026-12-16; before, it ignored them and refused a tuned replay.)
+- The theme's stamp is worked out from its values with every object's keys in sorted order, so the same values give the same stamp in the browser, in Node and in the tests. (Before 2026-12-16 the order of a module's exports differed between them, so a replay copied in the browser could be refused by the command-line tool even with no tuning. Saves and replays from before then are refused once.)
 
-Unclear from the code: the replay runner and the command-line tool do not apply the `tuning` values that a copied replay carries, so a replay made with changed tuning is refused there (its theme hash differs; before themes it reported DESYNC). A replay also records the tuning in force when it was copied, not when each value was changed during the run.
+Still a limit: a replay records the Tuning values in force when it was copied, not when each was changed during the run. A run whose Tuning was changed part way plays back with the last values from the start, so it reports DESYNC. Changing Tuning and then starting a new city (or resetting the testing ground) gives a run that plays back exactly. Why left as it is (2026-12-16): Chris, "I don't know that there is necessarily a good fix for replays after tuning changes, unless there's like a straightforward fix. We just have to I guess deal with it or account for it."
 
 Why: "A replay is the seed plus every order with its tick. The sim is deterministic, so the same replay plays out identically." (in-game help, src/client/index.html). City size stayed a world option with a sim default of 128 m "so old replays match" (decisions 2026-12-12, Bigger default city and sight). Map generation changes make old replays play on a different city (decisions 2026-12-12, Cover model: "replays from before this commit play on a different city").
 
-Code: src/sim/snapshot.ts (makeReplay, runReplay), src/client/settingsSheet.ts (replay button), tools/sim-cli.ts.
+Code: src/sim/snapshot.ts (makeReplay, runReplay), src/sim/theme.ts (themeStamp, sortedJson), src/client/settingsSheet.ts (replay button), src/client/tuning.ts (changes, applyChanges), tools/sim-cli.ts.
 
 ## World state
 
@@ -571,13 +572,18 @@ How far: each agent sees a disc of 28 tiles (28 m) radius (**hard-coded** `VIEW_
 | Heavy | 2 | 26 m |
 | No build | (3) | 28 m |
 
-How rays work:
+How sight is traced depends on the agent's floor height.
 
+At street level (floor 0):
 1. From the agent's tile, a straight grid line (Bresenham) is traced to every tile on the edge of the square of half-width equal to the agent's reach (4 x (2 x reach + 1) rays).
 2. Each tile the line passes is marked visible now and explored.
-3. The line stops when it leaves the map, goes further than the reach (squared tile distance greater than reach squared, so the seen area is a disc), reaches the edge tile, or has just marked a tile that is opaque and taller than the agent's floor. The agent's own tile never stops it.
-4. So walls themselves show, low obstacles (0.7 to 1.6 m) never block sight, and from a roof only things taller than the roof block the view, at any distance (there is no slope: a building lower than the roof never hides the ground behind it).
+3. The line stops when it leaves the map, goes further than the reach (squared tile distance greater than reach squared, so the seen area is a disc), reaches the edge tile, has just marked an opaque tile, or has just marked a tile inside a smoke cloud. The agent's own tile never stops it.
+4. So walls themselves show and low obstacles (0.7 to 1.6 m) never block sight.
 5. A line can step diagonally between two blocked tiles that touch only at a corner.
+
+From above the street (a roof, footbridge, platform or train, floor above 0), every tile within the reach disc is tested on its own with the same sloped test as a line of fire (Line of sight between two tiles, below): from the agent's eye (1.7 m above its floor) to the eye of a person standing on that tile (1.7 m above the tile's own floor: a building's top, or the street). The tile is visible now and explored when that line is clear and no smoke-cloud tile lies strictly between the two. So a building lower than the roof hides the street just behind it, the agent's own roof hides the street right below its edge from someone standing back from it, and what the fog shows from a roof is exactly where the agent could spot or shoot someone standing.
+
+Why (2026-12-16, "Roof sight matches the line of fire"): Chris, "Definitely fix the roof site." Before, a roof viewer's rays were stopped only by buildings taller than its roof, with no slope, so the fog showed the street behind lower buildings and enemies drawn there could be neither spotted nor shot. Checked by test/roofSight.test.ts: from up to 12 roofs in each of 3 cities, every street tile in range is shown by the fog exactly when the line of fire to it is clear (before the fix, in the first city, about 5,400 tiles were shown that the line said were hidden, against about 5,900 that both agreed on).
 
 Results:
 
@@ -586,11 +592,11 @@ Results:
 - After every update, each incident is checked for being seen or heard by the squad (civilians and events chapter).
 - The squad's sight is also read by: police choosing where to stop their car out of the agents' sight (police chapter), the client's contact check, and sound muffling.
 
-Why: "Vision (visible now, explored ever) is computed in the deterministic sim at 5 Hz from agent tiles, not in the renderer, so replays match and a future server can send each player only what they see. Explored and visible bits go into snapshots." (decisions 2026-12-12, Fog of war lives in the sim). "Sight radius 22 -> 28 m" because "Chris found 128 m claustrophobic" (decisions 2026-12-12, Bigger default city and sight). "A roof viewer sees over anything lower and gets +1 tile of view per 10 dm (max 16)" (decisions 2026-12-13, Verticality).
+Why: "Vision (visible now, explored ever) is computed in the deterministic sim at 5 Hz from agent tiles, not in the renderer, so replays match and a future server can send each player only what they see. Explored and visible bits go into snapshots." (decisions 2026-12-12, Fog of war lives in the sim). "Sight radius 22 -> 28 m" because "Chris found 128 m claustrophobic" (decisions 2026-12-12, Bigger default city and sight). "A roof viewer sees over anything lower and gets +1 tile of view per 10 dm (max 16)" (decisions 2026-12-13, Verticality); the first half was replaced by the sloped test on 2026-12-16 (above).
 
 Unclear from the code: decisions 2026-12-13 (Vehicles v1) says riders "are skipped by vision"; the squad's sight still counts agents riding in cars and on trains as viewers, so this most likely means riders cannot be spotted or targeted, not that they cannot see.
 
-Code: src/sim/awareness.ts (refreshVision), src/sim/vision.ts (updateVision, castSightRay, VIEW_TILES), src/sim/lineOfFire.ts (floorOf, viewBonus), src/sim/loadout.ts (statDelta), themes/starter/content/combat.ts (HEIGHT), themes/starter/content/agents.ts (STAT_EFFECT, AGENT_BUILDS).
+Code: src/sim/awareness.ts (refreshVision), src/sim/vision.ts (updateVision, castSightRay, seeFromAbove, smokeBetween, VIEW_TILES), src/sim/lineOfFire.ts (floorOf, viewBonus), src/sim/loadout.ts (statDelta), themes/starter/content/combat.ts (HEIGHT), themes/starter/content/agents.ts (STAT_EFFECT, AGENT_BUILDS).
 
 ## Line of sight between two tiles
 
@@ -601,7 +607,7 @@ A separate test answers "can this tile see that one", used for spotting and for 
 - The start and end tiles never block.
 - Like squad sight, the line can pass diagonally between two tiles that touch only at a corner.
 
-Unclear from the code: vision.ts keeps its own copy of the eye height (`EYE` 17, **hard-coded** src/sim/vision.ts) and treats a call with both heights equal to it as the flat ground case. If `HEIGHT.eye` were changed in the content table, calls passing it would take the sloped path. The squad's fog (any opaque tile taller than the floor stops the ray, no slope) and this line test (sloped, "at least as tall") can disagree for viewers on roofs, so the fog can show ground that a roof unit cannot actually see by the line test.
+Unclear from the code: vision.ts keeps its own copy of the eye height (`EYE` 17, **hard-coded** src/sim/vision.ts) and treats a call with both heights equal to it as the flat ground case. If `HEIGHT.eye` were changed in the content table, calls passing it would take the sloped path. Since 2026-12-16 the squad's fog from above the street uses this same test (Squad sight).
 
 Code: src/sim/vision.ts (tileLine, slopedLine, EYE), src/sim/lineOfFire.ts (clearLine).
 
