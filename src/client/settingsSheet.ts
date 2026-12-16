@@ -19,11 +19,9 @@ import { setPaused, buildSquadChips, refreshButtons } from './controls.ts';
 import { agentList } from './selection.ts';
 import { changes } from './tuning.ts';
 import { loadTune, saveTune } from './animLab/savedTune.ts';
-import { bodyLook, setBodyLook, setBodyModel, sizeNote } from './animLab/bodyLook.ts';
+import { bodyLook, loadBodyModelFile, setBodyLook, sizeNote } from './animLab/bodyLook.ts';
 import { makeStandIn, type BodyLook } from './animLab/skinnedBody.ts';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import * as THREE from 'three';
 
 export function syncSettingsForm(): void {
@@ -243,18 +241,8 @@ export function setupSettingsSheet(): void {
   $('sBodyModel').addEventListener('change', async (event) => {
     const file = (event.target as HTMLInputElement).files?.[0];
     if (!file) return;
-    try {
-      // meshopt-compressed files (gltf-transform optimize's default) read too
-      const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(await file.arrayBuffer(), '');
-      const missing = setBodyModel(gltf.scene, file.name);
-      if (missing.length) toast(`${file.name} lacks these bones: ${missing.join(', ')}`);
-      else {
-        toast(`Figures now drawn with ${file.name}: ${sizeNote(bodyLook.modelSize!)}`);
-        syncSettingsForm();
-      }
-    } catch (error) {
-      toast(`Couldn't read ${file.name}: ${(error as Error).message}`);
-    }
+    toast(await loadBodyModelFile(file));
+    syncSettingsForm();
   });
   // the claude.ai page viewer doesn't save .glb files, so the button only
   // shows when the game is opened from its own file (dist/index.html)

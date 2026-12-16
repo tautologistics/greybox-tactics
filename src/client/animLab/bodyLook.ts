@@ -5,6 +5,8 @@
 // never leaves the player's computer).
 
 import type * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { type BodyLook, type ModelSize, FIGURE_HEIGHT, findBones, measureModel } from './skinnedBody.ts';
 
 const STORE_KEY = 'greybox.bodyLook.v1';
@@ -59,4 +61,18 @@ export function setBodyModel(model: THREE.Object3D, name: string): string[] {
  *  "1.74 m tall (figure 1.80), thigh 48% of the leg (figure 50%)". */
 export function sizeNote(size: ModelSize): string {
   return `${size.height.toFixed(2)} m tall (figure ${FIGURE_HEIGHT.toFixed(2)}), thigh ${Math.round(size.thighShare * 100)}% of the leg (figure 50%)`;
+}
+
+/** Read a .glb the player picked and use it for "Your model" (the game's
+ *  Settings and the lab both offer this); the answer is a note to show them. */
+export async function loadBodyModelFile(file: File): Promise<string> {
+  try {
+    // meshopt-compressed files (gltf-transform optimize's default) read too
+    const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(await file.arrayBuffer(), '');
+    const missing = setBodyModel(gltf.scene, file.name);
+    if (missing.length) return `${file.name} lacks these bones: ${missing.join(', ')}`;
+    return `Figures now drawn with ${file.name}: ${sizeNote(bodyLook.modelSize!)}`;
+  } catch (error) {
+    return `Couldn't read ${file.name}: ${(error as Error).message}`;
+  }
 }

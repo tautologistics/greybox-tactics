@@ -1013,3 +1013,6 @@ The fit scales a model by its leg length only and turns bones without stretching
 ## 2026-12-16 Run: 1.4 m steps, 7 cm knee bend
 Chris found running figures short-stepping and cramped. Run Stride 1.15 → 1.4 m and Knee bend 0.15 → 0.07 m (the lab defaults the game's figures use). Saved lab settings still holding the old defaults take the new ones (savedTune MOVED_DEFAULTS); hand-set values stay. The 12-16 knee-dip test still guards starts from a stop.
 Two gait fixes came with it: on level ground the hips ease down ahead of each landing (40-90% of the swing) to where the leg will reach, as on stairs going down; and a foot handed back by a pivot or stop turn counts as just landed (landAhead NaN → set from where it stands), so the step cycle doesn't jump at the run off. The pivot step-out test's limit is 0.92 of the leg (was 0.9): with hips at 0.89 m even a foot right under them is 0.9 away.
+
+## 2026-12-16 Spike: the lab loads models too
+Chris: "The animation lab should also have the option to load the models." The lab panel opens with a Figure look group (look picker, model file picker, size note), sharing bodyLook with the game's Settings; loading lives in bodyLook.loadBodyModelFile for both.

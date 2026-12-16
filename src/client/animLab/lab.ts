@@ -15,6 +15,8 @@ import { makeStations } from './allStations.ts';
 import { freshTune, heldGun, type LabTune, type Station } from './stations.ts';
 import { WORKINGS_KEY } from './workings.ts';
 import { loadTune, saveTune } from './savedTune.ts';
+import { bodyLook, loadBodyModelFile, setBodyLook, sizeNote } from './bodyLook.ts';
+import type { BodyLook } from './skinnedBody.ts';
 import { TUNABLES, displayValue, rawValue, resetOne, setShown } from '../tuning.ts';
 import { saveTuning } from '../settings.ts';
 
@@ -240,6 +242,10 @@ const STYLE = `
 #animLab .panel details { border-bottom: 1px solid #3a3d44; padding: 6px 0; }
 #animLab .panel summary { cursor: pointer; font-weight: 600; padding: 2px 0 6px; }
 #animLab .panel details > button { margin: 0 0 6px; }
+#animLab .look select { width: 100%; background: #2a2c32; color: inherit; border: 1px solid #3a3d44; border-radius: 8px; padding: 6px 8px; font: inherit; margin: 0 0 8px; }
+#animLab .look label { display: block; margin: 0 0 6px; }
+#animLab .look input[type=file] { display: block; width: 100%; margin-top: 4px; font-size: 12px; }
+#animLab .look .hint { font-size: 11px; color: #8a909a; margin: 0 0 6px; }
 #animLab .row { margin: 0 0 10px; }
 #animLab .row label { display: flex; justify-content: space-between; }
 #animLab .row input { width: 100%; }
@@ -499,9 +505,55 @@ export function openAnimLab(hooks: LabHooks = {}): void {
     row.append(prev, name, next);
     return row;
   };
+  // Spike (2026-12-16): the figure look and the player's model, as in the
+  // game's Settings (the same choice, kept the same way), so a model can be
+  // tried on the lab's figures without leaving the lab
+  const lookSection = (): HTMLElement => {
+    const section = document.createElement('details');
+    section.className = 'look';
+    section.open = open.has('Figure look');
+    section.addEventListener('toggle', () => (section.open ? open.add('Figure look') : open.delete('Figure look')));
+    const summary = document.createElement('summary');
+    summary.textContent = 'Figure look (test)';
+    const select = document.createElement('select');
+    for (const [value, label] of [['sticks', 'Stick figures'], ['skeleton', 'Thin skeleton'], ['standin', 'Stand-in model'], ['custom', 'Your model']]) {
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = label;
+      select.appendChild(option);
+    }
+    select.value = bodyLook.look;
+    const note = document.createElement('div');
+    note.className = 'hint';
+    const showNote = (text?: string): void => {
+      note.textContent = text ?? (bodyLook.modelName ? `Your model: ${bodyLook.modelName}, ${sizeNote(bodyLook.modelSize!)}` : 'Your model: none loaded (draws the stand-in)');
+    };
+    showNote();
+    select.addEventListener('change', () => {
+      setBodyLook(select.value as BodyLook);
+      showNote();
+    });
+    const pick = document.createElement('input');
+    pick.type = 'file';
+    pick.accept = '.glb,.gltf,model/gltf-binary';
+    pick.title = 'A rigged .glb with Mixamo bone names; it stays on this computer until the page closes';
+    pick.addEventListener('change', async () => {
+      const file = pick.files?.[0];
+      if (!file) return;
+      const said = await loadBodyModelFile(file);
+      select.value = bodyLook.look;
+      showNote(said);
+    });
+    const label = document.createElement('label');
+    label.textContent = 'Load a model (.glb)';
+    label.appendChild(pick);
+    section.append(summary, select, label, note);
+    return section;
+  };
   const build = (): void => {
     panel.textContent = '';
     sections.clear();
+    panel.appendChild(lookSection());
     for (const group of GROUPS) {
       const section = document.createElement('details');
       section.open = open.has(group.title);
