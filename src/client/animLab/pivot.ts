@@ -245,6 +245,7 @@ export class PivotTurn {
       foot.planted.copy(foot.at);
       foot.target.copy(foot.at);
       foot.swinging = false;
+      foot.landAhead = Number.NaN;
       foot.pitch = 0;
     }
     // foot i swings while (phase + i/2) mod 1 is under 1 - duty
@@ -324,6 +325,7 @@ export class StopTurn {
       foot.planted.copy(foot.at);
       foot.target.copy(foot.at);
       foot.swinging = false;
+      foot.landAhead = Number.NaN;
     }
     walker.phase = Math.ceil(walker.phase) + 1e-4;
   }

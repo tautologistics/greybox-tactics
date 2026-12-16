@@ -78,7 +78,7 @@ interface Foot {
   landPitch: number;
   /** How far ahead of the body (along its heading) this foot came down, at
    *  the start of its stance: with where it is now, how much ground the body
-   *  has covered over it. */
+   *  has covered over it. NaN when a turn handed it over and it is not known. */
   landAhead: number;
 }
 
@@ -132,6 +132,11 @@ export class Walker {
         if (foot.swinging) return;
         const local = (((this.phase + i * 0.5) % 1) + 1) % 1;
         if (local < swing) return;
+        // a foot handed over by a turn (landAhead unknown, NaN) counts as just
+        // landed where it stands: it was set down facing another way, and its
+        // old landing distance read as a stance long over, jumping the cycle
+        // so the other foot swung first and the hips dropped 4 cm (2026-12-16)
+        if (Number.isNaN(foot.landAhead)) foot.landAhead = (foot.planted.x - body.x) * heading.x + (foot.planted.z - body.z) * heading.z;
         const share = (local - swing) / tune.duty;
         const covered = foot.landAhead - (foot.planted.x - body.x) * heading.x - (foot.planted.z - body.z) * heading.z;
         const need = Math.min(1, covered / planned);
@@ -248,6 +253,22 @@ export class Walker {
         const reach = foot.target.y + BODY.ankle + Math.sqrt(Math.max(0, leg * leg - apart * apart));
         pelvis.y -= smooth((share - 0.35) / 0.5) * Math.max(0, pelvis.y - reach);
         return;
+      }
+      // Coming down on level ground, likewise ease the hips down ahead of
+      // time to where the leg will reach its landing spot from where the hips
+      // will be then. Capped only from the foot's place each moment (below),
+      // the hips sprang down too late, and with the hips riding high on a
+      // long running stride (Chris, 2026-12-16) the landing foot hung a few cm
+      // short of the ground.
+      if (foot.swinging && Math.abs(foot.target.y - foot.fromFloor) <= 0.01) {
+        const share = this.swingShare(i, tune);
+        if (share > 0.4) {
+          const ahead = (1 - share) * swing * cycleLength;
+          const hipThen = pelvis.clone().addScaledVector(heading, ahead).addScaledVector(right, (i === 0 ? -1 : 1) * BODY.hipHalf);
+          const apart = Math.hypot(foot.target.x - hipThen.x, foot.target.z - hipThen.z);
+          const reach = foot.target.y + BODY.ankle + Math.sqrt(Math.max(0, leg * leg - apart * apart));
+          pelvis.y -= smooth((share - 0.4) / 0.5) * Math.max(0, pelvis.y - reach);
+        }
       }
       // Early in a swing the foot is in the air and free, except climbing:
       // the trailing foot leaves the lower tread just as the hips go up the

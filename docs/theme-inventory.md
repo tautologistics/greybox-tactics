@@ -358,25 +358,25 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 07-play | 366 | hard-coded | `POST_DISTANCE` | src/client/animLab/stations.ts | Shoot and reload: in a fighting stance aiming at a post 10 m off (0.8 m wide, 1.8 m tall; | theme |
 | 07-play | 368 | hard-coded | `CORNER_ANGLES`, `LONGEST_SIDE` | src/client/animLab/turns.ts | Corners: a runner goes round a triangle at the Run settings, with inside angles of 30°, 50° and 100° (turns of 150°, 130° and 80°) and its longest ... | theme |
 | 07-play | 374 | hard-coded | - | src/client/animLab/throwStation.ts | Overhand, it leaves the hand at Throw speed (10 m/s) and Throw angle (30° above level); underhand, the hand swings back low past the hip as the hip... | theme |
-| 07-play | 430 | hard-coded | `MAX_LIVE` | src/client/view/liveFigures.ts | With Settings' Animated figures on (`settings.animFigures`, default on), the living people nearest the point the camera looks at are drawn as the a... | theme |
-| 07-play | 430 | hard-coded | `MAX_BODIES` | - | With Settings' Animated figures on (`settings.animFigures`, default on), the living people nearest the point the camera looks at are drawn as the a... | theme |
-| 07-play | 438 | hard-coded | `BOX_MUZZLE_OUT`, `BOX_MUZZLE_UP` | src/client/view/shots.ts | A shooter drawn as a plain box (beyond the animated figures' limit) has no gun drawn, so its shots start 0.6 m out toward the target and 1.4 m abov... | theme |
-| 07-play | 474 | hard-coded | `finishPointer` | src/client/pointerInput.ts | Pick radius 18 px with a mouse, 34 px on touch, measured to the agent's projected position 0.45 m above where it stands ( | theme |
-| 07-play | 514 | hard-coded | `CAR_TOP` | src/client/orders.ts | A tap on (or within 1.6 m of) a visible gang member or officer throws at that person's feet; otherwise at the first thing under the pointer: a buil... | theme |
-| 07-play | 521 | hard-coded | `TIMER_PX_PER_SECOND` | src/client/orders.ts | A vertical meter stands on the press, 4 px tall for every second up to the most (60 s, so 240 px; | theme |
-| 07-play | 529 | hard-coded | `MOUSE_HOLD_MS` | src/client/pointerInput.ts | Mouse: hold the left button still for 350 ms ( | theme |
-| 07-play | 539 | hard-coded | `hostileNear` | src/client/orders.ts | The pick reach is 1.6 m from the tap point ( | theme |
-| 07-play | 543 | fixed | `NERVE_STEPS` | - | Nerve: the Cautious / Careful / Steady / Bold / Reckless buttons (nerve 0, 25, 50, 75, 100; | theme |
-| 07-play | 547 | hard-coded | `DUTY_DEFAULT_R` | src/client/orders.ts | A plain tap gives Fire here a 3 m zone and Guard or Patrol a 10 m ring ( | theme |
-| 07-play | 547 | hard-coded | `DUTY_MIN_R`, `DUTY_MAX_R` | - | Pressing and dragging more than 5 px (10 px on touch) sizes the ring to the drag, 2 to 40 m ( | theme |
-| 07-play | 613 | hard-coded | `PITCH_MIN`, `PITCH_MAX`, `PITCH_ISO`, `DIST_MIN`, `DIST_MAX` | src/client/camera.ts | All | theme |
-| 07-play | 678 | hard-coded | `SPEEDS` | src/client/stage.ts | to step down and up ( | engine |
-| 07-play | 694 | hard-coded | `FIGHT_OVER` | src/client/loop.ts | Otherwise, if the last contact was within 20 s ( | theme |
-| 07-play | 778 | hard-coded | `SPOT_RADIUS` | src/client/lootPanel.ts | Every shown gun within 1.5 m of that spot is listed ( | theme |
-| 07-play | 784 | fixed | `CARRY_MAX` | - | For each, consider every candidate who would still have room once the guns already given out are counted: not already carrying (or planned to carry... | theme |
-| 07-play | 804 | fixed | `STAT_EFFECT.loadFree` | - | Weight line: "X / Y kg", in amber with ", slowed" when the load is over half the capacity ( | theme |
-| 07-play | 838 | hard-coded | `MAX_VOICES` | src/client/sound.ts | At most 32 sounds at once count against new gunshots ( | theme |
-| 07-play | 839 | hard-coded | `REACH` | src/client/sound.ts | All reaches are | theme |
+| 07-play | 431 | hard-coded | `MAX_LIVE` | src/client/view/liveFigures.ts | With Settings' Animated figures on (`settings.animFigures`, default on), the living people nearest the point the camera looks at are drawn as the a... | theme |
+| 07-play | 431 | hard-coded | `MAX_BODIES` | - | With Settings' Animated figures on (`settings.animFigures`, default on), the living people nearest the point the camera looks at are drawn as the a... | theme |
+| 07-play | 439 | hard-coded | `BOX_MUZZLE_OUT`, `BOX_MUZZLE_UP` | src/client/view/shots.ts | A shooter drawn as a plain box (beyond the animated figures' limit) has no gun drawn, so its shots start 0.6 m out toward the target and 1.4 m abov... | theme |
+| 07-play | 475 | hard-coded | `finishPointer` | src/client/pointerInput.ts | Pick radius 18 px with a mouse, 34 px on touch, measured to the agent's projected position 0.45 m above where it stands ( | theme |
+| 07-play | 515 | hard-coded | `CAR_TOP` | src/client/orders.ts | A tap on (or within 1.6 m of) a visible gang member or officer throws at that person's feet; otherwise at the first thing under the pointer: a buil... | theme |
+| 07-play | 522 | hard-coded | `TIMER_PX_PER_SECOND` | src/client/orders.ts | A vertical meter stands on the press, 4 px tall for every second up to the most (60 s, so 240 px; | theme |
+| 07-play | 530 | hard-coded | `MOUSE_HOLD_MS` | src/client/pointerInput.ts | Mouse: hold the left button still for 350 ms ( | theme |
+| 07-play | 540 | hard-coded | `hostileNear` | src/client/orders.ts | The pick reach is 1.6 m from the tap point ( | theme |
+| 07-play | 544 | fixed | `NERVE_STEPS` | - | Nerve: the Cautious / Careful / Steady / Bold / Reckless buttons (nerve 0, 25, 50, 75, 100; | theme |
+| 07-play | 548 | hard-coded | `DUTY_DEFAULT_R` | src/client/orders.ts | A plain tap gives Fire here a 3 m zone and Guard or Patrol a 10 m ring ( | theme |
+| 07-play | 548 | hard-coded | `DUTY_MIN_R`, `DUTY_MAX_R` | - | Pressing and dragging more than 5 px (10 px on touch) sizes the ring to the drag, 2 to 40 m ( | theme |
+| 07-play | 614 | hard-coded | `PITCH_MIN`, `PITCH_MAX`, `PITCH_ISO`, `DIST_MIN`, `DIST_MAX` | src/client/camera.ts | All | theme |
+| 07-play | 679 | hard-coded | `SPEEDS` | src/client/stage.ts | to step down and up ( | engine |
+| 07-play | 695 | hard-coded | `FIGHT_OVER` | src/client/loop.ts | Otherwise, if the last contact was within 20 s ( | theme |
+| 07-play | 779 | hard-coded | `SPOT_RADIUS` | src/client/lootPanel.ts | Every shown gun within 1.5 m of that spot is listed ( | theme |
+| 07-play | 785 | fixed | `CARRY_MAX` | - | For each, consider every candidate who would still have room once the guns already given out are counted: not already carrying (or planned to carry... | theme |
+| 07-play | 805 | fixed | `STAT_EFFECT.loadFree` | - | Weight line: "X / Y kg", in amber with ", slowed" when the load is over half the capacity ( | theme |
+| 07-play | 839 | hard-coded | `MAX_VOICES` | src/client/sound.ts | At most 32 sounds at once count against new gunshots ( | theme |
+| 07-play | 840 | hard-coded | `REACH` | src/client/sound.ts | All reaches are | theme |
 
 ## Theme data in the client
 

@@ -14,11 +14,33 @@ export function loadTune(): LabTune {
   try {
     const saved = JSON.parse(localStorage.getItem(STORE_KEY) ?? 'null') as Record<string, unknown> | null;
     // copy only known keys, group by group, so an older or partial save can't break the lab
-    if (saved) mergeKnown(tune as unknown as Record<string, unknown>, saved);
+    if (saved) {
+      mergeKnown(tune as unknown as Record<string, unknown>, saved);
+      followMovedDefaults(tune, saved);
+    }
   } catch {
     // a bad or missing save (or no storage) just means defaults
   }
   return tune;
+}
+
+/** Defaults that changed after people had saved: a saved value still equal
+ *  to the old default was never set by hand (the lab saves every value), so it
+ *  takes the new default; a value the player did set stays. */
+const MOVED_DEFAULTS: { group: 'walk' | 'run' | 'stairs'; key: 'stride' | 'crouch'; was: number }[] = [
+  // 2026-12-16, Chris: the run looked short-stepping and cramped (1.15 m
+  // steps, hips 0.15 m down at 4.2 m/s); runners at that pace take about
+  // 1.4 m steps with the hips 5 to 8 cm down
+  { group: 'run', key: 'stride', was: 1.15 },
+  { group: 'run', key: 'crouch', was: 0.15 },
+];
+
+function followMovedDefaults(tune: LabTune, saved: Record<string, unknown>): void {
+  const fresh = freshTune();
+  for (const { group, key, was } of MOVED_DEFAULTS) {
+    const savedGroup = saved[group] as Record<string, unknown> | undefined;
+    if (savedGroup && savedGroup[key] === was) tune[group][key] = fresh[group][key];
+  }
 }
 
 /** Save the lab's settings in this browser; storage can be unavailable (private mode), and then nothing is kept. */

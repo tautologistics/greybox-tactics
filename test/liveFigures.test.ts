@@ -354,6 +354,7 @@ describe('animated figures in play', () => {
     const a = agents[0];
     issue(w, { t: 'move', ids: agents.map((u) => u.id), x: a.x + 20000, y: a.y, formation: 'line', spacing: 1500, together: false, run: true });
     let lowest = Infinity;
+    let lowestRunning = Infinity;
     let fastest = 0;
     play(w, live, 30, () => {
       const fig = (live as unknown as { figures: Map<number, { speed: number; figure: { lastSkeleton?: Skeleton } }> }).figures.get(a.id);
@@ -361,9 +362,13 @@ describe('animated figures in play', () => {
       if (!fig || !pelvis) return;
       fastest = Math.max(fastest, fig.speed);
       if (fig.speed > 1.5 && fig.speed < 3) lowest = Math.min(lowest, pelvis.y);
+      if (fig.speed > 4) lowestRunning = Math.min(lowestRunning, pelvis.y);
     });
     expect(fastest).toBeGreaterThan(4);
     expect(lowest).toBeGreaterThan(0.84);
+    // at full speed the hips ride high, not cramped low (Chris, 2026-12-16:
+    // the run's 0.15 m knee bend looked "very tight or constrained")
+    expect(lowestRunning).toBeGreaterThan(0.82);
   });
 
   it('turns round to face the way it goes when it doubles back', () => {

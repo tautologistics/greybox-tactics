@@ -138,7 +138,7 @@ export const LAB_DEFAULTS: LabTune = {
   showJoints: true,
   showWorkings: true,
   walk: { speed: 1.4, stride: 0.7, duty: 0.62, lift: 0.06, bob: 0.025, kick: 0.5, reach: 0.12, crouch: 0.02, footLoop: 1, hipLead: 0.05, ...UPPER },
-  run: { speed: 4.2, stride: 1.15, duty: 0.34, lift: 0.11, bob: 0.055, kick: 1.4, reach: 0.13, crouch: 0.15, footLoop: 1.9, hipLead: 0.12, ...UPPER, lean: 1.4, armLoop: 0.7 },
+  run: { speed: 4.2, stride: 1.4, duty: 0.34, lift: 0.11, bob: 0.055, kick: 1.4, reach: 0.13, crouch: 0.07, footLoop: 1.9, hipLead: 0.12, ...UPPER, lean: 1.4, armLoop: 0.7 },
   stairs: { speed: 1.3, stride: 0.7, duty: 0.62, lift: 0.14, bob: 0.055, kick: 0.4, reach: 0.1, crouch: 0.03, footLoop: 1, hipLead: 0.05, ...UPPER, lean: 1.25 },
   corners: { plant: 0.19 },
   shuttle: { length: 7, top: 4.2, pivotAbove: 2.5, catchFrom: 3.5, accel: 0.8, brake: 2.7, pivot: 0.75, stepOut: 0.65, squat: 0.11, lean: 1.65, ease: 0.35 },

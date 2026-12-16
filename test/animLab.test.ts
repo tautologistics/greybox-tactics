@@ -535,7 +535,10 @@ describe('turning stations', () => {
       worst = Math.max(worst, hip.distanceTo(foot) / (BODY.thigh + BODY.shin));
     }
     expect(worst).toBeGreaterThan(0.5);
-    expect(worst).toBeLessThan(0.9);
+    // under 0.92 of full length, a knee still bent near 135 degrees: with the
+    // run's knee bend 0.07 m (2026-12-16) the hips rise to go 0.89 m up, where
+    // even a foot right under them is 0.9 of the leg away
+    expect(worst).toBeLessThan(0.92);
   });
 
   it('a walker on the shuttle line stops and steps round instead of pivoting', () => {
