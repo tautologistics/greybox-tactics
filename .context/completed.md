@@ -1,5 +1,6 @@
 # Completed
 
+- 2026-12-16: Reach ring: while a grenade or sticky bomb is armed, a ring round each selected agent who can throw it, at that kind's range. Rules ch. 3 and 7, test/throwReach.test.ts.
 - 2026-12-16: Throw range per item: frag 22 m, flashbang 26 m, smoke 18 m, sticky bomb 15 m (GRENADE/FLASH/SMOKE/STICKY.range, tunable), ranked by weight. Rules ch. 3, tests.
 - 2026-12-16: About-turns in play: sharp corners (past TURNS.pivotOver) and new orders back the way a unit was going brake, stand to turn (0.75 s pivot from a run, 0.9 s step round from a walk; TURNS.pivotAbove, pivotTicks, stepRoundTicks), then set off; live figures play the lab's pivot or stop turn. Rules ch. 2 and 7, test/aboutTurn.test.ts.
 - 2026-12-15: Short throws with nothing to clear are tossed underhand (low arc; lab alternates overhand and underhand).

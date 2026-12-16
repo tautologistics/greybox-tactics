@@ -616,7 +616,7 @@ The throw (src/sim/grenades.ts, throwGrenade):
    - Flashbang (about 240 g, lighter): 26 m (**tunable** `FLASH.range`, Tuning > Weapons > Flashbang > "Throw range").
    - Smoke grenade (a canister of about 550 g): 18 m (**tunable** `SMOKE.range`, Tuning > Weapons > Smoke > "Throw range").
    - Sticky bomb (a heavier, awkward charge of about 1 kg): 15 m (**tunable** `STICKY.range`, Tuning > Weapons > Sticky bomb > "Throw range").
-   - The weights are rough real-world figures (a frag like the M67, a flashbang like the M84, a smoke canister like the M18) used only to rank the ranges; the sim stores the ranges, not the weights. Nothing on screen shows the range while aiming yet; a spot too far is simply thrown short.
+   - The weights are rough real-world figures (a frag like the M67, a flashbang like the M84, a smoke canister like the M18) used only to rank the ranges; the sim stores the ranges, not the weights. While one is armed, a ring round each selected agent who can throw it shows its range (chapter 7, Orders, Reach ring); a spot further is thrown short.
    - Why (2026-12-16): Chris, every thrown item sharing one range "should also be worked on at some point"; then picked it as the next step.
    Every kind still shares the frag's scatter, wind-up, flight speed and arc (steps 3 to 7).
 3. Scatter: the spot moves by a random amount up to 12% of the throw's distance in x and, separately, in y (**tunable** `GRENADE.scatter`, "Lands off the spot by up to"). At 20 m that is up to 2.4 m each way.

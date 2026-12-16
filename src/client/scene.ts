@@ -20,6 +20,7 @@ import { Ground } from './view/ground.ts';
 import { DroppedWeapons } from './view/drops.ts';
 import { disposeTree, type ViewState } from './view/kit.ts';
 import { MapMarkers } from './view/mapMarkers.ts';
+import { ThrowReach } from './view/throwReach.ts';
 import { OrderPreview, type DutyRing, type MovePreview } from './view/orderPreview.ts';
 import { Routes } from './view/routes.ts';
 import { Lighting, type LightingMode, type SunSettings } from './view/lighting.ts';
@@ -51,6 +52,7 @@ export class Scene {
   private grenades: GrenadeView;
   private drops: DroppedWeapons;
   private markers: MapMarkers;
+  private reach: ThrowReach;
   private orders: OrderPreview;
   /** Vision version and fog mode the fog was last drawn for. */
   private fogDrawnFor = -1;
@@ -84,6 +86,7 @@ export class Scene {
     this.grenades = new GrenadeView(this.view);
     this.drops = new DroppedWeapons(this.view);
     this.markers = new MapMarkers(this.view);
+    this.reach = new ThrowReach(this.view);
     this.orders = new OrderPreview(this.view);
   }
 
@@ -179,6 +182,12 @@ export class Scene {
     this.grenades.sync(alpha);
     this.drops.sync();
     this.markers.sync(prev, alpha);
+  }
+
+  /** How far the armed grenade or sticky bomb (game.throwArmed, 0 for none) can be
+   *  thrown: a ring round each selected agent carrying one. */
+  syncThrowReach(prev: Float64Array, alpha: number, selected: Set<number>, armed: number): void {
+    this.reach.sync(prev, alpha, selected, armed);
   }
 
   /** Trains and expressway cars for this frame. */

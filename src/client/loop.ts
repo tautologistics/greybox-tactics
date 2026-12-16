@@ -240,6 +240,7 @@ export function runFrame(now: number): void {
   scene.syncVehicles(game.prevCars, alpha, selected);
   scene.syncTransit(alpha, selected);
   scene.updateDuties(selected, game.dutyPreview);
+  scene.syncThrowReach(game.prev, alpha, selected, game.throwArmed);
   scene.updateIncidents();
   scene.render(rig.camera, dt, now / 1000);
   drawOverlays(alpha);
