@@ -1007,3 +1007,6 @@ Chris asked for a quick test: thin skeleton figures, and a nicer model on top, i
 - Fit by rotation only: each driven bone aimed at the figure's next solved point, roll from hips/shoulder lines and knee/elbow bend; model scaled to 0.9 m legs; hips placed on the pelvis. Hands follow the forearm (no wrist twist in the skeleton).
 - Looks: sticks, thin skeleton, stand-in mannequin (procedural, Mixamo names), or the player's own glb loaded in the page (never uploaded, memory only).
 - Open: hand twist from the gun, model tinting by side, models whose proportions differ (bone stretching or IK on the model's own lengths), and whether to keep it.
+
+## 2026-12-16 Spike: a loaded model's size is shown, not adjusted
+The fit scales a model by its leg length only and turns bones without stretching them, so stride and foot placement match the figure's whatever the model's units. Settings now shows the model's height at that scale against the figure's 1.80 m, and its thigh share of the leg, so a model built out of proportion can be told from a gait problem. Chris's short-stepping run (12-16) comes from the gait settings (run step 1.15 m with 15 cm knee bend at 4.2 m/s, and steps that quicken instead of lengthening above the blended speed), not from the model's scale.

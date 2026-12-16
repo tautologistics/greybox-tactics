@@ -123,6 +123,36 @@ interface RestBone {
   pos: THREE.Vector3;
 }
 
+/** Height of the figure's own skeleton, floor to the top of the head
+ *  (makeStandIn's bones), to set a model's height against. */
+export const FIGURE_HEIGHT = 1.8;
+
+/** How a model comes out once scaled to the figure's legs: its height, and
+ *  how its leg divides between thigh and shin (the figure's is half and half;
+ *  a different split means its feet land a little off the figure's). */
+export interface ModelSize {
+  height: number;
+  thighShare: number;
+}
+
+export function measureModel(model: THREE.Object3D): ModelSize {
+  const copy = cloneSkinned(model);
+  copy.position.set(0, 0, 0);
+  copy.quaternion.identity();
+  copy.scale.set(1, 1, 1);
+  copy.updateMatrixWorld(true);
+  const { bones } = findBones(copy);
+  const at = (role: Role): THREE.Vector3 => bones[role]!.getWorldPosition(new THREE.Vector3());
+  const thigh = at('upLegL').distanceTo(at('legL'));
+  const shin = at('legL').distanceTo(at('footL'));
+  const box = new THREE.Box3().setFromObject(copy, true);
+  const up = at('head').clone().sub(at('hips')).normalize();
+  // along the model's own up, whichever axis that is in the file
+  const corners = [box.min.x, box.max.x].flatMap((x) => [box.min.y, box.max.y].flatMap((y) => [box.min.z, box.max.z].map((z) => new THREE.Vector3(x, y, z).dot(up))));
+  const tall = Math.max(...corners) - Math.min(...corners);
+  return { height: (tall * LEG_LENGTH) / Math.max(1e-6, thigh + shin), thighShare: thigh / Math.max(1e-6, thigh + shin) };
+}
+
 /** One figure's copy of a model, fitted to its joints each frame. */
 export class FittedBody {
   readonly root = new THREE.Group();

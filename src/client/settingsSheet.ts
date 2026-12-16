@@ -19,7 +19,7 @@ import { setPaused, buildSquadChips, refreshButtons } from './controls.ts';
 import { agentList } from './selection.ts';
 import { changes } from './tuning.ts';
 import { loadTune, saveTune } from './animLab/savedTune.ts';
-import { bodyLook, setBodyLook, setBodyModel } from './animLab/bodyLook.ts';
+import { bodyLook, setBodyLook, setBodyModel, sizeNote } from './animLab/bodyLook.ts';
 import { makeStandIn, type BodyLook } from './animLab/skinnedBody.ts';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
@@ -63,7 +63,7 @@ export function syncSettingsForm(): void {
   // the lab keeps this switch with its own settings, so the two can't disagree
   ($('sWorkings') as HTMLInputElement).checked = loadTune().showWorkings;
   ($('sBodyLook') as HTMLSelectElement).value = bodyLook.look;
-  $('sBodyModelName').textContent = bodyLook.modelName ? `(now: ${bodyLook.modelName})` : '';
+  $('sBodyModelName').textContent = bodyLook.modelName ? `(now: ${bodyLook.modelName}, ${sizeNote(bodyLook.modelSize!)})` : '';
   ($('sTracerEvery') as HTMLInputElement).value = String(settings.tracerEvery);
   ($('sSeed') as HTMLInputElement).value = String(settings.seed);
   ($('sLevel') as HTMLInputElement).value = String(settings.level);
@@ -249,7 +249,7 @@ export function setupSettingsSheet(): void {
       const missing = setBodyModel(gltf.scene, file.name);
       if (missing.length) toast(`${file.name} lacks these bones: ${missing.join(', ')}`);
       else {
-        toast(`Figures now drawn with ${file.name}`);
+        toast(`Figures now drawn with ${file.name}: ${sizeNote(bodyLook.modelSize!)}`);
         syncSettingsForm();
       }
     } catch (error) {

@@ -5,7 +5,7 @@
 // never leaves the player's computer).
 
 import type * as THREE from 'three';
-import { type BodyLook, findBones } from './skinnedBody.ts';
+import { type BodyLook, type ModelSize, FIGURE_HEIGHT, findBones, measureModel } from './skinnedBody.ts';
 
 const STORE_KEY = 'greybox.bodyLook.v1';
 
@@ -21,10 +21,11 @@ function loadLook(): BodyLook {
 
 /** The look in force, the player's model if any, and a count that goes up on
  *  every change so each figure knows to rebuild. */
-export const bodyLook: { look: BodyLook; model: THREE.Object3D | null; modelName: string; version: number } = {
+export const bodyLook: { look: BodyLook; model: THREE.Object3D | null; modelName: string; modelSize: ModelSize | null; version: number } = {
   look: loadLook(),
   model: null,
   modelName: '',
+  modelSize: null,
   version: 1,
 };
 
@@ -49,6 +50,13 @@ export function setBodyModel(model: THREE.Object3D, name: string): string[] {
   if (missing.length) return missing;
   bodyLook.model = model;
   bodyLook.modelName = name;
+  bodyLook.modelSize = measureModel(model);
   setBodyLook('custom');
   return [];
+}
+
+/** The loaded model's size against the figure, for the player to judge it by:
+ *  "1.74 m tall (figure 1.80), thigh 48% of the leg (figure 50%)". */
+export function sizeNote(size: ModelSize): string {
+  return `${size.height.toFixed(2)} m tall (figure ${FIGURE_HEIGHT.toFixed(2)}), thigh ${Math.round(size.thighShare * 100)}% of the leg (figure 50%)`;
 }

@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { Figure } from '../src/client/animLab/figure.ts';
-import { FittedBody, findBones, makeStandIn } from '../src/client/animLab/skinnedBody.ts';
+import { FittedBody, findBones, makeStandIn, measureModel } from '../src/client/animLab/skinnedBody.ts';
 import { bodyLook, setBodyLook } from '../src/client/animLab/bodyLook.ts';
 
 function posed(): Figure {
@@ -77,6 +77,22 @@ describe('skinned body (spike)', () => {
     body.fit(p);
     expect(body.jointAt('legL').distanceTo(p.kneeL)).toBeLessThan(0.02);
     expect(body.jointAt('handR').distanceTo(p.wristR)).toBeLessThan(0.06);
+  });
+
+  it("measures a model's height at the figure's leg length, whatever units and turn it came in", () => {
+    const plain = measureModel(makeStandIn(new THREE.MeshBasicMaterial()));
+    // the stand-in's capsule ends stand a little past its head-top bone
+    expect(plain.height).toBeGreaterThan(1.75);
+    expect(plain.height).toBeLessThan(1.95);
+    expect(plain.thighShare).toBeCloseTo(0.5, 2);
+    const inner = makeStandIn(new THREE.MeshBasicMaterial());
+    const armature = new THREE.Group();
+    armature.scale.setScalar(0.37);
+    armature.rotation.x = -Math.PI / 2; // a Z-up file
+    armature.add(inner);
+    const odd = measureModel(armature);
+    expect(odd.height).toBeCloseTo(plain.height, 2);
+    expect(odd.thighShare).toBeCloseTo(0.5, 2);
   });
 
   it('a figure switches look when told, drawing the model in place of the sticks', () => {
