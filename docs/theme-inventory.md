@@ -70,9 +70,9 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `RAIL_RIDE` | themes/starter/content/vehicles.ts | 3 fields | 3 | theme |
 | `VEHICLE` | themes/starter/content/vehicles.ts | 29 fields | 29 | theme |
 
-## Hard-coded and fixed values in the rules book: 302 marks
+## Hard-coded and fixed values in the rules book: 303 marks
 
-291 theme, 11 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
+292 theme, 11 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
 
 | Chapter | Line | Mark | Names | Where | Rule (start of sentence) | Tag |
 |---|---|---|---|---|---|---|
@@ -362,6 +362,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 07-play | 373 | hard-coded | - | src/client/animLab/throwStation.ts | Overhand, it leaves the hand at Throw speed (10 m/s) and Throw angle (30° above level); underhand, the hand swings back low past the hip as the hip... | theme |
 | 07-play | 428 | hard-coded | `MAX_LIVE` | src/client/view/liveFigures.ts | With Settings' Animated figures on (`settings.animFigures`, default on), the living people nearest the point the camera looks at are drawn as the a... | theme |
 | 07-play | 428 | hard-coded | `MAX_BODIES` | - | With Settings' Animated figures on (`settings.animFigures`, default on), the living people nearest the point the camera looks at are drawn as the a... | theme |
+| 07-play | 435 | hard-coded | `BOX_MUZZLE_OUT`, `BOX_MUZZLE_UP` | src/client/view/shots.ts | A shooter drawn as a plain box (beyond the animated figures' limit) has no gun drawn, so its shots start 0.6 m out toward the target and 1.4 m abov... | theme |
 | 07-play | 458 | hard-coded | `finishPointer` | src/client/pointerInput.ts | Pick radius 18 px with a mouse, 34 px on touch, measured to the agent's projected position 0.45 m above where it stands ( | theme |
 | 07-play | 498 | hard-coded | `CAR_TOP` | src/client/orders.ts | A tap on (or within 1.6 m of) a visible gang member or officer throws at that person's feet; otherwise at the first thing under the pointer: a buil... | theme |
 | 07-play | 505 | hard-coded | `TIMER_PX_PER_SECOND` | src/client/orders.ts | A vertical meter stands on the press, 4 px tall for every second up to the most (60 s, so 240 px; | theme |

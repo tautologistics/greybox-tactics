@@ -2,7 +2,8 @@
 // gun fires (as set in Settings; off draws none) that dimly lights the ground and walls it
 // passes, a mark where it lands (an X on a hit, red
 // when an agent is hit, a small spark on a miss), and a muzzle flash for each new one (a glow
-// and a short flare towards the target, plus a brief light on the walls and people nearby).
+// and a short flare towards the target, plus a brief light on the walls and people nearby),
+// all starting at the tip of the shooter's drawn gun (muzzleOf).
 // The lines are only a hint of where shots went: real gunfire shows as tracers, and most
 // rounds have none.
 // Shots the squad can't see aren't drawn when fog is on: gunfire out of sight is heard, not seen.
@@ -43,6 +44,12 @@ const FLASH_BRIGHTNESS = 40;
 const FLASH_REACH = 8;
 /** Seconds a flash's light takes to die away. */
 const FLASH_LIGHT_LIFE = 0.11;
+/** Where a shot leaves a shooter that isn't drawn as an animated figure (a
+ *  plain box far from the view centre): this far out toward the target and
+ *  this high above its floor, about where a raised gun's muzzle is (m). A
+ *  figure's own drawn muzzle is used whenever there is one. */
+const BOX_MUZZLE_OUT = 0.6;
+const BOX_MUZZLE_UP = 1.4;
 
 /** A soft round glow (white centre fading to nothing) for muzzle flashes. */
 export function glowTexture(): THREE.Texture {
@@ -89,6 +96,10 @@ export class Gunfire {
   private lastFlashedTick = -1;
 
   private view: ViewState;
+  /** The tip of a shooter's drawn gun and the way it points (scene metres),
+   *  or undefined when it isn't drawn with a gun (set by the scene to the
+   *  animated figures' muzzleOf). Flashes and tracers start here. */
+  muzzleOf: (id: number) => { at: THREE.Vector3; along: THREE.Vector3 } | undefined = () => undefined;
 
   constructor(view: ViewState) {
     this.view = view;
@@ -152,29 +163,45 @@ export class Gunfire {
       if (!visible(shot.x0, shot.y0) && !visible(shot.x1, shot.y1)) continue;
       const shooterFloor = this.floorOf(shot.from, shot.x0, shot.y0);
       const targetFloor = this.floorOf(shot.to, shot.x1, shot.y1);
-      positions.set([mm(shot.x0), shooterFloor + 1.0, mm(shot.y0), mm(shot.x1), targetFloor + (shot.hit ? 0.8 : 0.4), mm(shot.y1)], tracers * 6);
+      const landX = mm(shot.x1);
+      const landY = targetFloor + (shot.hit ? 0.8 : 0.4);
+      const landZ = mm(shot.y1);
+      // the shot leaves the end of the gun as drawn; a shooter shown as a
+      // plain box has no gun drawn, so a raised gun's height is assumed
+      const length = Math.hypot(shot.x1 - shot.x0, shot.y1 - shot.y0) || 1;
+      let dx = (shot.x1 - shot.x0) / length;
+      let dz = (shot.y1 - shot.y0) / length;
+      const drawn = this.muzzleOf(shot.from);
+      let mx = mm(shot.x0) + dx * BOX_MUZZLE_OUT;
+      let my = shooterFloor + BOX_MUZZLE_UP;
+      let mz = mm(shot.y0) + dz * BOX_MUZZLE_OUT;
+      if (drawn) {
+        mx = drawn.at.x;
+        my = drawn.at.y;
+        mz = drawn.at.z;
+        const flat = Math.hypot(drawn.along.x, drawn.along.z);
+        if (flat > 1e-3) {
+          dx = drawn.along.x / flat;
+          dz = drawn.along.z / flat;
+        }
+      }
+      positions.set([mx, my, mz, landX, landY, landZ], tracers * 6);
       const brightness = (1 - age * 0.35) * LINE_BRIGHTNESS;
       const colour = shot.hit ? [1 * brightness, 0.78 * brightness, 0.35 * brightness] : [0.75 * brightness, 0.65 * brightness, 0.45 * brightness];
       // bright at the muzzle, fading towards the target
       colours.set([colour[0], colour[1], colour[2], colour[0] * 0.4, colour[1] * 0.4, colour[2] * 0.4], tracers * 6);
       tracers++;
       if (shot.tick <= this.lastFlashedTick) continue;
-      // the muzzle is half a metre out from the shooter, towards the target
-      const length = Math.hypot(shot.x1 - shot.x0, shot.y1 - shot.y0) || 1;
-      const dx = (shot.x1 - shot.x0) / length;
-      const dz = (shot.y1 - shot.y0) / length;
-      const mx = mm(shot.x0) + dx * 0.5;
-      const mz = mm(shot.y0) + dz * 0.5;
       const weapon = WEAPONS[shot.weapon];
       // every Nth round a gun fires is a tracer, the first of a burst among them
       const fired = this.roundsFired.get(shot.from) ?? 0;
       this.roundsFired.set(shot.from, fired + 1);
-      if (this.tracerEvery > 0 && fired % this.tracerEvery === 0) this.startStreak(mx, shooterFloor + 1.0, mz, mm(shot.x1), targetFloor + (shot.hit ? 0.8 : 0.4), mm(shot.y1));
+      if (this.tracerEvery > 0 && fired % this.tracerEvery === 0) this.startStreak(mx, my, mz, landX, landY, landZ);
       // heavier guns flash bigger
-      this.startFlash(mx, shooterFloor + 1.0, mz, dx, dz, 0.35 + Math.min(0.45, (weapon ? weapon.damage : 20) / 90));
+      this.startFlash(mx, my, mz, dx, dz, 0.35 + Math.min(0.45, (weapon ? weapon.damage : 20) / 90));
       if (lightsLit < FLASH_LIGHTS) {
         const light = this.lights[this.nextLight++ % FLASH_LIGHTS];
-        light.position.set(mx, shooterFloor + 1.1, mz);
+        light.position.set(mx, my, mz);
         light.intensity = FLASH_BRIGHTNESS;
         lightsLit++;
       }

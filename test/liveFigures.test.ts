@@ -8,6 +8,7 @@ import { LiveFigures, MAX_BODIES, MAX_LIVE } from '../src/client/view/liveFigure
 import { unitPose } from '../src/client/view/units.ts';
 import { BODY, type Skeleton } from '../src/client/animLab/figure.ts';
 import { Ragdoll, type SolidAt } from '../src/client/view/ragdoll.ts';
+import { Gunfire } from '../src/client/view/shots.ts';
 
 function range(seed = 7): World {
   return createWorld({ seed, size: 80, hostiles: 0, civilians: 0, mission: false, lookouts: false, hideouts: 0, incidents: false, traffic: 0 });
@@ -72,6 +73,40 @@ describe('animated figures in play', () => {
     });
     expect(w.shots.length + best).toBeGreaterThan(0);
     expect(best).toBeLessThan(6);
+  });
+
+  it('starts each muzzle flash and tracer at the tip of the drawn gun', () => {
+    // Chris (2026-12-16): the flash came "from their pelvis instead of the
+    // actual muzzle of each weapon"; it must always line up with the end of
+    // the gun as drawn.
+    const w = range();
+    const scene = new THREE.Scene();
+    const live = new LiveFigures(scene);
+    const gunfire = new Gunfire({ scene, world: w, fogMode: 'off', cameraQuat: new THREE.Quaternion(), cameraRight: new THREE.Vector3(1, 0, 0), cameraUp: new THREE.Vector3(0, 1, 0) });
+    gunfire.muzzleOf = (id) => live.muzzleOf(id);
+    const agent = w.units.find((u) => u.kind === AGENT)!;
+    issue(w, { t: 'place', what: 'gang', x: agent.x + 14000, y: agent.y });
+    issue(w, { t: 'posture', side: 0, level: 2 });
+    const inner = gunfire as unknown as { flashData: Float32Array; nextFlash: number; streakData: Float32Array; nextStreak: number };
+    let checked = 0;
+    let lastFlashes = 0;
+    play(w, live, 200, () => {
+      gunfire.sync();
+      if (inner.nextFlash === lastFlashes) return;
+      lastFlashes = inner.nextFlash;
+      const newest = w.shots[w.shots.length - 1];
+      const tip = live.muzzleOf(newest.from);
+      if (newest.from !== agent.id || !tip) return;
+      const i = ((inner.nextFlash - 1) % 48) * 6;
+      const flash = new THREE.Vector3(inner.flashData[i], inner.flashData[i + 1], inner.flashData[i + 2]);
+      expect(flash.distanceTo(tip.at)).toBeLessThan(0.001);
+      // the gun is up at the shoulder, not at the hips
+      expect(tip.at.y).toBeGreaterThan(1.15);
+      const s = ((inner.nextStreak - 1) % 64) * 8;
+      expect(new THREE.Vector3(inner.streakData[s], inner.streakData[s + 1], inner.streakData[s + 2]).distanceTo(tip.at)).toBeLessThan(0.001);
+      checked++;
+    });
+    expect(checked).toBeGreaterThan(0);
   });
 
   it('draws no more than its limit and drops figures no longer drawn', () => {

@@ -78,6 +78,8 @@ export class Scene {
     this.figures = new UnitFigures(this.view);
     this.routes = new Routes(this.view);
     this.gunfire = new Gunfire(this.view);
+    // flashes and tracers leave the end of each figure's drawn gun
+    this.gunfire.muzzleOf = (id) => this.figures.live.muzzleOf(id);
     this.grenades = new GrenadeView(this.view);
     this.drops = new DroppedWeapons(this.view);
     this.markers = new MapMarkers(this.view);

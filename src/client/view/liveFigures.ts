@@ -14,7 +14,8 @@
 //   runs; aimed, it points where the sim's gun points, so it is seen swinging
 //   onto a target, pitched to the target's chest; unarmed, its arms swing;
 // - each shot it fires (world.shots) kicks the body and tips the muzzle,
-//   with the held gun's lab recoil; the game's own flash and tracer still draw;
+//   with the held gun's lab recoil; the game's own flash and tracer still draw,
+//   from the drawn gun's muzzle (muzzleOf);
 // - firing from behind a crate or low wall it is crouched behind, it crouches
 //   so the gun just clears it; leaned out from cover in the sim (to fire
 //   around a corner or pillar, or to look for a shot), it leans out that way;
@@ -519,6 +520,23 @@ export class LiveFigures {
     }
     for (const shot of world.shots) this.shotsTick = Math.max(this.shotsTick, shot.tick);
     for (const [id, figure] of this.figures) if (!this.used.has(id)) this.drop(id, figure);
+  }
+
+  /** Where this unit's drawn gun points from: the tip of its barrel and the
+   *  way the barrel points, in scene metres, as posed this frame (recoil and
+   *  all); undefined if it isn't drawn as a figure, is dead or has no gun
+   *  showing. The game's muzzle flash and tracers start here, so they leave
+   *  the end of the gun as drawn, not a guessed point on the body. */
+  muzzleOf(id: number): { at: THREE.Vector3; along: THREE.Vector3 } | undefined {
+    const figure = this.figures.get(id);
+    if (!figure || figure.ragdoll) return undefined;
+    const muzzle = figure.figure.muzzle();
+    if (!muzzle) return undefined;
+    const space = figure.figure.group;
+    space.updateWorldMatrix(true, false);
+    muzzle.at.applyMatrix4(space.matrixWorld);
+    muzzle.along.transformDirection(space.matrixWorld);
+    return muzzle;
   }
 
   /** Read the lab's saved settings again (after the lab closes). */
