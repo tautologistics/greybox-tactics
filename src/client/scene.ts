@@ -142,6 +142,7 @@ export class Scene {
   reloadFigureTune(): void {
     this.figures.live.reloadTune();
     this.grenades.reloadTune();
+    this.gunfire.reloadTune();
   }
 
   /** Call when agents join or leave the squad. */

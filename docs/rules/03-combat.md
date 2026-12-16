@@ -272,7 +272,7 @@ When a unit with a target fires (it reaches this only if the gun in hand reaches
 9. Make gunfire noise (see Gunfire noise).
 10. If the shooter is not an agent, nearby idle agents react to the sound (squad link, chapter 2).
 
-Shot records: each shot is stored for 6 ticks for drawing (its faint line, a red tracer streak that dimly lights its way for every Nth round as Settings say (chapter 7), muzzle flashes, hit marks) with the tick, shooter id, target id (0 for a shot at a bare spot), start point (the shooter's position, or its leaned-out spot), landing point, the target's lean (its offset from where it stands to where the round reached it, 0 if it wasn't out), hit or miss, and weapon kind. They are not part of the world hash and are not saved in snapshots.
+Shot records: each shot is stored for 6 ticks for drawing (its faint line, a tracer for every Nth round as Settings say: a glowing red round with a fading tail flying at its gun's bullet speed and dimly lighting its way (chapter 7), muzzle flashes, hit marks) with the tick, shooter id, target id (0 for a shot at a bare spot), start point (the shooter's position, or its leaned-out spot), landing point, the target's lean (its offset from where it stands to where the round reached it, 0 if it wasn't out), hit or miss, and weapon kind. They are not part of the world hash and are not saved in snapshots.
 
 Code: `src/sim/fighting.ts` shoot, gunNoise; `src/sim/worldState.ts` Shot.
 
@@ -457,6 +457,7 @@ Five guns. All distances are from unit centre to unit centre. Each row's per-wea
 | mag: rounds per magazine | 12 | 30 | 5 | 6 | 30 | **tunable**, "Magazine" |
 | reload time | 1.5 s (30) | 2.2 s (44) | 2.8 s (56) | 2.4 s (48) | 2.2 s (44) | **tunable**, "Reload time" |
 | kg: weight against an agent's carrying strength | 1 | 3 | 6 | 4 | 2 | **tunable**, "Weight" |
+| velocity: bullet speed as drawn, m/s (roughly real muzzle speeds); tracers fly at this times the lab's Tracers Speed share. Hits are still settled the tick the gun fires: at these speeds a round crosses even the rifle's 45 m in a tick or two. Why (2026-12-16): Chris, "each weapon needs to have a projectile velocity. I assume right now everything fires or travels at the same rate" | 360 | 400 | 850 | 400 | 340 | **tunable** `weapon.<id>.velocity`, "Bullet speed" |
 | noise: event kind each burst makes | 0 (gunfire) | 0 | 0 | 0 | 0 | **fixed** `WEAPONS.noise` |
 | id, label, short (HUD tag), color (dropped gun) | PST | SMG | RFL | SHG | MPL | **fixed** `WEAPONS.id/label/short/color` |
 

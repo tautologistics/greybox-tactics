@@ -274,6 +274,7 @@ for (const wk of WEAPONS) {
   addTunable('Weapons', weaponLabel, tunableId, wk, 'reload', 's', 'Reload time', 'Time to reload.');
   addTunable('Weapons', weaponLabel, tunableId, wk, 'suppress', 'pts', 'Suppression per shot', 'Added to the target, hit or miss (out of 100).');
   addTunable('Weapons', weaponLabel, tunableId, wk, 'kg', 'kg', 'Weight', 'Counted against an agent’s carrying strength.');
+  addTunable('Weapons', weaponLabel, tunableId, wk, 'velocity', 'm/s', 'Bullet speed', 'How fast its rounds fly, as drawn: its tracers fly at this, slowed by the animation lab\'s Tracers > Speed share. Hits are still settled the moment it fires.');
 }
 
 // grenades: what agents and gang members throw (agents with the Frag and Smoke buttons)

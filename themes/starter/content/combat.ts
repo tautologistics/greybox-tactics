@@ -51,6 +51,12 @@ export interface WeaponKind {
   /** Degrees a second it swings round onto a new target once up: a light gun
    *  comes round faster than a long, heavy one. */
   swing: number;
+  /** How fast its rounds fly, metres a second, as drawn: tracers fly at this
+   *  (slowed by the animation lab's Tracers speed share). Hits are still settled
+   *  the tick a gun fires; at these speeds a round crosses even the rifle's
+   *  45 m in a tick or two. Chris (2026-12-16): "each weapon needs to have a
+   *  projectile velocity". Roughly real muzzle speeds for each kind of gun. */
+  velocity: number;
 }
 
 /**
@@ -182,11 +188,11 @@ export const AIM = { raise: 7, lower: 60 };
 export const CLOSE_RANGE = 10000;
 
 export const WEAPONS: WeaponKind[] = [
-  { id: 'pistol', label: 'Pistol', short: 'PST', color: '#d0d0d0', range: 20000, effective: 12000, damage: 18, rate: 100, climb: 0, accuracy: 80, falloff: 12, moving: 15, noise: 0, mag: 12, reload: 30, kg: 1, suppress: 4, draw: 14, swing: 400 },
-  { id: 'smg', label: 'SMG', short: 'SMG', color: '#7fd0ff', range: 18000, effective: 10000, damage: 4, rate: 850, climb: 1, accuracy: 75, falloff: 12, moving: 10, noise: 0, mag: 30, reload: 44, kg: 3, suppress: 3, draw: 20, swing: 300 },
-  { id: 'rifle', label: 'Long rifle', short: 'RFL', color: '#b98cff', range: 45000, effective: 28000, damage: 45, rate: 29, climb: 0, accuracy: 92, falloff: 4, moving: 45, noise: 0, mag: 5, reload: 56, kg: 6, close: 50, suppress: 6, draw: 26, swing: 180 },
-  { id: 'shotgun', label: 'Shotgun', short: 'SHG', color: '#ffb35a', range: 11000, effective: 7000, damage: 40, rate: 67, climb: 0, accuracy: 88, falloff: 25, moving: 15, noise: 0, mag: 6, reload: 48, kg: 4, suppress: 8, draw: 22, swing: 240 },
-  { id: 'mpistol', label: 'Machine pistol', short: 'MPL', color: '#7fe0b0', range: 16000, effective: 8000, damage: 3, rate: 1200, climb: 2, accuracy: 70, falloff: 14, moving: 10, noise: 0, mag: 30, reload: 44, kg: 2, suppress: 2, draw: 16, swing: 400 },
+  { id: 'pistol', label: 'Pistol', short: 'PST', color: '#d0d0d0', range: 20000, effective: 12000, damage: 18, rate: 100, climb: 0, accuracy: 80, falloff: 12, moving: 15, noise: 0, mag: 12, reload: 30, kg: 1, suppress: 4, draw: 14, swing: 400, velocity: 360 },
+  { id: 'smg', label: 'SMG', short: 'SMG', color: '#7fd0ff', range: 18000, effective: 10000, damage: 4, rate: 850, climb: 1, accuracy: 75, falloff: 12, moving: 10, noise: 0, mag: 30, reload: 44, kg: 3, suppress: 3, draw: 20, swing: 300, velocity: 400 },
+  { id: 'rifle', label: 'Long rifle', short: 'RFL', color: '#b98cff', range: 45000, effective: 28000, damage: 45, rate: 29, climb: 0, accuracy: 92, falloff: 4, moving: 45, noise: 0, mag: 5, reload: 56, kg: 6, close: 50, suppress: 6, draw: 26, swing: 180, velocity: 850 },
+  { id: 'shotgun', label: 'Shotgun', short: 'SHG', color: '#ffb35a', range: 11000, effective: 7000, damage: 40, rate: 67, climb: 0, accuracy: 88, falloff: 25, moving: 15, noise: 0, mag: 6, reload: 48, kg: 4, suppress: 8, draw: 22, swing: 240, velocity: 400 },
+  { id: 'mpistol', label: 'Machine pistol', short: 'MPL', color: '#7fe0b0', range: 16000, effective: 8000, damage: 3, rate: 1200, climb: 2, accuracy: 70, falloff: 14, moving: 10, noise: 0, mag: 30, reload: 44, kg: 2, suppress: 2, draw: 16, swing: 400, velocity: 340 },
 ];
 
 export interface UnitType {

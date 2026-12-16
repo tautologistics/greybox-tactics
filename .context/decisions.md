@@ -975,3 +975,11 @@ Chris (10:04Z) on replays after Tuning changes: "unless there's like a straightf
 - themeStamp hashed JSON.stringify of module namespaces, whose key order differs between Node, Vitest and the esbuild bundle, so the same values stamped differently in each. It now hashes sorted-key JSON (theme.ts sortedJson). Old saves and replays are refused once.
 - Left as a limit: edits made part way through a run aren't logged with their tick; restart the city after tuning for an exact replay.
 - test/tunedReplay.test.ts records under tuning in Vitest and checks the CLI (Node) reports MATCH.
+
+## 2026-12-16 Tracers with a visible round and a fading tail
+Chris (10:05Z): "One thing missing from the animation lab is tracers for the shooting stage ... a slightly more faded non-tracer line. And it looks like there's a light source emitting or casting a little bit of red light around it, but there's no actual red source light, which is the bullet ... there's no persistence of vision on something that's pretty bright. So having a bit of a tail that fades out would give more of a realistic rendering of a tracer." (10:07Z): "those would be handy to have as additional parameters to tweak, and would be applicable to all guns, such as tracer tail, length, and intensity drop-off. Also occurs to me, I think each weapon needs to have a projectile velocity."
+- One renderer for game and lab (src/client/view/tracerFx.ts): a glowing round sprite (the light's source), a 10-piece tail whose brightness is (1 − behind/tail)^drop-off, and a red light at the round; after landing the round goes out and the tail fades into the landing point.
+- The look is the lab's Tracers settings (LabTune.tracer, saved with the lab, read in play when the lab closes): speed share 25%, tail 4 m, drop-off 2, brightness 1, round 0.18 m, light 6 / 4 m, shot line 8% (was 14%).
+- WEAPONS gain `velocity` (m/s, Tuning "Bullet speed"): pistol 360, SMG 400, rifle 850, shotgun 400, machine pistol 340. Display only: hits are still settled the tick the gun fires (at these speeds 45 m takes a tick or two). Real flight time in the sim is a later option.
+- The lab's shooter now fires a tracer each shot (the shotgun's first pellet); its old bright 0.1 s line is now the faint shot line.
+- glowTexture moved to src/client/view/glow.ts so shots.ts and tracerFx.ts don't import each other.

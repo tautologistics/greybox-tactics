@@ -14,6 +14,7 @@ import { ShotFx, type TargetFace } from './shotFx.ts';
 import { SpringPoint, type SpringTune } from './springs.ts';
 import { Workings } from './workings.ts';
 import { GRENADE_DEFAULTS, type GrenadeTune } from './grenadeBounce.ts';
+import { TRACER_DEFAULTS, type TracerTune } from '../view/tracerFx.ts';
 
 /** A walking or running figure's settings: its gait in real units, and the
  *  upper body as multipliers (1 = as designed). */
@@ -103,6 +104,9 @@ export interface LabTune {
     /** Lean of the torso in toward the ladder, 1 = as designed. */
     lean: number;
   };
+  /** How tracers and every shot's faint line look, for every gun, in the lab's
+   *  shooter and in play (src/client/view/tracerFx.ts). */
+  tracer: TracerTune;
   shoot: {
     /** The gun in the shooter's hands (a game weapon id). */
     gun: string;
@@ -150,6 +154,7 @@ export const LAB_DEFAULTS: LabTune = {
   shape: SHAPE_TUNED,
   grenade: GRENADE_DEFAULTS,
   ladder: { speed: 1.1, lean: 1 },
+  tracer: TRACER_DEFAULTS,
   shoot: { gun: 'rifle', lean: 3, guns: gunDefaults() },
 };
 
@@ -955,12 +960,13 @@ export class ShootStation extends Station {
     // The shot leaves from the gun as drawn this frame, so the holes show the
     // spread plus wherever the recoil has the barrel pointing.
     const muzzle = this.figure.muzzle();
-    if (this.shotPending && muzzle) this.shotFx.fire(muzzle.at, muzzle.along, heldGun(tune).spread, this.postFace, gun.pellets, gun.flash);
+    // every shot here is a tracer, flying at the gun's bullet speed times the Tracers speed share
+    if (this.shotPending && muzzle) this.shotFx.fire(muzzle.at, muzzle.along, heldGun(tune).spread, this.postFace, gun.pellets, gun.flash, gun.velocity * (tune.tracer.speed / 100));
     this.shotPending = false;
     const port = this.figure.ejectPort();
     if (this.ejectPending && port) this.casings.eject(port.at, port.right, port.up, port.along, gun.model.shell);
     this.ejectPending = false;
-    this.shotFx.update(dt);
+    this.shotFx.update(dt, tune.tracer);
     this.casings.update(dt);
   }
 

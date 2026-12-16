@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // The animation lab shooter's gunfire, drawn the way the game draws its own:
-// a glow and a short flare at the muzzle with a brief warm light, a tracer
+// a glow and a short flare at the muzzle with a brief warm light, a faint
 // line from the muzzle to where the shot lands (one per pellet for a
-// shotgun), and a mark where it lands.
+// shotgun), a tracer round flying down the first of them (tracerFx.ts, the
+// game's own tracers), and a mark where it lands.
 // Marks on the target post stay a while (fading out by MARK_LIFE seconds) so
 // a run of shots shows the gun's spread as a group of holes; shots that miss
 // the post leave a brief spark where they hit the ground.
@@ -10,13 +11,14 @@
 // animation clock, so pausing or slowing the lab holds the effects with it.
 
 import * as THREE from 'three';
-import { glowTexture } from '../view/shots.ts';
+import { glowTexture } from '../view/glow.ts';
+import { TracerFx, type TracerTune } from '../view/tracerFx.ts';
 
-/** How long a flash shows, its light takes to die, a tracer and a ground
- *  spark last, seconds: the game's values. */
+/** How long a flash shows, its light takes to die, a shot's faint line and a
+ *  ground spark last, seconds: the game's values (a line shows for 3 ticks). */
 const FLASH_LIFE = 0.07;
 const FLASH_LIGHT_LIFE = 0.11;
-const TRACER_LIFE = 0.1;
+const LINE_LIFE = 0.15;
 const SPARK_LIFE = 0.25;
 /** Peak brightness and reach (m) of the flash's light, as in the game. */
 const FLASH_BRIGHTNESS = 40;
@@ -28,7 +30,7 @@ const MARK_LIFE = 10;
 /** Most holes kept at once: enough for the shotgun's 8 pellets a shot over
  *  the 10 s a hole lasts. */
 const MARKS_MAX = 64;
-/** Most tracers one shot draws (a shotgun's pellets). */
+/** Most lines one shot draws (a shotgun's pellets). */
 const PELLETS_MAX = 12;
 /** How far a shot that hits nothing is drawn, metres. */
 const SHOT_RANGE = 30;
@@ -58,8 +60,10 @@ export class ShotFx {
   private readonly glow: THREE.Sprite;
   private readonly flare: THREE.Mesh;
   private readonly light = new THREE.PointLight(0xffc870, 0, FLASH_REACH, 1.4);
-  /** One line per pellet, only the first `pellets` of them drawn. */
+  /** One faint line per pellet, only the first `pellets` of them drawn. */
   private readonly tracer: THREE.LineSegments;
+  /** Tracer rounds in flight: a few at once at the fastest rates, one with a light. */
+  private readonly rounds = new TracerFx(8, 1);
   private readonly spark: THREE.Sprite;
   private readonly marks: Mark[] = [];
   private readonly markGeo = new THREE.CircleGeometry(0.014, 12);
@@ -83,23 +87,25 @@ export class ShotFx {
     this.flare.visible = false;
     const tracerGeo = new THREE.BufferGeometry();
     tracerGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(PELLETS_MAX * 6), 3));
-    // bright at the muzzle, dimmer at the far end, as the game's tracers
+    // the game's missed-shot colour, brighter at the muzzle than the far end;
+    // its brightness is the Tracers line setting, applied in update()
     const colours: number[] = [];
-    for (let i = 0; i < PELLETS_MAX; i++) colours.push(1, 0.9, 0.6, 0.4, 0.36, 0.24);
+    for (let i = 0; i < PELLETS_MAX; i++) colours.push(0.75, 0.65, 0.45, 0.3, 0.26, 0.18);
     tracerGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(colours), 3));
     this.tracer = new THREE.LineSegments(tracerGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     this.tracer.visible = false;
     this.tracer.frustumCulled = false;
     this.spark = new THREE.Sprite(new THREE.SpriteMaterial({ ...additive, color: 0xffc080 }));
     this.spark.visible = false;
-    this.group.add(this.glow, this.flare, this.light, this.tracer, this.spark);
+    this.group.add(this.glow, this.flare, this.light, this.tracer, this.rounds.group, this.spark);
   }
 
   /** Fire one shot from `muzzle` along `along` at `face`: `pellets` of them
    *  (a shotgun's), each strayed at random up to `spreadDeg`, with a flash
-   *  `flashSize` metres across (the game sizes it by the gun's damage).
+   *  `flashSize` metres across (the game sizes it by the gun's damage), and a
+   *  tracer round down the first pellet's line flying at `tracerSpeed` m/s.
    *  Returns where each pellet landed. */
-  fire(muzzle: THREE.Vector3, along: THREE.Vector3, spreadDeg: number, face: TargetFace, pellets = 1, flashSize = 0.8): ShotResult[] {
+  fire(muzzle: THREE.Vector3, along: THREE.Vector3, spreadDeg: number, face: TargetFace, pellets = 1, flashSize = 0.8, tracerSpeed = 200): ShotResult[] {
     const count = Math.max(1, Math.min(PELLETS_MAX, Math.round(pellets)));
     // flash: glow, flare and light at the muzzle
     this.flashAge = 0;
@@ -118,6 +124,7 @@ export class ShotFx {
       results.push(result);
       pos.setXYZ(i * 2, muzzle.x, muzzle.y, muzzle.z);
       pos.setXYZ(i * 2 + 1, result.end.x, result.end.y, result.end.z);
+      if (i === 0) this.rounds.launch(muzzle.x, muzzle.y, muzzle.z, result.end.x, result.end.y, result.end.z, tracerSpeed);
       if (result.hitFace) this.addMark(result.end, face);
       else if (result.end.y <= 0.001) {
         this.sparkAge = 0;
@@ -135,8 +142,9 @@ export class ShotFx {
     return this.marks.length;
   }
 
-  /** Age everything by dt seconds of animation and redraw. */
-  update(dt: number): void {
+  /** Age everything by dt seconds of animation and redraw, tracers and lines
+   *  as `look` says. */
+  update(dt: number, look: TracerTune): void {
     this.flashAge += dt;
     this.tracerAge += dt;
     this.sparkAge += dt;
@@ -152,8 +160,10 @@ export class ShotFx {
       (this.flare.material as THREE.MeshBasicMaterial).opacity = flash;
     }
     this.light.intensity = Math.max(0, this.light.intensity - dt * (FLASH_BRIGHTNESS / FLASH_LIGHT_LIFE));
-    this.tracer.visible = this.tracerAge < TRACER_LIFE;
-    if (this.tracer.visible) (this.tracer.material as THREE.LineBasicMaterial).opacity = 1 - this.tracerAge / TRACER_LIFE;
+    this.tracer.visible = this.tracerAge < LINE_LIFE && look.line > 0;
+    // as the game fades a line: a third dimmer each tick
+    if (this.tracer.visible) (this.tracer.material as THREE.LineBasicMaterial).opacity = Math.min(1, look.line / 100) * Math.max(0, 1 - (0.35 * this.tracerAge) / 0.05);
+    this.rounds.update(dt, look);
     this.spark.visible = this.sparkAge < SPARK_LIFE;
     if (this.spark.visible) {
       const life = 1 - this.sparkAge / SPARK_LIFE;
@@ -183,7 +193,8 @@ export class ShotFx {
     this.marks.length = 0;
     this.flashAge = this.tracerAge = this.sparkAge = 99;
     this.light.intensity = 0;
-    this.update(0);
+    this.rounds.clear();
+    this.glow.visible = this.flare.visible = this.tracer.visible = this.spark.visible = false;
   }
 
   private addMark(at: THREE.Vector3, face: TargetFace): void {

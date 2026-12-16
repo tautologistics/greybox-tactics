@@ -21,7 +21,7 @@ import { EVENT_KINDS } from '#theme/content/events.ts';
 import { CHARGE_REMOTE, CHARGE_TIMED, FLASHBANG, FRAG, STICKY_BOMB, cloudRadius, unitById, type Cloud, type Throw } from '../../sim/index.ts';
 import { standY } from '../height.ts';
 import { inSquadSight } from '../visibility.ts';
-import { glowTexture } from './shots.ts';
+import { glowTexture } from './glow.ts';
 import { afterTouch, GRAVITY, type GrenadeTune, hopHeight } from '../animLab/grenadeBounce.ts';
 import { loadTune } from '../animLab/savedTune.ts';
 import { emptyInstances, markInstancesChanged, mm, scratch, type ViewState } from './kit.ts';

@@ -75,6 +75,8 @@ export interface LabGun {
   pellets: number;
   /** The game's muzzle flash size for this gun's damage, metres. */
   flash: number;
+  /** The game's bullet speed for this gun, m/s (its tracers fly at this, slowed). */
+  velocity: number;
   defaults: GunTune;
 }
 
@@ -201,6 +203,7 @@ export const LAB_GUNS: LabGun[] = WEAPONS.filter((w) => LOOKS[w.id]).map((w) => 
     pellets: look.pellets,
     // the game's flash: 0.35 m plus min(0.45, damage / 90)
     flash: 0.35 + Math.min(0.45, w.damage / 90),
+    velocity: w.velocity,
     defaults: {
       kickBack: look.recoil[0],
       muzzleRise: look.recoil[1],

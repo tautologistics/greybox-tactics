@@ -125,6 +125,20 @@ const GROUPS: { title: string; station?: string; sliders: Slider[] }[] = [
     ],
   },
   {
+    // no station of its own: the shooter fires these, and the game draws them the same way
+    title: 'Tracers (every gun, lab and game)',
+    sliders: [
+      num('Speed (% of real)', 'Share of each gun\'s own bullet speed (Tuning > Weapons > Bullet speed) a tracer is drawn flying at; real rounds are too fast to follow on screen. At 25% a rifle round flies at 212 m/s, a pistol\'s at 90.', 1, 100, 1, (t) => t.tracer.speed, (t, v) => (t.tracer.speed = v)),
+      num('Tail length (m)', 'The fading tail behind the round, as the eye keeps seeing a bright point for a moment after it has moved on. After the round lands the tail fades into the landing point.', 0, 20, 0.1, (t) => t.tracer.tail, (t, v) => (t.tracer.tail = v)),
+      num('Tail drop-off', 'How quickly the tail dims from the round back: 1 dims evenly along it; higher keeps only the part near the round bright.', 0.2, 6, 0.1, (t) => t.tracer.fade, (t, v) => (t.tracer.fade = v)),
+      num('Brightness', 'Of the round and its tail (1 = as designed).', 0, 3, 0.05, (t) => t.tracer.brightness, (t, v) => (t.tracer.brightness = v)),
+      num('Round size (m)', 'How big the glowing round is drawn across.', 0, 1, 0.01, (t) => t.tracer.size, (t, v) => (t.tracer.size = v)),
+      num('Light', 'Brightness of the red light the round casts on the ground and walls (0: none). In play the first 8 tracers in flight carry one.', 0, 30, 0.5, (t) => t.tracer.glow, (t, v) => (t.tracer.glow = v)),
+      num('Light reach (m)', 'How far the round\'s light reaches.', 0.5, 15, 0.1, (t) => t.tracer.reach, (t, v) => (t.tracer.reach = v)),
+      num('Shot line (%)', 'Brightness of the faint line drawn for every shot, tracer or not, against full. 0 draws none.', 0, 100, 1, (t) => t.tracer.line, (t, v) => (t.tracer.line = v)),
+    ],
+  },
+  {
     title: 'Corners',
     station: 'Corners',
     sliders: [

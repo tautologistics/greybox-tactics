@@ -88,7 +88,7 @@ describe('animated figures in play', () => {
     const agent = w.units.find((u) => u.kind === AGENT)!;
     issue(w, { t: 'place', what: 'gang', x: agent.x + 14000, y: agent.y });
     issue(w, { t: 'posture', side: 0, level: 2 });
-    const inner = gunfire as unknown as { flashData: Float32Array; nextFlash: number; streakData: Float32Array; nextStreak: number };
+    const inner = gunfire as unknown as { flashData: Float32Array; nextFlash: number; flying: { data: Float32Array; next: number } };
     let checked = 0;
     let lastFlashes = 0;
     play(w, live, 200, () => {
@@ -105,8 +105,9 @@ describe('animated figures in play', () => {
       expect(flash.distanceTo(tip.at)).toBeLessThan(0.001);
       // the gun is up at the shoulder, not at the hips
       expect(tip.at.y).toBeGreaterThan(1.15);
-      const s = ((inner.nextStreak - 1) % 64) * 8;
-      expect(new THREE.Vector3(inner.streakData[s], inner.streakData[s + 1], inner.streakData[s + 2]).distanceTo(tip.at)).toBeLessThan(0.001);
+      const s = ((inner.flying.next - 1) % 64) * 9;
+      const data = inner.flying.data;
+      expect(new THREE.Vector3(data[s], data[s + 1], data[s + 2]).distanceTo(tip.at)).toBeLessThan(0.001);
       checked++;
     });
     expect(checked).toBeGreaterThan(0);
