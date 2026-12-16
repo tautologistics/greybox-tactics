@@ -21,6 +21,15 @@ export function loadTune(): LabTune {
   return tune;
 }
 
+/** Save the lab's settings in this browser; storage can be unavailable (private mode), and then nothing is kept. */
+export function saveTune(tune: LabTune): void {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(tune));
+  } catch {
+    // the lab and the game still work, just without keeping the change
+  }
+}
+
 /** Copy into `into` the values of `from` whose keys and types match, group by group. */
 function mergeKnown(into: Record<string, unknown>, from: Record<string, unknown>): void {
   for (const key of Object.keys(into)) {

@@ -14,7 +14,9 @@ import { LAB_GUNS, labGun } from './labWeapons.ts';
 import { makeStations } from './allStations.ts';
 import { freshTune, heldGun, type LabTune, type Station } from './stations.ts';
 import { WORKINGS_KEY } from './workings.ts';
-import { loadTune, STORE_KEY } from './savedTune.ts';
+import { loadTune, saveTune } from './savedTune.ts';
+import { TUNABLES, displayValue, rawValue, resetOne, setShown } from '../tuning.ts';
+import { saveTuning } from '../settings.ts';
 
 interface Slider {
   label: string;
@@ -24,6 +26,9 @@ interface Slider {
   step: number;
   get(t: LabTune): number;
   set(t: LabTune, v: number): void;
+  /** Put back the built-in value, for a slider that isn't one of the lab's
+   *  own settings (a game tunable); lab settings reset from freshTune(). */
+  reset?(): void;
 }
 
 const spring = (part: 'body' | 'hands', partLabel: string): Slider[] => [
@@ -59,6 +64,29 @@ const spring = (part: 'body' | 'hands', partLabel: string): Slider[] => [
 type MoveKey = 'walk' | 'run' | 'stairs';
 
 const num = (label: string, hint: string, min: number, max: number, step: number, get: (t: LabTune) => number, set: (t: LabTune, v: number) => void): Slider => ({ label, hint, min, max, step, get, set });
+
+/** A slider on one of the game's own tunables (as in the Tuning panel, saved
+ *  with it), so what the lab shows and what play does are one number. */
+const gameNum = (id: string, label: string, hint: string, min: number, max: number, step: number): Slider => {
+  const tunable = TUNABLES.find((t) => t.id === id);
+  if (!tunable) throw new Error(`no tunable ${id}`);
+  return {
+    label,
+    hint,
+    min,
+    max,
+    step,
+    get: () => displayValue(tunable, rawValue(tunable)),
+    set: (_t, v) => {
+      setShown(tunable, v);
+      saveTuning();
+    },
+    reset: () => {
+      resetOne(tunable);
+      saveTuning();
+    },
+  };
+};
 
 /** A section of the standing figure with a length and two diameters. */
 type SectionKey = 'torso' | 'neck' | 'upperArm' | 'forearm' | 'thigh' | 'shin' | 'foot';
@@ -143,11 +171,11 @@ const GROUPS: { title: string; station?: string; sliders: Slider[] }[] = [
     title: 'Corners',
     station: 'Corners',
     sliders: [
-      num('Turn starts (s ahead)', 'How long before a corner, at the Run speed, the turn starts: the game rounds a route corner the same way (TURNS lookAhead). Speed and stride come from Run.', 0, 1, 0.01, (t) => t.corners.lookAhead, (t, v) => (t.corners.lookAhead = v)),
-      num('Most reach (m)', 'The furthest before a corner the turn can start, however fast (TURNS max). Never more than half of either side.', 0, 3, 0.05, (t) => t.corners.max, (t, v) => (t.corners.max = v)),
-      num('Tight-turn shrink', 'For a turn past a right angle, how much the reach shrinks toward a sharp pivot: 1 is the game\'s rule (reach times 1 + cos of the turn), 0 rounds every corner as wide.', 0, 1, 0.05, (t) => t.corners.shrink, (t, v) => (t.corners.shrink = v)),
+      gameNum('TURNS.lookAhead', 'Turn starts (s ahead)', 'How long before a corner, at the Run speed, the turn starts. This is the game\'s own setting (Tuning: Everyone, Movement): people in play round their route corners by it too. Speed and stride come from Run.', 0, 1.5, 0.05),
+      gameNum('TURNS.max', 'Most reach (m)', 'The furthest before a corner the turn can start, however fast. The game\'s own setting, as above. Never more than half of either side.', 0, 3, 0.05),
+      gameNum('TURNS.shrink', 'Tight-turn shrink (%)', 'For a turn past a right angle, how much the reach shrinks toward a sharp pivot: 100 shrinks it to nothing at an about-turn (reach times 1 + cos of the turn), 0 rounds every corner as wide. The game\'s own setting, as above.', 0, 100, 5),
       num('Outside foot out (m)', 'How much wider the foot on the outside of a turn is set down, to push off into it. Full on a turn of half a g sideways, less on gentler ones.', 0, 0.3, 0.01, (t) => t.corners.plant, (t, v) => (t.corners.plant = v)),
-      num('Pivot corners over (°)', 'A corner turning further than this is not rounded: the runner brakes into it and pivots as at the shuttle\'s ends (with the Shuttle run\'s pivot settings), if Run\'s speed is over the shuttle\'s Pivot above. The triangle turns 80°, 130° and 150°.', 90, 180, 5, (t) => t.corners.pivotOver, (t, v) => (t.corners.pivotOver = v)),
+      gameNum('TURNS.pivotOver', 'Pivot corners over (°)', 'A corner turning further than this is not rounded: here the runner brakes into it and pivots as at the shuttle\'s ends (with the Shuttle run\'s pivot settings), if Run\'s speed is over the shuttle\'s Pivot above; in play people go to the corner and turn there. The game\'s own setting, as above. The triangle turns 80°, 130° and 150°.', 90, 180, 5),
     ],
   },
   {
@@ -245,13 +273,7 @@ export function openAnimLab(hooks: LabHooks = {}): void {
   game.lab = true;
   game.paused = true;
   const tune = loadTune();
-  const save = (): void => {
-    try {
-      localStorage.setItem(STORE_KEY, JSON.stringify(tune));
-    } catch {
-      // storage can be unavailable (private mode); the lab still works
-    }
-  };
+  const save = (): void => saveTune(tune);
 
   const root = document.createElement('div');
   root.id = 'animLab';
@@ -495,7 +517,10 @@ export function openAnimLab(hooks: LabHooks = {}): void {
         const defaults = freshTune();
         // the shoot sliders are the held gun's, so reset that gun's
         defaults.shoot.gun = tune.shoot.gun;
-        for (const s of group.sliders) s.set(tune, s.get(defaults));
+        for (const s of group.sliders) {
+          if (s.reset) s.reset();
+          else s.set(tune, s.get(defaults));
+        }
         save();
         build();
         showSpeed();
@@ -518,6 +543,7 @@ export function openAnimLab(hooks: LabHooks = {}): void {
     reset.textContent = 'Reset all';
     reset.addEventListener('click', () => {
       Object.assign(tune, freshTune());
+      for (const group of GROUPS) for (const s of group.sliders) s.reset?.();
       save();
       build();
       showSpeed();

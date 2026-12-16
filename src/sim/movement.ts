@@ -9,7 +9,7 @@ import { hungarian } from './assign.ts';
 import { LEG, type MoveCmd } from './commands.ts';
 import { type Formation, legalizeSlots, placeSlots, slotOffsets } from './formation.ts';
 import { type GameMap, TILE, circleFree, isBlocked, layerAt, nearestWalkable, tileCenter, tileOf } from './map.ts';
-import { dist, idiv, isqrt, normalize, ONE } from './math.ts';
+import { cosDegrees, dist, idiv, isqrt, normalize, ONE } from './math.ts';
 import { findPath, pathLength, smoothPath } from './path.ts';
 import { unitById } from './spawning.ts';
 import { AGENT, AGENT_SPEED, CIVILIAN, legSpeed, setPost, type Unit } from './unit.ts';
@@ -324,13 +324,14 @@ export function holdLegAt(unit: Unit, i: number): number {
 /**
  * How far before a corner to start turning, mm: the distance covered in
  * TURNS.lookAhead ticks at the unit's speed, capped at TURNS.max; the full
- * amount for a right angle or less, shrinking to nothing as the turn closes
- * to a U-turn (a sharp turn about is a different move: a plant and push-off,
- * not a curve). `cos` is the cosine of the turn, scaled by ONE.
+ * amount for a right angle or less, shrinking as the turn closes toward a
+ * U-turn by TURNS.shrink percent of (1 + cos turn) (a sharp turn about is a
+ * different move: a plant and push-off, not a curve). `cos` is the cosine of
+ * the turn, scaled by ONE. The animation lab's Corners loop uses the same rule.
  */
 export function turnReach(unit: Unit, cos: number): number {
   const reach = Math.min(TURNS.max, unit.speed * TURNS.lookAhead);
-  return cos >= 0 ? reach : idiv(reach * (ONE + cos), ONE);
+  return cos >= 0 ? reach : idiv(reach * (100 * ONE + TURNS.shrink * cos), 100 * ONE);
 }
 
 /** Street level with no stairs or deck over it: where a corner can be cut
@@ -379,6 +380,8 @@ function roundCorner(
   const cross = idiv(ix * oy - iy * ox, ONE);
   // nearly straight on: nothing to round
   if (Math.abs(cross) < 20 && cos > 0) return 0;
+  // too sharp to curve round (TURNS.pivotOver): turned at the corner
+  if (cos < cosDegrees(TURNS.pivotOver)) return 0;
   // each corner may use up to half of the stretches either side of it, so
   // two curves never overlap
   const reach = Math.min(turnReach(unit, cos), idiv(inLength, 2), idiv(outLength, 2));

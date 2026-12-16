@@ -20,10 +20,24 @@ export const SPEED_RAMP = {
   slowDown: 8,
 };
 
+/**
+ * The animation lab's Corners loop and the game read these same numbers, so
+ * a corner tuned in the lab is the corner people run in play (Chris,
+ * 2026-12-16: "There shouldn't be any gap"). Values are Chris's lab tuning.
+ */
 export const TURNS = {
   /** Ticks of travel ahead of a corner at which the turn starts: at 4.4 m/s
-   *  (220 mm a tick) 4 ticks is 0.88 m; at a 1.4 m/s walk, 0.28 m. */
-  lookAhead: 4,
+   *  (220 mm a tick) 12 ticks is 2.6 m, so the cap below holds; at a 1.4 m/s
+   *  walk, 0.84 m. */
+  lookAhead: 12,
   /** Never start a turn further than this before the corner, mm. */
-  max: 900,
+  max: 1950,
+  /** Percent of the extra shrink a turn past a right angle gets: the reach is
+   *  times (1 + shrink × cos turn), so 100 closes it to nothing at an
+   *  about-turn and 0 rounds every corner as wide. */
+  shrink: 70,
+  /** Degrees: a corner turning further than this is not rounded at all. The
+   *  person goes to the corner and turns there; in the lab's Corners loop a
+   *  runner brakes into such a corner and pivots. */
+  pivotOver: 140,
 };

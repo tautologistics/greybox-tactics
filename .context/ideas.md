@@ -154,3 +154,6 @@
 ## 2026-12-16 Rounds that really fly (Chris, later)
 - Each weapon now has a bullet speed (`velocity`), but only tracers use it; hits are settled the tick a gun fires. A later step: a round in the sim that travels at its gun's speed, so slowed time, a target stepping out of the way or cover moving in between could change what it hits. Chris, asked whether to do it now: "For right now, let's put it as a future thing to explore."
 - At real speeds a round crosses 45 m in a tick or two, so it would matter most with slowed game time, fast movers (cars) or much longer ranges. Would need integer flight in the sim, a hash-covered list of rounds in flight, and replays to stay identical.
+
+## 2026-12-16 Throw distance from strength (Chris, later)
+- How far a unit can throw a grenade or other item should depend on the thrower's strength, an attribute that can improve over time. Chris: "not right now ... That could be dealt with later." Today every throw uses the item's own range.

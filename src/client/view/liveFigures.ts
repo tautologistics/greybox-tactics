@@ -44,7 +44,8 @@ import { BODY, type PoseTargets, seatedGrip, type Skeleton } from '../animLab/fi
 import { type GaitTune, type Ground, Walker } from '../animLab/gait.ts';
 import { labGun } from '../animLab/labWeapons.ts';
 import { loadTune } from '../animLab/savedTune.ts';
-import { type LabTune, Station, torso } from '../animLab/stations.ts';
+import { walkToRun } from '../animLab/turns.ts';
+import { easeBank, type LabTune, outsidePlantFor, Station, torso } from '../animLab/stations.ts';
 import { DEATH_PUSH, mapSolids, Ragdoll, type SolidAt } from './ragdoll.ts';
 import { standY } from '../height.ts';
 import type { UnitPose } from './units.ts';
@@ -59,11 +60,6 @@ const LAY_OUT_PER_FRAME = 2;
 /** A body that died out of view falls with this push (m/s), its way turned
  *  by its id so bodies don't all lie the same way. */
 const UNSEEN_PUSH = 1;
-/** Between these speeds (m/s) the legs and arms go from the walk's settings
- *  to the run's by degrees, so speeding up or slowing down never snaps from
- *  one gait to the other (the sim eases people between speeds, SPEED_RAMP). */
-const RUN_BLEND_FROM = 1.9;
-const RUN_BLEND_TO = 3.3;
 /** Below this speed (m/s) the figure stands still. */
 const STILL_BELOW = 0.15;
 /** Height on a target the gun points at: chest height on a person. */
@@ -71,11 +67,6 @@ const AIM_HEIGHT = 1.3;
 /** A jump further than this in one frame (boarding, a new city) puts the
  *  figure straight there instead of springing across. */
 const JUMP = 1.5;
-
-/** How far from walking (0) to running (1) the gait is at this speed. */
-function runMix(speed: number): number {
-  return Math.min(1, Math.max(0, (speed - RUN_BLEND_FROM) / (RUN_BLEND_TO - RUN_BLEND_FROM)));
-}
 
 /** The walk's settings moved `mix` of the way to the run's, number by number. */
 function blendGaits<T extends object>(walk: T, run: T, mix: number): T {
@@ -90,6 +81,12 @@ function blendGaits<T extends object>(walk: T, run: T, mix: number): T {
 }
 /** How the body turns: share of the way to the new heading per second. */
 const TURN_RATE = 10;
+/** How fast the bend it is taking catches up with how its heading turns,
+ *  per second: smooths a sim tick's corner into a curve. */
+const BEND_RATE = 8;
+/** The tightest bend counted, 1 / metres (a quarter-metre radius): tighter
+ *  is turning on the spot, not running a bend. */
+const BEND_MAX = 4;
 /** The body turned this far right of the target for a long gun (left
  *  shoulder forward), and for a pistol held out in both hands. */
 const BLADE = Math.PI / 6;
@@ -178,6 +175,13 @@ class LiveFigure extends Station {
   /** Where it last leaned out to fire from (m, along the ground), for how
    *  much longer (s), and how far out it is now. */
   private readonly leanNow = new THREE.Vector3();
+  /** The bend it is going round (1 / radius, m), eased, and the side the
+   *  bend's centre is on: what it banks into and plants its outside foot
+   *  against, as the lab's Corners loop does. */
+  private bend = 0;
+  private readonly inward = new THREE.Vector3();
+  /** Its tilt into the bend, radians (easeBank). */
+  private bank = 0;
   /** Set once it has died: its limp body, and where the unit lay when it fell. */
   ragdoll: Ragdoll | null = null;
   readonly lyingAt = new THREE.Vector3();
@@ -201,6 +205,8 @@ class LiveFigure extends Station {
       this.speed = 0;
       this.liftNow = drive.lift;
       this.aimNow.copy(drive.aimDir);
+      this.bend = 0;
+      this.bank = 0;
       this.fresh = false;
     }
     if (dt > 0) {
@@ -208,9 +214,18 @@ class LiveFigure extends Station {
       // eased, so a stop-start between sim ticks doesn't stutter the gait
       this.speed += (moved.length() / dt - this.speed) * Math.min(1, dt * 8);
       const want = this.speed > STILL_BELOW && moved.lengthSq() > 1e-8 ? moved.normalize() : drive.facing;
-      this.heading.lerp(want, Math.min(1, dt * TURN_RATE)).setY(0);
-      if (this.heading.lengthSq() < 1e-6) this.heading.copy(want);
-      this.heading.normalize();
+      const was = this.heading.clone();
+      // turn toward it by an angle, not by blending the two directions: a
+      // blend toward the exact opposite way never turns at all, and a unit
+      // doubling back walked backwards with its feet left out in front
+      const apart = Math.atan2(this.heading.z * want.x - this.heading.x * want.z, this.heading.dot(want));
+      this.heading.applyAxisAngle(UP, apart * Math.min(1, dt * TURN_RATE)).setY(0).normalize();
+      // the bend: how fast the heading turns over how fast it goes (turning
+      // left about up is positive, the bend's centre then on its left)
+      const swung = Math.atan2(was.z * this.heading.x - was.x * this.heading.z, was.dot(this.heading));
+      const bend = this.speed > STILL_BELOW ? Math.min(BEND_MAX, Math.abs(swung) / dt / this.speed) : 0;
+      this.bend += (bend - this.bend) * Math.min(1, dt * BEND_RATE);
+      if (Math.abs(swung) > 1e-5) this.inward.crossVectors(this.heading, UP).normalize().multiplyScalar(swung > 0 ? -1 : 1);
     }
     this.last.copy(drive.at);
     if (dt > 0) {
@@ -271,17 +286,27 @@ class LiveFigure extends Station {
   protected targets(dt: number, tune: LabTune): PoseTargets {
     const drive = this.drive!;
     const ground: Ground = { height: drive.floor };
-    const mix = runMix(this.speed);
-    const running = mix >= 0.5;
+    // from the walk's settings to the run's by degrees as the lab's shuttle
+    // does, so speeding up or slowing down never snaps from one gait to the
+    // other (the sim eases people between speeds, SPEED_RAMP)
+    const mix = walkToRun(tune.walk, tune.run, this.speed);
     const g = blendGaits(tune.walk, tune.run, mix);
     const moving = this.speed > STILL_BELOW;
-    // the lab's gait at the speed the unit actually goes: the stride scales
-    // with speed (within reason) so the feet keep up with the ground covered
-    const gait: GaitTune = { ...g, speed: moving ? this.speed : 0, stride: g.stride * Math.min(1.4, Math.max(0.5, this.speed / g.speed)), crouch: g.crouch + this.crouchNow };
+    // The lab's gait at the speed the unit actually goes. The stride shortens
+    // as it slows, but going faster than the blended gait's speed quickens the
+    // steps rather than lengthening them: stretched up to 1.4 times, a walk's
+    // stride at a jog put the feet so far apart that the hips sank deep to
+    // reach them, a dip at every start (Chris, 2026-12-16).
+    const gait: GaitTune = { ...g, speed: moving ? this.speed : 0, stride: g.stride * Math.min(1, Math.max(0.5, this.speed / g.speed)), crouch: g.crouch + this.crouchNow };
     const at = drive.at.clone().add(this.leanNow);
     this.root.set(at.x, at.y, at.z);
     const heading = this.heading;
-    const pelvis = this.walker.update(dt, at.clone(), heading, gait, ground);
+    // round a bend as the lab's Corners loop does: the outside foot set down
+    // wider to push off, and the body tipped into it from the feet up
+    const plant = outsidePlantFor(tune.corners.plant, gait.speed, this.bend);
+    const pelvis = this.walker.update(dt, at.clone(), heading, gait, ground, 0, plant > 0 ? this.inward.clone().negate() : undefined, plant);
+    this.bank = easeBank(this.bank, g.lean, gait.speed, this.bend, dt);
+    pelvis.addScaledVector(this.inward, (pelvis.y - at.y) * Math.tan(this.bank));
     const gun = this.gunId ? labGun(this.gunId) : null;
     const long = gun?.model.stock ?? false;
     // how far the gun is up: `low` 0 put away to 1 at a low ready, `up` 0 low
@@ -295,7 +320,7 @@ class LiveFigure extends Station {
     const body = gun && aimFlat ? look.clone().applyAxisAngle(UP, -(long ? BLADE : BLADE_PISTOL)) : look.clone();
     const right = new THREE.Vector3().crossVectors(body, UP).normalize();
     const lean = gun && aimFlat ? 0.04 * tune.shoot.lean + 0.02 * this.speed : g.lean * (0.04 + 0.035 * this.speed);
-    const [chest, head] = torso(pelvis, body, right, lean, 0);
+    const [chest, head] = torso(pelvis, body, right, lean, this.bank * this.inward.dot(right));
     const base: PoseTargets = {
       pelvis,
       chest,

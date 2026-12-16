@@ -167,12 +167,13 @@ follow-ups; more mission types.
 ## Natural turns (Chris, 2026-12-15)
 - [x] Round off corners: walkers curve from one stretch onto the next instead
   of pivoting on the waypoint, wider when running (decisions 2026-12-15).
-- [ ] Planted outside foot: a change of direction pushes off the foot on the
+- [x] Planted outside foot: a change of direction pushes off the foot on the
   outside of the turn, firmly planted, especially running ("when walking, not
   so much"). Needs the gait (animation lab, live figures) to know a turn is
   coming and which foot is outside.
   Lab done 2026-12-15: the Corners station sets the outside foot wider on
-  each bend (Outside foot out). Still open: the live figures in play.
+  each bend (Outside foot out). Play done 2026-12-16: live figures plant the
+  outside foot and bank into bends with the lab's helpers.
 - [ ] About-turn: past some threshold, doing a 180 means leaning, squatting
   slightly and putting a foot out to push off, the body pivoting as it goes
   back the other way (Chris). Today an about-turn still goes out to the
@@ -181,6 +182,11 @@ follow-ups; more mission types.
   Lab done 2026-12-15: the Shuttle run station brakes, squats, pivots on
   the planted foot and pushes off back (docs/rules/07-play.md). Still open:
   the sim's stop-and-pivot and using that pose on the live figures.
+  2026-12-16: the game now shares the lab's corner values (TURNS) and, like
+  the lab, does not round corners past `TURNS.pivotOver` (140°). Still open in
+  play: braking into those corners and the lab's pivot or stop-turn pose.
+  Chris: "Every animation and the logic that applies in the lab should
+  immediately map to or be applicable to the game itself."
 
 - Decide real-time versus pause or slow motion after playtesting (2026-12-13:
   pause or slow on first contact is in, default pause; see decisions).

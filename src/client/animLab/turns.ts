@@ -11,6 +11,8 @@ import * as THREE from 'three';
 import { BODY, type PoseTargets } from './figure.ts';
 import { type GaitTune, type Ground, Walker } from './gait.ts';
 import { catchOf, PivotTurn, PUSH_SPEED, smooth, StopTurn } from './pivot.ts';
+import { TURNS } from '#theme/content/movement.ts';
+import { TICK_HZ } from '../../sim/unit.ts';
 import { type LabTune, LoopStation, type LoopPath, type MoveTune, type PathPoint, Station, swingingHands, torso } from './stations.ts';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -139,8 +141,9 @@ export class CornerPath implements LoopPath {
  *  Pivot corners over are pivots instead, when running faster than the
  *  shuttle's Pivot above. */
 export function roundingFor(tune: LabTune, speed: number): Rounding {
-  const pivotOver = speed > tune.shuttle.pivotAbove ? (tune.corners.pivotOver * Math.PI) / 180 : undefined;
-  return { reach: Math.min(tune.corners.max, speed * tune.corners.lookAhead), shrink: tune.corners.shrink, pivotOver };
+  const pivotOver = speed > tune.shuttle.pivotAbove ? (TURNS.pivotOver * Math.PI) / 180 : undefined;
+  // the game's own corner rule, in metres and seconds (TURNS is mm and ticks)
+  return { reach: Math.min(TURNS.max / 1000, speed * (TURNS.lookAhead / TICK_HZ)), shrink: TURNS.shrink / 100, pivotOver };
 }
 
 /** Runs round the triangle at the Run settings, rounding its corners, and
@@ -276,11 +279,18 @@ const BACK_ON_LINE = 0.6;
 const BRAKE_LEAN = 0.1;
 const PUSH_LEAN = 0.3;
 
+/** How far from the Walk settings (0) to the Run settings (1) a figure going
+ *  at `speed` (m/s) is: none at Walk's speed, all at Run's, easing in and out
+ *  between. The lab's shuttle and the figures in play both blend by this. */
+export function walkToRun(walk: MoveTune, run: MoveTune, speed: number): number {
+  return smooth((speed - walk.speed) / Math.max(0.1, run.speed - walk.speed));
+}
+
 /** The gait at `speed`: the Walk settings at walking speed, the Run settings
  *  at running speed, blended between, with the stride shortening as it slows
  *  so a runner nearly stopped isn't hopping. */
 export function gaitAt(walk: MoveTune, run: MoveTune, speed: number, top: number): MoveTune & { quick: number } {
-  const quick = smooth((speed - walk.speed) / Math.max(0.1, run.speed - walk.speed));
+  const quick = walkToRun(walk, run, speed);
   const mix = (a: number, b: number): number => a + (b - a) * quick;
   const full = mix(walk.stride, run.stride);
   return {

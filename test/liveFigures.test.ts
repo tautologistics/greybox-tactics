@@ -343,4 +343,40 @@ describe('animated figures in play', () => {
     play(w, live, 60);
     expect(Math.abs(stood.x - fig.figure.lastSkeleton!.chest.x)).toBeLessThan(0.1);
   });
+
+  it('starts from a stop into a run without the hips sinking into a deep knee bend', () => {
+    // a walk's stride stretched to a jog put the feet so far apart the hips
+    // sank to 0.58 m at 2.4 m/s (Chris, 2026-12-16); the walk's own hip height
+    // is about 0.95 m and the run's, crouched, about 0.82 m
+    const w = range();
+    const live = new LiveFigures(new THREE.Scene());
+    const agents = w.units.filter((u) => u.kind === AGENT);
+    const a = agents[0];
+    issue(w, { t: 'move', ids: agents.map((u) => u.id), x: a.x + 20000, y: a.y, formation: 'line', spacing: 1500, together: false, run: true });
+    let lowest = Infinity;
+    let fastest = 0;
+    play(w, live, 30, () => {
+      const fig = (live as unknown as { figures: Map<number, { speed: number; figure: { lastSkeleton?: Skeleton } }> }).figures.get(a.id);
+      const pelvis = fig?.figure.lastSkeleton?.pelvis;
+      if (!fig || !pelvis) return;
+      fastest = Math.max(fastest, fig.speed);
+      if (fig.speed > 1.5 && fig.speed < 3) lowest = Math.min(lowest, pelvis.y);
+    });
+    expect(fastest).toBeGreaterThan(4);
+    expect(lowest).toBeGreaterThan(0.84);
+  });
+
+  it('turns round to face the way it goes when it doubles back', () => {
+    const w = range();
+    const live = new LiveFigures(new THREE.Scene());
+    const a = w.units.find((u) => u.kind === AGENT)!;
+    issue(w, { t: 'move', ids: [a.id], x: a.x + 6000, y: a.y, formation: 'line', spacing: 1500, together: false, run: true });
+    play(w, live, 40);
+    issue(w, { t: 'move', ids: [a.id], x: a.x - 6000, y: a.y, formation: 'line', spacing: 1500, together: false, run: true });
+    play(w, live, 30);
+    const fig = (live as unknown as { figures: Map<number, { heading: THREE.Vector3 }> }).figures.get(a.id)!;
+    // the sim's x is the view's x: heading back the way it came
+    expect(fig.heading.x).toBeLessThan(-0.9);
+  });
 });
+

@@ -45,6 +45,8 @@ import {
   capacityOf,
   layerAt,
   isqrt,
+  cosDegrees,
+  ONE,
   issue,
   legalizeSlots,
   makeReplay,
@@ -107,6 +109,16 @@ describe('math', () => {
     expect(isqrt(0)).toBe(0);
     expect(isqrt(1)).toBe(1);
     expect(isqrt(16)).toBe(4);
+  });
+
+  it('cosDegrees is within 0.2% of the cosine at every whole degree', () => {
+    for (let d = -360; d <= 360; d++) {
+      const want = Math.cos((d * Math.PI) / 180) * ONE;
+      expect(Math.abs(cosDegrees(d) - want)).toBeLessThan(ONE * 0.002 + 1);
+    }
+    expect(cosDegrees(0)).toBe(ONE);
+    expect(cosDegrees(90)).toBe(0);
+    expect(cosDegrees(180)).toBe(-ONE);
   });
 });
 

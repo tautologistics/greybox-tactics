@@ -46,23 +46,14 @@ export interface LabTune {
   walk: MoveTune;
   run: MoveTune;
   stairs: MoveTune;
-  /** The triangle loop's corners, rounded as the game rounds route corners
-   *  (TURNS, src/sim/movement.ts), run at the Run settings. */
+  /** The triangle loop's corners, run at the Run settings. How far ahead the
+   *  turn starts and which corners are too sharp to round are the game's own
+   *  TURNS (read live, not kept here), so the loop and play round corners
+   *  alike. */
   corners: {
-    /** Seconds of travel before the corner at which the turn starts (the
-     *  game's TURNS.lookAhead, 4 ticks). */
-    lookAhead: number;
-    /** Never start the turn further than this before the corner, metres. */
-    max: number;
-    /** How much a turn past a right angle shrinks its rounding: 1 as the
-     *  game does (to nothing at an about-turn), 0 not at all. */
-    shrink: number;
     /** How far the foot on the outside of a hard turn is set out wider,
      *  metres: it plants to push off into the turn. */
     plant: number;
-    /** Corners turning further than this (degrees) are pivots (as at the
-     *  shuttle's ends) when running faster than the shuttle's Pivot above. */
-    pivotOver: number;
   };
   /** The shuttle run: there and back along a line. */
   shuttle: {
@@ -149,7 +140,7 @@ export const LAB_DEFAULTS: LabTune = {
   walk: { speed: 1.4, stride: 0.7, duty: 0.62, lift: 0.06, bob: 0.025, kick: 0.5, reach: 0.12, crouch: 0.02, footLoop: 1, hipLead: 0.05, ...UPPER },
   run: { speed: 4.2, stride: 1.15, duty: 0.34, lift: 0.11, bob: 0.055, kick: 1.4, reach: 0.13, crouch: 0.15, footLoop: 1.9, hipLead: 0.12, ...UPPER, lean: 1.4, armLoop: 0.7 },
   stairs: { speed: 1.3, stride: 0.7, duty: 0.62, lift: 0.14, bob: 0.055, kick: 0.4, reach: 0.1, crouch: 0.03, footLoop: 1, hipLead: 0.05, ...UPPER, lean: 1.25 },
-  corners: { lookAhead: 0.62, max: 1.95, shrink: 0.7, plant: 0.19, pivotOver: 140 },
+  corners: { plant: 0.19 },
   shuttle: { length: 7, top: 4.2, pivotAbove: 2.5, catchFrom: 3.5, accel: 0.8, brake: 2.7, pivot: 0.75, stepOut: 0.65, squat: 0.11, lean: 1.65, ease: 0.35 },
   shape: SHAPE_TUNED,
   grenade: GRENADE_DEFAULTS,
@@ -396,6 +387,27 @@ const CORNER_LEAN = 0.35;
 /** Seconds for the tilt into and out of a bend to mostly settle. */
 const BANK_EASE = 0.3;
 
+/**
+ * Banking: on a bend the whole body tips toward the bend's centre from the
+ * feet up. The angle comes from physics, the one that balances the turn
+ * (tan = v^2 / (g r)), scaled to a third because a full balancing lean looked
+ * far too much. It eases in and out over about a third of a second instead of
+ * snapping, because a bend starts and ends abruptly. Returns the new bank
+ * (radians) from the last one; `turn` is the bend's curvature (1 / radius, m),
+ * `lean` the gait's lean setting. The lab's loops and the figures in play
+ * both bank by this.
+ */
+export function easeBank(bank: number, lean: number, speed: number, turn: number, dt: number): number {
+  const target = lean * CORNER_LEAN * Math.atan((speed * speed * turn) / 9.8);
+  return bank + (target - bank) * (1 - Math.exp(-dt / BANK_EASE));
+}
+
+/** How much wider (m) the foot on the outside of a bend is set down, out of
+ *  `most`: full at half a g sideways, less on gentler bends. Lab and play alike. */
+export function outsidePlantFor(most: number, speed: number, turn: number): number {
+  return turn > 0 ? most * Math.min(1, (speed * speed * turn) / 4.9) : 0;
+}
+
 /** How a loop station adjusts its gait and body at a point of its loop. */
 interface Pace {
   speed: number;
@@ -484,17 +496,11 @@ export class LoopStation extends Station {
     // and descent by several centimetres, the feet left hanging short.
     this.root.set(pos.x, this.ground.bodyHeight ? this.ground.bodyHeight(pos.x, pos.z) : 0, pos.z);
     // the outside foot of a hard turn plants wider, more the harder the turn
-    // (full at half a g sideways)
-    const plant = turn > 0 ? this.outsidePlant(labTune) * Math.min(1, (gait.speed * gait.speed * turn) / 4.9) : 0;
+    const plant = outsidePlantFor(this.outsidePlant(labTune), gait.speed, turn);
     const pelvis = this.walker.update(dt, pos, heading, gait, this.ground, pace.lead, plant > 0 ? inward.clone().negate() : undefined, plant);
     const right = new THREE.Vector3().crossVectors(heading, UP).normalize();
-    // Banking: on a bend the whole body tips toward the bend's centre from the
-    // feet up. The angle comes from physics, the one that balances the turn
-    // (tan = v^2 / (g r)), scaled to a third because a full balancing lean
-    // looked far too much. It eases in and out over about a third of a second
-    // instead of snapping, because the bend starts and ends abruptly.
-    const target = tune.lean * CORNER_LEAN * Math.atan((gait.speed * gait.speed * turn) / 9.8);
-    this.bank += (target - this.bank) * (1 - Math.exp(-dt / BANK_EASE));
+    // tip into the bend (easeBank)
+    this.bank = easeBank(this.bank, tune.lean, gait.speed, turn, dt);
     const bank = this.bank;
     // `inward` is zero on straights, so the side to tip to is kept from the bend
     if (turn > 0) this.inward.copy(inward);

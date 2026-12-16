@@ -18,6 +18,7 @@ import { newWorld } from './worldSetup.ts';
 import { setPaused, buildSquadChips, refreshButtons } from './controls.ts';
 import { agentList } from './selection.ts';
 import { changes } from './tuning.ts';
+import { loadTune, saveTune } from './animLab/savedTune.ts';
 
 export function syncSettingsForm(): void {
   ($('sLeftMove') as HTMLInputElement).checked = settings.leftMove;
@@ -53,6 +54,8 @@ export function syncSettingsForm(): void {
   ($('sMiniLarge') as HTMLInputElement).checked = settings.miniLarge;
   ($('sAnimFigures') as HTMLInputElement).checked = settings.animFigures;
   ($('sTracers') as HTMLInputElement).checked = settings.tracers;
+  // the lab keeps this switch with its own settings, so the two can't disagree
+  ($('sWorkings') as HTMLInputElement).checked = loadTune().showWorkings;
   ($('sTracerEvery') as HTMLInputElement).value = String(settings.tracerEvery);
   ($('sSeed') as HTMLInputElement).value = String(settings.seed);
   ($('sLevel') as HTMLInputElement).value = String(settings.level);
@@ -217,6 +220,12 @@ export function setupSettingsSheet(): void {
   bindCheck('sMiniLarge', 'miniLarge', () => sizeMinimap());
   bindCheck('sAnimFigures', 'animFigures');
   bindCheck('sTracers', 'tracers');
+  $('sWorkings').addEventListener('change', (event) => {
+    const tune = loadTune();
+    tune.showWorkings = (event.target as HTMLInputElement).checked;
+    saveTune(tune);
+    scene.reloadFigureTune();
+  });
   $('sTracerEvery').addEventListener('change', (event) => {
     const every = Math.round(Number((event.target as HTMLInputElement).value));
     settings.tracerEvery = Math.max(1, Math.min(20, every || 1));

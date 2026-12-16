@@ -33,6 +33,19 @@ export function dist(ax: number, ay: number, bx: number, by: number): number {
   return isqrt(dx * dx + dy * dy);
 }
 
+/**
+ * The cosine of a whole number of degrees, scaled by ONE, by Bhaskara I's
+ * rational approximation (within about 0.002 of the true value): integer
+ * arithmetic only, so every machine gets the same answer.
+ */
+export function cosDegrees(deg: number): number {
+  let d = Math.abs(deg) % 360;
+  if (d > 180) d = 360 - d;
+  const sign = d > 90 ? -1 : 1;
+  if (d > 90) d = 180 - d;
+  return sign * idiv(ONE * (32400 - 4 * d * d), 32400 + d * d);
+}
+
 export function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
 }

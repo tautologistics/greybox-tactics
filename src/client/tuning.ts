@@ -9,7 +9,7 @@ import { EMS, GANG_BACKUP, VEHICLE } from '#theme/content/vehicles.ts';
 import { CROWD } from '#theme/content/crowd.ts';
 import { SPEED_RAMP, TURNS } from '#theme/content/movement.ts';
 
-export type Unit = 'm' | 's' | 'm/s' | '%' | 'pts' | 'pts/tick' | 'kg' | 'tiles' | 'dm' | 'hp' | '/min' | '°/s' | '';
+export type Unit = 'm' | 's' | 'm/s' | '%' | 'pts' | 'pts/tick' | 'kg' | 'tiles' | 'dm' | 'hp' | '/min' | '°/s' | '°' | '';
 
 export interface Tunable {
   id: string;
@@ -25,8 +25,8 @@ export interface Tunable {
 }
 
 /** Sim units per shown unit. */
-const SCALE: Record<Unit, number> = { m: 1000, s: 20, 'm/s': 50, '%': 1, pts: 1, 'pts/tick': 1, kg: 1, tiles: 1, dm: 1, hp: 1, '/min': 1, '°/s': 1, '': 1 };
-const STEP: Record<Unit, number> = { m: 0.5, s: 0.05, 'm/s': 0.1, '%': 1, pts: 1, 'pts/tick': 1, kg: 1, tiles: 1, dm: 1, hp: 1, '/min': 5, '°/s': 10, '': 1 };
+const SCALE: Record<Unit, number> = { m: 1000, s: 20, 'm/s': 50, '%': 1, pts: 1, 'pts/tick': 1, kg: 1, tiles: 1, dm: 1, hp: 1, '/min': 1, '°/s': 1, '°': 1, '': 1 };
+const STEP: Record<Unit, number> = { m: 0.5, s: 0.05, 'm/s': 0.1, '%': 1, pts: 1, 'pts/tick': 1, kg: 1, tiles: 1, dm: 1, hp: 1, '/min': 5, '°/s': 10, '°': 5, '': 1 };
 
 export const ACTORS = ['Gangs', 'Police', 'Agents', 'Everyone', 'Traffic', 'Weapons'];
 
@@ -252,8 +252,10 @@ addTunable('Everyone', 'Onlookers', 'CROWD', CROWD, 'stay', 's', 'Stay at least'
 addTunable('Everyone', 'Onlookers', 'CROWD', CROWD, 'again', 's', 'Before looking again', 'After looking, how long before the same person comes to look again.');
 addTunable('Everyone', 'Movement', 'SPEED_RAMP', SPEED_RAMP, 'speedUp', 's', 'Standing to a full run in', 'People speed up rather than setting off at full speed: this long from standing to a full run, so a walk is reached sooner. 0 is instant.');
 addTunable('Everyone', 'Movement', 'SPEED_RAMP', SPEED_RAMP, 'slowDown', 's', 'Full run to standing in', 'People slow down rather than stopping dead, starting in time to stop at the end of the route or at a hold point. 0 is instant.');
-addTunable('Everyone', 'Movement', 'TURNS', TURNS, 'lookAhead', 's', 'Start a turn before the corner by', 'People round the corners of their routes: they start curving this long before reaching a corner, at the speed they are going, so runners swing wider than walkers. 0 turns on the spot.');
+addTunable('Everyone', 'Movement', 'TURNS', TURNS, 'lookAhead', 's', 'Start a turn before the corner by', 'People round the corners of their routes: they start curving this long before reaching a corner, at the speed they are going, so runners swing wider than walkers. 0 turns on the spot. The animation lab\'s Corners loop uses this too.');
 addTunable('Everyone', 'Movement', 'TURNS', TURNS, 'max', 'm', 'Never start a turn further out than', 'Caps how far before a corner the curve starts, however fast.');
+addTunable('Everyone', 'Movement', 'TURNS', TURNS, 'shrink', '%', 'Tight turns curve in closer by', 'Past a right angle the curve starts nearer the corner: 100 shrinks it to nothing at an about-turn, 0 rounds every corner as wide.');
+addTunable('Everyone', 'Movement', 'TURNS', TURNS, 'pivotOver', '°', 'Don\'t round corners sharper than', 'A corner turning further than this is not curved round at all: people go to the corner and turn there (in the animation lab a runner pivots there).');
 
 // ---- weapons
 for (const wk of WEAPONS) {
