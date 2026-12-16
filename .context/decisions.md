@@ -1000,3 +1000,7 @@ Chris, asked why police and gangs fought far from the agents: random city events
 - policeFoe(gang member) = shooting at someone (alerted with a living target, gangShooting) or wanted; no longer merely alerted.
 - New event field gangsLook: sirens and alarms don't send gangs to look (sirens used to via fear > 0).
 - A deliberate police-gang war can come later as a mission or story event.
+
+## 2026-12-16 Run: 1.4 m steps, 7 cm knee bend
+Chris found running figures short-stepping and cramped. Run Stride 1.15 → 1.4 m and Knee bend 0.15 → 0.07 m (the lab defaults the game's figures use). Saved lab settings still holding the old defaults take the new ones (savedTune MOVED_DEFAULTS); hand-set values stay. The 12-16 knee-dip test still guards starts from a stop.
+Two gait fixes came with it: on level ground the hips ease down ahead of each landing (40-90% of the swing) to where the leg will reach, as on stairs going down; and a foot handed back by a pivot or stop turn counts as just landed (landAhead NaN → set from where it stands), so the step cycle doesn't jump at the run off. The pivot step-out test's limit is 0.92 of the leg (was 0.9): with hips at 0.89 m even a foot right under them is 0.9 away.
