@@ -23,6 +23,7 @@ import { bodyLook, setBodyLook, setBodyModel } from './animLab/bodyLook.ts';
 import { makeStandIn, type BodyLook } from './animLab/skinnedBody.ts';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import * as THREE from 'three';
 
 export function syncSettingsForm(): void {
@@ -243,7 +244,8 @@ export function setupSettingsSheet(): void {
     const file = (event.target as HTMLInputElement).files?.[0];
     if (!file) return;
     try {
-      const gltf = await new GLTFLoader().parseAsync(await file.arrayBuffer(), '');
+      // meshopt-compressed files (gltf-transform optimize's default) read too
+      const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(await file.arrayBuffer(), '');
       const missing = setBodyModel(gltf.scene, file.name);
       if (missing.length) toast(`${file.name} lacks these bones: ${missing.join(', ')}`);
       else {
