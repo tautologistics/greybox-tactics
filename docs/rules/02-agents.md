@@ -159,7 +159,7 @@ What a move does to each agent on foot:
 - With the hold flag, the leg's end is a hold point: on reaching it the agent stops and waits until released (section 2.7).
 
 Arrive together (when two or more agents got a route):
-- The target time is when the longest remaining route would finish at that agent's pace for its current leg (top speed, or its walk when set to walk; at least 1 tick from now). All of them share it.
+- The target time is when the longest remaining route would finish at that agent's pace for its current leg (top speed, or its walk when set to walk; at least 1 tick from now), plus the time the speed ramp costs it (section 2.5). All of them share it.
 - Every tick, each agent in the group that is walking and not held sets its speed to the remaining distance divided by the ticks left, between 0.8 m/s (40 mm per tick, **hard-coded** src/sim/movement.ts, paceToArriveTogether) and its pace for the leg. Once the target tick is reached, or passed, it goes at that pace.
 - The target time never moves, so pushes and detours correct themselves and nobody waits for a slower unit behind.
 
@@ -180,7 +180,7 @@ Routes (every route an agent takes, whether from an order or its own decision):
 The per-tick route budget limits only civilians (3 wander routes, plus 6 for reactions, per tick; **hard-coded** src/sim/tick.ts, CIV_PATHS_PER_TICK and REACT_PATHS_PER_TICK). Agent routes are never put off, but they count against that budget, so many agent routes in one tick leave fewer for civilians that tick.
 
 Walking, each tick (agents who are not held, not riding and alive):
-- The agent moves up to its current speed in millimetres along its waypoints and can pass several in one tick.
+- The agent moves up to its moving speed in millimetres along its waypoints and can pass several in one tick. The moving speed eases toward its current speed rather than jumping to it (Speeding up and slowing down, below).
 - On reaching the end of a leg marked as a hold point it stops there and waits (section 2.7).
 - Corners are rounded, not pivoted on (everyone on foot, not only agents). Instead of walking to a waypoint and turning there, a walker curves from one stretch onto the next along the arc of a circle that meets the stretch in and the stretch out at the same distance either side of the corner:
   - That distance is the ground covered in `TURNS.lookAhead` ticks at the walker's current speed (4 ticks: 0.88 m running at 4.4 m/s, 0.28 m walking at 1.4 m/s), at most `TURNS.max` (0.9 m) and at most half of either stretch, so two curves never overlap. **Tunable** Tuning > Everyone > Movement.
@@ -190,6 +190,19 @@ Walking, each tick (agents who are not held, not riding and alive):
   - A walker pushed more than 0.25 m off the curve (by someone in the way) walks straight for that step and picks the curve up again once back near it.
 - Facing turns half way each tick: the new facing is the average of the old facing and the direction just moved.
 - The agent's level follows the tile it stands on (roof, ground, raised walkway, stair landing). Civilians stay on the ground whatever tile they cross: their routes never climb.
+
+Speeding up and slowing down (everyone on foot: agents, gang members, officers, civilians; **tunable** Tuning > Everyone > Movement):
+- Each person has a moving speed (`nowSpeed`) as well as the speed it is meant to go at. It is 0 whenever the person is not walking a route, is held, or is dead.
+- Each tick it rises by at most a full run (4.4 m/s, 220 mm per tick) divided by 20 ticks (**tunable** `SPEED_RAMP.speedUp`, "Standing to a full run in", 1 s): 11 mm per tick, so standing to a full run takes 1 s and to a walk (1.4 m/s) about 0.3 s.
+- It falls by at most a full run divided by 8 ticks (**tunable** `SPEED_RAMP.slowDown`, "Full run to standing in", 0.4 s): 28 mm per tick.
+- Slowing down starts in time to stop on the spot: at the end of the route, or at a hold point on it (section 2.7). The speed is capped so that, slowing by the step above every tick, the person covers exactly the ground left, and the last step in is no faster than one slow-down step. Ordinary waypoints and rounded corners do not slow anyone.
+- Either value set to 0 makes that change instant (the old behaviour).
+- The drawn people blend their walk into their run as the speed rises, from 1.9 m/s (all walk) to 3.3 m/s (all run) (**hard-coded** src/client/view/liveFigures.ts, RUN_BLEND_FROM and RUN_BLEND_TO), so there is no sudden change of gait. Faster than about 0.7 s from standing to a full run, the drawn legs can't keep up and the feet slide.
+- Arriving together (section 2.4) allows for it: each agent's time to arrive counts the time lost speeding up from the speed it is moving at now (the difference in speed squared, divided by twice the speed-up step times the pace) and slowing down at the end (the pace divided by twice the slow-down step), plus 1 tick; and while pacing itself every tick, an agent leaves its own braking time (its speed divided by twice the slow-down step) out of the time left, so the faster ones don't come in last. Without the ramp none of this is added.
+
+Why (decisions.md, 2026-12-16 "Speed ramps for people"): Chris asked for "a ramp up and ramp down from stop to walking and walking to running. Pretty much with everything, I don't want to have any actions that are just instantaneous changes in a vector", and on 2026-12-16, "yes, I'd like to work on the speed ramps as well." People used to set off at full speed and stop dead. Cars already sped up and braked (chapter 6).
+
+Code: src/sim/movement.ts rampSpeed, groundToStop, moveUnit; themes/starter/content/movement.ts SPEED_RAMP.
 
 After everyone has moved:
 - People push apart. Any two living people on foot on the same level who overlap are pushed apart along the line between them. Who gives way more: someone standing still counts double, a civilian triple, so idle people and civilians step aside for those walking. Two people on exactly the same spot are nudged apart in a direction worked out from their ids.
@@ -253,7 +266,7 @@ A stance order sets the stance of every listed agent (other kinds are ignored, a
 | fireAtWill | fires at enemies on its own; false holds fire even when shot at | no | yes | yes | **fixed** `STANCES.fireAtWill` (themes/starter/content/combat.ts) |
 | chase | goes after enemies: closes on gang members the squad sees when idle, and bounds toward a target beyond its gun's best range | no | no | yes | **fixed** `STANCES.chase` |
 | seekCover | in a fight, steps into nearby cover when standing in the open | no | yes | yes | **fixed** `STANCES.seekCover` |
-| leash | how far from its post the agent may move on its own, for cover or a shot; 0 is no limit | 5 m | 5 m | none | **tunable** `stance.<id>.leash`, Tuning > Agents > Stances > "(Stance): strays from its spot" |
+| leash | how far from its post the agent may move on its own, for cover or a shot; 0 is no limit | none (never moves on its own) | 5 m | none | **tunable** `stance.<id>.leash` for Engage and Pursue, Tuning > Agents > Stances > "(Stance): strays from its spot"; Covert's is 0 and not in Tuning |
 | runOver | who a driver in this stance runs over (chapter 6) | 0 | 1 | 2 | **tunable** `stance.<id>.runOver`, Tuning > Agents > Stances > "(Stance): runs people over" |
 | carry | how the gun is carried at rest, and so how long before a first shot (chapter 3, Bringing a gun to bear) | put away | low ready | up | **fixed** `STANCES.carry` (themes/starter/content/combat.ts) |
 
@@ -262,7 +275,7 @@ What each stance does in practice:
 - Engage fires at will. On its own it moves only within its leash of its post: into cover when it has a target or has just been hit, and to a spot with a shot when helping a squadmate (sections 2.14, 2.15). With no such spot it stays put.
 - Pursue fires at will and has no leash. When idle it closes on the nearest gang member the squad can see; with a target beyond its gun's best range it bounds forward from cover to cover; it goes to look at enemy gunfire it hears; it helps squadmates by walking straight at their enemy.
 
-The Covert leash is never used: Covert neither seeks cover nor helps, which are the only two uses of the leash, so the "Covert: strays from its spot" tunable has no effect.
+Covert has no leash: it neither seeks cover nor helps, the only two uses of a leash, so it acts like any civilian and Tuning offers no Covert leash. Why (2026-12-16): Chris, "I'd argue that covert agents shouldn't act like anything other than any other civilian."
 
 Why: decisions.md, 2026-12-14 "Covert, Engage, Pursue; agents go back to their post": "Chris: under fire, Ready agents chased and strayed far from where he had put them." The leash comment in combat.ts: "Keeps an agent near where the player put it (Chris, 2026-12-14: agents under fire strayed far from where he had placed them)". fighting.ts: "covert: hold fire even when shot at (Chris, 2026-12-14: a covert agent never answers fire or breaks cover on its own), except at enemies inside an area you were told to guard". The stance replaced the 2026-12-12 Covert/Ready/Aggressive set.
 

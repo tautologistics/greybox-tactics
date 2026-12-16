@@ -14,7 +14,7 @@ import { canHit } from './lineOfFire.ts';
 import { canCarry, setStance, takeDrop } from './loadout.ts';
 import { TILE, nearestWalkable, tileCenter, tileOf } from './map.ts';
 import { dist, idiv } from './math.ts';
-import { applyMove, hurry, remaining, setPace } from './movement.ts';
+import { applyMove, hurry, setPace, ticksToArrive } from './movement.ts';
 import { applyBoard, applyEnter, applyExit, boardSquad, driveCars, stopHere } from './riding.ts';
 import { nextInt } from './rng.ts';
 import { addUnit, unitById } from './spawning.ts';
@@ -412,7 +412,7 @@ export function applyHold(world: World, cmd: HoldCmd): void {
     else orders.set(unit.order, [unit]);
   }
   for (const group of orders.values()) {
-    const ticks = group.reduce((most, person) => Math.max(most, Math.ceil(remaining(person) / person.maxSpeed)), 1);
+    const ticks = group.reduce((most, person) => Math.max(most, ticksToArrive(person, person.maxSpeed)), 1);
     for (const unit of group) unit.arriveBy = world.tick + ticks;
   }
 }

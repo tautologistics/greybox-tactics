@@ -145,6 +145,7 @@ export function awareness(world: World): Awareness {
   for (const unit of world.units) if ((unit.kind === HOSTILE || unit.kind === POLICE) && unit.hp > 0 && unit.alert) hunting.add(unit.group);
   const alive = new Map<number, boolean>();
   for (const unit of world.units) if ((unit.kind === HOSTILE || unit.kind === POLICE) && unit.hp > 0) alive.set(unit.group, unit.kind === POLICE);
+  const anyWanted = wantedLevel(world) > 0;
   for (const heat of world.heat) {
     const group = heat.group;
     if (!heat.meter || !alive.has(group)) continue;
@@ -155,7 +156,15 @@ export function awareness(world: World): Awareness {
     out.group = group;
     out.x = heat.x;
     out.y = heat.y;
-    out.left = level === 2 ? Math.max(0, AWARE.hold - (world.tick - heat.seen)) + Math.ceil((heat.meter - AWARE.know + 1) / AWARE.decay) : 0;
+    if (level === 2) {
+      // the meter starts to drain at whichever comes first: the end of the
+      // memory after last seeing them, or forgetting (coolHeat; police don't
+      // forget while there is a wanted level)
+      let drainAt = heat.seen + AWARE.hold;
+      const police = group >= 1000;
+      if (heat.knownAt !== undefined && !(police && anyWanted)) drainAt = Math.min(drainAt, heat.knownAt + (police ? POLICE_AWARE : AWARE).forget);
+      out.left = Math.max(0, drainAt - world.tick) + Math.ceil((heat.meter - AWARE.know + 1) / AWARE.decay);
+    } else out.left = 0;
     out.police = !!alive.get(group);
   }
   return out;

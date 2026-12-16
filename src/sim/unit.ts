@@ -75,6 +75,8 @@ export interface Unit {
   maxSpeed: number;
   /** Speed for the current order (arrive-together may lower it). */
   speed: number;
+  /** Speed it is actually moving at, mm a tick: eases toward `speed` and down to a stop (SPEED_RAMP). */
+  nowSpeed: number;
   /** Waypoints [x,y,...] in mm. */
   path: number[];
   pathIdx: number;
@@ -178,8 +180,10 @@ export interface Unit {
   reloading: number;
   /** Tick of this unit's last shot or last target (for topping up). */
   busyTick: number;
-  /** Seen firing: police hunt it until this tick. */
+  /** Police hunt it until this tick: it fired on police, or an officer saw it attack. */
   wanted: number;
+  /** It last attacked anyone (shot, grenade, charge, run-over) up to POLICE.wanted before this tick; gangs know a Covert agent until then. */
+  fired: number;
   /** Agents: index into STANCES. */
   stance: number;
   /** Hostiles: 0 patrolling, 1 alerted. */

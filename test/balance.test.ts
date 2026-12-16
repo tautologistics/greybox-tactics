@@ -33,10 +33,13 @@ describe('balance bands', () => {
     expect(rate(named('2 agents vs 1 squad'))).toBeLessThanOrEqual(0.6);
   });
 
-  it('the busy city escalates: stars climb in a two-squad fight', () => {
+  it('the busy city draws the police into a two-squad fight', () => {
+    // a gang fight alone earns no stars (2026-12-16: wanted points come from
+    // firing on police and hurting civilians, not gang members); officers who
+    // come to look and see the shooting still make the agents wanted
     let peak = 0;
     for (let s = 1; s <= 4; s++) peak = Math.max(peak, skirmish(named('2 squads, busy city'), s).wanted);
-    expect(peak).toBeGreaterThanOrEqual(2);
+    expect(peak).toBeGreaterThanOrEqual(1);
   });
 
   it('the presets line up: Forgiving wins more than Hard', () => {

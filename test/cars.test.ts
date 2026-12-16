@@ -173,11 +173,15 @@ describe('running people over', () => {
     expect(spare.t.hp).toBe(spare.t.maxHp);
   });
 
-  it('in Pursue it runs down anyone, and the driver becomes wanted', () => {
+  it('in Pursue it runs down anyone; with no officer to see it, the driver is not wanted', () => {
     const { w, t } = setup(PURSUE, CIVILIAN);
     run(w, 300);
     expect(t.hp).toBeLessThan(t.maxHp);
-    expect(w.units.find((u) => u.kind === AGENT)!.wanted).toBeGreaterThan(0);
+    const driver = w.units.find((u) => u.kind === AGENT)!;
+    // it counts as an attack (gangs know a Covert agent who did it) ...
+    expect(driver.fired).toBeGreaterThan(0);
+    // ... but police make it wanted only when they see it or are run down
+    expect(driver.wanted).toBeLessThan(w.tick);
   });
 });
 

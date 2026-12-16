@@ -928,3 +928,38 @@ Chris (02:06Z): the flash "appears to be emanating from their pelvis instead of 
 ## 2026-12-16 Licences (engine/theme split, phase 3)
 
 Chris (2026-12-16 02:18Z, picking 1 from the list Apache-2.0 / MIT / MPL-2.0): the engine is Apache-2.0. As the split plan set out: everything outside themes/, docs/rules/ and docs/theme-inventory.md is Apache-2.0 (LICENSE, NOTICE); themes/ is PolyForm Noncommercial 1.0.0 (themes/LICENSE.md, with its Required Notice), and theme media and writing, when any exist, CC BY-NC 4.0 in their own folders with a LICENSE file; the rules book and theme inventory are CC BY-NC 4.0 (docs/LICENSE.md) because they describe the starter theme's numbers and reasons, until phase 7 moves the rules book into the theme; COMMERCIAL.md says commercial use of themes or rules book needs a licence. package.json "license": "SEE LICENSE IN README.md". Every .ts/.mjs/.js file in src, tools, test and themes starts with its SPDX-License-Identifier line; themeBoundary.test.ts checks it. The licensor and contact are the GitHub account tautologistics (no personal name or address put in the public repo); Chris confirmed (02:28Z): "Keep tautologistics". Earlier commits were never licensed, so they stay all rights reserved.
+
+## 2026-12-16 Police hear trouble; wanted only for attacks on police or in their sight
+
+Chris (03:30Z): "Alerting police would be good to do, to activity, shots, explosions. I'd even argue more so than gangs or other agents"; "I would also dial down the wanted level unless police are actually fired upon. Or their vehicles."
+- reportTrouble (police.ts) takes the event's hearing range: every squad not leaving whose scene is within `POLICE.scene` or that has an officer on foot within the hear range × `POLICE.hearPct` (100%) stays and is alerted. A new squad is called only if none within `POLICE.scene` heard it. Gangs still hear at 60%.
+- Misses on an officer and Fire here splashes over officers now alert the police squad (before: hits only).
+- noteAttack: every attack by a non-officer (shot, Fire here, frag/flash/sticky throw, charge going off, run-over) sets a new per-unit attack mark `fired` (20 s); wanted is set only if the attack is on police or an officer on foot sees the attacker (policeWitness: within policeReach with a clear line). Hits on officers and damage to police cars always make the source wanted.
+- Gangs recognise a Covert agent by `fired`, not `wanted`, so a shot out of police sight still blows Covert with gangs.
+- Wanted points: hitGang and killGang 0 (were 1 and 4); new `shotOfficer` 2 per shot at an officer (hit or miss) and `hitPoliceCar` 3 per hit on a police car. Civilian and officer hit/kill points unchanged. hitGang, shotOfficer, hitPoliceCar in Tuning.
+- Snapshot: `fired` restores from `wanted` on old saves.
+
+## 2026-12-16 Covert leash dropped
+
+Chris (03:30Z): "covert agents shouldn't act like anything other than any other civilian." Covert never moves on its own, so its leash did nothing; it is 0 and no longer offered in Tuning.
+
+## 2026-12-16 HUD timers follow the rules
+
+The KNOWN countdown (awareness.ts) now starts the drain at the earlier of last-seen + hold or knownAt + forget (police forgetting left out while wanted), matching coolHeat. The WANTED button flashes while any officer targets any living agent, not only a wanted one.
+
+## 2026-12-16 Incident markers hidden where agents can see
+
+Chris (03:30Z): the rings and beams over incidents "just becomes very cluttered ... It's not necessary within direct sight of agents because ... the thing causing it's already visible". syncIncidents (mapMarkers.ts) skips any incident whose true spot is in an agent's sight now, fog on or off. The minimap still shows them.
+
+## 2026-12-16 Speed ramps for people
+
+Chris (earlier): "a ramp up and ramp down from stop to walking and walking to running ... I don't want to have any actions that are just instantaneous changes in a vector"; 03:30Z: "yes, I'd like to work on the speed ramps as well."
+- Units carry `nowSpeed`, eased toward `speed` each tick (movement.ts rampSpeed): up by AGENT_SPEED / `SPEED_RAMP.speedUp` (20 ticks, 1 s), down by AGENT_SPEED / `SPEED_RAMP.slowDown` (8 ticks, 0.4 s). Braking is planned with the discrete k-step formula so the person stops on the route's end or a hold point with a last step ≤ one down step. 0 means instant.
+- Arrive-together allows for the ramp: ticksToArrive adds the time lost speeding up and braking to the target time, and paceToArriveTogether leaves each walker's braking time out of the time left (without it the longest-route agent came in 16 ticks late).
+- speedUp 1 s because faster ramps (0.5 s, 0.7 s) left the drawn feet missing their marks by 0.24 m and 0.11 m.
+- liveFigures blends walk into run from 1.9 to 3.3 m/s (RUN_BLEND_FROM/TO) instead of switching at one speed.
+- test/range.test.ts squad-link test measures with the ramp off: the ramp changes the geometry so that test's seed leaves the other agents idle (open point in docs/rules/09).
+
+## 2026-12-16 Flaky smoke check fixed; corner rounding stays
+
+The pick-up list smoke check marks the drop tiles explored instead of waiting for vision. Chris: "The game corners are fine the way they are, just don't worry about it right now."

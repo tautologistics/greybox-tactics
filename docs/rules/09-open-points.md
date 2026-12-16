@@ -9,16 +9,15 @@ list. Found 2026-12-14.
 
 ## Behaviour that looks unintended (the code may need to change)
 1. **Some live tuning edits don't reach agents on the map.** Stance speed and weapon weight apply only after the agent's next stance order or pickup (ch. 2.2).
-2. **The Covert leash tunable has no effect.** Covert never moves for cover or to help, the only uses of the leash (ch. 2.8).
-3. **Very small and zero damage.** SMG and machine pistol hits on agents always do 1, so the enemy ramp can't change them. A 1-damage hit on someone in a car does 0 (ch. 3 Damage).
-4. **Misses and Fire here alert gangs but not police.** The 2026-12-13 decision says Fire here alerts police too (ch. 3).
-5. **Wanted on every shot.** Any non-officer who fires is wanted, seen or not, even with police off. The help and Tuning text say "seen firing" (ch. 3, ch. 5).
-6. **Stay out posture still allows extra squads** from the wanted level (ch. 5 Police posture).
-7. **Replays ignore tuning,** so a replay made with changed tuning reports a desync (ch. 1 Replays).
-8. **Fog and line of sight disagree from roofs.** Fog uses its own eye height with no slope (ch. 1 Squad sight).
-9. **Hideout count depends on lookouts.** Squads picked for a lookout get no hideout, so the default city has one hideout, not two. The help now says so; whether the setting should mean what it says is open (ch. 7.4).
-10. **HUD hints lag the rules.** The KNOWN countdown ignores police forgetting. The WANTED button flashes only while officers target an agent who is still wanted (ch. 5).
-11. **Smaller points:** lookouts and zone squads keep their hunting speed; `POLICE_HEAT.hitGang` isn't in Tuning; the level 0 and 1 entries of the escalation tables are never read (ch. 4, ch. 5).
+2. **Very small and zero damage.** SMG and machine pistol hits on agents always do 1, so the enemy ramp can't change them. A 1-damage hit on someone in a car does 0 (ch. 3 Damage). Chris (2026-12-16) suggests scaling hit points up about tenfold to give weaker guns room, and damage falling off with distance; both are logged in .context/ideas.md, not built.
+3. **Stay out posture still allows extra squads** from the wanted level (ch. 5 Police posture).
+4. **Replays ignore tuning,** so a replay made with changed tuning reports a desync (ch. 1 Replays).
+5. **Fog and line of sight disagree from roofs.** Fog uses its own eye height with no slope (ch. 1 Squad sight).
+6. **Hideout count depends on lookouts.** Squads picked for a lookout get no hideout, so the default city has one hideout, not two. The help now says so; whether the setting should mean what it says is open (ch. 7.4).
+7. **Squad link with Engage's 5 m leash can leave agents idle.** When an agent helps a squadmate (ch. 2.15) but no spot within its leash has a shot, it stands where it is. With the speed ramp (ch. 2.5) the positions in the squad-link test changed and 3 of 8 seeds left the others idle; the test now measures with the ramp off. Whether a helper should step past its leash, or another rule should move it, is open.
+8. **Smaller points:** lookouts and zone squads keep their hunting speed; the level 0 and 1 entries of the escalation tables are never read (ch. 4, ch. 5).
+
+Fixed on 2026-12-16 (decisions.md, "Police hear trouble; wanted only for attacks on police or in their sight"; "Covert leash dropped"; "HUD timers follow the rules"): the Covert leash that had no effect, misses and Fire here not alerting police, wanted on every shot, the KNOWN countdown ignoring forgetting and the WANTED button flashing only for wanted targets, and `POLICE_HEAT.hitGang` missing from Tuning.
 
 Fixed on 2026-12-15 (decisions.md, "Targets in sight; once-a-second re-pick"): target choice without a sight check, and fast guns re-picking rarely.
 

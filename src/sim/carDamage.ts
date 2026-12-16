@@ -2,10 +2,11 @@
 // Car damage: wrecks, fires and explosions, people bailing out of a burning
 // car, and cars running people over.
 
-import { POLICE_RESPONSE, STANCES } from '#theme/content/combat.ts';
+import { POLICE_HEAT, POLICE_RESPONSE, STANCES } from '#theme/content/combat.ts';
 import { EVENT_KINDS } from '#theme/content/events.ts';
 import { EMS, VEHICLE } from '#theme/content/vehicles.ts';
 import { addEvent } from './civilians.ts';
+import { addWantedPts, noteAttack } from './police.ts';
 import { applyDamage } from './fighting.ts';
 import { TILE, nearestWalkable, tileCenter, tileOf } from './map.ts';
 import { ONE, dist, idiv, normalize } from './math.ts';
@@ -13,7 +14,7 @@ import { clampToMap } from './movement.ts';
 import { stopHere, unloadCar } from './riding.ts';
 import { addUnit, unitById } from './spawning.ts';
 import { AGENT, CIVILIAN, FLEEING, HOSTILE, POLICE, setPost, type Unit } from './unit.ts';
-import { DRIVEN, PARKED, TRAFFIC, type Vehicle, exitSpot, onCar, stamp } from './vehicle.ts';
+import { CAR_POLICE, DRIVEN, PARKED, TRAFFIC, type Vehicle, exitSpot, onCar, stamp } from './vehicle.ts';
 import type { World } from './worldState.ts';
 
 export const EV_FIRE = EVENT_KINDS.findIndex((kind) => kind.id === 'fire');
@@ -32,6 +33,11 @@ export function carDamage(world: World, car: Vehicle, dmg: number, src: Unit | n
   if (car.wreck || dmg <= 0) return;
   car.hp = Math.max(0, car.hp - dmg);
   if (src) car.by = src.id;
+  // firing on a police car is firing on the police
+  if (car.role === CAR_POLICE && src && src.kind !== POLICE) {
+    src.wanted = world.tick + POLICE_RESPONSE.wanted;
+    addWantedPts(world, src, POLICE_HEAT.hitPoliceCar);
+  }
   if (!car.burn && car.hp <= VEHICLE.burnAt) igniteCar(world, car);
 }
 
@@ -156,7 +162,7 @@ export function runOvers(world: World): void {
       unit.x = tileCenter(tx);
       unit.y = tileCenter(ty);
       stopHere(unit);
-      driver.wanted = world.tick + POLICE_RESPONSE.wanted;
+      noteAttack(world, driver, unit.kind === POLICE);
       if (EV_CRASH >= 0) addEvent(world, EV_CRASH, unit.x, unit.y);
       car.speed = idiv(car.speed * VEHICLE.hitKeepPct, 100);
       carDamage(world, car, VEHICLE.hitSelf, null);

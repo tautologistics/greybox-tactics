@@ -16,6 +16,7 @@ import { EV_BOOM, carDamage } from './carDamage.ts';
 import { addEvent } from './civilians.ts';
 import { applyDamage } from './fighting.ts';
 import { floorOf } from './lineOfFire.ts';
+import { noteAttack } from './police.ts';
 import { inBounds, isBlocked, tileCenter, tileOf } from './map.ts';
 import { ONE, dist, idiv, normalize } from './math.ts';
 import { legSpeed, routeUnit } from './movement.ts';
@@ -469,7 +470,7 @@ function afterThrow(world: World, unit: Unit, lx: number, ly: number): void {
     }
   }
   unit.busyTick = world.tick;
-  if (last.kind !== SMOKE_GRENADE && unit.kind !== POLICE) unit.wanted = world.tick + POLICE_RESPONSE.wanted;
+  if (last.kind !== SMOKE_GRENADE) noteAttack(world, unit, false);
 }
 
 /** True if nothing solid (a building, wall, crate or car) stands between a
@@ -616,7 +617,7 @@ export function grenadeStep(world: World): void {
 function chargeBlast(world: World, thrown: Throw): void {
   blast(world, thrown.x, thrown.y, thrown.by, CHARGE);
   const planter = unitById(world, thrown.by);
-  if (planter && planter.kind !== POLICE) planter.wanted = world.tick + POLICE_RESPONSE.wanted;
+  if (planter) noteAttack(world, planter, false);
 }
 
 /**

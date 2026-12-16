@@ -7,7 +7,7 @@
 import { AWARE, BACK_TO_POST, DUTY, GANG, HEIGHT, LOOKOUT, PACE, POLICE_RESPONSE, POLICE_HEAT, GANG_WORD, REACTION, STANCES, SUPPRESS, NERVE, UNIT_TYPES, WEAPONS, ZONE, FIGHT_PACE, ENEMY_RAMP, AIM, SQUAD_LINK, POLICE_AWARE, POLICE_CROWD, GRENADE, SMOKE, FLASH, STICKY, CHARGE, TAKE_COVER } from '#theme/content/combat.ts';
 import { EMS, GANG_BACKUP, VEHICLE } from '#theme/content/vehicles.ts';
 import { CROWD } from '#theme/content/crowd.ts';
-import { TURNS } from '#theme/content/movement.ts';
+import { SPEED_RAMP, TURNS } from '#theme/content/movement.ts';
 
 export type Unit = 'm' | 's' | 'm/s' | '%' | 'pts' | 'pts/tick' | 'kg' | 'tiles' | 'dm' | 'hp' | '/min' | '°/s' | '';
 
@@ -83,13 +83,14 @@ addTunable('Police', 'Response', 'POLICE', POLICE_RESPONSE, 'arriveMin', 'm', 'C
 addTunable('Police', 'Response', 'POLICE', POLICE_RESPONSE, 'arriveMax', 'm', 'Car stops at most', 'And no further than this.');
 addTunable('Police', 'Response', 'POLICE', POLICE_RESPONSE, 'stay', 's', 'Stays on a quiet scene', 'How long a squad looks round a quiet scene before leaving.');
 addTunable('Police', 'Response', 'POLICE', POLICE_RESPONSE, 'scene', 'm', 'Fresh trouble keeps them within', 'New trouble this close to a squad on the scene keeps it there.');
+addTunable('Police', 'Response', 'POLICE', POLICE_RESPONSE, 'hearPct', '%', 'Officers hear trouble within', 'Officers on foot come to look at gunfire, blasts, alarms and run-overs out to this share of how far the noise carries. Gangs hear out to 60%.');
 addTunable('Police', 'Awareness', 'POLICE_AWARE', POLICE_AWARE, 'gainFar', 'pts', 'Suspicion per look, far', 'Meter added per look at a Pursue agent at the edge of sight. Covert agents add nothing. Thresholds and cooling are the gangs\' (Gangs > Awareness).');
 addTunable('Police', 'Awareness', 'POLICE_AWARE', POLICE_AWARE, 'gainNear', 'pts', 'Suspicion per look, close', 'Meter added per look at a Pursue agent right next to them.');
 addTunable('Police', 'Awareness', 'POLICE_AWARE', POLICE_AWARE, 'readyPct', '%', 'Suspicion of Engage agents', 'How suspicious police get of Engage agents, percent of Pursue. 0: carrying openly is no crime.');
 addTunable('Police', 'Awareness', 'POLICE_AWARE', POLICE_AWARE, 'forget', 's', 'Recognition wears off after', 'Once the wanted level is back to 0, police start to forget the agents\' faces this long after they came to know them, even while watching them.');
 addTunable('Police', 'Awareness', 'POLICE_AWARE', POLICE_AWARE, 'covertRecognise', '%', 'Recognises Covert agents within', 'Until it wears off, police recognise a Covert agent they know (and who isn\'t wanted) only this close, percent of the range they would notice them from.');
 addTunable('Police', 'Awareness', 'POLICE_AWARE', POLICE_AWARE, 'distractedPct', '%', 'Sight while distracted', 'An officer working a scene (not hunting anyone, not suspicious of an agent) notices people only this far, percent of its usual range.');
-addTunable('Police', 'Wanted', 'POLICE', POLICE_RESPONSE, 'wanted', 's', 'Wanted for', 'Anyone seen firing is wanted this long. Gangs also recognise a Covert agent who fired within this time.');
+addTunable('Police', 'Wanted', 'POLICE', POLICE_RESPONSE, 'wanted', 's', 'Wanted for', 'Anyone who attacks police, or is seen by police attacking anyone, is wanted this long. Gangs also recognise a Covert agent who attacked anyone within this time.');
 addTunable('Police', 'Wanted', 'POLICE', POLICE_RESPONSE, 'search', 's', 'Gives up the hunt after', 'How long officers hunt a wanted unit they have lost sight of.');
 addTunable('Police', 'Wanted', 'cop', cop, 'spot', 'm', 'Sight range', 'How far an officer notices a wanted agent in Engage stance.');
 addTunable('Police', 'Crowd control', 'POLICE', POLICE_RESPONSE, 'cordon', 'm', 'Cordon radius', 'Officers keep bystanders this far back from a scene.');
@@ -108,6 +109,9 @@ addTunable('Police', 'Wanted level', 'HEAT', POLICE_HEAT, 'killCivilian', 'pts',
 addTunable('Police', 'Wanted level', 'HEAT', POLICE_HEAT, 'hitOfficer', 'pts', 'Points per officer hit', 'Wanted points for each hit on an officer.');
 addTunable('Police', 'Wanted level', 'HEAT', POLICE_HEAT, 'killOfficer', 'pts', 'Points per officer killed', 'Extra wanted points when the hit kills an officer.');
 addTunable('Police', 'Wanted level', 'HEAT', POLICE_HEAT, 'killGang', 'pts', 'Points per gang member killed', 'Extra wanted points for killing a gang member.');
+addTunable('Police', 'Wanted level', 'HEAT', POLICE_HEAT, 'hitGang', 'pts', 'Points per gang member hit', 'Wanted points for each hit on a gang member.');
+addTunable('Police', 'Wanted level', 'HEAT', POLICE_HEAT, 'shotOfficer', 'pts', 'Points per shot at an officer', 'Wanted points for each shot an agent fires at an officer, hit or miss.');
+addTunable('Police', 'Wanted level', 'HEAT', POLICE_HEAT, 'hitPoliceCar', 'pts', 'Points per hit on a police car', 'Wanted points for each hit an agent lands on a police car.');
 addTunable('Police', 'Wanted level', 'HEAT_AT', POLICE_HEAT.at, '2', 'pts', '2 stars at', 'Wanted points that reach 2 stars.');
 addTunable('Police', 'Wanted level', 'HEAT_AT', POLICE_HEAT.at, '3', 'pts', '3 stars at', 'Wanted points that reach 3 stars.');
 addTunable('Police', 'Wanted level', 'HEAT_AT', POLICE_HEAT.at, '4', 'pts', '4 stars at', 'Wanted points that reach 4 stars.');
@@ -134,7 +138,8 @@ for (const st of STANCES) {
   addTunable('Agents', 'Stances', `stance.${st.id}`, st, 'speed', '%', `${st.label}: speed`, `Movement speed in ${st.label} stance, percent of full.`);
   addTunable('Agents', 'Stances', `stance.${st.id}`, st, 'noticed', '%', `${st.label}: noticed from`, `How far enemies notice an agent in ${st.label} stance, percent of their sight range.`);
   addTunable('Agents', 'Stances', `stance.${st.id}`, st, 'runOver', '', `${st.label}: runs people over`, `A driver in ${st.label} stance: 0 stops for anyone, 1 runs down gangs and police, 2 runs down anyone in the way.`);
-  addTunable('Agents', 'Stances', `stance.${st.id}`, st, 'leash', 'm', `${st.label}: strays from its spot`, `How far an agent in ${st.label} stance moves on its own from where you put it, for cover or a shot. 0: no limit.`);
+  // a stance that never moves on its own (Covert) has no leash to tune
+  if (st.seekCover) addTunable('Agents', 'Stances', `stance.${st.id}`, st, 'leash', 'm', `${st.label}: strays from its spot`, `How far an agent in ${st.label} stance moves on its own from where you put it, for cover or a shot. 0: no limit.`);
 }
 const agent = UNIT_TYPES[0];
 addTunable('Agents', 'Senses and fighting', 'agent', agent, 'spot', 'm', 'Closes in on enemies within', 'How far off an agent in Pursue stance goes after an enemy it can see (the eyesight stat adjusts it).');
@@ -245,6 +250,8 @@ addTunable('Everyone', 'Onlookers', 'CROWD', CROWD, 'cap', '', 'Most onlookers',
 addTunable('Everyone', 'Onlookers', 'CROWD', CROWD, 'near', 'm', 'Keep back at least', 'Onlookers stand at least this far off.');
 addTunable('Everyone', 'Onlookers', 'CROWD', CROWD, 'stay', 's', 'Stay at least', 'How long an onlooker stays, at least.');
 addTunable('Everyone', 'Onlookers', 'CROWD', CROWD, 'again', 's', 'Before looking again', 'After looking, how long before the same person comes to look again.');
+addTunable('Everyone', 'Movement', 'SPEED_RAMP', SPEED_RAMP, 'speedUp', 's', 'Standing to a full run in', 'People speed up rather than setting off at full speed: this long from standing to a full run, so a walk is reached sooner. 0 is instant.');
+addTunable('Everyone', 'Movement', 'SPEED_RAMP', SPEED_RAMP, 'slowDown', 's', 'Full run to standing in', 'People slow down rather than stopping dead, starting in time to stop at the end of the route or at a hold point. 0 is instant.');
 addTunable('Everyone', 'Movement', 'TURNS', TURNS, 'lookAhead', 's', 'Start a turn before the corner by', 'People round the corners of their routes: they start curving this long before reaching a corner, at the speed they are going, so runners swing wider than walkers. 0 turns on the spot.');
 addTunable('Everyone', 'Movement', 'TURNS', TURNS, 'max', 'm', 'Never start a turn further out than', 'Caps how far before a corner the curve starts, however fast.');
 

@@ -224,6 +224,13 @@ export const POLICE_RESPONSE = {
   stay: 900,
   /** Fresh trouble within this distance of a squad on the scene keeps it there. */
   scene: 40000,
+  /**
+   * Officers on foot hear reported trouble (gunfire, blasts, alarms, run-overs)
+   * out to this percent of the event's own hearing range and come to look
+   * (Chris, 2026-12-16: police should react to activity more than gangs, who
+   * hear out to 60%).
+   */
+  hearPct: 100,
   /** Where the car stops: this far from the scene, out of the squad's sight if it can. */
   arriveMin: 30000,
   arriveMax: 55000,
@@ -246,14 +253,22 @@ export const POLICE_RESPONSE = {
  * indexed by the level, 0 to 4.
  */
 export const POLICE_HEAT = {
-  /** Points per hit on a person, by who was hit. */
+  /**
+   * Points per hit on a person, by who was hit. Gang members are worth none
+   * (Chris, 2026-12-16: the wanted level should climb when police or their
+   * cars are fired on, not over gang fights).
+   */
   hitCivilian: 6,
   hitOfficer: 8,
-  hitGang: 1,
+  hitGang: 0,
   /** Points per kill, on top of the hit. */
   killCivilian: 25,
   killOfficer: 40,
-  killGang: 4,
+  killGang: 0,
+  /** Points per shot fired at an officer, hit or miss. */
+  shotOfficer: 2,
+  /** Points per hit an agent lands on a police car. */
+  hitPoliceCar: 3,
   /** Points that reach each level (index 0 is always 0). */
   at: [0, 1, 50, 140, 280],
   /** Most points (so a level can always be shaken off). */
@@ -325,7 +340,9 @@ export interface Stance {
 }
 
 export const STANCES: Stance[] = [
-  { id: 'covert', label: 'Covert', speed: 70, noticed: 45, fireAtWill: false, chase: false, seekCover: false, leash: 5000, runOver: 0, carry: 0 },
+  // Covert's leash is 0 and not in Tuning: it never moves on its own, so a
+  // leash would mean nothing (Chris, 2026-12-16: Covert agents act like any civilian)
+  { id: 'covert', label: 'Covert', speed: 70, noticed: 45, fireAtWill: false, chase: false, seekCover: false, leash: 0, runOver: 0, carry: 0 },
   { id: 'engage', label: 'Engage', speed: 100, noticed: 100, fireAtWill: true, chase: false, seekCover: true, leash: 5000, runOver: 1, carry: 1 },
   { id: 'pursue', label: 'Pursue', speed: 100, noticed: 125, fireAtWill: true, chase: true, seekCover: true, leash: 0, runOver: 2, carry: 2 },
 ];

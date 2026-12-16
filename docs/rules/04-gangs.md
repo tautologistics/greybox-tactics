@@ -185,7 +185,7 @@ For each living agent on foot (not in a car or on a train):
    - it stands in the core of this squad's zone (level 3);
    - it is not in Covert stance;
    - the squad's meter is at or above the "knows" level, 500 (**tunable** `AWARE.know`, Tuning > Gangs > Awareness > "Knows you on sight at"), and, if the squad already knew the agents (it has a known-since time, see Cooling), the agent is within half the reach above, 5.4 m for a Covert agent with the defaults (**tunable** `AWARE.covertRecognise`, Tuning > Gangs > Awareness > "Recognises Covert agents within", 50%). A meter that has just reached 500 by suspicion has no known-since time yet, so it recognises from the usual reach. A Covert agent the squad remembers but who is further than that is skipped altogether: it is neither recognised nor a suspect, so watching from afar does not renew the squad's memory;
-   - it is wanted, which for agents means it fired a shot within the last 20 s (**tunable** `POLICE.wanted`, Tuning > Police > Wanted > "Wanted for"; the same window police use) or became wanted another way, such as running someone over.
+   - it attacked anyone within the last 20 s (its attack mark `fired`, **tunable** `POLICE.wanted`, Tuning > Police > Wanted > "Wanted for"; the same window police use): a shot, a thrown grenade other than smoke, a charge going off or a run-over (chapter 5, Being wanted). This does not need the police to see it. (2026-12-16: before, this went by being wanted, which every shot set; wanted now needs police to be shot at or to see the attack.)
 4. A Covert agent who is not recognised is skipped unless the squad is watchful (has a living lookout, or is the mission's group) or the agent is inside this squad's zone.
 5. Facing: beyond 4 m (**tunable** `GANG.closeNotice`, Tuning > Gangs > Noticing > "Notice all round within"), the hostile sees only a wide arc in front. An agent is out of view when the angle from the hostile's facing is more than about 109.5 degrees either side (cosine below minus one third), so there is a blind wedge of about 141 degrees behind (**hard-coded**, src/sim/gangs.ts, hostileWatch). Within 4 m, facing does not matter.
 6. There must be a clear line of sight (walls, roofs and height are handled by the line-of-sight rules).
@@ -356,11 +356,11 @@ Code: src/sim/awareness.ts coolHeat; recognition and distraction in src/sim/gang
 ## Who gangs shoot
 
 - A gang member only picks targets while alerted.
-- It shoots an agent only if it recognises that agent from where it stands, by the same test as spotting (Noticing agents, step 3): the agent is not Covert, or is wanted (fired within 20 s), or stands in the core of this squad's zone, or the squad's meter is at 500 or more and, for a face the squad already knew, the agent is within the short Covert recognition range (`AWARE.covertRecognise` of the member's reach, which shrinks further while it is distracted). So a remembered Covert agent is not shot at from further than they would be recognised (Chris, 2026-12-14: "Yes, I think so"). Under the Hold fire posture it also needs to be alerted (which it already must be to pick a target).
+- It shoots an agent only if it recognises that agent from where it stands, by the same test as spotting (Noticing agents, step 3): the agent is not Covert, or attacked anyone within 20 s, or stands in the core of this squad's zone, or the squad's meter is at 500 or more and, for a face the squad already knew, the agent is within the short Covert recognition range (`AWARE.covertRecognise` of the member's reach, which shrinks further while it is distracted). So a remembered Covert agent is not shot at from further than they would be recognised (Chris, 2026-12-14: "Yes, I think so"). Under the Hold fire posture it also needs to be alerted (which it already must be to pick a target).
 - It shoots police officers while its own side is fighting them: the gang member is alerted or wanted and police are not corrupt (see Gangs and police).
 - It never shoots civilians or other gang members.
 - Among valid targets in range with a clear line of fire, it scores each as tactics x threat minus (100 - tactics) x distance / 10. Gang tactics is 25 (**tunable** `gang.tactics`, Tuning > Gangs > Fighting > "Target sense"). Target choice is the same for everyone who fights and is covered with combat.
-- A gang member's shots make it wanted for 20 s, like anyone else who is not police.
+- A gang member's attacks make it wanted for 20 s on the same terms as anyone else who is not police: only when the attack is on police or an officer on foot sees it (chapter 5, Being wanted).
 
 So an alerted squad that only heard a noise holds fire on a Covert agent standing in front of it, until the agent is recognised (the squad's meter reaches 500, the agent fires or leaves Covert, or the agent is in the zone's core, which sets the squad off with full knowledge).
 
@@ -447,11 +447,11 @@ Code: src/sim/orders.ts applyCommand (posture); src/sim/awareness.ts alertGroup;
 
 With honest police (**setting** "Settings > Corrupt police: cops side with the gangs against your agents (off: cops and gangs fight once guns are out; next city)" (`settings.corrupt`, default off); **world option** `opts.corrupt`, default off; the testing ground's "Corrupt cops" button toggles the same setting and restarts the setup):
 
-- Police treat a gang member as a foe while it is alerted or wanted (fired within 20 s). The gang member treats officers the same way under the same condition, so an alerted gang and police fight each other.
+- Police treat a gang member as a foe while it is alerted or wanted (attacked police, or was seen attacking, within 20 s). The gang member treats officers the same way under the same condition, so an alerted gang and police fight each other.
 - A police shot that hits or misses a gang member sets that gang's squad off at the officer's position, as struck but without knowing the agents (no meter change).
 - Gang gunfire is a noise like any other: it alerts other gangs in hearing and can bring police (chapter 5).
 - With the police posture "Shoot on sight", police count every gang member as wanted.
-- Agents earn wanted points for hurting gang members, at a lower rate than for civilians or officers (chapter 5).
+- Agents earn no wanted points for hurting gang members (chapter 5, `HEAT.hitGang` and `HEAT.killGang`, both 0).
 
 With corrupt police:
 
@@ -491,7 +491,7 @@ The AWARE button, at the top of the screen, shows the most alarmed squad, gang o
 1. Squads with no living members, or a meter of 0, are skipped.
 2. Level per squad: 3 HUNTED if the meter is at 500 or more and the squad is hunting (any member alerted); 2 KNOWN if at 500 or more and not hunting; 1 SUSPICIOUS if between 1 and 499.
 3. The highest level wins; on a tie, the higher meter; on an equal meter, the first record.
-4. For KNOWN, the seconds shown are the time until Covert agents can pass that squad again: the rest of the 2 s memory plus the time to drain below 500, that is max(0, hold - time since last seen) + ceil((meter - know + 1) / decay) ticks, shown in whole seconds rounded up.
+4. For KNOWN, the seconds shown are the time until Covert agents can pass that squad again: the time until the drain starts plus the time to drain below 500, that is max(0, drainAt - now) + ceil((meter - know + 1) / decay) ticks, shown in whole seconds rounded up. drainAt is the last sighting plus the 2 s memory (`AWARE.hold`), or, when the squad has a `knownAt` mark and is not a police squad while the wanted level is above 0, the earlier of that and `knownAt` plus the forgetting time (`AWARE.forget` for gangs, `POLICE_AWARE.forget` for police). (2026-12-16: before, the forgetting rule was left out and the countdown could be off. Code: awareness.ts awareness.)
 5. Text: "SUSPICIOUS" (the button fills with the meter as a share of 1000), "KNOWN Ns" or "HUNTED", prefixed "POLICE " when the squad is police. The button is hidden at level 0.
 6. The first time it turns SUSPICIOUS, a toast explains it. Tapping it moves the camera to the nearest member of that squad the player can see, or says "They are out of sight".
 

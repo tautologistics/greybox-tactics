@@ -4,9 +4,9 @@ Phase 1 of the engine/theme split (plan: engine-theme-split.md in the project fi
 
 Rule of thumb used: units of measure, the clock, the grid and per-tick work budgets are engine. Every design number (speeds, ranges, damage, timers, odds, counts, names, colours) is theme.
 
-## Content values (themes/starter/content): 59 exports, 489 numbers
+## Content values (themes/starter/content): 60 exports, 494 numbers
 
-58 theme, 1 engine. The engine has no values of its own: the build loads a theme, the starter by default. The ones tagged engine are candidates to move back into engine code.
+59 theme, 1 engine. The engine has no values of its own: the build loads a theme, the starter by default. The ones tagged engine are candidates to move back into engine code.
 
 | Export | File | Shape | Numbers | Tag |
 |---|---|---|---|---|
@@ -44,8 +44,8 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `PICKUP_REACH` | themes/starter/content/combat.ts | number | 1 | theme |
 | `POLICE_AWARE` | themes/starter/content/combat.ts | 6 fields | 6 | theme |
 | `POLICE_CROWD` | themes/starter/content/combat.ts | 6 fields | 6 | theme |
-| `POLICE_HEAT` | themes/starter/content/combat.ts | 16 fields | 54 | theme |
-| `POLICE_RESPONSE` | themes/starter/content/combat.ts | 11 fields | 11 | theme |
+| `POLICE_HEAT` | themes/starter/content/combat.ts | 18 fields | 56 | theme |
+| `POLICE_RESPONSE` | themes/starter/content/combat.ts | 12 fields | 12 | theme |
 | `REACTION` | themes/starter/content/combat.ts | 2 fields | 2 | theme |
 | `SMOKE` | themes/starter/content/combat.ts | 5 fields | 5 | theme |
 | `SQUAD_LINK` | themes/starter/content/combat.ts | 3 fields | 3 | theme |
@@ -60,6 +60,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `ZONE` | themes/starter/content/combat.ts | 9 fields | 9 | theme |
 | `CROWD` | themes/starter/content/crowd.ts | 18 fields | 18 | theme |
 | `EVENT_KINDS` | themes/starter/content/events.ts | list of 6 | 30 | theme |
+| `SPEED_RAMP` | themes/starter/content/movement.ts | 2 fields | 2 | theme |
 | `TURNS` | themes/starter/content/movement.ts | 2 fields | 2 | theme |
 | `EMS` | themes/starter/content/vehicles.ts | 13 fields | 13 | theme |
 | `GANG_BACKUP` | themes/starter/content/vehicles.ts | 3 fields | 3 | theme |
@@ -135,23 +136,24 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 02-agents | 176 | hard-coded | `CLIMB` | src/sim/path.ts | A stair landing links the ground and its roof at a cost of 40, the same as about 4 m of walking ( | theme |
 | 02-agents | 177 | hard-coded | `routeUnit` | src/sim/movement.ts | Path budget: the search gives up after expanding 40,000 tiles for agents, gangs and police (4,000 for civilians) ( | theme |
 | 02-agents | 180 | hard-coded | `CIV_PATHS_PER_TICK` | src/sim/tick.ts | The per-tick route budget limits only civilians (3 wander routes, plus 6 for reactions, per tick; | engine |
-| 02-agents | 198 | hard-coded | `checkProgress` | src/sim/movement.ts | Stuck walkers ( | theme |
-| 02-agents | 253 | fixed | `STANCES.fireAtWill` | - | / fireAtWill / fires at enemies on its own; false holds fire even when shot at / no / yes / yes / | theme |
-| 02-agents | 254 | fixed | `STANCES.chase` | - | / chase / goes after enemies: closes on gang members the squad sees when idle, and bounds toward a target beyond its gun's best range / no / no / y... | theme |
-| 02-agents | 255 | fixed | `STANCES.seekCover` | - | / seekCover / in a fight, steps into nearby cover when standing in the open / no / yes / yes / | theme |
-| 02-agents | 258 | fixed | `STANCES.carry` | - | / carry / how the gun is carried at rest, and so how long before a first shot (chapter 3, Bringing a gun to bear) / put away / low ready / up / | theme |
-| 02-agents | 296 | hard-coded | `DUTY_MIN_R` | src/client/orders.ts | The client always sends a radius: a press and drag sets 2 to 40 m ( | theme |
-| 02-agents | 306 | hard-coded | `applyDuty` | src/sim/orders.ts | On giving: the first agent's post is the walkable tile at the point; each other agent's is one of eight points 1.6 m round it, an eighth of a turn ... | theme |
-| 02-agents | 310 | hard-coded | `dutyThink` | src/sim/squad.ts | With nobody to go after: if more than 1.5 m from its guard point ( | theme |
-| 02-agents | 316 | hard-coded | `dutyThink` | src/sim/squad.ts | Walking on: 3 s after the last fight (**tunable** `DUTY.resume`, Tuning > Agents > Location orders > "Patrol: walks on after"), checked four times ... | theme |
-| 02-agents | 326 | hard-coded | `dropWeapons` | src/sim/loadout.ts | The first lands where the body lies, the others 0.45 m off it, one along each direction of the two map axes ( | theme |
-| 02-agents | 328 | hard-coded | - | - | It is drawn about 0.7 m long, enlarged up to 3 times life but never shrunk ( | theme |
-| 02-agents | 334 | fixed | `PICKUP_REACH` | - | Each tick, after combat, for each living agent on foot, every gun within 1.2 m ( | theme |
-| 02-agents | 349 | hard-coded | `suitability` | src/client/lootPanel.ts | Suitability, in order of weight: the gun fills a range band the agent has nothing in (under 13 m, 13 to 25 m, over 25 m of range), then long guns t... | theme |
-| 02-agents | 373 | hard-coded | - | src/sim/squad.ts | Several steps only run on the agent's own staggered slot: "once a second" means when (tick + agent id) is a multiple of 20, "twice a second" a mult... | theme |
-| 02-agents | 401 | hard-coded | `spotTaken` | src/sim/cover.ts | A spot counts as taken if any other living non-civilian stands within 0.8 m of it, or is walking to a goal within 0.8 m of it ( | theme |
-| 02-agents | 405 | fixed | `COVER_SEEK_TILES` | - | Looks at every walkable tile within 4 tiles each way ( | theme |
-| 02-agents | 419 | fixed | `ADVANCE_TILES` | - | Looks at every walkable tile within 6 tiles each way ( | theme |
+| 02-agents | 200 | hard-coded | `RUN_BLEND_FROM` | src/client/view/liveFigures.ts | The drawn people blend their walk into their run as the speed rises, from 1.9 m/s (all walk) to 3.3 m/s (all run) ( | theme |
+| 02-agents | 211 | hard-coded | `checkProgress` | src/sim/movement.ts | Stuck walkers ( | theme |
+| 02-agents | 266 | fixed | `STANCES.fireAtWill` | - | / fireAtWill / fires at enemies on its own; false holds fire even when shot at / no / yes / yes / | theme |
+| 02-agents | 267 | fixed | `STANCES.chase` | - | / chase / goes after enemies: closes on gang members the squad sees when idle, and bounds toward a target beyond its gun's best range / no / no / y... | theme |
+| 02-agents | 268 | fixed | `STANCES.seekCover` | - | / seekCover / in a fight, steps into nearby cover when standing in the open / no / yes / yes / | theme |
+| 02-agents | 271 | fixed | `STANCES.carry` | - | / carry / how the gun is carried at rest, and so how long before a first shot (chapter 3, Bringing a gun to bear) / put away / low ready / up / | theme |
+| 02-agents | 309 | hard-coded | `DUTY_MIN_R` | src/client/orders.ts | The client always sends a radius: a press and drag sets 2 to 40 m ( | theme |
+| 02-agents | 319 | hard-coded | `applyDuty` | src/sim/orders.ts | On giving: the first agent's post is the walkable tile at the point; each other agent's is one of eight points 1.6 m round it, an eighth of a turn ... | theme |
+| 02-agents | 323 | hard-coded | `dutyThink` | src/sim/squad.ts | With nobody to go after: if more than 1.5 m from its guard point ( | theme |
+| 02-agents | 329 | hard-coded | `dutyThink` | src/sim/squad.ts | Walking on: 3 s after the last fight (**tunable** `DUTY.resume`, Tuning > Agents > Location orders > "Patrol: walks on after"), checked four times ... | theme |
+| 02-agents | 339 | hard-coded | `dropWeapons` | src/sim/loadout.ts | The first lands where the body lies, the others 0.45 m off it, one along each direction of the two map axes ( | theme |
+| 02-agents | 341 | hard-coded | - | - | It is drawn about 0.7 m long, enlarged up to 3 times life but never shrunk ( | theme |
+| 02-agents | 347 | fixed | `PICKUP_REACH` | - | Each tick, after combat, for each living agent on foot, every gun within 1.2 m ( | theme |
+| 02-agents | 362 | hard-coded | `suitability` | src/client/lootPanel.ts | Suitability, in order of weight: the gun fills a range band the agent has nothing in (under 13 m, 13 to 25 m, over 25 m of range), then long guns t... | theme |
+| 02-agents | 386 | hard-coded | - | src/sim/squad.ts | Several steps only run on the agent's own staggered slot: "once a second" means when (tick + agent id) is a multiple of 20, "twice a second" a mult... | theme |
+| 02-agents | 414 | hard-coded | `spotTaken` | src/sim/cover.ts | A spot counts as taken if any other living non-civilian stands within 0.8 m of it, or is walking to a goal within 0.8 m of it ( | theme |
+| 02-agents | 418 | fixed | `COVER_SEEK_TILES` | - | Looks at every walkable tile within 4 tiles each way ( | theme |
+| 02-agents | 432 | fixed | `ADVANCE_TILES` | - | Looks at every walkable tile within 6 tiles each way ( | theme |
 | 03-combat | 13 | hard-coded | `resolveCombat` | src/sim/fighting.ts | Shot records older than 6 ticks (0.3 s) are dropped ( | theme |
 | 03-combat | 18 | hard-coded | `resolveCombat` | src/sim/fighting.ts | If the unit is reloading a gun that is not the one in hand (a top-up of a spare), then every 10 ticks (on ticks where tick + unit id is a multiple ... | theme |
 | 03-combat | 81 | fixed | `STANCES.fireAtWill` | - | An agent with no attack order whose stance does not fire at will (Covert; | theme |
@@ -220,8 +222,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 03-combat | 663 | hard-coded | - | - | Drawing (src/client/view/grenades.ts): a grenade flies on a high arc from the thrower's hand to where it comes down (an underhand toss leaves the h... | theme |
 | 03-combat | 690 | hard-coded | `gunNoise` | src/sim/fighting.ts | Each shot (aimed or at a bare spot) with a gun whose noise kind is not −1 makes a gunfire event at the shooter's position, unless an event of the s... | theme |
 | 03-combat | 700 | hard-coded | `dropWeapons` | src/sim/loadout.ts | Dropped guns lie at the body: the first at the body itself, then 0.45 m east, 0.45 m south, 0.45 m west, 0.45 m north, repeating ( | theme |
-| 03-combat | 728 | fixed | `POLICE_HEAT.hitGang` | - | / Gang member / 1 ( | theme |
-| 03-combat | 730 | fixed | `POLICE_HEAT.cap` | - | The total never goes above 400 ( | theme |
+| 03-combat | 733 | fixed | `POLICE_HEAT.cap` | - | The total never goes above 400 ( | theme |
 | 04-gangs | 24 | hard-coded | `spawnHostiles` | src/sim/spawning.ts | Squads are four strong ( | theme |
 | 04-gangs | 25 | hard-coded | `spawnHostiles` | src/sim/spawning.ts | Each squad stands at a different road crossing at least 45 m from where the agents start ( | theme |
 | 04-gangs | 26 | hard-coded | `spawnHostiles` | src/sim/spawning.ts | Each member starts idle for a random 2 to 12 s (40 to 239 ticks) ( | theme |
@@ -249,35 +250,34 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 04-gangs | 460 | hard-coded | `joinCorruptAllies` | src/sim/gangs.ts | Every 0.5 s (10 ticks, | theme |
 | 04-gangs | 460 | hard-coded | `ALLY_REACH` | src/sim/gangs.ts | Every 0.5 s (10 ticks, **hard-coded**, src/sim/gangs.ts, joinCorruptAllies): for each living, alerted officer or gang member whose target is a livi... | theme |
 | 05-police | 28 | fixed | - | - | / Weapon rotation at wanted level 0 or 1 / pistol, shotgun, pistol / | theme |
-| 05-police | 62 | fixed | - | - | An event kind with the `police` flag brings a squad when it is reported ( | theme |
-| 05-police | 75 | hard-coded | - | src/sim/tick.ts | Reportable sources include agents' and gang members' gunfire, a car exploding, a run-over, the mission's alarm when the target goes down, the rando... | theme |
-| 05-police | 76 | hard-coded | `gunNoise` | src/sim/fighting.ts | Gunfire makes one event per burst and place: no new gunfire event is made if one was made within 12 m in the last 1.5 s (30 ticks) ( | theme |
-| 05-police | 108 | hard-coded | `arrivalTile` | src/sim/police.ts | Up to 48 random tiles in the square around the scene are tried ( | theme |
-| 05-police | 110 | fixed | `RAIL_RIDE.arriveNear` | - | **By train** (only with `opts.arrivals`): if a train on either track still has a stop ahead at a platform within 30 m of the scene ( | theme |
-| 05-police | 112 | hard-coded | `dispatchPolice` | src/sim/police.ts | **On foot** (arrivals off, or neither a train nor a car could be found): the officers appear at the arrival tile, spread about 0.7 m either side ( | theme |
-| 05-police | 112 | hard-coded | `AGENT_SPEED` | src/sim/unit.ts | **On foot** (arrivals off, or neither a train nor a car could be found): the officers appear at the arrival tile, spread about 0.7 m either side (*... | theme |
-| 05-police | 112 | hard-coded | `sendSquad` | src/sim/police.ts | **On foot** (arrivals off, or neither a train nor a car could be found): the officers appear at the arrival tile, spread about 0.7 m either side (*... | theme |
-| 05-police | 114 | hard-coded | `dispatchPolice` | src/sim/police.ts | A scene record is made for the squad: the scene point, its way out (the arrival tile, changed to where the car parks for a car), and its leave time... | theme |
-| 05-police | 138 | fixed | `POLICE_HEAT.hitGang` | - | / Gang member / 1 ( | theme |
-| 05-police | 142 | fixed | `POLICE_HEAT.cap` | - | Points never go above 400 ( | theme |
-| 05-police | 146 | fixed | - | - | Otherwise it is the highest level whose threshold the points reach: 1 star at 1 point ( | theme |
-| 05-police | 170 | fixed | - | - | The level 0 and 1 entries of POLICE_HEAT's squad, max, delay, armour and kit lists are never read for those levels; reinforce for 0 and 1 is read a... | theme |
-| 05-police | 172 | fixed | `POLICE_HEAT.kit` | - | The weapon kits are | theme |
-| 05-police | 188 | hard-coded | `policeThink` | src/sim/police.ts | Each officer on foot looks every 4 ticks (5 times a second, staggered by unit id) ( | theme |
-| 05-police | 216 | fixed | `AWARE.max` | - | Each police squad has an awareness record like a gang's: a meter from 0 to 1000 ( | theme |
-| 05-police | 226 | hard-coded | `policeWatch` | src/sim/police.ts | Beyond 4 m (**tunable** `GANG.closeNotice`, Tuning > Gangs > Noticing > "Notice all round within") it must not be behind the officer: an agent more... | theme |
-| 05-police | 229 | fixed | - | - | Only Pursue agents do ( | theme |
-| 05-police | 231 | hard-coded | `policeWatch` | src/sim/police.ts | The meter is fed at most once every 4 ticks per squad, however many officers are watching ( | theme |
-| 05-police | 324 | hard-coded | `joinCorruptAllies` | src/sim/gangs.ts | Every 10 ticks ( | theme |
-| 05-police | 324 | hard-coded | `ALLY_REACH` | src/sim/gangs.ts | Every 10 ticks (**hard-coded** src/sim/gangs.ts, joinCorruptAllies), each officer or gang member on alert that is targeting a living agent calls in... | theme |
-| 05-police | 352 | hard-coded | `policeThink` | src/sim/police.ts | if its alert clock is more than 15 s old (**tunable** `POLICE.search`, Tuning > Police > Wanted > "Gives up the hunt after"), give up: off alert, b... | theme |
-| 05-police | 352 | hard-coded | - | - | if its alert clock is more than 15 s old (**tunable** `POLICE.search`, Tuning > Police > Wanted > "Gives up the hunt after"), give up: off alert, b... | theme |
-| 05-police | 354 | hard-coded | `policeThink` | src/sim/police.ts | otherwise, every 20 ticks, if more than 2.5 m from its last known point, set off for it ( | theme |
-| 05-police | 378 | hard-coded | `policeThink` | src/sim/police.ts | Count down a pause of 1.5 to 4 s (30 plus a random 0 to 49 ticks, | theme |
-| 05-police | 379 | hard-coded | `sceneTile` | src/sim/police.ts | Then pick a walkable tile 5 to 18 tiles (m) from the scene (up to 16 random tries, | theme |
-| 05-police | 385 | hard-coded | `clearScene` | src/sim/police.ts | The civilian is moved straight away from the scene to a point 19 to 24 m from it (cordon plus 3 m plus 0 to 5 m, chosen per person and squad, | theme |
-| 05-police | 402 | hard-coded | `policeThink` | src/sim/police.ts | The squad is removed when the leader is within 4 m of the way out, or 60 s after the leave time, whichever comes first ( | theme |
-| 05-police | 431 | hard-coded | `PLACED_CAR_FROM` | src/sim/orders.ts | "Police car" sends a police car with 4 officers (at most the car's 4 seats) from about 30 m off ( | theme |
+| 05-police | 63 | fixed | - | - | An event kind with the `police` flag brings a squad when it is reported ( | theme |
+| 05-police | 76 | hard-coded | - | src/sim/tick.ts | Reportable sources include agents' and gang members' gunfire, a car exploding, a run-over, the mission's alarm when the target goes down, the rando... | theme |
+| 05-police | 77 | hard-coded | `gunNoise` | src/sim/fighting.ts | Gunfire makes one event per burst and place: no new gunfire event is made if one was made within 12 m in the last 1.5 s (30 ticks) ( | theme |
+| 05-police | 113 | hard-coded | `arrivalTile` | src/sim/police.ts | Up to 48 random tiles in the square around the scene are tried ( | theme |
+| 05-police | 115 | fixed | `RAIL_RIDE.arriveNear` | - | **By train** (only with `opts.arrivals`): if a train on either track still has a stop ahead at a platform within 30 m of the scene ( | theme |
+| 05-police | 117 | hard-coded | `dispatchPolice` | src/sim/police.ts | **On foot** (arrivals off, or neither a train nor a car could be found): the officers appear at the arrival tile, spread about 0.7 m either side ( | theme |
+| 05-police | 117 | hard-coded | `AGENT_SPEED` | src/sim/unit.ts | **On foot** (arrivals off, or neither a train nor a car could be found): the officers appear at the arrival tile, spread about 0.7 m either side (*... | theme |
+| 05-police | 117 | hard-coded | `sendSquad` | src/sim/police.ts | **On foot** (arrivals off, or neither a train nor a car could be found): the officers appear at the arrival tile, spread about 0.7 m either side (*... | theme |
+| 05-police | 119 | hard-coded | `dispatchPolice` | src/sim/police.ts | A scene record is made for the squad: the scene point, its way out (the arrival tile, changed to where the car parks for a car), and its leave time... | theme |
+| 05-police | 153 | fixed | `POLICE_HEAT.cap` | - | Points never go above 400 ( | theme |
+| 05-police | 157 | fixed | - | - | Otherwise it is the highest level whose threshold the points reach: 1 star at 1 point ( | theme |
+| 05-police | 181 | fixed | - | - | The level 0 and 1 entries of POLICE_HEAT's squad, max, delay, armour and kit lists are never read for those levels; reinforce for 0 and 1 is read a... | theme |
+| 05-police | 183 | fixed | `POLICE_HEAT.kit` | - | The weapon kits are | theme |
+| 05-police | 199 | hard-coded | `policeThink` | src/sim/police.ts | Each officer on foot looks every 4 ticks (5 times a second, staggered by unit id) ( | theme |
+| 05-police | 227 | fixed | `AWARE.max` | - | Each police squad has an awareness record like a gang's: a meter from 0 to 1000 ( | theme |
+| 05-police | 237 | hard-coded | `policeWatch` | src/sim/police.ts | Beyond 4 m (**tunable** `GANG.closeNotice`, Tuning > Gangs > Noticing > "Notice all round within") it must not be behind the officer: an agent more... | theme |
+| 05-police | 240 | fixed | - | - | Only Pursue agents do ( | theme |
+| 05-police | 242 | hard-coded | `policeWatch` | src/sim/police.ts | The meter is fed at most once every 4 ticks per squad, however many officers are watching ( | theme |
+| 05-police | 335 | hard-coded | `joinCorruptAllies` | src/sim/gangs.ts | Every 10 ticks ( | theme |
+| 05-police | 335 | hard-coded | `ALLY_REACH` | src/sim/gangs.ts | Every 10 ticks (**hard-coded** src/sim/gangs.ts, joinCorruptAllies), each officer or gang member on alert that is targeting a living agent calls in... | theme |
+| 05-police | 363 | hard-coded | `policeThink` | src/sim/police.ts | if its alert clock is more than 15 s old (**tunable** `POLICE.search`, Tuning > Police > Wanted > "Gives up the hunt after"), give up: off alert, b... | theme |
+| 05-police | 363 | hard-coded | - | - | if its alert clock is more than 15 s old (**tunable** `POLICE.search`, Tuning > Police > Wanted > "Gives up the hunt after"), give up: off alert, b... | theme |
+| 05-police | 365 | hard-coded | `policeThink` | src/sim/police.ts | otherwise, every 20 ticks, if more than 2.5 m from its last known point, set off for it ( | theme |
+| 05-police | 389 | hard-coded | `policeThink` | src/sim/police.ts | Count down a pause of 1.5 to 4 s (30 plus a random 0 to 49 ticks, | theme |
+| 05-police | 390 | hard-coded | `sceneTile` | src/sim/police.ts | Then pick a walkable tile 5 to 18 tiles (m) from the scene (up to 16 random tries, | theme |
+| 05-police | 396 | hard-coded | `clearScene` | src/sim/police.ts | The civilian is moved straight away from the scene to a point 19 to 24 m from it (cordon plus 3 m plus 0 to 5 m, chosen per person and squad, | theme |
+| 05-police | 413 | hard-coded | `policeThink` | src/sim/police.ts | The squad is removed when the leader is within 4 m of the way out, or 60 s after the leave time, whichever comes first ( | theme |
+| 05-police | 442 | hard-coded | `PLACED_CAR_FROM` | src/sim/orders.ts | "Police car" sends a police car with 4 officers (at most the car's 4 seats) from about 30 m off ( | theme |
 | 06-city | 27 | hard-coded | `CIV_PATHS_PER_TICK` | src/sim/tick.ts | Ordinary walks start only while fewer than 3 searches have run this tick ( | engine |
 | 06-city | 27 | hard-coded | `REACT_PATHS_PER_TICK` | src/sim/tick.ts | Ordinary walks start only while fewer than 3 searches have run this tick (**hard-coded** src/sim/tick.ts, CIV_PATHS_PER_TICK); a reaction (fleeing,... | engine |
 | 06-city | 27 | hard-coded | `routeUnit` | src/sim/movement.ts | Civilians also search a much smaller area per route (4000 nodes against 40000 for everyone else, | theme |
@@ -362,6 +362,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 07-play | 373 | hard-coded | - | src/client/animLab/throwStation.ts | Overhand, it leaves the hand at Throw speed (10 m/s) and Throw angle (30° above level); underhand, the hand swings back low past the hip as the hip... | theme |
 | 07-play | 428 | hard-coded | `MAX_LIVE` | src/client/view/liveFigures.ts | With Settings' Animated figures on (`settings.animFigures`, default on), the living people nearest the point the camera looks at are drawn as the a... | theme |
 | 07-play | 428 | hard-coded | `MAX_BODIES` | - | With Settings' Animated figures on (`settings.animFigures`, default on), the living people nearest the point the camera looks at are drawn as the a... | theme |
+| 07-play | 431 | hard-coded | `RUN_BLEND_FROM`, `RUN_BLEND_TO` | - | Stands where the unit is drawn (its smoothed position) on the floor of its layer, and moves its legs with the lab's walk settings up to 1.9 m/s and... | theme |
 | 07-play | 435 | hard-coded | `BOX_MUZZLE_OUT`, `BOX_MUZZLE_UP` | src/client/view/shots.ts | A shooter drawn as a plain box (beyond the animated figures' limit) has no gun drawn, so its shots start 0.6 m out toward the target and 1.4 m abov... | theme |
 | 07-play | 458 | hard-coded | `finishPointer` | src/client/pointerInput.ts | Pick radius 18 px with a mouse, 34 px on touch, measured to the agent's projected position 0.45 m above where it stands ( | theme |
 | 07-play | 498 | hard-coded | `CAR_TOP` | src/client/orders.ts | A tap on (or within 1.6 m of) a visible gang member or officer throws at that person's feet; otherwise at the first thing under the pointer: a buil... | theme |

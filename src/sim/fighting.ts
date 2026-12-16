@@ -2,7 +2,7 @@
 // Fighting: choosing a target, firing (bursts, cooldowns, suppression),
 // damage, and the tick's combat pass for everyone who carries a gun.
 
-import { AIM, CARRY_AWAY, CARRY_LOW, CARRY_UP, CLIMB_SETTLE, DUTY, ENEMY_RAMP, FIGHT_PACE, NERVE, POLICE_CROWD, POLICE_RESPONSE, SQUAD_LINK, STANCES, SUPPRESS, SWITCH_TICKS, TOPUP_AFTER, WEAPONS } from '#theme/content/combat.ts';
+import { AIM, CARRY_AWAY, CARRY_LOW, CARRY_UP, CLIMB_SETTLE, DUTY, ENEMY_RAMP, FIGHT_PACE, NERVE, POLICE_CROWD, POLICE_HEAT, POLICE_RESPONSE, SQUAD_LINK, STANCES, SUPPRESS, SWITCH_TICKS, TOPUP_AFTER, WEAPONS } from '#theme/content/combat.ts';
 import { RAIL_RIDE, VEHICLE } from '#theme/content/vehicles.ts';
 import { agentSight, alertGroup, hearShot } from './awareness.ts';
 import { carDamage } from './carDamage.ts';
@@ -14,7 +14,7 @@ import { TILE, tileOf } from './map.ts';
 import { ONE, dist, idiv, normalize } from './math.ts';
 import { inZone, zoneTarget } from './mission.ts';
 import { lookFor, peekEvery, pinned } from './nerve.ts';
-import { earnWanted, policeHoldsFire } from './police.ts';
+import { addWantedPts, earnWanted, noteAttack, policeHoldsFire } from './police.ts';
 import { stopHere } from './riding.ts';
 import { nextInt } from './rng.ts';
 import { unitById } from './spawning.ts';
@@ -207,6 +207,7 @@ export function applyDamage(world: World, target: Unit, src: Unit, dmg: number):
   target.hurtTick = world.tick;
   if (target.kind === AGENT) world.squadHurtTick = world.tick;
   if (target.kind === HOSTILE || target.kind === POLICE) alertGroup(world, target.group, src.x, src.y, src.kind === AGENT, true);
+  if (target.kind === POLICE && src.kind !== POLICE) src.wanted = world.tick + POLICE_RESPONSE.wanted;
   if (src.kind === AGENT && world.opts.police) earnWanted(world, target);
   if (target.hp === 0) {
     stopHere(target);
@@ -237,7 +238,8 @@ export function shoot(world: World, unit: Unit, target: Unit): void {
   unit.climbed += wk.climb * 10;
   unit.ammo[unit.weapon]--;
   unit.busyTick = world.tick;
-  if (unit.kind !== POLICE) unit.wanted = world.tick + POLICE_RESPONSE.wanted;
+  noteAttack(world, unit, target.kind === POLICE);
+  if (target.kind === POLICE) addWantedPts(world, unit, POLICE_HEAT.shotOfficer);
   // the round leaves from where the gun is and goes to where the target's body
   // is: either leaning out, if that is how the line is clear
   fireClear(world, unit, target);
@@ -268,7 +270,8 @@ export function shoot(world: World, unit: Unit, target: Unit): void {
   target.supp = Math.min(SUPPRESS.max, target.supp + shotSuppress(wk));
   if (hit) applyDamage(world, target, unit, woundFrom(target, burstGuard(world, target, hitDamage(world, wk, target, unit))));
   else {
-    if (target.kind === HOSTILE) alertGroup(world, target.group, unit.x, unit.y, unit.kind === AGENT, true);
+    // a near miss tells gangs and police alike where the shooter is
+    if (target.kind === HOSTILE || target.kind === POLICE) alertGroup(world, target.group, unit.x, unit.y, unit.kind === AGENT, true);
     // a stray round that lands on a car dents it
     for (const otherCar of world.vehicles) {
       if (otherCar.wreck || otherCar.id === unit.ride || !onCar(otherCar, x1, y1, 200)) continue;
@@ -307,16 +310,19 @@ export function fireAtSpot(world: World, unit: Unit): boolean {
   startShotGap(unit, wk);
   unit.ammo[unit.weapon]--;
   unit.busyTick = world.tick;
-  unit.wanted = world.tick + POLICE_RESPONSE.wanted;
   const sc = DUTY.splash;
   const x1 = unit.dutyX + nextInt(world.rng, sc + 1) - (sc >> 1);
   const y1 = unit.dutyY + nextInt(world.rng, sc + 1) - (sc >> 1);
   world.shots.push({ tick: world.tick, from: unit.id, to: 0, x0: unit.x, y0: unit.y, x1, y1, lx: 0, ly: 0, hit: 0, weapon: unit.weapon });
+  let onPolice = false;
   for (const other of world.units) {
     if (other.hp <= 0 || (other.kind !== HOSTILE && other.kind !== POLICE) || dist(other.x, other.y, x1, y1) > sc) continue;
     other.supp = Math.min(SUPPRESS.max, other.supp + shotSuppress(wk));
-    if (other.kind === HOSTILE) alertGroup(world, other.group, unit.x, unit.y);
+    if (other.kind === POLICE) onPolice = true;
+    alertGroup(world, other.group, unit.x, unit.y);
   }
+  noteAttack(world, unit, onPolice);
+  if (onPolice) addWantedPts(world, unit, POLICE_HEAT.shotOfficer);
   // Fire here on a car: rounds that land on it wear it down until it burns
   for (const car of world.vehicles) {
     if (car.wreck || car.id === unit.ride || !onCar(car, x1, y1, sc >> 1)) continue;

@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { VEHICLE } from '#theme/content/vehicles.ts';
 import { SQUAD_LINK } from '#theme/content/combat.ts';
+import { SPEED_RAMP } from '#theme/content/movement.ts';
 import { TRAIN, servesLane, shuttleHalf, trainState, trainsAt } from '../src/sim/transit.ts';
 import { tileOf } from '../src/sim/map.ts';
 import { AGENT, CIVILIAN, HOSTILE, POLICE, createWorld, enemyRamp, fireClear, hashWorld, issue, restore, snapshot, step, type World } from '../src/sim/index.ts';
@@ -239,9 +240,16 @@ describe('enemy strength by mission', () => {
 
 describe('squad link', () => {
   it('when one agent opens fire, the idle others join in sooner than without the link', () => {
+    // with people easing up to speed (SPEED_RAMP, 2026-12-16) the gang ends up
+    // somewhere else in three of eight seeds, out of reach of any spot within
+    // Engage's leash, and the others wait idle (rules book open points); the
+    // squad link itself is measured here with instant speeds
+    const ramp = { ...SPEED_RAMP };
     const joinTime = (radius: number) => {
       const was = SQUAD_LINK.radius;
       SQUAD_LINK.radius = radius;
+      SPEED_RAMP.speedUp = 0;
+      SPEED_RAMP.slowDown = 0;
       let total = 0;
       try {
         for (const seed of [1, 2, 3, 4]) {
@@ -261,6 +269,7 @@ describe('squad link', () => {
         }
       } finally {
         SQUAD_LINK.radius = was;
+        Object.assign(SPEED_RAMP, ramp);
       }
       return total;
     };

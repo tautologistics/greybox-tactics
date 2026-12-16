@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Police wanted level, and gangs passing word of the squad to each other.
 import { describe, expect, it } from 'vitest';
-import { POLICE_HEAT, GANG_WORD, AWARE } from '#theme/content/combat.ts';
+import { POLICE_HEAT, POLICE_RESPONSE, GANG_WORD, AWARE } from '#theme/content/combat.ts';
 import {
   AGENT,
+  CAR_POLICE,
   HOSTILE,
+  PARKED,
   POLICE,
   createWorld,
+  damageCar,
+  makeVehicle,
   hashWorld,
   heatOf,
   issue,
@@ -27,6 +31,87 @@ const run = (w: World, n: number) => {
 function openMap(w: number, h: number): GameMap {
   return { w, h, seed: 0, blocked: new Uint8Array(w * h), height: new Uint8Array(w * h), spawnX: 1, spawnY: 1 };
 }
+
+/** One agent with a long rifle on open ground, police on but none called in. */
+function shootingRange() {
+  const w = createWorld({ seed: 4, agents: 1, civilians: 0, incidents: false, size: 64, police: true, dispatch: false });
+  w.map = openMap(64, 24);
+  w.vision = makeVision(w.map);
+  const a = w.units.find((u) => u.kind === AGENT)!;
+  a.x = tileCenter(4);
+  a.y = tileCenter(10);
+  a.inv = [2];
+  a.weapon = 2;
+  return { w, a };
+}
+
+describe('who is wanted (2026-12-16: only for firing on police, or in their sight)', () => {
+  it('shooting a gang member with no officer watching makes nobody wanted and earns no stars', () => {
+    const { w, a } = shootingRange();
+    issue(w, { t: 'spawn', kind: HOSTILE, x: tileCenter(14), y: tileCenter(10) });
+    step(w);
+    const h = w.units[w.units.length - 1];
+    issue(w, { t: 'attack', ids: [a.id], target: h.id });
+    run(w, 120);
+    expect(a.wanted).toBeLessThan(w.tick);
+    // gangs still know a Covert agent who fired
+    expect(a.fired).toBeGreaterThan(w.tick);
+    expect(w.wantedPts).toBe(0);
+  });
+
+  it('an officer who sees the shooting makes the shooter wanted', () => {
+    const { w, a } = shootingRange();
+    issue(w, { t: 'spawn', kind: HOSTILE, x: tileCenter(14), y: tileCenter(10) });
+    issue(w, { t: 'spawn', kind: POLICE, x: tileCenter(6), y: tileCenter(14) });
+    step(w);
+    const h = w.units.find((u) => u.kind === HOSTILE)!;
+    issue(w, { t: 'attack', ids: [a.id], target: h.id });
+    run(w, 120);
+    expect(a.wanted).toBeGreaterThan(w.tick);
+  });
+
+  it('a hit on a police car makes the shooter wanted and earns points', () => {
+    const { w, a } = shootingRange();
+    const car = makeVehicle(w.nextVehicle++, tileCenter(20), tileCenter(10), 0, PARKED);
+    car.role = CAR_POLICE;
+    w.vehicles.push(car);
+    damageCar(w, car, 5, a);
+    expect(a.wanted).toBeGreaterThan(w.tick);
+    expect(w.wantedPts).toBe(POLICE_HEAT.hitPoliceCar);
+  });
+});
+
+describe('police hear trouble (2026-12-16)', () => {
+  it('officers on foot come to look at gunfire beyond their scene but within earshot', () => {
+    const { w } = shootingRange();
+    issue(w, { t: 'spawn', kind: POLICE, x: tileCenter(4), y: tileCenter(4) });
+    step(w);
+    const p = w.units[w.units.length - 1];
+    p.group = 1000;
+    const squad = { group: 1000, x: p.x, y: p.y, until: w.tick + 10, exitX: p.x, exitY: p.y, leaving: 0 };
+    w.squads.push(squad);
+    // 56 m off: past the 40 m that counts as their scene, inside gunfire's 70 m
+    issue(w, { t: 'event', kind: 0, x: tileCenter(60), y: tileCenter(4) });
+    step(w);
+    expect(p.alert).toBe(1);
+    expect(p.lastX).toBe(tileCenter(60));
+    expect(squad.until).toBeGreaterThanOrEqual(w.tick + POLICE_RESPONSE.stay - 2);
+  });
+
+  it('a shot that misses an officer puts the squad on alert', () => {
+    const { w, a } = shootingRange();
+    issue(w, { t: 'spawn', kind: POLICE, x: tileCenter(14), y: tileCenter(10) });
+    step(w);
+    const p = w.units[w.units.length - 1];
+    p.group = 1000;
+    p.hp = p.maxHp = 100000;
+    issue(w, { t: 'attack', ids: [a.id], target: p.id });
+    run(w, 200);
+    expect(p.alert).toBe(1);
+    expect(a.wanted).toBeGreaterThan(w.tick);
+    expect(w.wantedPts).toBeGreaterThanOrEqual(POLICE_HEAT.shotOfficer);
+  });
+});
 
 describe('wanted level', () => {
   it('comes from points, and is at least 1 while an agent is wanted', () => {
@@ -59,8 +144,10 @@ describe('wanted level', () => {
     issue(w, { t: 'attack', ids: [a.id], target: p.id });
     run(w, 300);
     expect(p.hp).toBe(0);
-    expect(w.wantedPts).toBe(POLICE_HEAT.hitOfficer + POLICE_HEAT.killOfficer);
-    expect(wantedLevel(w)).toBe(1);
+    // the one shot that hit counts as a shot at an officer too
+    expect(w.wantedPts).toBe(POLICE_HEAT.shotOfficer + POLICE_HEAT.hitOfficer + POLICE_HEAT.killOfficer);
+    // 50 points: one officer shot dead reaches level 2
+    expect(wantedLevel(w)).toBe(2);
   });
 
   it('points drain once nobody has been wanted for a while', () => {

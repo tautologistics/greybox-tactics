@@ -97,7 +97,9 @@ describe('animated figures in play', () => {
       lastFlashes = inner.nextFlash;
       const newest = w.shots[w.shots.length - 1];
       const tip = live.muzzleOf(newest.from);
-      if (newest.from !== agent.id || !tip) return;
+      // any agent's shot: which one fires first shifts with small timing changes
+      const shooter = w.units.find((u) => u.id === newest.from);
+      if (!shooter || shooter.kind !== AGENT || !tip) return;
       const i = ((inner.nextFlash - 1) % 48) * 6;
       const flash = new THREE.Vector3(inner.flashData[i], inner.flashData[i + 1], inner.flashData[i + 2]);
       expect(flash.distanceTo(tip.at)).toBeLessThan(0.001);

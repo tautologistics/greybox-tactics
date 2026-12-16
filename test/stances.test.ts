@@ -100,6 +100,7 @@ describe('stances', () => {
     const { w, a, b, h } = field(COVERT, true);
     h.x = h.postX = tileCenter(20); // in SMG range of both agents
     a.wanted = b.wanted = 1e9; // known: the hostile shoots at them
+    a.fired = b.fired = 1e9; // and the gang knows them for Covert agents who fired
     const spots = [a, b].map((u) => [u.x, u.y]);
     let hurt = false;
     for (let i = 0; i < 300; i++) {

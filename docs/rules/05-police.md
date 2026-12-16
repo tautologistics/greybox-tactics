@@ -37,25 +37,26 @@ Code: content/combat.ts UNIT_TYPES; loadout.ts equipNextWeapon; spawning.ts addU
 
 ## Being wanted (per agent)
 
-Every unit has a wanted time: it is wanted while the current tick is before its `wanted` mark.
+Every unit has a wanted time: it is wanted while the current tick is before its `wanted` mark. Separately, every attack starts an attack mark (`fired`) that gangs go by.
 
-- Firing makes the shooter wanted for 20 s (400 ticks) (**tunable** `POLICE.wanted`, Tuning > Police > Wanted > "Wanted for"). This happens on every shot by anyone who is not an officer (agents and gang members alike), whether or not anyone sees it.
-- A "Fire here" shot into a bare spot makes the agent wanted the same way.
-- An agent driving a car that runs someone over is made wanted for the same 20 s.
-- Police shots never make an officer wanted.
-- Each new shot restarts the 20 s from that tick.
+An attack is a shot at someone, a "Fire here" shot into a bare spot, throwing a frag, flashbang or sticky bomb (not smoke), a charge going off, or an agent's car running someone over. After any attack by someone who is not an officer:
+- The attacker's attack mark runs for 20 s (400 ticks) (**tunable** `POLICE.wanted`, Tuning > Police > Wanted > "Wanted for"), seen or not. Gangs recognise a Covert agent whose attack mark is running (gangs chapter).
+- The attacker is made wanted for the same 20 s only if the attack was on police (a shot at an officer, hit or miss; a "Fire here" shot landing within its splash of an officer; running an officer down), or a living officer on foot can see the attacker at that moment: within that officer's sight reach (the same reach as spotting, below, with the stance's notice factor for an agent and the shorter reach of a distracted officer) and with a clear line.
+- A hit on an officer by anyone not an officer (a grenade or blast too) makes the attacker wanted.
+- Damage to a police car (a hit, a stray round, Fire here, a blast) by anyone not an officer makes them wanted.
+- Police attacks never make an officer wanted.
+- Each new wanted-making attack restarts the 20 s from that tick.
+
+So a fight with a gang out of police sight makes nobody wanted; officers who come to look at the gunfire (How trouble is reported) make the shooters wanted once they see them shooting.
 
 What being wanted does:
 - Police treat a wanted unit as armed and dangerous: they spot it, set off after it and shoot it (see "What police notice" and "Who fights whom").
 - A wanted agent treats every officer as an enemy (see "Who fights whom").
 - While any living agent is wanted, the wanted level is at least 1.
-- Gangs also recognise a Covert agent who is wanted (covered in the gangs chapter).
 
-Unclear from the code: the content comment and the Tuning help say "Anyone seen firing" is wanted; the code makes anyone who fires wanted, seen or not.
+Why (2026-12-16 "Police hear trouble; wanted only for attacks on police or in their sight"): Chris, "I would also dial down the wanted level unless police are actually fired upon. Or their vehicles." Before, every shot by anyone made the shooter wanted, seen or not, though the Tuning help said "seen firing". The attack mark keeps gangs recognising a Covert agent who just fired, which the wanted time used to do. Earlier: "firing any gun makes the shooter `wanted` for 400 ticks; police treat wanted units as enemies and wanted units treat police as enemies" (decisions.md, 2026-12-13 Police). Run-overs make the driver wanted (decisions.md, Cars, 2026-12-13).
 
-Why: "firing any gun makes the shooter `wanted` for 400 ticks; police treat wanted units as enemies and wanted units treat police as enemies" (decisions.md, 2026-12-13 Police). Run-overs make the driver wanted (decisions.md, Cars, 2026-12-13).
-
-Code: fighting.ts shoot, fireAtSpot; carDamage.ts runOvers; police.ts wantedBy.
+Code: police.ts noteAttack, policeWitness, wantedBy; fighting.ts shoot, fireAtSpot, applyDamage; grenades.ts; carDamage.ts carDamage, runOvers.
 
 ## How trouble is reported
 
@@ -77,9 +78,13 @@ Police are called by events, not by sight. An event kind with the `police` flag 
 
 When trouble at a point is reported:
 1. If the police posture is Stay out, nothing happens.
-2. The first police squad on a scene (not already leaving) whose scene point is within 40 m of the trouble (**tunable** `POLICE.scene`, Tuning > Police > Response > "Fresh trouble keeps them within") stays: its leave time becomes at least now + 45 s (`POLICE.stay`, below). If any living officer of that squad is not yet on alert, the whole squad is put on alert and heads for the trouble. No new squad is called.
-3. Otherwise, if a squad is already on its way (a pending dispatch) to a point within that same 40 m, nothing more happens.
-4. Otherwise a new squad is called (next section).
+2. Every police squad on a scene (not already leaving) hears it if its scene point is within 40 m of the trouble (**tunable** `POLICE.scene`, Tuning > Police > Response > "Fresh trouble keeps them within"), or if any of its living officers who is on foot (not in a car or train) is within the event's hearing range times 100% (**tunable** `POLICE.hearPct`, Tuning > Police > Response > "Officers hear trouble within"): 70 m for gunfire, 130 m for an explosion, 55 m for an alarm, 45 m for a run-over (`EVENT_KINDS[i].hear`, chapter 6). Gangs hear the same events out to 60% of that range (chapter 4).
+3. Each squad that hears it stays: its leave time becomes at least now + 45 s (`POLICE.stay`, below). If any living officer of that squad is not yet on alert, the whole squad is put on alert and heads for the trouble.
+4. If any squad within the 40 m heard it, no new squad is called.
+5. Otherwise, if a squad is already on its way (a pending dispatch) to a point within that same 40 m, nothing more happens.
+6. Otherwise a new squad is called (next section), even if a squad further off heard it and is coming to look.
+
+Why (2026-12-16): Chris, "Alerting police would be good to do, to activity, shots, explosions. I'd even argue more so than gangs or other agents." Before, only the first squad whose scene was within 40 m reacted.
 
 Code: civilians.ts addEvent, updateIncidents; fighting.ts gunNoise; police.ts reportTrouble.
 
@@ -135,8 +140,14 @@ Points per hit and per kill (a kill earns the hit points plus the kill points):
 |---|---|---|
 | Civilian | 6 (**tunable** `HEAT.hitCivilian`, Tuning > Police > Wanted level > "Points per civilian hit") | 25 (**tunable** `HEAT.killCivilian`, "Points per civilian killed") |
 | Officer | 8 (**tunable** `HEAT.hitOfficer`, "Points per officer hit") | 40 (**tunable** `HEAT.killOfficer`, "Points per officer killed") |
-| Gang member | 1 (**fixed** `POLICE_HEAT.hitGang`, themes/starter/content/combat.ts) | 4 (**tunable** `HEAT.killGang`, "Points per gang member killed") |
+| Gang member | 0 (**tunable** `HEAT.hitGang`, "Points per gang member hit") | 0 (**tunable** `HEAT.killGang`, "Points per gang member killed") |
 | Another agent | 0 | 0 |
+
+Two more kinds of attack earn points on their own:
+- Each shot an agent fires at an officer, hit or miss, earns 2 (**tunable** `HEAT.shotOfficer`, "Points per shot at an officer"), and a "Fire here" shot landing within its splash of an officer earns the same. A shot that hits also earns the hit points above.
+- Each hit an agent lands on a police car (a shot, a stray round, Fire here or a blast) earns 3 (**tunable** `HEAT.hitPoliceCar`, "Points per hit on a police car").
+
+Why gang members earn nothing (2026-12-16): Chris, "I would also dial down the wanted level unless police are actually fired upon. Or their vehicles." Before, a gang hit earned 1 and a gang kill 4. Civilian points are unchanged: hurting bystanders still draws the police.
 
 - Points are earned for any damage whose source is an agent while police are on: gunshots, run-overs (the driver is the source), and a car's explosion when an agent was the last to damage that car.
 - Points never go above 400 (**fixed** `POLICE_HEAT.cap`), so a level can always be shaken off.
@@ -260,7 +271,7 @@ Whenever the meter reaches 0, by either drain, the `knownAt` mark is cleared, so
 
 While there is a wanted level only the forgetting rule is held back; ordinary out-of-sight cooling still applies.
 
-The HUD's KNOWN countdown (time until Covert agents can pass that squad again) is worked out as 2 s of hold plus the meter above 500 at 2 per tick. It does not account for the forgetting rule (no hold), so it can be off.
+The HUD's KNOWN countdown (time until Covert agents can pass that squad again) follows these rules: the drain starts at whichever comes first, 2 s after the squad last saw an agent or the forgetting time (45 s after `knownAt`, police; 30 s, gangs), then the meter above 500 drains at 2 per tick. For police the forgetting time is left out while the wanted level is above 0, since it does not run then. Chapter 4 gives the formula. (Fixed 2026-12-16; before, it ignored forgetting and could be off.)
 
 Why: "Recognition wears off (Chris, 2026-12-14)" (content comment). Chris: "I'd also like to have a cooldown period on police recognition of observed agents... being in covert mode should accelerate that a little bit." The decision: "once wantedLevel is 0 and POLICE_AWARE.forget (900 ticks, 45 s) has passed since knownAt, the meter drains by AWARE.decay per tick even in view; knownAt clears when the meter hits 0." Covert first sped the forgetting up (150%); the same day Chris changed it: "what instead should reduce the range at which that recognition occurs, so that it reduces the chance of being recognized at a distance until the cooldown is complete, but it doesn't speed up that cooldown's progress." "Took 'active wanted level' to mean the squad's wanted level (wantedLevel > 0) for the forgetting clock" (decisions.md, 2026-12-14 Police as a threat; recognition wears off). Also: "Seeing a recognised but not wanted agent alerts the squad but no longer refills the meter, so recognition can lapse" (same entry).
 
@@ -330,14 +341,14 @@ Code: police.ts policeFoe; gangs.ts gangFighting, joinCorruptAllies, ALLY_REACH;
 
 ## Going on alert
 
-A police squad is put on alert (alertGroup) by: spotting a foe or a recognised agent, suspicion reaching the top, fresh trouble reported near its scene, being hit by gunfire, a placed car unloading with an alerted rider, corrupt allies calling it in, and under Shoot on sight the periodic hunt.
+A police squad is put on alert (alertGroup) by: spotting a foe or a recognised agent, suspicion reaching the top, trouble it hears or reported near its scene, being shot at (hit or miss) or caught in a Fire here splash, a placed car unloading with an alerted rider, corrupt allies calling it in, and under Shoot on sight the periodic hunt.
 
 1. With the posture at Stay out, alerts are ignored unless the squad was struck (hit).
 2. Every living member of the squad not yet on alert goes on alert, runs at full speed (4.4 m/s), drops any order, and (unless reloading) waits a moment before it can fire: 1.2 s (**tunable** `REACTION.base`, Tuning > Everyone > Reaction > "First-shot delay") plus up to 0.6 s more depending on its id (**tunable** `REACTION.spread`, "Extra delay, up to").
 3. Every member's last known point becomes the alert's point and its alert clock restarts.
 4. Unlike a gang, an alert does not change a police squad's meter.
 
-A shot that misses an officer does not alert its squad (only a hit does). Officers riding a car or train are alerted too and act on it once on foot.
+A shot that misses an officer alerts its squad as a hit does, and so does a "Fire here" shot landing within its splash of an officer (chapter 3). Officers riding a car or train are alerted too and act on it once on foot.
 
 Code: awareness.ts alertGroup; fighting.ts applyDamage, shoot.
 
@@ -440,7 +451,7 @@ Code: orders.ts applyPlace, applyClear, PLACED_CAR_FROM.
 
 - The WANTED button at the top shows while police are on and either a living agent is wanted or the wanted level is above 0.
 - It shows the stars (filled for the level, hollow up to 4) and either the longest remaining wanted time among living agents, in whole seconds rounded up, or "cooling" when no agent is wanted but stars remain.
-- It flashes red and blue while any living officer is targeting an agent who is currently wanted. An officer shooting at a recognised agent who is no longer wanted does not make it flash.
+- It flashes red and blue while any living officer is targeting any living agent, wanted or not (2026-12-16: an officer shooting at a recognised agent who was no longer wanted left the button calm, which read as safe).
 - Tapping it moves the camera to the officer nearest the first living agent among those the fog of war currently shows; if none, a "No officers in sight" message.
 - Each agent's chip gets a blue outline while that agent is wanted.
 - A message appears when the level rises to 2, 3 or 4.

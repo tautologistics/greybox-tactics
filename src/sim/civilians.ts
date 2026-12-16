@@ -150,7 +150,7 @@ export function addEvent(world: World, kind: number, x: number, y: number, repor
   world.incidents.push(inc);
   reactCrowd(world, inc, kindInfo);
   hostilesHear(world, inc, kindInfo);
-  if (kindInfo.police && report && world.opts.police) reportTrouble(world, x, y);
+  if (kindInfo.police && report && world.opts.police) reportTrouble(world, x, y, kindInfo.hear);
   return inc;
 }
 

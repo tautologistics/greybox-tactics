@@ -3,19 +3,13 @@
 ## Next (2026-12-15)
 - Engine/theme split (Chris, "sooner than later"): one public repo. Engine (outside themes/) under an open licence; themes/ holds all data and theme pieces, free for non-commercial use, commercial use needs a licence from Chris (his words, 2026-12-15: no new repo; the current theme is a starter pack, the commercial game is refined privately elsewhere). Plan revised 2026-12-15 (kept outside the repo, in the project's files): suggests Apache-2.0 engine, PolyForm Noncommercial 1.0.0 for theme code and data, CC BY-NC 4.0 for theme assets, SPDX lines and a boundary test. Go-ahead given 2026-12-15 19:30 ("Then yes, I would like to establish that split with a theme loader"). Phase 1 done: tools/theme-inventory.ts writes docs/theme-inventory.md (every src/content export and every hard-coded/fixed mark in the rules book, tagged engine or theme; test/themeInventory.test.ts keeps it current). Phase 2 done 2026-12-15: content moved to themes/starter/content, engine reads it through `#theme/...` (package.json imports; THEME=<name or folder> at build), no engine defaults (Chris: the starter is the default theme). Saves and replays carry a theme stamp and refuse another theme or other values. Phase 3 done 2026-12-16 (Chris picked Apache-2.0): LICENSE, NOTICE, COMMERCIAL.md, themes/LICENSE.md (PolyForm Noncommercial 1.0.0), docs/LICENSE.md (CC BY-NC 4.0 for the rules book and theme inventory), README Licensing, SPDX first lines, boundary test. Licensor is the GitHub account tautologistics (Chris, 2026-12-16: "Keep tautologistics"). Next: phases 4-7 (animation data, look and sound, hard-coded constants, rules book). Theme scope (faction logic as theme code or not) only for phase 8.
 - Throw distance per item (Chris, "should also be worked on at some point"): every thrown item shares GRENADE.range (22 m) today; each kind (frag, smoke, flashbang, sticky bomb) should have its own range, likely by weight.
-- Asked Chris (15:09 UTC) whether the game's corner rounding (TURNS lookAhead 4 ticks, max 900 mm, full shrink) should follow his lab corners (0.62 s, 1.95 m, shrink 0.7); no answer yet.
-- Speed ramps for people (Chris, "at some point"): "a ramp up and ramp down from stop to walking and walking to running. Pretty much with everything, I don't want to have any actions that are just instantaneous changes in a vector." People in the sim go straight to their speed today (movement.ts sets unit.speed = maxSpeed); cars already speed up and brake (VEHICLE.accel). Needs sim acceleration/braking per gait, the figure blend to follow, and the arrive-together pacing to allow for it.
+- Game corner rounding stays as it is (Chris, 2026-12-16: "The game corners are fine the way they are, just don't worry about it right now"); the lab corners are not carried over.
+- Red light under the ladder: an artifact that went away (Chris, 2026-12-16); nothing to do.
 - Car driving physics (Chris, "in the near future"): "The cars currently behave more like a hovercar, magically doing 180s and shifting sideways. I'd like to explore proper driving mechanics with just a front-wheel steering and the need to do K-turns or U-turns. Acceleration rates and braking or deceleration rates and stuff like that will need to be addressed." Likely a bicycle model (rear axle follows heading, front wheels steer with a max angle, so a minimum turning radius), reversing for three-point turns, and route following that plans for it.
-
-- Smoke test flake (seen once 2026-12-16, passed on rerun twice): "tapping guns on the ground did not list the four at that spot: 3 3". Find what makes the drop count timing-dependent.
 
 ## Open from the refactor (2026-12-14)
 - The view split and renames are checked by tests and the jsdom smoke run
   only; they still need a look in a real browser.
-- The smoke run's pick-up list check (tools/smoke.mjs) failed once in two
-  runs with 3 of 4 guns listed: lootAtSpot hides drops the squad can't see,
-  and where the agent stands by then depends on timing. Make it place the
-  drops in sight, or turn fog off for that check.
 
 Current milestones: M1 Senses and awareness (finishing), M2 Combat core (first
 slice done), M3 Verticality (rooftops done). See `roadmap.md`.

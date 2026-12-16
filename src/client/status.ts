@@ -54,7 +54,9 @@ export function updateWanted(): void {
   if (on) {
     $('wantedStars').textContent = '★'.repeat(lv) + '☆'.repeat(4 - lv);
     $('wantedTime').textContent = left > 0 ? `${Math.ceil(left / 20)}s` : 'cooling';
-    const engaged = game.world.units.some((other) => other.kind === POLICE && other.hp > 0 && other.target && live.has(other.target));
+    // officers fighting any agent, wanted or only recognised
+    const agents = new Set(game.world.units.filter((unit) => unit.kind === AGENT && unit.hp > 0).map((unit) => unit.id));
+    const engaged = game.world.units.some((other) => other.kind === POLICE && other.hp > 0 && other.target && agents.has(other.target));
     btn.classList.toggle('engaged', engaged);
   }
   document.querySelectorAll<HTMLButtonElement>('#squadRow .agentChip').forEach((button) => {

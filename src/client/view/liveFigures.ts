@@ -59,8 +59,11 @@ const LAY_OUT_PER_FRAME = 2;
 /** A body that died out of view falls with this push (m/s), its way turned
  *  by its id so bodies don't all lie the same way. */
 const UNSEEN_PUSH = 1;
-/** From this speed (m/s) the run's settings drive the legs, below it the walk's. */
-const RUN_FROM = 2.6;
+/** Between these speeds (m/s) the legs and arms go from the walk's settings
+ *  to the run's by degrees, so speeding up or slowing down never snaps from
+ *  one gait to the other (the sim eases people between speeds, SPEED_RAMP). */
+const RUN_BLEND_FROM = 1.9;
+const RUN_BLEND_TO = 3.3;
 /** Below this speed (m/s) the figure stands still. */
 const STILL_BELOW = 0.15;
 /** Height on a target the gun points at: chest height on a person. */
@@ -68,6 +71,23 @@ const AIM_HEIGHT = 1.3;
 /** A jump further than this in one frame (boarding, a new city) puts the
  *  figure straight there instead of springing across. */
 const JUMP = 1.5;
+
+/** How far from walking (0) to running (1) the gait is at this speed. */
+function runMix(speed: number): number {
+  return Math.min(1, Math.max(0, (speed - RUN_BLEND_FROM) / (RUN_BLEND_TO - RUN_BLEND_FROM)));
+}
+
+/** The walk's settings moved `mix` of the way to the run's, number by number. */
+function blendGaits<T extends object>(walk: T, run: T, mix: number): T {
+  if (mix <= 0) return walk;
+  if (mix >= 1) return run;
+  const out: Record<string, unknown> = { ...(walk as Record<string, unknown>) };
+  for (const [key, value] of Object.entries(run)) {
+    const from = (walk as Record<string, unknown>)[key];
+    if (typeof value === 'number' && typeof from === 'number') out[key] = from + (value - from) * mix;
+  }
+  return out as T;
+}
 /** How the body turns: share of the way to the new heading per second. */
 const TURN_RATE = 10;
 /** The body turned this far right of the target for a long gun (left
@@ -251,8 +271,9 @@ class LiveFigure extends Station {
   protected targets(dt: number, tune: LabTune): PoseTargets {
     const drive = this.drive!;
     const ground: Ground = { height: drive.floor };
-    const running = this.speed >= RUN_FROM;
-    const g = running ? tune.run : tune.walk;
+    const mix = runMix(this.speed);
+    const running = mix >= 0.5;
+    const g = blendGaits(tune.walk, tune.run, mix);
     const moving = this.speed > STILL_BELOW;
     // the lab's gait at the speed the unit actually goes: the stride scales
     // with speed (within reason) so the feet keep up with the ground covered
@@ -287,7 +308,7 @@ class LiveFigure extends Station {
       handL: new THREE.Vector3(),
       handR: new THREE.Vector3(),
     };
-    if (!gun) return { ...base, ...this.swingingArms(chest, heading, right, running, tune) };
+    if (!gun) return { ...base, ...this.swingingArms(chest, heading, right, mix, tune) };
 
     const settings = tune.shoot.guns[gun.id] ?? gun.defaults;
     if (this.shotPending) {
@@ -325,7 +346,7 @@ class LiveFigure extends Station {
         .addScaledVector(right, BODY.shoulderHalf + 0.03)
         .addScaledVector(UP, long ? -0.32 : -0.48)
         .addScaledVector(heading, long ? 0.02 : -0.03);
-      const free = this.swingingArms(chest, heading, right, running, tune).handL;
+      const free = this.swingingArms(chest, heading, right, mix, tune).handL;
       grip = awayGrip.lerp(lowGrip, low);
       support = free.lerp(lowSupport, low);
       aim = awayAim.lerp(lowAim, low).normalize();
@@ -355,11 +376,11 @@ class LiveFigure extends Station {
   }
 
   /** Unarmed: the arms swing opposite the legs, as on the lab's loops. */
-  private swingingArms(chest: THREE.Vector3, heading: THREE.Vector3, right: THREE.Vector3, running: boolean, tune: LabTune): { handL: THREE.Vector3; handR: THREE.Vector3 } {
-    const g = running ? tune.run : tune.walk;
+  private swingingArms(chest: THREE.Vector3, heading: THREE.Vector3, right: THREE.Vector3, mix: number, tune: LabTune): { handL: THREE.Vector3; handR: THREE.Vector3 } {
+    const g = blendGaits(tune.walk, tune.run, mix);
     const theta = 2 * Math.PI * (this.walker.phase - (1 - g.duty));
-    const swing = this.speed > STILL_BELOW ? g.armSwing * (running ? 0.24 : 0.2) : 0;
-    const shape = running ? { drop: 0.4, ahead: 0.12, rise: 0.14, cup: 0.05 } : { drop: 0.56, ahead: 0, rise: 0.02, cup: 0.05 };
+    const swing = this.speed > STILL_BELOW ? g.armSwing * (0.2 + 0.04 * mix) : 0;
+    const shape = blendGaits({ drop: 0.56, ahead: 0, rise: 0.02, cup: 0.05 }, { drop: 0.4, ahead: 0.12, rise: 0.14, cup: 0.05 }, mix);
     const hand = (side: number, angle: number): THREE.Vector3 => {
       const f = swing ? -Math.cos(angle) : 0;
       const up = shape.rise * f * g.armSwing + shape.cup * f * f;

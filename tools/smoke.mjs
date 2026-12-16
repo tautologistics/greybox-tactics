@@ -784,6 +784,10 @@ if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stan
   for (const k of [0, 2, 3]) gw.drops.push({ id: gw.nextDrop++, from: body.id, weapon: k, ammo: 5, x: body.x, y: body.y, tick: gw.tick });
   // a loose gun a metre off belongs to the same spot
   gw.drops.push({ id: gw.nextDrop++, from: 0, weapon: 1, ammo: 5, x: body.x + 1000, y: body.y, tick: gw.tick });
+  // the list only offers guns on ground the squad has seen; where the agent
+  // stands by now depends on timing, so mark the spot explored rather than
+  // count on it (this check failed now and then with 3 of the 4 listed)
+  for (const x of [body.x, body.x + 1000]) gw.vision.seen[Math.floor(body.y / 1000) * gw.map.w + Math.floor(x / 1000)] = 1;
   // two agents selected, the first with no free slot: the second must take the guns
   const other = gw.units.find((u) => u.kind === 0 && u.hp > 0 && !u.ride && u.id !== a.id);
   const savedKit = [...a.inv];

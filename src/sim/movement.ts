@@ -4,7 +4,7 @@
 // overlapping or clipping walls, and noticing when someone is stuck.
 
 import { CROWD } from '#theme/content/crowd.ts';
-import { TURNS } from '#theme/content/movement.ts';
+import { SPEED_RAMP, TURNS } from '#theme/content/movement.ts';
 import { hungarian } from './assign.ts';
 import { LEG, type MoveCmd } from './commands.ts';
 import { type Formation, legalizeSlots, placeSlots, slotOffsets } from './formation.ts';
@@ -12,7 +12,7 @@ import { type GameMap, TILE, circleFree, isBlocked, layerAt, nearestWalkable, ti
 import { dist, idiv, isqrt, normalize, ONE } from './math.ts';
 import { findPath, pathLength, smoothPath } from './path.ts';
 import { unitById } from './spawning.ts';
-import { AGENT, CIVILIAN, legSpeed, setPost, type Unit } from './unit.ts';
+import { AGENT, AGENT_SPEED, CIVILIAN, legSpeed, setPost, type Unit } from './unit.ts';
 import type { World } from './worldState.ts';
 
 export interface MovePlan {
@@ -220,7 +220,7 @@ export function applyMove(world: World, move: MoveCmd): void {
   });
   if (move.together && routed.length > 1) {
     // Target arrival = when the longest route finishes at full speed.
-    const ticks = routed.reduce((most, other) => Math.max(most, Math.ceil(remaining(other) / legSpeed(other))), 1);
+    const ticks = routed.reduce((most, other) => Math.max(most, ticksToArrive(other, legSpeed(other))), 1);
     const order = world.nextOrder++;
     for (const unit of routed) {
       unit.order = order;
@@ -259,10 +259,27 @@ export function hurry(world: World, ids: number[]): void {
   }
   for (const order of orders) {
     const group = world.units.filter((unit) => unit.order === order && unit.moving);
-    const ticks = group.reduce((most, unit) => Math.max(most, Math.ceil(remaining(unit) / legSpeed(unit))), 1);
+    const ticks = group.reduce((most, unit) => Math.max(most, ticksToArrive(unit, legSpeed(unit))), 1);
     for (const unit of group) unit.arriveBy = world.tick + ticks;
   }
   paceToArriveTogether(world);
+}
+
+/**
+ * Ticks to walk the rest of the route at `pace`, counting the time lost
+ * speeding up from the speed it moves at now and slowing down at the end
+ * (SPEED_RAMP): arrive-together's target time comes from this, so a group
+ * set off from standing is not behind schedule from the first tick.
+ */
+export function ticksToArrive(unit: Unit, pace: number): number {
+  const up = SPEED_RAMP.speedUp > 0 ? Math.ceil(AGENT_SPEED / SPEED_RAMP.speedUp) : 0;
+  const down = SPEED_RAMP.slowDown > 0 ? Math.ceil(AGENT_SPEED / SPEED_RAMP.slowDown) : 0;
+  const gap = Math.max(0, pace - unit.nowSpeed);
+  // speeding up by `up` a tick takes gap / up ticks and covers less ground
+  // than the full pace would by half that gap; slowing down the same way
+  const lostUp = up > 0 ? idiv(gap * gap, 2 * up * pace) : 0;
+  const lostDown = down > 0 ? idiv(pace, 2 * down) : 0;
+  return Math.ceil(remaining(unit) / pace) + lostUp + lostDown + (up || down ? 1 : 0);
 }
 
 export function remaining(unit: Unit): number {
@@ -283,7 +300,12 @@ export function paceToArriveTogether(world: World): void {
       unit.speed = legSpeed(unit);
       continue;
     }
-    unit.speed = Math.max(40, Math.min(legSpeed(unit), Math.ceil(remaining(unit) / left)));
+    // braking at the end (SPEED_RAMP.slowDown) costs about speed / (2 * down)
+    // ticks more than the pace alone, and more for a faster walker, so leave
+    // that time out of what is left or the fast ones come in last
+    const down = SPEED_RAMP.slowDown > 0 ? Math.ceil(AGENT_SPEED / SPEED_RAMP.slowDown) : 0;
+    const brake = down > 0 ? Math.ceil(unit.speed / (2 * down)) : 0;
+    unit.speed = Math.max(40, Math.min(legSpeed(unit), Math.ceil(remaining(unit) / Math.max(1, left - brake))));
   }
 }
 
@@ -424,9 +446,49 @@ function roundCorner(
   return Math.max(1, used);
 }
 
+/** Ground left before the unit must stand still (its route's end or a hold point), counted no further than `cap`. */
+function groundToStop(unit: Unit, cap: number): number {
+  let x = unit.x;
+  let y = unit.y;
+  let total = 0;
+  for (let i = unit.pathIdx; i + 1 < unit.path.length; i += 2) {
+    total += dist(x, y, unit.path[i], unit.path[i + 1]);
+    if (total >= cap || holdLegAt(unit, i + 2) >= 0) return total;
+    x = unit.path[i];
+    y = unit.path[i + 1];
+  }
+  return total;
+}
+
+/**
+ * This tick's speed: up toward `speed` by SPEED_RAMP.speedUp's rate, down by
+ * slowDown's, and never faster than it can still stop in before the route's
+ * end or a hold point. It always keeps at least one tick's slowing so it gets
+ * there.
+ */
+export function rampSpeed(unit: Unit): number {
+  const up = SPEED_RAMP.speedUp > 0 ? Math.ceil(AGENT_SPEED / SPEED_RAMP.speedUp) : Infinity;
+  const down = SPEED_RAMP.slowDown > 0 ? Math.ceil(AGENT_SPEED / SPEED_RAMP.slowDown) : Infinity;
+  let want = unit.speed;
+  if (down !== Infinity) {
+    // slowing by `down` each tick, k ticks cover down * k(k+1)/2: the most
+    // k that fits in the ground left sets the speed now, so the last step in
+    // is no faster than `down`
+    const stopIn = groundToStop(unit, idiv(want * want, 2 * down) + want);
+    const k = idiv(isqrt(down * (down + 8 * stopIn)) - down, 2 * down);
+    want = Math.min(want, Math.max(down, k * down));
+  }
+  const now = unit.nowSpeed;
+  return now < want ? Math.min(want, now + up) : Math.max(want, now - down);
+}
+
 export function moveUnit(unit: Unit, map?: GameMap): void {
-  if (!unit.moving || unit.pathIdx >= unit.path.length || unit.hp <= 0 || unit.hold) return;
-  let budget = unit.speed;
+  if (!unit.moving || unit.pathIdx >= unit.path.length || unit.hp <= 0 || unit.hold) {
+    unit.nowSpeed = 0;
+    return;
+  }
+  unit.nowSpeed = rampSpeed(unit);
+  let budget = unit.nowSpeed;
   let moved = false;
   let dxTotal = 0;
   let dyTotal = 0;

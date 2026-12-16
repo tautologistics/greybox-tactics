@@ -110,20 +110,32 @@ export function policeHoldsFire(world: World, officer: Unit, target: Unit): bool
   return hashInt(world.tick * 7919 + officer.id) % 100 < chance;
 }
 
-/** Someone phoned it in: send a squad, or bring the one already nearby. */
-export function reportTrouble(world: World, x: number, y: number): void {
+/**
+ * Someone phoned it in: every squad that hears it (an officer on foot within
+ * `hear` times POLICE.hearPct) or is working a scene nearby comes to look and
+ * stays longer; if none is on a scene nearby, send one.
+ */
+export function reportTrouble(world: World, x: number, y: number, hear = 0): void {
   if (world.posture[1] === 0) return;
+  const reach = idiv(hear * POLICE_RESPONSE.hearPct, 100);
+  let covered = false;
   for (const sq of world.squads) {
-    if (sq.leaving || dist(sq.x, sq.y, x, y) > POLICE_RESPONSE.scene) continue;
-    sq.until = Math.max(sq.until, world.tick + POLICE_RESPONSE.stay);
+    if (sq.leaving) continue;
+    const onScene = dist(sq.x, sq.y, x, y) <= POLICE_RESPONSE.scene;
+    let hears = onScene;
+    let calm = false;
     for (const unit of world.units) {
-      if (unit.kind === POLICE && unit.group === sq.group && unit.hp > 0 && !unit.alert) {
-        alertGroup(world, sq.group, x, y);
-        break;
-      }
+      if (unit.kind !== POLICE || unit.group !== sq.group || unit.hp <= 0) continue;
+      if (!unit.alert) calm = true;
+      // inside a car or train the noise is muffled; the squad hears it once out
+      if (!hears && !unit.ride && dist(unit.x, unit.y, x, y) <= reach) hears = true;
     }
-    return;
+    if (!hears) continue;
+    sq.until = Math.max(sq.until, world.tick + POLICE_RESPONSE.stay);
+    if (calm) alertGroup(world, sq.group, x, y);
+    if (onScene) covered = true;
   }
+  if (covered) return;
   for (const dispatch of world.dispatches) if (dist(dispatch.x, dispatch.y, x, y) <= POLICE_RESPONSE.scene) return;
   callSquad(world, x, y);
 }
@@ -149,6 +161,35 @@ export function wantedLevel(world: World): number {
   for (let i = 1; i < at.length; i++) if (world.wantedPts >= at[i]) lv = i;
   if (lv < 1 && world.units.some((unit) => unit.kind === AGENT && unit.hp > 0 && unit.wanted > world.tick)) lv = 1;
   return Math.min(4, lv);
+}
+
+/** An officer on foot can see this unit now. */
+export function policeWitness(world: World, unit: Unit): boolean {
+  if (!world.opts.police) return false;
+  for (const officer of world.units) {
+    if (officer.kind !== POLICE || officer.hp <= 0 || officer.ride || officer === unit) continue;
+    if (dist(officer.x, officer.y, unit.x, unit.y) <= policeReach(world, officer, unit) && clearLine(world, officer, unit)) return true;
+  }
+  return false;
+}
+
+/**
+ * The unit attacked someone (a shot, a grenade, a charge, a run-over). Gangs
+ * know a Covert agent who did for a while; police make it wanted only when the
+ * attack was on them or their car, or an officer on foot saw it (Chris,
+ * 2026-12-16: dial wanted down unless police are fired on). Officers' own
+ * attacks never count.
+ */
+export function noteAttack(world: World, unit: Unit, onPolice: boolean): void {
+  if (unit.kind === POLICE) return;
+  unit.fired = world.tick + POLICE_RESPONSE.wanted;
+  if (onPolice || policeWitness(world, unit)) unit.wanted = world.tick + POLICE_RESPONSE.wanted;
+}
+
+/** Add wanted points an agent earned (police on, up to the cap). */
+export function addWantedPts(world: World, src: Unit | null, pts: number): void {
+  if (!src || src.kind !== AGENT || !world.opts.police || pts <= 0) return;
+  world.wantedPts = Math.min(POLICE_HEAT.cap, world.wantedPts + pts);
 }
 
 /** Points for an agent's hit (and kill) on a person. */

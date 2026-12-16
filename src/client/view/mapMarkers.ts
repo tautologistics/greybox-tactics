@@ -3,14 +3,15 @@
 // - the target's gold ring and the extraction ring with its beacon;
 // - the red rings of a guarded zone (edge, warning, core) while its defenders live;
 // - a blue police line round each scene a police squad is holding;
-// - incidents (crimes, fights): a pulsing ring and beam where seen, a widening echo ring
+// - incidents (crimes, fights): a pulsing ring and beam where seen, a widening echo ring,
+//   none where an agent can see the spot right now
 //   round the guessed spot where only heard.
 
 import * as THREE from 'three';
 import { EVENT_KINDS } from '#theme/content/events.ts';
 import { POLICE_RESPONSE, ZONE } from '#theme/content/combat.ts';
 import { EXTRACT_RADIUS, HOSTILE, MISSION_EXTRACT, MISSION_RUNNING, type Incident } from '../../sim/index.ts';
-import { incidentView, intelShown, zoneShown } from '../visibility.ts';
+import { incidentView, inSquadSight, intelShown, zoneShown } from '../visibility.ts';
 import { groundRing, mm, type ViewState } from './kit.ts';
 
 /** Zone rings as fractions of the zone's radius, and how strongly each shows. */
@@ -129,6 +130,8 @@ export class MapMarkers {
     const world = this.view.world;
     const shown: { incident: Incident; echo: boolean }[] = [];
     for (const incident of world.incidents) {
+      // the agents can see what caused it, so a marker there only adds clutter
+      if (inSquadSight(world, incident.x, incident.y)) continue;
       const how = incidentView(world, incident, this.view.fogMode);
       if (how) shown.push({ incident, echo: how === 'echo' });
     }

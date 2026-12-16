@@ -210,7 +210,7 @@ export function gangReach(world: World, unit: Unit, agent: Unit, lvl: number): n
  * further than they'd be recognised.
  */
 export function gangRecognises(world: World, unit: Unit, agent: Unit, distance?: number, lvl?: number, reach?: number): boolean {
-  if (agent.stance !== COVERT || agent.wanted > world.tick) return true;
+  if (agent.stance !== COVERT || agent.fired > world.tick) return true;
   const nest = zoneOf(world, unit.group);
   const depth = lvl ?? (nest ? zoneLevelAt(nest, agent.x, agent.y) : 0);
   if (depth >= 3) return true;

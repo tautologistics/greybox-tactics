@@ -101,6 +101,7 @@ export function hashWorld(world: World): string {
     hasher.int(unit.fx);
     hasher.int(unit.fy);
     hasher.int(unit.speed);
+    hasher.int(unit.nowSpeed);
     hasher.int(unit.pathIdx);
     hasher.int(unit.path.length);
     hasher.int(unit.moving ? 1 : 0);
@@ -148,6 +149,7 @@ export function hashWorld(world: World): string {
     hasher.int(unit.walking);
     hasher.int(unit.dazed);
     hasher.int(unit.wanted);
+    hasher.int(unit.fired);
     hasher.int(unit.layer);
     hasher.int(unit.post);
     hasher.int(unit.build);
@@ -377,6 +379,7 @@ export function restore(snapshot: Snapshot): World {
       chasing: other.chasing ?? 0,
       stance: other.stance ?? DEFAULT_STANCE,
       alert: other.alert ?? 0,
+      nowSpeed: other.nowSpeed ?? 0,
       group: other.group ?? 0,
       lastX: other.lastX ?? 0,
       lastY: other.lastY ?? 0,
@@ -413,6 +416,7 @@ export function restore(snapshot: Snapshot): World {
       dazed: other.dazed ?? 0,
       busyTick: other.busyTick ?? -1000,
       wanted: other.wanted ?? -1,
+      fired: other.fired ?? other.wanted ?? -1,
       layer: other.layer ?? 0,
       post: other.post ?? 0,
       // units saved before agents had a post hold 0, 0: unset (see setPost)
