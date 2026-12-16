@@ -1013,3 +1013,6 @@ Chris picked "about-turns in play" from the list of next steps ("Do 1 then 5").
 - New Unit fields turn, turnX, turnY are in the snapshot and hash.
 - Figures (src/client/view/liveFigures.ts): while unit.turn > 0 on the ground, play PivotTurn (sim chose a pivot) with the lab's shuttle tune but pivot time from TURNS.pivotTicks, or StopTurn, then ease back into the gait.
 - Left out on purpose: arrive-together pacing ignores turn time; the game keeps SPEED_RAMP for the launch; no about-turns off the ground. The lab's Corners station still reads its own shuttle Pivot above; same default as TURNS.pivotAbove.
+
+## 2026-12-16 Throw range per item
+Chris picked throw range per item after about-turns ("Do 1 then 5"). Each thrown kind has its own range in its content block: frag GRENADE.range 22 m (unchanged), flashbang FLASH.range 26 m, smoke SMOKE.range 18 m, sticky bomb STICKY.range 15 m. Ranked by rough real weights (M84 about 240 g, M67 about 400 g, M18 about 550 g, a sticky charge about 1 kg); only the ranges are stored, not weights, so each can be tuned on its own. throwRange(kind) in src/sim/grenades.ts. Scatter, wind-up, flight speed and arc stay shared. Gangs throw only frags, so their logic is unchanged. No range shown while aiming yet (open: a reach ring on the aim marker, if Chris wants it).

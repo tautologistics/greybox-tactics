@@ -5,12 +5,12 @@
 // banking off walls and bouncing off walls, cars and people as they roll,
 // and grenades surviving a save.
 import { describe, expect, it } from 'vitest';
-import { FLASH, GRENADE, SMOKE } from '#theme/content/combat.ts';
-import { gangThrow, grenadeStep, landingSpot, rollOn, rollTo } from '../src/sim/grenades.ts';
+import { FLASH, GRENADE, SMOKE, STICKY } from '#theme/content/combat.ts';
+import { gangThrow, grenadeStep, landingSpot, rollOn, rollTo, throwRange } from '../src/sim/grenades.ts';
 import { ONE } from '../src/sim/math.ts';
 import { clearLine, fireClear } from '../src/sim/lineOfFire.ts';
 import { cloudRadius, smokeBlocks } from '../src/sim/smoke.ts';
-import { AGENT, FLASHBANG, FRAG, HOSTILE, SMOKE_GRENADE, createWorld, type GameMap, hashWorld, issue, makeVehicle, restore, snapshot, step, TRAFFIC, type World } from '../src/sim/index.ts';
+import { AGENT, FLASHBANG, FRAG, HOSTILE, SMOKE_GRENADE, STICKY_BOMB, createWorld, type GameMap, hashWorld, issue, makeVehicle, restore, snapshot, step, TRAFFIC, type World } from '../src/sim/index.ts';
 import { refreshVision } from '../src/sim/awareness.ts';
 import { pinned } from '../src/sim/nerve.ts';
 import type { Unit } from '../src/sim/unit.ts';
@@ -87,6 +87,31 @@ describe('throwing', () => {
     expect(Math.abs(w.throws[0].downX - agent.x)).toBeLessThanOrEqual(GRENADE.range + (GRENADE.range * GRENADE.scatter) / 100);
     issue(w, { t: 'throw', ids: [agent.id], kind: FRAG, x: mm(20.5), y: mm(20.5) });
     expect(w.throws.length).toBe(1);
+  });
+
+  it('throws each kind as far as its own range, by weight', () => {
+    // Chris (2026-12-16): every thrown item shared one range; now a light
+    // flashbang goes furthest and a heavy sticky bomb least far
+    expect(throwRange(FRAG)).toBe(GRENADE.range);
+    expect(throwRange(FLASHBANG)).toBe(FLASH.range);
+    expect(throwRange(SMOKE_GRENADE)).toBe(SMOKE.range);
+    expect(throwRange(STICKY_BOMB)).toBe(STICKY.range);
+    expect(FLASH.range).toBeGreaterThan(GRENADE.range);
+    expect(GRENADE.range).toBeGreaterThan(SMOKE.range);
+    expect(SMOKE.range).toBeGreaterThan(STICKY.range);
+    const scatter = GRENADE.scatter;
+    GRENADE.scatter = 0;
+    try {
+      for (const kind of [FRAG, FLASHBANG, SMOKE_GRENADE, STICKY_BOMB]) {
+        const { w, agent } = yard();
+        Object.assign(agent, { x: mm(2.5), frags: 1, flashes: 1, smokes: 1, stickies: 1 });
+        // 37 m off, past every kind's reach: it comes down at its range exactly
+        issue(w, { t: 'throw', ids: [agent.id], kind, x: mm(39.5), y: mm(20.5) });
+        expect(w.throws[0].downX - agent.x).toBe(throwRange(kind));
+      }
+    } finally {
+      GRENADE.scatter = scatter;
+    }
   });
 
   it('sails over crates and cars but drops at the foot of a building', () => {

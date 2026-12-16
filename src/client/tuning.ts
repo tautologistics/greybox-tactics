@@ -283,7 +283,7 @@ for (const wk of WEAPONS) {
 }
 
 // grenades: what agents and gang members throw (agents with the Frag and Smoke buttons)
-addTunable('Weapons', 'Grenades', 'GRENADE', GRENADE, 'range', 'm', 'Throw range', 'Furthest a grenade can be thrown; a spot further off is thrown at as far as it goes.');
+addTunable('Weapons', 'Grenades', 'GRENADE', GRENADE, 'range', 'm', 'Throw range', 'Furthest a frag can be thrown (gang members throw only frags); a spot further off is thrown at as far as it goes.');
 addTunable('Weapons', 'Grenades', 'GRENADE', GRENADE, 'scatter', '%', 'Lands off the spot by up to', 'Percent of the throw\'s distance it can land away from the spot, in each direction.');
 addTunable('Weapons', 'Grenades', 'GRENADE', GRENADE, 'roll', '%', 'Rolls on up to', 'Percent of the throw\'s distance a grenade bounces and rolls on after it comes down: a third to all of this, mostly the way it was thrown; it bounces off walls, cars and people in its way.');
 addTunable('Weapons', 'Grenades', 'GRENADE', GRENADE, 'underhand', 'm', 'Toss underhand below', 'A throw coming down closer than this, with nothing in the way to clear, is tossed underhand on a low arc.');
@@ -299,15 +299,18 @@ addTunable('Weapons', 'Grenades', 'GRENADE', GRENADE, 'shock', 'm', 'Rattles eve
 addTunable('Weapons', 'Grenades', 'GRENADE', GRENADE, 'react', 's', 'People run clear after', 'How long after a frag lands that people near it start running clear.');
 addTunable('Weapons', 'Grenades', 'GRENADE', GRENADE, 'agent', '', 'Frags per agent', 'Each agent sets out with this many (and Restock grenades gives this many back).');
 addTunable('Weapons', 'Grenades', 'GRENADE', GRENADE, 'gangPct', '%', 'Gang members carrying one', 'About this share of gang members carry one frag.');
+addTunable('Weapons', 'Flashbang', 'FLASH', FLASH, 'range', 'm', 'Throw range', 'Furthest a flashbang can be thrown; lighter than a frag, it goes further. A spot further off is thrown at as far as it goes.');
 addTunable('Weapons', 'Flashbang', 'FLASH', FLASH, 'fuse', 's', 'Goes off after landing', 'How long a flashbang lies on the ground before it goes off.');
 addTunable('Weapons', 'Flashbang', 'FLASH', FLASH, 'radius', 'm', 'Dazes everyone within', 'How far the flash dazes people who have a clear line to it (walls and smoke stop it).');
 addTunable('Weapons', 'Flashbang', 'FLASH', FLASH, 'ticks', 's', 'Dazed for', 'How long someone right at it stays dazed: no aiming, no throwing, pinned down.');
 addTunable('Weapons', 'Flashbang', 'FLASH', FLASH, 'edge', '%', 'At the edge, dazed for', 'Percent of that time for someone at the edge of its reach; in between it shrinks evenly.');
 addTunable('Weapons', 'Flashbang', 'FLASH', FLASH, 'suppress', 'pts', 'Suppression', 'Added to everyone it dazes (out of 100).');
 addTunable('Weapons', 'Flashbang', 'FLASH', FLASH, 'agent', '', 'Flashbangs per agent', 'Each agent sets out with this many (and Restock grenades gives this many back).');
+addTunable('Weapons', 'Smoke', 'SMOKE', SMOKE, 'range', 'm', 'Throw range', 'Furthest a smoke grenade can be thrown; the canister is heavier than a frag, so it falls shorter. A spot further off is thrown at as far as it goes.');
 addTunable('Weapons', 'Smoke', 'SMOKE', SMOKE, 'radius', 'm', 'Cloud radius', 'How wide a smoke cloud spreads; no one sees or shoots into, out of or through it.');
 addTunable('Weapons', 'Smoke', 'SMOKE', SMOKE, 'ticks', 's', 'Cloud lasts', 'From landing to gone, including the last moments when it thins and stops blocking.');
 addTunable('Weapons', 'Smoke', 'SMOKE', SMOKE, 'agent', '', 'Smoke grenades per agent', 'Each agent sets out with this many (and Restock grenades gives this many back).');
+addTunable('Weapons', 'Sticky bomb', 'STICKY', STICKY, 'range', 'm', 'Throw range', 'Furthest a sticky bomb can be thrown; the heaviest thing thrown, so the shortest. A spot (or wall) further off is thrown at as far as it goes.');
 addTunable('Weapons', 'Sticky bomb', 'STICKY', STICKY, 'grab', 'm', 'Sticks to anyone within', 'Where it comes down it sticks to the nearest living person this close (not the thrower), or else to a car it hits, and goes where they go.');
 addTunable('Weapons', 'Sticky bomb', 'STICKY', STICKY, 'fuse', 's', 'Goes off after hitting', 'How long after it comes down it explodes, as a frag does (the frag\'s damage and reach).');
 addTunable('Weapons', 'Sticky bomb', 'STICKY', STICKY, 'agent', '', 'Sticky bombs per agent', 'Each agent sets out with this many (and Restock grenades gives this many back).');

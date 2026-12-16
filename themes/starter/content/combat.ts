@@ -85,8 +85,9 @@ export const NERVE = { peekSlow: 100, peekFast: 6, lookShort: 10, lookLong: 50, 
 
 /**
  * Hand grenades (Chris approved 2026-12-15: grenades and smoke give
- * suppression, cover and flanking real tools). Thrown at a spot up to `range`
- * mm away, landing up to `scatter` percent of the distance off it; the throw
+ * suppression, cover and flanking real tools). A frag (about 400 g) is
+ * thrown at a spot up to `range` mm away (each other kind has its own range),
+ * landing up to `scatter` percent of the distance off it; the throw
  * takes `windup` ticks and the grenade flies at `speed` mm a tick. It sails
  * over anything up to `over` decimetres above the thrower's floor and drops at
  * the foot of anything taller, except that one meeting a wall (anything
@@ -110,17 +111,19 @@ export const NERVE = { peekSlow: 100, peekFast: 6, lookShort: 10, lookLong: 50, 
 export const GRENADE = { range: 22000, scatter: 12, windup: 14, speed: 600, over: 30, roll: 20, rollSpeed: 200, wallBack: 35, wallBackMax: 4000, drop: 10, rebound: 50, underhand: 6000, fuse: 20, damage: 140, radius: 5000, cars: 120, suppress: 50, shock: 9000, react: 8, agent: 2, gangPct: 35, recent: 80, minThrow: 7000 };
 
 /**
- * Smoke grenades: thrown like frags (GRENADE's range, scatter, windup, speed
- * and arc); on landing a cloud spreads to `radius` mm over `grow` ticks and
+ * Smoke grenades: thrown like frags (GRENADE's scatter, windup, speed and
+ * arc) but only to `range` mm, as the canister is heavier (about 550 g
+ * against a frag's 400 g); on landing a cloud spreads to `radius` mm over `grow` ticks and
  * hangs there `ticks` ticks in all. No one sees or shoots through it, or out
  * of it, until its last `thin` ticks, when it thins away. Agents set out with
  * `agent` smoke grenades.
  */
-export const SMOKE = { radius: 4500, grow: 30, ticks: 500, thin: 60, agent: 2 };
+export const SMOKE = { range: 18000, radius: 4500, grow: 30, ticks: 500, thin: 60, agent: 2 };
 
 /**
- * Flashbangs (Chris approved 2026-12-15): thrown like frags (GRENADE's range,
- * scatter, windup, speed and arc); `fuse` ticks after landing it goes off with
+ * Flashbangs (Chris approved 2026-12-15): thrown like frags (GRENADE's
+ * scatter, windup, speed and arc) but to `range` mm, further, being lighter
+ * (about 240 g); `fuse` ticks after landing it goes off with
  * a blinding flash and a bang, doing no harm. Everyone on the street within
  * `radius` mm with a clear line to it (nothing solid, no smoke between) is
  * dazed: `ticks` ticks at the centre, down to `edge` percent of that at the
@@ -128,18 +131,19 @@ export const SMOKE = { radius: 4500, grow: 30, ticks: 500, thin: 60, agent: 2 };
  * cover, doesn't look out or charge), and takes `suppress` suppression, which
  * doesn't wear off while the daze lasts. Agents set out with `agent`.
  */
-export const FLASH = { fuse: 30, radius: 9000, ticks: 80, edge: 40, suppress: 60, agent: 2 };
+export const FLASH = { range: 26000, fuse: 30, radius: 9000, ticks: 80, edge: 40, suppress: 60, agent: 2 };
 
 /**
  * Sticky bombs (Chris, 2026-12-15: "sticky, timed and remote explosives"):
- * thrown like frags (GRENADE's range, scatter, windup, speed and arc) but they
- * don't bounce or roll. Where one comes down it sticks to the nearest living
+ * thrown like frags (GRENADE's scatter, windup, speed and arc), only to
+ * `range` mm (a heavier, awkward charge, about 1 kg), and they don't bounce
+ * or roll. Where one comes down it sticks to the nearest living
  * person (not the thrower) within `grab` mm, or else to a car it comes down
  * on, and is carried with them; otherwise it lies there. `fuse` ticks after it
  * comes down it goes off as a frag (GRENADE's damage, radius, cars, shock).
  * Agents set out with `agent`.
  */
-export const STICKY = { grab: 1200, fuse: 50, agent: 2 };
+export const STICKY = { range: 15000, grab: 1200, fuse: 50, agent: 2 };
 
 /**
  * Planted charges (Chris, 2026-12-15): an agent walks to the spot and, once

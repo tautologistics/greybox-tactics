@@ -367,11 +367,18 @@ function tossable(world: World, x0: number, y0: number, x: number, y: number): b
 /** How much further a throw has to get from a lean before an agent leans out to throw, mm. */
 const LEAN_GAIN = 1000;
 
-/** (x, y) brought within GRENADE.range of the thrower, along the same line. */
-function inReach(unit: Unit, x: number, y: number): [number, number] {
+/** How far a grenade of this kind can be thrown, mm: each its own, by weight
+ *  (GRENADE.range for a frag, SMOKE.range, FLASH.range, STICKY.range). */
+export function throwRange(kind: number): number {
+  return kind === SMOKE_GRENADE ? SMOKE.range : kind === FLASHBANG ? FLASH.range : kind === STICKY_BOMB ? STICKY.range : GRENADE.range;
+}
+
+/** (x, y) brought within that kind's throw range of the thrower, along the same line. */
+function inReach(unit: Unit, kind: number, x: number, y: number): [number, number] {
+  const range = throwRange(kind);
   const distance = dist(unit.x, unit.y, x, y);
-  if (distance <= GRENADE.range) return [x, y];
-  return [unit.x + idiv((x - unit.x) * GRENADE.range, distance), unit.y + idiv((y - unit.y) * GRENADE.range, distance)];
+  if (distance <= range) return [x, y];
+  return [unit.x + idiv((x - unit.x) * range, distance), unit.y + idiv((y - unit.y) * range, distance)];
 }
 
 /** Can throw at all: alive, carrying one of that kind, not riding. */
@@ -392,7 +399,7 @@ export function carried(unit: Unit, kind: number): number {
  */
 export function throwGrenade(world: World, unit: Unit, kind: number, x: number, y: number): boolean {
   if (!canThrow(unit, kind)) return false;
-  [x, y] = inReach(unit, x, y);
+  [x, y] = inReach(unit, kind, x, y);
   const distance = dist(unit.x, unit.y, x, y);
   const off = idiv(distance * GRENADE.scatter, 100);
   if (off > 0) {

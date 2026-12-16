@@ -4,7 +4,7 @@ Phase 1 of the engine/theme split (plan: engine-theme-split.md in the project fi
 
 Rule of thumb used: units of measure, the clock, the grid and per-tick work budgets are engine. Every design number (speeds, ranges, damage, timers, odds, counts, names, colours) is theme.
 
-## Content values (themes/starter/content): 60 exports, 504 numbers
+## Content values (themes/starter/content): 60 exports, 507 numbers
 
 59 theme, 1 engine. The engine has no values of its own: the build loads a theme, the starter by default. The ones tagged engine are candidates to move back into engine code.
 
@@ -31,7 +31,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `DUTY` | themes/starter/content/combat.ts | 6 fields | 6 | theme |
 | `ENEMY_RAMP` | themes/starter/content/combat.ts | 4 fields | 4 | theme |
 | `FIGHT_PACE` | themes/starter/content/combat.ts | 8 fields | 8 | theme |
-| `FLASH` | themes/starter/content/combat.ts | 6 fields | 6 | theme |
+| `FLASH` | themes/starter/content/combat.ts | 7 fields | 7 | theme |
 | `GANG` | themes/starter/content/combat.ts | 2 fields | 2 | theme |
 | `GANG_WORD` | themes/starter/content/combat.ts | 5 fields | 5 | theme |
 | `GRENADE` | themes/starter/content/combat.ts | 23 fields | 23 | theme |
@@ -47,10 +47,10 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `POLICE_HEAT` | themes/starter/content/combat.ts | 18 fields | 56 | theme |
 | `POLICE_RESPONSE` | themes/starter/content/combat.ts | 12 fields | 12 | theme |
 | `REACTION` | themes/starter/content/combat.ts | 2 fields | 2 | theme |
-| `SMOKE` | themes/starter/content/combat.ts | 5 fields | 5 | theme |
+| `SMOKE` | themes/starter/content/combat.ts | 6 fields | 6 | theme |
 | `SQUAD_LINK` | themes/starter/content/combat.ts | 3 fields | 3 | theme |
 | `STANCES` | themes/starter/content/combat.ts | list of 3 | 15 | theme |
-| `STICKY` | themes/starter/content/combat.ts | 3 fields | 3 | theme |
+| `STICKY` | themes/starter/content/combat.ts | 4 fields | 4 | theme |
 | `SUPPRESS` | themes/starter/content/combat.ts | 4 fields | 4 | theme |
 | `SWITCH_TICKS` | themes/starter/content/combat.ts | number | 1 | theme |
 | `TAKE_COVER` | themes/starter/content/combat.ts | 12 fields | 12 | theme |
@@ -200,30 +200,30 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 03-combat | 548 | fixed | `SUPPRESS.max` | - | Each unit has a suppression level from 0 to 100 ( | theme |
 | 03-combat | 581 | fixed | `UNIT_TYPES.nerve` | - | Changing an agent's guns resets it to its type's starting value ( | theme |
 | 03-combat | 582 | fixed | `NERVE.spread` | - | Gang members and officers: their side's nerve (`gang.nerve`, `cop.nerve`) moved by up to 15 either way by unit id ((id × 7919) modulo 31, minus 15; | theme |
-| 03-combat | 616 | hard-coded | - | - | Leaning out to throw (src/sim/grenades.ts, leanToThrow): a thrower on foot at ground level whose throw a wall would stop short of the spot (the ban... | theme |
-| 03-combat | 617 | fixed | `GRENADE.over` | - | The flight: tile by tile from the thrower (or its lean) to the spot, the grenade sails over anything blocked that is no more than 3 m above the thr... | theme |
-| 03-combat | 619 | hard-coded | - | - | Banking off a wall (src/sim/grenades.ts, bankOff and wallSpot): going along the line every 5 cm ( | theme |
-| 03-combat | 619 | hard-coded | - | - | It hits the face it goes in through 0.15 m in front of it ( | theme |
-| 03-combat | 619 | fixed | `GRENADE.drop` | - | It hits the face it goes in through 0.15 m in front of it (**hard-coded** WALL_GAP) and drops back off it 0.5 s later ( | theme |
-| 03-combat | 619 | fixed | `GRENADE.wallBackMax` | - | It hits the face it goes in through 0.15 m in front of it (**hard-coded** WALL_GAP) and drops back off it 0.5 s later (**fixed** `GRENADE.drop`, 10... | theme |
-| 03-combat | 620 | fixed | - | - | Bounce and roll (src/sim/grenades.ts, rollOn): from where it came down it rolls on by a random third, two thirds or all of 20% of the distance it w... | theme |
-| 03-combat | 620 | hard-coded | - | - | It looks every 0.1 m ( | theme |
-| 03-combat | 620 | hard-coded | - | - | Rolling into the feet of a living person on foot at ground level (within 0.3 m of their middle, | theme |
-| 03-combat | 620 | hard-coded | - | - | After 4 bounces ( | theme |
-| 03-combat | 621 | fixed | `GRENADE.windup` | - | It leaves the hand 0.7 s after the order ( | theme |
-| 03-combat | 621 | fixed | `GRENADE.speed` | - | It flies at 12 m/s ( | theme |
-| 03-combat | 626 | fixed | `GRENADE.recent` | - | Gang members on their own, checked twice a second (ticks where tick + unit id is a multiple of 20), when all of these hold: alerted, on foot at gro... | theme |
-| 03-combat | 626 | fixed | `GRENADE.minThrow` | - | Gang members on their own, checked twice a second (ticks where tick + unit id is a multiple of 20), when all of these hold: alerted, on foot at gro... | theme |
-| 03-combat | 645 | fixed | `SMOKE.grow` | - | It spreads from nothing to 4.5 m radius (**tunable** `SMOKE.radius`, "Cloud radius") over 1.5 s ( | theme |
-| 03-combat | 645 | fixed | `SMOKE.thin` | - | Its last 3 s ( | theme |
-| 03-combat | 651 | hard-coded | `WALL_GAP` | src/sim/grenades.ts | It sticks 0.15 m in front of the face it meets ( | theme |
-| 03-combat | 660 | fixed | `CHARGE.timerMin` | - | A timed charge goes off 10 s after it is set (**tunable** `CHARGE.timer`, "Timed charge goes off after"), or after the timer the player set by drag... | theme |
-| 03-combat | 660 | fixed | `CHARGE.timerMax` | - | A timed charge goes off 10 s after it is set (**tunable** `CHARGE.timer`, "Timed charge goes off after"), or after the timer the player set by drag... | theme |
-| 03-combat | 664 | hard-coded | - | - | Drawing (src/client/view/grenades.ts): a grenade flies on a high arc from the thrower's hand to where it comes down (an underhand toss leaves the h... | theme |
-| 03-combat | 664 | hard-coded | - | - | Drawing (src/client/view/grenades.ts): a grenade flies on a high arc from the thrower's hand to where it comes down (an underhand toss leaves the h... | theme |
-| 03-combat | 691 | hard-coded | `gunNoise` | src/sim/fighting.ts | Each shot (aimed or at a bare spot) with a gun whose noise kind is not −1 makes a gunfire event at the shooter's position, unless an event of the s... | theme |
-| 03-combat | 701 | hard-coded | `dropWeapons` | src/sim/loadout.ts | Dropped guns lie at the body: the first at the body itself, then 0.45 m east, 0.45 m south, 0.45 m west, 0.45 m north, repeating ( | theme |
-| 03-combat | 734 | fixed | `POLICE_HEAT.cap` | - | The total never goes above 400 ( | theme |
+| 03-combat | 623 | hard-coded | - | - | Leaning out to throw (src/sim/grenades.ts, leanToThrow): a thrower on foot at ground level whose throw a wall would stop short of the spot (the ban... | theme |
+| 03-combat | 624 | fixed | `GRENADE.over` | - | The flight: tile by tile from the thrower (or its lean) to the spot, the grenade sails over anything blocked that is no more than 3 m above the thr... | theme |
+| 03-combat | 626 | hard-coded | - | - | Banking off a wall (src/sim/grenades.ts, bankOff and wallSpot): going along the line every 5 cm ( | theme |
+| 03-combat | 626 | hard-coded | - | - | It hits the face it goes in through 0.15 m in front of it ( | theme |
+| 03-combat | 626 | fixed | `GRENADE.drop` | - | It hits the face it goes in through 0.15 m in front of it (**hard-coded** WALL_GAP) and drops back off it 0.5 s later ( | theme |
+| 03-combat | 626 | fixed | `GRENADE.wallBackMax` | - | It hits the face it goes in through 0.15 m in front of it (**hard-coded** WALL_GAP) and drops back off it 0.5 s later (**fixed** `GRENADE.drop`, 10... | theme |
+| 03-combat | 627 | fixed | - | - | Bounce and roll (src/sim/grenades.ts, rollOn): from where it came down it rolls on by a random third, two thirds or all of 20% of the distance it w... | theme |
+| 03-combat | 627 | hard-coded | - | - | It looks every 0.1 m ( | theme |
+| 03-combat | 627 | hard-coded | - | - | Rolling into the feet of a living person on foot at ground level (within 0.3 m of their middle, | theme |
+| 03-combat | 627 | hard-coded | - | - | After 4 bounces ( | theme |
+| 03-combat | 628 | fixed | `GRENADE.windup` | - | It leaves the hand 0.7 s after the order ( | theme |
+| 03-combat | 628 | fixed | `GRENADE.speed` | - | It flies at 12 m/s ( | theme |
+| 03-combat | 633 | fixed | `GRENADE.recent` | - | Gang members on their own, checked twice a second (ticks where tick + unit id is a multiple of 20), when all of these hold: alerted, on foot at gro... | theme |
+| 03-combat | 633 | fixed | `GRENADE.minThrow` | - | Gang members on their own, checked twice a second (ticks where tick + unit id is a multiple of 20), when all of these hold: alerted, on foot at gro... | theme |
+| 03-combat | 652 | fixed | `SMOKE.grow` | - | It spreads from nothing to 4.5 m radius (**tunable** `SMOKE.radius`, "Cloud radius") over 1.5 s ( | theme |
+| 03-combat | 652 | fixed | `SMOKE.thin` | - | Its last 3 s ( | theme |
+| 03-combat | 658 | hard-coded | `WALL_GAP` | src/sim/grenades.ts | It sticks 0.15 m in front of the face it meets ( | theme |
+| 03-combat | 667 | fixed | `CHARGE.timerMin` | - | A timed charge goes off 10 s after it is set (**tunable** `CHARGE.timer`, "Timed charge goes off after"), or after the timer the player set by drag... | theme |
+| 03-combat | 667 | fixed | `CHARGE.timerMax` | - | A timed charge goes off 10 s after it is set (**tunable** `CHARGE.timer`, "Timed charge goes off after"), or after the timer the player set by drag... | theme |
+| 03-combat | 671 | hard-coded | - | - | Drawing (src/client/view/grenades.ts): a grenade flies on a high arc from the thrower's hand to where it comes down (an underhand toss leaves the h... | theme |
+| 03-combat | 671 | hard-coded | - | - | Drawing (src/client/view/grenades.ts): a grenade flies on a high arc from the thrower's hand to where it comes down (an underhand toss leaves the h... | theme |
+| 03-combat | 698 | hard-coded | `gunNoise` | src/sim/fighting.ts | Each shot (aimed or at a bare spot) with a gun whose noise kind is not −1 makes a gunfire event at the shooter's position, unless an event of the s... | theme |
+| 03-combat | 708 | hard-coded | `dropWeapons` | src/sim/loadout.ts | Dropped guns lie at the body: the first at the body itself, then 0.45 m east, 0.45 m south, 0.45 m west, 0.45 m north, repeating ( | theme |
+| 03-combat | 741 | fixed | `POLICE_HEAT.cap` | - | The total never goes above 400 ( | theme |
 | 04-gangs | 24 | hard-coded | `spawnHostiles` | src/sim/spawning.ts | Squads are four strong ( | theme |
 | 04-gangs | 25 | hard-coded | `spawnHostiles` | src/sim/spawning.ts | Each squad stands at a different road crossing at least 45 m from where the agents start ( | theme |
 | 04-gangs | 26 | hard-coded | `spawnHostiles` | src/sim/spawning.ts | Each member starts idle for a random 2 to 12 s (40 to 239 ticks) ( | theme |

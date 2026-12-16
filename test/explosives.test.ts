@@ -218,8 +218,9 @@ describe('walls, walking back and a fallen planter', () => {
   it('one thrown at a wall out of reach comes down on the ground short of it', () => {
     const { w, agent } = yard();
     for (let y = 15; y < 26; y++) for (let x = 34; x < 38; x++) w.map.blocked[y * w.map.w + x] = w.map.height[y * w.map.w + x] = 90;
-    // the wall face is 2 m beyond throwing range
-    agent.x = mm(34) - GRENADE.range - 2000;
+    // the wall face is 3 m beyond a sticky bomb's throwing range (scatter at
+    // 15 m is at most 1.8 m)
+    agent.x = mm(34) - STICKY.range - 3000;
     issue(w, { t: 'throw', ids: [agent.id], kind: STICKY_BOMB, x: mm(35.5), y: mm(20.5) });
     expect(w.throws[0].wall).toBe(0);
     expect(w.throws[0].x).toBeLessThan(mm(34) - 1000);
