@@ -150,3 +150,7 @@
 ## 2026-12-16 Damage scale and fall-off (Chris, later)
 - Scale everything up: hit points about tenfold (an order of magnitude) so the lower-powered guns get room, instead of SMG and machine pistol hits on agents bottoming out at 1. Chris: "if total hit points went up by a tenfold ... then all of a sudden you've got a lot more range for the lower powered weapons." Damage, armour and heal amounts would scale with it (open point 2 in the rules book).
 - Damage falling off with distance: a round does less the further it flies. Chris: "there's also a need to have a trail off of damage over a distance. Doesn't need to be done now, but something to think about."
+
+## 2026-12-16 Rounds that really fly (Chris, later)
+- Each weapon now has a bullet speed (`velocity`), but only tracers use it; hits are settled the tick a gun fires. A later step: a round in the sim that travels at its gun's speed, so slowed time, a target stepping out of the way or cover moving in between could change what it hits. Chris, asked whether to do it now: "For right now, let's put it as a future thing to explore."
+- At real speeds a round crosses 45 m in a tick or two, so it would matter most with slowed game time, fast movers (cars) or much longer ranges. Would need integer flight in the sim, a hash-covered list of rounds in flight, and replays to stay identical.
