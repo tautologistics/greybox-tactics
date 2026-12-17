@@ -3,9 +3,9 @@
 // line-of-sight smoothing into millimetre waypoints. Ties break on tile index
 // so results are identical on every runtime.
 
-import { tileIndex, isBlocked, segmentClear, steps, tileCenter, type GameMap } from './map.ts';
+import { climbTicks, tileIndex, isBlocked, segmentClear, steps, tileCenter, type GameMap } from './map.ts';
 import { isqrt } from './math.ts';
-import { CLIMB } from '#theme/content/movement.ts';
+import { AGENT_SPEED, CLIMB } from '#theme/content/movement.ts';
 export { CLIMB };
 
 const ORTHO = 10;
@@ -169,8 +169,10 @@ export function findPath(
       if (diag && (isBlocked(map, cx + dx, cy, layer) || isBlocked(map, cx, cy + dy, layer))) continue; // no corner cutting
       visit(cur, ny * map.w + nx + base, cg + (diag ? DIAG : ORTHO), nx, ny);
     }
-    // stairs: a landing links the ground and its roof
-    if (roofs && map.stair![tile]) visit(cur, up ? tile : tile + planeSize, cg + CLIMB, cx, cy);
+    // stairs: a landing links the ground and its roof; a ladder or fire escape
+    // also costs the run an agent could have made in the time it takes to climb
+    // (path cost is 10 a metre)
+    if (roofs && map.stair![tile]) visit(cur, up ? tile : tile + planeSize, cg + CLIMB + Math.floor((climbTicks(map, tile) * AGENT_SPEED) / 100), cx, cy);
   }
   if (stats) stats.expanded = expanded;
   if (closedStamp[goal] !== gen) return null;

@@ -4,9 +4,9 @@ Phase 1 of the engine/theme split (plan: engine-theme-split.md in the project fi
 
 Rule of thumb used: units of measure, the clock, the grid and per-tick work budgets are engine. Every design number (speeds, ranges, damage, timers, odds, counts, names, colours) is theme.
 
-## Content, animation and look values (themes/starter/content, themes/starter/animation, themes/starter/look): 164 exports, 1494 numbers
+## Content, animation and look values (themes/starter/content, themes/starter/animation, themes/starter/look): 165 exports, 1497 numbers
 
-163 theme, 1 engine. The engine has no values of its own: the build loads a theme, the starter by default. The ones tagged engine are candidates to move back into engine code.
+164 theme, 1 engine. The engine has no values of its own: the build loads a theme, the starter by default. The ones tagged engine are candidates to move back into engine code.
 
 | Export | File | Shape | Numbers | Tag |
 |---|---|---|---|---|
@@ -122,6 +122,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `CITY_RECIPES` | themes/starter/content/world.ts | 8 fields | 41 | theme |
 | `DISTRICT_BLOCKS` | themes/starter/content/world.ts | number | 1 | theme |
 | `DISTRICT_MAX` | themes/starter/content/world.ts | number | 1 | theme |
+| `LADDERS` | themes/starter/content/world.ts | 3 fields | 3 | theme |
 | `LANDMARK_BLOCKS` | themes/starter/content/world.ts | number | 1 | theme |
 | `LOTS` | themes/starter/content/world.ts | list of 4 | 36 | theme |
 | `LOW_MAX` | themes/starter/content/world.ts | number | 1 | theme |
@@ -175,9 +176,9 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `CAR_COLOURS` | themes/starter/look/vehicles.ts | 10 fields | 22 | theme |
 | `TRAIN_COLOURS` | themes/starter/look/vehicles.ts | 6 fields | 6 | theme |
 
-## Hard-coded and fixed values in the rules book: 324 marks
+## Hard-coded and fixed values in the rules book: 326 marks
 
-265 theme, 59 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
+267 theme, 59 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
 
 | Chapter | Line | Mark | Names | Where | Rule (start of sentence) | Tag |
 |---|---|---|---|---|---|---|
@@ -212,17 +213,19 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 01-world | 465 | fixed | `CITY_RECIPES.clutter` | src/sim/mapLots.ts | All counts and sizes are | theme |
 | 01-world | 489 | fixed | `ROOF_ACCESS_PCT` | - | It then has a 44% chance ( | theme |
 | 01-world | 492 | fixed | `STAIRS.rise`, `STAIRS.most` | - | A flight needs height / 0.6 m treads, rounded up, less one (a 5 m roof takes 8); a roof needing more than 16 keeps a ladder ( | theme |
-| 01-world | 501 | fixed | `STAIRS.step` | - | A walker steps from one tile to the next on its level only if the floor changes by at most 0.8 m ( | theme |
-| 01-world | 517 | fixed | `BRIDGE_EVERY` | - | Number: floor(blocks / 20), at least 1 on a city of 9 or more blocks ( | theme |
-| 01-world | 518 | fixed | `WALK_MIN_WALL` | - | Candidate spots: on every street except the first on each axis, at every position along each block's stretch (kept 3 tiles from the crossings), the... | theme |
-| 01-world | 519 | fixed | `WALK_HEIGHT` | - | Deck height: 1.5 m under the lower wall, but no more than 5 m ( | theme |
-| 01-world | 531 | fixed | `TRANSIT_MIN` | - | Cities of 20 blocks or more ( | theme |
-| 01-world | 534 | fixed | `RAIL_HEIGHT`, `SKYWAY_HEIGHT` | - | **Heights**: railway 6 m, expressway 9 m ( | theme |
-| 01-world | 536 | fixed | `PILLAR_EVERY` | - | A pillar is blocked and opaque, as tall as its line ( | theme |
-| 01-world | 565 | fixed | `VIEW_TILES` | - | How far: each agent sees a disc of 28 tiles (28 m) radius ( | theme |
-| 01-world | 568 | fixed | `STAT_EFFECT.sight` | - | **Eyesight**: 2 tiles per point of the agent's sight stat above 3, or minus 2 per point below ( | theme |
-| 01-world | 609 | fixed | `HEIGHT.eye` | - | **Either end raised**: the line rises or falls from one eye height to the other (eye height is 1.7 m above each unit's floor, | theme |
-| 01-world | 613 | fixed | `HEIGHT.eye` | - | vision.ts reads the eye height as `EYE`, which is | theme |
+| 01-world | 494 | fixed | `LADDERS.escapeFrom` | - | A landing with no flight is climbed in place: a **ladder** on a roof under 9 m, a **fire escape** on one of 9 m or more ( | theme |
+| 01-world | 502 | fixed | `STAIRS.step` | - | A walker steps from one tile to the next on its level only if the floor changes by at most 0.8 m ( | theme |
+| 01-world | 506 | fixed | - | - | **Climbing**: when a unit's level changes on a ladder or fire escape landing (which happens once it has reached the landing's waypoint), it climbs ... | theme |
+| 01-world | 520 | fixed | `BRIDGE_EVERY` | - | Number: floor(blocks / 20), at least 1 on a city of 9 or more blocks ( | theme |
+| 01-world | 521 | fixed | `WALK_MIN_WALL` | - | Candidate spots: on every street except the first on each axis, at every position along each block's stretch (kept 3 tiles from the crossings), the... | theme |
+| 01-world | 522 | fixed | `WALK_HEIGHT` | - | Deck height: 1.5 m under the lower wall, but no more than 5 m ( | theme |
+| 01-world | 534 | fixed | `TRANSIT_MIN` | - | Cities of 20 blocks or more ( | theme |
+| 01-world | 537 | fixed | `RAIL_HEIGHT`, `SKYWAY_HEIGHT` | - | **Heights**: railway 6 m, expressway 9 m ( | theme |
+| 01-world | 539 | fixed | `PILLAR_EVERY` | - | A pillar is blocked and opaque, as tall as its line ( | theme |
+| 01-world | 568 | fixed | `VIEW_TILES` | - | How far: each agent sees a disc of 28 tiles (28 m) radius ( | theme |
+| 01-world | 571 | fixed | `STAT_EFFECT.sight` | - | **Eyesight**: 2 tiles per point of the agent's sight stat above 3, or minus 2 per point below ( | theme |
+| 01-world | 612 | fixed | `HEIGHT.eye` | - | **Either end raised**: the line rises or falls from one eye height to the other (eye height is 1.7 m above each unit's floor, | theme |
+| 01-world | 616 | fixed | `HEIGHT.eye` | - | vision.ts reads the eye height as `EYE`, which is | theme |
 | 02-agents | 13 | fixed | `STAT_EFFECT.aim` | - | / Aim / hit chance with every weapon (see chapter 3) / 5 points / | theme |
 | 02-agents | 14 | fixed | `STAT_EFFECT.speed` | - | / Speed / running speed / 8 % / | theme |
 | 02-agents | 15 | fixed | `STAT_EFFECT.sight` | - | / Sight / view radius for fog of war (tiles) and noticing range for the squad's own sight checks (metres) / 2 tiles / 2 m / | theme |

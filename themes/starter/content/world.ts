@@ -32,6 +32,13 @@ export const ROOF_ACCESS_PCT = 44;
  *  any bigger change in floor height is a wall to it. */
 export const STAIRS = { rise: 6, most: 16, step: 8 };
 
+/** A stair that can't fit a flight is climbed in place. Up to `escapeFrom`
+ *  decimetres it is a ladder, climbed at `ladderPerMetre` ticks a metre (20
+ *  ticks = 1 s, so 1 m/s); from there up it is a fire escape, stairs in a metal
+ *  frame on the wall, climbed at `escapePerMetre` ticks a metre (2 m/s). Nobody
+ *  shoots or throws while climbing either. */
+export const LADDERS = { ladderPerMetre: 20, escapePerMetre: 10, escapeFrom: 90 };
+
 /** Per district: deepest lot split, smallest side a lot is split at, alley widths
  *  (picked at random), building height range (decimetres), and the chance (in 6)
  *  that a big building is hollow and that a corner is cut out of one. */

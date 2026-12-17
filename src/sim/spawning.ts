@@ -107,6 +107,7 @@ export function makeUnit(id: number, kind: number, x: number, y: number): Unit {
     plantTimer: 0,
     walking: 0,
     dazed: 0,
+    climb: 0,
     inv: [],
     pickup: 0,
     ammo: fullMags(),

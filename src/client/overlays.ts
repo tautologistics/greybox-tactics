@@ -10,7 +10,7 @@ import { jumpCameraTo } from './cameraViews.ts';
 import { rig, selected } from './stage.ts';
 import { AGENT } from '../sim/index.ts';
 import { mm } from './view/kit.ts';
-import { standY } from './height.ts';
+import { unitY } from './height.ts';
 import { knownIncidents } from './status.ts';
 import { PITCH_MIN, PITCH_MAX } from './camera.ts';
 
@@ -153,7 +153,7 @@ export function drawOverlays(alpha: number): void {
     if (unit.kind !== AGENT) return;
     const x = mm(game.prev[i * 2] + (unit.x - game.prev[i * 2]) * alpha);
     const z = mm(game.prev[i * 2 + 1] + (unit.y - game.prev[i * 2 + 1]) * alpha);
-    const foot = standY(game.world.map, unit.layer, game.prev[i * 2] + (unit.x - game.prev[i * 2]) * alpha, game.prev[i * 2 + 1] + (unit.y - game.prev[i * 2 + 1]) * alpha);
+    const foot = unitY(game.world.map, unit, game.prev[i * 2] + (unit.x - game.prev[i * 2]) * alpha, game.prev[i * 2 + 1] + (unit.y - game.prev[i * 2 + 1]) * alpha);
     // float the number just clear of the local skyline, or a little over the agent's head
     const want = Math.max(foot + 2.6, skylineNear(x, z) + 1.4);
     const was = labelLift.get(unit.id);

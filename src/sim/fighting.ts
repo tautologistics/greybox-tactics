@@ -507,8 +507,8 @@ export function resolveCombat(world: World): void {
       }
       continue;
     }
-    // dazed by a flashbang: can't see to aim, so no target and no shot
-    if (unit.dazed > 0) {
+    // dazed by a flashbang (can't see to aim) or climbing (hands full): no target and no shot
+    if (unit.dazed > 0 || unit.climb > 0) {
       unit.target = 0;
       continue;
     }

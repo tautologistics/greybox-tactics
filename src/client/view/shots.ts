@@ -14,7 +14,7 @@ import { WEAPONS } from '#theme/content/combat.ts';
 import { HIT_MARKS, MUZZLE_FLASH } from '#theme/look/effects.ts';
 import { AGENT, unitById } from '../../sim/index.ts';
 import { loadTune } from '../animLab/savedTune.ts';
-import { standY } from '../height.ts';
+import { unitY } from '../height.ts';
 import { inSquadSight } from '../visibility.ts';
 import { glowTexture } from './glow.ts';
 import { Z_AXIS, emptyInstances, markInstancesChanged, mm, scratch, type ViewState } from './kit.ts';
@@ -112,7 +112,7 @@ export class Gunfire {
   /** Height (metres) that a shot's shooter or target stands at. */
   private floorOf(id: number, x: number, y: number): number {
     const unit = id ? unitById(this.view.world, id) : undefined;
-    return unit && unit.layer ? standY(this.view.world.map, unit.layer, x, y) : 0;
+    return unit ? unitY(this.view.world.map, unit, x, y) : 0;
   }
 
   /** Draw the tracers and hit marks of recent shots, and start a flash for each new one. */

@@ -8,7 +8,7 @@ import { ARRIVE_MIN_PACE, FORMATION, SPEED_RAMP, TURN_LOOK, TURN_STRETCH, TURNS 
 import { hungarian } from './assign.ts';
 import { LEG, type MoveCmd } from './commands.ts';
 import { type Formation, legalizeSlots, placeSlots, slotOffsets } from './formation.ts';
-import { type GameMap, TILE, circleFree, isBlocked, layerAt, nearestWalkable, tileCenter, tileOf } from './map.ts';
+import { type GameMap, TILE, circleFree, climbTicks, isBlocked, layerAt, nearestWalkable, tileCenter, tileOf } from './map.ts';
 import { cosDegrees, dist, idiv, isqrt, normalize, ONE } from './math.ts';
 import { findPath, pathLength, smoothPath } from './path.ts';
 import { unitById } from './spawning.ts';
@@ -616,6 +616,12 @@ function turnRound(unit: Unit, map: GameMap): boolean {
 }
 
 export function moveUnit(unit: Unit, map?: GameMap): void {
+  // on a ladder or fire escape: nothing else until it reaches the other end
+  if (unit.climb > 0) {
+    if (unit.hp > 0) unit.climb--;
+    unit.nowSpeed = 0;
+    return;
+  }
   if (!unit.moving || unit.pathIdx >= unit.path.length || unit.hp <= 0 || unit.hold) {
     unit.nowSpeed = 0;
     if (!unit.hold) unit.turn = 0;
@@ -750,7 +756,13 @@ export function updateLayer(map: GameMap, unit: Unit): void {
   const ny = tileOf(unit.path[unit.pathIdx + 1]);
   const ni = ny * map.w + nx;
   if (ni === i) return;
-  unit.layer = (map.blocked[ni] || (map.deck && map.deck[ni])) && map.roof[ni] === stair ? stair : 0;
+  const layer = (map.blocked[ni] || (map.deck && map.deck[ni])) && map.roof[ni] === stair ? stair : 0;
+  if (layer === unit.layer) return;
+  unit.layer = layer;
+  // a ladder or fire escape is climbed from one end to the other; turning
+  // back partway climbs back the way it came
+  const ticks = climbTicks(map, i);
+  if (ticks) unit.climb = ticks - Math.min(unit.climb, ticks - 1);
 }
 
 export function separate(world: World): void {
@@ -758,10 +770,11 @@ export function separate(world: World): void {
   const count = us.length;
   for (let i = 0; i < count; i++) {
     const agent = us[i];
-    if (agent.hp <= 0 || agent.ride) continue;
+    // someone on a ladder or fire escape is off the street: nobody shoves them off it
+    if (agent.hp <= 0 || agent.ride || agent.climb) continue;
     for (let j = i + 1; j < count; j++) {
       const other = us[j];
-      if (other.hp <= 0 || other.ride || other.layer !== agent.layer) continue;
+      if (other.hp <= 0 || other.ride || other.climb || other.layer !== agent.layer) continue;
       const minD = agent.radius + other.radius;
       const dx = other.x - agent.x;
       if (dx > minD || dx < -minD) continue;
@@ -830,7 +843,8 @@ export function pushOutOfWalls(map: GameMap, unit: Unit): void {
 }
 
 export function checkProgress(world: World, unit: Unit): void {
-  if (!unit.moving || unit.hold || unit.turn) return;
+  // climbing isn't being stuck
+  if (!unit.moving || unit.hold || unit.turn || unit.climb) return;
   if (unit.pathIdx >= unit.path.length) {
     finishRoute(unit);
     return;

@@ -5,7 +5,7 @@
 // questions everything else asks of it (is this tile blocked, which floor is
 // this, is a circle free here). Building the map lives in the mapGen files.
 
-import { CAR_HEIGHT, LOW_MAX, STAIRS } from '#theme/content/world.ts';
+import { CAR_HEIGHT, LADDERS, LOW_MAX, STAIRS } from '#theme/content/world.ts';
 export { CAR_HEIGHT, LOW_MAX };
 export const TILE = 1000;
 
@@ -30,6 +30,9 @@ export interface GameMap {
   /** Stair landings: a ground tile beside a building, walkable on the ground and
    *  on that roof (its id). 0 = not a landing. */
   stair?: Uint16Array;
+  /** At a building's stair landing that has no flight: 1 for a ladder, 2 for
+   *  a fire escape (LADDERS), both climbed in place. Missing = none. */
+  ladder?: Uint8Array;
   /** Per roof id - 1: height in decimetres and its landing tiles. */
   roofs?: RoofInfo[];
   /** Parked cars from generation: x, y, w, h in tiles, four numbers each. */
@@ -188,6 +191,15 @@ export function topAt(map: GameMap, i: number): number {
 
 /** Fill `level` from each layer's height: roof, walkway and platform tiles, and
  *  stair landings (which stand at their layer's height, as units on them do). */
+/** Ticks to climb the ladder or fire escape at landing tile `i` from one end
+ *  to the other (LADDERS); 0 where there is none. */
+export function climbTicks(map: GameMap, i: number): number {
+  const kind = map.ladder ? map.ladder[i] : 0;
+  if (!kind || !map.stair || !map.roofs) return 0;
+  const height = map.roofs[map.stair[i] - 1].height - (map.ground ? map.ground[i] : 0);
+  return Math.max(1, Math.ceil((height * (kind === 2 ? LADDERS.escapePerMetre : LADDERS.ladderPerMetre)) / 10));
+}
+
 export function fillLevels(map: GameMap): void {
   if (!map.roof || !map.roofs) return;
   const level = new Uint16Array(map.w * map.h);

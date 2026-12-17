@@ -18,6 +18,8 @@ const FOUR_SIDES: [number, number][] = [
 const UP = new THREE.Vector3(0, 1, 0);
 const ACROSS = new THREE.Vector3(1, 0, 0);
 const SLOPE = new THREE.Quaternion();
+/** A fire escape's platforms: one a storey (metres). */
+const ESCAPE_STOREY = 3;
 
 export class Stairs {
   private mesh: THREE.InstancedMesh | null = null;
@@ -56,6 +58,16 @@ export class Stairs {
         else if (roofOf[landing - 1] === roofId) dx = -1;
         else if (roofOf[landing + map.w] === roofId) dy = 1;
         else dy = -1;
+        // a building's ladder or fire escape, climbed in place against the wall
+        const kind = map.ladder ? map.ladder[landing] : 0;
+        if (kind === 1) {
+          this.addLadder(landing, tx, ty, dx, dy, 0, height);
+          continue;
+        }
+        if (kind === 2) {
+          this.addEscape(landing, tx, ty, dx, dy, height);
+          continue;
+        }
         const length = Math.hypot(1, height);
         // a slab along +z, tilted up by the climb angle, then turned to face the wall
         scratch.quat.setFromAxisAngle(up, Math.atan2(dx, dy));
@@ -133,6 +145,53 @@ export class Stairs {
       scratch.quat.multiply(SLOPE);
       this.addPiece(tile, scratch.pos.set(cx + ox * 0.45 - dx * 0.5, (top + below) / 2 + 0.9, cz + oz * 0.45 - dy * 0.5), scratch.quat, scratch.scale.set(0.06, 0.06, length));
     }
+  }
+
+  /**
+   * A ladder on the wall face towards (dx, dy), from height `from` to `to`
+   * (metres): two rails, standing on past the top as hand holds, and a rung
+   * every 0.3 m.
+   */
+  private addLadder(tile: number, tx: number, ty: number, dx: number, dy: number, from: number, to: number): void {
+    const cx = tx + 0.5 + dx * 0.4;
+    const cz = ty + 0.5 + dy * 0.4;
+    // across the ladder: along the wall
+    const ax = dy;
+    const az = dx;
+    const top = to + 0.9;
+    for (const side of [-0.2, 0.2]) this.addPiece(tile, scratch.pos.set(cx + ax * side, (from + top) / 2, cz + az * side), scratch.quat.identity(), scratch.scale.set(0.05, top - from, 0.05));
+    for (let y = from + 0.3; y < to; y += 0.3) this.addPiece(tile, scratch.pos.set(cx, y, cz), scratch.quat.identity(), scratch.scale.set(ax ? 0.45 : 0.04, 0.04, az ? 0.45 : 0.04));
+  }
+
+  /**
+   * A fire escape on the wall face towards (dx, dy): a platform with a rail
+   * every 3 m, a steep flight between each pair, turning back at each level,
+   * and a ladder from the street to the lowest platform.
+   */
+  private addEscape(tile: number, tx: number, ty: number, dx: number, dy: number, height: number): void {
+    const ax = dy;
+    const az = dx;
+    const cx = tx + 0.5 + dx * 0.1;
+    const cz = ty + 0.5 + dy * 0.1;
+    const levels: number[] = [];
+    for (let y = ESCAPE_STOREY; y < height - 0.5; y += ESCAPE_STOREY) levels.push(y);
+    levels.push(height);
+    this.addLadder(tile, tx, ty, dx, dy, 0, levels[0]);
+    levels.forEach((y, k) => {
+      // the platform, and a rail along its outer edge and its ends
+      this.addPiece(tile, scratch.pos.set(cx, y - 0.04, cz), scratch.quat.identity(), scratch.scale.set(dx ? 0.8 : 1, 0.08, dy ? 0.8 : 1));
+      this.addPiece(tile, scratch.pos.set(cx - dx * 0.38, y + 0.9, cz - dy * 0.38), scratch.quat.identity(), scratch.scale.set(dx ? 0.05 : 1, 0.05, dy ? 0.05 : 1));
+      for (const end of [-0.48, 0.48]) this.addPiece(tile, scratch.pos.set(cx - dx * 0.38 + ax * end, y + 0.45, cz - dy * 0.38 + az * end), scratch.quat.identity(), scratch.scale.set(0.05, 0.9, 0.05));
+      if (k === 0) return;
+      // the flight up from the platform below, alternating which way it climbs
+      const below = levels[k - 1];
+      const rise = y - below;
+      const way = k % 2 ? 1 : -1;
+      scratch.quat.setFromAxisAngle(UP, Math.atan2(ax * way, az * way));
+      SLOPE.setFromAxisAngle(ACROSS, -Math.atan2(rise, 0.9));
+      scratch.quat.multiply(SLOPE);
+      this.addPiece(tile, scratch.pos.set(cx + dx * 0.15, (y + below) / 2, cz + dy * 0.15), scratch.quat, scratch.scale.set(0.45, 0.06, Math.hypot(0.9, rise)));
+    });
   }
 
   private addPiece(tile: number, pos: THREE.Vector3, rotation: THREE.Quaternion, size: THREE.Vector3): void {

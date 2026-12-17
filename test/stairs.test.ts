@@ -2,7 +2,8 @@
 // Stair flights: treads along a building's wall that rise a step at a time to
 // its roof, walked one tread after another.
 import { describe, expect, it } from 'vitest';
-import { STAIRS } from '#theme/content/world.ts';
+import { LADDERS, STAIRS } from '#theme/content/world.ts';
+import { climbTicks } from '../src/sim/map.ts';
 import { floorOf } from '../src/sim/lineOfFire.ts';
 import { AGENT, createWorld, findPath, floorAt, generateMap, isBlocked, issue, step, tileCenter, tileOf, type GameMap, type World } from '../src/sim/index.ts';
 
@@ -101,4 +102,69 @@ describe('stair flights', () => {
     const between = [...floors].filter((f) => f > 0 && f < m.roofs![rid - 1].height);
     expect(between.length).toBeGreaterThanOrEqual(flight.length - 2);
   });
+});
+
+/** The first building roof climbed by a ladder (kind 1) or fire escape (kind 2), and its landing. */
+function firstClimb(m: GameMap, kind: number): { rid: number; landing: number } {
+  for (let k = 0; k < m.roofs!.length; k++) for (const landing of m.roofs![k].landings) if (m.ladder?.[landing] === kind) return { rid: k + 1, landing };
+  throw new Error('no ladder of kind ' + kind);
+}
+
+describe('ladders and fire escapes', () => {
+  it('a stair with no flight is a ladder, or a fire escape on a tall building', () => {
+    let ladders = 0;
+    let escapes = 0;
+    for (const seed of [1, 2, 3]) {
+      const m = generateMap(seed, 192, 192);
+      m.roofs!.forEach((roof) => {
+        const feet = new Set((roof.flights ?? []).map((f) => f[0]));
+        for (const landing of roof.landings) {
+          const kind = m.ladder?.[landing] ?? 0;
+          if (roof.walk || feet.has(landing)) expect(kind).toBe(0);
+          else expect(kind).toBe(roof.height >= LADDERS.escapeFrom ? 2 : 1);
+          if (kind === 1) ladders++;
+          if (kind === 2) escapes++;
+        }
+      });
+    }
+    expect(ladders).toBeGreaterThan(0);
+    expect(escapes).toBeGreaterThan(0);
+  });
+
+  for (const kind of [1, 2]) {
+    it(`an agent climbs a ${kind === 1 ? 'ladder' : 'fire escape'} in place, rising steadily, and holds fire while it does`, () => {
+      const w = createWorld({ seed: 2, size: 192, civilians: 0, hostiles: 0, police: false, incidents: false, traffic: 0, mission: false });
+      const m = w.map;
+      const { rid, landing } = firstClimb(m, kind);
+      const height = m.roofs![rid - 1].height;
+      const ticks = climbTicks(m, landing);
+      expect(ticks).toBe(Math.ceil((height * (kind === 1 ? LADDERS.ladderPerMetre : LADDERS.escapePerMetre)) / 10));
+      let goal = -1;
+      for (let i = 0; i < m.w * m.h && goal < 0; i++) if (m.roof![i] === rid && m.level![i] === height && Math.abs((i % m.w) - (landing % m.w)) + Math.abs(Math.floor(i / m.w) - Math.floor(landing / m.w)) > 3) goal = i;
+      const agent = w.units.find((u) => u.kind === AGENT)!;
+      agent.x = tileCenter(landing % m.w);
+      agent.y = tileCenter(Math.floor(landing / m.w));
+      issue(w, { t: 'move', ids: [agent.id], x: tileCenter(goal % m.w), y: tileCenter(Math.floor(goal / m.w)), formation: 'box', spacing: 1400, together: true });
+      let climbing = 0;
+      let last = -1;
+      let rising = true;
+      let at = { x: 0, y: 0 };
+      run(w, 2000, () => {
+        if (!agent.climb) return;
+        climbing++;
+        if (climbing === 1) at = { x: agent.x, y: agent.y };
+        // in place, and steadily up
+        expect(agent.x).toBe(at.x);
+        expect(agent.y).toBe(at.y);
+        const floor = floorOf(w, agent);
+        if (floor < last) rising = false;
+        last = floor;
+        expect(agent.target).toBe(0);
+      });
+      expect(climbing).toBe(ticks);
+      expect(rising).toBe(true);
+      expect(agent.layer).toBe(rid);
+      expect(floorOf(w, agent)).toBe(height);
+    });
+  }
 });

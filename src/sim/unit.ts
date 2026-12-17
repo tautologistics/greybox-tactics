@@ -174,6 +174,9 @@ export interface Unit {
   walking: number;
   /** Ticks left dazed by a flashbang: can't aim or fire, pinned down (FLASH). */
   dazed: number;
+  /** Ticks left climbing the ladder or fire escape it stands at (LADDERS):
+   *  can't move on, aim, fire or throw until it reaches the other end. */
+  climb: number;
   /** Weapons carried (indexes into WEAPONS); `weapon` is the one in hand. */
   inv: number[];
   /** Agents: dropped weapon ordered to fetch (0 = none). */

@@ -24,7 +24,7 @@ import { EVENT_KINDS } from '#theme/content/events.ts';
 import { THROW_ARC } from '#theme/animation/throw.ts';
 import { BLAST_COLOURS, EXPLOSIVE_COLOURS } from '#theme/look/effects.ts';
 import { CHARGE_REMOTE, CHARGE_TIMED, FLASHBANG, FRAG, NEVER, ONE, STICKY_BOMB, TRIPWIRE, cloudRadius, unitById, type Cloud, type Throw } from '../../sim/index.ts';
-import { standY } from '../height.ts';
+import { unitY } from '../height.ts';
 import { inSquadSight } from '../visibility.ts';
 import { glowTexture } from './glow.ts';
 import { afterTouch, GRAVITY, type GrenadeTune, hopHeight } from '../animLab/grenadeBounce.ts';
@@ -322,7 +322,7 @@ export class GrenadeView {
       if (count >= GRENADES_MAX || now < thrown.at) continue;
       if (!visible(thrown.x, thrown.y) && !visible(thrown.x0, thrown.y0)) continue;
       const thrower = unitById(world, thrown.by);
-      const startY = (thrower && thrower.layer ? standY(world.map, thrower.layer, thrown.x0, thrown.y0) : 0) + (thrown.under ? UNDER_HAND : OVER_HAND);
+      const startY = (thrower ? unitY(world.map, thrower, thrown.x0, thrown.y0) : 0) + (thrown.under ? UNDER_HAND : OVER_HAND);
       // a sticky bomb that hit a wall ends its flight on the wall, not the ground
       const floorY = startY - (thrown.under ? UNDER_HAND : OVER_HAND);
       const endY = thrown.wall ? floorY + STUCK_ON_WALL : 0.11;
@@ -335,7 +335,7 @@ export class GrenadeView {
         const host = thrown.on ? unitById(world, thrown.on) : undefined;
         x = mm(thrown.x);
         z = mm(thrown.y);
-        y = host ? (host.hp > 0 ? (host.layer ? standY(world.map, host.layer, host.x, host.y) : 0) + STUCK_ON_PERSON : 0.2) : STUCK_ON_CAR;
+        y = host ? (host.hp > 0 ? unitY(world.map, host, host.x, host.y) + STUCK_ON_PERSON : 0.2) : STUCK_ON_CAR;
       } else if (now >= thrown.lands) {
         x = mm(thrown.x);
         y = 0.11;

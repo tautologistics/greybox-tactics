@@ -3,7 +3,7 @@
 // sim's roof and stair layers; never writes sim state.
 
 import { STAIRS } from '#theme/content/world.ts';
-import { floorAt, layerHeight, type GameMap } from '../sim/index.ts';
+import { climbFloor, floorAt, layerHeight, type GameMap, type Unit } from '../sim/index.ts';
 
 /** Height of an accessible roof's top under a world point (metres), or 0. */
 export function roofTop(map: GameMap, x: number, z: number): number {
@@ -66,8 +66,17 @@ export function standY(map: GameMap, layer: number, x: number, y: number): numbe
   const ty = Math.floor(y / 1000);
   if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) return deckHeight;
   const i = ty * map.w + tx;
+  // a building's ladder or fire escape: climbed in place (unitY), so off it a unit is at the top
+  if (map.ladder && map.ladder[i] && map.stair[i] === layer && !map.roof[i]) return deckHeight;
   if (isLadder(map, i, layer)) return deckHeight * stairFrac(map, i, layer, x, y);
   return map.level ? easedFloor(map, layer, x, y) : deckHeight;
+}
+
+/** Height (metres) a unit stands at, drawn at sim point (x, y) in mm: partway
+ *  up while it climbs a ladder or fire escape, else as standY. */
+export function unitY(map: GameMap, unit: Unit, x: number, y: number): number {
+  if (unit.climb > 0) return climbFloor(map, unit, Math.floor(unit.x / 1000), Math.floor(unit.y / 1000)) / 10;
+  return standY(map, unit.layer, x, y);
 }
 
 /**

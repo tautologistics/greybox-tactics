@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { CITY_COLOURS } from '#theme/look/city.ts';
 import { AGENT, CONTAINER_YARD, HOSTILE, POLICE, districtAt, landmarkAt, type GameMap } from '../../sim/index.ts';
-import { segHitsBox, standY } from '../height.ts';
+import { segHitsBox, unitY } from '../height.ts';
 import { inSquadSight } from '../visibility.ts';
 import { ZERO_SCALE, emptyInstances, markInstancesChanged, scratch, smoothstep, type ViewState } from './kit.ts';
 
@@ -257,7 +257,7 @@ export class Buildings {
         if (!keepInView) continue;
         const x = unit.x / 1000;
         const z = unit.y / 1000;
-        targets.push(x, (unit.layer ? standY(world.map, unit.layer, x, z) : 0) + 1.0, z);
+        targets.push(x, unitY(world.map, unit, unit.x, unit.y) + 1.0, z);
       }
     }
     const eye = camera.getWorldPosition(scratch.pos);

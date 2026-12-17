@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { PEOPLE_COLOURS } from '#theme/look/people.ts';
 import { AGENT, CIVILIAN, HOSTILE, POLICE, type Unit, type World } from '../../sim/index.ts';
 import { SUBGROUP_HEX } from '../groups.ts';
-import { standY } from '../height.ts';
+import { unitY } from '../height.ts';
 import { figureShown } from '../visibility.ts';
 import { ACCENT, FIGURE_HEIGHT, HOLD, UNIT_SCALE, emptyInstances, groundRing, markInstancesChanged, mergeGeometries, mm, scratch, type ViewState } from './kit.ts';
 import { LiveFigures } from './liveFigures.ts';
@@ -43,7 +43,7 @@ export function unitPose(world: World, unit: Unit, index: number, prev: Float64A
   return {
     x: mm(xMm),
     z: mm(yMm),
-    floor: unit.layer ? standY(world.map, unit.layer, xMm, yMm) : 0,
+    floor: unitY(world.map, unit, xMm, yMm),
     yaw: Math.atan2(unit.fx, unit.fy),
   };
 }

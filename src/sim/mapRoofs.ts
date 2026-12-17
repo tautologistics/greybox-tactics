@@ -5,7 +5,7 @@
 import { type GameMap, LOW_MAX, type RoofInfo, inBounds, isBlocked, isRoad } from './map.ts';
 import { dist } from './math.ts';
 import { nextInt, seedRng, STREAM_SALTS } from './rng.ts';
-import { ROOF_ACCESS_PCT, STAIRS } from '#theme/content/world.ts';
+import { LADDERS, ROOF_ACCESS_PCT, STAIRS } from '#theme/content/world.ts';
 export { ROOF_ACCESS_PCT, STAIRS };
 
 /**
@@ -16,6 +16,7 @@ export function markRoofs(map: GameMap): void {
   const tiles = map.w * map.h;
   const roof = new Uint16Array(tiles);
   const stair = new Uint16Array(tiles);
+  const ladder = new Uint8Array(tiles);
   const roofs: RoofInfo[] = [];
   const rng = seedRng((map.seed ^ STREAM_SALTS.roofs) >>> 0);
   const comp = new Int32Array(tiles).fill(-1);
@@ -115,12 +116,15 @@ export function markRoofs(map: GameMap): void {
       flights.push(flight);
     }
     for (const landing of landings) stair[landing] = id;
+    // a stair with no flight is climbed in place: a ladder, or a fire escape on a tall building
+    for (const landing of landings) if (!flights.some((flight) => flight[0] === landing)) ladder[landing] = hgt >= LADDERS.escapeFrom ? 2 : 1;
     roofs.push(flights.length ? { height: hgt, landings, flights } : { height: hgt, landings });
   }
   if (roofs.length === 0) return;
   map.roof = roof;
   map.stair = stair;
   map.roofs = roofs;
+  if (ladder.some((kind) => kind)) map.ladder = ladder;
 }
 
 /**

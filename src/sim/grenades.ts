@@ -377,7 +377,7 @@ function inReach(unit: Unit, kind: number, x: number, y: number): [number, numbe
 
 /** Can throw at all: alive, carrying one of that kind, not riding. */
 export function canThrow(unit: Unit, kind: number): boolean {
-  return unit.hp > 0 && unit.ride === 0 && unit.dazed === 0 && carried(unit, kind) > 0;
+  return unit.hp > 0 && unit.ride === 0 && unit.dazed === 0 && unit.climb === 0 && carried(unit, kind) > 0;
 }
 
 /** How many grenades of this kind the unit carries. */
@@ -762,7 +762,7 @@ function stickStep(world: World, thrown: Throw): void {
 /** Can plant a charge (mode 1 or 2) or a tripwire mine (mode 3): alive, on
  *  foot, not dazed, carrying one. */
 export function canPlant(unit: Unit, mode = 1): boolean {
-  return unit.hp > 0 && unit.ride === 0 && unit.dazed === 0 && (mode === 3 ? unit.trips : unit.charges) > 0;
+  return unit.hp > 0 && unit.ride === 0 && unit.dazed === 0 && unit.climb === 0 && (mode === 3 ? unit.trips : unit.charges) > 0;
 }
 
 /** How near the spot a planter stops, and how many ticks setting it takes. */
@@ -843,7 +843,7 @@ export function callOffPlant(unit: Unit): void {
 function plantStep(world: World): void {
   for (const unit of world.units) {
     if (!unit.plant) continue;
-    if (unit.hp <= 0 || unit.ride || unit.dazed) {
+    if (unit.hp <= 0 || unit.ride || unit.dazed || unit.climb) {
       callOffPlant(unit);
       continue;
     }

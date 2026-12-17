@@ -7,6 +7,7 @@ export { themeStamp, checkThemeStamp, type ThemeStamp } from './theme.ts';
 export * from './rng.ts';
 export * from './nerve.ts';
 export * from './map.ts';
+export { climbFloor } from './lineOfFire.ts';
 export { generateMap } from './mapGen.ts';
 export type { MapExtras } from './mapGen.ts';
 export { MERGE_PCT, PARK_EVERY, DISTRICT_BLOCKS, DISTRICT_MAX, LANDMARK_BLOCKS, MARKET_LANE_BLOCKS } from './mapPlan.ts';

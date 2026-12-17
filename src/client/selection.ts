@@ -7,7 +7,7 @@ import { type Unit, unitById, agents, AGENT } from '../sim/index.ts';
 import { game } from './state.ts';
 import { FIGURE_HEIGHT, mm } from './view/kit.ts';
 import { jumpCameraTo } from './cameraViews.ts';
-import { standY } from './height.ts';
+import { unitY } from './height.ts';
 import { refreshButtons } from './controls.ts';
 import { SUBGROUPS, SUBGROUP_COLORS } from './groups.ts';
 
@@ -18,7 +18,7 @@ const PICK_HEIGHT = 0.45;
 function bodyHeight(unit: Unit): number {
   const rail = game.world.map.rail;
   // train riders are drawn as the carriage, whose floor is about a metre above the track bed
-  const floor = unit.ride < 0 && rail ? rail.height / 10 + 1 : standY(game.world.map, unit.layer, unit.x, unit.y);
+  const floor = unit.ride < 0 && rail ? rail.height / 10 + 1 : unitY(game.world.map, unit, unit.x, unit.y);
   return floor + FIGURE_HEIGHT / 2;
 }
 
@@ -64,7 +64,7 @@ export function pickAgent(sx: number, sy: number, radius: number): number | null
   let bd = radius * radius;
   for (const unit of game.world.units) {
     if (unit.kind !== AGENT || unit.hp <= 0) continue;
-    const point = rig.project(mm(unit.x), standY(game.world.map, unit.layer, unit.x, unit.y) + PICK_HEIGHT, mm(unit.y));
+    const point = rig.project(mm(unit.x), unitY(game.world.map, unit, unit.x, unit.y) + PICK_HEIGHT, mm(unit.y));
     if (point.z > 1) continue;
     const distanceSq = (point.x - sx) ** 2 + (point.y - sy) ** 2;
     if (distanceSq < bd) {
@@ -81,7 +81,7 @@ export function selectInRect(x0: number, y0: number, x1: number, y1: number, add
   if (!add) selected.clear();
   for (const unit of game.world.units) {
     if (unit.kind !== AGENT || unit.hp <= 0) continue;
-    const point = rig.project(mm(unit.x), standY(game.world.map, unit.layer, unit.x, unit.y) + PICK_HEIGHT, mm(unit.y));
+    const point = rig.project(mm(unit.x), unitY(game.world.map, unit, unit.x, unit.y) + PICK_HEIGHT, mm(unit.y));
     if (point.z <= 1 && point.x >= ax && point.x <= bx && point.y >= ay && point.y <= by) selected.add(unit.id);
   }
   refreshButtons();
