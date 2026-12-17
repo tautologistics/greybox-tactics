@@ -57,11 +57,12 @@ export let pickedUnreachable = false;
  *  navigable, but it's clicked, it shouldn't automatically pass through to the navigable
  *  surface below and behind it", then "it shouldn't accept a waypoint assignment at all").
  *  A parked car does not stop it: tapping a car picks the car, to board it.
- *  While a grenade or sticky bomb is being aimed, the first thing the pointer is over, a
- *  wall's face or a car included, so that it can be thrown at it. */
+ *  While a grenade or sticky bomb is being aimed, or a tripwire mine placed, the first thing
+ *  the pointer is over, a wall's face or a car included, so that it can be thrown at it or
+ *  the mine set on it. */
 export function orderAt(sx: number, sy: number) {
   pickedUnreachable = false;
-  if (game.throwArmed && game.throwArmed < PLANTED_FROM) return rig.pointAt(sx, sy, aimTop);
+  if (game.throwArmed && (game.throwArmed < PLANTED_FROM || game.throwArmed === TRIP_ARMED)) return rig.pointAt(sx, sy, aimTop);
   const map = game.world.map;
   const carTiles = new Set<number>();
   for (const car of game.world.vehicles) for (const tile of car.cells) carTiles.add(tile);
@@ -238,10 +239,13 @@ export function giveDuty(x: number, z: number, radius = 0): void {
   toast(`${DUTY_NAMES[duty]}: ${Math.round(ringRadius / 1000)} m ${duty === 1 ? 'zone' : 'ring'}${game.paused ? ' (paused: press ▶ to carry on)' : ''}`);
 }
 
-export const THROW_NAMES = ['', 'Frag', 'Smoke', 'Flashbang', 'Sticky bomb', 'Timed charge', 'Remote charge'];
+export const THROW_NAMES = ['', 'Frag', 'Smoke', 'Flashbang', 'Sticky bomb', 'Timed charge', 'Remote charge', 'Tripwire mine'];
 
-/** Armed kinds 5 and 6 are charges, planted rather than thrown. */
+/** Armed kinds 5 and 6 are charges and 7 a tripwire mine, planted rather than thrown. */
 const PLANTED_FROM = 5;
+
+/** The armed kind of a tripwire mine, set on a wall face. */
+export const TRIP_ARMED = 7;
 
 /** The armed kind of a timed charge, whose timer a press and drag sets. */
 export const TIMED_ARMED = 5;
@@ -264,23 +268,23 @@ export function timerForDrag(up: number): number {
 }
 
 /** What the armed kind is called with a/an, for "Nobody selected can ...". */
-const THROW_ARTICLES = ['', 'a frag grenade', 'a smoke grenade', 'a flashbang', 'a sticky bomb', 'a timed charge', 'a remote charge'];
+const THROW_ARTICLES = ['', 'a frag grenade', 'a smoke grenade', 'a flashbang', 'a sticky bomb', 'a timed charge', 'a remote charge', 'a tripwire mine'];
 /** ... and in the plural, for "No ... left". */
-const THROW_PLURALS = ['', 'frag grenades', 'smoke grenades', 'flashbangs', 'sticky bombs', 'charges', 'charges'];
+const THROW_PLURALS = ['', 'frag grenades', 'smoke grenades', 'flashbangs', 'sticky bombs', 'charges', 'charges', 'tripwire mines'];
 
 /** Grenades or charges of this armed kind (1 frag, 2 smoke, 3 flashbang, 4 sticky bomb,
- *  5 or 6 charges) the selected agents carry between them. */
+ *  5 or 6 charges, 7 tripwire mines) the selected agents carry between them. */
 export function grenadesLeft(kind: number): number {
   let count = 0;
   for (const id of selected) {
     const unit = unitById(game.world, id);
-    if (unit && unit.kind === AGENT && unit.hp > 0) count += kind === 1 ? unit.frags : kind === 3 ? unit.flashes : kind === 4 ? unit.stickies : kind >= PLANTED_FROM ? unit.charges : unit.smokes;
+    if (unit && unit.kind === AGENT && unit.hp > 0) count += kind === 1 ? unit.frags : kind === 3 ? unit.flashes : kind === 4 ? unit.stickies : kind === TRIP_ARMED ? unit.trips : kind >= PLANTED_FROM ? unit.charges : unit.smokes;
   }
   return count;
 }
 
-/** Arm a frag (1), smoke (2), flashbang (3) or sticky bomb (4), or a timed (5) or remote (6)
- *  charge: the next tap marks where it goes. Pressing the same again calls it off. */
+/** Arm a frag (1), smoke (2), flashbang (3) or sticky bomb (4), a timed (5) or remote (6)
+ *  charge, or a tripwire mine (7): the next tap marks where it goes. Pressing the same again calls it off. */
 export function armThrow(kind: number): void {
   if (!selected.size) {
     toast('Select agents first');
@@ -297,7 +301,7 @@ export function armThrow(kind: number): void {
     if (game.routeArmed) setRoute(false);
   }
   refreshButtons();
-  const where = kind === TIMED_ARMED ? 'to plant it, or press and drag up to set its timer' : kind >= PLANTED_FROM ? 'to plant it' : 'it should land, or a wall or car to throw it at';
+  const where = kind === TIMED_ARMED ? 'to plant it, or press and drag up to set its timer' : kind === TRIP_ARMED ? 'on a wall to set it there' : kind >= PLANTED_FROM ? 'to plant it' : 'it should land, or a wall or car to throw it at';
   toast(game.throwArmed ? `${THROW_NAMES[kind]}: tap where ${where}` : `${THROW_NAMES[kind]} cancelled`);
 }
 
@@ -314,7 +318,8 @@ export function throwPointAt(sx: number, sy: number): THREE.Vector3 | null {
 }
 
 /** Throw the armed grenade at (x, z) metres (at a gang member's feet if one is tapped), or
- *  send the nearest agent with a charge to plant it there; a timed one set to go off
+ *  send the nearest agent with a charge to plant it there (a tripwire mine on the wall face
+ *  there); a timed one set to go off
  *  `seconds` after it is set, if given (else the usual CHARGE.timer). */
 export function giveThrow(x: number, z: number, seconds = 0): void {
   const kind = game.throwArmed;
@@ -323,7 +328,7 @@ export function giveThrow(x: number, z: number, seconds = 0): void {
   if (kind >= PLANTED_FROM) {
     const px = Math.round(x * 1000);
     const py = Math.round(z * 1000);
-    issue(game.world, { t: 'plant', ids, mode: kind - PLANTED_FROM + 1, x: px, y: py, ...(seconds > 0 ? { timer: Math.round(seconds * TICK_HZ) } : {}) });
+    issue(game.world, { t: 'plant', ids, mode: kind === TRIP_ARMED ? 3 : kind - PLANTED_FROM + 1, x: px, y: py, ...(seconds > 0 ? { timer: Math.round(seconds * TICK_HZ) } : {}) });
     scene.flashMarker(mm(px), mm(py));
     refreshButtons();
     // a paused game applies the order at once, so whether it went is known now

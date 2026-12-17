@@ -203,8 +203,9 @@ export interface ThrowCmd {
   y: number;
 }
 
-/** Plant a charge (mode 1 timed, 2 remote) at a spot: of the agents named,
- *  the one carrying a charge who is nearest the spot walks there and sets it. */
+/** Plant a charge (mode 1 timed, 2 remote) or a tripwire mine (mode 3, on
+ *  the wall face nearest the spot) at a spot: of the agents named, the one
+ *  carrying one who is nearest the spot walks there and sets it. */
 export interface PlantCmd {
   t: 'plant';
   tick?: number;

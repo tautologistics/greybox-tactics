@@ -142,6 +142,7 @@ export function hashWorld(world: World): string {
     hasher.int(unit.flashes);
     hasher.int(unit.stickies);
     hasher.int(unit.charges);
+    hasher.int(unit.trips);
     hasher.int(unit.plant);
     hasher.int(unit.plantX);
     hasher.int(unit.plantY);
@@ -196,6 +197,7 @@ export function hashWorld(world: World): string {
     hasher.int(thrown.x);
     hasher.int(thrown.y);
     hasher.int(thrown.goes);
+    hasher.int(thrown.touch);
     hasher.int(thrown.on);
     hasher.int(thrown.car);
     hasher.int(thrown.wall);
@@ -411,6 +413,7 @@ export function restore(snapshot: Snapshot): World {
       flashes: other.flashes ?? 0,
       stickies: other.stickies ?? 0,
       charges: other.charges ?? 0,
+      trips: other.trips ?? 0,
       plant: other.plant ?? 0,
       plantX: other.plantX ?? 0,
       plantY: other.plantY ?? 0,

@@ -10,7 +10,7 @@
 // The tick's grenade pass runs just before combat, so a cloud that starts this
 // tick already blocks this tick's shots.
 
-import { AWARE, CHARGE, FLASH, GRENADE, HEIGHT, NERVE, POLICE_RESPONSE, SMOKE, STICKY, SUPPRESS } from '#theme/content/combat.ts';
+import { AWARE, CHARGE, FLASH, GRENADE, HEIGHT, NERVE, POLICE_RESPONSE, SMOKE, STICKY, SUPPRESS, TRIP } from '#theme/content/combat.ts';
 import { VEHICLE } from '#theme/content/vehicles.ts';
 import { EV_BOOM, carDamage } from './carDamage.ts';
 import { addEvent } from './civilians.ts';
@@ -27,7 +27,7 @@ import { unitById } from './spawning.ts';
 import { AGENT, CIVILIAN, CIV_RUN, HOSTILE, POLICE, setPost, type Unit } from './unit.ts';
 import { onCar, vehicleById } from './vehicle.ts';
 import { smokeBlocks } from './smoke.ts';
-import { CHARGE_REMOTE, CHARGE_TIMED, FLASHBANG, FRAG, NEVER, SMOKE_GRENADE, STICKY_BOMB, type Throw, type World } from './worldState.ts';
+import { CHARGE_REMOTE, CHARGE_TIMED, FLASHBANG, FRAG, NEVER, SMOKE_GRENADE, STICKY_BOMB, TRIPWIRE, type Throw, type World } from './worldState.ts';
 
 /** Where a grenade thrown from (x0, y0) on a floor this high (decimetres) at
  *  (x, y) comes down: (x, y) itself, or, if something taller than GRENADE.over
@@ -609,11 +609,13 @@ export function grenadeStep(world: World): void {
   FRAG_BLAST.shock = GRENADE.shock;
   for (const thrown of world.throws) {
     if (thrown.kind === STICKY_BOMB) stickStep(world, thrown);
+    else if (thrown.kind === TRIPWIRE) tripStep(world, thrown);
     if ((thrown.kind === FRAG || thrown.kind === STICKY_BOMB) && world.tick === thrown.lands + GRENADE.react && thrown.goes > world.tick) scatterFrom(world, thrown.x, thrown.y, thrown.on);
     // a remote charge detonated this tick has goes = this tick
     if (thrown.goes > world.tick) continue;
     if (thrown.kind === FRAG || thrown.kind === STICKY_BOMB) blast(world, thrown.x, thrown.y, thrown.by, FRAG_BLAST);
     else if (thrown.kind === CHARGE_TIMED || thrown.kind === CHARGE_REMOTE) chargeBlast(world, thrown);
+    else if (thrown.kind === TRIPWIRE) tripBlast(world, thrown);
     else if (thrown.kind === FLASHBANG) flashbang(world, thrown.x, thrown.y, thrown.by);
     else world.clouds.push({ id: thrown.id, x: thrown.x, y: thrown.y, at: world.tick, until: world.tick + SMOKE.ticks });
   }
@@ -626,6 +628,97 @@ function chargeBlast(world: World, thrown: Throw): void {
   const planter = unitById(world, thrown.by);
   if (planter) noteAttack(world, planter, false);
 }
+
+/** A tripwire mine goes off: TRIP's blast, and its planter is wanted. */
+function tripBlast(world: World, thrown: Throw): void {
+  blast(world, thrown.x, thrown.y, thrown.by, TRIP);
+  const planter = unitById(world, thrown.by);
+  if (planter) noteAttack(world, planter, false);
+}
+
+/** Is anyone on a tripwire mine's line: on foot on the street (agents only
+ *  while TRIP.anyone is 1), alive, between the face and TRIP.length out from
+ *  it, and within TRIP.near of the line. */
+export function onTripLine(world: World, thrown: Throw): boolean {
+  for (const unit of world.units) {
+    if (unit.hp <= 0 || unit.ride || unit.layer || (unit.kind === AGENT && !TRIP.anyone)) continue;
+    const rx = unit.x - thrown.x;
+    const ry = unit.y - thrown.y;
+    const along = idiv(rx * thrown.ox + ry * thrown.oy, ONE);
+    const across = Math.abs(idiv(rx * thrown.oy - ry * thrown.ox, ONE));
+    if (along >= -TRIP.near && along <= TRIP.length && across <= TRIP.near) return true;
+  }
+  return false;
+}
+
+/** A tripwire mine each tick: until it is live (touch) it waits, and on the
+ *  tick it would go live with someone on the line it waits a tick more; once
+ *  live, the first person on the line sets it off TRIP.fuse ticks later. */
+function tripStep(world: World, thrown: Throw): void {
+  if (thrown.goes !== NEVER) return;
+  const someone = onTripLine(world, thrown);
+  if (world.tick <= thrown.touch) {
+    if (world.tick === thrown.touch && someone) thrown.touch++;
+    return;
+  }
+  if (someone) thrown.goes = world.tick + TRIP.fuse;
+}
+
+/** The four ways out of a tile: +x, -x, +y, -y. */
+const SIDES: [number, number][] = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+];
+/** A tap this close to a wall face (mm) from the open side picks it. */
+const TRIP_PICK = 600;
+/** A tripwire mine is kept this far from the ends of its tile's face (mm). */
+const TRIP_EDGE = 200;
+
+/** Where a tripwire mine goes for a tap at (x, y): on the face of something
+ *  standing on the street (a building, crate or low wall) with open street in
+ *  front of it. If the tapped tile is blocked, its face nearest the tap that
+ *  has open street in front; if it is open, its edge nearest the tap (within
+ *  TRIP_PICK) with something blocked behind it. Writes to `out` the point
+ *  WALL_GAP in front of the face, across from the tap (kept TRIP_EDGE from
+ *  the ends of the face), and the way the trip line runs out from the face
+ *  (dx, dy: -1, 0 or 1). False if there is no such face. */
+export function tripSpot(world: World, x: number, y: number, out: { x: number; y: number; dx: number; dy: number }): boolean {
+  const map = world.map;
+  const tx = tileOf(x);
+  const ty = tileOf(y);
+  if (!inBounds(map, tx, ty)) return false;
+  const solid = isBlocked(map, tx, ty);
+  let best = -1;
+  let bd = solid ? Infinity : TRIP_PICK + 1;
+  for (let side = 0; side < 4; side++) {
+    const [sx, sy] = SIDES[side];
+    const nx = tx + sx;
+    const ny = ty + sy;
+    if (!inBounds(map, nx, ny) || isBlocked(map, nx, ny) === solid) continue;
+    const edge = sx > 0 ? (tx + 1) * 1000 - x : sx < 0 ? x - tx * 1000 : sy > 0 ? (ty + 1) * 1000 - y : y - ty * 1000;
+    if (edge < bd) {
+      bd = edge;
+      best = side;
+    }
+  }
+  if (best < 0) return false;
+  const [sx, sy] = SIDES[best];
+  // out from the face is away from whichever side of it is blocked
+  out.dx = solid ? sx : 0 - sx;
+  out.dy = solid ? sy : 0 - sy;
+  if (sx) {
+    out.x = (sx > 0 ? tx + 1 : tx) * 1000 + out.dx * WALL_GAP;
+    out.y = Math.min((ty + 1) * 1000 - TRIP_EDGE, Math.max(ty * 1000 + TRIP_EDGE, y));
+  } else {
+    out.y = (sy > 0 ? ty + 1 : ty) * 1000 + out.dy * WALL_GAP;
+    out.x = Math.min((tx + 1) * 1000 - TRIP_EDGE, Math.max(tx * 1000 + TRIP_EDGE, x));
+  }
+  return true;
+}
+
+const tripAt = { x: 0, y: 0, dx: 0, dy: 0 };
 
 /**
  * A sticky bomb: one that hit a wall stays on it. Otherwise, as it comes
@@ -675,22 +768,37 @@ function stickStep(world: World, thrown: Throw): void {
   }
 }
 
-/** Can plant a charge: alive, on foot, not dazed, carrying one. */
-export function canPlant(unit: Unit): boolean {
-  return unit.hp > 0 && unit.ride === 0 && unit.dazed === 0 && unit.charges > 0;
+/** Can plant a charge (mode 1 or 2) or a tripwire mine (mode 3): alive, on
+ *  foot, not dazed, carrying one. */
+export function canPlant(unit: Unit, mode = 1): boolean {
+  return unit.hp > 0 && unit.ride === 0 && unit.dazed === 0 && (mode === 3 ? unit.trips : unit.charges) > 0;
+}
+
+/** How near the spot a planter stops, and how many ticks setting it takes. */
+function plantReach(mode: number): number {
+  return mode === 3 ? TRIP.reach : CHARGE.reach;
+}
+function plantTicks(mode: number): number {
+  return mode === 3 ? TRIP.plant : CHARGE.plant;
 }
 
 /** The plant order: of the agents named, the one carrying a charge who is
  *  nearest the spot walks there to plant it (mode 1 timed, 2 remote); a
  *  timed one's timer is `timer` ticks if given (within CHARGE.timerMin and
- *  CHARGE.timerMax), else CHARGE.timer. False if none can, or there is no
- *  way there. */
+ *  CHARGE.timerMax), else CHARGE.timer. Mode 3 is a tripwire mine: the
+ *  spot is the wall face tripSpot finds for (x, y). False if none can, there
+ *  is no such face, or there is no way there. */
 export function orderPlant(world: World, ids: number[], mode: number, x: number, y: number, timer = 0): boolean {
+  if (mode === 3) {
+    if (!tripSpot(world, x, y, tripAt)) return false;
+    x = tripAt.x;
+    y = tripAt.y;
+  }
   let best: Unit | null = null;
   let bd = Infinity;
   for (const id of ids) {
     const unit = unitById(world, id);
-    if (!unit || unit.kind !== AGENT || !canPlant(unit)) continue;
+    if (!unit || unit.kind !== AGENT || !canPlant(unit, mode)) continue;
     const distance = dist(unit.x, unit.y, x, y);
     if (distance < bd) {
       best = unit;
@@ -701,7 +809,7 @@ export function orderPlant(world: World, ids: number[], mode: number, x: number,
   // where to walk back to once it is set: where they stand now
   const backX = best.x;
   const backY = best.y;
-  if (bd > CHARGE.reach) {
+  if (bd > plantReach(mode)) {
     best.goalFx = 0;
     best.goalFy = 0;
     best.repaths = 0;
@@ -732,7 +840,8 @@ export function callOffPlant(unit: Unit): void {
 }
 
 /**
- * Agents with a charge to plant: once within CHARGE.reach of the spot they
+ * Agents with a charge or tripwire mine to plant: once within CHARGE.reach
+ * (TRIP.reach for a mine) of the spot they
  * stop and start setting it (CHARGE.plant ticks, unable to fire); then it is
  * down, timed (going off its timer, or CHARGE.timer, ticks later) or waiting to be
  * detonated. Someone who can't get there (stopped short), is moved off the
@@ -745,7 +854,7 @@ function plantStep(world: World): void {
       callOffPlant(unit);
       continue;
     }
-    const near = dist(unit.x, unit.y, unit.plantX, unit.plantY) <= CHARGE.reach;
+    const near = dist(unit.x, unit.y, unit.plantX, unit.plantY) <= plantReach(unit.plant);
     if (unit.planting) {
       if (!near) callOffPlant(unit);
       else if (world.tick >= unit.planting) setCharge(world, unit);
@@ -753,8 +862,8 @@ function plantStep(world: World): void {
     }
     if (near) {
       stopHere(unit);
-      unit.planting = world.tick + CHARGE.plant;
-      if (!unit.reloading) unit.cooldown = Math.max(unit.cooldown, CHARGE.plant);
+      unit.planting = world.tick + plantTicks(unit.plant);
+      if (!unit.reloading) unit.cooldown = Math.max(unit.cooldown, plantTicks(unit.plant));
       const [fx, fy] = normalize(unit.plantX - unit.x, unit.plantY - unit.y);
       if (fx || fy) {
         unit.fx = fx;
@@ -771,9 +880,19 @@ function setCharge(world: World, unit: Unit): void {
   const timed = unit.plant === 1;
   const x = unit.plantX;
   const y = unit.plantY;
-  const timer = unit.plantTimer || CHARGE.timer;
-  world.throws.push({ id: world.nextThrow++, kind: timed ? CHARGE_TIMED : CHARGE_REMOTE, by: unit.id, x0: x, y0: y, downX: x, downY: y, touch: world.tick, x, y, at: world.tick, lands: world.tick, goes: timed ? world.tick + timer : NEVER, on: 0, car: 0, ox: 0, oy: 0, wall: 0, bankX: 0, bankY: 0, bankT: -1, path: [], under: 0 });
-  unit.charges--;
+  if (unit.plant === 3) {
+    // a tripwire mine: on the face, live TRIP.arm ticks on
+    if (!tripSpot(world, x, y, tripAt)) {
+      callOffPlant(unit);
+      return;
+    }
+    world.throws.push({ id: world.nextThrow++, kind: TRIPWIRE, by: unit.id, x0: x, y0: y, downX: x, downY: y, touch: world.tick + TRIP.arm, x: tripAt.x, y: tripAt.y, at: world.tick, lands: world.tick, goes: NEVER, on: 0, car: 0, ox: tripAt.dx * ONE, oy: tripAt.dy * ONE, wall: 1, bankX: 0, bankY: 0, bankT: -1, path: [], under: 0 });
+    unit.trips--;
+  } else {
+    const timer = unit.plantTimer || CHARGE.timer;
+    world.throws.push({ id: world.nextThrow++, kind: timed ? CHARGE_TIMED : CHARGE_REMOTE, by: unit.id, x0: x, y0: y, downX: x, downY: y, touch: world.tick, x, y, at: world.tick, lands: world.tick, goes: timed ? world.tick + timer : NEVER, on: 0, car: 0, ox: 0, oy: 0, wall: 0, bankX: 0, bankY: 0, bankT: -1, path: [], under: 0 });
+    unit.charges--;
+  }
   const backX = unit.plantBackX;
   const backY = unit.plantBackY;
   callOffPlant(unit);
@@ -859,6 +978,7 @@ export function restock(world: World): void {
     unit.flashes = FLASH.agent;
     unit.stickies = STICKY.agent;
     unit.charges = CHARGE.agent;
+    unit.trips = TRIP.agent;
   }
 }
 

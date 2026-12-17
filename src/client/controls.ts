@@ -209,9 +209,11 @@ export function refreshButtons(): void {
   $('stickyBtn').classList.toggle('on', game.throwArmed === 4);
   $('timerBtn').classList.toggle('on', game.throwArmed === 5);
   $('remoteBtn').classList.toggle('on', game.throwArmed === 6);
+  $('tripBtn').classList.toggle('on', game.throwArmed === 7);
   $('stickyBtn').textContent = selected.size ? `Sticky ${grenadesLeft(4)}` : 'Sticky';
   $('timerBtn').textContent = selected.size ? `Timer ${grenadesLeft(5)}` : 'Timer';
   $('remoteBtn').textContent = selected.size ? `Remote ${grenadesLeft(6)}` : 'Remote';
+  $('tripBtn').textContent = selected.size ? `Trip ${grenadesLeft(7)}` : 'Trip';
   $('pausedBar').classList.toggle('show', game.paused);
   syncExitBtn();
   $('pauseBtn').classList.toggle('on', game.paused);
@@ -316,6 +318,7 @@ export function setupControls(): void {
   $('stickyBtn').addEventListener('click', () => armThrow(4));
   $('timerBtn').addEventListener('click', () => armThrow(5));
   $('remoteBtn').addEventListener('click', () => armThrow(6));
+  $('tripBtn').addEventListener('click', () => armThrow(7));
   $('detonateBtn').addEventListener('click', () => detonateCharges());
   $('resumeBtn').addEventListener('click', () => setPaused(false));
   $('spacingBtn').addEventListener('click', () => {

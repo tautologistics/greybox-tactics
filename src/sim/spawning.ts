@@ -4,7 +4,7 @@
 // same city.
 
 import { AGENT_BUILDS } from '#theme/content/agents.ts';
-import { CHARGE, DEFAULT_STANCE, FLASH, STANCES, GRENADE, LOOKOUT, PACE, SMOKE, STICKY } from '#theme/content/combat.ts';
+import { CHARGE, DEFAULT_STANCE, FLASH, STANCES, GRENADE, LOOKOUT, PACE, SMOKE, STICKY, TRIP } from '#theme/content/combat.ts';
 import { refreshVision } from './awareness.ts';
 import { applyBuild, equipNextWeapon, fullMags } from './loadout.ts';
 import { type GameMap, ROAD_PERIOD, ROAD_WIDTH, isBlocked, isRoad, nearestWalkable, tileCenter, tileOf } from './map.ts';
@@ -96,6 +96,7 @@ export function makeUnit(id: number, kind: number, x: number, y: number): Unit {
     flashes: kind === AGENT ? FLASH.agent : 0,
     stickies: kind === AGENT ? STICKY.agent : 0,
     charges: kind === AGENT ? CHARGE.agent : 0,
+    trips: kind === AGENT ? TRIP.agent : 0,
     plant: 0,
     plantX: 0,
     plantY: 0,

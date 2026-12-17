@@ -1,5 +1,6 @@
 # Completed
 
+- 2026-12-17: Tripwire mines (Chris): Trip button or Shift+J, tap a wall face; the agent fixes it there, it goes live 2 s later once the line is clear, and the first person on foot within 0.25 m of its 2 m line sets it off (agents too, TRIP.anyone). Faint red laser fading over 2.5 m. TRIP tunables, rules ch. 3 and 7, test/tripwire.test.ts.
 - 2026-12-17: Grenade colours (Chris): frag olive drab, smoke grey, flashbang blue, sticky bomb yellow, timed charge red, remote charge orange; the white material fixes grenades drawing near black.
 - 2026-12-17: Throw line replaces the reach rings: dashed line from the thrower to a ring under the pointer that stops at the kind's range (mouse hover, or finger down on touch). Rules ch. 3 and 7, test/throwAim.test.ts.
 - 2026-12-16: Reach ring: while a grenade or sticky bomb is armed, a ring round each selected agent who can throw it, at that kind's range. Rules ch. 3 and 7, test/throwReach.test.ts.

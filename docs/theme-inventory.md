@@ -4,9 +4,9 @@ Phase 1 of the engine/theme split (plan: engine-theme-split.md in the project fi
 
 Rule of thumb used: units of measure, the clock, the grid and per-tick work budgets are engine. Every design number (speeds, ranges, damage, timers, odds, counts, names, colours) is theme.
 
-## Content values (themes/starter/content): 60 exports, 507 numbers
+## Content values (themes/starter/content): 61 exports, 520 numbers
 
-59 theme, 1 engine. The engine has no values of its own: the build loads a theme, the starter by default. The ones tagged engine are candidates to move back into engine code.
+60 theme, 1 engine. The engine has no values of its own: the build loads a theme, the starter by default. The ones tagged engine are candidates to move back into engine code.
 
 | Export | File | Shape | Numbers | Tag |
 |---|---|---|---|---|
@@ -55,6 +55,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `SWITCH_TICKS` | themes/starter/content/combat.ts | number | 1 | theme |
 | `TAKE_COVER` | themes/starter/content/combat.ts | 12 fields | 12 | theme |
 | `TOPUP_AFTER` | themes/starter/content/combat.ts | number | 1 | theme |
+| `TRIP` | themes/starter/content/combat.ts | 13 fields | 13 | theme |
 | `UNIT_TYPES` | themes/starter/content/combat.ts | list of 3 | 23 | theme |
 | `WEAPONS` | themes/starter/content/combat.ts | list of 5 | 81 | theme |
 | `ZONE` | themes/starter/content/combat.ts | 9 fields | 9 | theme |
@@ -71,9 +72,9 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `RAIL_RIDE` | themes/starter/content/vehicles.ts | 3 fields | 3 | theme |
 | `VEHICLE` | themes/starter/content/vehicles.ts | 29 fields | 29 | theme |
 
-## Hard-coded and fixed values in the rules book: 306 marks
+## Hard-coded and fixed values in the rules book: 309 marks
 
-295 theme, 11 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
+298 theme, 11 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
 
 | Chapter | Line | Mark | Names | Where | Rule (start of sentence) | Tag |
 |---|---|---|---|---|---|---|
@@ -219,13 +220,16 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 03-combat | 658 | hard-coded | `WALL_GAP` | src/sim/grenades.ts | It sticks 0.15 m in front of the face it meets ( | theme |
 | 03-combat | 667 | fixed | `CHARGE.timerMin` | - | A timed charge goes off 10 s after it is set (**tunable** `CHARGE.timer`, "Timed charge goes off after"), or after the timer the player set by drag... | theme |
 | 03-combat | 667 | fixed | `CHARGE.timerMax` | - | A timed charge goes off 10 s after it is set (**tunable** `CHARGE.timer`, "Timed charge goes off after"), or after the timer the player set by drag... | theme |
-| 03-combat | 671 | hard-coded | - | - | Drawing (src/client/view/grenades.ts): a grenade flies on a high arc from the thrower's hand to where it comes down (an underhand toss leaves the h... | theme |
-| 03-combat | 671 | hard-coded | - | - | Drawing (src/client/view/grenades.ts): a grenade flies on a high arc from the thrower's hand to where it comes down (an underhand toss leaves the h... | theme |
-| 03-combat | 671 | hard-coded | `BODY_COLOURS` | - | Frags are olive drab, smoke grenades grey, flashbangs blue, sticky bombs yellow, bright and unshaded by the material ( | theme |
-| 03-combat | 671 | hard-coded | `CHARGE_TIMED_COLOUR`, `CHARGE_REMOTE_COLOUR` | - | A planted charge is a small box with a light on top, red for a timed one and orange for a remote one ( | theme |
-| 03-combat | 698 | hard-coded | `gunNoise` | src/sim/fighting.ts | Each shot (aimed or at a bare spot) with a gun whose noise kind is not −1 makes a gunfire event at the shooter's position, unless an event of the s... | theme |
-| 03-combat | 708 | hard-coded | `dropWeapons` | src/sim/loadout.ts | Dropped guns lie at the body: the first at the body itself, then 0.45 m east, 0.45 m south, 0.45 m west, 0.45 m north, repeating ( | theme |
-| 03-combat | 741 | fixed | `POLICE_HEAT.cap` | - | The total never goes above 400 ( | theme |
+| 03-combat | 673 | hard-coded | `TRIP_PICK` | - | A tap on a blocked tile picks its face nearest the tap that has open street in front; a tap on the street picks the nearest edge of that tile with ... | theme |
+| 03-combat | 673 | hard-coded | `TRIP_EDGE` | - | The mine sits 0.15 m out from the face (`WALL_GAP`, as a sticky bomb on a wall), across from the tap but at least 0.2 m from the ends of that tile'... | theme |
+| 03-combat | 680 | hard-coded | - | - | Drawing (src/client/view/grenades.ts): a grenade flies on a high arc from the thrower's hand to where it comes down (an underhand toss leaves the h... | theme |
+| 03-combat | 680 | hard-coded | - | - | Drawing (src/client/view/grenades.ts): a grenade flies on a high arc from the thrower's hand to where it comes down (an underhand toss leaves the h... | theme |
+| 03-combat | 680 | hard-coded | `BODY_COLOURS` | - | Frags are olive drab, smoke grenades grey, flashbangs blue, sticky bombs yellow, bright and unshaded by the material ( | theme |
+| 03-combat | 680 | hard-coded | `CHARGE_TIMED_COLOUR`, `CHARGE_REMOTE_COLOUR` | - | A planted charge is a small box with a light on top, red for a timed one and orange for a remote one ( | theme |
+| 03-combat | 680 | hard-coded | `TRIP_COLOUR` | - | A tripwire mine is a small purple box ( | theme |
+| 03-combat | 707 | hard-coded | `gunNoise` | src/sim/fighting.ts | Each shot (aimed or at a bare spot) with a gun whose noise kind is not −1 makes a gunfire event at the shooter's position, unless an event of the s... | theme |
+| 03-combat | 717 | hard-coded | `dropWeapons` | src/sim/loadout.ts | Dropped guns lie at the body: the first at the body itself, then 0.45 m east, 0.45 m south, 0.45 m west, 0.45 m north, repeating ( | theme |
+| 03-combat | 750 | fixed | `POLICE_HEAT.cap` | - | The total never goes above 400 ( | theme |
 | 04-gangs | 24 | hard-coded | `spawnHostiles` | src/sim/spawning.ts | Squads are four strong ( | theme |
 | 04-gangs | 25 | hard-coded | `spawnHostiles` | src/sim/spawning.ts | Each squad stands at a different road crossing at least 45 m from where the agents start ( | theme |
 | 04-gangs | 26 | hard-coded | `spawnHostiles` | src/sim/spawning.ts | Each member starts idle for a random 2 to 12 s (40 to 239 ticks) ( | theme |
@@ -370,19 +374,19 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 07-play | 503 | hard-coded | `CAR_TOP` | src/client/orders.ts | A tap on (or within 1.6 m of) a visible gang member or officer throws at that person's feet; otherwise at the first thing under the pointer: a buil... | theme |
 | 07-play | 506 | hard-coded | `AIM_COLOURS` | - | Colour: a light tint of that kind's body colour ( | theme |
 | 07-play | 511 | hard-coded | `TIMER_PX_PER_SECOND` | src/client/orders.ts | A vertical meter stands on the press, 4 px tall for every second up to the most (60 s, so 240 px; | theme |
-| 07-play | 519 | hard-coded | `MOUSE_HOLD_MS` | src/client/pointerInput.ts | Mouse: hold the left button still for 350 ms ( | theme |
-| 07-play | 529 | hard-coded | `hostileNear` | src/client/orders.ts | The pick reach is 1.6 m from the tap point ( | theme |
-| 07-play | 533 | fixed | `NERVE_STEPS` | - | Nerve: the Cautious / Careful / Steady / Bold / Reckless buttons (nerve 0, 25, 50, 75, 100; | theme |
-| 07-play | 537 | hard-coded | `DUTY_DEFAULT_R` | src/client/orders.ts | A plain tap gives Fire here a 3 m zone and Guard or Patrol a 10 m ring ( | theme |
-| 07-play | 537 | hard-coded | `DUTY_MIN_R`, `DUTY_MAX_R` | - | Pressing and dragging more than 5 px (10 px on touch) sizes the ring to the drag, 2 to 40 m ( | theme |
-| 07-play | 603 | hard-coded | `PITCH_MIN`, `PITCH_MAX`, `PITCH_ISO`, `DIST_MIN`, `DIST_MAX` | src/client/camera.ts | All | theme |
-| 07-play | 668 | hard-coded | `SPEEDS` | src/client/stage.ts | to step down and up ( | engine |
-| 07-play | 684 | hard-coded | `FIGHT_OVER` | src/client/loop.ts | Otherwise, if the last contact was within 20 s ( | theme |
-| 07-play | 768 | hard-coded | `SPOT_RADIUS` | src/client/lootPanel.ts | Every shown gun within 1.5 m of that spot is listed ( | theme |
-| 07-play | 774 | fixed | `CARRY_MAX` | - | For each, consider every candidate who would still have room once the guns already given out are counted: not already carrying (or planned to carry... | theme |
-| 07-play | 794 | fixed | `STAT_EFFECT.loadFree` | - | Weight line: "X / Y kg", in amber with ", slowed" when the load is over half the capacity ( | theme |
-| 07-play | 828 | hard-coded | `MAX_VOICES` | src/client/sound.ts | At most 32 sounds at once count against new gunshots ( | theme |
-| 07-play | 829 | hard-coded | `REACH` | src/client/sound.ts | All reaches are | theme |
+| 07-play | 520 | hard-coded | `MOUSE_HOLD_MS` | src/client/pointerInput.ts | Mouse: hold the left button still for 350 ms ( | theme |
+| 07-play | 530 | hard-coded | `hostileNear` | src/client/orders.ts | The pick reach is 1.6 m from the tap point ( | theme |
+| 07-play | 534 | fixed | `NERVE_STEPS` | - | Nerve: the Cautious / Careful / Steady / Bold / Reckless buttons (nerve 0, 25, 50, 75, 100; | theme |
+| 07-play | 538 | hard-coded | `DUTY_DEFAULT_R` | src/client/orders.ts | A plain tap gives Fire here a 3 m zone and Guard or Patrol a 10 m ring ( | theme |
+| 07-play | 538 | hard-coded | `DUTY_MIN_R`, `DUTY_MAX_R` | - | Pressing and dragging more than 5 px (10 px on touch) sizes the ring to the drag, 2 to 40 m ( | theme |
+| 07-play | 605 | hard-coded | `PITCH_MIN`, `PITCH_MAX`, `PITCH_ISO`, `DIST_MIN`, `DIST_MAX` | src/client/camera.ts | All | theme |
+| 07-play | 670 | hard-coded | `SPEEDS` | src/client/stage.ts | to step down and up ( | engine |
+| 07-play | 686 | hard-coded | `FIGHT_OVER` | src/client/loop.ts | Otherwise, if the last contact was within 20 s ( | theme |
+| 07-play | 770 | hard-coded | `SPOT_RADIUS` | src/client/lootPanel.ts | Every shown gun within 1.5 m of that spot is listed ( | theme |
+| 07-play | 776 | fixed | `CARRY_MAX` | - | For each, consider every candidate who would still have room once the guns already given out are counted: not already carrying (or planned to carry... | theme |
+| 07-play | 796 | fixed | `STAT_EFFECT.loadFree` | - | Weight line: "X / Y kg", in amber with ", slowed" when the load is over half the capacity ( | theme |
+| 07-play | 830 | hard-coded | `MAX_VOICES` | src/client/sound.ts | At most 32 sounds at once count against new gunshots ( | theme |
+| 07-play | 831 | hard-coded | `REACH` | src/client/sound.ts | All reaches are | theme |
 
 ## Theme data in the client
 

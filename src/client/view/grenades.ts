@@ -6,7 +6,9 @@
 // bounce, rolling slow-down; animLab/grenadeBounce.ts), then lies there until it goes off.
 // A sticky bomb doesn't bounce, and once stuck to someone or a car is drawn on them, at
 // chest or bonnet height; one that hit a wall is drawn on it at chest height. A planted charge is a small dark box with a light on top, red and
-// blinking faster as a timed one runs down, green and slow for a remote one. Each explosion
+// blinking faster as a timed one runs down, green and slow for a remote one. A tripwire mine is a
+// small purple box on the wall face at shin height; once live, a very faint red laser runs straight
+// out from it along its trip line, fading to nothing TRIP.beam out. Each explosion
 // (a grenade's, a charge's or a car's) gives a big orange flash and a burst of light, and a flashbang a bigger, brighter white
 // one; a smoke cloud is a cluster of soft grey puffs that swells as it spreads and shrinks
 // away as it thins.
@@ -16,9 +18,9 @@
 // rim is in sight: smoke stops the squad's sight at its edge, so its inside never is.
 
 import * as THREE from 'three';
-import { SMOKE } from '#theme/content/combat.ts';
+import { SMOKE, TRIP } from '#theme/content/combat.ts';
 import { EVENT_KINDS } from '#theme/content/events.ts';
-import { CHARGE_REMOTE, CHARGE_TIMED, FLASHBANG, FRAG, STICKY_BOMB, cloudRadius, unitById, type Cloud, type Throw } from '../../sim/index.ts';
+import { CHARGE_REMOTE, CHARGE_TIMED, FLASHBANG, FRAG, NEVER, STICKY_BOMB, TRIPWIRE, cloudRadius, unitById, type Cloud, type Throw } from '../../sim/index.ts';
 import { standY } from '../height.ts';
 import { inSquadSight } from '../visibility.ts';
 import { glowTexture } from './glow.ts';
@@ -99,6 +101,7 @@ function rollLength(thrown: Throw): number {
 }
 
 const rollAt = { x: 0, z: 0 };
+const UP = new THREE.Vector3(0, 1, 0);
 /** Planted charges: the most drawn, the box's size (m), and its light's blinks a second:
  *  a remote charge's, and a timed one's from when it is set to its last moment. */
 const CHARGES_MAX = 16;
@@ -110,6 +113,51 @@ const TIMED_BLINK_TO = 8;
 const LIGHT_TIMED = 0xff3030;
 const LIGHT_REMOTE = 0x40ff70;
 const LIGHT_OFF = 0x202020;
+/** Tripwire mines: the most drawn, the body's size (m: out from the wall, tall, wide) and
+ *  colour, how high up the wall it sits (m), and its laser's width (m), brightness (0..1)
+ *  and colour. Chris, 2026-12-17: "a very, very faint reddish laser line coming straight out
+ *  of the trigger line that goes out for two to three meters and fades the further away it
+ *  is from the trip mine". */
+const TRIPS_MAX = 16;
+const TRIP_BOX: [number, number, number] = [0.06, 0.08, 0.12];
+const TRIP_COLOUR = 0x8a4fc8;
+const TRIP_HEIGHT = 0.3;
+const LASER_WIDTH = 0.035;
+const LASER_GLOW = 0.3;
+const LASER_COLOUR = 0xff3020;
+/** The laser's steps along its length, and how fast it fades (a power of the way along). */
+const LASER_STEPS = 12;
+const LASER_FADE = 1.6;
+
+/** A laser beam one metre long along +x from the origin, as two thin crossed strips (one flat,
+ *  one upright, so it shows from above and from low down), bright at the start and fading to
+ *  black at the end. Drawn adding light, so black is nothing. */
+function laserGeometry(): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const colours: number[] = [];
+  const index: number[] = [];
+  for (const upright of [false, true]) {
+    const base = positions.length / 3;
+    for (let i = 0; i <= LASER_STEPS; i++) {
+      const t = i / LASER_STEPS;
+      const glow = Math.pow(1 - t, LASER_FADE);
+      for (const side of [-0.5, 0.5]) {
+        positions.push(t, upright ? side : 0, upright ? 0 : side);
+        colours.push(glow, glow, glow);
+      }
+      if (i < LASER_STEPS) {
+        const a = base + i * 2;
+        index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
+  geometry.setIndex(index);
+  return geometry;
+}
+
 /** Blast flash: sprites alive at once, how long one shows (s), its size (m). */
 const BLASTS = 8;
 /** Ticks a flashbang or charge is remembered after the sim drops it, to match its blast. */
@@ -165,6 +213,8 @@ export class GrenadeView {
   private bodies: THREE.InstancedMesh;
   private chargeBoxes: THREE.InstancedMesh;
   private chargeLights: THREE.InstancedMesh;
+  private tripBodies: THREE.InstancedMesh;
+  private lasers: THREE.InstancedMesh;
   private puffs: THREE.InstancedMesh;
   private blastSprites: THREE.InstancedMesh;
   private blastAt = new Float32Array(BLASTS * 3);
@@ -208,7 +258,14 @@ export class GrenadeView {
     this.blastSprites.renderOrder = 9;
     this.chargeBoxes = emptyInstances(new THREE.BoxGeometry(...CHARGE_BOX), new THREE.MeshLambertMaterial({ color: 0xffffff }), CHARGES_MAX);
     this.chargeLights = emptyInstances(new THREE.SphereGeometry(0.03, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), CHARGES_MAX);
-    view.scene.add(this.bodies, this.puffs, this.blastSprites, this.chargeBoxes, this.chargeLights);
+    this.tripBodies = emptyInstances(new THREE.BoxGeometry(...TRIP_BOX), new THREE.MeshLambertMaterial({ color: TRIP_COLOUR }), TRIPS_MAX);
+    this.lasers = emptyInstances(
+      laserGeometry(),
+      new THREE.MeshBasicMaterial({ color: LASER_COLOUR, vertexColors: true, transparent: true, opacity: LASER_GLOW, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
+      TRIPS_MAX,
+    );
+    this.lasers.renderOrder = 8;
+    view.scene.add(this.bodies, this.puffs, this.blastSprites, this.chargeBoxes, this.chargeLights, this.tripBodies, this.lasers);
     // two pooled lights: blasts are rare, and a fixed pool keeps shaders from recompiling
     for (let i = 0; i < 2; i++) {
       const light = new THREE.PointLight(0xffb060, 0, BLAST_REACH, 1.2);
@@ -226,9 +283,19 @@ export class GrenadeView {
     let count = 0;
     for (const [id, spot] of this.blastSpots) if (spot.seen < world.tick - SPOT_KEEP || spot.seen > world.tick) this.blastSpots.delete(id);
     let charges = 0;
+    let trips = 0;
+    let lasers = 0;
     for (const thrown of world.throws) {
-      const charge = thrown.kind === CHARGE_TIMED || thrown.kind === CHARGE_REMOTE;
+      const charge = thrown.kind === CHARGE_TIMED || thrown.kind === CHARGE_REMOTE || thrown.kind === TRIPWIRE;
       if (thrown.kind === FLASHBANG || charge) this.blastSpots.set(thrown.id, { x: thrown.x, y: thrown.y, goes: thrown.goes, charge, seen: world.tick });
+      if (thrown.kind === TRIPWIRE) {
+        // the squad knows where its own mines are, fog or not; the laser shows once it is live
+        if (trips < TRIPS_MAX) {
+          const live = world.tick > thrown.touch && thrown.goes === NEVER;
+          if (this.drawTrip(trips++, lasers, thrown, live)) lasers++;
+        }
+        continue;
+      }
       if (charge) {
         // the squad knows where its own charges are, fog or not
         if (charges < CHARGES_MAX) this.drawCharge(charges++, thrown.kind === CHARGE_TIMED, thrown.x, thrown.y, now - thrown.at, thrown.goes - thrown.at);
@@ -298,8 +365,32 @@ export class GrenadeView {
     this.chargeLights.count = charges;
     markInstancesChanged(this.chargeBoxes);
     markInstancesChanged(this.chargeLights);
+    this.tripBodies.count = trips;
+    this.lasers.count = lasers;
+    markInstancesChanged(this.tripBodies);
+    markInstancesChanged(this.lasers);
     this.syncClouds(now, visible);
     this.startNewBlasts(visible);
+  }
+
+  /** Tripwire mine `i`: its body on the wall face it is fixed to, at shin height, and, if it is
+   *  `live`, laser `laser` from its front along its trip line, TRIP.beam long. True if it drew
+   *  the laser. */
+  private drawTrip(i: number, laser: number, thrown: Throw, live: boolean): boolean {
+    const dx = thrown.ox / 1024;
+    const dz = thrown.oy / 1024;
+    // the sim's spot is WALL_GAP (0.15 m) out from the face: the body sits against the face,
+    // and the laser starts from its front
+    const out = mm(150) - TRIP_BOX[0];
+    const frontX = mm(thrown.x) - dx * out;
+    const frontZ = mm(thrown.y) - dz * out;
+    scratch.quat.setFromAxisAngle(UP, Math.atan2(-dz, dx));
+    scratch.pos.set(frontX - (dx * TRIP_BOX[0]) / 2, TRIP_HEIGHT, frontZ - (dz * TRIP_BOX[0]) / 2);
+    this.tripBodies.setMatrixAt(i, scratch.matrix.compose(scratch.pos, scratch.quat, scratch.scale.set(1, 1, 1)));
+    if (!live) return false;
+    scratch.pos.set(frontX, TRIP_HEIGHT, frontZ);
+    this.lasers.setMatrixAt(laser, scratch.matrix.compose(scratch.pos, scratch.quat, scratch.scale.set(mm(TRIP.beam), LASER_WIDTH, LASER_WIDTH)));
+    return true;
   }
 
   /** Charge `i`: a box on the ground at (x, y) mm with its light on top. A timed one's

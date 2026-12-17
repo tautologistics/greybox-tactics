@@ -129,6 +129,11 @@ export function setupKeyboard(): void {
       detonateCharges();
       return;
     }
+    // Shift+J a tripwire mine
+    if (event.shiftKey && key === 'j') {
+      armThrow(7);
+      return;
+    }
     const forms: Record<string, Formation> = { z: 'line', x: 'wedge', c: 'column', v: 'box', b: 'spread' };
     if (forms[key]) {
       game.formation = forms[key];

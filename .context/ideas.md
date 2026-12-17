@@ -135,7 +135,7 @@
   man one, whether it can be knocked out, field of fire limits.
 
 ## 2026-12-15 Tripwire charges and motion probes (Chris, future work)
-- Tripwire explosives: planted on or against a wall, set off when someone crosses the wire. Chris: "Something to add to the list of things to have is tripwire explosives... that could be planted on a wall".
+- Tripwire explosives: planted on or against a wall, set off when someone crosses the wire. Chris: "Something to add to the list of things to have is tripwire explosives... that could be planted on a wall". Built 2026-12-17 (completed.md, decisions.md "Tripwire mines").
 - Motion probe: placed round a corner, it alerts to hostiles moving near it and shows them on the map even when no agent can see them, drawn ghosted or see-through (agents, gangs, police alike). Chris: "Perhaps be able to show them on the map, even though not aware of them yet or can't directly see them, as like maybe like transparent or ghosted". "Not right now, future work."
 
 ## 2026-12-15 World physics, non-human actors, stray rounds (Chris, later)

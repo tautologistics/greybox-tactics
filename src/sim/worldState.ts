@@ -252,7 +252,7 @@ export interface EmsCall {
  *  flashbang goes off, a smoke grenade starts its cloud). Positions in mm. */
 export interface Throw {
   id: number;
-  /** FRAG, SMOKE_GRENADE, FLASHBANG, STICKY_BOMB, CHARGE_TIMED or CHARGE_REMOTE. */
+  /** FRAG, SMOKE_GRENADE, FLASHBANG, STICKY_BOMB, CHARGE_TIMED, CHARGE_REMOTE or TRIPWIRE. */
   kind: number;
   /** The thrower's unit id. */
   by: number;
@@ -268,7 +268,8 @@ export interface Throw {
   lands: number;
   goes: number;
   /** A sticky bomb stuck to a person (their unit id) or a car (its id), 0
-   *  if neither; on a car, where on it: along and across its length, mm. */
+   *  if neither; on a car, where on it: along and across its length, mm.
+   *  A tripwire mine's (ox, oy) is the way its trip line runs (out of ONE). */
   on: number;
   car: number;
   ox: number;
@@ -302,6 +303,12 @@ export const STICKY_BOMB = 3;
 export const CHARGE_TIMED = 4;
 
 export const CHARGE_REMOTE = 5;
+
+/** A tripwire mine fixed to a wall face (TRIP): at (x, y), just in front of
+ *  the face; (ox, oy) is the way its trip line runs out from the face (out of
+ *  ONE); it is live from tick `touch` (put back a tick at a time while
+ *  someone is on the line), and `goes` is NEVER until someone trips it. */
+export const TRIPWIRE = 6;
 
 /** `goes` of a remote charge not yet detonated. */
 export const NEVER = 0x7fffffff;
