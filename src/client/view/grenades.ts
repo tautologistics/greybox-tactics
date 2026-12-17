@@ -44,8 +44,14 @@ function arcRise(thrown: Throw, length: number): number {
 }
 /** Ticks a second, for the flight's speed. */
 const TICKS_PER_SECOND = 20;
-/** Body colours: frag olive, smoke grey, flashbang pale blue-white, sticky bomb orange. */
-const BODY_COLOURS = [0x56683e, 0x9aa0a8, 0xd4dce8, 0xd8762a];
+/** Body colours, bright for now so they show on a dark street (Chris, 2026-12-17: "different
+ *  colors than black just for now because it's hard to see"): frag olive drab, smoke grey,
+ *  flashbang blue, sticky bomb yellow. The body's material is white, so these are the colours
+ *  seen (it was olive, which multiplied with these drew every grenade near black). */
+const BODY_COLOURS = [0x6b8e23, 0x9aa0a8, 0x3a7fd8, 0xe0c020];
+/** Planted charges: timed red, remote orange (Chris, 2026-12-17). */
+const CHARGE_TIMED_COLOUR = 0xc8302a;
+const CHARGE_REMOTE_COLOUR = 0xe8781e;
 /** Height (m) a sticky bomb is drawn at on a person and on a car. */
 const STUCK_ON_PERSON = 1.15;
 const STUCK_ON_CAR = 1.0;
@@ -187,7 +193,7 @@ export class GrenadeView {
 
   constructor(view: ViewState) {
     this.view = view;
-    this.bodies = emptyInstances(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshLambertMaterial({ color: 0x4a5a3a }), GRENADES_MAX);
+    this.bodies = emptyInstances(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshLambertMaterial({ color: 0xffffff }), GRENADES_MAX);
     this.puffs = emptyInstances(
       new THREE.SphereGeometry(1, 14, 10),
       new THREE.MeshLambertMaterial({ color: 0xb8bcc2, transparent: true, opacity: 0.55, depthWrite: false }),
@@ -200,7 +206,7 @@ export class GrenadeView {
       BLASTS,
     );
     this.blastSprites.renderOrder = 9;
-    this.chargeBoxes = emptyInstances(new THREE.BoxGeometry(...CHARGE_BOX), new THREE.MeshLambertMaterial({ color: 0x2b2d30 }), CHARGES_MAX);
+    this.chargeBoxes = emptyInstances(new THREE.BoxGeometry(...CHARGE_BOX), new THREE.MeshLambertMaterial({ color: 0xffffff }), CHARGES_MAX);
     this.chargeLights = emptyInstances(new THREE.SphereGeometry(0.03, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), CHARGES_MAX);
     view.scene.add(this.bodies, this.puffs, this.blastSprites, this.chargeBoxes, this.chargeLights);
     // two pooled lights: blasts are rare, and a fixed pool keeps shaders from recompiling
@@ -302,6 +308,7 @@ export class GrenadeView {
   private drawCharge(i: number, timed: boolean, x: number, y: number, age: number, span: number): void {
     const at = scratch.pos.set(mm(x), CHARGE_BOX[1] / 2, mm(y));
     this.chargeBoxes.setMatrixAt(i, scratch.matrix.compose(at, scratch.quat.identity(), scratch.scale.set(1, 1, 1)));
+    this.chargeBoxes.setColorAt(i, scratch.color.setHex(timed ? CHARGE_TIMED_COLOUR : CHARGE_REMOTE_COLOUR));
     const seconds = Math.max(0, age) / TICKS_PER_SECOND;
     const total = Math.max(1, span) / TICKS_PER_SECOND;
     // timed: the rate climbs with the square of the time gone, so the blinks so far are
