@@ -11,7 +11,8 @@ Theme media and writing (art, models, sound, text) put in `themes/`, in a
 folder of its own with a `LICENSE` file saying so, are licensed under the
 Creative Commons Attribution-NonCommercial 4.0 International licence
 (CC BY-NC 4.0, https://creativecommons.org/licenses/by-nc/4.0/legalcode)
-instead. There are none yet.
+instead. The starter theme's rules book (`starter/rules/`, with its own
+`LICENSE.md`) is the first.
 
 A theme folder may carry its own `LICENSE.md` if its terms ever differ.
 

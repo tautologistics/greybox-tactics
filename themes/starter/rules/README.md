@@ -47,4 +47,4 @@ metres and seconds first.
 8. [Tunable index](08-tunables.md) (generated): every Tuning panel value with its built-in value.
 9. [Open points](09-open-points.md): places where the code, the help text, the README and the decision log disagree, or behaviour looks unintended, waiting for a decision.
 
-Licence: this rules book is CC BY-NC 4.0, not the engine's Apache-2.0 (see ../LICENSE.md).
+Licence: this rules book is CC BY-NC 4.0, not the engine's Apache-2.0 or the theme code's PolyForm Noncommercial (see LICENSE.md). It is part of the starter theme: a theme's rules book says how that theme plays.

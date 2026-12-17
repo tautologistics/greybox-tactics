@@ -11,8 +11,8 @@ place tracks this project's tasks or decisions.
 - `ideas.md` Things worth trying later. Not commitments.
 - `notes.md` Findings, playtest notes, gotchas.
 
-The game's rules live in `docs/rules/` (start at its README): the source of
+The game's rules live in `themes/starter/rules/` (start at its README): the source of
 truth for every mechanic, behaviour and rule. Any change to how the game
 behaves updates its chapter there first or in the same commit, so the
 reference never drifts from the code. Open disagreements go in
-`docs/rules/09-open-points.md`.
+`themes/starter/rules/09-open-points.md`.

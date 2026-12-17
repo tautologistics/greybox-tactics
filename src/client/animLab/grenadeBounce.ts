@@ -6,7 +6,7 @@
 // grenade follows this path, and the game draws its grenades' bounces with
 // the same settings, so what is tuned in the lab is what is seen in play.
 // (The sim decides where a game grenade stops, with its own tunables; see
-// docs/rules/03-combat.md, Grenades and smoke, and 07-play.md, Grenade.)
+// themes/starter/rules/03-combat.md, Grenades and smoke, and 07-play.md, Grenade.)
 
 import { GRENADE_BOUNCE } from '#theme/animation/lab.ts';
 

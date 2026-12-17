@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Writes docs/rules/08-tunables.md, the generated list of every number in the
+// Writes themes/starter/rules/08-tunables.md, the generated list of every number in the
 // Tuning panel with its built-in value. test/rulesDocs.test.ts fails when the
 // file is out of date, so a new, renamed or re-valued tunable can't ship
 // without the rules reference being regenerated (and its chapter reviewed).
@@ -8,7 +8,7 @@
 import { writeFileSync } from 'node:fs';
 import { ACTORS, TUNABLES, defaultValue, displayValue } from '../src/client/tuning.ts';
 
-export const TUNABLES_DOC = 'docs/rules/08-tunables.md';
+export const TUNABLES_DOC = 'themes/starter/rules/08-tunables.md';
 
 /** One table cell: no pipes or line breaks. */
 function cell(text: string): string {

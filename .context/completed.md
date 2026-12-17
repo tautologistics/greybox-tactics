@@ -1,5 +1,6 @@
 # Completed
 
+- 2026-12-17: Engine/theme split phase 7: the rules book moved from docs/rules/ to themes/starter/rules/ (CC BY-NC 4.0, its own LICENSE.md); tools, tests, README and COMMERCIAL.md follow.
 - 2026-12-17: Engine/theme split phase 5: look and sound (city, people, car and train colours, lighting, tracer and effect colours, sound voices and pitches) moved to themes/starter/look/; rules 7.18 Colours. Looks and sounds the same.
 - 2026-12-17: Engine/theme split phase 4: animation data (lab weights, body shapes, grenade throw and bounce, throw keyframes, guns in the hand) moved to themes/starter/animation/; engine builds its defaults from it. Plays the same.
 - 2026-12-17: Tripwire mines (Chris): Trip button or Shift+J, tap a wall face; the agent fixes it there, it goes live 2 s later once the line is clear, and the first person on foot within 0.25 m of its 2 m line sets it off (agents too, TRIP.anyone). Faint red laser fading over 2.5 m. TRIP tunables, rules ch. 3 and 7, test/tripwire.test.ts.

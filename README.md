@@ -17,19 +17,19 @@ and published there by GitHub Pages (`.github/workflows/pages.yml`).
 
 ## How the game works
 
-[docs/rules](docs/rules/README.md) is the source of truth for every mechanic,
+[The rules book](themes/starter/rules/README.md) is the source of truth for every mechanic,
 behaviour and rule, with every number marked as tunable in game, a setting, or
 fixed in code. Change a behaviour, change its chapter in the same commit.
 
-1. [World, time and the city map](docs/rules/01-world.md)
-2. [Agents, orders and stances](docs/rules/02-agents.md)
-3. [Combat](docs/rules/03-combat.md)
-4. [Gangs and awareness](docs/rules/04-gangs.md)
-5. [Police and being wanted](docs/rules/05-police.md)
-6. [Civilians, traffic, vehicles and trains](docs/rules/06-city.md)
-7. [Missions, setup, settings and controls](docs/rules/07-play.md)
-8. [Tunable index](docs/rules/08-tunables.md) (generated)
-9. [Open points](docs/rules/09-open-points.md) waiting for a decision
+1. [World, time and the city map](themes/starter/rules/01-world.md)
+2. [Agents, orders and stances](themes/starter/rules/02-agents.md)
+3. [Combat](themes/starter/rules/03-combat.md)
+4. [Gangs and awareness](themes/starter/rules/04-gangs.md)
+5. [Police and being wanted](themes/starter/rules/05-police.md)
+6. [Civilians, traffic, vehicles and trains](themes/starter/rules/06-city.md)
+7. [Missions, setup, settings and controls](themes/starter/rules/07-play.md)
+8. [Tunable index](themes/starter/rules/08-tunables.md) (generated)
+9. [Open points](themes/starter/rules/09-open-points.md) waiting for a decision
 
 The in-game `?` button lists every control.
 
@@ -62,15 +62,16 @@ The in-game `?` button lists every control.
 
 ## Licensing
 
-- **Engine:** everything outside `themes/`, `docs/rules/` and
-  `docs/theme-inventory.md` is licensed under the [Apache License 2.0](LICENSE)
+- **Engine:** everything outside `themes/` and `docs/theme-inventory.md` is
+  licensed under the [Apache License 2.0](LICENSE)
   (with [NOTICE](NOTICE)), commercial use included.
 - **Themes:** everything in `themes/` is licensed under the
   [PolyForm Noncommercial License 1.0.0](themes/LICENSE.md): free for
   non-commercial use. Theme art, sound and text, when there is any, are
   CC BY-NC 4.0.
-- **Rules book:** `docs/rules/` and `docs/theme-inventory.md` describe the
-  starter theme, so they are [CC BY-NC 4.0](docs/LICENSE.md).
+- **Rules book:** `themes/starter/rules/` is theme writing, so it is
+  [CC BY-NC 4.0](themes/starter/rules/LICENSE.md), and so is
+  `docs/theme-inventory.md` ([docs/LICENSE.md](docs/LICENSE.md)).
 - **Commercial use** of the themes or the rules book needs a licence: see
   [COMMERCIAL.md](COMMERCIAL.md).
 
@@ -84,7 +85,7 @@ npm install
 npm run check        # typecheck, unit tests, smoke test, build
 npm run build        # dist/index.html, open it in any browser
 npm run dev          # rebuild on change
-npm run rules:index  # regenerate docs/rules/08-tunables.md
+npm run rules:index  # regenerate themes/starter/rules/08-tunables.md
 npm run balance      # win rates over many seeds (-- 20 city, --preset hard, --tuning t.json)
 node tools/sim-cli.ts run scenarios/squad-crossing.json
 node tools/sim-cli.ts map 1

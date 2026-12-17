@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Keeps the rules reference (docs/rules) from drifting from the code: the
+// Keeps the rules reference (themes/starter/rules) from drifting from the code: the
 // generated tunable index must match the Tuning panel, and every tunable must
 // be described in one of the chapters.
 import { describe, expect, it } from 'vitest';
@@ -7,7 +7,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { TUNABLES } from '../src/client/tuning.ts';
 import { TUNABLES_DOC, tunablesMarkdown } from '../tools/rules-index.ts';
 
-const DIR = 'docs/rules';
+const DIR = 'themes/starter/rules';
 
 /** The ways a chapter may name a tunable: exactly, or as a per-item pattern
  *  (`weapon.<id>.range`, `stance.<id>.leash`, `HEAT_SQUAD.N`). */
