@@ -5,16 +5,8 @@
 
 import { DOWNTOWN, type GameMap, HOUSING, INDUSTRIAL, MARKET, ROAD_PERIOD, ROAD_WIDTH, inBounds } from './map.ts';
 import { nextInt, seedRng } from './rng.ts';
-
-/** Merged blocks per 100 blocks, and one 2x2 park per this many blocks (at least one on a city of 16+). */
-export const MERGE_PCT = 12;
-
-export const PARK_EVERY = 30;
-
-/** Blocks per district seed (more seeds on bigger cities), and the most seeds. */
-export const DISTRICT_BLOCKS = 7;
-
-export const DISTRICT_MAX = 8;
+import { DISTRICT_BLOCKS, DISTRICT_MAX, LANDMARK_BLOCKS, MARKET_LANE_BLOCKS, MERGE_PCT, PARK_EVERY } from '#theme/content/world.ts';
+export { DISTRICT_BLOCKS, DISTRICT_MAX, LANDMARK_BLOCKS, MARKET_LANE_BLOCKS, MERGE_PCT, PARK_EVERY };
 
 /**
  * Give every block a district: Downtown around the centre crossing, then
@@ -124,12 +116,6 @@ export function planMerges(seed: number, nx: number, ny: number, si: number, sj:
   }
   return out;
 }
-
-/** Smallest city (blocks) to get an arcology and a container yard. */
-export const LANDMARK_BLOCKS = 25;
-
-/** Market blocks per lane closed to traffic (at least one where two market blocks meet). */
-export const MARKET_LANE_BLOCKS = 4;
 
 export interface Lane {
   vert: boolean;

@@ -2,7 +2,7 @@
 // Gang behaviour: patrols, lookouts, growing suspicion of the squad, chasing
 // and hunting, calling the rest of the gang, and backup arriving by car.
 
-import { AWARE, GANG, GANG_WORD, HOSTILES_SEEK_COVER, LOOKOUT, PACE, STANCES, UNIT_TYPES, ZONE } from '#theme/content/combat.ts';
+import { ALLY_REACH, AWARE, GANG, GANG_WORD, HOSTILES_SEEK_COVER, LOOKOUT, PACE, STANCES, UNIT_TYPES, ZONE } from '#theme/content/combat.ts';
 import { GANG_BACKUP, PAINT_GANG, VEHICLE } from '#theme/content/vehicles.ts';
 import { alertGroup, heatOf, watchful } from './awareness.ts';
 import { COVERT, rushIn, seekCover } from './cover.ts';
@@ -21,6 +21,7 @@ import { AGENT, HOSTILE, POLICE, type Unit } from './unit.ts';
 import { arrivalCar, CAR_GANG } from './vehicle.ts';
 import type { Heat, World } from './worldState.ts';
 import { charges, holdsBack, pinned } from './nerve.ts';
+export { ALLY_REACH };
 
 /** A lookout holds its roof: shoot what it can hit, otherwise go back to the post. */
 export function lookoutThink(world: World, unit: Unit): void {
@@ -78,9 +79,6 @@ export function joinCorruptAllies(world: World): void {
     }
   }
 }
-
-/** How near (mm) a fight must be for the other side to join in, with corrupt police. */
-export const ALLY_REACH = 25000;
 
 /** Testing ground: sides told to hunt go after the nearest agent. */
 export function huntNearestAgents(world: World): void {

@@ -54,7 +54,7 @@ Each call to step the world advances exactly one tick. The systems always run in
 Other per-tick budgets and timers defined in the tick file:
 
 - Path searches: every path search by anyone counts against the tick's budget. A calm civilian starts a new wander only while fewer than 3 searches have been made this tick (**hard-coded** `CIV_PATHS_PER_TICK` 3, src/sim/tick.ts). A civilian's pending reaction route (running from danger, going to look) is searched only while fewer than 9 have been made (3 plus **hard-coded** `REACT_PATHS_PER_TICK` 6). Agents, gangs and police are not limited by it. The civilians chapter covers what happens to a civilian who misses out.
-- Random incidents: when world option `opts.incidents` is on, one random event kind starts at a random walkable tile within (width/2 - 4) tiles of the map centre on every tick where tick mod 500 equals 150, so the first at 7.5 s and then every 25 s (**hard-coded** `INCIDENT_EVERY` 500, src/sim/tick.ts; the tick offset 150 is **hard-coded** in src/sim/civilians.ts, updateIncidents). If 12 random tries find no walkable tile, none starts that time. The events themselves are in the civilians and events chapter.
+- Random incidents: when world option `opts.incidents` is on, one random event kind starts at a random walkable tile within (width/2 - 4) tiles of the map centre on every tick where tick mod 500 equals 150, so the first at 7.5 s and then every 25 s (**fixed** `INCIDENT_EVERY` 500, themes/starter/content/events.ts; the tick offset 150 is **hard-coded** in src/sim/civilians.ts, updateIncidents). If 12 random tries find no walkable tile, none starts that time. The events themselves are in the civilians and events chapter.
 
 Why: "A squad can leave the map mid-loop, so walk a copy" and "Reset after commands so live issue() and replayed commands see the same budget" (code comments, src/sim/tick.ts). Train riders are moved "after stepVehicles" so they ride with their carriage (decisions 2026-12-13, Train boarding). Run-over permissions are worked out each tick so the vehicle code needs no unit knowledge (decisions 2026-12-13, Cars: damage, run-overs).
 
@@ -223,7 +223,7 @@ Every person in the city is a unit of one of four kinds:
 | Gang member (hostile) | 0.35 m | 4.4 m/s | from the gang unit type |
 | Police officer | 0.35 m | 4.4 m/s | from the police unit type |
 
-Radius, base speed and civilian health are **hard-coded** (`AGENT_RADIUS`, `CIV_RADIUS`, `AGENT_SPEED`, `CIV_SPEED`, `CIV_RUN` in src/sim/unit.ts; civilian health 30 in src/sim/spawning.ts, makeUnit). The 0.35 m radius and 4.4 m/s apply to every non-civilian kind. Actual moving speed is then set by stance, build, load, patrol pace and so on; those rules are in the agents, gangs and police chapters. Gang members and civilians both read row 1 of the unit-type table for type values; agents read row 0 and police row 2.
+Radius and base speed are **fixed** (`AGENT_RADIUS`, `CIV_RADIUS`, `AGENT_SPEED`, `CIV_SPEED`, `CIV_RUN` in themes/starter/content/movement.ts); civilian health is **hard-coded** (30, src/sim/spawning.ts, makeUnit). The 0.35 m radius and 4.4 m/s apply to every non-civilian kind. Actual moving speed is then set by stance, build, load, patrol pace and so on; those rules are in the agents, gangs and police chapters. Gang members and civilians both read row 1 of the unit-type table for type values; agents read row 0 and police row 2.
 
 - Ids start at 1 and only go up; an id is never reused.
 - Health 0 means down. Fallen units stay in the list as bodies.
@@ -289,7 +289,7 @@ The map is a square grid of 1 m tiles, as wide and tall as the city size. Each t
 
 - **blocked**: 1 if nobody can stand there on the ground.
 - **height** in decimetres, for blocked tiles.
-- **low**: a blocked tile more than 0.6 m and at most 1.6 m tall is a low obstacle (crates, parked cars, low walls, hedges, ponds, stalls, benches). It blocks walking but not sight; it blocks fire only when the shot passes below its top and it is more than 2 tiles from both ends (chapter 3, Line of fire), and it gives half cover (**hard-coded** `LOW_MAX` 16 dm, src/sim/map.ts; the 0.6 m floor in src/sim/mapGen.ts, markLow).
+- **low**: a blocked tile more than 0.6 m and at most 1.6 m tall is a low obstacle (crates, parked cars, low walls, hedges, ponds, stalls, benches). It blocks walking but not sight; it blocks fire only when the shot passes below its top and it is more than 2 tiles from both ends (chapter 3, Line of fire), and it gives half cover (**fixed** `LOW_MAX` 16 dm, themes/starter/content/world.ts; the 0.6 m floor is **hard-coded** in src/sim/mapGen.ts, markLow).
 - **opaque**: blocked and not low. Opaque tiles stop sight and fire. Note that rubble (0.6 m, see "Outer wall, spawn and connectivity") is not low, so it is opaque.
 - Optional layers: walkable roof id, stair landing id, raised deck flag, park flag, closed-street flag; plus per-block districts, landmarks, parked-car rectangles, and the railway and expressway lines.
 
@@ -370,7 +370,7 @@ Code: src/sim/mapGen.ts (generateMap, enforceConnectivity, markLow).
 
 Every block belongs to one of four districts: Downtown, Housing blocks, Market, Industrial.
 
-1. The number of district seeds is the number of blocks divided by 7, rounded, kept between 2 and 8 (**hard-coded** `DISTRICT_BLOCKS` 7 and `DISTRICT_MAX` 8, src/sim/mapPlan.ts).
+1. The number of district seeds is the number of blocks divided by 7, rounded, kept between 2 and 8 (**fixed** `DISTRICT_BLOCKS` 7 and `DISTRICT_MAX` 8, themes/starter/content/world.ts).
 2. Seed 0 is Downtown, at the spawn crossing's block (the block south-east of the spawn crossing).
 3. The other seeds take kinds in this order: Industrial, Market, Housing, Housing, Industrial, Market, Housing. Each is put on a random block, retried up to 20 times to be at least 2 blocks (counting across plus down) from Downtown's seed; after 20 failed tries the last pick stands.
 4. Each block takes the seed with the lowest score: 4 times the squared block distance, plus a random 0 to 3, plus 3 if the seed is Downtown. Ties go to the earlier seed. The jitter makes borders ragged; the extra 3 keeps Downtown compact.
@@ -389,8 +389,8 @@ Some neighbouring blocks join into one big lot, closing the street between them.
 
 - Never merged: the four blocks round the spawn crossing, and the last block column and row (which the wall cuts).
 - Once a merge is placed, it and all eight blocks round it are taken, so two merges never touch.
-- **Parks** come first: a city of 16 or more blocks gets floor(blocks / 30) parks, at least 1 (**hard-coded** `PARK_EVERY` 30, src/sim/mapPlan.ts). Each is a 2 by 2 square of blocks. Up to 400 random tries; a spot whose top-left block is not Housing is accepted only 1 time in 3. Because the four spawn blocks and the edge row and column are excluded, a 128 m city (5 by 5 blocks) has no room for one, so in practice parks appear from 192 m up.
-- **Long blocks** next: floor(blocks x 12 / 100) of them, at least 1 on a city of 9 or more blocks (**hard-coded** `MERGE_PCT` 12, src/sim/mapPlan.ts). Each joins two blocks side by side or one above the other (1 in 2 each way). Up to 800 random tries; by the top-left block's district, Industrial is always accepted, Market only 1 time in 4, the others 1 time in 2.
+- **Parks** come first: a city of 16 or more blocks gets floor(blocks / 30) parks, at least 1 (**fixed** `PARK_EVERY` 30, themes/starter/content/world.ts). Each is a 2 by 2 square of blocks. Up to 400 random tries; a spot whose top-left block is not Housing is accepted only 1 time in 3. Because the four spawn blocks and the edge row and column are excluded, a 128 m city (5 by 5 blocks) has no room for one, so in practice parks appear from 192 m up.
+- **Long blocks** next: floor(blocks x 12 / 100) of them, at least 1 on a city of 9 or more blocks (**fixed** `MERGE_PCT` 12, themes/starter/content/world.ts). Each joins two blocks side by side or one above the other (1 in 2 each way). Up to 800 random tries; by the top-left block's district, Industrial is always accepted, Market only 1 time in 4, the others 1 time in 2.
 - The closed street: for two blocks side by side, the stretch of the north-south street between them (not the crossings at either end); for two above each other, the east-west stretch. A park closes both and the crossing in its middle.
 - A long block is split into lots like any block (by its top-left block's district), across what was the street. A park gets lawns (park flag on every tile), two 4-tile-wide paths through its middle left clear, a pond of 5 to 9 by 4 to 7 tiles with rounded corners in one quarter, one tree per 45 square metres (random spots, skipped on paths or taken tiles), and 3 to 5 hedges 3 to 7 tiles long. All park sizes and counts are **hard-coded** (src/sim/mapLots.ts, buildPark).
 
@@ -403,7 +403,7 @@ Code: src/sim/mapPlan.ts (planMerges, MERGE_PCT, PARK_EVERY), src/sim/mapGen.ts 
 A stretch of street between two Market blocks can be closed to traffic and lined with stalls.
 
 - Candidates: every street stretch between two side-by-side (or one-above-the-other) Market blocks that are not part of a merge.
-- The number wanted is floor(Market blocks / 4), at least 1 if there are 2 or more Market blocks (**hard-coded** `MARKET_LANE_BLOCKS` 4, src/sim/mapPlan.ts).
+- The number wanted is floor(Market blocks / 4), at least 1 if there are 2 or more Market blocks (**fixed** `MARKET_LANE_BLOCKS` 4, themes/starter/content/world.ts).
 - Candidates are drawn at random and rejected if: the street is the last one on its axis; either end is the spawn crossing; the stretch is already closed; or either end crossing has fewer than 3 open streets now (so after closing, both keep at least 2).
 - A lane keeps its 20-tile length between the crossings. Stalls (1.2 m, low) stand in two rows at tiles 1 and 4 across the 6-tile street, leaving a 2-tile aisle down the middle and a tile at each side; each stall is 1 or 2 tiles long, placed 3 times in 4, with a 1 or 2 tile gap after it; the first and last tiles of the lane are always left open.
 - The first lane is the night market landmark.
@@ -415,7 +415,7 @@ Code: src/sim/mapPlan.ts (planLanes), src/sim/mapLots.ts (marketLane).
 At most one of each per city. Each records the tiles it covers.
 
 - **Civic square**: one block (any district) becomes an open square. Blocks are filled in row order, and the first block that is the spawn crossing's own block, or wins a 1 in 9 roll, gets it. Inside: 4 m pillars on a 5-tile grid starting 3 tiles in (each placed 2 times in 3), 2 or 3 low walls (1 m, 4 to 8 tiles long), and a 2 by 2 monument 14 m tall in a cleared 4 by 4 centre.
-- **Arcology** (cities of 25 blocks or more, **hard-coded** `LANDMARK_BLOCKS` 25, src/sim/mapPlan.ts): on the Downtown block nearest the spawn crossing's block (squared block distance plus a random 0 or 1), not on the edge, not merged and not the spawn crossing's own block. It fills the whole lot: 25 m outer walls, a hollow hall inside with 25 m columns every 4 tiles from 4 tiles in, 3 to 5 counters (1.1 m, 2 to 4 tiles long), and a door 2 wide and 2 deep in the middle of each wall.
+- **Arcology** (cities of 25 blocks or more, **fixed** `LANDMARK_BLOCKS` 25, themes/starter/content/world.ts): on the Downtown block nearest the spawn crossing's block (squared block distance plus a random 0 or 1), not on the edge, not merged and not the spawn crossing's own block. It fills the whole lot: 25 m outer walls, a hollow hall inside with 25 m columns every 4 tiles from 4 tiles in, 3 to 5 counters (1.1 m, 2 to 4 tiles long), and a door 2 wide and 2 deep in the middle of each wall.
 - **Container yard** (25 blocks or more): on a random Industrial long block if there is one, otherwise on a random Industrial block that is not on the edge, not merged and not the spawn crossing's block. Rows of shipping containers along the yard's longer side: rows 2 tiles deep with 2-tile lanes between (a row every 4 tiles), each container 5 tiles long, 2.6 m (or 5.2 m, 1 in 3), with a 1-tile gap after it (3 tiles, 1 in 3), and a 1-tile margin round the yard.
 - **Night market**: the first market lane, if there is one.
 
@@ -429,7 +429,7 @@ Code: src/sim/mapPlan.ts (planSpecials, LANDMARK_BLOCKS), src/sim/mapGen.ts (gen
 
 ## Lots and buildings
 
-Each ordinary block (or long block) is cut into lots by repeated splits, and each lot gets one building, by district. The district table (all **hard-coded**, src/sim/mapLots.ts, LOTS):
+Each ordinary block (or long block) is cut into lots by repeated splits, and each lot gets one building, by district. The district table (all **fixed** `LOTS`, themes/starter/content/world.ts):
 
 | District | Deepest split | Split a side at least | Alley widths (picked at random) | Building height | Hollow chance (big buildings) | Corner-cut chance |
 |---|---|---|---|---|---|---|
@@ -486,7 +486,7 @@ Which buildings get a roof (after connectivity and low obstacles are known):
 
 1. A building is a 4-connected group of blocked, non-low tiles of the same height, at least 3 m tall.
 2. It must have a bounding box at least 4 by 4, an area from 16 to 600 tiles, and fill at least 85% of its bounding box (so hollow buildings, the arcology and the city wall never qualify).
-3. It then has a 44% chance (**hard-coded** `ROOF_ACCESS_PCT` 44, src/sim/mapRoofs.ts).
+3. It then has a 44% chance (**fixed** `ROOF_ACCESS_PCT` 44, themes/starter/content/world.ts).
 4. Stair landing candidates: open ground tiles directly beside the building (four directions), not street, not already a landing, and not touching (including diagonally) a landing placed for an earlier building. If there are none, the building gets no roof.
 5. One landing is picked at random from the candidates (sorted by tile index). A building of 80 tiles or more also gets a second landing at the candidate farthest from the first, if that is at least 6 tiles away.
 
@@ -511,9 +511,9 @@ Code: src/sim/mapRoofs.ts (markRoofs, ROOF_ACCESS_PCT), src/sim/map.ts (isBlocke
 
 A few short bridges cross a street between two buildings that face each other.
 
-- Number: floor(blocks / 20), at least 1 on a city of 9 or more blocks (**hard-coded** `BRIDGE_EVERY` 20, src/sim/mapRaised.ts).
-- Candidate spots: on every street except the first on each axis, at every position along each block's stretch (kept 3 tiles from the crossings), the tile just beyond the sidewalk on each side must be the same wall for 4 tiles along (same height, not low, not a park, not a building with a walkable roof), and the lower of the two walls must be at least 6 m (**hard-coded** `WALK_MIN_WALL` 60 dm, src/sim/mapRaised.ts).
-- Deck height: 1.5 m under the lower wall, but no more than 5 m (**hard-coded** `WALK_HEIGHT` 50 dm, src/sim/mapRaised.ts).
+- Number: floor(blocks / 20), at least 1 on a city of 9 or more blocks (**fixed** `BRIDGE_EVERY` 20, themes/starter/content/world.ts).
+- Candidate spots: on every street except the first on each axis, at every position along each block's stretch (kept 3 tiles from the crossings), the tile just beyond the sidewalk on each side must be the same wall for 4 tiles along (same height, not low, not a park, not a building with a walkable roof), and the lower of the two walls must be at least 6 m (**fixed** `WALK_MIN_WALL` 60 dm, themes/starter/content/world.ts).
+- Deck height: 1.5 m under the lower wall, but no more than 5 m (**fixed** `WALK_HEIGHT` 50 dm, themes/starter/content/world.ts).
 - Shape: a deck 6 tiles across the street and 2 tiles wide; a 1 by 2 stair head on the sidewalk at each end (blocked, at deck height, opaque); and on each side one landing on the sidewalk just beyond the head, picked at random from the two ends.
 - Random candidates are tried until enough bridges are built. A bridge is refused if any deck tile is not open street or is taken, if a head is on street, blocked, taken or in a park, or if a side has no open, non-street, free landing.
 - Everything a walkway or the transit lines use, and a 3-tile margin round every tile of a bridge, is marked taken, so bridges stay apart and clear of the railway and expressway.
@@ -525,12 +525,12 @@ Code: src/sim/mapRaised.ts (addWalkways: face, fits, build).
 
 ## Raised railway and expressway
 
-Cities of 20 blocks or more (**hard-coded** `TRANSIT_MIN` 20, src/sim/mapRaised.ts), and the testing ground (world option `opts.rail`), get raised transit lines. These are added before footbridges.
+Cities of 20 blocks or more (**fixed** `TRANSIT_MIN` 20, themes/starter/content/world.ts), and the testing ground (world option `opts.rail`), get raised transit lines. These are added before footbridges.
 
 - **Choosing the streets**: the railway runs north-south or east-west (1 in 2). It takes a random street on that axis, other than the first, whose whole 6-tile width is open street from end to end and which is not too close to the far edge. With the railway forced on (testing ground) and no such street on the first axis, the other axis is tried. The expressway takes such a street on the other axis, except on the testing ground, which gets no expressway.
-- **Heights**: railway 6 m, expressway 9 m (**hard-coded** `RAIL_HEIGHT` 60, `SKYWAY_HEIGHT` 90, src/sim/mapRaised.ts).
+- **Heights**: railway 6 m, expressway 9 m (**fixed** `RAIL_HEIGHT` 60, `SKYWAY_HEIGHT` 90, themes/starter/content/world.ts).
 - **The decks themselves** are not map tiles: they block nothing on the ground and cannot be walked on. Only pillars and stations are in the map. Trains and expressway cars run to a timetable worked out from the map and the tick (vehicles chapter).
-- **Pillars**: every 12 tiles along the line, starting 6 tiles in, on the sidewalk on both sides, unless that tile is street, already blocked, a roof, landing, deck or park. A pillar is blocked and opaque, as tall as its line (**hard-coded** `PILLAR_EVERY` 12, src/sim/mapRaised.ts).
+- **Pillars**: every 12 tiles along the line, starting 6 tiles in, on the sidewalk on both sides, unless that tile is street, already blocked, a roof, landing, deck or park. A pillar is blocked and opaque, as tall as its line (**fixed** `PILLAR_EVERY` 12, themes/starter/content/world.ts).
 - **Stations** (railway only): on every second block stretch (the 2nd, 4th and so on), or on every stretch on the testing ground. Each station has a platform on each side of the street, one beside each track, built in random order. A platform is tried at full length and then shortened by 3 and 6 tiles at each end until it fits: its deck covers the outermost street tile on its side (18, 12 or 6 tiles long) and the sidewalk beside it (2 tiles shorter); a stair head (blocked, 6 m) stands on the sidewalk at each end, with a landing just beyond each head. A platform is refused if a deck tile is blocked (other than street), in a park or already a roof, or if a head or landing is not clear ground. Each platform is a walkway layer marked as a station, and records its first and last tile along the street, its side, its layer id, and its door: the street-side deck tile in the middle, where riders board.
 - On the testing ground, low sidewalk furniture under the platforms' sidewalks is cleared first, so both stations always fit; the line is marked as a short shuttle line whose trains turn round at the ends.
 - Everything in a band from 2 tiles before to 2 tiles after each line's street is marked taken, so no footbridge is built along it.
@@ -559,7 +559,7 @@ When: once when the world is created, then on every fourth tick (5 times a secon
 
 Who looks: every agent with health above 0, including agents riding in a car or on a train (they look from the vehicle's position). Fallen agents see nothing.
 
-How far: each agent sees a disc of 28 tiles (28 m) radius (**hard-coded** `VIEW_TILES` 28, src/sim/vision.ts), plus:
+How far: each agent sees a disc of 28 tiles (28 m) radius (**fixed** `VIEW_TILES` 28, themes/starter/content/world.ts), plus:
 
 - **Height**: one extra tile per 1 m of floor height (**tunable** `HEIGHT.viewPer`, Tuning > Everyone > High ground > "One extra tile of sight per", default 10 dm), at most 16 extra tiles (**tunable** `HEIGHT.viewMax`, Tuning > Everyone > High ground > "Most extra sight", default 16). Floor height is the roof, footbridge or platform's height, or the railway's height for a train rider, otherwise 0.
 - **Eyesight**: 2 tiles per point of the agent's sight stat above 3, or minus 2 per point below (**fixed** `STAT_EFFECT.sight` 2, themes/starter/content/agents.ts; the stat is **fixed** `AGENT_BUILDS[].stats.sight`, themes/starter/content/agents.ts). An agent without a build counts as 3.

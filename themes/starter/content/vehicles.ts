@@ -132,3 +132,6 @@ export const RAIL_RIDE = {
 export function trafficFor(size: number): number {
   return Math.max(4, Math.floor((size * size) / 2400));
 }
+
+/** How far off a police car placed in the testing ground starts driving in (mm). */
+export const PLACED_CAR_FROM = 30000;

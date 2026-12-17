@@ -12,6 +12,7 @@ import * as crowd from './content/crowd.ts';
 import * as events from './content/events.ts';
 import * as movement from './content/movement.ts';
 import * as vehicles from './content/vehicles.ts';
+import * as world from './content/world.ts';
 import * as guns from './animation/guns.ts';
 import * as lab from './animation/lab.ts';
 import * as throwing from './animation/throw.ts';
@@ -25,7 +26,7 @@ import * as vehiclesLook from './look/vehicles.ts';
 export const THEME = {
   id: 'starter',
   version: 1,
-  content: { agents, combat, crowd, events, movement, vehicles },
+  content: { agents, combat, crowd, events, movement, vehicles, world },
   /** How figures move and hold their guns: drawing only, so not in a save's theme stamp. */
   animation: { guns, lab, throw: throwing },
   /** How the world looks and sounds (colours, lights, effects, sounds): drawing only, so not

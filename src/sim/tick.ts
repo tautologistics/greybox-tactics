@@ -20,12 +20,12 @@ import { agentThink } from './squad.ts';
 import { AGENT, CIVILIAN, HOSTILE, POLICE } from './unit.ts';
 import { stepVehicles } from './driving.ts';
 import type { World } from './worldState.ts';
+import { INCIDENT_EVERY } from '#theme/content/events.ts';
+export { INCIDENT_EVERY };
 
 export const CIV_PATHS_PER_TICK = 3;
 
 export const REACT_PATHS_PER_TICK = 6;
-
-export const INCIDENT_EVERY = 500; // 25 s
 
 export const VISION_EVERY = 4; // 5 Hz
 

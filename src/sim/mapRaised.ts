@@ -5,24 +5,8 @@
 
 import { type GameMap, LOW_MAX, ROAD_PERIOD, ROAD_WIDTH, type Transit, inBounds, isRoad } from './map.ts';
 import { nextInt, seedRng } from './rng.ts';
-
-/** Footbridges between facing buildings: deck height (decimetres) at most,
- *  the lowest wall they join, and one bridge per this many blocks. */
-export const WALK_HEIGHT = 50;
-
-export const WALK_MIN_WALL = 60;
-
-export const BRIDGE_EVERY = 20;
-
-/** Raised railway and expressway: deck heights (decimetres), the fewest blocks
- *  a city needs to get them, and a pillar every this many tiles. */
-export const RAIL_HEIGHT = 60;
-
-export const SKYWAY_HEIGHT = 90;
-
-export const TRANSIT_MIN = 20;
-
-export const PILLAR_EVERY = 12;
+import { BRIDGE_EVERY, PILLAR_EVERY, RAIL_HEIGHT, SKYWAY_HEIGHT, TRANSIT_MIN, WALK_HEIGHT, WALK_MIN_WALL } from '#theme/content/world.ts';
+export { BRIDGE_EVERY, PILLAR_EVERY, RAIL_HEIGHT, SKYWAY_HEIGHT, TRANSIT_MIN, WALK_HEIGHT, WALK_MIN_WALL };
 
 /**
  * A few footbridges, each straight across one street between two buildings

@@ -4,9 +4,9 @@ Phase 1 of the engine/theme split (plan: engine-theme-split.md in the project fi
 
 Rule of thumb used: units of measure, the clock, the grid and per-tick work budgets are engine. Every design number (speeds, ranges, damage, timers, odds, counts, names, colours) is theme.
 
-## Content, animation and look values (themes/starter/content, themes/starter/animation, themes/starter/look): 92 exports, 1202 numbers
+## Content, animation and look values (themes/starter/content, themes/starter/animation, themes/starter/look): 132 exports, 1284 numbers
 
-91 theme, 1 engine. The engine has no values of its own: the build loads a theme, the starter by default. The ones tagged engine are candidates to move back into engine code.
+131 theme, 1 engine. The engine has no values of its own: the build loads a theme, the starter by default. The ones tagged engine are candidates to move back into engine code.
 
 | Export | File | Shape | Numbers | Tag |
 |---|---|---|---|---|
@@ -16,6 +16,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `STAT_LABELS` | themes/starter/content/agents.ts | 5 fields | 0 | theme |
 | `ADVANCE_TILES` | themes/starter/content/combat.ts | number | 1 | theme |
 | `AIM` | themes/starter/content/combat.ts | 2 fields | 2 | theme |
+| `ALLY_REACH` | themes/starter/content/combat.ts | number | 1 | theme |
 | `AWARE` | themes/starter/content/combat.ts | 11 fields | 11 | theme |
 | `BACK_TO_POST` | themes/starter/content/combat.ts | 2 fields | 2 | theme |
 | `CARRY_AWAY` | themes/starter/content/combat.ts | number | 1 | theme |
@@ -30,6 +31,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `DEFAULT_STANCE` | themes/starter/content/combat.ts | number | 1 | theme |
 | `DUTY` | themes/starter/content/combat.ts | 6 fields | 6 | theme |
 | `ENEMY_RAMP` | themes/starter/content/combat.ts | 4 fields | 4 | theme |
+| `EXTRACT_RADIUS` | themes/starter/content/combat.ts | number | 1 | theme |
 | `FIGHT_PACE` | themes/starter/content/combat.ts | 8 fields | 8 | theme |
 | `FLASH` | themes/starter/content/combat.ts | 7 fields | 7 | theme |
 | `GANG` | themes/starter/content/combat.ts | 2 fields | 2 | theme |
@@ -38,8 +40,11 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `HEIGHT` | themes/starter/content/combat.ts | 9 fields | 9 | theme |
 | `HOSTILES_SEEK_COVER` | themes/starter/content/combat.ts | boolean | 0 | theme |
 | `LOOKOUT` | themes/starter/content/combat.ts | 6 fields | 6 | theme |
+| `MIN_CHANCE` | themes/starter/content/combat.ts | number | 1 | theme |
+| `MISSION_GUARDS` | themes/starter/content/combat.ts | number | 1 | theme |
 | `NERVE` | themes/starter/content/combat.ts | 9 fields | 9 | theme |
 | `NERVE_STEPS` | themes/starter/content/combat.ts | list of 5 | 5 | theme |
+| `OVER_NEAR` | themes/starter/content/combat.ts | number | 1 | theme |
 | `PACE` | themes/starter/content/combat.ts | 1 fields | 1 | theme |
 | `PICKUP_REACH` | themes/starter/content/combat.ts | number | 1 | theme |
 | `POLICE_AWARE` | themes/starter/content/combat.ts | 6 fields | 6 | theme |
@@ -47,6 +52,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `POLICE_HEAT` | themes/starter/content/combat.ts | 18 fields | 56 | theme |
 | `POLICE_RESPONSE` | themes/starter/content/combat.ts | 12 fields | 12 | theme |
 | `REACTION` | themes/starter/content/combat.ts | 2 fields | 2 | theme |
+| `REPICK_TICKS` | themes/starter/content/combat.ts | number | 1 | theme |
 | `SMOKE` | themes/starter/content/combat.ts | 6 fields | 6 | theme |
 | `SQUAD_LINK` | themes/starter/content/combat.ts | 3 fields | 3 | theme |
 | `STANCES` | themes/starter/content/combat.ts | list of 3 | 15 | theme |
@@ -54,13 +60,26 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `SUPPRESS` | themes/starter/content/combat.ts | 4 fields | 4 | theme |
 | `SWITCH_TICKS` | themes/starter/content/combat.ts | number | 1 | theme |
 | `TAKE_COVER` | themes/starter/content/combat.ts | 12 fields | 12 | theme |
+| `TARGET_HP_PCT` | themes/starter/content/combat.ts | number | 1 | theme |
 | `TOPUP_AFTER` | themes/starter/content/combat.ts | number | 1 | theme |
 | `TRIP` | themes/starter/content/combat.ts | 13 fields | 13 | theme |
+| `TRIP_EDGE` | themes/starter/content/combat.ts | number | 1 | theme |
+| `TRIP_PICK` | themes/starter/content/combat.ts | number | 1 | theme |
 | `UNIT_TYPES` | themes/starter/content/combat.ts | list of 3 | 23 | theme |
+| `WALL_GAP` | themes/starter/content/combat.ts | number | 1 | theme |
 | `WEAPONS` | themes/starter/content/combat.ts | list of 5 | 81 | theme |
 | `ZONE` | themes/starter/content/combat.ts | 9 fields | 9 | theme |
 | `CROWD` | themes/starter/content/crowd.ts | 18 fields | 18 | theme |
+| `VIEW_MM` | themes/starter/content/crowd.ts | number | 1 | theme |
 | `EVENT_KINDS` | themes/starter/content/events.ts | list of 6 | 30 | theme |
+| `INCIDENT_EVERY` | themes/starter/content/events.ts | number | 1 | theme |
+| `AGENT_RADIUS` | themes/starter/content/movement.ts | number | 1 | theme |
+| `AGENT_SPEED` | themes/starter/content/movement.ts | number | 1 | theme |
+| `AGENT_WALK` | themes/starter/content/movement.ts | number | 1 | theme |
+| `CIV_RADIUS` | themes/starter/content/movement.ts | number | 1 | theme |
+| `CIV_RUN` | themes/starter/content/movement.ts | number | 1 | theme |
+| `CIV_SPEED` | themes/starter/content/movement.ts | number | 1 | theme |
+| `CLIMB` | themes/starter/content/movement.ts | number | 1 | theme |
 | `SPEED_RAMP` | themes/starter/content/movement.ts | 2 fields | 2 | theme |
 | `TURNS` | themes/starter/content/movement.ts | 7 fields | 7 | theme |
 | `EMS` | themes/starter/content/vehicles.ts | 13 fields | 13 | theme |
@@ -69,8 +88,29 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `PAINT_FIRE` | themes/starter/content/vehicles.ts | number | 1 | theme |
 | `PAINT_GANG` | themes/starter/content/vehicles.ts | number | 1 | theme |
 | `PAINT_POLICE` | themes/starter/content/vehicles.ts | number | 1 | theme |
+| `PLACED_CAR_FROM` | themes/starter/content/vehicles.ts | number | 1 | theme |
 | `RAIL_RIDE` | themes/starter/content/vehicles.ts | 3 fields | 3 | theme |
 | `VEHICLE` | themes/starter/content/vehicles.ts | 29 fields | 29 | theme |
+| `BRIDGE_EVERY` | themes/starter/content/world.ts | number | 1 | theme |
+| `CAR_HEIGHT` | themes/starter/content/world.ts | number | 1 | theme |
+| `DISTRICT_BLOCKS` | themes/starter/content/world.ts | number | 1 | theme |
+| `DISTRICT_MAX` | themes/starter/content/world.ts | number | 1 | theme |
+| `LANDMARK_BLOCKS` | themes/starter/content/world.ts | number | 1 | theme |
+| `LOTS` | themes/starter/content/world.ts | list of 4 | 36 | theme |
+| `LOW_MAX` | themes/starter/content/world.ts | number | 1 | theme |
+| `MARKET_LANE_BLOCKS` | themes/starter/content/world.ts | number | 1 | theme |
+| `MERGE_PCT` | themes/starter/content/world.ts | number | 1 | theme |
+| `PARK_EVERY` | themes/starter/content/world.ts | number | 1 | theme |
+| `PILLAR_EVERY` | themes/starter/content/world.ts | number | 1 | theme |
+| `RAIL_HEIGHT` | themes/starter/content/world.ts | number | 1 | theme |
+| `ROOF_ACCESS_PCT` | themes/starter/content/world.ts | number | 1 | theme |
+| `SKYWAY` | themes/starter/content/world.ts | 2 fields | 2 | theme |
+| `SKYWAY_HEIGHT` | themes/starter/content/world.ts | number | 1 | theme |
+| `TRAIN` | themes/starter/content/world.ts | 7 fields | 7 | theme |
+| `TRANSIT_MIN` | themes/starter/content/world.ts | number | 1 | theme |
+| `VIEW_TILES` | themes/starter/content/world.ts | number | 1 | theme |
+| `WALK_HEIGHT` | themes/starter/content/world.ts | number | 1 | theme |
+| `WALK_MIN_WALL` | themes/starter/content/world.ts | number | 1 | theme |
 | `GUN_LOOKS` | themes/starter/animation/guns.ts | 5 fields | 218 | theme |
 | `BODY_SHAPE` | themes/starter/animation/lab.ts | 10 fields | 27 | theme |
 | `CORNERS` | themes/starter/animation/lab.ts | 1 fields | 1 | theme |
@@ -103,9 +143,9 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `CAR_COLOURS` | themes/starter/look/vehicles.ts | 10 fields | 22 | theme |
 | `TRAIN_COLOURS` | themes/starter/look/vehicles.ts | 6 fields | 6 | theme |
 
-## Hard-coded and fixed values in the rules book: 311 marks
+## Hard-coded and fixed values in the rules book: 312 marks
 
-300 theme, 11 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
+300 theme, 12 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
 
 | Chapter | Line | Mark | Names | Where | Rule (start of sentence) | Tag |
 |---|---|---|---|---|---|---|
@@ -115,30 +155,31 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 01-world | 51 | hard-coded | `VISION_EVERY` | src/sim/tick.ts | **Squad sight**: on every fourth tick (when the tick number is a multiple of 4, so 5 times a second) the squad's vision is recomputed and every inc... | engine |
 | 01-world | 56 | hard-coded | `CIV_PATHS_PER_TICK` | src/sim/tick.ts | A calm civilian starts a new wander only while fewer than 3 searches have been made this tick ( | engine |
 | 01-world | 56 | hard-coded | `REACT_PATHS_PER_TICK` | - | A civilian's pending reaction route (running from danger, going to look) is searched only while fewer than 9 have been made (3 plus | engine |
-| 01-world | 57 | hard-coded | `INCIDENT_EVERY` | src/sim/tick.ts | Random incidents: when world option `opts.incidents` is on, one random event kind starts at a random walkable tile within (width/2 - 4) tiles of th... | theme |
+| 01-world | 57 | fixed | `INCIDENT_EVERY` | src/sim/civilians.ts | Random incidents: when world option `opts.incidents` is on, one random event kind starts at a random walkable tile within (width/2 - 4) tiles of th... | theme |
 | 01-world | 68 | hard-coded | `SPEEDS` | src/client/stage.ts | Game speeds are 1/4x, 1/2x, 1x and 2x ( | engine |
 | 01-world | 105 | hard-coded | - | src/sim/spawning.ts | All of these are | theme |
-| 01-world | 226 | hard-coded | `AGENT_RADIUS`, `CIV_RADIUS`, `AGENT_SPEED`, `CIV_SPEED`, `CIV_RUN` | src/sim/unit.ts | Radius, base speed and civilian health are | theme |
+| 01-world | 226 | fixed | `AGENT_RADIUS`, `CIV_RADIUS`, `AGENT_SPEED`, `CIV_SPEED`, `CIV_RUN` | - | Radius and base speed are | theme |
+| 01-world | 226 | hard-coded | `makeUnit` | src/sim/spawning.ts | Radius and base speed are **fixed** (`AGENT_RADIUS`, `CIV_RADIUS`, `AGENT_SPEED`, `CIV_SPEED`, `CIV_RUN` in themes/starter/content/movement.ts); ci... | theme |
 | 01-world | 280 | hard-coded | `spawnHostiles` | src/sim/spawning.ts | Distances and offsets are | theme |
-| 01-world | 292 | hard-coded | `LOW_MAX` | src/sim/map.ts | It blocks walking but not sight; it blocks fire only when the shot passes below its top and it is more than 2 tiles from both ends (chapter 3, Line... | theme |
+| 01-world | 292 | fixed | `LOW_MAX` | src/sim/mapGen.ts | It blocks walking but not sight; it blocks fire only when the shot passes below its top and it is more than 2 tiles from both ends (chapter 3, Line... | theme |
 | 01-world | 296 | hard-coded | - | - | Heights used by generation (all | theme |
-| 01-world | 330 | hard-coded | `ROAD_WIDTH`, `ROAD_PERIOD` | src/sim/map.ts | A street is 6 tiles wide and one starts every 26 tiles in both directions ( | theme |
-| 01-world | 373 | hard-coded | `DISTRICT_BLOCKS`, `DISTRICT_MAX` | src/sim/mapPlan.ts | The number of district seeds is the number of blocks divided by 7, rounded, kept between 2 and 8 ( | theme |
-| 01-world | 392 | hard-coded | `PARK_EVERY` | src/sim/mapPlan.ts | **Parks** come first: a city of 16 or more blocks gets floor(blocks / 30) parks, at least 1 ( | theme |
-| 01-world | 393 | hard-coded | `MERGE_PCT` | src/sim/mapPlan.ts | **Long blocks** next: floor(blocks x 12 / 100) of them, at least 1 on a city of 9 or more blocks ( | theme |
+| 01-world | 330 | hard-coded | `ROAD_WIDTH`, `ROAD_PERIOD` | src/sim/map.ts | A street is 6 tiles wide and one starts every 26 tiles in both directions ( | engine |
+| 01-world | 373 | fixed | `DISTRICT_BLOCKS`, `DISTRICT_MAX` | - | The number of district seeds is the number of blocks divided by 7, rounded, kept between 2 and 8 ( | theme |
+| 01-world | 392 | fixed | `PARK_EVERY` | - | **Parks** come first: a city of 16 or more blocks gets floor(blocks / 30) parks, at least 1 ( | theme |
+| 01-world | 393 | fixed | `MERGE_PCT` | - | **Long blocks** next: floor(blocks x 12 / 100) of them, at least 1 on a city of 9 or more blocks ( | theme |
 | 01-world | 395 | hard-coded | `buildPark` | src/sim/mapLots.ts | All park sizes and counts are | theme |
-| 01-world | 406 | hard-coded | `MARKET_LANE_BLOCKS` | src/sim/mapPlan.ts | The number wanted is floor(Market blocks / 4), at least 1 if there are 2 or more Market blocks ( | theme |
-| 01-world | 418 | hard-coded | `LANDMARK_BLOCKS` | src/sim/mapPlan.ts | **Arcology** (cities of 25 blocks or more, | theme |
-| 01-world | 432 | hard-coded | `LOTS` | src/sim/mapLots.ts | The district table (all | theme |
+| 01-world | 406 | fixed | `MARKET_LANE_BLOCKS` | - | The number wanted is floor(Market blocks / 4), at least 1 if there are 2 or more Market blocks ( | theme |
+| 01-world | 418 | fixed | `LANDMARK_BLOCKS` | - | **Arcology** (cities of 25 blocks or more, | theme |
+| 01-world | 432 | fixed | `LOTS` | - | The district table (all | theme |
 | 01-world | 465 | hard-coded | `clutter` | src/sim/mapLots.ts | All counts and sizes are | theme |
-| 01-world | 489 | hard-coded | `ROOF_ACCESS_PCT` | src/sim/mapRoofs.ts | It then has a 44% chance ( | theme |
-| 01-world | 514 | hard-coded | `BRIDGE_EVERY` | src/sim/mapRaised.ts | Number: floor(blocks / 20), at least 1 on a city of 9 or more blocks ( | theme |
-| 01-world | 515 | hard-coded | `WALK_MIN_WALL` | src/sim/mapRaised.ts | Candidate spots: on every street except the first on each axis, at every position along each block's stretch (kept 3 tiles from the crossings), the... | theme |
-| 01-world | 516 | hard-coded | `WALK_HEIGHT` | src/sim/mapRaised.ts | Deck height: 1.5 m under the lower wall, but no more than 5 m ( | theme |
-| 01-world | 528 | hard-coded | `TRANSIT_MIN` | src/sim/mapRaised.ts | Cities of 20 blocks or more ( | theme |
-| 01-world | 531 | hard-coded | `RAIL_HEIGHT`, `SKYWAY_HEIGHT` | src/sim/mapRaised.ts | **Heights**: railway 6 m, expressway 9 m ( | theme |
-| 01-world | 533 | hard-coded | `PILLAR_EVERY` | src/sim/mapRaised.ts | A pillar is blocked and opaque, as tall as its line ( | theme |
-| 01-world | 562 | hard-coded | `VIEW_TILES` | src/sim/vision.ts | How far: each agent sees a disc of 28 tiles (28 m) radius ( | theme |
+| 01-world | 489 | fixed | `ROOF_ACCESS_PCT` | - | It then has a 44% chance ( | theme |
+| 01-world | 514 | fixed | `BRIDGE_EVERY` | - | Number: floor(blocks / 20), at least 1 on a city of 9 or more blocks ( | theme |
+| 01-world | 515 | fixed | `WALK_MIN_WALL` | - | Candidate spots: on every street except the first on each axis, at every position along each block's stretch (kept 3 tiles from the crossings), the... | theme |
+| 01-world | 516 | fixed | `WALK_HEIGHT` | - | Deck height: 1.5 m under the lower wall, but no more than 5 m ( | theme |
+| 01-world | 528 | fixed | `TRANSIT_MIN` | - | Cities of 20 blocks or more ( | theme |
+| 01-world | 531 | fixed | `RAIL_HEIGHT`, `SKYWAY_HEIGHT` | - | **Heights**: railway 6 m, expressway 9 m ( | theme |
+| 01-world | 533 | fixed | `PILLAR_EVERY` | - | A pillar is blocked and opaque, as tall as its line ( | theme |
+| 01-world | 562 | fixed | `VIEW_TILES` | - | How far: each agent sees a disc of 28 tiles (28 m) radius ( | theme |
 | 01-world | 565 | fixed | `STAT_EFFECT.sight` | - | **Eyesight**: 2 tiles per point of the agent's sight stat above 3, or minus 2 per point below ( | theme |
 | 01-world | 606 | fixed | `HEIGHT.eye` | - | **Either end raised**: the line rises or falls from one eye height to the other (eye height is 1.7 m above each unit's floor, | theme |
 | 01-world | 610 | hard-coded | - | src/sim/vision.ts | Unclear from the code: vision.ts keeps its own copy of the eye height (`EYE` 17, | theme |
@@ -149,23 +190,23 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 02-agents | 17 | fixed | `STAT_EFFECT.carryPer`, `STAT_EFFECT.carryBase` | - | / Strength / carrying capacity / 2 kg on top of a 4 kg base / | theme |
 | 02-agents | 19 | fixed | `AGENT_BUILDS` | - | The four builds (all | theme |
 | 02-agents | 29 | fixed | - | - | Health is the agent unit type's base health, 100 ( | theme |
-| 02-agents | 32 | hard-coded | `VIEW_TILES` | src/sim/vision.ts | The fog-of-war view radius is 28 tiles ( | theme |
+| 02-agents | 32 | fixed | `VIEW_TILES` | - | The fog-of-war view radius is 28 tiles ( | theme |
 | 02-agents | 33 | fixed | - | - | An agent without a build (one added with Settings > Add agent, or a world made without a squad list, as in most tests) is an ordinary operative: 10... | theme |
 | 02-agents | 34 | hard-coded | `createWorld` | src/sim/spawning.ts | At most 12 agents ( | theme |
 | 02-agents | 35 | fixed | `DEFAULT_STANCE` | - | Every agent starts in Engage stance ( | theme |
 | 02-agents | 44 | fixed | `CARRY_MAX` | - | Up to 4 weapons ( | theme |
-| 02-agents | 49 | hard-coded | `AGENT_SPEED` | src/sim/unit.ts | Full running speed is 4.4 m/s (220 mm per tick, | theme |
+| 02-agents | 49 | fixed | `AGENT_SPEED` | - | Full running speed is 4.4 m/s (220 mm per tick, | theme |
 | 02-agents | 51 | fixed | `STAT_EFFECT.loadFree` | - | Load slows an agent only past 50 % of its capacity ( | theme |
 | 02-agents | 51 | fixed | `STAT_EFFECT.loadSlowest` | - | From there the percentage is cut in a straight line, down to 75 % of itself at full capacity ( | theme |
-| 02-agents | 53 | hard-coded | `AGENT_WALK` | src/sim/unit.ts | An agent set to walk (section 2.4) goes no faster than 1.4 m/s (70 mm per tick, | theme |
+| 02-agents | 53 | fixed | `AGENT_WALK` | - | An agent set to walk (section 2.4) goes no faster than 1.4 m/s (70 mm per tick, | theme |
 | 02-agents | 127 | hard-coded | `planMove` | src/sim/movement.ts | If that average is within 0.5 m of the centre, the first agent's current facing is kept ( | theme |
 | 02-agents | 139 | hard-coded | `legalizeSlots` | src/sim/formation.ts | Making slots legal ( | theme |
-| 02-agents | 141 | hard-coded | `AGENT_RADIUS` | src/sim/unit.ts | Minimum separation between slots is max(0.85 m, 0.8 x spacing) for agents (twice the widest unit radius plus 0.15 m; agents are 0.35 m in radius, | theme |
+| 02-agents | 141 | fixed | `AGENT_RADIUS` | - | Minimum separation between slots is max(0.85 m, 0.8 x spacing) for agents (twice the widest unit radius plus 0.15 m; agents are 0.35 m in radius, | theme |
 | 02-agents | 147 | hard-coded | `SPACINGS` | src/client/stage.ts | Spacing: 1, 1.5 or 2.2 m, default 1.5 m, G cycles ( | theme |
 | 02-agents | 148 | hard-coded | `spacingForDrag` | src/client/pointerInput.ts | A facing drag longer than 2.5 m with two or more agents selected also sets the spacing, so the formation's frontage is twice the drag, clamped to 0... | theme |
 | 02-agents | 150 | hard-coded | `DOUBLE_MS` | src/client/orders.ts | A second move order within 0.4 s and 1.5 m of the last (a double-click or double tap) is not a new order but the hurry order ( | theme |
 | 02-agents | 163 | hard-coded | `paceToArriveTogether` | src/sim/movement.ts | Every tick, each agent in the group that is walking and not held sets its speed to the remaining distance divided by the ticks left, between 0.8 m/... | theme |
-| 02-agents | 176 | hard-coded | `CLIMB` | src/sim/path.ts | A stair landing links the ground and its roof at a cost of 40, the same as about 4 m of walking ( | theme |
+| 02-agents | 176 | fixed | `CLIMB` | - | A stair landing links the ground and its roof at a cost of 40, the same as about 4 m of walking ( | theme |
 | 02-agents | 177 | hard-coded | `routeUnit` | src/sim/movement.ts | Path budget: the search gives up after expanding 40,000 tiles for agents, gangs and police (4,000 for civilians) ( | theme |
 | 02-agents | 180 | hard-coded | `CIV_PATHS_PER_TICK` | src/sim/tick.ts | The per-tick route budget limits only civilians (3 wander routes, plus 6 for reactions, per tick; | engine |
 | 02-agents | 196 | hard-coded | `TURN_STRETCH` | - | A sharp corner is a waypoint on the route, not its last point and not a hold point, where the route turns further than `TURNS.pivotOver` (140°), bo... | theme |
@@ -190,14 +231,14 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 03-combat | 13 | hard-coded | `resolveCombat` | src/sim/fighting.ts | Shot records older than 6 ticks (0.3 s) are dropped ( | theme |
 | 03-combat | 18 | hard-coded | `resolveCombat` | src/sim/fighting.ts | If the unit is reloading a gun that is not the one in hand (a top-up of a spare), then every 10 ticks (on ticks where tick + unit id is a multiple ... | theme |
 | 03-combat | 81 | fixed | `STANCES.fireAtWill` | - | An agent with no attack order whose stance does not fire at will (Covert; | theme |
-| 03-combat | 85 | hard-coded | `REPICK_TICKS` | src/sim/fighting.ts | Sticky target: if the unit already has a target and can still hit it, it keeps it until 20 ticks (1 s) have passed since it last chose from scratch ( | theme |
+| 03-combat | 85 | fixed | `REPICK_TICKS` | - | Sticky target: if the unit already has a target and can still hit it, it keeps it until 20 ticks (1 s) have passed since it last chose from scratch ( | theme |
 | 03-combat | 100 | hard-coded | `threatPosedBy` | src/sim/fighting.ts | `threat` is how dangerous the candidate is to the shooter ( | theme |
 | 03-combat | 129 | fixed | `HEIGHT.fire` | - | A shot is a straight line from the shooter's gun to the target's chest: from each unit's exact position (mm), at its floor height plus 1.4 m ( | theme |
-| 03-combat | 131 | hard-coded | `TRAIN.carLength` | src/sim/transit.ts | A carriage's body is a box 8.4 m long ( | theme |
-| 03-combat | 131 | hard-coded | `trainBlocks` | src/sim/lineOfFire.ts | A carriage's body is a box 8.4 m long (**hard-coded** `TRAIN.carLength` (src/sim/transit.ts)) and 2.6 m wide (half-width 1300 mm, | theme |
-| 03-combat | 131 | hard-coded | `RAIL_HEIGHT` | src/sim/mapRaised.ts | A carriage's body is a box 8.4 m long (**hard-coded** `TRAIN.carLength` (src/sim/transit.ts)) and 2.6 m wide (half-width 1300 mm, **hard-coded** (s... | theme |
-| 03-combat | 131 | hard-coded | `trainBlocks` | src/sim/lineOfFire.ts | A carriage's body is a box 8.4 m long (**hard-coded** `TRAIN.carLength` (src/sim/transit.ts)) and 2.6 m wide (half-width 1300 mm, **hard-coded** (s... | theme |
-| 03-combat | 134 | hard-coded | `OVER_NEAR` | - | a low obstacle (crate, low wall, planter, parked car; `map.low`): the same, except that low obstacles within 2 tiles of either end's tile, diagonal... | theme |
+| 03-combat | 131 | fixed | `TRAIN.carLength` | - | A carriage's body is a box 8.4 m long ( | theme |
+| 03-combat | 131 | hard-coded | `trainBlocks` | src/sim/lineOfFire.ts | A carriage's body is a box 8.4 m long (**fixed** `TRAIN.carLength` (themes/starter/content/world.ts)) and 2.6 m wide (half-width 1300 mm, | theme |
+| 03-combat | 131 | fixed | `RAIL_HEIGHT` | - | A carriage's body is a box 8.4 m long (**fixed** `TRAIN.carLength` (themes/starter/content/world.ts)) and 2.6 m wide (half-width 1300 mm, **hard-co... | theme |
+| 03-combat | 131 | hard-coded | `trainBlocks` | src/sim/lineOfFire.ts | A carriage's body is a box 8.4 m long (**fixed** `TRAIN.carLength` (themes/starter/content/world.ts)) and 2.6 m wide (half-width 1300 mm, **hard-co... | theme |
+| 03-combat | 134 | fixed | `OVER_NEAR` | - | a low obstacle (crate, low wall, planter, parked car; `map.low`): the same, except that low obstacles within 2 tiles of either end's tile, diagonal... | theme |
 | 03-combat | 135 | fixed | `HEIGHT.deck` | - | a raised walkway's deck: if the line passes through the deck, taken as the 0.4 m ( | theme |
 | 03-combat | 139 | fixed | `HEIGHT.lean` | - | If the straight line is blocked and both units are on the ground (not on a roof or walkway, not on a train; riders in a car count as on the ground)... | theme |
 | 03-combat | 174 | hard-coded | `coverAgainst` | src/sim/cover.ts | If the shooter is within one tile of the target (the 8 tiles around it, or the same tile), there is no cover ( | theme |
@@ -209,7 +250,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 03-combat | 229 | fixed | `STAT_EFFECT.aim` | - | Add 5 points per point of the agent's aim stat above 3, or subtract per point below ( | theme |
 | 03-combat | 232 | hard-coded | `hitChance` | src/sim/cover.ts | Clamp to 5 to 95 ( | theme |
 | 03-combat | 237 | fixed | `RAIL_RIDE.rideBy` | - | From a train that is between stations: multiply by 60% ( | theme |
-| 03-combat | 264 | hard-coded | `MIN_CHANCE` | src/sim/fighting.ts | Work out the hit chance, take off the shooter's muzzle climb (see Muzzle climb), but never below 5 ( | theme |
+| 03-combat | 264 | fixed | `MIN_CHANCE` | - | Work out the hit chance, take off the shooter's muzzle climb (see Muzzle climb), but never below 5 ( | theme |
 | 03-combat | 268 | hard-coded | `shoot` | src/sim/fighting.ts | Then work out where the round lands: on a hit, the target's body; on a miss, the target's body moved by a random amount up to 1.2 m each way in x a... | theme |
 | 03-combat | 271 | hard-coded | `shoot` | src/sim/fighting.ts | Then, if the landing point is on the body of a car (within 0.2 m of it, | theme |
 | 03-combat | 302 | fixed | - | - | Every tick, before anything else in the shooter's combat pass, the climb settles by `CLIMB_SETTLE`% (15%, | theme |
@@ -235,9 +276,9 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 03-combat | 623 | hard-coded | - | - | Leaning out to throw (src/sim/grenades.ts, leanToThrow): a thrower on foot at ground level whose throw a wall would stop short of the spot (the ban... | theme |
 | 03-combat | 624 | fixed | `GRENADE.over` | - | The flight: tile by tile from the thrower (or its lean) to the spot, the grenade sails over anything blocked that is no more than 3 m above the thr... | theme |
 | 03-combat | 626 | hard-coded | - | - | Banking off a wall (src/sim/grenades.ts, bankOff and wallSpot): going along the line every 5 cm ( | theme |
-| 03-combat | 626 | hard-coded | - | - | It hits the face it goes in through 0.15 m in front of it ( | theme |
-| 03-combat | 626 | fixed | `GRENADE.drop` | - | It hits the face it goes in through 0.15 m in front of it (**hard-coded** WALL_GAP) and drops back off it 0.5 s later ( | theme |
-| 03-combat | 626 | fixed | `GRENADE.wallBackMax` | - | It hits the face it goes in through 0.15 m in front of it (**hard-coded** WALL_GAP) and drops back off it 0.5 s later (**fixed** `GRENADE.drop`, 10... | theme |
+| 03-combat | 626 | fixed | `WALL_GAP` | - | It hits the face it goes in through 0.15 m in front of it ( | theme |
+| 03-combat | 626 | fixed | `GRENADE.drop` | - | It hits the face it goes in through 0.15 m in front of it (**fixed** `WALL_GAP`, themes/starter/content/combat.ts) and drops back off it 0.5 s later ( | theme |
+| 03-combat | 626 | fixed | `GRENADE.wallBackMax` | - | It hits the face it goes in through 0.15 m in front of it (**fixed** `WALL_GAP`, themes/starter/content/combat.ts) and drops back off it 0.5 s late... | theme |
 | 03-combat | 627 | fixed | - | - | Bounce and roll (src/sim/grenades.ts, rollOn): from where it came down it rolls on by a random third, two thirds or all of 20% of the distance it w... | theme |
 | 03-combat | 627 | hard-coded | - | - | It looks every 0.1 m ( | theme |
 | 03-combat | 627 | hard-coded | - | - | Rolling into the feet of a living person on foot at ground level (within 0.3 m of their middle, | theme |
@@ -248,11 +289,11 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 03-combat | 633 | fixed | `GRENADE.minThrow` | - | Gang members on their own, checked twice a second (ticks where tick + unit id is a multiple of 20), when all of these hold: alerted, on foot at gro... | theme |
 | 03-combat | 652 | fixed | `SMOKE.grow` | - | It spreads from nothing to 4.5 m radius (**tunable** `SMOKE.radius`, "Cloud radius") over 1.5 s ( | theme |
 | 03-combat | 652 | fixed | `SMOKE.thin` | - | Its last 3 s ( | theme |
-| 03-combat | 658 | hard-coded | `WALL_GAP` | src/sim/grenades.ts | It sticks 0.15 m in front of the face it meets ( | theme |
+| 03-combat | 658 | fixed | `WALL_GAP` | - | It sticks 0.15 m in front of the face it meets ( | theme |
 | 03-combat | 667 | fixed | `CHARGE.timerMin` | - | A timed charge goes off 10 s after it is set (**tunable** `CHARGE.timer`, "Timed charge goes off after"), or after the timer the player set by drag... | theme |
 | 03-combat | 667 | fixed | `CHARGE.timerMax` | - | A timed charge goes off 10 s after it is set (**tunable** `CHARGE.timer`, "Timed charge goes off after"), or after the timer the player set by drag... | theme |
-| 03-combat | 673 | hard-coded | `TRIP_PICK` | - | A tap on a blocked tile picks its face nearest the tap that has open street in front; a tap on the street picks the nearest edge of that tile with ... | theme |
-| 03-combat | 673 | hard-coded | `TRIP_EDGE` | - | The mine sits 0.15 m out from the face (`WALL_GAP`, as a sticky bomb on a wall), across from the tap but at least 0.2 m from the ends of that tile'... | theme |
+| 03-combat | 673 | fixed | `TRIP_PICK` | - | A tap on a blocked tile picks its face nearest the tap that has open street in front; a tap on the street picks the nearest edge of that tile with ... | theme |
+| 03-combat | 673 | fixed | `TRIP_EDGE` | - | The mine sits 0.15 m out from the face (`WALL_GAP`, as a sticky bomb on a wall), across from the tap but at least 0.2 m from the ends of that tile'... | theme |
 | 03-combat | 680 | hard-coded | - | - | Drawing (src/client/view/grenades.ts): a grenade flies on a high arc from the thrower's hand to where it comes down (an underhand toss leaves the h... | theme |
 | 03-combat | 680 | hard-coded | - | - | Drawing (src/client/view/grenades.ts): a grenade flies on a high arc from the thrower's hand to where it comes down (an underhand toss leaves the h... | theme |
 | 03-combat | 680 | fixed | `EXPLOSIVE_COLOURS` | - | Frags are olive drab, smoke grenades grey, flashbangs blue, sticky bombs yellow, bright and unshaded by the material ( | theme |
@@ -266,8 +307,8 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 04-gangs | 25 | hard-coded | `spawnHostiles` | src/sim/spawning.ts | Each squad stands at a different road crossing at least 45 m from where the agents start ( | theme |
 | 04-gangs | 26 | hard-coded | `spawnHostiles` | src/sim/spawning.ts | Each member starts idle for a random 2 to 12 s (40 to 239 ticks) ( | theme |
 | 04-gangs | 27 | fixed | - | - | Weapons are handed out in turn as hostiles are made: pistol, machine pistol, machine pistol, shotgun ( | theme |
-| 04-gangs | 28 | hard-coded | `AGENT_SPEED` | src/sim/unit.ts | All hostiles start with a top speed of 4.4 m/s (220 mm per tick, | theme |
-| 04-gangs | 30 | hard-coded | `TARGET_HP_PCT`, `MISSION_GUARDS` | src/sim/worldState.ts | The mission (**setting** "Settings > Mission (eliminate and extract)" (`settings.mission`, default on); **world option** `opts.mission`, default of... | theme |
+| 04-gangs | 28 | fixed | `AGENT_SPEED` | - | All hostiles start with a top speed of 4.4 m/s (220 mm per tick, | theme |
+| 04-gangs | 30 | fixed | `TARGET_HP_PCT`, `MISSION_GUARDS` | - | The mission (**setting** "Settings > Mission (eliminate and extract)" (`settings.mission`, default on); **world option** `opts.mission`, default of... | theme |
 | 04-gangs | 77 | hard-coded | `hostileThink` | src/sim/gangs.ts | When the leader has nothing to do and no idle time left, it waits a fresh random 0.5 to 2 s (10 to 39 ticks, | theme |
 | 04-gangs | 78 | hard-coded | `patrolTile` | src/sim/gangs.ts | If none is found, it falls back to any walkable tile within 24 m (up to 12 tries); if that fails too, the squad stays where it is until the next id... | theme |
 | 04-gangs | 79 | hard-coded | `hostileThink` | src/sim/gangs.ts | The squad moves in a wedge with 1.6 m spacing, paced so everyone arrives together ( | theme |
@@ -288,15 +329,15 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 04-gangs | 375 | hard-coded | `gangWord` | src/sim/gangs.ts | Sending (every 0.5 s, 10 ticks, | theme |
 | 04-gangs | 416 | fixed | `RAIL_RIDE.arriveNear` | - | By train if a train on the map still has to stop at a platform within 30 m of the lead's last-seen point ( | theme |
 | 04-gangs | 461 | hard-coded | `joinCorruptAllies` | src/sim/gangs.ts | Every 0.5 s (10 ticks, | theme |
-| 04-gangs | 461 | hard-coded | `ALLY_REACH` | src/sim/gangs.ts | Every 0.5 s (10 ticks, **hard-coded**, src/sim/gangs.ts, joinCorruptAllies): for each living, alerted officer or gang member whose target is a livi... | theme |
+| 04-gangs | 461 | fixed | `ALLY_REACH` | - | Every 0.5 s (10 ticks, **hard-coded**, src/sim/gangs.ts, joinCorruptAllies): for each living, alerted officer or gang member whose target is a livi... | theme |
 | 05-police | 28 | fixed | - | - | / Weapon rotation at wanted level 0 or 1 / pistol, shotgun, pistol / | theme |
 | 05-police | 63 | fixed | - | - | An event kind with the `police` flag brings a squad when it is reported ( | theme |
-| 05-police | 76 | hard-coded | - | src/sim/tick.ts | Reportable sources include agents' and gang members' gunfire, a car exploding, a run-over, the mission's alarm when the target goes down, the rando... | theme |
+| 05-police | 76 | fixed | `INCIDENT_EVERY` | - | Reportable sources include agents' and gang members' gunfire, a car exploding, a run-over, the mission's alarm when the target goes down, the rando... | theme |
 | 05-police | 77 | hard-coded | `gunNoise` | src/sim/fighting.ts | Gunfire makes one event per burst and place: no new gunfire event is made if one was made within 12 m in the last 1.5 s (30 ticks) ( | theme |
 | 05-police | 113 | hard-coded | `arrivalTile` | src/sim/police.ts | Up to 48 random tiles in the square around the scene are tried ( | theme |
 | 05-police | 115 | fixed | `RAIL_RIDE.arriveNear` | - | **By train** (only with `opts.arrivals`): if a train on either track still has a stop ahead at a platform within 30 m of the scene ( | theme |
 | 05-police | 117 | hard-coded | `dispatchPolice` | src/sim/police.ts | **On foot** (arrivals off, or neither a train nor a car could be found): the officers appear at the arrival tile, spread about 0.7 m either side ( | theme |
-| 05-police | 117 | hard-coded | `AGENT_SPEED` | src/sim/unit.ts | **On foot** (arrivals off, or neither a train nor a car could be found): the officers appear at the arrival tile, spread about 0.7 m either side (*... | theme |
+| 05-police | 117 | fixed | `AGENT_SPEED` | - | **On foot** (arrivals off, or neither a train nor a car could be found): the officers appear at the arrival tile, spread about 0.7 m either side (*... | theme |
 | 05-police | 117 | hard-coded | `sendSquad` | src/sim/police.ts | **On foot** (arrivals off, or neither a train nor a car could be found): the officers appear at the arrival tile, spread about 0.7 m either side (*... | theme |
 | 05-police | 119 | hard-coded | `dispatchPolice` | src/sim/police.ts | A scene record is made for the squad: the scene point, its way out (the arrival tile, changed to where the car parks for a car), and its leave time... | theme |
 | 05-police | 153 | fixed | `POLICE_HEAT.cap` | - | Points never go above 400 ( | theme |
@@ -309,7 +350,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 05-police | 240 | fixed | - | - | Only Pursue agents do ( | theme |
 | 05-police | 242 | hard-coded | `policeWatch` | src/sim/police.ts | The meter is fed at most once every 4 ticks per squad, however many officers are watching ( | theme |
 | 05-police | 335 | hard-coded | `joinCorruptAllies` | src/sim/gangs.ts | Every 10 ticks ( | theme |
-| 05-police | 335 | hard-coded | `ALLY_REACH` | src/sim/gangs.ts | Every 10 ticks (**hard-coded** src/sim/gangs.ts, joinCorruptAllies), each officer or gang member on alert that is targeting a living agent calls in... | theme |
+| 05-police | 335 | fixed | `ALLY_REACH` | - | Every 10 ticks (**hard-coded** src/sim/gangs.ts, joinCorruptAllies), each officer or gang member on alert that is targeting a living agent calls in... | theme |
 | 05-police | 363 | hard-coded | `policeThink` | src/sim/police.ts | if its alert clock is more than 15 s old (**tunable** `POLICE.search`, Tuning > Police > Wanted > "Gives up the hunt after"), give up: off alert, b... | theme |
 | 05-police | 363 | hard-coded | - | - | if its alert clock is more than 15 s old (**tunable** `POLICE.search`, Tuning > Police > Wanted > "Gives up the hunt after"), give up: off alert, b... | theme |
 | 05-police | 365 | hard-coded | `policeThink` | src/sim/police.ts | otherwise, every 20 ticks, if more than 2.5 m from its last known point, set off for it ( | theme |
@@ -317,20 +358,20 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 05-police | 390 | hard-coded | `sceneTile` | src/sim/police.ts | Then pick a walkable tile 5 to 18 tiles (m) from the scene (up to 16 random tries, | theme |
 | 05-police | 396 | hard-coded | `clearScene` | src/sim/police.ts | The civilian is moved straight away from the scene to a point 19 to 24 m from it (cordon plus 3 m plus 0 to 5 m, chosen per person and squad, | theme |
 | 05-police | 413 | hard-coded | `policeThink` | src/sim/police.ts | The squad is removed when the leader is within 4 m of the way out, or 60 s after the leave time, whichever comes first ( | theme |
-| 05-police | 442 | hard-coded | `PLACED_CAR_FROM` | src/sim/orders.ts | "Police car" sends a police car with 4 officers (at most the car's 4 seats) from about 30 m off ( | theme |
+| 05-police | 442 | fixed | `PLACED_CAR_FROM` | - | "Police car" sends a police car with 4 officers (at most the car's 4 seats) from about 30 m off ( | theme |
 | 06-city | 27 | hard-coded | `CIV_PATHS_PER_TICK` | src/sim/tick.ts | Ordinary walks start only while fewer than 3 searches have run this tick ( | engine |
 | 06-city | 27 | hard-coded | `REACT_PATHS_PER_TICK` | src/sim/tick.ts | Ordinary walks start only while fewer than 3 searches have run this tick (**hard-coded** src/sim/tick.ts, CIV_PATHS_PER_TICK); a reaction (fleeing,... | engine |
 | 06-city | 27 | hard-coded | `routeUnit` | src/sim/movement.ts | Civilians also search a much smaller area per route (4000 nodes against 40000 for everyone else, | theme |
 | 06-city | 36 | hard-coded | `createWorld` | src/sim/spawning.ts | Each placement tries 12 random tiles and is skipped if none is walkable, so slightly fewer civilians than asked for can appear ( | theme |
 | 06-city | 37 | hard-coded | `makeUnit` | src/sim/spawning.ts | Health: 30 hit points ( | theme |
 | 06-city | 38 | hard-coded | `addUnit` | src/sim/spawning.ts | Each starts with a short random pause of 0 to 3 s (0-59 ticks) before its first walk ( | theme |
-| 06-city | 43 | hard-coded | `CIV_SPEED` | src/sim/unit.ts | / Calm (walking about), Cautious (backing off), onlooker walking over / 1.4 m/s (70 mm/tick) / | theme |
+| 06-city | 43 | fixed | `CIV_SPEED` | - | / Calm (walking about), Cautious (backing off), onlooker walking over / 1.4 m/s (70 mm/tick) / | theme |
 | 06-city | 44 | hard-coded | `moodSpeed` | src/sim/civilians.ts | / Curious (coming to look at an event) / 1.3 x walk, 1.82 m/s / | theme |
-| 06-city | 45 | hard-coded | `CIV_RUN` | src/sim/unit.ts | / Fleeing / 3.8 m/s (190 mm/tick) / | theme |
+| 06-city | 45 | fixed | `CIV_RUN` | - | / Fleeing / 3.8 m/s (190 mm/tick) / | theme |
 | 06-city | 58 | fixed | `CROWD.errandMin`, `CROWD.errandMax` | - | An errand goes to a sidewalk tile 15 to 45 tiles away ( | theme |
 | 06-city | 59 | fixed | `CROWD.stroll` | - | Otherwise a short stroll to a random walkable tile within 8 tiles ( | theme |
 | 06-city | 60 | fixed | `CROWD.pause`, `CROWD.pauseMore` | - | Set the next pause: 1.5 s plus up to 7 s more ( | theme |
-| 06-city | 69 | hard-coded | `VIEW_MM` | src/sim/awareness.ts | Line of sight counts only within 60 m ( | theme |
+| 06-city | 69 | fixed | `VIEW_MM` | - | Line of sight counts only within 60 m ( | theme |
 | 06-city | 84 | hard-coded | `civilianThink` | src/sim/civilians.ts | / Fleeing or backing off / 3 to 8 s (60 + 0-100 ticks) / | theme |
 | 06-city | 85 | hard-coded | `civilianThink` | src/sim/civilians.ts | / Coming to look at an event / 8 to 20 s (160 + 0-240 ticks) / | theme |
 | 06-city | 86 | fixed | `CROWD.stayMore` | - | / Onlooker at a body or car (6.5) / 12 s plus up to 18 s more / **tunable** `CROWD.stay` (Tuning > Everyone > Onlookers > "Stay at least"); | theme |
@@ -339,7 +380,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 06-city | 99 | fixed | `CROWD.wreckFor` | - | every burning car, and every wreck for 60 s after it became one ( | theme |
 | 06-city | 108 | fixed | `CROWD.far` | - | The onlooker walks, at their own walking pace (not the faster Curious pace), to a spot on a ring round the sight: on their own side, turned a littl... | theme |
 | 06-city | 125 | fixed | - | - | All values are | theme |
-| 06-city | 135 | hard-coded | `INCIDENT_EVERY` | src/sim/tick.ts | **Random incidents:** while **setting** "Settings > Alerts" (`settings.incidents`, default on; world option `opts.incidents`, read when the city is... | theme |
+| 06-city | 135 | fixed | `INCIDENT_EVERY` | - | **Random incidents:** while **setting** "Settings > Alerts" (`settings.incidents`, default on; world option `opts.incidents`, read when the city is... | theme |
 | 06-city | 155 | hard-coded | `addEvent` | src/sim/civilians.ts | **Where it seems to be:** a heard-only incident is shown at a fuzzed spot, up to about 8 m off on each axis (an offset of up to 512 x 16 mm, from a... | theme |
 | 06-city | 165 | fixed | - | - | Some gives max(4, floor(size x size / 2400)) cars for a city of `size` metres ( | theme |
 | 06-city | 175 | hard-coded | `spawnTraffic` | src/sim/vehicle.ts | **Placing traffic.** Each car is put on a random lane spot, at least 30 m from the squad's spawn, on an open street, and at least 9 m from every ot... | theme |
@@ -355,7 +396,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 06-city | 270 | hard-coded | `exitSpot` | src/sim/vehicle.ts | **Where they get out:** the i-th person getting out of a car (counted among those leaving that car together) goes to a spot 2.2 m to the left or ri... | theme |
 | 06-city | 287 | hard-coded | `bailOut` | src/sim/carDamage.ts | A traffic car also lets out its driver: a new civilian appears at the first exit spot, fleeing to a point 25 m straight away from the car ( | theme |
 | 06-city | 289 | hard-coded | `carFires` | src/sim/carDamage.ts | A "Car fire" incident happens there (not reported to the police), and another every 8 s while it burns ( | theme |
-| 06-city | 311 | hard-coded | `CAR_HEIGHT` | src/sim/map.ts | A parked car (from the map, abandoned by its riders, burning, or a wreck, or a crew car that has unloaded) is stamped onto the map: every tile whos... | theme |
+| 06-city | 311 | fixed | `CAR_HEIGHT` | - | A parked car (from the map, abandoned by its riders, burning, or a wreck, or a crew car that has unloaded) is stamped onto the map: every tile whos... | theme |
 | 06-city | 321 | hard-coded | `emsStep` | src/sim/emergency.ts | **Calls.** Every 10 ticks (0.5 s, | theme |
 | 06-city | 331 | hard-coded | `emsStep` | src/sim/emergency.ts | If 3 vehicles are already out (driving in or on scene; fire engines and ambulances together, **tunable** `EMS.max`, Tuning > Traffic > Emergency se... | theme |
 | 06-city | 332 | hard-coded | `arrivalCar` | src/sim/vehicle.ts | The spot is the best of 24 random lane points whose straight-line distance is nearest to 70 m and at least 7 m from any other car ( | theme |
@@ -363,29 +404,29 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 06-city | 340 | fixed | `EMS.tendReach` | - | Further than 1.5 m away ( | theme |
 | 06-city | 342 | fixed | `EMS.linger` | - | **Leaving.** After the job the crew stop where they are and hang about for 10 s ( | theme |
 | 06-city | 342 | hard-coded | `emsStep` | src/sim/emergency.ts | If their vehicle is still usable (not gone, not burning, not a wreck), each crew member further than 3 m from it walks back; once all are within 3 ... | theme |
-| 06-city | 352 | hard-coded | `PLACED_CAR_FROM` | src/sim/orders.ts | In the testing ground a "Police car" can be placed by hand; it starts about 30 m off ( | theme |
-| 06-city | 360 | hard-coded | `TRANSIT_MIN` | src/sim/mapRaised.ts | **When a city has them.** A city whose street grid has at least 20 blocks ( | theme |
-| 06-city | 362 | hard-coded | `RAIL_HEIGHT` | src/sim/mapRaised.ts | Rail deck height 6 m ( | theme |
-| 06-city | 366 | hard-coded | `SKYWAY` | src/sim/transit.ts | **Expressway traffic** is scenery: cars at 13 m/s, one per 26 m per lane, both ways, looping ( | theme |
-| 06-city | 374 | hard-coded | `TRAIN` | src/sim/transit.ts | Train numbers (all | theme |
+| 06-city | 352 | fixed | `PLACED_CAR_FROM` | - | In the testing ground a "Police car" can be placed by hand; it starts about 30 m off ( | theme |
+| 06-city | 360 | fixed | `TRANSIT_MIN` | - | **When a city has them.** A city whose street grid has at least 20 blocks ( | theme |
+| 06-city | 362 | fixed | `RAIL_HEIGHT` | - | Rail deck height 6 m ( | theme |
+| 06-city | 366 | fixed | `SKYWAY` | - | **Expressway traffic** is scenery: cars at 13 m/s, one per 26 m per lane, both ways, looping ( | theme |
+| 06-city | 374 | fixed | `TRAIN` | - | Train numbers (all | theme |
 | 06-city | 421 | fixed | `RAIL_RIDE.rideBy` | - | While the train is moving (not standing at a platform) hit chance is 60 % of normal ( | theme |
 | 06-city | 422 | fixed | `RAIL_RIDE.passThrough` | - | A hit on a train rider does 35 % of its damage, at least 1 ( | theme |
 | 06-city | 424 | fixed | `RAIL_RIDE.arriveNear` | - | **Police and gang backup by train:** when police or gang backup is sent somewhere, it comes by train instead of by car if a train on the map still ... | theme |
 | 07-play | 7 | hard-coded | - | - | A note on marks for client code: values buried in client files (camera speeds, gesture timings) are marked | theme |
 | 07-play | 15 | hard-coded | `setupMission` | src/sim/mission.ts | Pick the target's post at random (seeded) from the farthest 4 crossings, or from all of them if there are fewer ( | theme |
 | 07-play | 16 | hard-coded | `setupMission` | src/sim/mission.ts | Put the target there: a gang member (HOSTILE) in its own squad, group 900 ( | theme |
-| 07-play | 16 | hard-coded | `TARGET_HP_PCT` | src/sim/worldState.ts | Its health is 150% of a normal gang member's ( | theme |
-| 07-play | 17 | hard-coded | `MISSION_GUARDS` | src/sim/worldState.ts | Put 3 guards ( | theme |
+| 07-play | 16 | fixed | `TARGET_HP_PCT` | - | Its health is 150% of a normal gang member's ( | theme |
+| 07-play | 17 | fixed | `MISSION_GUARDS` | - | Put 3 guards ( | theme |
 | 07-play | 18 | hard-coded | `setupMission` | src/sim/mission.ts | Choose extraction: from all crossings, keep those at least 20 m from the start ( | theme |
 | 07-play | 18 | hard-coded | - | - | Sort them nearest to the start first (same tie-breaks) and pick at random (seeded) from the nearest 3 ( | theme |
-| 07-play | 35 | hard-coded | `EXTRACT_RADIUS` | src/sim/worldState.ts | Count living agents, and how many of them are within 6 m of the extraction point ( | theme |
+| 07-play | 35 | fixed | `EXTRACT_RADIUS` | - | Count living agents, and how many of them are within 6 m of the extraction point ( | theme |
 | 07-play | 46 | hard-coded | `jumpToObjective` | src/client/missionHud.ts | The jump keeps the zoom but no further out than 50 m ( | theme |
 | 07-play | 47 | hard-coded | `PING_PERIOD` | src/client/minimap.ts | Every 3 s ( | theme |
 | 07-play | 82 | hard-coded | `enemyRamp` | src/sim/fighting.ts | / Floor / 10% / | theme |
 | 07-play | 126 | fixed | `trafficFor` | - | Traffic count: Off gives 0 cars; Some gives trafficFor(size) and Busy twice that, where trafficFor(size) = max(4, floor(size x size / 2400)) ( | theme |
 | 07-play | 133 | hard-coded | `createWorld` | src/sim/spawning.ts | Civilians: `opts.civilians` people, each on a random walkable tile within 50 m of the start on maps up to 128 m, or within (size / 2 - 4) m on larg... | theme |
 | 07-play | 134 | hard-coded | `spawnHostiles` | src/sim/spawning.ts | Gang squads: `opts.hostiles` gang members in squads of four at road crossings at least 45 m from the start ( | theme |
-| 07-play | 147 | hard-coded | `INCIDENT_EVERY` | src/sim/tick.ts | `opts.incidents`: a random event every 25 s ( | theme |
+| 07-play | 147 | fixed | `INCIDENT_EVERY` | - | `opts.incidents`: a random event every 25 s ( | theme |
 | 07-play | 175 | fixed | `LIGHTING` | - | / Lighting / `settings.lighting` / Dusk (`dusk`) / Picks the colours of the sun, sky and background, and fills in the four Sun settings below from ... | theme |
 | 07-play | 175 | hard-coded | `SHADOW_HALF_PER_METRE`, `SHADOW_HALF_MIN`, `SHADOW_HALF_MAX` | - | Shadows are drawn over a square round the ground point the camera looks at, 0.9 m either way per metre the camera is from that point, 20 to 110 m ( | theme |
 | 07-play | 181 | hard-coded | `SEE_THROUGH_MIN_HEIGHT`, `FIGHT_RANGE` | src/client/view/buildings.ts | Only buildings 2.2 m or taller ( | theme |
@@ -393,7 +434,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 07-play | 194 | hard-coded | `TRACER_LIGHTS` | src/client/view/shots.ts | The first 8 tracers in flight ( | theme |
 | 07-play | 221 | hard-coded | `MAX_AGENTS` | src/client/stage.ts | Refused past 12 agents, dead ones counted ( | theme |
 | 07-play | 287 | hard-coded | `SPACINGS` | src/client/stage.ts | Spacing: the Spacing button or G cycles Tight 1 m, Normal 1.5 m, Loose 2.2 m ( | theme |
-| 07-play | 310 | hard-coded | `PLACED_CAR_FROM` | src/sim/orders.ts | Police car: a police car starts about 30 m away along the roads ( | theme |
+| 07-play | 310 | fixed | `PLACED_CAR_FROM` | - | Police car: a police car starts about 30 m away along the roads ( | theme |
 | 07-play | 364 | hard-coded | `TALL_RISE` | src/client/animLab/stations.ts | Stairs: a loop whose first straight crosses four steps up (0.17 m rise, 0.3 m tread), a landing and four down, and whose way back crosses a tall fl... | theme |
 | 07-play | 366 | hard-coded | `POST_DISTANCE` | src/client/animLab/stations.ts | Shoot and reload: in a fighting stance aiming at a post 10 m off (0.8 m wide, 1.8 m tall; | theme |
 | 07-play | 368 | hard-coded | `CORNER_ANGLES`, `LONGEST_SIDE` | src/client/animLab/turns.ts | Corners: a runner goes round a triangle at the Run settings, with inside angles of 30°, 50° and 100° (turns of 150°, 130° and 80°) and its longest ... | theme |

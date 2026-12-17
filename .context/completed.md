@@ -1,5 +1,6 @@
 # Completed
 
+- 2026-12-17: Engine/theme split phase 6, batch 1: 40 named sim design constants (city planning, lots, raised transit and timetable, body sizes and speeds, sight, hit floor, mission numbers and others) moved under the same names into themes/starter/content (new world.ts); rules marks now fixed. Plays the same.
 - 2026-12-17: Engine/theme split phase 7: the rules book moved from docs/rules/ to themes/starter/rules/ (CC BY-NC 4.0, its own LICENSE.md); tools, tests, README and COMMERCIAL.md follow.
 - 2026-12-17: Engine/theme split phase 5: look and sound (city, people, car and train colours, lighting, tracer and effect colours, sound voices and pitches) moved to themes/starter/look/; rules 7.18 Colours. Looks and sounds the same.
 - 2026-12-17: Engine/theme split phase 4: animation data (lab weights, body shapes, grenade throw and bounce, throw keyframes, guns in the hand) moved to themes/starter/animation/; engine builds its defaults from it. Plays the same.

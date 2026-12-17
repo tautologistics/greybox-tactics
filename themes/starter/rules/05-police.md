@@ -73,7 +73,7 @@ Police are called by events, not by sight. An event kind with the `police` flag 
 
 1. An event happens (addEvent). It is reported only if its kind has the police flag, the event was raised as reportable, and police are on.
 2. Not reportable: gunfire from an officer's own guns ("police shots don't call more police"), and car fires.
-3. Reportable sources include agents' and gang members' gunfire, a car exploding, a run-over, the mission's alarm when the target goes down, the random city events (one every 25 s, **hard-coded** src/sim/tick.ts INCIDENT_EVERY, when incidents are on) and events made by hand in the testing ground.
+3. Reportable sources include agents' and gang members' gunfire, a car exploding, a run-over, the mission's alarm when the target goes down, the random city events (one every 25 s, **fixed** `INCIDENT_EVERY`, themes/starter/content/events.ts, when incidents are on) and events made by hand in the testing ground.
 4. Gunfire makes one event per burst and place: no new gunfire event is made if one was made within 12 m in the last 1.5 s (30 ticks) (**hard-coded** src/sim/fighting.ts, gunNoise). That earlier event can be an officer's own unreported gunfire, in which case the nearby shot is not reported either.
 
 When trouble at a point is reported:
@@ -114,7 +114,7 @@ When a dispatch falls due (checked every tick):
 2. A new police group number is taken and the squad's size is fixed (by level).
 3. **By train** (only with `opts.arrivals`): if a train on either track still has a stop ahead at a platform within 30 m of the scene (**fixed** `RAIL_RIDE.arriveNear`, themes/starter/content/vehicles.ts), the squad is put aboard that train (the nearest such platform), gets off there and walks to the scene.
 4. **By car** (only with `opts.arrivals`, and only if no train serves the scene): a police car is created on a road lane about 70 m in a straight line from the arrival tile (**tunable** `VEHICLE.arriveFrom`, Tuning > Traffic > Arrivals > "Police and gang cars start"). Up to 24 lane spots are tried, taking the one whose straight-line distance is closest to 70 m, on open road, with no other car within 7 m; it must be able to plan a route to the arrival tile. The officers start aboard it.
-5. **On foot** (arrivals off, or neither a train nor a car could be found): the officers appear at the arrival tile, spread about 0.7 m either side (**hard-coded** src/sim/police.ts, dispatchPolice), a police siren event is raised there, and the squad is sent to the scene at full running speed (4.4 m/s, **hard-coded** `AGENT_SPEED`, src/sim/unit.ts) in a wedge, 1.6 m apart, keeping together (**hard-coded** src/sim/police.ts, sendSquad).
+5. **On foot** (arrivals off, or neither a train nor a car could be found): the officers appear at the arrival tile, spread about 0.7 m either side (**hard-coded** src/sim/police.ts, dispatchPolice), a police siren event is raised there, and the squad is sent to the scene at full running speed (4.4 m/s, **fixed** `AGENT_SPEED`, themes/starter/content/movement.ts) in a wedge, 1.6 m apart, keeping together (**hard-coded** src/sim/police.ts, sendSquad).
 6. At level 2 and up each officer gets the level's weapon (the kit rotates through the squad by position) and extra health (armour).
 7. A scene record is made for the squad: the scene point, its way out (the arrival tile, changed to where the car parks for a car), and its leave time: now + 45 s (`POLICE.stay`) + 30 s, plus 20 s for a car or 40 s for a train (**hard-coded** src/sim/police.ts, dispatchPolice).
 
@@ -332,7 +332,7 @@ Honest police (the default):
 Corrupt police (`opts.corrupt` on):
 - Officers and gang members never count each other as enemies, whatever the gang is doing, even under Shoot on sight.
 - Any agent a gang member on alert is targeting counts as a police foe: police spot it, shoot it, and fill their meter on seeing it, and the agent may fire back at police.
-- Every 10 ticks (**hard-coded** src/sim/gangs.ts, joinCorruptAllies), each officer or gang member on alert that is targeting a living agent calls in the other side: every squad of the other kind with a member within 25 m (**hard-coded** `ALLY_REACH`, src/sim/gangs.ts) that is not on alert and not riding is put on alert at that agent's position (one call per squad per round). A police squad set to Stay out ignores this.
+- Every 10 ticks (**hard-coded** src/sim/gangs.ts, joinCorruptAllies), each officer or gang member on alert that is targeting a living agent calls in the other side: every squad of the other kind with a member within 25 m (**fixed** `ALLY_REACH`, themes/starter/content/combat.ts) that is not on alert and not riding is put on alert at that agent's position (one call per squad per round). A police squad set to Stay out ignores this.
 - The testing ground has its own "Corrupt cops" button, which flips the same setting and restarts the setup.
 
 Why: "unless a story includes corruption, cops and gangs should be aggressive to each other when there's a battle or weapons drawn". Corruption is "not just off but aligned": "cops and gangs never fight each other, police treat an agent a gang is shooting at as wanted, and every 10 ticks an officer or gang member fighting an agent alerts the other side's squads within 25 m at that agent" (decisions.md, 2026-12-13 Police vs gangs).
@@ -439,7 +439,7 @@ Code: worldState.ts POSTURES; orders.ts applyCommand ('posture'); police.ts want
 ## Police placed by hand (testing ground)
 
 - "Police" places a squad on foot at the tap: 4 officers by default (1 to 8), spread about 0.9 m round the point, with a scene record whose leave time never comes. They look round and hold a cordon there like any squad, but never leave.
-- "Police car" sends a police car with 4 officers (at most the car's 4 seats) from about 30 m off (**hard-coded** `PLACED_CAR_FROM`, src/sim/orders.ts); they get out at the tap and stay until cleared.
+- "Police car" sends a police car with 4 officers (at most the car's 4 seats) from about 30 m off (**fixed** `PLACED_CAR_FROM`, themes/starter/content/vehicles.ts); they get out at the tap and stay until cleared.
 - With a train picked, a placed squad goes aboard that train and gets off at its next stop, staying on that platform.
 - Clearing police removes every officer (fallen too), every police car that is not burning or wrecked (with anyone aboard), every pending dispatch, and every scene record left without officers.
 

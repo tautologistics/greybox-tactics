@@ -5,8 +5,8 @@
 // a roof or other height each tile gets the same sloped test as a line of fire.
 
 import { inBounds, isOpaque, type GameMap } from './map.ts';
-
-export const VIEW_TILES = 28;
+import { VIEW_TILES } from '#theme/content/world.ts';
+export { VIEW_TILES };
 
 export interface Vision {
   /** 1 = visible now. */

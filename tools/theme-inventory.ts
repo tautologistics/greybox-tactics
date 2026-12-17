@@ -12,9 +12,10 @@ export const INVENTORY_DOC = 'docs/theme-inventory.md';
 /** The starter theme's rules book, whose **hard-coded** and **fixed** marks are listed. */
 export const RULES = 'themes/starter/rules';
 
-/** Names that belong to the engine: units of measure, the clock and grid, the game-speed
+/** Names that belong to the engine: units of measure, the clock and grid (with the street
+ *  lattice that traffic, transit, police posts and hideouts are all laid on), the game-speed
  *  choices, and per-tick work budgets that exist for speed rather than for game design. */
-const ENGINE_NAMES = new Set(['TICK_HZ', 'TICK_MS', 'TILE', 'ONE', 'VISION_EVERY', 'STAT_KEYS', 'SPEEDS']);
+const ENGINE_NAMES = new Set(['TICK_HZ', 'TICK_MS', 'TILE', 'ONE', 'VISION_EVERY', 'STAT_KEYS', 'SPEEDS', 'ROAD_PERIOD', 'ROAD_WIDTH']);
 /** Name shapes that belong to the engine (work budgets per tick). */
 const ENGINE_PATTERNS = [/_PER_TICK$/];
 

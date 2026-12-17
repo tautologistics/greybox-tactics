@@ -2,7 +2,7 @@
 // Fighting: choosing a target, firing (bursts, cooldowns, suppression),
 // damage, and the tick's combat pass for everyone who carries a gun.
 
-import { AIM, CARRY_AWAY, CARRY_LOW, CARRY_UP, CLIMB_SETTLE, DUTY, ENEMY_RAMP, FIGHT_PACE, NERVE, POLICE_CROWD, POLICE_HEAT, POLICE_RESPONSE, SQUAD_LINK, STANCES, SUPPRESS, SWITCH_TICKS, TOPUP_AFTER, WEAPONS } from '#theme/content/combat.ts';
+import { AIM, CARRY_AWAY, CARRY_LOW, CARRY_UP, CLIMB_SETTLE, DUTY, ENEMY_RAMP, FIGHT_PACE, MIN_CHANCE, NERVE, POLICE_CROWD, POLICE_HEAT, POLICE_RESPONSE, REPICK_TICKS, SQUAD_LINK, STANCES, SUPPRESS, SWITCH_TICKS, TOPUP_AFTER, WEAPONS } from '#theme/content/combat.ts';
 import { RAIL_RIDE, VEHICLE } from '#theme/content/vehicles.ts';
 import { agentSight, alertGroup, hearShot } from './awareness.ts';
 import { carDamage } from './carDamage.ts';
@@ -23,9 +23,6 @@ import { trainState } from './transit.ts';
 import { AGENT, CIVILIAN, DUTY_FIRE, DUTY_GUARD, HOSTILE, POLICE, TICK_HZ, type Unit, typeOf } from './unit.ts';
 import { onCar, vehicleById } from './vehicle.ts';
 import type { World } from './worldState.ts';
-
-/** Ticks a unit keeps its current target before choosing again. */
-const REPICK_TICKS = 20;
 
 /** How far this unit picks out someone to shoot at: its type's sight (an agent's own,
  *  with its sight stat) plus the extra a roof gives. */
@@ -103,9 +100,6 @@ export function threatPosedBy(target: Unit, unit: Unit): number {
   if (target.hp * 3 < target.maxHp) threat += idiv(threat, 3);
   return threat;
 }
-
-/** The least hit chance muzzle climb leaves (hitChance's own floor). */
-const MIN_CHANCE = 5;
 
 /** Ticks a minute. */
 const TICKS_A_MINUTE = 60 * TICK_HZ;

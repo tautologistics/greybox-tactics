@@ -5,6 +5,8 @@
 
 import { CAR_HEIGHT, DOWNTOWN, type GameMap, INDUSTRIAL, ROAD_PERIOD, ROAD_WIDTH, inBounds, isBlocked, isRoad } from './map.ts';
 import { type RngState, nextInt } from './rng.ts';
+import { LOTS } from '#theme/content/world.ts';
+export { LOTS };
 
 export function fillArea(map: GameMap, x0: number, y0: number, w: number, h: number, hgt: number): void {
   for (let y = y0; y < y0 + h; y++) {
@@ -68,16 +70,6 @@ export function buildPark(map: GameMap, rng: RngState, x: number, y: number, w: 
     }
   }
 }
-
-/** Per district: deepest lot split, smallest side a lot is split at, alley widths
- *  (picked at random), building height range (decimetres), and the chance (in 6)
- *  that a big building is hollow and that a corner is cut out of one. */
-export const LOTS = [
-  /* Downtown */ { depth: 2, split: 12, alleys: [2, 2, 3], lo: 80, hi: 250, hollow: 1, notch: 1 },
-  /* Housing */ { depth: 3, split: 10, alleys: [0, 2, 2], lo: 50, hi: 140, hollow: 3, notch: 2 },
-  /* Market */ { depth: 4, split: 8, alleys: [1, 1, 2], lo: 30, hi: 90, hollow: 1, notch: 3 },
-  /* Industrial */ { depth: 2, split: 12, alleys: [3, 3, 4], lo: 40, hi: 100, hollow: 4, notch: 0 },
-];
 
 export function building(map: GameMap, rng: RngState, x: number, y: number, w: number, h: number, district: number): void {
   const lot = LOTS[district];

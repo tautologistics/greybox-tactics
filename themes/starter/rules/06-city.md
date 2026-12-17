@@ -40,9 +40,9 @@ Code: src/sim/tick.ts stepWorld; src/sim/movement.ts routeUnit.
 
 | Mood | Speed | Kind |
 |---|---|---|
-| Calm (walking about), Cautious (backing off), onlooker walking over | 1.4 m/s (70 mm/tick) | **hard-coded** src/sim/unit.ts, CIV_SPEED |
+| Calm (walking about), Cautious (backing off), onlooker walking over | 1.4 m/s (70 mm/tick) | **fixed** `CIV_SPEED`, themes/starter/content/movement.ts |
 | Curious (coming to look at an event) | 1.3 x walk, 1.82 m/s | **hard-coded** src/sim/civilians.ts, moodSpeed |
-| Fleeing | 3.8 m/s (190 mm/tick) | **hard-coded** src/sim/unit.ts, CIV_RUN |
+| Fleeing | 3.8 m/s (190 mm/tick) | **fixed** `CIV_RUN`, themes/starter/content/movement.ts |
 
 - Everyone walks at their own pace: each civilian's speed is scaled by a fixed personal factor between 100 - 18 % and 100 + 18 % of the speeds above, worked out from the unit's id so it never changes (**tunable** `CROWD.paceSpread`, Tuning > Everyone > Walking about > "Pace spread"). Fire crews and paramedics are civilians too, but walk at 4.4 m/s (6.14).
 
@@ -66,7 +66,7 @@ Code: src/sim/civilians.ts civilianThink, sidewalkTile; src/sim/spawning.ts rand
 
 Every incident (6.6) is checked against every living civilian who is not a fire crew member or paramedic, at the moment it happens. Only civilians within the kind's hearing range react. For each one:
 
-- Line of sight counts only within 60 m (**hard-coded** src/sim/awareness.ts, VIEW_MM) along a clear tile line at ground level.
+- Line of sight counts only within 60 m (**fixed** `VIEW_MM`, themes/starter/content/crowd.ts) along a clear tile line at ground level.
 - A roll from 0 to 99 is made from a hash of the incident id and the civilian's id (not the random stream).
 
 Then the first rule that fits decides:
@@ -132,7 +132,7 @@ Where incidents come from:
 - **Police siren:** a police squad arriving on foot, or a police car unloading (chapter 4).
 - **Hit by a car:** a squad car running someone over (6.9), at the victim's spot.
 - **Car fire:** a car catching fire, and again every 8 s while it burns (6.12). Never reported to the police.
-- **Random incidents:** while **setting** "Settings > Alerts" (`settings.incidents`, default on; world option `opts.incidents`, read when the city is built; off in the testing ground) is on, every 25 s (on ticks where tick mod 500 = 150; **hard-coded** src/sim/tick.ts, INCIDENT_EVERY) a random kind out of all six happens at a random walkable tile within (city width / 2 - 4) tiles of the city's centre (12 tries, skipped if none is walkable). These are only the event: a random "Hit by a car" or "Car fire" has no car and no casualty.
+- **Random incidents:** while **setting** "Settings > Alerts" (`settings.incidents`, default on; world option `opts.incidents`, read when the city is built; off in the testing ground) is on, every 25 s (on ticks where tick mod 500 = 150; **fixed** `INCIDENT_EVERY`, themes/starter/content/events.ts) a random kind out of all six happens at a random walkable tile within (city width / 2 - 4) tiles of the city's centre (12 tries, skipped if none is walkable). These are only the event: a random "Hit by a car" or "Car fire" has no car and no casualty.
 - **Test events:** Settings > "Test events at the view centre" makes Gunfire, Explosion, Alarm or Police siren; the N key makes one under the mouse, cycling through all six kinds. Both are logged commands and are reported like any event.
 
 What happens when an incident is made, in this order:
@@ -308,7 +308,7 @@ Code: src/sim/carDamage.ts carDamage, damageCar, igniteCar, bailOut, parkCar, ca
 
 ## 6.13 Parked cars as cover
 
-A parked car (from the map, abandoned by its riders, burning, or a wreck, or a crew car that has unloaded) is stamped onto the map: every tile whose centre lies under its body (except tiles already blocked and the map's border) becomes a blocked, low obstacle 1.5 m high (**hard-coded** src/sim/map.ts, CAR_HEIGHT). Low obstacles give half cover and can be shot over (cover rules are in the combat chapter). When agents climb into a parked car, or an emergency vehicle drives off, those tiles are freed. Moving cars are never stamped.
+A parked car (from the map, abandoned by its riders, burning, or a wreck, or a crew car that has unloaded) is stamped onto the map: every tile whose centre lies under its body (except tiles already blocked and the map's border) becomes a blocked, low obstacle 1.5 m high (**fixed** `CAR_HEIGHT`, themes/starter/content/world.ts). Low obstacles give half cover and can be shot over (cover rules are in the combat chapter). When agents climb into a parked car, or an emergency vehicle drives off, those tiles are freed. Moving cars are never stamped.
 
 Map generation puts parked cars only along the curbs, never in crossings (map chapter).
 
@@ -349,7 +349,7 @@ Code: src/sim/emergency.ts emsStep, fightFire, tendCasualties, crewCar, crewOf; 
 
 ## 6.15 Police and gang cars
 
-Police squads and gang backup can drive in by car (blue and white police cars, purple gang cars) when **setting** "Settings > Police and gang backup drive in by car (next city)" (`settings.arrivals`, default on; world option `opts.arrivals`) is on. They use the same arrival car (6.14 step 3), drive at the driven-car speed, wait for people in the road instead of turning round, unload as in 6.11 and cannot be taken by agents. Officers and gang members in a car cannot shoot but can be shot (70 % to the car). When they come, how many, and what they do after getting out: chapter 4 (police) and chapter 5 (gangs). In the testing ground a "Police car" can be placed by hand; it starts about 30 m off (**hard-coded** src/sim/orders.ts, PLACED_CAR_FROM).
+Police squads and gang backup can drive in by car (blue and white police cars, purple gang cars) when **setting** "Settings > Police and gang backup drive in by car (next city)" (`settings.arrivals`, default on; world option `opts.arrivals`) is on. They use the same arrival car (6.14 step 3), drive at the driven-car speed, wait for people in the road instead of turning round, unload as in 6.11 and cannot be taken by agents. Officers and gang members in a car cannot shoot but can be shot (70 % to the car). When they come, how many, and what they do after getting out: chapter 4 (police) and chapter 5 (gangs). In the testing ground a "Police car" can be placed by hand; it starts about 30 m off (**fixed** `PLACED_CAR_FROM`, themes/starter/content/vehicles.ts).
 
 Why: arrivals are a world option, "default off headless, on in the client, so old police timings/tests hold" (decisions.md, 2026-12-13, Cars: damage, run-overs, drive-bys, arrivals).
 
@@ -357,13 +357,13 @@ Code: src/sim/vehicle.ts arrivalCar; src/sim/police.ts dispatchPolice, arrivals;
 
 ## 6.16 The raised railway and expressway
 
-**When a city has them.** A city whose street grid has at least 20 blocks (**hard-coded** src/sim/mapRaised.ts, TRANSIT_MIN; every selectable city size, 128 m and up, has 25 or more) gets one raised railway along one whole open street on a random axis, and one raised expressway along a whole open street on the other axis. A street counts only if it is open road from edge to edge, so in principle a city could lack one. The testing ground forces a railway (world option `opts.rail`) and has no expressway. Map generation details are in the map chapter.
+**When a city has them.** A city whose street grid has at least 20 blocks (**fixed** `TRANSIT_MIN`, themes/starter/content/world.ts; every selectable city size, 128 m and up, has 25 or more) gets one raised railway along one whole open street on a random axis, and one raised expressway along a whole open street on the other axis. A street counts only if it is open road from edge to edge, so in principle a city could lack one. The testing ground forces a railway (world option `opts.rail`) and has no expressway. Map generation details are in the map chapter.
 
-- Rail deck height 6 m (**hard-coded** src/sim/mapRaised.ts, RAIL_HEIGHT), expressway 9 m (SKYWAY_HEIGHT). Pillars stand on both pavements every 12 tiles and are blocked tiles.
+- Rail deck height 6 m (**fixed** `RAIL_HEIGHT`, themes/starter/content/world.ts), expressway 9 m (`SKYWAY_HEIGHT`). Pillars stand on both pavements every 12 tiles and are blocked tiles.
 - **Stations:** in a city, on every other block stretch (the 2nd, 4th, ... along the line); in the testing ground on every block. A station has a platform on each side of the line, each its own entry. A platform is a raised layer at deck height over the pavement and the kerb lane, as long as fits (shortened by 0, 3 or 6 tiles at each end if furniture is in the way), with a stair head at each end and a stair landing beyond it. A platform's "door" is the kerb tile at its middle, beside the track.
 - **Tracks:** two. Track 0 runs with the street (south or east) and stops only at the platforms on the west or north side; track 1 runs against it and stops only at the east or south platforms.
 
-**Expressway traffic** is scenery: cars at 13 m/s, one per 26 m per lane, both ways, looping (**hard-coded** src/sim/transit.ts, SKYWAY). They are not sim units, give no cover and cannot be driven on or reached.
+**Expressway traffic** is scenery: cars at 13 m/s, one per 26 m per lane, both ways, looping (**fixed** `SKYWAY`, themes/starter/content/world.ts). They are not sim units, give no cover and cannot be driven on or reached.
 
 Why: transit runs "to a timetable, a pure function of map and tick (transit.ts), so they need no state, hash or snapshot" (decisions.md, 2026-12-13, Raised railway and expressway). A platform per track because trains stopped at a station on the opposite track and tapping a train sent agents to the other station (decisions.md, 2026-12-13, A platform per track).
 
@@ -371,7 +371,7 @@ Code: src/sim/mapRaised.ts addWalkways (addTransit); src/sim/transit.ts servesLa
 
 ## 6.17 Train timetable
 
-Each track has at most one train at a time, worked out from the map and the tick alone. Train numbers (all **hard-coded** src/sim/transit.ts, TRAIN):
+Each track has at most one train at a time, worked out from the map and the tick alone. Train numbers (all **fixed** `TRAIN`, themes/starter/content/world.ts):
 
 | | Value |
 |---|---|

@@ -5,6 +5,8 @@
 
 import { tileIndex, isBlocked, segmentClear, tileCenter, type GameMap } from './map.ts';
 import { isqrt } from './math.ts';
+import { CLIMB } from '#theme/content/movement.ts';
+export { CLIMB };
 
 const ORTHO = 10;
 const DIAG = 14;
@@ -91,9 +93,6 @@ function ensureScratch(tiles: number): void {
 }
 
 const DIRS = [1, 0, -1, 0, 0, 1, 0, -1, 1, 1, 1, -1, -1, 1, -1, -1];
-
-/** Cost of climbing the stair between the ground and a roof (a few tiles' walk). */
-export const CLIMB = 40;
 
 export interface PathStats {
   expanded: number;

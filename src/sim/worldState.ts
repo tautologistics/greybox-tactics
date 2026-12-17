@@ -9,6 +9,8 @@ import type { RngState } from './rng.ts';
 import type { Unit } from './unit.ts';
 import type { Vehicle } from './vehicle.ts';
 import type { Vision } from './vision.ts';
+import { EXTRACT_RADIUS, MISSION_GUARDS, TARGET_HP_PCT } from '#theme/content/combat.ts';
+export { EXTRACT_RADIUS, MISSION_GUARDS, TARGET_HP_PCT };
 
 /** A weapon lying on the ground. */
 export interface Drop {
@@ -114,15 +116,6 @@ export const MISSION_EXTRACT = 1;
 export const MISSION_WON = 2;
 
 export const MISSION_LOST = 3;
-
-/** Living agents must all be this close to the extraction point. */
-export const EXTRACT_RADIUS = 6000;
-
-/** Guards posted with the target (on top of opts.hostiles). */
-export const MISSION_GUARDS = 3;
-
-/** The target is tougher than a plain guard (percent of normal health). */
-export const TARGET_HP_PCT = 150;
 
 /** Eliminate a guarded target, then get every living agent to extraction. */
 export interface Mission {

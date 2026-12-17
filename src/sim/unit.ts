@@ -5,6 +5,8 @@
 
 import { UNIT_TYPES } from '#theme/content/combat.ts';
 import { LEG } from './commands.ts';
+import { AGENT_RADIUS, AGENT_SPEED, AGENT_WALK, CIV_RADIUS, CIV_RUN, CIV_SPEED } from '#theme/content/movement.ts';
+export { AGENT_RADIUS, AGENT_SPEED, AGENT_WALK, CIV_RADIUS, CIV_RUN, CIV_SPEED };
 
 export const TICK_HZ = 20;
 
@@ -40,19 +42,6 @@ export function legSpeed(unit: Unit): number {
   for (let at = 0; at < unit.legs.length; at += LEG) if (unit.legs[at + 2] > unit.pathIdx) return unit.legs[at + 4] ? unit.maxSpeed : Math.min(unit.maxSpeed, AGENT_WALK);
   return Math.min(unit.maxSpeed, AGENT_WALK);
 }
-
-export const AGENT_RADIUS = 350;
-
-export const CIV_RADIUS = 300;
-
-export const AGENT_SPEED = 220; // mm per tick = 4.4 m/s
-
-/** An agent's walk when set to walk: 1.4 m/s, the lab's walk. */
-export const AGENT_WALK = 70;
-
-export const CIV_SPEED = 70; // 1.4 m/s
-
-export const CIV_RUN = 190; // 3.8 m/s
 
 /** Civilian moods. */
 export const CALM = 0;

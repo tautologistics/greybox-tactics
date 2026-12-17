@@ -10,7 +10,7 @@
 // The tick's grenade pass runs just before combat, so a cloud that starts this
 // tick already blocks this tick's shots.
 
-import { AWARE, CHARGE, FLASH, GRENADE, HEIGHT, NERVE, POLICE_RESPONSE, SMOKE, STICKY, SUPPRESS, TRIP } from '#theme/content/combat.ts';
+import { AWARE, CHARGE, FLASH, GRENADE, HEIGHT, NERVE, POLICE_RESPONSE, SMOKE, STICKY, SUPPRESS, TRIP, TRIP_EDGE, TRIP_PICK, WALL_GAP } from '#theme/content/combat.ts';
 import { VEHICLE } from '#theme/content/vehicles.ts';
 import { EV_BOOM, carDamage } from './carDamage.ts';
 import { addEvent } from './civilians.ts';
@@ -125,10 +125,6 @@ export function rollTo(world: World, x0: number, y0: number, x: number, y: numbe
     }
   }
 }
-
-/** How far in front of a wall face a sticky bomb stuck to it sits, mm: on
- *  the open side, so its blast starts in the street. */
-const WALL_GAP = 150;
 
 /** How far apart the points are that wallSpot looks at along a throw, mm:
  *  short enough not to skip the corner of a tile. */
@@ -671,10 +667,6 @@ const SIDES: [number, number][] = [
   [0, 1],
   [0, -1],
 ];
-/** A tap this close to a wall face (mm) from the open side picks it. */
-const TRIP_PICK = 600;
-/** A tripwire mine is kept this far from the ends of its tile's face (mm). */
-const TRIP_EDGE = 200;
 
 /** Where a tripwire mine goes for a tap at (x, y): on the face of something
  *  standing on the street (a building, crate or low wall) with open street in

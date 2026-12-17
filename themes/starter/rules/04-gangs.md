@@ -25,9 +25,9 @@ Placing the city's squads, when the city is built:
 - Each squad stands at a different road crossing at least 45 m from where the agents start (**hard-coded**, src/sim/spawning.ts, spawnHostiles), picked at random from the city's seed. Members stand at the four corners 0.9 m from the crossing's centre. If crossings run out, no more squads are made.
 - Each member starts idle for a random 2 to 12 s (40 to 239 ticks) (**hard-coded**, src/sim/spawning.ts, spawnHostiles), so squads do not all set off at once.
 - Health is 80 (**tunable** `gang.hp`, Tuning > Gangs > Fighting > "Health", next city). Weapons are handed out in turn as hostiles are made: pistol, machine pistol, machine pistol, shotgun (**fixed** `UNIT_TYPES[1].weapons` (themes/starter/content/combat.ts)).
-- All hostiles start with a top speed of 4.4 m/s (220 mm per tick, **hard-coded** `AGENT_SPEED`, src/sim/unit.ts) until a patrol order slows them.
+- All hostiles start with a top speed of 4.4 m/s (220 mm per tick, **fixed** `AGENT_SPEED`, themes/starter/content/movement.ts) until a patrol order slows them.
 
-The mission (**setting** "Settings > Mission (eliminate and extract)" (`settings.mission`, default on); **world option** `opts.mission`, default off) adds a target with 150% health plus 3 guards in group 900 (**hard-coded** `TARGET_HP_PCT`, `MISSION_GUARDS`, src/sim/worldState.ts). They are placed after the street squads. The mission itself is described in its own chapter; for this chapter what matters is that group 900 always has a guarded zone (see Guarded zones) and is always watchful (see Noticing agents).
+The mission (**setting** "Settings > Mission (eliminate and extract)" (`settings.mission`, default on); **world option** `opts.mission`, default off) adds a target with 150% health plus 3 guards in group 900 (**fixed** `TARGET_HP_PCT`, `MISSION_GUARDS`, themes/starter/content/combat.ts). They are placed after the street squads. The mission itself is described in its own chapter; for this chapter what matters is that group 900 always has a guarded zone (see Guarded zones) and is always watchful (see Noticing agents).
 
 Testing ground placement: a placed gang squad gets one more than the highest gang group below 900 already on the map, or one more than the mission's group if that is higher. If that comes to 900 or more, nothing is placed. A placed squad has 4 members by default (1 to 8), standing about 0.9 m round the tapped point, each idle for a random 2 to 12 s.
 
@@ -458,7 +458,7 @@ With corrupt police:
 
 - Police and gangs never treat each other as foes.
 - An agent that some alerted gang member is shooting at this tick counts as a foe to police, as if wanted.
-- Every 0.5 s (10 ticks, **hard-coded**, src/sim/gangs.ts, joinCorruptAllies): for each living, alerted officer or gang member whose target is a living agent, every squad of the other side within 25 m of it (**hard-coded** `ALLY_REACH`, src/sim/gangs.ts) is set off at that agent's position, if at least one of its members is not alerted and not riding. Each squad is called at most once per check. A gang squad called this way knows the agents (meter to 1000).
+- Every 0.5 s (10 ticks, **hard-coded**, src/sim/gangs.ts, joinCorruptAllies): for each living, alerted officer or gang member whose target is a living agent, every squad of the other side within 25 m of it (**fixed** `ALLY_REACH`, themes/starter/content/combat.ts) is set off at that agent's position, if at least one of its members is not alerted and not riding. Each squad is called at most once per check. A gang squad called this way knows the agents (meter to 1000).
 
 Why: Chris: "unless a story includes corruption, cops and gangs should be aggressive to each other when there's a battle or weapons drawn"; for corruption, "not just off but aligned" (decisions.md, 2026-12-13, Police vs gangs).
 

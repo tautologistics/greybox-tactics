@@ -5,9 +5,8 @@
 import { type GameMap, type RoofInfo, inBounds, isBlocked, isRoad } from './map.ts';
 import { dist } from './math.ts';
 import { nextInt, seedRng } from './rng.ts';
-
-/** Chance (percent) that a building with a solid, square-ish roof gets stairs up. */
-export const ROOF_ACCESS_PCT = 44;
+import { ROOF_ACCESS_PCT } from '#theme/content/world.ts';
+export { ROOF_ACCESS_PCT };
 
 /**
  * Give some buildings walkable roofs with a stair beside them (two on big

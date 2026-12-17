@@ -681,3 +681,37 @@ export const DUTY = {
  * Distances in mm, times in ticks.
  */
 export const SQUAD_LINK = { radius: 50000, recent: 60, hear: 35000 };
+
+/** The least hit chance muzzle climb leaves (hitChance's own floor). */
+export const MIN_CHANCE = 5;
+
+/** Ticks a unit keeps its current target before choosing again. */
+export const REPICK_TICKS = 20;
+
+/** Crates, low walls and parked cars within this many tiles of either end
+ *  (either way, diagonals too) don't stop a shot: the person there is
+ *  crouched behind it, firing over it or being fired at over it (a car is
+ *  two tiles across). */
+export const OVER_NEAR = 2;
+
+/** How far in front of a wall face a sticky bomb stuck to it sits, mm: on
+ *  the open side, so its blast starts in the street. */
+export const WALL_GAP = 150;
+
+/** A tap this close to a wall face (mm) from the open side picks it. */
+export const TRIP_PICK = 600;
+
+/** A tripwire mine is kept this far from the ends of its tile's face (mm). */
+export const TRIP_EDGE = 200;
+
+/** How near (mm) a fight must be for the other side to join in, with corrupt police. */
+export const ALLY_REACH = 25000;
+
+/** Living agents must all be this close to the extraction point. */
+export const EXTRACT_RADIUS = 6000;
+
+/** Guards posted with the target (on top of opts.hostiles). */
+export const MISSION_GUARDS = 3;
+
+/** The target is tougher than a plain guard (percent of normal health). */
+export const TARGET_HP_PCT = 150;

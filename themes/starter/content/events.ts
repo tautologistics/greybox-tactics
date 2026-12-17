@@ -34,3 +34,5 @@ export const EVENT_KINDS: EventKind[] = [
   { id: 'crash', label: 'Hit by a car', hear: 45000, fear: 14000, curiosity: 55, watch: 14000, life: 300, color: '#ff8a3d', police: true, gangsLook: true },
   { id: 'fire', label: 'Car fire', hear: 50000, fear: 12000, curiosity: 50, watch: 16000, life: 400, color: '#ff6a00', police: false, gangsLook: true },
 ];
+
+export const INCIDENT_EVERY = 500; // 25 s

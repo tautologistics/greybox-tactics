@@ -36,3 +36,6 @@ export const CROWD = {
   /** A wreck draws a crowd for this long after it stops burning. */
   wreckFor: 1200,
 };
+
+/** Civilians notice danger by sight up to this far. */
+export const VIEW_MM = 60000;

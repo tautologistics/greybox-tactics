@@ -4,7 +4,7 @@
 // that logs every command for replay.
 
 import { DUTY, PICKUP_REACH } from '#theme/content/combat.ts';
-import { PAINT_POLICE, VEHICLE } from '#theme/content/vehicles.ts';
+import { PAINT_POLICE, PLACED_CAR_FROM, VEHICLE } from '#theme/content/vehicles.ts';
 import { addEvent } from './civilians.ts';
 import type { Command, DutyCmd, HoldCmd, LootCmd, PlaceCmd } from './commands.ts';
 import { crewCar } from './emergency.ts';
@@ -23,6 +23,7 @@ import { trainState } from './transit.ts';
 import { AGENT, CIVILIAN, DUTY_FIRE, DUTY_GUARD, DUTY_PATROL, HOSTILE, POLICE, setPost, type Unit } from './unit.ts';
 import { PARKED, TRAFFIC, arrivalCar, placeCar, unstamp, vehicleById, CAR_ORDINARY, CAR_POLICE } from './vehicle.ts';
 import { type Drop, FLASHBANG, FRAG, SMOKE_GRENADE, STICKY_BOMB, type World } from './worldState.ts';
+export { PLACED_CAR_FROM };
 
 export function applyCommand(world: World, command: Command): void {
   // any new order on foot calls off going to plant a charge (a new plant
@@ -194,9 +195,6 @@ export function applyCommand(world: World, command: Command): void {
       break;
   }
 }
-
-/** How far off a police car placed in the testing ground starts driving in (mm). */
-export const PLACED_CAR_FROM = 30000;
 
 /** A placed squad's nerve: the one the command gives, kept to 0-100, or -1 (their side's). */
 function placedNerve(cmd: PlaceCmd): number {

@@ -29,7 +29,7 @@ Rules:
 - Health is the agent unit type's base health, 100 (**fixed** `UNIT_TYPES[0].hp`, themes/starter/content/combat.ts), plus 15 per toughness point above 3 (less below). Health and maximum health are both set to this.
 - Capacity in kg = 4 + 2 x strength.
 - Aim adds 5 hit-chance points per point above 3 (scout and heavy -5, marksman +10). The rest of the hit-chance formula is in chapter 3.
-- Sight: the agent's noticing range for the squad's own checks (used by Pursue closing in and by squad link, sections 2.15 and 2.16) is 28 m (**tunable** `agent.spot`, Tuning > Agents > Senses and fighting > "Closes in on enemies within") plus 2 m per sight point above 3: scout 32 m, marksman 30 m, gunner and heavy 26 m. The fog-of-war view radius is 28 tiles (**hard-coded** src/sim/vision.ts, VIEW_TILES) plus 2 tiles per sight point, plus any roof-height bonus.
+- Sight: the agent's noticing range for the squad's own checks (used by Pursue closing in and by squad link, sections 2.15 and 2.16) is 28 m (**tunable** `agent.spot`, Tuning > Agents > Senses and fighting > "Closes in on enemies within") plus 2 m per sight point above 3: scout 32 m, marksman 30 m, gunner and heavy 26 m. The fog-of-war view radius is 28 tiles (**fixed** `VIEW_TILES`, themes/starter/content/world.ts) plus 2 tiles per sight point, plus any roof-height bonus.
 - An agent without a build (one added with Settings > Add agent, or a world made without a squad list, as in most tests) is an ordinary operative: 100 health, no stat changes, no weight limit (only the four slots), and a weapon from the agent type's rotation SMG, long rifle, SMG, pistol, handed out by how many agents already exist (**fixed** `UNIT_TYPES[0].weapons`).
 - The squad comes from Settings (`settings.squad`, default one agent of each build with its own kit), edited on the Squad sheet, and applies to the next city. At most 12 agents (**hard-coded** src/sim/spawning.ts, createWorld; and src/client/stage.ts, MAX_AGENTS); members with an unknown build are dropped. Agents start in a block, four to a row, 1 m apart, at the map's spawn point.
 - Every agent starts in Engage stance (**fixed** `DEFAULT_STANCE`, themes/starter/content/combat.ts) with every magazine full.
@@ -46,11 +46,11 @@ What an agent carries:
 - A starting kit is trimmed in order: a weapon is skipped if the index is unknown, it repeats an earlier one, four are already packed, or it would take the total over capacity. The first weapon left is in hand; an empty kit leaves the agent unarmed. The Squad sheet applies the same trim and greys out weapons that would not fit.
 
 Running speed:
-- Full running speed is 4.4 m/s (220 mm per tick, **hard-coded** src/sim/unit.ts, AGENT_SPEED).
+- Full running speed is 4.4 m/s (220 mm per tick, **fixed** `AGENT_SPEED`, themes/starter/content/movement.ts).
 - The speed stat sets a percentage: 100 % + 8 % per point above 3.
 - Load slows an agent only past 50 % of its capacity (**fixed** `STAT_EFFECT.loadFree`). From there the percentage is cut in a straight line, down to 75 % of itself at full capacity (**fixed** `STAT_EFFECT.loadSlowest`). The load share is capped at 100 %. Agents without a build always run at 100 %.
 - The stance then scales it (section 2.8). Top speed = 4.4 m/s x stance speed % x build percentage, in integer steps.
-- An agent set to walk (section 2.4) goes no faster than 1.4 m/s (70 mm per tick, **hard-coded** src/sim/unit.ts, AGENT_WALK, the animation lab's walk) on its move orders, or its top speed if that is lower.
+- An agent set to walk (section 2.4) goes no faster than 1.4 m/s (70 mm per tick, **fixed** `AGENT_WALK`, themes/starter/content/movement.ts, the animation lab's walk) on its move orders, or its top speed if that is lower.
 
 With the default kits:
 
@@ -138,7 +138,7 @@ Formations, with spacing s (offsets are sideways and forward; the forward offset
 
 Making slots legal (**hard-coded** src/sim/formation.ts, legalizeSlots):
 - The search area is the set of walkable tiles reached from the centre by a breadth-first walk on four-way steps, up to max(64, 40 x number of slots) tiles.
-- Minimum separation between slots is max(0.85 m, 0.8 x spacing) for agents (twice the widest unit radius plus 0.15 m; agents are 0.35 m in radius, **hard-coded** src/sim/unit.ts, AGENT_RADIUS).
+- Minimum separation between slots is max(0.85 m, 0.8 x spacing) for agents (twice the widest unit radius plus 0.15 m; agents are 0.35 m in radius, **fixed** `AGENT_RADIUS`, themes/starter/content/movement.ts).
 - Pass 1 keeps an ideal slot if its tile is walkable, was reached by the walk, a body of the unit's width can slide in a straight line from the centre to it, and it keeps the minimum separation from slots already kept.
 - Pass 2 moves every other slot to the nearest reached tile centre that keeps the separation; failing that, to the nearest one not on top of another slot; failing that, to the centre tile.
 
@@ -173,7 +173,7 @@ Routes (every route an agent takes, whether from an order or its own decision):
 1. The start is the agent's tile (or the nearest walkable tile on its level if it stands in a blocked one).
 2. The goal is on the level of the goal point (a roof or raised walkway if the point is on one, else the ground). A goal inside a blocked tile moves to the centre of the nearest walkable tile.
 3. A* search on the 1 m tile grid, eight directions, straight steps cost 10 and diagonal steps 14, with no cutting across the corner of a blocked tile. Ties break on the estimate to the goal and then on tile index, so every runtime finds the same route.
-4. Roofs are a second plane. A stair landing links the ground and its roof at a cost of 40, the same as about 4 m of walking (**hard-coded** src/sim/path.ts, CLIMB). Roof tiles only connect to tiles of the same roof.
+4. Roofs are a second plane. A stair landing links the ground and its roof at a cost of 40, the same as about 4 m of walking (**fixed** `CLIMB`, themes/starter/content/movement.ts). Roof tiles only connect to tiles of the same roof.
 5. Path budget: the search gives up after expanding 40,000 tiles for agents, gangs and police (4,000 for civilians) (**hard-coded** src/sim/movement.ts, routeUnit and appendLeg). A search that gives up, or finds no way, leaves the agent standing with no route.
 6. The tile route is smoothed into waypoints: from each point the walker skips ahead to the furthest later point it can reach in a straight line with a body 0.33 m in radius (its radius less 20 mm). A route that changes level is smoothed one level at a time with a waypoint on each stair landing. The last waypoint is the exact goal point.
 

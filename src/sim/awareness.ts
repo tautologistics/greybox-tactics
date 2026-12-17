@@ -20,9 +20,8 @@ import { unitById } from './spawning.ts';
 import { AGENT, AGENT_SPEED, HOSTILE, POLICE, type Unit } from './unit.ts';
 import { updateVision } from './vision.ts';
 import type { Heat, Incident, World } from './worldState.ts';
-
-/** Civilians notice danger by sight up to this far. */
-export const VIEW_MM = 60000;
+import { VIEW_MM } from '#theme/content/crowd.ts';
+export { VIEW_MM };
 
 export function refreshVision(world: World): void {
   const viewers: number[] = [];

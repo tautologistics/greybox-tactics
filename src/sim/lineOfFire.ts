@@ -16,7 +16,7 @@
 // (smoke.ts). All integer arithmetic: positions in mm, heights
 // in decimetres.
 
-import { HEIGHT } from '#theme/content/combat.ts';
+import { HEIGHT, OVER_NEAR } from '#theme/content/combat.ts';
 import { rangeAt } from './cover.ts';
 import { longestReach } from './loadout.ts';
 import { CAR_HEIGHT, type GameMap, isBlocked, layerHeight, TILE, tileCenter, tileOf } from './map.ts';
@@ -156,12 +156,6 @@ function below(ha: number, hb: number, at: Along, top: number): boolean {
 function atOrAbove(ha: number, hb: number, at: Along, level: number): boolean {
   return (ha - level) * at.den + (hb - ha) * at.num >= 0;
 }
-
-/** Crates, low walls and parked cars within this many tiles of either end
- *  (either way, diagonals too) don't stop a shot: the person there is
- *  crouched behind it, firing over it or being fired at over it (a car is
- *  two tiles across). */
-const OVER_NEAR = 2;
 
 /** The tile stops a line that runs from `from` to `to` of the way along,
  *  rising or falling from height `ha` to `hb` overall: a building, roof or

@@ -51,3 +51,22 @@ export const TURNS = {
    *  (three steps of 0.3 s). */
   stepRoundTicks: 18,
 };
+
+/** Body sizes (radius, mm) and speeds (mm per tick; 20 ticks a second): an agent's
+ *  full run and walk, a civilian's walk and run. Moved from the engine's unit code
+ *  (engine/theme split, phase 6). */
+export const AGENT_RADIUS = 350;
+
+export const CIV_RADIUS = 300;
+
+export const AGENT_SPEED = 220; // mm per tick = 4.4 m/s
+
+/** An agent's walk when set to walk: 1.4 m/s, the lab's walk. */
+export const AGENT_WALK = 70;
+
+export const CIV_SPEED = 70; // 1.4 m/s
+
+export const CIV_RUN = 190; // 3.8 m/s
+
+/** Cost of climbing the stair between the ground and a roof (a few tiles' walk). */
+export const CLIMB = 40;

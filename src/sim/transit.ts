@@ -4,6 +4,8 @@
 // nothing to save, and replays and network peers agree without sending them.
 
 import { ROAD_WIDTH, TILE, type GameMap, type Transit } from './map.ts';
+import { SKYWAY, TRAIN } from '#theme/content/world.ts';
+export { SKYWAY, TRAIN };
 
 /** A train carriage or an expressway car: centre (mm), heading (0 N, 1 E, 2 S, 3 W), paint. */
 export interface Mover {
@@ -16,12 +18,6 @@ export interface Mover {
   /** Trains: the track it is on now (0 with the street, 1 against it). */
   lane?: number;
 }
-
-/** Train timetable: speed (mm per tick), wait at each station, pause off the map
- *  between runs, carriages and their length and gap (mm). */
-export const TRAIN = { speed: 500, dwell: 160, layover: 300, cars: 2, carLength: 8400, gap: 800, turn: 100 };
-/** Expressway traffic: speed (mm per tick), one car per this much road, per lane. */
-export const SKYWAY = { speed: 650, every: 26000 };
 
 /** Lane centres across the deck: the first runs with the street (south or east), the second against it. */
 function laneAt(line: Transit, lane: number): number {

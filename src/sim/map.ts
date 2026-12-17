@@ -5,6 +5,8 @@
 // questions everything else asks of it (is this tile blocked, which floor is
 // this, is a circle free here). Building the map lives in the mapGen files.
 
+import { CAR_HEIGHT, LOW_MAX } from '#theme/content/world.ts';
+export { CAR_HEIGHT, LOW_MAX };
 export const TILE = 1000;
 
 export interface GameMap {
@@ -114,9 +116,6 @@ export interface Transit {
   shuttle?: boolean;
 }
 
-/** Height of a car in decimetres (a low obstacle: half cover, shot over). */
-export const CAR_HEIGHT = 15;
-
 export interface RoofInfo {
   height: number;
   landings: number[];
@@ -178,9 +177,6 @@ export function isRoad(x: number, y: number, map?: GameMap): boolean {
   if (map && map.closed && x >= 0 && y >= 0 && x < map.w && y < map.h && map.closed[y * map.w + x]) return false;
   return true;
 }
-
-/** Obstacles up to this tall (decimetres) can be seen and shot over. */
-export const LOW_MAX = 16;
 
 /** Blocks sight and fire: blocked and not a low obstacle. */
 export function isOpaque(map: GameMap, i: number): boolean {

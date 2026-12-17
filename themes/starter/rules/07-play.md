@@ -13,8 +13,8 @@ A mission is set up when a city is built with the mission switched on (**setting
 1. List the road crossings of the map: the centre tile of every street crossing, leaving out any crossing a park has swallowed.
 2. Sort the crossings by straight-line distance from the agents' start point, farthest first (ties: smaller y, then smaller x).
 3. Pick the target's post at random (seeded) from the farthest 4 crossings, or from all of them if there are fewer (**hard-coded** 4, src/sim/mission.ts, setupMission).
-4. Put the target there: a gang member (HOSTILE) in its own squad, group 900 (**hard-coded**, src/sim/mission.ts, setupMission). Its health is 150% of a normal gang member's (**hard-coded** `TARGET_HP_PCT` 150, src/sim/worldState.ts). With the built-in gang health of 80 (**tunable** `gang.hp`, Tuning > Gangs > Fighting > "Health", next city) the target has 120. Its weapon comes from the gang weapon rotation like any gang member's.
-5. Put 3 guards (**hard-coded** `MISSION_GUARDS` 3, src/sim/worldState.ts) in the same group, 1.4 m off the target in both x and y, on three of the four diagonal corners (south-east, north-west and north-east in map terms; the fourth corner is left empty). A guard whose spot is inside a building is moved to the nearest walkable tile. Guards and target are added on top of the Hostiles setting.
+4. Put the target there: a gang member (HOSTILE) in its own squad, group 900 (**hard-coded**, src/sim/mission.ts, setupMission). Its health is 150% of a normal gang member's (**fixed** `TARGET_HP_PCT` 150, themes/starter/content/combat.ts). With the built-in gang health of 80 (**tunable** `gang.hp`, Tuning > Gangs > Fighting > "Health", next city) the target has 120. Its weapon comes from the gang weapon rotation like any gang member's.
+5. Put 3 guards (**fixed** `MISSION_GUARDS` 3, themes/starter/content/combat.ts) in the same group, 1.4 m off the target in both x and y, on three of the four diagonal corners (south-east, north-west and north-east in map terms; the fourth corner is left empty). A guard whose spot is inside a building is moved to the nearest walkable tile. Guards and target are added on top of the Hostiles setting.
 6. Choose extraction: from all crossings, keep those at least 20 m from the start (**hard-coded** 20 tiles, src/sim/mission.ts, setupMission) and at least half as far from the target as the start is (distance to target x 2 >= start-to-target distance). Sort them nearest to the start first (same tie-breaks) and pick at random (seeded) from the nearest 3 (**hard-coded**). If none qualifies, extraction is the start tile itself.
 7. Record the mission: target id, group, post, extraction point, state Running, end tick -1.
 
@@ -32,7 +32,7 @@ The mission has four states: Running (0), Extract (1), Won (2), Lost (3). It is 
 
 Each tick, while the mission is Running or Extract:
 
-1. Count living agents, and how many of them are within 6 m of the extraction point (**hard-coded** `EXTRACT_RADIUS` 6000 mm, src/sim/worldState.ts). Distance is flat (x and y only), so an agent on a roof or in a car above the ring counts.
+1. Count living agents, and how many of them are within 6 m of the extraction point (**fixed** `EXTRACT_RADIUS` 6000 mm, themes/starter/content/combat.ts). Distance is flat (x and y only), so an agent on a roof or in a car above the ring counts.
 2. If no agent is alive, the mission is Lost and the end tick is recorded. This is checked first, so if the last agent and the target fall in the same tick, the mission is lost.
 3. If Running: if the target is still alive, nothing more happens. Otherwise the state becomes Extract, and:
    - an Alarm event is raised where the target fell (or at its post if the unit is gone). Alarm is a kind that brings police when reported, so with police on a squad is called (see the police chapter);
@@ -144,7 +144,7 @@ Consequences worth knowing:
 - Gang backup squads (see the vehicles chapter) take group numbers from a counter that starts at 901 (src/sim/spawning.ts, `nextGang`; src/sim/gangs.ts, gangBackup), one past the mission's target group, so they never join it.
 
 What each world option switches is described in its own chapter; in short:
-- `opts.incidents`: a random event every 25 s (**hard-coded** `INCIDENT_EVERY` 500 ticks, src/sim/tick.ts), first at 7.5 s (tick 150 of each 500), of a random kind out of all six event kinds, on a random walkable tile within (half the map - 4) m of the map centre.
+- `opts.incidents`: a random event every 25 s (**fixed** `INCIDENT_EVERY` 500 ticks, themes/starter/content/events.ts), first at 7.5 s (tick 150 of each 500), of a random kind out of all six event kinds, on a random walkable tile within (half the map - 4) m of the map centre.
 - `opts.police`: police exist at all (reports call squads, wanted level counts).
 - `opts.dispatch`: trouble and the wanted level can call squads in. Off only in the testing ground.
 - `opts.arrivals`: police and gang backup come by car or train; off means police appear near the scene on foot and gangs get no backup.
@@ -307,7 +307,7 @@ Entering pauses the game and toasts "Testing ground: pick Gang, Police, Civilian
 Placing. Press a kind to arm it (pressed again, or Esc, disarms); while armed, every left click or tap on the map places instead of selecting or ordering. Toast "Tap the map to place".
 - Gang: a gang squad of 4 at the tap, 0.9 m out on the diagonals. Its group number is one more than the highest gang group below 900 (and above the mission group if there is one); if that reaches 900, nothing is placed. Members wait 2 to 12 s before first moving.
 - Police: a police squad of 4 at the tap, a new group from 1000 up. It is given a scene there that never expires, so it stays until cleared.
-- Police car: a police car starts about 30 m away along the roads (**hard-coded** `PLACED_CAR_FROM` 30000 mm, src/sim/orders.ts) with 4 officers (at most the car's seats), drives to the tap, lets them out; they stay until cleared. Toast "A police car is on its way with four officers; they get out there and stay until cleared" or "No street to drive in on near there".
+- Police car: a police car starts about 30 m away along the roads (**fixed** `PLACED_CAR_FROM` 30000 mm, themes/starter/content/vehicles.ts) with 4 officers (at most the car's seats), drives to the tap, lets them out; they stay until cleared. Toast "A police car is on its way with four officers; they get out there and stay until cleared" or "No street to drive in on near there".
 - Civilians: 5 passers-by scattered up to 3 m round the tap.
 - Car: a car driving the nearest open street; toast "Cars go on an open street, away from other cars" when none could be placed.
 - Gang or Police tapped onto a train: they board that train and get off at its next stop (police then hold that platform as their scene). Toast "Gang/Police aboard that train: they get off at its next stop".
