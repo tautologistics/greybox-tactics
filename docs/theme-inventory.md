@@ -4,7 +4,7 @@ Phase 1 of the engine/theme split (plan: engine-theme-split.md in the project fi
 
 Rule of thumb used: units of measure, the clock, the grid and per-tick work budgets are engine. Every design number (speeds, ranges, damage, timers, odds, counts, names, colours) is theme.
 
-## Content, animation and look values (themes/starter/content, themes/starter/animation, themes/starter/look): 161 exports, 1429 numbers
+## Content, animation and look values (themes/starter/content, themes/starter/animation, themes/starter/look): 161 exports, 1428 numbers
 
 160 theme, 1 engine. The engine has no values of its own: the build loads a theme, the starter by default. The ones tagged engine are candidates to move back into engine code.
 
@@ -80,7 +80,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `TARGET_HP_PCT` | themes/starter/content/combat.ts | number | 1 | theme |
 | `THREAT` | themes/starter/content/combat.ts | 5 fields | 5 | theme |
 | `TOPUP_AFTER` | themes/starter/content/combat.ts | number | 1 | theme |
-| `TRIP` | themes/starter/content/combat.ts | 15 fields | 15 | theme |
+| `TRIP` | themes/starter/content/combat.ts | 14 fields | 14 | theme |
 | `TRIP_EDGE` | themes/starter/content/combat.ts | number | 1 | theme |
 | `TRIP_PICK` | themes/starter/content/combat.ts | number | 1 | theme |
 | `UNIT_TYPES` | themes/starter/content/combat.ts | list of 3 | 23 | theme |
@@ -172,9 +172,9 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `CAR_COLOURS` | themes/starter/look/vehicles.ts | 10 fields | 22 | theme |
 | `TRAIN_COLOURS` | themes/starter/look/vehicles.ts | 6 fields | 6 | theme |
 
-## Hard-coded and fixed values in the rules book: 317 marks
+## Hard-coded and fixed values in the rules book: 316 marks
 
-257 theme, 60 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
+257 theme, 59 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
 
 | Chapter | Line | Mark | Names | Where | Rule (start of sentence) | Tag |
 |---|---|---|---|---|---|---|
@@ -481,7 +481,6 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 07-play | 503 | hard-coded | `CAR_TOP` | src/client/orders.ts | A tap on (or within 1.6 m of) a visible gang member or officer throws at that person's feet; otherwise at the first thing under the pointer: a buil... | engine |
 | 07-play | 506 | fixed | `AIM_COLOURS` | - | Colour: a light tint of that kind's body colour ( | theme |
 | 07-play | 511 | hard-coded | `TIMER_PX_PER_SECOND` | src/client/orders.ts | A vertical meter stands on the press, 4 px tall for every second up to the most (60 s, so 240 px; | engine |
-| 07-play | 514 | hard-coded | `TRIP_PX_PER_METRE` | src/client/orders.ts | The same meter stands on the press, 30 px tall for every metre up to the most (8 m, so 240 px; | engine |
 | 07-play | 521 | hard-coded | `MOUSE_HOLD_MS` | src/client/pointerInput.ts | Mouse: hold the left button still for 350 ms ( | engine |
 | 07-play | 531 | hard-coded | `HOSTILE_PICK` | src/client/orders.ts | The pick reach is 1.6 m from the tap point ( | engine |
 | 07-play | 535 | fixed | `NERVE_STEPS` | - | Nerve: the Cautious / Careful / Steady / Bold / Reckless buttons (nerve 0, 25, 50, 75, 100; | theme |

@@ -171,10 +171,10 @@ export const CHARGE = { reach: 1000, plant: 40, timer: 200, timerMin: 60, timerM
  * ticks later (your agents only while `anyone` is 1; 0, the default, spares them). It goes off as
  * a blast of `damage`, `radius`, `cars` and `shock` (as CHARGE's), with no
  * warning, and its planter is wanted for it. The laser drawn along the line
- * fades out over `beam` mm for a line `length` long, in proportion for a
- * longer or shorter one. Agents set out with `agent`.
+ * runs the line's whole length, fading towards its far end. Agents set out
+ * with `agent`.
  */
-export const TRIP = { reach: 1000, plant: 30, length: 2000, lengthMin: 500, lengthMax: 8000, beam: 2500, near: 250, arm: 40, fuse: 2, damage: 160, radius: 5000, cars: 120, shock: 9000, anyone: 0, agent: 2 };
+export const TRIP = { reach: 1000, plant: 30, length: 2000, lengthMin: 500, lengthMax: 8000, near: 250, arm: 40, fuse: 2, damage: 160, radius: 5000, cars: 120, shock: 9000, anyone: 0, agent: 2 };
 
 /** The nerve levels the player picks from for agents. */
 export const NERVE_STEPS = [

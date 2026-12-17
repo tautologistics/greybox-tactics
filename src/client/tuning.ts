@@ -335,7 +335,6 @@ addTunable('Weapons', 'Tripwire mine', 'TRIP', TRIP, 'damage', 'hp', 'Damage at 
 addTunable('Weapons', 'Tripwire mine', 'TRIP', TRIP, 'radius', 'm', 'Blast radius', 'How far the blast hurts people.');
 addTunable('Weapons', 'Tripwire mine', 'TRIP', TRIP, 'cars', 'hp', 'Damage to cars', 'At the centre, less further out.');
 addTunable('Weapons', 'Tripwire mine', 'TRIP', TRIP, 'shock', 'm', 'Rattles everyone within', 'How far the blast adds a frag\'s suppression, walls or not.');
-addTunable('Weapons', 'Tripwire mine', 'TRIP', TRIP, 'beam', 'm', 'Laser fades out over', 'How far out the faint red laser drawn along a line of the usual length reaches before it has faded to nothing; longer or shorter lines scale it.');
 addTunable('Weapons', 'Tripwire mine', 'TRIP', TRIP, 'agent', '', 'Tripwire mines per agent', 'Each agent sets out with this many (and Restock grenades gives this many back).');
 
 export const TUNABLES: readonly Tunable[] = list;

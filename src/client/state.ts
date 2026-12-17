@@ -77,7 +77,16 @@ export const game = {
   /** A location order being dragged out: centre in metres, radius in mm. */
   dutyDrag: null as { cx: number; cz: number; r: number; dragged: boolean } | null,
   /** A timed charge being placed with a press and drag: the spot (m) and the timer it sets, s. */
-  timerDrag: null as { cx: number; cz: number; sx: number; sy: number; trip: boolean; value: number; dragged: boolean } | null,
+  timerDrag: null as {
+    cx: number;
+    cz: number;
+    sx: number;
+    sy: number;
+    /** For a tripwire mine: where it would sit on the face and the way its line runs, mm. */
+    trip: { x: number; y: number; dx: number; dy: number } | null;
+    value: number;
+    dragged: boolean;
+  } | null,
   dutyPreview: null as [number, number, number, number] | null,
   exitShown: '' as string,
   tuneTab: ACTORS[0] as string,

@@ -269,19 +269,16 @@ export function timerForDrag(up: number): number {
   return Math.max(least, Math.min(most, Math.round(up / TIMER_PX_PER_SECOND)));
 }
 
-/** A tripwire mine's trip line set the same way: the meter is this many screen pixels a
- *  metre tall, snapped to half metres, kept between the sim's least and most. */
-export const TRIP_PX_PER_METRE = 30;
-
 /** The least and most a trip line can be set to, m. */
 export function tripLimits(): [number, number] {
   return [Math.ceil(TRIP.lengthMin / 500) / 2, Math.floor(TRIP.lengthMax / 500) / 2];
 }
 
-/** The trip line a drag this many pixels up from the press sets, m. */
-export function tripForDrag(up: number): number {
+/** The trip line for a drag this far out from the wall along the line, m: half metres,
+ *  kept between the least and most. */
+export function tripForDrag(out: number): number {
   const [least, most] = tripLimits();
-  return Math.max(least, Math.min(most, Math.round((up / TRIP_PX_PER_METRE) * 2) / 2));
+  return Math.max(least, Math.min(most, Math.round(out * 2) / 2));
 }
 
 /** What the armed kind is called with a/an, for "Nobody selected can ...". */
@@ -318,7 +315,7 @@ export function armThrow(kind: number): void {
     if (game.routeArmed) setRoute(false);
   }
   refreshButtons();
-  const where = kind === TIMED_ARMED ? 'to plant it, or press and drag up to set its timer' : kind === TRIP_ARMED ? 'on a wall to set it there, or press and drag up to set how far its line reaches' : kind >= PLANTED_FROM ? 'to plant it' : 'it should land, or a wall or car to throw it at';
+  const where = kind === TIMED_ARMED ? 'to plant it, or press and drag up to set its timer' : kind === TRIP_ARMED ? 'on a wall to set it there, or press on the wall and drag out to stretch its line' : kind >= PLANTED_FROM ? 'to plant it' : 'it should land, or a wall or car to throw it at';
   toast(game.throwArmed ? `${THROW_NAMES[kind]}: tap where ${where}` : `${THROW_NAMES[kind]} cancelled`);
 }
 

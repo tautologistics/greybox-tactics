@@ -8,7 +8,8 @@
 // chest or bonnet height; one that hit a wall is drawn on it at chest height. A planted charge is a small dark box with a light on top, red and
 // blinking faster as a timed one runs down, green and slow for a remote one. A tripwire mine is a
 // small purple box on the wall face at shin height; once live, a very faint red laser runs straight
-// out from it along its trip line, fading to nothing TRIP.beam out. Each explosion
+// out from it along the whole of its trip line, fading towards the far end, blinking on as it
+// goes live; while the player drags a mine's line out, a preview mine and line show where. Each explosion
 // (a grenade's, a charge's or a car's) gives a big orange flash and a burst of light, and a flashbang a bigger, brighter white
 // one; a smoke cloud is a cluster of soft grey puffs that swells as it spreads and shrinks
 // away as it thins.
@@ -22,7 +23,7 @@ import { SMOKE, TRIP } from '#theme/content/combat.ts';
 import { EVENT_KINDS } from '#theme/content/events.ts';
 import { THROW_ARC } from '#theme/animation/throw.ts';
 import { BLAST_COLOURS, EXPLOSIVE_COLOURS } from '#theme/look/effects.ts';
-import { CHARGE_REMOTE, CHARGE_TIMED, FLASHBANG, FRAG, NEVER, STICKY_BOMB, TRIPWIRE, cloudRadius, unitById, type Cloud, type Throw } from '../../sim/index.ts';
+import { CHARGE_REMOTE, CHARGE_TIMED, FLASHBANG, FRAG, NEVER, ONE, STICKY_BOMB, TRIPWIRE, cloudRadius, unitById, type Cloud, type Throw } from '../../sim/index.ts';
 import { standY } from '../height.ts';
 import { inSquadSight } from '../visibility.ts';
 import { glowTexture } from './glow.ts';
@@ -123,13 +124,27 @@ const TRIP_HEIGHT = 0.3;
 const LASER_WIDTH = 0.035;
 const LASER_GLOW = 0.3;
 const LASER_COLOUR = EXPLOSIVE_COLOURS.laser;
-/** The laser's steps along its length, and how fast it fades (a power of the way along). */
+/** The laser's steps along its length, how fast it fades (a power of the way along), and how
+ *  bright its far end still is (0..1), so the line shows exactly how far it trips. */
 const LASER_STEPS = 12;
 const LASER_FADE = 1.6;
+const LASER_END = 0.25;
+/** A mine going live blinks its laser on: for this many ticks after, on and off every BLINK_EVERY. */
+const BLINK_TICKS = 12;
+const BLINK_EVERY = 2;
+
+/** A tripwire mine being placed: where it would sit, the way its line runs, and how long, mm. */
+export interface TripPreview {
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  reach: number;
+}
 
 /** A laser beam one metre long along +x from the origin, as two thin crossed strips (one flat,
  *  one upright, so it shows from above and from low down), bright at the start and fading to
- *  black at the end. Drawn adding light, so black is nothing. */
+ *  LASER_END at the end. Drawn adding light, so black is nothing. */
 function laserGeometry(): THREE.BufferGeometry {
   const positions: number[] = [];
   const colours: number[] = [];
@@ -138,7 +153,7 @@ function laserGeometry(): THREE.BufferGeometry {
     const base = positions.length / 3;
     for (let i = 0; i <= LASER_STEPS; i++) {
       const t = i / LASER_STEPS;
-      const glow = Math.pow(1 - t, LASER_FADE);
+      const glow = LASER_END + (1 - LASER_END) * Math.pow(1 - t, LASER_FADE);
       for (const side of [-0.5, 0.5]) {
         positions.push(t, upright ? side : 0, upright ? 0 : side);
         colours.push(glow, glow, glow);
@@ -215,6 +230,8 @@ export class GrenadeView {
   private chargeLights: THREE.InstancedMesh;
   private tripBodies: THREE.InstancedMesh;
   private lasers: THREE.InstancedMesh;
+  /** The mine the player is dragging out, drawn after the real ones; null when none. */
+  tripPreview: TripPreview | null = null;
   private puffs: THREE.InstancedMesh;
   private blastSprites: THREE.InstancedMesh;
   private blastAt = new Float32Array(BLASTS * 3);
@@ -258,11 +275,11 @@ export class GrenadeView {
     this.blastSprites.renderOrder = 9;
     this.chargeBoxes = emptyInstances(new THREE.BoxGeometry(...CHARGE_BOX), new THREE.MeshLambertMaterial({ color: 0xffffff }), CHARGES_MAX);
     this.chargeLights = emptyInstances(new THREE.SphereGeometry(0.03, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), CHARGES_MAX);
-    this.tripBodies = emptyInstances(new THREE.BoxGeometry(...TRIP_BOX), new THREE.MeshLambertMaterial({ color: TRIP_COLOUR }), TRIPS_MAX);
+    this.tripBodies = emptyInstances(new THREE.BoxGeometry(...TRIP_BOX), new THREE.MeshLambertMaterial({ color: TRIP_COLOUR }), TRIPS_MAX + 1);
     this.lasers = emptyInstances(
       laserGeometry(),
       new THREE.MeshBasicMaterial({ color: LASER_COLOUR, vertexColors: true, transparent: true, opacity: LASER_GLOW, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
-      TRIPS_MAX,
+      TRIPS_MAX + 1,
     );
     this.lasers.renderOrder = 8;
     view.scene.add(this.bodies, this.puffs, this.blastSprites, this.chargeBoxes, this.chargeLights, this.tripBodies, this.lasers);
@@ -291,8 +308,9 @@ export class GrenadeView {
       if (thrown.kind === TRIPWIRE) {
         // the squad knows where its own mines are, fog or not; the laser shows once it is live
         if (trips < TRIPS_MAX) {
-          const live = world.tick > thrown.touch && thrown.goes === NEVER;
-          if (this.drawTrip(trips++, lasers, thrown, live)) lasers++;
+          const since = world.tick - thrown.touch;
+          const live = since > 0 && thrown.goes === NEVER && (since >= BLINK_TICKS || Math.floor(since / BLINK_EVERY) % 2 === 0);
+          if (this.drawTrip(trips++, lasers, thrown.x, thrown.y, thrown.ox / ONE, thrown.oy / ONE, thrown.reach || TRIP.length, live)) lasers++;
         }
         continue;
       }
@@ -365,6 +383,8 @@ export class GrenadeView {
     this.chargeLights.count = charges;
     markInstancesChanged(this.chargeBoxes);
     markInstancesChanged(this.chargeLights);
+    const preview = this.tripPreview;
+    if (preview && this.drawTrip(trips++, lasers, preview.x, preview.y, preview.dx, preview.dy, preview.reach, true)) lasers++;
     this.tripBodies.count = trips;
     this.lasers.count = lasers;
     markInstancesChanged(this.tripBodies);
@@ -373,24 +393,21 @@ export class GrenadeView {
     this.startNewBlasts(visible);
   }
 
-  /** Tripwire mine `i`: its body on the wall face it is fixed to, at shin height, and, if it is
-   *  `live`, laser `laser` from its front along its trip line, fading out over TRIP.beam for a
-   *  line TRIP.length long and in proportion for this one's reach. True if it drew
-   *  the laser. */
-  private drawTrip(i: number, laser: number, thrown: Throw, live: boolean): boolean {
-    const dx = thrown.ox / 1024;
-    const dz = thrown.oy / 1024;
+  /** Tripwire mine `i` at (x, y) mm, its line running (dx, dz) out from the face: its body on
+   *  the wall face at shin height and, if it is `live`, laser `laser` from its front along the
+   *  whole of its trip line, `reach` mm. True if it drew the laser. */
+  private drawTrip(i: number, laser: number, x: number, y: number, dx: number, dz: number, reach: number, live: boolean): boolean {
     // the sim's spot is WALL_GAP (0.15 m) out from the face: the body sits against the face,
     // and the laser starts from its front
     const out = mm(150) - TRIP_BOX[0];
-    const frontX = mm(thrown.x) - dx * out;
-    const frontZ = mm(thrown.y) - dz * out;
+    const frontX = mm(x) - dx * out;
+    const frontZ = mm(y) - dz * out;
     scratch.quat.setFromAxisAngle(UP, Math.atan2(-dz, dx));
     scratch.pos.set(frontX - (dx * TRIP_BOX[0]) / 2, TRIP_HEIGHT, frontZ - (dz * TRIP_BOX[0]) / 2);
     this.tripBodies.setMatrixAt(i, scratch.matrix.compose(scratch.pos, scratch.quat, scratch.scale.set(1, 1, 1)));
     if (!live) return false;
     scratch.pos.set(frontX, TRIP_HEIGHT, frontZ);
-    this.lasers.setMatrixAt(laser, scratch.matrix.compose(scratch.pos, scratch.quat, scratch.scale.set(mm(((thrown.reach || TRIP.length) * TRIP.beam) / TRIP.length), LASER_WIDTH, LASER_WIDTH)));
+    this.lasers.setMatrixAt(laser, scratch.matrix.compose(scratch.pos, scratch.quat, scratch.scale.set(mm(reach), LASER_WIDTH, LASER_WIDTH)));
     return true;
   }
 

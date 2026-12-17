@@ -8,7 +8,7 @@ import { type Ptr, game, type Mode } from './state.ts';
 import { $ } from './dom.ts';
 import { rig, selected, scene, canvas } from './stage.ts';
 import { slotOffsets, unitById, vehicleById } from '../sim/index.ts';
-import { previewFor, orderAt, inMap, wantQueue, orderMove, dutyDefaultR, giveDuty, DUTY_MIN_R, DUTY_MAX_R, giveThrow, TIMED_ARMED, TRIP_ARMED, TIMER_PX_PER_SECOND, timerForDrag, timerLimits, TRIP_PX_PER_METRE, tripForDrag, tripLimits, pickedUnreachable } from './orders.ts';
+import { previewFor, orderAt, inMap, wantQueue, orderMove, dutyDefaultR, giveDuty, DUTY_MIN_R, DUTY_MAX_R, giveThrow, TIMED_ARMED, TRIP_ARMED, TIMER_PX_PER_SECOND, timerForDrag, timerLimits, tripForDrag, pickedUnreachable } from './orders.ts';
 import { toast } from './status.ts';
 import { CHARGE, TRIP } from '#theme/content/combat.ts';
 import { FORMATION } from '#theme/content/movement.ts';
@@ -16,6 +16,7 @@ import { TICK_HZ } from '../sim/index.ts';
 import { rangePlace } from './worldSetup.ts';
 import { pickAgent, toggleSelected, setSelection, withGroup, focusSelection, selectInRect } from './selection.ts';
 import { lootAtSpot, openLoot } from './lootPanel.ts';
+import { tripSpot } from '../sim/grenades.ts';
 import { settings } from './settings.ts';
 import { boardTap, enterCar } from './boarding.ts';
 import { refreshButtons } from './controls.ts';
@@ -33,21 +34,19 @@ export const boxEl = $('boxsel');
 
 export const modeTag = $('modeTag');
 
-/** The vertical meter a timed charge's timer, or a tripwire mine's trip line, is dragged up
- *  on, with its seconds or metres above. */
+/** The vertical meter a timed charge's timer is dragged up on, with its seconds above. */
 const timerMeter = $('timerMeter');
 const timerTrack = timerMeter.querySelector('.track') as HTMLElement;
 const timerFill = timerMeter.querySelector('.fill') as HTMLElement;
 const timerNum = timerMeter.querySelector('.num') as HTMLElement;
 
-/** Stand the meter with its foot on the press (sx, sy), filled to `value` (seconds, or
- *  metres for a trip line). */
-function showTimerMeter(sx: number, sy: number, trip: boolean, value: number): void {
-  const most = trip ? tripLimits()[1] : timerLimits()[1];
-  const tall = most * (trip ? TRIP_PX_PER_METRE : TIMER_PX_PER_SECOND);
+/** Stand the meter with its foot on the press (sx, sy), filled to `seconds`. */
+function showTimerMeter(sx: number, sy: number, seconds: number): void {
+  const most = timerLimits()[1];
+  const tall = most * TIMER_PX_PER_SECOND;
   timerTrack.style.height = `${tall}px`;
-  timerFill.style.height = `${Math.round((value / most) * tall)}px`;
-  timerNum.textContent = trip ? `${value} m` : `${value} s`;
+  timerFill.style.height = `${Math.round((seconds / most) * tall)}px`;
+  timerNum.textContent = `${seconds} s`;
   timerMeter.style.left = `${sx}px`;
   timerMeter.style.top = `${sy}px`;
   timerMeter.style.display = 'block';
@@ -135,18 +134,23 @@ export function endDutyDrag(): void {
   game.dutyDrag = null;
   game.timerDrag = null;
   game.dutyPreview = null;
+  scene.setTripPreview(null);
   timerMeter.style.display = 'none';
 }
 
 /** A press with a timed charge armed: the press is the spot, and dragging up fills a
  *  vertical meter standing on it, which sets its timer (TIMER_PX_PER_SECOND pixels a
  *  second). A meter, not a ring: a ring on the ground reads as the blast's reach. With a
- *  tripwire mine armed the same meter sets how far its trip line reaches
- *  (TRIP_PX_PER_METRE pixels a metre). */
+ *  tripwire mine armed the press must be on a wall face (tripSpot), and dragging out over
+ *  the street stretches the mine's own laser line to the pointer, which sets its length. */
 export function beginTimerDrag(sx: number, sy: number): Mode {
   const ground = orderAt(sx, sy);
   if (!ground || !inMap(ground.x, ground.z)) return 'tap';
-  const trip = game.throwArmed === TRIP_ARMED;
+  let trip: { x: number; y: number; dx: number; dy: number } | null = null;
+  if (game.throwArmed === TRIP_ARMED) {
+    trip = { x: 0, y: 0, dx: 0, dy: 0 };
+    if (!tripSpot(game.world, Math.round(ground.x * 1000), Math.round(ground.z * 1000), trip)) return 'tap';
+  }
   game.timerDrag = { cx: ground.x, cz: ground.z, sx, sy, trip, value: trip ? TRIP.length / 1000 : Math.round(CHARGE.timer / TICK_HZ), dragged: false };
   return 'timer';
 }
@@ -430,10 +434,18 @@ export function setupPointerInput(): void {
       case 'timer':
         if (game.timerDrag && (game.timerDrag.dragged || moved > (touch ? 10 : 5))) {
           const drag = game.timerDrag;
-          drag.value = drag.trip ? tripForDrag(drag.sy - pointer.y) : timerForDrag(drag.sy - pointer.y);
           drag.dragged = true;
-          showTimerMeter(drag.sx, drag.sy, drag.trip, drag.value);
-          modeTag.textContent = drag.trip ? `Trip line ${drag.value} m: release to plant` : `Timer ${drag.value} s: release to plant`;
+          if (drag.trip) {
+            // the line runs out from the face to the street under the pointer, along its way
+            const street = rig.groundAt(pointer.x, pointer.y);
+            if (street) drag.value = tripForDrag(((street.x * 1000 - drag.trip.x) * drag.trip.dx + (street.z * 1000 - drag.trip.y) * drag.trip.dy) / 1000);
+            scene.setTripPreview({ x: drag.trip.x, y: drag.trip.y, dx: drag.trip.dx, dy: drag.trip.dy, reach: Math.round(drag.value * 1000) });
+            modeTag.textContent = `Trip line ${drag.value} m: release to plant`;
+          } else {
+            drag.value = timerForDrag(drag.sy - pointer.y);
+            showTimerMeter(drag.sx, drag.sy, drag.value);
+            modeTag.textContent = `Timer ${drag.value} s: release to plant`;
+          }
           modeTag.style.display = 'block';
         }
         break;
