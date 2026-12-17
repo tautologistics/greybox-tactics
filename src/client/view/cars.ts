@@ -5,15 +5,15 @@
 // with tapping on cars, so the player can only tap a car they can see.
 
 import * as THREE from 'three';
+import { CAR_COLOURS } from '#theme/look/vehicles.ts';
 import { CAR_AMBULANCE, CAR_FIRE, CAR_GANG, CAR_POLICE, type Vehicle } from '../../sim/index.ts';
 import { carShown, isSquadCar } from '../visibility.ts';
 import { ACCENT, UNIT_SCALE, disposeMesh, emptyInstances, markInstancesChanged, mm, scratch, type ViewState } from './kit.ts';
 
-/** Ordinary car colours: muted, so agents and enemies stand out. */
-export const CAR_PAINT = [0x7a3a36, 0x34506e, 0x9c9585, 0x2e2f35, 0x47684a, 0xa88a3a];
-/** Car roofs are dark unless the role gives them a light bar or markings. */
-export const CAR_ROOF = 0x1c1d22;
-const SQUAD_CAR = 0x5aa6c8;
+/** Ordinary car colours and dark roofs: the theme's (themes/starter/look/vehicles.ts). */
+export const CAR_PAINT = CAR_COLOURS.paint;
+export const CAR_ROOF = CAR_COLOURS.roof;
+const SQUAD_CAR = CAR_COLOURS.squad;
 /** Police and gang cars arrive after the world is built: leave room for them. */
 const SPARE_CARS = 16;
 /** Milliseconds per flicker of a burning car. */
@@ -28,20 +28,25 @@ export function carGeometries(): [THREE.BufferGeometry, THREE.BufferGeometry] {
   return [body, cabin];
 }
 
+/** A theme colour pair as [body, roof]. */
+function pair(colours: number[]): [number, number] {
+  return [colours[0], colours[1]];
+}
+
 /** Body and roof colour by role: police blue with a white roof, gang purple, fire red, ambulance white with a red roof. */
 function carColours(car: Vehicle, squadSelected: boolean, flickerOn: boolean): [number, number] {
-  if (car.wreck) return [0x1a1817, 0x0d0d0d];
-  if (car.burn) return flickerOn ? [0xff6a00, 0xffb020] : [0xc23a00, 0x401808];
+  if (car.wreck) return pair(CAR_COLOURS.wreck);
+  if (car.burn) return pair(flickerOn ? CAR_COLOURS.burning : CAR_COLOURS.burningDim);
   if (isSquadCar(car)) return [squadSelected ? ACCENT : SQUAD_CAR, CAR_ROOF];
   switch (car.role) {
     case CAR_POLICE:
-      return [0x2a4f9e, 0xe8eef8];
+      return pair(CAR_COLOURS.police);
     case CAR_GANG:
-      return [0x5a2a6e, CAR_ROOF];
+      return pair(CAR_COLOURS.gang);
     case CAR_FIRE:
-      return [0xb0281c, 0xe8eef8];
+      return pair(CAR_COLOURS.fire);
     case CAR_AMBULANCE:
-      return [0xe8ecec, 0xc03030];
+      return pair(CAR_COLOURS.ambulance);
     default:
       return [CAR_PAINT[car.paint % CAR_PAINT.length], CAR_ROOF];
   }

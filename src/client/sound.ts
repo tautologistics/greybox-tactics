@@ -4,7 +4,10 @@
 // cars, fire engines and ambulances, and two plain cues for the player (a fight
 // starting, an agent going down). Louder near the middle of the view and panned
 // left or right of it; muffled when it happens somewhere your squad can't see.
-// Placeholders: the point is to draw attention, not to sound finished.
+// Placeholders: the point is to draw attention, not to sound finished. The recipes are
+// here; their numbers (voices, pitches, reaches) are the theme's.
+
+import { ALARM, CLANG, CUES, SHOT_VOICES, SIRENS, SOUND_REACH } from '#theme/look/sound.ts';
 
 /** A siren on a moving emergency vehicle this frame. */
 export interface SirenSrc {
@@ -27,17 +30,16 @@ interface ShotVoice {
   gain: number;
 }
 
-const SHOTS: Record<string, ShotVoice> = {
-  pistol: { filter: 'lowpass', freq: 3200, decay: 0.12, thump: 150, gain: 0.55 },
-  smg: { filter: 'bandpass', freq: 2300, decay: 0.06, thump: 190, gain: 0.38 },
-  rifle: { filter: 'lowpass', freq: 2000, decay: 0.45, thump: 85, gain: 0.85 },
-  shotgun: { filter: 'lowpass', freq: 1400, decay: 0.3, thump: 70, gain: 0.85 },
-  mpistol: { filter: 'bandpass', freq: 2900, decay: 0.05, thump: 210, gain: 0.32 },
-};
-
-/** How far each kind of sound carries, in metres. */
-const REACH = { shot: 70, boom: 130, crash: 45, alarm: 55, fire: 50, siren: 90 };
+/** Gunshot voices by weapon, how far each kind of sound carries (m), sirens, the car alarm,
+ *  the crash's clang and the player's cues: the theme's (themes/starter/look/sound.ts). */
+const SHOTS = SHOT_VOICES as Record<string, ShotVoice>;
+const REACH = SOUND_REACH;
 const MAX_VOICES = 32;
+
+/** A wailing siren's pitch (Hz) at time `ph` seconds: from `low` up to `high` and back once a `cycle`. */
+function wail(siren: { low: number; high: number; cycle: number }, ph: number): number {
+  return siren.low + (siren.high - siren.low) * (0.5 - 0.5 * Math.cos((2 * Math.PI * ph) / siren.cycle));
+}
 
 export class Sound {
   enabled = true;
@@ -224,7 +226,7 @@ export class Sound {
     env.connect(bus);
     this.noiseBurst(ctx, filter, now, 0.4);
     // a metal clang
-    for (const hz of [163, 241, 389]) {
+    for (const hz of CLANG) {
       const oscillator = ctx.createOscillator();
       oscillator.type = 'square';
       oscillator.frequency.value = hz;
@@ -248,7 +250,7 @@ export class Sound {
     const bus = this.out(ctx, g * 0.22, pan, muffled, 2.6);
     const oscillator = ctx.createOscillator();
     oscillator.type = 'square';
-    for (let i = 0; i < 16; i++) oscillator.frequency.setValueAtTime(i % 2 ? 900 : 1300, now + i * 0.15);
+    for (let i = 0; i < ALARM.times; i++) oscillator.frequency.setValueAtTime(ALARM.notes[i % ALARM.notes.length], now + i * ALARM.hold);
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
     lp.frequency.value = 2600;
@@ -284,7 +286,7 @@ export class Sound {
     if (!ctx) return;
     const now = ctx.currentTime;
     const bus = this.out(ctx, 0.25, 0, false, 0.7);
-    const notes = kind === 'contact' ? [660, 880] : [440, 330, 220];
+    const notes = CUES[kind];
     notes.forEach((hz, i) => {
       const oscillator = ctx.createOscillator();
       oscillator.type = kind === 'contact' ? 'square' : 'sine';
@@ -331,9 +333,8 @@ export class Sound {
         // each vehicle starts its cycle at its own point, so two cars don't sound as one
         const ph = now + siren.id * 0.37;
         let hz: number;
-        if (siren.kind === 4) hz = Math.floor(ph / 0.6) % 2 ? 960 : 770; // ambulance: hi-lo
-        else if (siren.kind === 3) hz = 480 + 560 * (0.5 - 0.5 * Math.cos((2 * Math.PI * ph) / 6)); // fire engine: slow wail
-        else hz = 650 + 650 * (0.5 - 0.5 * Math.cos((2 * Math.PI * ph) / 4)); // police: wail
+        if (siren.kind === 4) hz = Math.floor(ph / SIRENS.ambulance.swap) % 2 ? SIRENS.ambulance.high : SIRENS.ambulance.low; // ambulance: hi-lo
+        else hz = wail(siren.kind === 3 ? SIRENS.fire : SIRENS.police, ph); // fire engine: slow wail; police: wail
         voice.osc.frequency.setTargetAtTime(hz, now, siren.kind === 4 ? 0.01 : 0.05);
         voice.lp.frequency.setTargetAtTime(siren.muffled ? 600 : 2400, now, 0.1);
         voice.gain.gain.setTargetAtTime(g * (siren.muffled ? 0.06 : 0.1), now, 0.08);

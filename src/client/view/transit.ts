@@ -8,6 +8,7 @@
 // intel, though: a carriage is tinted for its riders only while the squad can see it.
 
 import * as THREE from 'three';
+import { TRAIN_COLOURS } from '#theme/look/vehicles.ts';
 import { AGENT, POLICE, ROAD_WIDTH, skyCarsAt, trainsAt, type GameMap, type Mover, type Transit } from '../../sim/index.ts';
 import { FOG_MODES, groundShownUnderLine, inSquadSight, raisedMoverShown } from '../visibility.ts';
 import { ACCENT, UNIT_SCALE, disposeMesh, emptyInstances, markInstancesChanged, mergeGeometries, mm, scratch, type ViewState } from './kit.ts';
@@ -18,9 +19,9 @@ const MAX_TRAINS = 8;
 /** A carriage this close (mm, each axis) to a rider is the one carrying them. */
 const RIDER_REACH = 1500;
 /** Carriage tints: the squad aboard (the accent while selected), gang or police aboard. */
-const SQUAD_ABOARD = 0x5aa6c8;
-const POLICE_ABOARD = 0x4a6fc0;
-const GANG_ABOARD = 0xb04848;
+const SQUAD_ABOARD = TRAIN_COLOURS.squadAboard;
+const POLICE_ABOARD = TRAIN_COLOURS.policeAboard;
+const GANG_ABOARD = TRAIN_COLOURS.gangAboard;
 const NO_TINT = -1;
 
 /** One deck, drawn as one piece per metre along its length. */
@@ -93,7 +94,7 @@ export class RaisedTransit {
     const length = line.vert ? map.h : map.w;
     const mesh = emptyInstances(
       mergeGeometries(parts),
-      new THREE.MeshLambertMaterial({ color: 0x8a8f98, transparent: true, opacity: 0.62, depthWrite: false }),
+      new THREE.MeshLambertMaterial({ color: TRAIN_COLOURS.deck, transparent: true, opacity: 0.62, depthWrite: false }),
       length,
     );
     mesh.count = length;
@@ -142,7 +143,7 @@ export class RaisedTransit {
     if (this.trains && map.rail)
       this.place(trainsAt(map, world.tick), trainsAt(map, world.tick - 1), map.rail, [this.trains], alpha, (train) => {
         const tint = this.carriageTint(train, selected);
-        return [tint !== NO_TINT ? tint : train.paint ? 0xd0c49a : 0xb8b3a4];
+        return [tint !== NO_TINT ? tint : train.paint ? TRAIN_COLOURS.painted : TRAIN_COLOURS.plain];
       });
     if (this.skyBodies && this.skyCabins && map.skyway)
       this.place(skyCarsAt(map, world.tick), skyCarsAt(map, world.tick - 1), map.skyway, [this.skyBodies, this.skyCabins], alpha, (car) => [

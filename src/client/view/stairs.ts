@@ -4,6 +4,7 @@
 // fade: they are thin, and popping in reads fine at their size.
 
 import * as THREE from 'three';
+import { CITY_COLOURS } from '#theme/look/city.ts';
 import type { GameMap } from '../../sim/index.ts';
 import { ZERO_SCALE, scratch } from './kit.ts';
 
@@ -79,7 +80,7 @@ export class Stairs {
       }
     }
     if (!this.pieceTile.length) return;
-    const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0x6f8fa0 }), this.pieceTile.length);
+    const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: CITY_COLOURS.stairs }), this.pieceTile.length);
     mesh.frustumCulled = false;
     this.shown = new Int8Array(this.pieceTile.length).fill(-1);
     for (let i = 0; i < this.pieceTile.length; i++) mesh.setMatrixAt(i, scratch.matrix.compose(scratch.pos.set(0, 0, 0), scratch.quat.identity(), ZERO_SCALE));

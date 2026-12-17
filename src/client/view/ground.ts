@@ -5,6 +5,7 @@
 // One texel per tile keeps both textures tiny and cheap to redraw when vision changes.
 
 import * as THREE from 'three';
+import { CITY_COLOURS } from '#theme/look/city.ts';
 import { isRoad, type GameMap, type Vision } from '../../sim/index.ts';
 
 /** Fog overlay opacity (0-255) over unexplored ground, and over explored ground out of sight in full fog. */
@@ -55,7 +56,7 @@ export class Ground {
   /** Make the ground, grid and fog overlay for a new map. */
   build(map: GameMap, group: THREE.Group): void {
     group.add(mapPlane(map, new THREE.MeshLambertMaterial({ map: groundTexture(map) }), 0));
-    const grid = new THREE.GridHelper(map.w, map.w, 0x4a4a50, 0x4a4a50);
+    const grid = new THREE.GridHelper(map.w, map.w, CITY_COLOURS.grid, CITY_COLOURS.grid);
     const gridMat = grid.material as THREE.Material;
     gridMat.transparent = true;
     gridMat.opacity = 0.18;

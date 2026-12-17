@@ -12,6 +12,7 @@
 // other kinds are one instanced mesh each, since there can be hundreds of them.
 
 import * as THREE from 'three';
+import { PEOPLE_COLOURS } from '#theme/look/people.ts';
 import { AGENT, CIVILIAN, HOSTILE, POLICE, type Unit, type World } from '../../sim/index.ts';
 import { SUBGROUP_HEX } from '../groups.ts';
 import { standY } from '../height.ts';
@@ -62,21 +63,27 @@ function suspicionOf(unit: Unit, world: World): number {
   return world.heat.find((heat) => heat.group === unit.group)?.meter ?? 0;
 }
 
+/** Colours by state: the theme's (themes/starter/look/people.ts). */
+const SQUAD = PEOPLE_COLOURS.agent;
+const GANG = PEOPLE_COLOURS.gang;
+const COPS = PEOPLE_COLOURS.police;
+const CIVVIES = PEOPLE_COLOURS.civilian;
+
 const LOOKS: Record<number, CrowdLook> = {
   // rooftop lookouts read orange so a sniper on a roof stands out
   [HOSTILE]: {
-    colour: (unit) => (unit.hp <= 0 ? 0x4a2626 : unit.post ? (unit.alert ? 0xff8a2a : 0xd2763a) : unit.alert ? 0xff3b3b : 0xc85050),
+    colour: (unit) => (unit.hp <= 0 ? GANG.dead : unit.post ? (unit.alert ? GANG.lookoutAlert : GANG.lookout) : unit.alert ? GANG.alert : GANG.plain),
     lyingLift: 0.36,
     marks: true,
   },
   [POLICE]: {
-    colour: (unit) => (unit.hp <= 0 ? 0x1d2a4a : unit.alert ? 0x6fb0ff : 0x3d6fd8),
+    colour: (unit) => (unit.hp <= 0 ? COPS.dead : unit.alert ? COPS.alert : COPS.plain),
     lyingLift: 0.36,
     marks: true,
   },
   // fire crews red, paramedics white; a body a paramedic has tended shows a pale sheet
   [CIVILIAN]: {
-    colour: (unit) => (unit.hp <= 0 ? (unit.tended ? 0xd8d6c8 : 0x4a4646) : unit.job === 1 ? 0xc8401e : unit.job === 2 ? 0xeef4f4 : 0x8a8a8a),
+    colour: (unit) => (unit.hp <= 0 ? (unit.tended ? CIVVIES.tended : CIVVIES.dead) : unit.job === 1 ? CIVVIES.fire : unit.job === 2 ? CIVVIES.medic : CIVVIES.plain),
     lyingLift: 0.25,
     marks: false,
   },
@@ -152,9 +159,9 @@ export class UnitFigures {
   private agents: AgentFigure[] = [];
   /** A body with a nose, so facing reads at a glance. Shared by every fighter. */
   private figureGeometry: THREE.BufferGeometry;
-  private agentMat = new THREE.MeshLambertMaterial({ color: 0xd8d8d8 });
-  private agentSelectedMat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x0a3d5c });
-  private agentDeadMat = new THREE.MeshLambertMaterial({ color: 0x5a5a5a });
+  private agentMat = new THREE.MeshLambertMaterial({ color: SQUAD.plain });
+  private agentSelectedMat = new THREE.MeshLambertMaterial({ color: SQUAD.selected, emissive: SQUAD.selectedGlow });
+  private agentDeadMat = new THREE.MeshLambertMaterial({ color: SQUAD.dead });
   private crowds: Record<number, Crowd>;
   readonly marks: OverheadMarks;
   /** The animation lab's figures standing in for the nearest boxes, living and dead. */
@@ -223,8 +230,8 @@ export class UnitFigures {
       if (!shown) continue;
       const pose = unitPose(world, unit, i, prev, alpha);
       const isSelected = selected.has(unit.id);
-      const colour = agent ? (unit.hp <= 0 ? 0x5a5a5a : isSelected ? 0xffffff : 0xd8d8d8) : (LOOKS[unit.kind]?.colour(unit, world) ?? 0x8a8a8a);
-      const animated = this.live.drive(world, unit, pose, animDt, colour, agent && isSelected ? 0x0a3d5c : 0);
+      const colour = agent ? (unit.hp <= 0 ? SQUAD.dead : isSelected ? SQUAD.selected : SQUAD.plain) : (LOOKS[unit.kind]?.colour(unit, world) ?? CIVVIES.plain);
+      const animated = this.live.drive(world, unit, pose, animDt, colour, agent && isSelected ? SQUAD.selectedGlow : 0);
       if (agent) this.drawAgent(agent, unit, pose, isSelected, animated);
       else this.drawInCrowd(unit, pose, animated);
     }

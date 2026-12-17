@@ -10,27 +10,18 @@
 // buildings move to a second "ghost" mesh whose shader reads an opacity per instance.
 
 import * as THREE from 'three';
+import { CITY_COLOURS } from '#theme/look/city.ts';
 import { AGENT, CONTAINER_YARD, HOSTILE, POLICE, districtAt, landmarkAt, type GameMap } from '../../sim/index.ts';
 import { segHitsBox, standY } from '../height.ts';
 import { inSquadSight } from '../visibility.ts';
 import { ZERO_SCALE, emptyInstances, markInstancesChanged, scratch, smoothstep, type ViewState } from './kit.ts';
 
-/** Building tint by district (Downtown, Housing blocks, Market, Industrial): a hint, not a paint job. */
-const DISTRICT_TINT = [
-  [0.93, 1.0, 1.12],
-  [1.07, 1.0, 0.92],
-  [1.15, 0.95, 0.84],
-  [1.05, 1.03, 0.8],
-];
-/** Shipping container colours in the container yard. */
-const CONTAINER_PAINT = [
-  [1.5, 0.62, 0.42],
-  [0.55, 0.85, 1.3],
-  [0.6, 1.15, 0.65],
-  [1.35, 1.1, 0.5],
-];
-/** Landmark buildings read a little brighter and cooler. */
-const LANDMARK_TINT = [1.0, 1.12, 1.28];
+/** Building tints by district, container paint, landmark tint and the park, cover and
+ *  climbable tints: the theme's (themes/starter/look/city.ts). */
+const DISTRICT_TINT = CITY_COLOURS.district;
+const CONTAINER_PAINT = CITY_COLOURS.containers;
+const LANDMARK_TINT = CITY_COLOURS.landmark;
+const TINTS = CITY_COLOURS;
 
 /** A building in the way fades to this opacity, over this many seconds, and back over the other. */
 const GHOST_OPACITY = 0.14;
@@ -235,15 +226,13 @@ export class Buildings {
   /** Park water reads blue, hedges and trees green; low cover warm; climbable roofs cool; the rest by district. */
   private colourOf(i: number, lit: boolean, out: THREE.Color): THREE.Color {
     const metres = this.boxes[i].z / 10;
-    const shade = this.shade[i] * (lit ? 1 : 0.5);
-    if (this.inPark[i]) {
-      if (metres < 0.75) return out.setRGB(shade * 0.55, shade * 0.8, shade * 1.4);
-      return out.setRGB(shade * 0.62, shade * (metres < 1.65 ? 1.15 : 1.05), shade * 0.55);
-    }
-    if (metres < 1.65 && metres > 0.6) return out.setRGB(shade * 1.25, shade * 1.08, shade * 0.78);
-    if (this.climbable[i]) return out.setRGB(shade * 0.86, shade * 1.0, shade * 1.14);
+    const shade = this.shade[i] * (lit ? 1 : TINTS.unseen);
+    const tinted = (rgb: number[]) => out.setRGB(shade * rgb[0], shade * rgb[1], shade * rgb[2]);
+    if (this.inPark[i]) return tinted(metres < 0.75 ? TINTS.water : metres < 1.65 ? TINTS.hedge : TINTS.tree);
+    if (metres < 1.65 && metres > 0.6) return tinted(TINTS.cover);
+    if (this.climbable[i]) return tinted(TINTS.climbable);
     const tint = this.tint[i];
-    return out.setRGB(shade * tint[0], shade * tint[1], shade * tint[2] * (lit ? 1.03 : 1.12));
+    return out.setRGB(shade * tint[0], shade * tint[1], shade * tint[2] * (lit ? TINTS.seenBlue : TINTS.unseenBlue));
   }
 
   /**

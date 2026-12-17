@@ -3,7 +3,9 @@
 A theme is everything the engine plays with but does not define: every design number,
 table and name (weapons, unit types, stances, agent builds, crowds, cars, timings), the
 animation data (`animation/`: the lab's tuned weights, body shapes, throw keyframes, guns in
-the hand), and later the look and sound. The engine has no values of its own, so a build
+the hand) and the look and sound (`look/`: building, people, car and train colours, the
+Lighting settings, tracers, muzzle flashes, explosives and blasts, and the numbers the
+engine's sound recipes play). The engine has no values of its own, so a build
 always loads exactly one theme.
 
 - `starter/` is the default theme: the values the graybox prototype is tuned with.

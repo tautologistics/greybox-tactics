@@ -16,6 +16,7 @@
 // and the unlit overlays look the same in any light.
 
 import * as THREE from 'three';
+import { LIGHTING } from '#theme/look/lighting.ts';
 
 export type LightingMode = 'day' | 'dusk' | 'night';
 
@@ -41,13 +42,8 @@ interface LightingLook {
   start: SunSettings;
 }
 
-/** What each Lighting setting looks like. */
-const LOOKS: Record<LightingMode, LightingLook> = {
-  day: { sky: 0xffffff, below: 0x404048, sun: 0xffffff, background: 0x1c1d20, start: { height: 55, turn: 30, brightness: 2.2, sky: 1.1 } },
-  // a touch brighter than first tried (Chris: "a very dark sunset ... just a tad bit brighter")
-  dusk: { sky: 0x8a96b8, below: 0x1c1a22, sun: 0xffb27a, background: 0x131219, start: { height: 20, turn: 27, brightness: 2.1, sky: 0.8 } },
-  night: { sky: 0x34405e, below: 0x08080c, sun: 0x9fb4ff, background: 0x07080b, start: { height: 50, turn: 127, brightness: 0.35, sky: 0.22 } },
-};
+/** What each Lighting setting looks like: the theme's (themes/starter/look/lighting.ts). */
+const LOOKS: Record<LightingMode, LightingLook> = LIGHTING;
 
 /** The Sun settings a Lighting setting starts from. */
 export function sunStart(mode: LightingMode): SunSettings {

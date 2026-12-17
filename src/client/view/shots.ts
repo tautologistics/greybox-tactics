@@ -11,6 +11,7 @@
 
 import * as THREE from 'three';
 import { WEAPONS } from '#theme/content/combat.ts';
+import { HIT_MARKS, MUZZLE_FLASH } from '#theme/look/effects.ts';
 import { AGENT, unitById } from '../../sim/index.ts';
 import { loadTune } from '../animLab/savedTune.ts';
 import { standY } from '../height.ts';
@@ -20,6 +21,10 @@ import { Z_AXIS, emptyInstances, markInstancesChanged, mm, scratch, type ViewSta
 import { TracerFx, type TracerTune } from './tracerFx.ts';
 
 const TRACER_MAX = 96;
+/** Colours: the theme's (themes/starter/look/effects.ts). */
+const MISS = HIT_MARKS.miss;
+const GLOW = MUZZLE_FLASH.glow;
+const FLARE = MUZZLE_FLASH.flare;
 /** Tracers in flight at once, and how many of them (the first ones flying) carry a red light.
  *  A tracer is a low, local light: it shows on the ground and walls close by, most in a dark
  *  place. How bright a shot's faint line is, and how tracers look, are the lab's Tracers
@@ -93,7 +98,7 @@ export class Gunfire {
     this.flashSprites.renderOrder = 9;
     scene.add(this.tracers, this.flying.group, this.hitMarks, this.flashSprites);
     for (let i = 0; i < FLASH_LIGHTS; i++) {
-      const light = new THREE.PointLight(0xffc870, 0, FLASH_REACH, 1.4);
+      const light = new THREE.PointLight(MUZZLE_FLASH.light, 0, FLASH_REACH, 1.4);
       this.lights.push(light);
       scene.add(light);
     }
@@ -199,7 +204,7 @@ export class Gunfire {
       if (shot.hit) {
         const size = 0.35 + age * 0.05;
         const target = shot.to ? unitById(world, shot.to) : undefined;
-        const tint = target && target.kind === AGENT ? [1, 0.25, 0.2] : [1, 1, 1];
+        const tint = target && target.kind === AGENT ? HIT_MARKS.agentHit : HIT_MARKS.hit;
         // an X: two thin bars at right angles, facing the screen
         for (const angle of [Math.PI / 4, -Math.PI / 4]) {
           scratch.quat.copy(quat).multiply(scratch.quat2.setFromAxisAngle(Z_AXIS, angle));
@@ -209,7 +214,7 @@ export class Gunfire {
       } else {
         const size = 0.12 + age * 0.03;
         this.hitMarks.setMatrixAt(count, scratch.matrix.compose(at, quat, scratch.scale.set(size, size, 1)));
-        this.hitMarks.setColorAt(count++, scratch.color.setRGB(0.6 * brightness, 0.55 * brightness, 0.45 * brightness));
+        this.hitMarks.setColorAt(count++, scratch.color.setRGB(MISS[0] * brightness, MISS[1] * brightness, MISS[2] * brightness));
       }
     }
     this.hitMarks.count = count;
@@ -247,7 +252,7 @@ export class Gunfire {
       // a round glow at the muzzle, flickering a little
       const flicker = 0.85 + (0.3 * ((i * 7919 + Math.floor(age * 240)) % 5)) / 4;
       this.flashSprites.setMatrixAt(count, scratch.matrix.compose(scratch.pos.set(flashData[offset], flashData[offset + 1], flashData[offset + 2]), quat, scratch.scale.set(size * flicker, size * flicker, 1)));
-      this.flashSprites.setColorAt(count++, scratch.color.setRGB(1 * life, 0.85 * life, 0.55 * life));
+      this.flashSprites.setColorAt(count++, scratch.color.setRGB(GLOW[0] * life, GLOW[1] * life, GLOW[2] * life));
       // a short flare towards the target, turned to match its direction on screen
       scratch.vec.set(flashData[offset + 3], 0, flashData[offset + 4]);
       const angle = Math.atan2(scratch.vec.dot(up), scratch.vec.dot(right));
@@ -255,7 +260,7 @@ export class Gunfire {
       scratch.pos.set(flashData[offset] + flashData[offset + 3] * length * 0.4, flashData[offset + 1], flashData[offset + 2] + flashData[offset + 4] * length * 0.4);
       scratch.quat.copy(quat).multiply(scratch.quat2.setFromAxisAngle(Z_AXIS, angle));
       this.flashSprites.setMatrixAt(count, scratch.matrix.compose(scratch.pos, scratch.quat, scratch.scale.set(length, size * 0.45, 1)));
-      this.flashSprites.setColorAt(count++, scratch.color.setRGB(1 * life, 0.7 * life, 0.3 * life));
+      this.flashSprites.setColorAt(count++, scratch.color.setRGB(FLARE[0] * life, FLARE[1] * life, FLARE[2] * life));
     }
     this.flashSprites.count = count;
     if (count) markInstancesChanged(this.flashSprites);

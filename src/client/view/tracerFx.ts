@@ -14,6 +14,7 @@
 // in the weapons table.
 
 import * as THREE from 'three';
+import { TRACERS, TRACER_COLOURS } from '#theme/look/effects.ts';
 import { glowTexture } from './glow.ts';
 
 /** How tracers look, for every gun: the animation lab's Tracers settings. */
@@ -39,9 +40,8 @@ export interface TracerTune {
   line: number;
 }
 
-/** Defaults: Chris (2026-12-16) asked for a fainter shot line, a visible round as the light's
- *  source and a fading tail; the old streak flew at 160 m/s, about this share of a rifle round. */
-export const TRACER_DEFAULTS: TracerTune = { speed: 25, tail: 4, afterglow: 0.12, fade: 2, brightness: 1, size: 0.18, glow: 6, reach: 4, line: 8 };
+/** Defaults: the theme's (themes/starter/look/effects.ts TRACERS). */
+export const TRACER_DEFAULTS: TracerTune = { ...TRACERS };
 
 /** Where a tracer is drawn after flying `flown` metres along a shot `length` metres long with a
  *  tail `tail` metres long: the round's distance along the shot (at most the landing point),
@@ -70,8 +70,8 @@ export function tailBrightness(behind: number, tail: number, fade: number): numb
 const TAIL_PIECES = 10;
 /** The tail's colour at full brightness at the round, and the round's glow colour (the glow
  *  texture's white centre makes its core hotter, an orange-white, with red edges). */
-const TAIL_RGB = [1, 0.16, 0.07];
-const ROUND_RGB = [1, 0.55, 0.4];
+const TAIL_RGB = TRACER_COLOURS.tail;
+const ROUND_RGB = TRACER_COLOURS.round;
 
 export class TracerFx {
   readonly group = new THREE.Group();
@@ -114,7 +114,7 @@ export class TracerFx {
       this.group.add(round);
     }
     for (let i = 0; i < lights; i++) {
-      const light = new THREE.PointLight(0xff2010, 0, 4, 1.5);
+      const light = new THREE.PointLight(TRACER_COLOURS.light, 0, 4, 1.5);
       this.lights.push(light);
       this.group.add(light);
     }

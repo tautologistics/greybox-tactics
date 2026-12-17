@@ -20,6 +20,7 @@
 import * as THREE from 'three';
 import { SMOKE, TRIP } from '#theme/content/combat.ts';
 import { EVENT_KINDS } from '#theme/content/events.ts';
+import { BLAST_COLOURS, EXPLOSIVE_COLOURS } from '#theme/look/effects.ts';
 import { CHARGE_REMOTE, CHARGE_TIMED, FLASHBANG, FRAG, NEVER, STICKY_BOMB, TRIPWIRE, cloudRadius, unitById, type Cloud, type Throw } from '../../sim/index.ts';
 import { standY } from '../height.ts';
 import { inSquadSight } from '../visibility.ts';
@@ -46,14 +47,12 @@ function arcRise(thrown: Throw, length: number): number {
 }
 /** Ticks a second, for the flight's speed. */
 const TICKS_PER_SECOND = 20;
-/** Body colours, bright for now so they show on a dark street (Chris, 2026-12-17: "different
- *  colors than black just for now because it's hard to see"): frag olive drab, smoke grey,
- *  flashbang blue, sticky bomb yellow. The body's material is white, so these are the colours
- *  seen (it was olive, which multiplied with these drew every grenade near black). */
-const BODY_COLOURS = [0x6b8e23, 0x9aa0a8, 0x3a7fd8, 0xe0c020];
-/** Planted charges: timed red, remote orange (Chris, 2026-12-17). */
-const CHARGE_TIMED_COLOUR = 0xc8302a;
-const CHARGE_REMOTE_COLOUR = 0xe8781e;
+/** Body colours by kind (FRAG, SMOKE_GRENADE, FLASHBANG, STICKY_BOMB), planted charges' and
+ *  tripwire mines': the theme's (themes/starter/look/effects.ts EXPLOSIVE_COLOURS). The body's
+ *  material is white, so these are the colours seen. */
+const BODY_COLOURS = [EXPLOSIVE_COLOURS.frag, EXPLOSIVE_COLOURS.smoke, EXPLOSIVE_COLOURS.flashbang, EXPLOSIVE_COLOURS.sticky];
+const CHARGE_TIMED_COLOUR = EXPLOSIVE_COLOURS.chargeTimed;
+const CHARGE_REMOTE_COLOUR = EXPLOSIVE_COLOURS.chargeRemote;
 /** Height (m) a sticky bomb is drawn at on a person and on a car. */
 const STUCK_ON_PERSON = 1.15;
 const STUCK_ON_CAR = 1.0;
@@ -110,9 +109,9 @@ const REMOTE_BLINK = 1;
 const TIMED_BLINK_FROM = 1;
 const TIMED_BLINK_TO = 8;
 /** Charge light colours, lit and unlit. */
-const LIGHT_TIMED = 0xff3030;
-const LIGHT_REMOTE = 0x40ff70;
-const LIGHT_OFF = 0x202020;
+const LIGHT_TIMED = EXPLOSIVE_COLOURS.lightTimed;
+const LIGHT_REMOTE = EXPLOSIVE_COLOURS.lightRemote;
+const LIGHT_OFF = EXPLOSIVE_COLOURS.lightOff;
 /** Tripwire mines: the most drawn, the body's size (m: out from the wall, tall, wide) and
  *  colour, how high up the wall it sits (m), and its laser's width (m), brightness (0..1)
  *  and colour. Chris, 2026-12-17: "a very, very faint reddish laser line coming straight out
@@ -120,11 +119,11 @@ const LIGHT_OFF = 0x202020;
  *  is from the trip mine". */
 const TRIPS_MAX = 16;
 const TRIP_BOX: [number, number, number] = [0.06, 0.08, 0.12];
-const TRIP_COLOUR = 0x8a4fc8;
+const TRIP_COLOUR = EXPLOSIVE_COLOURS.trip;
 const TRIP_HEIGHT = 0.3;
 const LASER_WIDTH = 0.035;
 const LASER_GLOW = 0.3;
-const LASER_COLOUR = 0xff3020;
+const LASER_COLOUR = EXPLOSIVE_COLOURS.laser;
 /** The laser's steps along its length, and how fast it fades (a power of the way along). */
 const LASER_STEPS = 12;
 const LASER_FADE = 1.6;
@@ -158,6 +157,8 @@ function laserGeometry(): THREE.BufferGeometry {
   return geometry;
 }
 
+/** A blast flash's colour at full brightness (a flashbang's is white). */
+const BURST = BLAST_COLOURS.burst;
 /** Blast flash: sprites alive at once, how long one shows (s), its size (m). */
 const BLASTS = 8;
 /** Ticks a flashbang or charge is remembered after the sim drops it, to match its blast. */
@@ -246,7 +247,7 @@ export class GrenadeView {
     this.bodies = emptyInstances(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshLambertMaterial({ color: 0xffffff }), GRENADES_MAX);
     this.puffs = emptyInstances(
       new THREE.SphereGeometry(1, 14, 10),
-      new THREE.MeshLambertMaterial({ color: 0xb8bcc2, transparent: true, opacity: 0.55, depthWrite: false }),
+      new THREE.MeshLambertMaterial({ color: BLAST_COLOURS.smoke, transparent: true, opacity: 0.55, depthWrite: false }),
       CLOUDS_MAX * PUFFS,
     );
     this.puffs.renderOrder = 7;
@@ -268,7 +269,7 @@ export class GrenadeView {
     view.scene.add(this.bodies, this.puffs, this.blastSprites, this.chargeBoxes, this.chargeLights, this.tripBodies, this.lasers);
     // two pooled lights: blasts are rare, and a fixed pool keeps shaders from recompiling
     for (let i = 0; i < 2; i++) {
-      const light = new THREE.PointLight(0xffb060, 0, BLAST_REACH, 1.2);
+      const light = new THREE.PointLight(BLAST_COLOURS.light, 0, BLAST_REACH, 1.2);
       this.lights.push(light);
       view.scene.add(light);
     }
@@ -468,7 +469,7 @@ export class GrenadeView {
       this.blastWhite[i] = white ? 1 : 0;
       const light = this.lights[this.nextLight++ % this.lights.length];
       light.position.set(mm(incident.x), 2, mm(incident.y));
-      light.color.setHex(white ? 0xf0f4ff : 0xffb060);
+      light.color.setHex(white ? BLAST_COLOURS.flashLight : BLAST_COLOURS.light);
       light.intensity = BLAST_BRIGHTNESS * (white ? FLASH_BRIGHTNESS : 1);
       light.userData.peak = light.intensity;
     }
@@ -488,7 +489,7 @@ export class GrenadeView {
       const size = BLAST_SIZE * (white ? FLASH_SIZE : 1) * (0.5 + 0.7 * (1 - life));
       scratch.pos.set(this.blastAt[i * 3], this.blastAt[i * 3 + 1], this.blastAt[i * 3 + 2]);
       this.blastSprites.setMatrixAt(count, scratch.matrix.compose(scratch.pos, this.view.cameraQuat, scratch.scale.set(size, size, 1)));
-      this.blastSprites.setColorAt(count++, white ? scratch.color.setRGB(life, life, life) : scratch.color.setRGB(life, 0.8 * life, 0.5 * life));
+      this.blastSprites.setColorAt(count++, white ? scratch.color.setRGB(life, life, life) : scratch.color.setRGB(BURST[0] * life, BURST[1] * life, BURST[2] * life));
     }
     this.blastSprites.count = count;
     if (count) markInstancesChanged(this.blastSprites);

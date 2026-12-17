@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // The starter theme: every design number, table and name the engine plays with
 // (weapons, factions, crowds, cars, timings) and its animation data (the lab's weights, body
-// shapes, throw keyframes, guns in the hand), as tuned for the graybox prototype. The
+// shapes, throw keyframes, guns in the hand) and its look and sound (colours, lights,
+// effects, sound voices), as tuned for the graybox prototype. The
 // engine has no values of its own: the build loads one theme through the #theme import
 // (package.json "imports"; tools/build.mjs takes THEME=<name or folder> to load another),
 // and a theme must export the same modules and names as this one.
@@ -14,6 +15,12 @@ import * as vehicles from './content/vehicles.ts';
 import * as guns from './animation/guns.ts';
 import * as lab from './animation/lab.ts';
 import * as throwing from './animation/throw.ts';
+import * as city from './look/city.ts';
+import * as effects from './look/effects.ts';
+import * as lighting from './look/lighting.ts';
+import * as people from './look/people.ts';
+import * as sound from './look/sound.ts';
+import * as vehiclesLook from './look/vehicles.ts';
 
 export const THEME = {
   id: 'starter',
@@ -21,4 +28,7 @@ export const THEME = {
   content: { agents, combat, crowd, events, movement, vehicles },
   /** How figures move and hold their guns: drawing only, so not in a save's theme stamp. */
   animation: { guns, lab, throw: throwing },
+  /** How the world looks and sounds (colours, lights, effects, sounds): drawing only, so not
+   *  in a save's theme stamp either. */
+  look: { city, effects, lighting, people, sound, vehicles: vehiclesLook },
 };
