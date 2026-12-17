@@ -96,8 +96,8 @@ function rateSpot(world: World, agent: Unit, x: number, y: number, threats: Unit
 function heldByOther(world: World, ids: Set<number>, x: number, y: number): boolean {
   for (const other of world.units) {
     if (ids.has(other.id) || other.hp <= 0 || other.kind === CIVILIAN) continue;
-    if (dist(other.x, other.y, x, y) < 800) return true;
-    if (other.moving && dist(other.goalX, other.goalY, x, y) < 800) return true;
+    if (dist(other.x, other.y, x, y) < TAKE_COVER.held) return true;
+    if (other.moving && dist(other.goalX, other.goalY, x, y) < TAKE_COVER.held) return true;
   }
   return false;
 }
@@ -125,7 +125,7 @@ function sendToCover(world: World, agent: Unit, ids: Set<number>, claimed: numbe
   spots.sort((a, b) => b.score - a.score || Math.abs(a.x - ux) + Math.abs(a.y - uy) - (Math.abs(b.x - ux) + Math.abs(b.y - uy)) || a.y - b.y || a.x - b.x);
   // face the nearest known enemy once there
   const facing = threats[0];
-  for (const spot of spots.slice(0, 8)) {
+  for (const spot of spots.slice(0, TAKE_COVER.tries)) {
     const gx = tileCenter(spot.x);
     const gy = tileCenter(spot.y);
     agent.order = 0;

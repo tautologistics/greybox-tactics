@@ -10,7 +10,7 @@
 // The tick's grenade pass runs just before combat, so a cloud that starts this
 // tick already blocks this tick's shots.
 
-import { AWARE, CHARGE, FLASH, GRENADE, HEIGHT, NERVE, POLICE_RESPONSE, SMOKE, STICKY, SUPPRESS, TRIP, TRIP_EDGE, TRIP_PICK, WALL_GAP } from '#theme/content/combat.ts';
+import { AWARE, CHARGE, FLASH, GRENADE, GRENADE_ROLL, HEIGHT, NERVE, POLICE_RESPONSE, SMOKE, STICKY, SUPPRESS, TRIP, TRIP_EDGE, TRIP_PICK, WALL_GAP } from '#theme/content/combat.ts';
 import { VEHICLE } from '#theme/content/vehicles.ts';
 import { EV_BOOM, carDamage } from './carDamage.ts';
 import { addEvent } from './civilians.ts';
@@ -127,7 +127,7 @@ export function rollTo(world: World, x0: number, y0: number, x: number, y: numbe
 }
 
 /** How far apart the points are that wallSpot looks at along a throw, mm:
- *  short enough not to skip the corner of a tile. */
+ *  short enough not to skip the corner of a tile (a sampling step: engine). */
 const WALL_LOOK = 50;
 
 /** Which face of its tile wallSpot last met: 0 an east or west face (the
@@ -206,15 +206,13 @@ export function comesDown(world: World, x0: number, y0: number, floor: number, x
   return bankOff(world, x0, y0, floor, x, y, bank, out) || landingSpot(world, x0, y0, floor, x, y, out);
 }
 
-/** How far a rolling grenade goes between looks for something in its way, mm. */
+/** How far a rolling grenade goes between looks for something in its way, mm: a sampling
+ *  step (engine), short enough not to skip a tile. */
 const ROLL_STEP = 100;
 
-/** A rolling grenade bounces off at most this many things, then stops at the next. */
-const ROLL_BOUNCES = 4;
-
-/** How near a person's middle a rolling grenade comes before it bounces off
- *  their feet, mm. */
-const FEET = 300;
+/** The roll's design numbers are the theme's (GRENADE_ROLL). */
+const ROLL_BOUNCES = GRENADE_ROLL.bounces;
+const FEET = GRENADE_ROLL.feet;
 
 /** Something a rolling grenade can't roll through at (x, y): off the map, a
  *  blocked tile (a building, wall, crate or parked car) or a car on the move. */
@@ -360,8 +358,8 @@ function tossable(world: World, x0: number, y0: number, x: number, y: number): b
   }
 }
 
-/** How much further a throw has to get from a lean before an agent leans out to throw, mm. */
-const LEAN_GAIN = 1000;
+/** How much further a throw has to get from a lean before an agent leans out to throw, mm (the theme's). */
+const LEAN_GAIN = GRENADE_ROLL.leanGain;
 
 /** How far a grenade of this kind can be thrown, mm: each its own, by weight
  *  (GRENADE.range for a frag, SMOKE.range, FLASH.range, STICKY.range). */

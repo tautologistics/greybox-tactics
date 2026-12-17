@@ -553,7 +553,7 @@ export const FIGHT_PACE = { toughness: 200, agents: 240, damage: 85, rate: 80, s
  * (100 - toughness) / step + 1 (4 with these numbers) matches the base tuning.
  * A world with no mission number (tests, headless runs) uses the base tuning.
  */
-export const ENEMY_RAMP = { toughness: 70, damage: 70, step: 10, max: 140 };
+export const ENEMY_RAMP = { toughness: 70, damage: 70, step: 10, max: 140, min: 10 };
 
 export const CARRY_MAX = 4;
 /** How close an agent must come to a dropped weapon to pick it up. */
@@ -641,6 +641,10 @@ export const TAKE_COVER = {
   apart: 2,
   /** A route longer than this (tiles) is skipped: it means the far side of a building. */
   maxPath: 18,
+  /** A spot another fighter stands on or is heading for, within this many mm, is skipped. */
+  held: 800,
+  /** Of the spots, best first, the agent tries this many for a route. */
+  tries: 8,
 };
 
 /** How far (tiles) an agent in Pursue stance bounds forward at a time, cover to cover. */
@@ -682,8 +686,29 @@ export const DUTY = {
  */
 export const SQUAD_LINK = { radius: 50000, recent: 60, hear: 35000 };
 
-/** The least hit chance muzzle climb leaves (hitChance's own floor). */
+/** The least hit chance (hitChance's own floor, and what muzzle climb leaves). */
 export const MIN_CHANCE = 5;
+/** The most hit chance. */
+export const MAX_CHANCE = 95;
+/** Hit chance taken off when the target is moving. */
+export const MOVING_TARGET = 5;
+/** A shooter within this many tiles of the target (diagonals too) gets no cover penalty: point blank. */
+export const POINT_BLANK = 1;
+/** How a candidate's threat is scored when picking a target: damage x rate x mul / div, plus
+ *  1/onMe of that if it is aiming at the shooter, plus 1/hurt of the running total if it is
+ *  below 1/hurtBelow of its health. */
+export const THREAT = { mul: 5, div: 3, onMe: 2, hurtBelow: 3, hurt: 3 };
+/** Where a miss lands: up to `scatter` mm each way of the target's body; a landing point within
+ *  `carHit` mm of a car's body hits that car. */
+export const MISS = { scatter: 1200, carHit: 200 };
+/** A gun makes no new gunfire event where one of the same kind was made within `ticks` and `reach` mm. */
+export const GUN_NOISE_MERGE = { ticks: 30, reach: 12000 };
+/** Spacing of guns dropped round a body, mm (east, south, west, north of it in turn). */
+export const DROP_SPACING = 450;
+/** A thrown grenade on the ground: it bounces off at most `bounces` things then stops at the next,
+ *  turns off a person's feet within `feet` mm of their middle, and a thrower leans out to throw
+ *  only if the lean gets the throw `leanGain` mm further. */
+export const GRENADE_ROLL = { bounces: 4, feet: 300, leanGain: 1000 };
 
 /** Ticks a unit keeps its current target before choosing again. */
 export const REPICK_TICKS = 20;

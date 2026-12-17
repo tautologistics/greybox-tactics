@@ -3,7 +3,7 @@
 // hit chance that results, and finding a covered spot nearby in a fight.
 
 import { STAT_EFFECT } from '#theme/content/agents.ts';
-import { ADVANCE_TILES, CLOSE_RANGE, COVER_PENALTY, COVER_SEEK_TILES, HEIGHT, LOOKOUT, NERVE, SUPPRESS, WEAPONS } from '#theme/content/combat.ts';
+import { ADVANCE_TILES, CLOSE_RANGE, COVER_PENALTY, COVER_SEEK_TILES, HEIGHT, LOOKOUT, MAX_CHANCE, MIN_CHANCE, MOVING_TARGET, NERVE, POINT_BLANK, SUPPRESS, WEAPONS } from '#theme/content/combat.ts';
 import { hasHighGround, fireLine, floorOf } from './lineOfFire.ts';
 import { longestReach, statDelta } from './loadout.ts';
 import { type GameMap, TILE, isBlocked, isOpaque, tileCenter, tileOf } from './map.ts';
@@ -28,7 +28,7 @@ export function coverAgainst(map: GameMap, tx: number, ty: number, sx: number, s
   const dy = sy - ty;
   const ax = dx < 0 ? -dx : dx;
   const ay = dy < 0 ? -dy : dy;
-  if (ax <= 1 && ay <= 1) return 0; // point blank: no cover
+  if (ax <= POINT_BLANK && ay <= POINT_BLANK) return 0; // point blank: no cover
   const stx = ax * 2 >= ay ? Math.sign(dx) : 0;
   const sty = ay * 2 >= ax ? Math.sign(dy) : 0;
   const level = (x: number, y: number): number => {
@@ -47,7 +47,7 @@ export function coverAgainst(map: GameMap, tx: number, ty: number, sx: number, s
 export function hitChance(world: World, unit: Unit, target: Unit, weapon = unit.weapon): number {
   const wk = WEAPONS[weapon];
   const distance = dist(unit.x, unit.y, target.x, target.y);
-  let acc = wk.accuracy - idiv(wk.falloff * distance, 10000) - (unit.moving ? wk.moving : 0) - (target.moving ? 5 : 0);
+  let acc = wk.accuracy - idiv(wk.falloff * distance, 10000) - (unit.moving ? wk.moving : 0) - (target.moving ? MOVING_TARGET : 0);
   if (wk.close && distance < CLOSE_RANGE) acc -= idiv(wk.close * (CLOSE_RANGE - distance), CLOSE_RANGE);
   const high = hasHighGround(world, unit, target);
   if (high) acc += HEIGHT.aim;
@@ -56,7 +56,7 @@ export function hitChance(world: World, unit: Unit, target: Unit, weapon = unit.
   if (unit.supp) acc -= idiv(SUPPRESS.aim * unit.supp, SUPPRESS.max);
   // cover only helps a unit that has stopped behind it
   if (!target.moving) acc -= COVER_PENALTY[coverFrom(world, target, unit, high)];
-  return acc < 5 ? 5 : acc > 95 ? 95 : acc;
+  return acc < MIN_CHANCE ? MIN_CHANCE : acc > MAX_CHANCE ? MAX_CHANCE : acc;
 }
 
 /** Cover the target has against fire from the unit, across levels. */

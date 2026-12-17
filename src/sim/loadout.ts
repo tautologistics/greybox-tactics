@@ -3,7 +3,7 @@
 // weapons and magazines, picking up and dropping guns, and reloading.
 
 import { AGENT_BUILDS, type AgentBuild, STAT_EFFECT, capacity } from '#theme/content/agents.ts';
-import { CARRY_MAX, DEFAULT_STANCE, PICKUP_REACH, STANCES, WEAPONS } from '#theme/content/combat.ts';
+import { CARRY_MAX, DEFAULT_STANCE, DROP_SPACING, PICKUP_REACH, STANCES, WEAPONS } from '#theme/content/combat.ts';
 import { hitChance, rangeAt } from './cover.ts';
 import { isBlocked, tileOf } from './map.ts';
 import { dist, idiv } from './math.ts';
@@ -134,7 +134,8 @@ export function bestWeapon(world: World, unit: Unit, target: Unit): number {
 }
 
 export function dropWeapons(world: World, unit: Unit): void {
-  const offs = [0, 0, 450, 0, 0, 450, -450, 0, 0, -450];
+  const d = DROP_SPACING;
+  const offs = [0, 0, d, 0, 0, d, -d, 0, 0, -d];
   unit.inv.forEach((weapon, i) => {
     const x = unit.x + offs[(i % 5) * 2];
     const y = unit.y + offs[(i % 5) * 2 + 1];

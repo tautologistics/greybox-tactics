@@ -107,7 +107,7 @@ export function trainBlocks(world: World, shooter: Unit, target: Unit): boolean 
   if (!cars.length) return false;
   const line = world.map.rail!;
   const hl = TRAIN.carLength >> 1;
-  const hw = 1300;
+  const hw = TRAIN.carWidth >> 1;
   const ha = floorOf(world, shooter) + HEIGHT.eye;
   const hb = floorOf(world, target) + HEIGHT.eye;
   const dx = target.x - shooter.x;
@@ -136,7 +136,7 @@ export function trainBlocks(world: World, shooter: Unit, target: Unit): boolean 
     if (!slab(shooter.x, dx, x0, x1) || !slab(shooter.y, dy, y0, y1)) continue;
     const h0 = ha + idiv((hb - ha) * t0, 1000);
     const h1 = ha + idiv((hb - ha) * t1, 1000);
-    if (Math.max(h0, h1) >= line.height && Math.min(h0, h1) <= line.height + 30) return true;
+    if (Math.max(h0, h1) >= line.height && Math.min(h0, h1) <= line.height + TRAIN.carHeight) return true;
   }
   return false;
 }

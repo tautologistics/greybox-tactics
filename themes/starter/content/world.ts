@@ -54,7 +54,7 @@ export const PILLAR_EVERY = 12;
 
 /** Train timetable: speed (mm per tick), wait at each station, pause off the map
  *  between runs, carriages and their length and gap (mm). */
-export const TRAIN = { speed: 500, dwell: 160, layover: 300, cars: 2, carLength: 8400, gap: 800, turn: 100 };
+export const TRAIN = { speed: 500, dwell: 160, layover: 300, cars: 2, carLength: 8400, gap: 800, turn: 100, carWidth: 2600, carHeight: 30 };
 
 /** Expressway traffic: speed (mm per tick), one car per this much road, per lane. */
 export const SKYWAY = { speed: 650, every: 26000 };

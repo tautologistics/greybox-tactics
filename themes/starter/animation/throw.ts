@@ -73,3 +73,22 @@ export const UNDERHAND = {
   speed: 6,
   angle: 25,
 };
+
+/** A thrown grenade's flight as drawn in the game (src/client/view/grenades.ts), metres: an
+ *  overhand throw leaves the hand `hand` up and its arc rises `perMetre` of its length over the
+ *  straight line, at least `min`; an underhand toss leaves at `underHand` (the hip) on a low arc
+ *  (`underPerMetre`, at least `underMin`). A throw banked off a wall hits it `banksAt` above the
+ *  thrower's floor. A sticky bomb is drawn `onPerson` up on a person, `onCar` on a car and
+ *  `onWall` above the thrower's floor on a wall. */
+export const THROW_ARC = {
+  hand: 1.6,
+  perMetre: 0.22,
+  min: 1.2,
+  underHand: 0.75,
+  underPerMetre: 0.1,
+  underMin: 0.35,
+  banksAt: 1.2,
+  onPerson: 1.15,
+  onCar: 1.0,
+  onWall: 1.3,
+};

@@ -1,5 +1,6 @@
 # Completed
 
+- 2026-12-17: Engine/theme split phase 6, batch 2 (chapter 3, combat): 18 unnamed design numbers named and moved into the theme (threat scoring, hit chance limits, miss scatter, gun-noise merging, dropped guns, grenade roll, carriage box, take-cover spacing, drawn throw arc); 5 left in the engine as bookkeeping and tagged engine. Plays the same.
 - 2026-12-17: Engine/theme split phase 6, batch 1: 40 named sim design constants (city planning, lots, raised transit and timetable, body sizes and speeds, sight, hit floor, mission numbers and others) moved under the same names into themes/starter/content (new world.ts); rules marks now fixed. Plays the same.
 - 2026-12-17: Engine/theme split phase 7: the rules book moved from docs/rules/ to themes/starter/rules/ (CC BY-NC 4.0, its own LICENSE.md); tools, tests, README and COMMERCIAL.md follow.
 - 2026-12-17: Engine/theme split phase 5: look and sound (city, people, car and train colours, lighting, tracer and effect colours, sound voices and pitches) moved to themes/starter/look/; rules 7.18 Colours. Looks and sounds the same.

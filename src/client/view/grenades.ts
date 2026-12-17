@@ -20,6 +20,7 @@
 import * as THREE from 'three';
 import { SMOKE, TRIP } from '#theme/content/combat.ts';
 import { EVENT_KINDS } from '#theme/content/events.ts';
+import { THROW_ARC } from '#theme/animation/throw.ts';
 import { BLAST_COLOURS, EXPLOSIVE_COLOURS } from '#theme/look/effects.ts';
 import { CHARGE_REMOTE, CHARGE_TIMED, FLASHBANG, FRAG, NEVER, STICKY_BOMB, TRIPWIRE, cloudRadius, unitById, type Cloud, type Throw } from '../../sim/index.ts';
 import { standY } from '../height.ts';
@@ -33,13 +34,13 @@ const GRENADES_MAX = 32;
 /** Puffs per cloud, and the most clouds drawn at once. */
 const PUFFS = 7;
 const CLOUDS_MAX = 24;
-/** Height (m) of the arc's top above the straighter line, per metre thrown, and at least. */
-const ARC_PER_METRE = 0.22;
-const ARC_MIN = 1.2;
-/** An underhand toss leaves the hand at the hip and stays low. */
-const UNDER_HAND = 0.75;
-const UNDER_ARC_PER_METRE = 0.1;
-const UNDER_ARC_MIN = 0.35;
+/** The flight's shape: the theme's (themes/starter/animation/throw.ts THROW_ARC). */
+const OVER_HAND = THROW_ARC.hand;
+const ARC_PER_METRE = THROW_ARC.perMetre;
+const ARC_MIN = THROW_ARC.min;
+const UNDER_HAND = THROW_ARC.underHand;
+const UNDER_ARC_PER_METRE = THROW_ARC.underPerMetre;
+const UNDER_ARC_MIN = THROW_ARC.underMin;
 
 /** How high the arc rises over the straight line from hand to where it comes down. */
 function arcRise(thrown: Throw, length: number): number {
@@ -53,14 +54,12 @@ const TICKS_PER_SECOND = 20;
 const BODY_COLOURS = [EXPLOSIVE_COLOURS.frag, EXPLOSIVE_COLOURS.smoke, EXPLOSIVE_COLOURS.flashbang, EXPLOSIVE_COLOURS.sticky];
 const CHARGE_TIMED_COLOUR = EXPLOSIVE_COLOURS.chargeTimed;
 const CHARGE_REMOTE_COLOUR = EXPLOSIVE_COLOURS.chargeRemote;
-/** Height (m) a sticky bomb is drawn at on a person and on a car. */
-const STUCK_ON_PERSON = 1.15;
-const STUCK_ON_CAR = 1.0;
-/** How high up a wall a sticky bomb sticks, m above the thrower's floor. */
-const STUCK_ON_WALL = 1.3;
-
-/** How high above the thrower's floor a grenade that banks off a wall hits it, m. */
-const BANKS_AT = 1.2;
+/** Where a sticky bomb is drawn on a person, a car and a wall, and where a banked throw hits
+ *  the wall: the theme's (THROW_ARC). */
+const STUCK_ON_PERSON = THROW_ARC.onPerson;
+const STUCK_ON_CAR = THROW_ARC.onCar;
+const STUCK_ON_WALL = THROW_ARC.onWall;
+const BANKS_AT = THROW_ARC.banksAt;
 
 /** Where along its roll's corners (downX, downY at touch, then each of
  *  `path`'s x, y, tick, then x, y at lands) a grenade is at tick `now`, mm,
@@ -305,9 +304,9 @@ export class GrenadeView {
       if (count >= GRENADES_MAX || now < thrown.at) continue;
       if (!visible(thrown.x, thrown.y) && !visible(thrown.x0, thrown.y0)) continue;
       const thrower = unitById(world, thrown.by);
-      const startY = (thrower && thrower.layer ? standY(world.map, thrower.layer, thrown.x0, thrown.y0) : 0) + (thrown.under ? UNDER_HAND : 1.6);
+      const startY = (thrower && thrower.layer ? standY(world.map, thrower.layer, thrown.x0, thrown.y0) : 0) + (thrown.under ? UNDER_HAND : OVER_HAND);
       // a sticky bomb that hit a wall ends its flight on the wall, not the ground
-      const floorY = startY - (thrown.under ? UNDER_HAND : 1.6);
+      const floorY = startY - (thrown.under ? UNDER_HAND : OVER_HAND);
       const endY = thrown.wall ? floorY + STUCK_ON_WALL : 0.11;
       let x: number, y: number, z: number;
       if (thrown.wall && now >= thrown.touch) {

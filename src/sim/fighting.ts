@@ -2,7 +2,7 @@
 // Fighting: choosing a target, firing (bursts, cooldowns, suppression),
 // damage, and the tick's combat pass for everyone who carries a gun.
 
-import { AIM, CARRY_AWAY, CARRY_LOW, CARRY_UP, CLIMB_SETTLE, DUTY, ENEMY_RAMP, FIGHT_PACE, MIN_CHANCE, NERVE, POLICE_CROWD, POLICE_HEAT, POLICE_RESPONSE, REPICK_TICKS, SQUAD_LINK, STANCES, SUPPRESS, SWITCH_TICKS, TOPUP_AFTER, WEAPONS } from '#theme/content/combat.ts';
+import { AIM, CARRY_AWAY, CARRY_LOW, CARRY_UP, CLIMB_SETTLE, DUTY, ENEMY_RAMP, FIGHT_PACE, GUN_NOISE_MERGE, MIN_CHANCE, MISS, NERVE, POLICE_CROWD, POLICE_HEAT, POLICE_RESPONSE, REPICK_TICKS, SQUAD_LINK, STANCES, SUPPRESS, SWITCH_TICKS, THREAT, TOPUP_AFTER, WEAPONS } from '#theme/content/combat.ts';
 import { RAIL_RIDE, VEHICLE } from '#theme/content/vehicles.ts';
 import { agentSight, alertGroup, hearShot } from './awareness.ts';
 import { carDamage } from './carDamage.ts';
@@ -95,9 +95,9 @@ export function threatPosedBy(target: Unit, unit: Unit): number {
   if (target.weapon < 0) return 0;
   const wk = WEAPONS[target.weapon];
   // damage x shots a second x 100: 2175 (long rifle) to 18000 (machine pistol) with the built-in table
-  let threat = idiv(wk.damage * wk.rate * 5, 3);
-  if (target.target === unit.id) threat += idiv(threat, 2);
-  if (target.hp * 3 < target.maxHp) threat += idiv(threat, 3);
+  let threat = idiv(wk.damage * wk.rate * THREAT.mul, THREAT.div);
+  if (target.target === unit.id) threat += idiv(threat, THREAT.onMe);
+  if (target.hp * THREAT.hurtBelow < target.maxHp) threat += idiv(threat, THREAT.hurt);
   return threat;
 }
 
@@ -134,8 +134,8 @@ export function enemyRamp(world: World): { toughness: number; damage: number } {
   if (lv <= 0) return { toughness: 100, damage: 100 };
   const up = (lv - 1) * ENEMY_RAMP.step;
   return {
-    toughness: Math.max(10, Math.min(ENEMY_RAMP.max, ENEMY_RAMP.toughness + up)),
-    damage: Math.max(10, Math.min(ENEMY_RAMP.max, ENEMY_RAMP.damage + up)),
+    toughness: Math.max(ENEMY_RAMP.min, Math.min(ENEMY_RAMP.max, ENEMY_RAMP.toughness + up)),
+    damage: Math.max(ENEMY_RAMP.min, Math.min(ENEMY_RAMP.max, ENEMY_RAMP.damage + up)),
   };
 }
 
@@ -244,8 +244,8 @@ export function shoot(world: World, unit: Unit, target: Unit): void {
   const x0 = unit.x + fireLean.x;
   const y0 = unit.y + fireLean.y;
   if (!hit) {
-    x1 += nextInt(world.rng, 2401) - 1200;
-    y1 += nextInt(world.rng, 2401) - 1200;
+    x1 += nextInt(world.rng, 2 * MISS.scatter + 1) - MISS.scatter;
+    y1 += nextInt(world.rng, 2 * MISS.scatter + 1) - MISS.scatter;
     // on the street a miss stops in the pillar, wall or crate it flies into
     if (!unit.layer && !target.layer && unit.ride >= 0 && target.ride >= 0) {
       missStops(world.map, x0, y0, x1, y1, missEnd);
@@ -268,7 +268,7 @@ export function shoot(world: World, unit: Unit, target: Unit): void {
     if (target.kind === HOSTILE || target.kind === POLICE) alertGroup(world, target.group, unit.x, unit.y, unit.kind === AGENT, true);
     // a stray round that lands on a car dents it
     for (const otherCar of world.vehicles) {
-      if (otherCar.wreck || otherCar.id === unit.ride || !onCar(otherCar, x1, y1, 200)) continue;
+      if (otherCar.wreck || otherCar.id === unit.ride || !onCar(otherCar, x1, y1, MISS.carHit)) continue;
       carDamage(world, otherCar, wk.damage, unit);
       break;
     }
@@ -340,7 +340,7 @@ export function gunNoise(world: World, unit: Unit): void {
   if (wk.noise >= 0) {
     // one gunfire event per burst and place, not one per shot
     for (const inc of world.incidents) {
-      if (inc.kind === wk.noise && world.tick - inc.tick < 30 && dist(inc.x, inc.y, unit.x, unit.y) < 12000) return;
+      if (inc.kind === wk.noise && world.tick - inc.tick < GUN_NOISE_MERGE.ticks && dist(inc.x, inc.y, unit.x, unit.y) < GUN_NOISE_MERGE.reach) return;
     }
     addEvent(world, wk.noise, unit.x, unit.y, unit.kind !== POLICE);
   }
@@ -476,8 +476,15 @@ export function bearsOn(unit: Unit, tx: number, ty: number): boolean {
   return unit.aimX === bx && unit.aimY === by;
 }
 
+/** Ticks a shot record is kept, for the drawing (tracers, flashes, hit reactions) to find it:
+ *  engine bookkeeping, not a design number. */
+const SHOT_KEEP = 6;
+/** A unit topping up a spare gun looks for a target every this many ticks (spread by unit id), not
+ *  every tick: a work budget. */
+const TOPUP_LOOK_EVERY = 10;
+
 export function resolveCombat(world: World): void {
-  if (world.shots.length) world.shots = world.shots.filter((shot) => world.tick - shot.tick < 6);
+  if (world.shots.length) world.shots = world.shots.filter((shot) => world.tick - shot.tick < SHOT_KEEP);
   for (const unit of world.units) {
     // suppression wears off, except while dazed by a flashbang (FLASH)
     if (unit.climbed) unit.climbed -= Math.max(1, idiv(unit.climbed * CLIMB_SETTLE, 100));
@@ -494,7 +501,7 @@ export function resolveCombat(world: World): void {
         unit.reloading = 0;
       }
       // a top-up of a spare gun stops when a fight starts
-      if (unit.reloading && unit.reloading - 1 !== unit.weapon && (world.tick + unit.id) % 10 === 0 && pickTarget(world, unit)) {
+      if (unit.reloading && unit.reloading - 1 !== unit.weapon && (world.tick + unit.id) % TOPUP_LOOK_EVERY === 0 && pickTarget(world, unit)) {
         unit.cooldown = 0;
         unit.reloading = 0;
       }

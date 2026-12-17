@@ -38,6 +38,9 @@ export function refreshVision(world: World): void {
   for (const inc of world.incidents) senseIncident(world, inc);
 }
 
+/** Spreads each unit's extra reaction delay by its id (a hash multiplier, engine). */
+const STAGGER_MIX = 7;
+
 /** Put a squad on alert, heading for (x, y). `known`: they saw or were hit by
  *  the agents, so they know them by sight for a while; a noise alone sends them
  *  to look without knowing who they're after. */
@@ -55,7 +58,7 @@ export function alertGroup(world: World, group: number, x: number, y: number, kn
       unit.speed = AGENT_SPEED;
       unit.order = 0;
       // a beat to take in what's happening before opening fire
-      if (!unit.reloading) unit.cooldown = Math.max(unit.cooldown, idiv((REACTION.base + ((unit.id * 7) % (REACTION.spread + 1))) * react, 100));
+      if (!unit.reloading) unit.cooldown = Math.max(unit.cooldown, idiv((REACTION.base + ((unit.id * STAGGER_MIX) % (REACTION.spread + 1))) * react, 100));
     }
     unit.lastX = x;
     unit.lastY = y;
