@@ -12,10 +12,8 @@ import { AGENT, type World } from '../../sim/index.ts';
 import { standY } from '../height.ts';
 import { canThrow, throwRange } from '../../sim/grenades.ts';
 import { mm, type ViewState } from './kit.ts';
+import { AIM_COLOURS } from '#theme/look/effects.ts';
 
-/** Colours by armed kind (1 frag, 2 smoke, 3 flashbang, 4 sticky bomb):
- *  lighter tints of the grenades' own body colours, so they read on the street. */
-const AIM_COLOURS = [0, 0xa8c87a, 0xc8ced6, 0x9cc4f4, 0xf0e070];
 /** The ring under the pointer, m: inner and outer radius. */
 const AIM_RING = [0.45, 0.65];
 /** How strongly the line shows, and its dashes and gaps, m. */

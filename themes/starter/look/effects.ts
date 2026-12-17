@@ -11,6 +11,10 @@
  *  (m), drawn `length` m along the barrel but never below life or above `enlarge` times it. */
 export const DROP_LOOK = { spin: 1.2, bob: 0.05, bobSpeed: 3, rest: 0.12, length: 0.7, enlarge: 3 };
 
+/** The throw aim's colours by armed kind (1 frag, 2 smoke, 3 flashbang, 4 sticky bomb): lighter
+ *  tints of the grenades' body colours, so they read on the street. */
+export const AIM_COLOURS = [0, 0xa8c87a, 0xc8ced6, 0x9cc4f4, 0xf0e070];
+
 export const TRACERS = { speed: 25, tail: 4, afterglow: 0.12, fade: 2, brightness: 1, size: 0.18, glow: 6, reach: 4, line: 8 };
 
 /** A tracer's tail at full brightness, its round's glow (the glow's white centre makes the

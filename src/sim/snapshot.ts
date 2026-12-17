@@ -9,7 +9,7 @@ import { fullMags } from './loadout.ts';
 import { tileOf } from './map.ts';
 import { generateMap } from './mapGen.ts';
 import { Hasher } from './math.ts';
-import { seedRng } from './rng.ts';
+import { seedRng, STREAM_SALTS } from './rng.ts';
 import { createWorld } from './spawning.ts';
 import { type ThemeStamp, checkThemeStamp, themeStamp } from './theme.ts';
 import { stepWorld } from './tick.ts';
@@ -479,7 +479,7 @@ export function restore(snapshot: Snapshot): World {
     stats: { pathsThisTick: 0, pathsTotal: 0 },
     vehicles: [],
     nextVehicle: 1,
-    trng: copy.trng ? Uint32Array.from(copy.trng) : seedRng((copy.opts.seed ^ 0x7a4ff1c) >>> 0),
+    trng: copy.trng ? Uint32Array.from(copy.trng) : seedRng((copy.opts.seed ^ STREAM_SALTS.traffic) >>> 0),
     heat: copy.heat ?? [],
     zones: copy.zones ?? [],
     wantedPts: copy.wantedPts ?? 0,

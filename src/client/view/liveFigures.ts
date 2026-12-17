@@ -47,6 +47,7 @@ import { loadTune } from '../animLab/savedTune.ts';
 import { walkToRun } from '../animLab/turns.ts';
 import { PivotTurn, StopTurn } from '../animLab/pivot.ts';
 import { TURNS } from '#theme/content/movement.ts';
+import { STEP_ROUND_EASE } from '#theme/animation/lab.ts';
 import { easeBank, type LabTune, outsidePlantFor, Station, torso } from '../animLab/stations.ts';
 import { DEATH_PUSH, mapSolids, Ragdoll, type SolidAt } from './ragdoll.ts';
 import { standY } from '../height.ts';
@@ -125,8 +126,6 @@ interface Drive {
   turning?: { out: THREE.Vector3; pivot: boolean } | null;
 }
 
-/** Seconds to ease out of stepping round into walking off (the lab's). */
-const STEP_ROUND_EASE = 0.15;
 
 /** Firing over low cover: the gun (about this high standing, m) is brought
  *  down to this far above the cover's top, the hips lowered at most this

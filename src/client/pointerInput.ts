@@ -26,6 +26,8 @@ export const ptrs = new Map<number, Ptr>();
 
 /** How long the left mouse button is held still before a press turns into a facing drag. */
 export const MOUSE_HOLD_MS = 350;
+/** How near (px) a tap must land to an agent's marker to pick it: mouse, touch. */
+export const PICK_PX = { mouse: 18, touch: 34 };
 
 export const boxEl = $('boxsel');
 
@@ -230,27 +232,27 @@ export function finishPointer(event: PointerEvent, cancelled: boolean): void {
   if (!cancelled) {
     switch (game.mode) {
       case 'tap':
-        tapAt(pointer.x, pointer.y, event.shiftKey || event.ctrlKey || event.metaKey, touch ? 34 : 18);
+        tapAt(pointer.x, pointer.y, event.shiftKey || event.ctrlKey || event.metaKey, touch ? PICK_PX.touch : PICK_PX.mouse);
         break;
       case 'duty': {
         const dutyDrag = game.dutyDrag;
         endDutyDrag();
         if (dutyDrag && dutyDrag.dragged && selected.size) giveDuty(dutyDrag.cx, dutyDrag.cz, dutyDrag.r);
-        else tapAt(pointer.x0, pointer.y0, false, touch ? 34 : 18);
+        else tapAt(pointer.x0, pointer.y0, false, touch ? PICK_PX.touch : PICK_PX.mouse);
         break;
       }
       case 'timer': {
         const timerDrag = game.timerDrag;
         endDutyDrag();
         if (timerDrag && timerDrag.dragged && selected.size) giveThrow(timerDrag.cx, timerDrag.cz, timerDrag.seconds);
-        else tapAt(pointer.x0, pointer.y0, false, touch ? 34 : 18);
+        else tapAt(pointer.x0, pointer.y0, false, touch ? PICK_PX.touch : PICK_PX.mouse);
         break;
       }
       case 'rightPending': {
         // Ctrl+click on an agent still adds or removes it from the selection
-        if (game.ctrlOrder && pickAgent(pointer.x, pointer.y, 18) !== null) {
+        if (game.ctrlOrder && pickAgent(pointer.x, pointer.y, PICK_PX.mouse) !== null) {
           game.holdMod = false;
-          tapAt(pointer.x, pointer.y, true, 18);
+          tapAt(pointer.x, pointer.y, true, PICK_PX.mouse);
           break;
         }
         if (!event.shiftKey && !game.routeArmed && !game.dutyArmed && !game.throwArmed && boardTap(pointer.x, pointer.y)) break;

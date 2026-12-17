@@ -2,7 +2,7 @@
 // The mission and gang zones: the target to eliminate, extraction, and the
 // turf each gang guards with its alarm level.
 
-import { LOOKOUT, STANCES, ZONE } from '#theme/content/combat.ts';
+import { LOOKOUT, MISSION_PICK, STANCES, ZONE } from '#theme/content/combat.ts';
 import { EVENT_KINDS } from '#theme/content/events.ts';
 import { alertGroup } from './awareness.ts';
 import { addEvent } from './civilians.ts';
@@ -20,6 +20,9 @@ import { EXTRACT_RADIUS, MISSION_EXTRACT, MISSION_GUARDS, MISSION_LOST, MISSION_
  * farthest few, picked by the seed), and put extraction on a crossing on the
  * agents' side of the city but clear of where they start.
  */
+/** The mission target's own squad number, above any gang squad's (engine bookkeeping). */
+export const TARGET_GROUP = 900;
+
 export function setupMission(world: World): void {
   const map = world.map;
   const all = crossings(map);
@@ -27,8 +30,8 @@ export function setupMission(world: World): void {
   const far = all
     .map((cell) => ({ c: cell, d: dist(cell[0], cell[1], map.spawnX, map.spawnY) }))
     .sort((a, b) => b.d - a.d || a.c[1] - b.c[1] || a.c[0] - b.c[0]);
-  const pick = far[nextInt(world.rng, Math.min(4, far.length))].c;
-  const group = 900;
+  const pick = far[nextInt(world.rng, Math.min(MISSION_PICK.targetFrom, far.length))].c;
+  const group = TARGET_GROUP;
   const px = tileCenter(pick[0]);
   const py = tileCenter(pick[1]);
   const target = addUnit(world, HOSTILE, px, py);
@@ -42,10 +45,10 @@ export function setupMission(world: World): void {
   // extraction: away from the target, as near the start as possible but not on it
   const span = dist(pick[0], pick[1], map.spawnX, map.spawnY);
   const near = all
-    .filter((cell) => dist(cell[0], cell[1], map.spawnX, map.spawnY) >= 20 && dist(cell[0], cell[1], pick[0], pick[1]) * 2 >= span)
+    .filter((cell) => dist(cell[0], cell[1], map.spawnX, map.spawnY) >= MISSION_PICK.extractAway && dist(cell[0], cell[1], pick[0], pick[1]) * 2 >= span)
     .map((cell) => ({ c: cell, d: dist(cell[0], cell[1], map.spawnX, map.spawnY) }))
     .sort((first, second) => first.d - second.d || first.c[1] - second.c[1] || first.c[0] - second.c[0]);
-  const best: [number, number] = near.length ? near[nextInt(world.rng, Math.min(3, near.length))].c : [map.spawnX, map.spawnY];
+  const best: [number, number] = near.length ? near[nextInt(world.rng, Math.min(MISSION_PICK.extractFrom, near.length))].c : [map.spawnX, map.spawnY];
   world.mission = { target: target.id, group, postX: px, postY: py, ex: tileCenter(best[0]), ey: tileCenter(best[1]), state: MISSION_RUNNING, endTick: -1 };
 }
 
@@ -87,7 +90,7 @@ export function updateMission(world: World): void {
 export function makeZones(world: World): void {
   if (world.mission) world.zones.push({ group: world.mission.group, x: world.mission.postX, y: world.mission.postY });
   const starts = new Map<number, Unit>();
-  for (const unit of world.units) if (unit.kind === HOSTILE && unit.group && unit.group < 900 && !starts.has(unit.group)) starts.set(unit.group, unit);
+  for (const unit of world.units) if (unit.kind === HOSTILE && unit.group && unit.group < TARGET_GROUP && !starts.has(unit.group)) starts.set(unit.group, unit);
   const groups = [...starts.keys()].sort((a, b) => a - b);
   let made = 0;
   for (let gi = 0; gi < groups.length && made < world.opts.hideouts; gi++) {

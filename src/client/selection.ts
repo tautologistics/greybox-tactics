@@ -11,6 +11,9 @@ import { standY } from './height.ts';
 import { refreshButtons } from './controls.ts';
 import { SUBGROUPS, SUBGROUP_COLORS } from './groups.ts';
 
+/** An agent is picked by its projected position this far (m) above where it stands. */
+const PICK_HEIGHT = 0.45;
+
 /** Height (metres) of a unit's middle as drawn: on its roof or walkway, or aboard a train. */
 function bodyHeight(unit: Unit): number {
   const rail = game.world.map.rail;
@@ -61,7 +64,7 @@ export function pickAgent(sx: number, sy: number, radius: number): number | null
   let bd = radius * radius;
   for (const unit of game.world.units) {
     if (unit.kind !== AGENT || unit.hp <= 0) continue;
-    const point = rig.project(mm(unit.x), standY(game.world.map, unit.layer, unit.x, unit.y) + 0.45, mm(unit.y));
+    const point = rig.project(mm(unit.x), standY(game.world.map, unit.layer, unit.x, unit.y) + PICK_HEIGHT, mm(unit.y));
     if (point.z > 1) continue;
     const distanceSq = (point.x - sx) ** 2 + (point.y - sy) ** 2;
     if (distanceSq < bd) {
@@ -78,7 +81,7 @@ export function selectInRect(x0: number, y0: number, x1: number, y1: number, add
   if (!add) selected.clear();
   for (const unit of game.world.units) {
     if (unit.kind !== AGENT || unit.hp <= 0) continue;
-    const point = rig.project(mm(unit.x), standY(game.world.map, unit.layer, unit.x, unit.y) + 0.45, mm(unit.y));
+    const point = rig.project(mm(unit.x), standY(game.world.map, unit.layer, unit.x, unit.y) + PICK_HEIGHT, mm(unit.y));
     if (point.z <= 1 && point.x >= ax && point.x <= bx && point.y >= ay && point.y <= by) selected.add(unit.id);
   }
   refreshButtons();

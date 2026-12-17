@@ -5,6 +5,20 @@
 
 export type RngState = Uint32Array;
 
+/** Salts XORed into the city seed so each random stream runs apart from the others (engine: they
+ *  only keep the streams independent; changing one changes every city). */
+export const STREAM_SALTS = {
+  traffic: 0x7a4ff1c,
+  lots: 0x5eed_c17e,
+  districts: 0x0d15_7c75,
+  merges: 0x3e9e_b10c,
+  marketLanes: 0x1a9e_5a11,
+  landmarks: 0x7a2c_0b1d,
+  roofs: 0x700f_5eed,
+  footbridges: 0x0b71_d6e5,
+  transit: 0x7a1_c0de,
+};
+
 export function seedRng(seed: number): RngState {
   const s = new Uint32Array(4);
   let x = seed >>> 0;

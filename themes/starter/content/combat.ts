@@ -817,6 +817,9 @@ export const EXTRACT_RADIUS = 6000;
 
 /** Guards posted with the target (on top of opts.hostiles). */
 export const MISSION_GUARDS = 3;
+/** Mission set-up: the target's post is picked from the farthest `targetFrom` crossings;
+ *  extraction from the nearest `extractFrom` crossings at least `extractAway` tiles from the start. */
+export const MISSION_PICK = { targetFrom: 4, extractAway: 20, extractFrom: 3 };
 
 /** The target is tougher than a plain guard (percent of normal health). */
 export const TARGET_HP_PCT = 150;

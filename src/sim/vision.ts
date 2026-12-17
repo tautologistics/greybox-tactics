@@ -5,6 +5,7 @@
 // a roof or other height each tile gets the same sloped test as a line of fire.
 
 import { inBounds, isOpaque, type GameMap } from './map.ts';
+import { HEIGHT } from '#theme/content/combat.ts';
 import { VIEW_TILES } from '#theme/content/world.ts';
 export { VIEW_TILES };
 
@@ -21,8 +22,8 @@ export function makeVision(map: GameMap): Vision {
   return { vis: new Uint8Array(map.w * map.h), seen: new Uint8Array(map.w * map.h), version: 0 };
 }
 
-/** Eye height (decimetres) above the floor; matches HEIGHT.eye in the combat data. */
-export const EYE = 17;
+/** Eye height (decimetres) above the floor: the theme's HEIGHT.eye. */
+export const EYE = HEIGHT.eye;
 
 function castSightRay(map: GameMap, vision: Vision, x0: number, y0: number, x1: number, y1: number, r2: number, smoke: Uint8Array | null): void {
   let x = x0;

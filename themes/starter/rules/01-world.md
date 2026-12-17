@@ -54,7 +54,7 @@ Each call to step the world advances exactly one tick. The systems always run in
 Other per-tick budgets and timers defined in the tick file:
 
 - Path searches: every path search by anyone counts against the tick's budget. A calm civilian starts a new wander only while fewer than 3 searches have been made this tick (**hard-coded** `CIV_PATHS_PER_TICK` 3, src/sim/tick.ts). A civilian's pending reaction route (running from danger, going to look) is searched only while fewer than 9 have been made (3 plus **hard-coded** `REACT_PATHS_PER_TICK` 6). Agents, gangs and police are not limited by it. The civilians chapter covers what happens to a civilian who misses out.
-- Random incidents: when world option `opts.incidents` is on, one random event kind starts at a random walkable tile within (width/2 - 4) tiles of the map centre on every tick where tick mod 500 equals 150, so the first at 7.5 s and then every 25 s (**fixed** `INCIDENT_EVERY` 500, themes/starter/content/events.ts; the tick offset 150 is **hard-coded** in src/sim/civilians.ts, updateIncidents). If 12 random tries find no walkable tile, none starts that time. The events themselves are in the civilians and events chapter.
+- Random incidents: when world option `opts.incidents` is on, one random event kind starts at a random walkable tile within (width/2 - 4) tiles of the map centre on every tick where tick mod 500 equals 150, so the first at 7.5 s and then every 25 s (**fixed** `INCIDENT_EVERY` 500, themes/starter/content/events.ts; the tick offset 150 is **fixed** `INCIDENT_FIRST`, themes/starter/content/events.ts). If 12 random tries find no walkable tile, none starts that time. The events themselves are in the civilians and events chapter.
 
 Why: "A squad can leave the map mid-loop, so walk a copy" and "Reset after commands so live issue() and replayed commands see the same budget" (code comments, src/sim/tick.ts). Train riders are moved "after stepVehicles" so they ride with their carriage (decisions 2026-12-13, Train boarding). Run-over permissions are worked out each tick so the vehicle code needs no unit knowledge (decisions 2026-12-13, Cars: damage, run-overs).
 
@@ -102,7 +102,7 @@ Random numbers come from seeded generators (xoshiro128**, four 32-bit words of s
 | Map: footbridges | seed XOR 0x0b71d6e5 | footbridges |
 | Map: transit | seed XOR 0x07a1c0de | railway and expressway streets, and which platform side is built first |
 
-All of these are **hard-coded** (src/sim/spawning.ts createWorld; src/sim/mapGen.ts generateMap; src/sim/mapPlan.ts; src/sim/mapRoofs.ts markRoofs; src/sim/mapRaised.ts addWalkways).
+All of these are **hard-coded** `STREAM_SALTS` (src/sim/rng.ts): engine, they only keep the streams apart.
 
 Some per-unit variation uses no random draw at all but an integer hash of ids and ticks (for example a civilian's choice to run an errand, the fuzzed spot of a heard-only event, and an enemy's reaction delay by unit id), so it never shifts the random streams.
 
@@ -277,7 +277,7 @@ Creation runs in this order (the order matters for the random streams):
 10. Rooftop lookouts are posted if asked (gangs chapter; summary below).
 11. The squad's sight is computed once, so the first frame already shows what the agents see.
 
-Hostile squad placement: every road crossing whose centre tile is still road (a crossing a park swallowed is not) and that is at least 45 m (in whole tiles) from the spawn tile is a candidate. A random candidate is taken (and removed) for each squad of four. The four members stand at the corners of a 1.8 m square round the crossing's centre tile (0.9 m out each way). Groups are numbered from 1. Each member waits a random 2 to 12 s (40 to 239 ticks) before first moving. If candidates run out, no more squads are placed. Distances and offsets are **hard-coded** (src/sim/spawning.ts, spawnHostiles).
+Hostile squad placement: every road crossing whose centre tile is still road (a crossing a park swallowed is not) and that is at least 45 m (in whole tiles) from the spawn tile is a candidate. A random candidate is taken (and removed) for each squad of four. The four members stand at the corners of a 1.8 m square round the crossing's centre tile (0.9 m out each way). Groups are numbered from 1. Each member waits a random 2 to 12 s (40 to 239 ticks) before first moving. If candidates run out, no more squads are placed. Distances, offsets and waits are **fixed** `GANG_HABITS` (themes/starter/content/combat.ts).
 
 Rooftop lookouts (placement only): for every second hostile group in group order (**tunable** `LOOKOUT.every`, Tuning > Gangs > Lookouts > "One lookout per this many squads", next city), the nearest walkable building roof (not a footbridge or platform, not already used, at least 4 m tall, **tunable** `LOOKOUT.minHeight`, Tuning > Gangs > Lookouts > "Lowest roof used") within 28 tiles in each direction (**tunable** `LOOKOUT.reach`, Tuning > Gangs > Lookouts > "Roof search radius") of the group's first member gets one lookout, standing on that roof tile, facing the group's start. Ties go to the first tile in row order. What lookouts do is in the gangs chapter.
 
@@ -607,7 +607,7 @@ A separate test answers "can this tile see that one", used for spotting and for 
 - The start and end tiles never block.
 - Like squad sight, the line can pass diagonally between two tiles that touch only at a corner.
 
-Unclear from the code: vision.ts keeps its own copy of the eye height (`EYE` 17, **hard-coded** src/sim/vision.ts) and treats a call with both heights equal to it as the flat ground case. If `HEIGHT.eye` were changed in the content table, calls passing it would take the sloped path. Since 2026-12-16 the squad's fog from above the street uses this same test (Squad sight).
+vision.ts reads the eye height as `EYE`, which is **fixed** `HEIGHT.eye` (17, themes/starter/content/combat.ts; 2026-12-17, it was a separate copy before), and treats a call with both heights equal to it as the flat ground case. Since 2026-12-16 the squad's fog from above the street uses this same test (Squad sight).
 
 Code: src/sim/vision.ts (tileLine, slopedLine, EYE), src/sim/lineOfFire.ts (clearLine).
 

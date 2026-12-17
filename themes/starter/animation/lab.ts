@@ -10,6 +10,9 @@ export const SPRINGS = {
   hands: { f: 8.5, z: 0.7, r: 1 },
 };
 
+/** Seconds to ease out of stepping round into walking off, after a stop turn. */
+export const STEP_ROUND_EASE = 0.15;
+
 /** Furthest a knee and an elbow may fold, degrees. */
 export const JOINT_LIMITS = { knee: 154, elbow: 155 };
 

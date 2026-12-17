@@ -4,7 +4,7 @@
 // where market lanes run, and which blocks get a landmark.
 
 import { DOWNTOWN, type GameMap, HOUSING, INDUSTRIAL, MARKET, ROAD_PERIOD, ROAD_WIDTH, inBounds } from './map.ts';
-import { nextInt, seedRng } from './rng.ts';
+import { nextInt, seedRng, STREAM_SALTS } from './rng.ts';
 import { DISTRICT_BLOCKS, DISTRICT_MAX, LANDMARK_BLOCKS, MARKET_LANE_BLOCKS, MERGE_PCT, PARK_EVERY } from '#theme/content/world.ts';
 export { DISTRICT_BLOCKS, DISTRICT_MAX, LANDMARK_BLOCKS, MARKET_LANE_BLOCKS, MERGE_PCT, PARK_EVERY };
 
@@ -15,7 +15,7 @@ export { DISTRICT_BLOCKS, DISTRICT_MAX, LANDMARK_BLOCKS, MARKET_LANE_BLOCKS, MER
  * Own random stream.
  */
 export function planDistricts(seed: number, nx: number, ny: number, si: number, sj: number): Uint8Array {
-  const rng = seedRng((seed ^ 0x0d15_7c75) >>> 0);
+  const rng = seedRng((seed ^ STREAM_SALTS.districts) >>> 0);
   const blocks = nx * ny;
   const seeds = Math.max(2, Math.min(DISTRICT_MAX, Math.round(blocks / DISTRICT_BLOCKS)));
   const order = [INDUSTRIAL, MARKET, HOUSING, HOUSING, INDUSTRIAL, MARKET, HOUSING];
@@ -70,7 +70,7 @@ export interface Merge {
 }
 
 export function planMerges(seed: number, nx: number, ny: number, si: number, sj: number, dk: Uint8Array): Merge[] {
-  const rng = seedRng((seed ^ 0x3e9e_b10c) >>> 0);
+  const rng = seedRng((seed ^ STREAM_SALTS.merges) >>> 0);
   const used = new Uint8Array(nx * ny);
   // the spawn crossing's blocks and the edge blocks (the city wall cuts them) stay as they are
   for (let j = 0; j < ny; j++)
@@ -131,7 +131,7 @@ export interface Lane {
  * Own random stream.
  */
 export function planLanes(map: GameMap, seed: number, nx: number, ny: number, si: number, sj: number, merged: Uint8Array): Lane[] {
-  const rng = seedRng((seed ^ 0x1a9e_5a11) >>> 0);
+  const rng = seedRng((seed ^ STREAM_SALTS.marketLanes) >>> 0);
   const period = ROAD_PERIOD;
   const dk = map.districts!;
   let columns = 0;
@@ -186,7 +186,7 @@ export function planLanes(map: GameMap, seed: number, nx: number, ny: number, si
 export function planSpecials(seed: number, nx: number, ny: number, si: number, sj: number, dk: Uint8Array, merged: Uint8Array, merges: Merge[]): { arcology: number; yard: number; yardMerge: number } {
   const out = { arcology: -1, yard: -1, yardMerge: -1 };
   if (nx * ny < LANDMARK_BLOCKS) return out;
-  const rng = seedRng((seed ^ 0x7a2c_0b1d) >>> 0);
+  const rng = seedRng((seed ^ STREAM_SALTS.landmarks) >>> 0);
   const inner = (i: number, j: number): boolean => i >= 1 && j >= 1 && i < nx - 1 && j < ny - 1;
   let best = 1 << 30;
   for (let j = 0; j < ny; j++)

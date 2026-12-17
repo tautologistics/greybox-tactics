@@ -4,7 +4,7 @@
 // the events (gunfire, alarms, sirens) that drive those reactions.
 
 import { CIV_HABITS, CROWD } from '#theme/content/crowd.ts';
-import { EVENT_KINDS, type EventKind } from '#theme/content/events.ts';
+import { EVENT_KINDS, type EventKind, INCIDENT_FIRST } from '#theme/content/events.ts';
 import { VIEW_MM, hostilesHear } from './awareness.ts';
 import { ROAD_PERIOD, ROAD_WIDTH, TILE, isBlocked, isRoad, tileCenter, tileOf } from './map.ts';
 import { ONE, dist, idiv, normalize } from './math.ts';
@@ -218,7 +218,7 @@ export function reactCrowd(world: World, inc: Incident, kind: EventKind): void {
 export function updateIncidents(world: World): void {
   world.incidents = world.incidents.filter((incident) => world.tick - incident.tick < incident.life);
   if (!world.opts.incidents) return;
-  if (world.tick % INCIDENT_EVERY === 150) {
+  if (world.tick % INCIDENT_EVERY === INCIDENT_FIRST) {
     const map = world.map;
     const kind = nextInt(world.rng, EVENT_KINDS.length);
     const tile = randomWalkableTile(world, map.w >> 1, map.h >> 1, (map.w >> 1) - 4);

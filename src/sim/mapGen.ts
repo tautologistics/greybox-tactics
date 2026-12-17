@@ -9,7 +9,7 @@ import { arcology, buildPark, buildPlaza, clearArea, clutter, containerYard, fil
 import { planDistricts, planLanes, planMerges, planSpecials } from './mapPlan.ts';
 import { addWalkways } from './mapRaised.ts';
 import { markRoofs } from './mapRoofs.ts';
-import { nextInt, seedRng } from './rng.ts';
+import { nextInt, seedRng, STREAM_SALTS } from './rng.ts';
 
 /** Make every walkable tile reachable from spawn; unreachable pockets become rubble. */
 export function enforceConnectivity(map: GameMap): void {
@@ -60,7 +60,7 @@ export function generateMap(seed: number, w = 128, h = 128, extras: MapExtras = 
     spawnX: 0,
     spawnY: 0,
   };
-  const rng = seedRng((seed ^ 0x5eed_c17e) >>> 0);
+  const rng = seedRng((seed ^ STREAM_SALTS.lots) >>> 0);
 
   // the road intersection nearest the centre (spawn, and the plaza block)
   const mid = ROAD_PERIOD * Math.floor((w >> 1) / ROAD_PERIOD);

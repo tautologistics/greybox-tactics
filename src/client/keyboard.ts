@@ -6,6 +6,9 @@ import { settings, saveSettings } from './settings.ts';
 import { game } from './state.ts';
 import { saveView, goView, previousView } from './cameraViews.ts';
 import { $ } from './dom.ts';
+
+/** Edge scrolling starts this close to a screen edge (px). */
+const EDGE_MARGIN_PX = 14;
 import { SUBGROUPS } from './groups.ts';
 import { setSubgroup, pickGroup, agentList, setSelection, toggleSelected, withGroup, focusSelection, subgroup } from './selection.ts';
 import { toast, jumpToAlert, makeEvent } from './status.ts';
@@ -34,7 +37,7 @@ export function keyboardCamera(dt: number): void {
   if (held.has('KeyA') || held.has('ArrowLeft')) right -= pan;
   if (held.has('KeyD') || held.has('ArrowRight')) right += pan;
   if (settings.edge && game.mouseIn && game.mode === 'none') {
-    const margin = 14;
+    const margin = EDGE_MARGIN_PX;
     if (game.mouseX < margin) right -= pan;
     if (game.mouseX > rig.w - margin) right += pan;
     if (game.mouseY < margin) forward += pan;

@@ -4,7 +4,7 @@
 
 import { type GameMap, type RoofInfo, inBounds, isBlocked, isRoad } from './map.ts';
 import { dist } from './math.ts';
-import { nextInt, seedRng } from './rng.ts';
+import { nextInt, seedRng, STREAM_SALTS } from './rng.ts';
 import { ROOF_ACCESS_PCT } from '#theme/content/world.ts';
 export { ROOF_ACCESS_PCT };
 
@@ -17,7 +17,7 @@ export function markRoofs(map: GameMap): void {
   const roof = new Uint16Array(tiles);
   const stair = new Uint16Array(tiles);
   const roofs: RoofInfo[] = [];
-  const rng = seedRng((map.seed ^ 0x700f_5eed) >>> 0);
+  const rng = seedRng((map.seed ^ STREAM_SALTS.roofs) >>> 0);
   const comp = new Int32Array(tiles).fill(-1);
   const queue = new Int32Array(tiles);
   for (let start = 0; start < tiles; start++) {

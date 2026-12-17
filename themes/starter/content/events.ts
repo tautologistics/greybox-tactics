@@ -36,3 +36,5 @@ export const EVENT_KINDS: EventKind[] = [
 ];
 
 export const INCIDENT_EVERY = 500; // 25 s
+/** The tick within each INCIDENT_EVERY on which a random incident starts (the first at 7.5 s). */
+export const INCIDENT_FIRST = 150;

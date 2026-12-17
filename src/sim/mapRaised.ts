@@ -4,7 +4,7 @@
 // pillars and stairs. Each deck is a layer of its own, like a roof.
 
 import { type GameMap, LOW_MAX, ROAD_PERIOD, ROAD_WIDTH, type Transit, inBounds, isRoad } from './map.ts';
-import { nextInt, seedRng } from './rng.ts';
+import { nextInt, seedRng, STREAM_SALTS } from './rng.ts';
 import { BRIDGE_EVERY, PILLAR_EVERY, RAIL_HEIGHT, SKYWAY_HEIGHT, TRANSIT_MIN, WALK_HEIGHT, WALK_MIN_WALL } from '#theme/content/world.ts';
 export { BRIDGE_EVERY, PILLAR_EVERY, RAIL_HEIGHT, SKYWAY_HEIGHT, TRANSIT_MIN, WALK_HEIGHT, WALK_MIN_WALL };
 
@@ -17,7 +17,7 @@ export { BRIDGE_EVERY, PILLAR_EVERY, RAIL_HEIGHT, SKYWAY_HEIGHT, TRANSIT_MIN, WA
  */
 export function addWalkways(map: GameMap, blocks: number, forceRail = false): void {
   const tiles = map.w * map.h;
-  const rng = seedRng((map.seed ^ 0x0b71_d6e5) >>> 0);
+  const rng = seedRng((map.seed ^ STREAM_SALTS.footbridges) >>> 0);
   if (!map.roof) {
     map.roof = new Uint16Array(tiles);
     map.stair = new Uint16Array(tiles);
@@ -85,7 +85,7 @@ export function addWalkways(map: GameMap, blocks: number, forceRail = false): vo
   // pillars on the pavement; the railway has stations, platforms reached by stairs.
   if (blocks >= TRANSIT_MIN || forceRail) addTransit();
   function addTransit(): void {
-    const trng = seedRng((map.seed ^ 0x7a1_c0de) >>> 0);
+    const trng = seedRng((map.seed ^ STREAM_SALTS.transit) >>> 0);
     const whole = (vert: boolean, road: number): boolean => {
       const len = vert ? map.h : map.w;
       if (road + ROAD_WIDTH >= (vert ? map.w : map.h) - 1) return false;

@@ -115,7 +115,10 @@ export function wantQueue(shift: boolean): boolean {
 }
 
 /** A living hostile the squad can see near a ground point (metres), or null. */
-export function hostileNear(x: number, z: number, reach = 1.6): number | null {
+/** How near (m) a tap must land to a gang member or officer to attack it. */
+const HOSTILE_PICK = 1.6;
+
+export function hostileNear(x: number, z: number, reach = HOSTILE_PICK): number | null {
   let best: number | null = null;
   let bd = reach * reach;
   for (const unit of game.world.units) {

@@ -12,7 +12,7 @@ import { type GameMap, ROAD_PERIOD, ROAD_WIDTH, isBlocked, isRoad, nearestWalkab
 import { generateMap } from './mapGen.ts';
 import { ONE, dist, normalize } from './math.ts';
 import { makeZones, setupMission } from './mission.ts';
-import { nextInt, seedRng } from './rng.ts';
+import { nextInt, seedRng, STREAM_SALTS } from './rng.ts';
 import { AGENT, AGENT_RADIUS, AGENT_SPEED, CALM, CIVILIAN, CIV_RADIUS, CIV_SPEED, HOSTILE, type Unit } from './unit.ts';
 import { parkedFromMap, spawnTraffic } from './vehicle.ts';
 import { makeVision } from './vision.ts';
@@ -197,7 +197,7 @@ export function createWorld(options: WorldOptions): World {
     stats: { pathsThisTick: 0, pathsTotal: 0 },
     vehicles: [],
     nextVehicle: 1,
-    trng: seedRng((opts.seed ^ 0x7a4ff1c) >>> 0),
+    trng: seedRng((opts.seed ^ STREAM_SALTS.traffic) >>> 0),
     heat: [],
     zones: [],
     wantedPts: 0,

@@ -16,7 +16,10 @@ export const RULES = 'themes/starter/rules';
  *  lattice that traffic, transit, police posts and hideouts are all laid on), the game-speed
  *  choices, per-tick work budgets that exist for speed rather than for game design, sampling
  *  steps, hash mixers and how long records are kept for the drawing. */
-const ENGINE_NAMES = new Set(['TICK_HZ', 'TICK_MS', 'TILE', 'ONE', 'VISION_EVERY', 'STAT_KEYS', 'SPEEDS', 'ROAD_PERIOD', 'ROAD_WIDTH', 'SHOT_KEEP', 'TOPUP_LOOK_EVERY', 'STAGGER_MIX', 'WALL_LOOK', 'ROLL_STEP', 'FACING_MIN', 'PATH_BUDGET', 'STUCK', 'SLOT_SEARCH', 'ONCE_A_SECOND', 'TWICE_A_SECOND', 'DOUBLE_MS', 'DOUBLE_M', 'PATROL_TRIES', 'POLICE_TRIES', 'POLICE_LOOK_EVERY', 'WALKABLE_TRIES', 'CAR_TRIES']);
+const ENGINE_NAMES = new Set(['TICK_HZ', 'TICK_MS', 'TILE', 'ONE', 'VISION_EVERY', 'STAT_KEYS', 'SPEEDS', 'ROAD_PERIOD', 'ROAD_WIDTH', 'SHOT_KEEP', 'TOPUP_LOOK_EVERY', 'STAGGER_MIX', 'WALL_LOOK', 'ROLL_STEP', 'FACING_MIN', 'PATH_BUDGET', 'STUCK', 'SLOT_SEARCH', 'ONCE_A_SECOND', 'TWICE_A_SECOND', 'DOUBLE_MS', 'DOUBLE_M', 'PATROL_TRIES', 'POLICE_TRIES', 'POLICE_LOOK_EVERY', 'WALKABLE_TRIES', 'CAR_TRIES', 'STREAM_SALTS',
+  // the client's own controls, render and sound budgets, and the animation lab's test rigs
+  'TARGET_GROUP', 'JUMP_MAX_DIST', 'EDGE_MARGIN_PX', 'PICK_PX', 'PICK_HEIGHT', 'CAR_TOP', 'HOSTILE_PICK', 'PITCH_MIN', 'PITCH_MAX', 'PITCH_ISO', 'DIST_MIN', 'DIST_MAX', 'FIGHT_OVER', 'SPOT_RADIUS', 'MAX_VOICES', 'MAX_LIVE', 'MAX_BODIES', 'TRACER_LIGHTS', 'SHADOW_HALF_PER_METRE', 'SHADOW_HALF_MIN', 'SHADOW_HALF_MAX', 'SEE_THROUGH_MIN_HEIGHT', 'FIGHT_RANGE', 'TIMER_PX_PER_SECOND', 'MOUSE_HOLD_MS', 'TALL_RISE', 'POST_DISTANCE', 'CORNER_ANGLES', 'LONGEST_SIDE', 'BOX_MUZZLE_OUT', 'BOX_MUZZLE_UP', 'PING_PERIOD',
+]);
 /** Name shapes that belong to the engine (work budgets per tick). */
 const ENGINE_PATTERNS = [/_PER_TICK$/];
 

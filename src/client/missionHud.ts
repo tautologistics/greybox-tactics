@@ -13,6 +13,9 @@ import { $ } from './dom.ts';
 import { setPaused } from './controls.ts';
 import { intelShown } from './visibility.ts';
 
+/** Jumping to the objective keeps the zoom, but no further out than this (m). */
+const JUMP_MAX_DIST = 50;
+
 /** Where the current objective is, in metres: the target (if in sight, else its post), then extraction. */
 export function objectiveAt(): [number, number] | null {
   const ms = game.world.mission;
@@ -28,7 +31,7 @@ export function objectiveAt(): [number, number] | null {
 export function jumpToObjective(): void {
   const objective = objectiveAt();
   if (!objective) return toast('No mission in this city');
-  jumpCameraTo(objective[0], objective[1], Math.min(rig.target.dist, 50));
+  jumpCameraTo(objective[0], objective[1], Math.min(rig.target.dist, JUMP_MAX_DIST));
 }
 
 export function updateObjective(): void {
