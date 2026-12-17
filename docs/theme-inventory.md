@@ -366,7 +366,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 07-play | 440 | hard-coded | `BOX_MUZZLE_OUT`, `BOX_MUZZLE_UP` | src/client/view/shots.ts | A shooter drawn as a plain box (beyond the animated figures' limit) has no gun drawn, so its shots start 0.6 m out toward the target and 1.4 m abov... | theme |
 | 07-play | 463 | hard-coded | `finishPointer` | src/client/pointerInput.ts | Pick radius 18 px with a mouse, 34 px on touch, measured to the agent's projected position 0.45 m above where it stands ( | theme |
 | 07-play | 503 | hard-coded | `CAR_TOP` | src/client/orders.ts | A tap on (or within 1.6 m of) a visible gang member or officer throws at that person's feet; otherwise at the first thing under the pointer: a buil... | theme |
-| 07-play | 506 | hard-coded | `REACH_COLOURS`, `REACH_BAND`, `REACH_OPACITY` | - | Its colour is a light tint of that kind's body colour ( | theme |
+| 07-play | 506 | hard-coded | `AIM_COLOURS` | - | Colour: a light tint of that kind's body colour ( | theme |
 | 07-play | 511 | hard-coded | `TIMER_PX_PER_SECOND` | src/client/orders.ts | A vertical meter stands on the press, 4 px tall for every second up to the most (60 s, so 240 px; | theme |
 | 07-play | 519 | hard-coded | `MOUSE_HOLD_MS` | src/client/pointerInput.ts | Mouse: hold the left button still for 350 ms ( | theme |
 | 07-play | 529 | hard-coded | `hostileNear` | src/client/orders.ts | The pick reach is 1.6 m from the tap point ( | theme |

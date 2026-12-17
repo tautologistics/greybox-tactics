@@ -102,6 +102,8 @@ export const game = {
   ctrlOrder: false as boolean,
   mouseX: 0 as number,
   mouseY: 0 as number,
+  /** A finger down on the map while a grenade is armed (screen px), for the throw line; null for none. */
+  aimTouch: null as { x: number; y: number } | null,
   labelClock: 0 as number,
   skyMap: null as { m: unknown; nx: number; ny: number; top: Float32Array } | null,
   lastT: performance.now() as number,

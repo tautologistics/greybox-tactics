@@ -301,6 +301,7 @@ export function setupPointerInput(): void {
     const pointer: Ptr = { x: event.clientX, y: event.clientY, x0: event.clientX, y0: event.clientY, t0: performance.now(), type: event.pointerType };
     ptrs.set(event.pointerId, pointer);
     rig.vx = rig.vz = 0;
+    if (event.pointerType !== 'mouse' && game.throwArmed) game.aimTouch = { x: event.clientX, y: event.clientY };
 
     if (event.pointerType === 'mouse') {
       game.boxAdd = event.shiftKey;
@@ -387,6 +388,7 @@ export function setupPointerInput(): void {
     }
     const pointer = ptrs.get(event.pointerId);
     if (!pointer) return;
+    if (event.pointerType !== 'mouse' && game.aimTouch) game.aimTouch = { x: event.clientX, y: event.clientY };
     // the button came up where we never heard it (a Mac's Ctrl+click menu can swallow the release):
     // finish the order there rather than leave it stuck to the pointer
     if (pointer.type === 'mouse' && event.buttons === 0 && (game.mode === 'rightPending' || game.mode === 'facing')) {
@@ -470,8 +472,12 @@ export function setupPointerInput(): void {
       }
     }
   });
-  canvas.addEventListener('pointerup', (event) => finishPointer(event, false));
+  canvas.addEventListener('pointerup', (event) => {
+    if (event.pointerType !== 'mouse') game.aimTouch = null;
+    finishPointer(event, false);
+  });
   canvas.addEventListener('pointercancel', (event) => {
+    if (event.pointerType !== 'mouse') game.aimTouch = null;
     // a mouse order in progress survives the browser cancelling the pointer (a Mac's Ctrl+click
     // menu can): it finishes when the button is seen up again
     if (event.pointerType === 'mouse' && (game.mode === 'rightPending' || game.mode === 'facing')) return;

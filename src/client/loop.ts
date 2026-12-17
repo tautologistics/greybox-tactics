@@ -15,7 +15,7 @@ import { EVENT_KINDS } from '#theme/content/events.ts';
 import type { SirenSrc } from './sound.ts';
 import { snapshotPrev, watchMission, updateObjective } from './missionHud.ts';
 import { syncRange } from './worldSetup.ts';
-import { syncDetonateBtn, syncHoldBtn } from './orders.ts';
+import { syncDetonateBtn, syncHoldBtn, throwPointAt } from './orders.ts';
 import { keyboardCamera } from './keyboard.ts';
 import { selectionAimPoint, agentList } from './selection.ts';
 import { drawOverlays, updatePuck } from './overlays.ts';
@@ -240,7 +240,8 @@ export function runFrame(now: number): void {
   scene.syncVehicles(game.prevCars, alpha, selected);
   scene.syncTransit(alpha, selected);
   scene.updateDuties(selected, game.dutyPreview);
-  scene.syncThrowReach(game.prev, alpha, selected, game.throwArmed);
+  const aimAt = game.aimTouch ?? (game.mouseIn ? { x: game.mouseX, y: game.mouseY } : null);
+  scene.syncThrowAim(game.prev, alpha, selected, game.throwArmed, aimAt && game.throwArmed ? throwPointAt(aimAt.x, aimAt.y) : null);
   scene.updateIncidents();
   scene.render(rig.camera, dt, now / 1000);
   drawOverlays(alpha);

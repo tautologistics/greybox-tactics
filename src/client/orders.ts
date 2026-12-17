@@ -3,6 +3,7 @@
 // formation, facing and waypoints, attack, stance, location duties (fire here,
 // guard, patrol), hold and stop. Each becomes a sim command through issue().
 
+import * as THREE from 'three';
 import { rig, selected, SPACINGS, scene } from './stage.ts';
 import { roofTop } from './height.ts';
 import { game } from './state.ts';
@@ -298,6 +299,18 @@ export function armThrow(kind: number): void {
   refreshButtons();
   const where = kind === TIMED_ARMED ? 'to plant it, or press and drag up to set its timer' : kind >= PLANTED_FROM ? 'to plant it' : 'it should land, or a wall or car to throw it at';
   toast(game.throwArmed ? `${THROW_NAMES[kind]}: tap where ${where}` : `${THROW_NAMES[kind]} cancelled`);
+}
+
+/** Where a tap at screen (sx, sy) would aim the armed grenade or sticky bomb, scene metres:
+ *  the point under the pointer as orderAt finds it, or the feet of a gang member or officer
+ *  within reach of it, as giveThrow throws. Null when nothing is armed or under it. */
+export function throwPointAt(sx: number, sy: number): THREE.Vector3 | null {
+  if (!game.throwArmed || game.throwArmed >= PLANTED_FROM) return null;
+  const point = orderAt(sx, sy);
+  if (!point) return null;
+  const hostile = hostileNear(point.x, point.z);
+  const target = hostile !== null ? unitById(game.world, hostile) : undefined;
+  return target ? new THREE.Vector3(mm(target.x), 0, mm(target.y)) : point;
 }
 
 /** Throw the armed grenade at (x, z) metres (at a gang member's feet if one is tapped), or
