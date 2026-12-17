@@ -3,7 +3,7 @@
 // police, all drawn from the seeded random stream so a seed always makes the
 // same city.
 
-import { AGENT_BUILDS } from '#theme/content/agents.ts';
+import { AGENT_BUILDS, MAX_AGENTS } from '#theme/content/agents.ts';
 import { CHARGE, DEFAULT_STANCE, FLASH, STANCES, GRENADE, LOOKOUT, PACE, SMOKE, STICKY, TRIP } from '#theme/content/combat.ts';
 import { refreshVision } from './awareness.ts';
 import { applyBuild, equipNextWeapon, fullMags } from './loadout.ts';
@@ -159,7 +159,7 @@ export function createWorld(options: WorldOptions): World {
     mission: options.mission ?? false,
     level: Math.max(0, Math.min(99, Math.floor(options.level ?? 0))),
     lookouts: options.lookouts ?? false,
-    squad: (options.squad ?? []).filter((member) => AGENT_BUILDS[member.build]).slice(0, 12),
+    squad: (options.squad ?? []).filter((member) => AGENT_BUILDS[member.build]).slice(0, MAX_AGENTS),
     traffic: Math.max(0, Math.min(200, options.traffic ?? 0)),
     arrivals: options.arrivals ?? false,
     ems: options.ems ?? false,

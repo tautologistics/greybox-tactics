@@ -16,7 +16,7 @@ export const RULES = 'themes/starter/rules';
  *  lattice that traffic, transit, police posts and hideouts are all laid on), the game-speed
  *  choices, per-tick work budgets that exist for speed rather than for game design, sampling
  *  steps, hash mixers and how long records are kept for the drawing. */
-const ENGINE_NAMES = new Set(['TICK_HZ', 'TICK_MS', 'TILE', 'ONE', 'VISION_EVERY', 'STAT_KEYS', 'SPEEDS', 'ROAD_PERIOD', 'ROAD_WIDTH', 'SHOT_KEEP', 'TOPUP_LOOK_EVERY', 'STAGGER_MIX', 'WALL_LOOK', 'ROLL_STEP']);
+const ENGINE_NAMES = new Set(['TICK_HZ', 'TICK_MS', 'TILE', 'ONE', 'VISION_EVERY', 'STAT_KEYS', 'SPEEDS', 'ROAD_PERIOD', 'ROAD_WIDTH', 'SHOT_KEEP', 'TOPUP_LOOK_EVERY', 'STAGGER_MIX', 'WALL_LOOK', 'ROLL_STEP', 'FACING_MIN', 'PATH_BUDGET', 'STUCK', 'SLOT_SEARCH', 'ONCE_A_SECOND', 'TWICE_A_SECOND', 'DOUBLE_MS', 'DOUBLE_M']);
 /** Name shapes that belong to the engine (work budgets per tick). */
 const ENGINE_PATTERNS = [/_PER_TICK$/];
 

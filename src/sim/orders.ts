@@ -3,7 +3,7 @@
 // attack, duty, loot, stance, grenades, placing test units) and the issue() entry point
 // that logs every command for replay.
 
-import { DUTY, PICKUP_REACH } from '#theme/content/combat.ts';
+import { DUTY, DUTY_RING, PICKUP_REACH } from '#theme/content/combat.ts';
 import { PAINT_POLICE, PLACED_CAR_FROM, VEHICLE } from '#theme/content/vehicles.ts';
 import { addEvent } from './civilians.ts';
 import type { Command, DutyCmd, HoldCmd, LootCmd, PlaceCmd } from './commands.ts';
@@ -321,7 +321,7 @@ export function applyDuty(world: World, cmd: DutyCmd): void {
       stopHere(other);
     } else if (cmd.duty === DUTY_GUARD) {
       // the first holds the spot, the rest stand round it
-      const [px, py] = i === 0 ? ringPoint(world, cmd.x, cmd.y, 0, 0) : ringPoint(world, cmd.x, cmd.y, i - 1, 1600);
+      const [px, py] = i === 0 ? ringPoint(world, cmd.x, cmd.y, 0, 0) : ringPoint(world, cmd.x, cmd.y, i - 1, DUTY_RING);
       other.dutyX = px;
       other.dutyY = py;
       other.dutyR = cmd.r || DUTY.guardRadius;

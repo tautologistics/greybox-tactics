@@ -11,6 +11,7 @@ import { slotOffsets, unitById, vehicleById } from '../sim/index.ts';
 import { previewFor, orderAt, inMap, wantQueue, orderMove, dutyDefaultR, giveDuty, DUTY_MIN_R, DUTY_MAX_R, giveThrow, TIMED_ARMED, TIMER_PX_PER_SECOND, timerForDrag, timerLimits, pickedUnreachable } from './orders.ts';
 import { toast } from './status.ts';
 import { CHARGE } from '#theme/content/combat.ts';
+import { FORMATION } from '#theme/content/movement.ts';
 import { TICK_HZ } from '../sim/index.ts';
 import { rangePlace } from './worldSetup.ts';
 import { pickAgent, toggleSelected, setSelection, withGroup, focusSelection, selectInRect } from './selection.ts';
@@ -77,11 +78,11 @@ export function facingFrom(x: number, y: number): [number, number] | undefined {
 /** A long facing drag also sets the frontage: the arrow reaches the end of the
  *  line, so the width is twice the drag. Short drags keep the spacing setting. */
 export function spacingForDrag(len: number): number | null {
-  if (len < 2.5 || selected.size < 2) return null;
+  if (len < FORMATION.dragFrom || selected.size < 2) return null;
   const offs = slotOffsets(game.formation, selected.size, 1000);
   const units = (Math.max(...offs.map((offset) => offset.right)) - Math.min(...offs.map((offset) => offset.right))) / 1000;
   if (units <= 0) return null;
-  return Math.max(700, Math.min(6000, Math.round((2 * len * 1000) / units)));
+  return Math.max(FORMATION.dragMin, Math.min(FORMATION.dragMax, Math.round((2 * len * 1000) / units)));
 }
 
 export function updateFacingPreview(x: number, y: number): void {

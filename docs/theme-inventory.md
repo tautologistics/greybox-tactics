@@ -4,13 +4,14 @@ Phase 1 of the engine/theme split (plan: engine-theme-split.md in the project fi
 
 Rule of thumb used: units of measure, the clock, the grid and per-tick work budgets are engine. Every design number (speeds, ranges, damage, timers, odds, counts, names, colours) is theme.
 
-## Content, animation and look values (themes/starter/content, themes/starter/animation, themes/starter/look): 141 exports, 1315 numbers
+## Content, animation and look values (themes/starter/content, themes/starter/animation, themes/starter/look): 153 exports, 1346 numbers
 
-140 theme, 1 engine. The engine has no values of its own: the build loads a theme, the starter by default. The ones tagged engine are candidates to move back into engine code.
+152 theme, 1 engine. The engine has no values of its own: the build loads a theme, the starter by default. The ones tagged engine are candidates to move back into engine code.
 
 | Export | File | Shape | Numbers | Tag |
 |---|---|---|---|---|
 | `AGENT_BUILDS` | themes/starter/content/agents.ts | list of 4 | 26 | theme |
+| `MAX_AGENTS` | themes/starter/content/agents.ts | number | 1 | theme |
 | `STAT_EFFECT` | themes/starter/content/agents.ts | 8 fields | 8 | theme |
 | `STAT_KEYS` | themes/starter/content/agents.ts | list of 5 | 0 | engine |
 | `STAT_LABELS` | themes/starter/content/agents.ts | 5 fields | 0 | theme |
@@ -31,6 +32,10 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `DEFAULT_STANCE` | themes/starter/content/combat.ts | number | 1 | theme |
 | `DROP_SPACING` | themes/starter/content/combat.ts | number | 1 | theme |
 | `DUTY` | themes/starter/content/combat.ts | 6 fields | 6 | theme |
+| `DUTY_MAX_R` | themes/starter/content/combat.ts | number | 1 | theme |
+| `DUTY_MIN_R` | themes/starter/content/combat.ts | number | 1 | theme |
+| `DUTY_REACH` | themes/starter/content/combat.ts | 2 fields | 2 | theme |
+| `DUTY_RING` | themes/starter/content/combat.ts | number | 1 | theme |
 | `ENEMY_RAMP` | themes/starter/content/combat.ts | 5 fields | 5 | theme |
 | `EXTRACT_RADIUS` | themes/starter/content/combat.ts | number | 1 | theme |
 | `FIGHT_PACE` | themes/starter/content/combat.ts | 8 fields | 8 | theme |
@@ -43,6 +48,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `HEIGHT` | themes/starter/content/combat.ts | 9 fields | 9 | theme |
 | `HOSTILES_SEEK_COVER` | themes/starter/content/combat.ts | boolean | 0 | theme |
 | `LOOKOUT` | themes/starter/content/combat.ts | 6 fields | 6 | theme |
+| `LOOT_PICK` | themes/starter/content/combat.ts | 7 fields | 7 | theme |
 | `MAX_CHANCE` | themes/starter/content/combat.ts | number | 1 | theme |
 | `MIN_CHANCE` | themes/starter/content/combat.ts | number | 1 | theme |
 | `MISS` | themes/starter/content/combat.ts | 2 fields | 2 | theme |
@@ -61,6 +67,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `REACTION` | themes/starter/content/combat.ts | 2 fields | 2 | theme |
 | `REPICK_TICKS` | themes/starter/content/combat.ts | number | 1 | theme |
 | `SMOKE` | themes/starter/content/combat.ts | 6 fields | 6 | theme |
+| `SPOT_TAKEN` | themes/starter/content/combat.ts | number | 1 | theme |
 | `SQUAD_LINK` | themes/starter/content/combat.ts | 3 fields | 3 | theme |
 | `STANCES` | themes/starter/content/combat.ts | list of 3 | 15 | theme |
 | `STICKY` | themes/starter/content/combat.ts | 4 fields | 4 | theme |
@@ -84,12 +91,16 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `AGENT_RADIUS` | themes/starter/content/movement.ts | number | 1 | theme |
 | `AGENT_SPEED` | themes/starter/content/movement.ts | number | 1 | theme |
 | `AGENT_WALK` | themes/starter/content/movement.ts | number | 1 | theme |
+| `ARRIVE_MIN_PACE` | themes/starter/content/movement.ts | number | 1 | theme |
 | `CIV_RADIUS` | themes/starter/content/movement.ts | number | 1 | theme |
 | `CIV_RUN` | themes/starter/content/movement.ts | number | 1 | theme |
 | `CIV_SPEED` | themes/starter/content/movement.ts | number | 1 | theme |
 | `CLIMB` | themes/starter/content/movement.ts | number | 1 | theme |
+| `FORMATION` | themes/starter/content/movement.ts | 6 fields | 8 | theme |
 | `SPEED_RAMP` | themes/starter/content/movement.ts | 2 fields | 2 | theme |
 | `TURNS` | themes/starter/content/movement.ts | 7 fields | 7 | theme |
+| `TURN_LOOK` | themes/starter/content/movement.ts | number | 1 | theme |
+| `TURN_STRETCH` | themes/starter/content/movement.ts | number | 1 | theme |
 | `EMS` | themes/starter/content/vehicles.ts | 13 fields | 13 | theme |
 | `GANG_BACKUP` | themes/starter/content/vehicles.ts | 3 fields | 3 | theme |
 | `PAINT_AMBULANCE` | themes/starter/content/vehicles.ts | number | 1 | theme |
@@ -136,6 +147,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `UNDERHAND` | themes/starter/animation/throw.ts | 6 fields | 68 | theme |
 | `CITY_COLOURS` | themes/starter/look/city.ts | 13 fields | 47 | theme |
 | `BLAST_COLOURS` | themes/starter/look/effects.ts | 4 fields | 6 | theme |
+| `DROP_LOOK` | themes/starter/look/effects.ts | 6 fields | 6 | theme |
 | `EXPLOSIVE_COLOURS` | themes/starter/look/effects.ts | 11 fields | 11 | theme |
 | `HIT_MARKS` | themes/starter/look/effects.ts | 3 fields | 9 | theme |
 | `MUZZLE_FLASH` | themes/starter/look/effects.ts | 3 fields | 7 | theme |
@@ -152,9 +164,9 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `CAR_COLOURS` | themes/starter/look/vehicles.ts | 10 fields | 22 | theme |
 | `TRAIN_COLOURS` | themes/starter/look/vehicles.ts | 6 fields | 6 | theme |
 
-## Hard-coded and fixed values in the rules book: 312 marks
+## Hard-coded and fixed values in the rules book: 313 marks
 
-295 theme, 17 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
+290 theme, 23 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
 
 | Chapter | Line | Mark | Names | Where | Rule (start of sentence) | Tag |
 |---|---|---|---|---|---|---|
@@ -201,40 +213,41 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 02-agents | 29 | fixed | - | - | Health is the agent unit type's base health, 100 ( | theme |
 | 02-agents | 32 | fixed | `VIEW_TILES` | - | The fog-of-war view radius is 28 tiles ( | theme |
 | 02-agents | 33 | fixed | - | - | An agent without a build (one added with Settings > Add agent, or a world made without a squad list, as in most tests) is an ordinary operative: 10... | theme |
-| 02-agents | 34 | hard-coded | `createWorld` | src/sim/spawning.ts | At most 12 agents ( | theme |
+| 02-agents | 34 | fixed | `MAX_AGENTS` | - | At most 12 agents ( | theme |
 | 02-agents | 35 | fixed | `DEFAULT_STANCE` | - | Every agent starts in Engage stance ( | theme |
 | 02-agents | 44 | fixed | `CARRY_MAX` | - | Up to 4 weapons ( | theme |
 | 02-agents | 49 | fixed | `AGENT_SPEED` | - | Full running speed is 4.4 m/s (220 mm per tick, | theme |
 | 02-agents | 51 | fixed | `STAT_EFFECT.loadFree` | - | Load slows an agent only past 50 % of its capacity ( | theme |
 | 02-agents | 51 | fixed | `STAT_EFFECT.loadSlowest` | - | From there the percentage is cut in a straight line, down to 75 % of itself at full capacity ( | theme |
 | 02-agents | 53 | fixed | `AGENT_WALK` | - | An agent set to walk (section 2.4) goes no faster than 1.4 m/s (70 mm per tick, | theme |
-| 02-agents | 127 | hard-coded | `planMove` | src/sim/movement.ts | If that average is within 0.5 m of the centre, the first agent's current facing is kept ( | theme |
-| 02-agents | 139 | hard-coded | `legalizeSlots` | src/sim/formation.ts | Making slots legal ( | theme |
+| 02-agents | 127 | hard-coded | `FACING_MIN` | src/sim/movement.ts | If that average is within 0.5 m of the centre, the first agent's current facing is kept ( | engine |
+| 02-agents | 139 | hard-coded | `SLOT_SEARCH` | src/sim/formation.ts | Making slots legal (src/sim/formation.ts, legalizeSlots; search size | engine |
+| 02-agents | 139 | fixed | `FORMATION.slotGap`, `FORMATION.slotGapPct` | - | Making slots legal (src/sim/formation.ts, legalizeSlots; search size **hard-coded** `SLOT_SEARCH` (src/sim/formation.ts): an engine work budget; se... | theme |
 | 02-agents | 141 | fixed | `AGENT_RADIUS` | - | Minimum separation between slots is max(0.85 m, 0.8 x spacing) for agents (twice the widest unit radius plus 0.15 m; agents are 0.35 m in radius, | theme |
-| 02-agents | 147 | hard-coded | `SPACINGS` | src/client/stage.ts | Spacing: 1, 1.5 or 2.2 m, default 1.5 m, G cycles ( | theme |
-| 02-agents | 148 | hard-coded | `spacingForDrag` | src/client/pointerInput.ts | A facing drag longer than 2.5 m with two or more agents selected also sets the spacing, so the formation's frontage is twice the drag, clamped to 0... | theme |
-| 02-agents | 150 | hard-coded | `DOUBLE_MS` | src/client/orders.ts | A second move order within 0.4 s and 1.5 m of the last (a double-click or double tap) is not a new order but the hurry order ( | theme |
-| 02-agents | 163 | hard-coded | `paceToArriveTogether` | src/sim/movement.ts | Every tick, each agent in the group that is walking and not held sets its speed to the remaining distance divided by the ticks left, between 0.8 m/... | theme |
+| 02-agents | 147 | fixed | `FORMATION.spacings` | - | Spacing: 1, 1.5 or 2.2 m, default 1.5 m, G cycles ( | theme |
+| 02-agents | 148 | fixed | `FORMATION.dragFrom`, `FORMATION.dragMin`, `FORMATION.dragMax` | - | A facing drag longer than 2.5 m with two or more agents selected also sets the spacing, so the formation's frontage is twice the drag, clamped to 0... | theme |
+| 02-agents | 150 | hard-coded | `DOUBLE_MS`, `DOUBLE_M` | src/client/orders.ts | A second move order within 0.4 s and 1.5 m of the last (a double-click or double tap) is not a new order but the hurry order ( | engine |
+| 02-agents | 163 | fixed | `ARRIVE_MIN_PACE` | - | Every tick, each agent in the group that is walking and not held sets its speed to the remaining distance divided by the ticks left, between 0.8 m/... | theme |
 | 02-agents | 176 | fixed | `CLIMB` | - | A stair landing links the ground and its roof at a cost of 40, the same as about 4 m of walking ( | theme |
-| 02-agents | 177 | hard-coded | `routeUnit` | src/sim/movement.ts | Path budget: the search gives up after expanding 40,000 tiles for agents, gangs and police (4,000 for civilians) ( | theme |
-| 02-agents | 180 | hard-coded | `CIV_PATHS_PER_TICK` | src/sim/tick.ts | The per-tick route budget limits only civilians (3 wander routes, plus 6 for reactions, per tick; | engine |
-| 02-agents | 196 | hard-coded | `TURN_STRETCH` | - | A sharp corner is a waypoint on the route, not its last point and not a hold point, where the route turns further than `TURNS.pivotOver` (140°), bo... | theme |
-| 02-agents | 197 | hard-coded | `TURN_LOOK` | - | A new route (a new order, a regroup, a chase) whose way 1.5 m ahead ( | theme |
-| 02-agents | 222 | hard-coded | `checkProgress` | src/sim/movement.ts | Stuck walkers ( | theme |
+| 02-agents | 177 | hard-coded | `PATH_BUDGET` | src/sim/movement.ts | Path budget: the search gives up after expanding 40,000 tiles for agents, gangs and police (4,000 for civilians) ( | engine |
+| 02-agents | 180 | hard-coded | `CIV_PATHS_PER_TICK`, `REACT_PATHS_PER_TICK` | src/sim/tick.ts | The per-tick route budget limits only civilians (3 wander routes, plus 6 for reactions, per tick; | engine |
+| 02-agents | 196 | fixed | `TURN_STRETCH` | - | A sharp corner is a waypoint on the route, not its last point and not a hold point, where the route turns further than `TURNS.pivotOver` (140°), bo... | theme |
+| 02-agents | 197 | fixed | `TURN_LOOK` | - | A new route (a new order, a regroup, a chase) whose way 1.5 m ahead ( | theme |
+| 02-agents | 222 | hard-coded | `STUCK` | src/sim/movement.ts | Stuck walkers ( | engine |
 | 02-agents | 277 | fixed | `STANCES.fireAtWill` | - | / fireAtWill / fires at enemies on its own; false holds fire even when shot at / no / yes / yes / | theme |
 | 02-agents | 278 | fixed | `STANCES.chase` | - | / chase / goes after enemies: closes on gang members the squad sees when idle, and bounds toward a target beyond its gun's best range / no / no / y... | theme |
 | 02-agents | 279 | fixed | `STANCES.seekCover` | - | / seekCover / in a fight, steps into nearby cover when standing in the open / no / yes / yes / | theme |
 | 02-agents | 282 | fixed | `STANCES.carry` | - | / carry / how the gun is carried at rest, and so how long before a first shot (chapter 3, Bringing a gun to bear) / put away / low ready / up / | theme |
-| 02-agents | 320 | hard-coded | `DUTY_MIN_R` | src/client/orders.ts | The client always sends a radius: a press and drag sets 2 to 40 m ( | theme |
-| 02-agents | 330 | hard-coded | `applyDuty` | src/sim/orders.ts | On giving: the first agent's post is the walkable tile at the point; each other agent's is one of eight points 1.6 m round it, an eighth of a turn ... | theme |
-| 02-agents | 334 | hard-coded | `dutyThink` | src/sim/squad.ts | With nobody to go after: if more than 1.5 m from its guard point ( | theme |
-| 02-agents | 340 | hard-coded | `dutyThink` | src/sim/squad.ts | Walking on: 3 s after the last fight (**tunable** `DUTY.resume`, Tuning > Agents > Location orders > "Patrol: walks on after"), checked four times ... | theme |
-| 02-agents | 350 | hard-coded | `dropWeapons` | src/sim/loadout.ts | The first lands where the body lies, the others 0.45 m off it, one along each direction of the two map axes ( | theme |
-| 02-agents | 352 | hard-coded | - | - | It is drawn about 0.7 m long, enlarged up to 3 times life but never shrunk ( | theme |
+| 02-agents | 320 | fixed | `DUTY_MIN_R`, `DUTY_MAX_R` | - | The client always sends a radius: a press and drag sets 2 to 40 m ( | theme |
+| 02-agents | 330 | fixed | `DUTY_RING` | - | On giving: the first agent's post is the walkable tile at the point; each other agent's is one of eight points 1.6 m round it, an eighth of a turn ... | theme |
+| 02-agents | 334 | fixed | `DUTY_REACH.home` | - | With nobody to go after: if more than 1.5 m from its guard point ( | theme |
+| 02-agents | 340 | fixed | `DUTY_REACH.point` | - | Walking on: 3 s after the last fight (**tunable** `DUTY.resume`, Tuning > Agents > Location orders > "Patrol: walks on after"), checked four times ... | theme |
+| 02-agents | 350 | fixed | `DROP_SPACING` | - | The first lands where the body lies, the others 0.45 m off it, one along each direction of the two map axes ( | theme |
+| 02-agents | 352 | fixed | `DROP_LOOK` | - | It is drawn about 0.7 m long, enlarged up to 3 times life but never shrunk ( | theme |
 | 02-agents | 358 | fixed | `PICKUP_REACH` | - | Each tick, after combat, for each living agent on foot, every gun within 1.2 m ( | theme |
-| 02-agents | 373 | hard-coded | `suitability` | src/client/lootPanel.ts | Suitability, in order of weight: the gun fills a range band the agent has nothing in (under 13 m, 13 to 25 m, over 25 m of range), then long guns t... | theme |
-| 02-agents | 397 | hard-coded | - | src/sim/squad.ts | Several steps only run on the agent's own staggered slot: "once a second" means when (tick + agent id) is a multiple of 20, "twice a second" a mult... | theme |
-| 02-agents | 425 | hard-coded | `spotTaken` | src/sim/cover.ts | A spot counts as taken if any other living non-civilian stands within 0.8 m of it, or is walking to a goal within 0.8 m of it ( | theme |
+| 02-agents | 373 | fixed | `LOOT_PICK` | - | Suitability, in order of weight: the gun fills a range band the agent has nothing in (under 13 m, 13 to 25 m, over 25 m of range), then long guns t... | theme |
+| 02-agents | 397 | hard-coded | `ONCE_A_SECOND`, `TWICE_A_SECOND` | src/sim/unit.ts | Several steps only run on the agent's own staggered slot: "once a second" means when (tick + agent id) is a multiple of 20, "twice a second" a mult... | engine |
+| 02-agents | 425 | fixed | `SPOT_TAKEN` | - | A spot counts as taken if any other living non-civilian stands within 0.8 m of it, or is walking to a goal within 0.8 m of it ( | theme |
 | 02-agents | 429 | fixed | `COVER_SEEK_TILES` | - | Looks at every walkable tile within 4 tiles each way ( | theme |
 | 02-agents | 443 | fixed | `ADVANCE_TILES` | - | Looks at every walkable tile within 6 tiles each way ( | theme |
 | 03-combat | 13 | hard-coded | `SHOT_KEEP` | src/sim/fighting.ts | Shot records older than 6 ticks (0.3 s) are dropped ( | engine |

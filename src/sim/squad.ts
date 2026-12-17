@@ -3,7 +3,7 @@
 // returning fire, taking cover, helping a squadmate who is in a fight, closing
 // in (Pursue stance), and going back to their post once a fight is over.
 
-import { BACK_TO_POST, DUTY, HEIGHT, SQUAD_LINK, STANCES } from '#theme/content/combat.ts';
+import { BACK_TO_POST, DUTY, DUTY_REACH, HEIGHT, SQUAD_LINK, STANCES } from '#theme/content/combat.ts';
 import { squadSees } from './awareness.ts';
 import { advanceOn, rangeAt, rushIn, seekCover, seekShot } from './cover.ts';
 import { chasePoint } from './gangs.ts';
@@ -15,7 +15,7 @@ import { inZone } from './mission.ts';
 import { ringPoint } from './orders.ts';
 import { boardThink, railThink, stopHere } from './riding.ts';
 import { unitById } from './spawning.ts';
-import { AGENT, DUTY_FIRE, DUTY_GUARD, DUTY_PATROL, HOSTILE, setPost, type Unit } from './unit.ts';
+import { AGENT, DUTY_FIRE, DUTY_GUARD, DUTY_PATROL, HOSTILE, setPost, type Unit, ONCE_A_SECOND, TWICE_A_SECOND } from './unit.ts';
 import type { World } from './worldState.ts';
 import { charges } from './nerve.ts';
 
@@ -42,7 +42,7 @@ export function dutyThink(world: World, unit: Unit): boolean {
     if (ok) {
       if (unit.moving && unit.chasing) stopHere(unit);
       unit.chasing = 0;
-    } else if (!unit.moving && (world.tick + unit.id) % 20 === 0) chasePoint(world, unit, unit.dutyX, unit.dutyY);
+    } else if (!unit.moving && (world.tick + unit.id) % ONCE_A_SECOND === 0) chasePoint(world, unit, unit.dutyX, unit.dutyY);
     return true;
   }
   if (unit.duty === DUTY_GUARD) {
@@ -53,7 +53,7 @@ export function dutyThink(world: World, unit: Unit): boolean {
       return true;
     }
     const away = dist(unit.x, unit.y, unit.dutyX, unit.dutyY);
-    if ((world.tick + unit.id) % 10 !== 0) return true;
+    if ((world.tick + unit.id) % TWICE_A_SECOND !== 0) return true;
     if (away <= unit.dutyR + DUTY.leash) {
       // go after the nearest enemy in the guarded area that you can see
       let best: Unit | null = null;
@@ -72,7 +72,7 @@ export function dutyThink(world: World, unit: Unit): boolean {
       }
     }
     // nothing to fight: back to the post
-    if (away > 1500 && (!unit.moving || unit.chasing)) {
+    if (away > DUTY_REACH.home && (!unit.moving || unit.chasing)) {
       chasePoint(world, unit, unit.dutyX, unit.dutyY);
       unit.chasing = 0;
     }
@@ -88,7 +88,7 @@ export function dutyThink(world: World, unit: Unit): boolean {
     if (unit.moving || world.tick - unit.dutyT < DUTY.resume || (world.tick + unit.id) % 5 !== 0) return true;
     const [cx, cy] = ringPoint(world, unit.dutyX, unit.dutyY, unit.dutyLeg, unit.dutyR);
     // at (or stuck short of) the current point: on to the next one
-    if (dist(unit.x, unit.y, cx, cy) < 2500 || unit.dutyT === -1) unit.dutyLeg = (unit.dutyLeg + 1) & 7;
+    if (dist(unit.x, unit.y, cx, cy) < DUTY_REACH.point || unit.dutyT === -1) unit.dutyLeg = (unit.dutyLeg + 1) & 7;
     const [px, py] = ringPoint(world, unit.dutyX, unit.dutyY, unit.dutyLeg, unit.dutyR);
     chasePoint(world, unit, px, py);
     unit.chasing = 0;
@@ -127,7 +127,7 @@ export function agentThink(world: World, unit: Unit): void {
         unit.chasing = 0;
         if (!unit.moving && STANCES[unit.stance].seekCover && !charges(unit)) seekCover(world, unit, other);
       }
-    } else if ((!unit.moving || unit.chasing) && (world.tick + unit.id) % 20 === 0) chasePoint(world, unit, other.x, other.y);
+    } else if ((!unit.moving || unit.chasing) && (world.tick + unit.id) % ONCE_A_SECOND === 0) chasePoint(world, unit, other.x, other.y);
     return;
   }
   if (unit.chasing === 2) {
@@ -156,7 +156,7 @@ export function agentThink(world: World, unit: Unit): void {
       if (shooter && seekCover(world, unit, shooter, stance.leash, false)) return;
     }
   }
-  if (unit.moving || (world.tick + unit.id) % 10 !== 0) return;
+  if (unit.moving || (world.tick + unit.id) % TWICE_A_SECOND !== 0) return;
   const cur = unit.target ? unitById(world, unit.target) : undefined;
   if (cur && cur.hp > 0 && canHit(world, unit, cur)) return;
   if (assistThink(world, unit)) return;

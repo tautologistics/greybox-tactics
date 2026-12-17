@@ -9,6 +9,7 @@
 
 import * as THREE from 'three';
 import { WEAPONS } from '#theme/content/combat.ts';
+import { DROP_LOOK } from '#theme/look/effects.ts';
 import { unitById } from '../../sim/index.ts';
 import { labGun, type GunModel, type GunPart } from '../animLab/labWeapons.ts';
 import { standY } from '../height.ts';
@@ -17,16 +18,13 @@ import { disposeMesh, emptyInstances, markInstancesChanged, mm, scratch, type Vi
 
 /** Starting capacity per weapon kind; a kind's mesh is rebuilt twice as big when a fight drops more. */
 const INITIAL_CAPACITY = 16;
-/** Radians a second the guns turn, and how far (m) and how fast (per second) they bob. */
-const SPIN_SPEED = 1.2;
-const BOB_HEIGHT = 0.05;
-const BOB_SPEED = 3;
-/** Height (m) of a gun's middle above the floor it lies on. */
-const REST_HEIGHT = 0.12;
-/** A gun is drawn this long (m) along its barrel, but never smaller than life or more than
- *  3 times it: a pistol comes out about 3 times life, a long rifle a little over life. */
-const SHOWN_LENGTH = 0.7;
-const MOST_ENLARGED = 3;
+/** How dropped guns turn, bob, rest and are enlarged: the theme's (look/effects.ts DROP_LOOK). */
+const SPIN_SPEED = DROP_LOOK.spin;
+const BOB_HEIGHT = DROP_LOOK.bob;
+const BOB_SPEED = DROP_LOOK.bobSpeed;
+const REST_HEIGHT = DROP_LOOK.rest;
+const SHOWN_LENGTH = DROP_LOOK.length;
+const MOST_ENLARGED = DROP_LOOK.enlarge;
 /** Lying on its side: turned a quarter about the barrel so its side faces up. */
 const ON_ITS_SIDE = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
 const SPIN = new THREE.Quaternion();

@@ -2,6 +2,8 @@
 // The pieces every part of the interface shares: the canvas, the 3D scene, the
 // camera rig, sound, the minimap and the current selection.
 
+import { MAX_AGENTS } from '#theme/content/agents.ts';
+import { FORMATION } from '#theme/content/movement.ts';
 import { $ } from './dom.ts';
 import { Scene } from './scene.ts';
 import { CameraRig } from './camera.ts';
@@ -10,13 +12,14 @@ import { Minimap } from './minimap.ts';
 import { settings } from './settings.ts';
 
 
-export const SPACINGS = [1000, 1500, 2200];
+/** Formation spacings and the squad's size limit: the theme's. */
+export const SPACINGS = FORMATION.spacings;
 
 export const SPACING_NAMES = ['Tight', 'Normal', 'Loose'];
 
 export const SPEEDS = [0.25, 0.5, 1, 2];
 
-export const MAX_AGENTS = 12;
+export { MAX_AGENTS };
 
 export const selected = new Set<number>();
 

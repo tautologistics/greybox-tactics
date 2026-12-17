@@ -31,7 +31,7 @@ Rules:
 - Aim adds 5 hit-chance points per point above 3 (scout and heavy -5, marksman +10). The rest of the hit-chance formula is in chapter 3.
 - Sight: the agent's noticing range for the squad's own checks (used by Pursue closing in and by squad link, sections 2.15 and 2.16) is 28 m (**tunable** `agent.spot`, Tuning > Agents > Senses and fighting > "Closes in on enemies within") plus 2 m per sight point above 3: scout 32 m, marksman 30 m, gunner and heavy 26 m. The fog-of-war view radius is 28 tiles (**fixed** `VIEW_TILES`, themes/starter/content/world.ts) plus 2 tiles per sight point, plus any roof-height bonus.
 - An agent without a build (one added with Settings > Add agent, or a world made without a squad list, as in most tests) is an ordinary operative: 100 health, no stat changes, no weight limit (only the four slots), and a weapon from the agent type's rotation SMG, long rifle, SMG, pistol, handed out by how many agents already exist (**fixed** `UNIT_TYPES[0].weapons`).
-- The squad comes from Settings (`settings.squad`, default one agent of each build with its own kit), edited on the Squad sheet, and applies to the next city. At most 12 agents (**hard-coded** src/sim/spawning.ts, createWorld; and src/client/stage.ts, MAX_AGENTS); members with an unknown build are dropped. Agents start in a block, four to a row, 1 m apart, at the map's spawn point.
+- The squad comes from Settings (`settings.squad`, default one agent of each build with its own kit), edited on the Squad sheet, and applies to the next city. At most 12 agents (**fixed** `MAX_AGENTS` (themes/starter/content/agents.ts), used by createWorld in src/sim/spawning.ts and the Squad sheet); members with an unknown build are dropped. Agents start in a block, four to a row, 1 m apart, at the map's spawn point.
 - Every agent starts in Engage stance (**fixed** `DEFAULT_STANCE`, themes/starter/content/combat.ts) with every magazine full.
 
 Why: decisions.md, 2026-12-13 "Agent builds and loadouts": four builds of 15 points each "so each is good at something and poor at something". The heavy carries the SMG first "so it can fight at range; with the shotgun in hand it walked in alone and died first".
@@ -124,7 +124,7 @@ Planning the slots (also used by the client to draw the exact preview):
 1. Dead or missing agents are dropped.
 2. Each agent's starting point is where it stands, or, for a queued waypoint, the goal it is already walking to.
 3. If the target point is inside a blocked tile (on the level the point is on), the order centre moves to the centre of the nearest walkable tile.
-4. Facing: the facing given with the order if there is one; otherwise the direction from the agents' average starting point to the centre. If that average is within 0.5 m of the centre, the first agent's current facing is kept (**hard-coded** src/sim/movement.ts, planMove).
+4. Facing: the facing given with the order if there is one; otherwise the direction from the agents' average starting point to the centre. If that average is within 0.5 m of the centre, the first agent's current facing is kept (**hard-coded** `FACING_MIN` (src/sim/movement.ts, planMove): an engine tolerance, too close to tell a direction).
 5. One agent goes straight to the centre. Two or more get formation slots (below), rotated to the facing.
 6. Slots are made legal against the map (below).
 7. Agents are matched to slots so the total straight-line distance is as small as possible (optimal assignment), so paths rarely cross.
@@ -136,7 +136,7 @@ Formations, with spacing s (offsets are sideways and forward; the forward offset
 - Box: as many columns as the smallest whole number whose square covers the count; rows s apart; a short last row is centred.
 - Spread: side by side 2 x s apart, alternately half a spacing forward and back.
 
-Making slots legal (**hard-coded** src/sim/formation.ts, legalizeSlots):
+Making slots legal (src/sim/formation.ts, legalizeSlots; search size **hard-coded** `SLOT_SEARCH` (src/sim/formation.ts): an engine work budget; separation **fixed** `FORMATION.slotGap`, `FORMATION.slotGapPct` (themes/starter/content/movement.ts)):
 - The search area is the set of walkable tiles reached from the centre by a breadth-first walk on four-way steps, up to max(64, 40 x number of slots) tiles.
 - Minimum separation between slots is max(0.85 m, 0.8 x spacing) for agents (twice the widest unit radius plus 0.15 m; agents are 0.35 m in radius, **fixed** `AGENT_RADIUS`, themes/starter/content/movement.ts).
 - Pass 1 keeps an ideal slot if its tile is walkable, was reached by the walk, a body of the unit's width can slide in a straight line from the centre to it, and it keeps the minimum separation from slots already kept.
@@ -144,10 +144,10 @@ Making slots legal (**hard-coded** src/sim/formation.ts, legalizeSlots):
 
 Client choices that feed the order (all client-side):
 - Formation: wedge by default; Z X C V B pick line, wedge, column, box, spread.
-- Spacing: 1, 1.5 or 2.2 m, default 1.5 m, G cycles (**hard-coded** src/client/stage.ts, SPACINGS).
-- A facing drag longer than 2.5 m with two or more agents selected also sets the spacing, so the formation's frontage is twice the drag, clamped to 0.7 to 6 m (**hard-coded** src/client/pointerInput.ts, spacingForDrag).
+- Spacing: 1, 1.5 or 2.2 m, default 1.5 m, G cycles (**fixed** `FORMATION.spacings` (themes/starter/content/movement.ts)).
+- A facing drag longer than 2.5 m with two or more agents selected also sets the spacing, so the formation's frontage is twice the drag, clamped to 0.7 to 6 m (**fixed** `FORMATION.dragFrom`, `FORMATION.dragMin`, `FORMATION.dragMax` (themes/starter/content/movement.ts), used by spacingForDrag in src/client/pointerInput.ts).
 - Arrive together is on by default; T toggles it.
-- Walk or run: the Running/Walking button or Shift+K switches the selected agents (all walking: all run; otherwise all walk). A second move order within 0.4 s and 1.5 m of the last (a double-click or double tap) is not a new order but the hurry order (**hard-coded** src/client/orders.ts, DOUBLE_MS, DOUBLE_M).
+- Walk or run: the Running/Walking button or Shift+K switches the selected agents (all walking: all run; otherwise all walk). A second move order within 0.4 s and 1.5 m of the last (a double-click or double tap) is not a new order but the hurry order (**hard-coded** `DOUBLE_MS`, `DOUBLE_M` (src/client/orders.ts): input handling, engine).
 
 What a move does to each agent on foot:
 - Clears any arrive-together group, goes back to its walk or run pace (full speed when set to run), stops any chase, clears the attack pace cap, clears any attack order (focus) and any location order.
@@ -160,7 +160,7 @@ What a move does to each agent on foot:
 
 Arrive together (when two or more agents got a route):
 - The target time is when the longest remaining route would finish at that agent's pace for its current leg (top speed, or its walk when set to walk; at least 1 tick from now), plus the time the speed ramp costs it (section 2.5). All of them share it.
-- Every tick, each agent in the group that is walking and not held sets its speed to the remaining distance divided by the ticks left, between 0.8 m/s (40 mm per tick, **hard-coded** src/sim/movement.ts, paceToArriveTogether) and its pace for the leg. Once the target tick is reached, or passed, it goes at that pace.
+- Every tick, each agent in the group that is walking and not held sets its speed to the remaining distance divided by the ticks left, between 0.8 m/s (40 mm per tick, **fixed** `ARRIVE_MIN_PACE` (themes/starter/content/movement.ts)) and its pace for the leg. Once the target tick is reached, or passed, it goes at that pace.
 - The target time never moves, so pushes and detours correct themselves and nobody waits for a slower unit behind.
 
 Why: decisions.md, 2026-12-12 "Formation slots": "orders against walls must not send agents into buildings or around the block". 2026-12-12 "Arrive together by target tick": "Earlier versions (static speed, closed-loop group ETA) arrived 18 ticks apart or deadlocked." 2026-12-12 "Waypoint routes as one concatenated path": units pass through waypoints without stopping and pacing covers the whole route. 2026-12-13 "Formation width from the facing drag". 2026-12-15 "Walk or run": Chris, "when setting waypoints, I think double-clicking should indicate that they should run or sprint to that location. I think it'd also be good to have a button or something on an agent and or a squad to indicate whether they should be walking or running."
@@ -174,10 +174,10 @@ Routes (every route an agent takes, whether from an order or its own decision):
 2. The goal is on the level of the goal point (a roof or raised walkway if the point is on one, else the ground). A goal inside a blocked tile moves to the centre of the nearest walkable tile.
 3. A* search on the 1 m tile grid, eight directions, straight steps cost 10 and diagonal steps 14, with no cutting across the corner of a blocked tile. Ties break on the estimate to the goal and then on tile index, so every runtime finds the same route.
 4. Roofs are a second plane. A stair landing links the ground and its roof at a cost of 40, the same as about 4 m of walking (**fixed** `CLIMB`, themes/starter/content/movement.ts). Roof tiles only connect to tiles of the same roof.
-5. Path budget: the search gives up after expanding 40,000 tiles for agents, gangs and police (4,000 for civilians) (**hard-coded** src/sim/movement.ts, routeUnit and appendLeg). A search that gives up, or finds no way, leaves the agent standing with no route.
+5. Path budget: the search gives up after expanding 40,000 tiles for agents, gangs and police (4,000 for civilians) (**hard-coded** `PATH_BUDGET` (src/sim/movement.ts, routeUnit and appendLeg): an engine work budget). A search that gives up, or finds no way, leaves the agent standing with no route.
 6. The tile route is smoothed into waypoints: from each point the walker skips ahead to the furthest later point it can reach in a straight line with a body 0.33 m in radius (its radius less 20 mm). A route that changes level is smoothed one level at a time with a waypoint on each stair landing. The last waypoint is the exact goal point.
 
-The per-tick route budget limits only civilians (3 wander routes, plus 6 for reactions, per tick; **hard-coded** src/sim/tick.ts, CIV_PATHS_PER_TICK and REACT_PATHS_PER_TICK). Agent routes are never put off, but they count against that budget, so many agent routes in one tick leave fewer for civilians that tick.
+The per-tick route budget limits only civilians (3 wander routes, plus 6 for reactions, per tick; **hard-coded** `CIV_PATHS_PER_TICK`, `REACT_PATHS_PER_TICK` (src/sim/tick.ts): engine work budgets). Agent routes are never put off, but they count against that budget, so many agent routes in one tick leave fewer for civilians that tick.
 
 Walking, each tick (agents who are not held, not riding and alive):
 - The agent moves up to its moving speed in millimetres along its waypoints and can pass several in one tick. The moving speed eases toward its current speed rather than jumping to it (Speeding up and slowing down, below).
@@ -193,8 +193,8 @@ Walking, each tick (agents who are not held, not riding and alive):
 - Facing turns half way each tick: the new facing is the average of the old facing and the direction just moved.
 
 About-turns (everyone on foot; **tunable** Tuning > Everyone > Movement; src/sim/movement.ts, turnRound, sharpCornerAt):
-- A sharp corner is a waypoint on the route, not its last point and not a hold point, where the route turns further than `TURNS.pivotOver` (140°), both stretches either side are at least 0.5 m long (**hard-coded** `TURN_STRETCH`; shorter zigzags are the route finder's own and are walked through), and the walker is on the ground. A walker slows to stop on such a corner exactly as at the end of a route (Speeding up and slowing down, below), and on reaching it stands to turn: `TURNS.pivotTicks` ticks (15, 0.75 s) if it was going faster than `TURNS.pivotAbove` (2.5 m/s) when it got there, a runner's pivot; `TURNS.stepRoundTicks` ticks (18, 0.9 s) if slower, a walker stepping round. Its facing swings from the way in to the way out over those ticks (with a sideways part, so it turns one way round rather than flipping). Then it sets off along the next stretch from standing, speeding up as usual.
-- A new route (a new order, a regroup, a chase) whose way 1.5 m ahead (**hard-coded** `TURN_LOOK`) is more than `TURNS.pivotOver` from the way the walker was moving, while it is moving, is an about-turn too. Checked once, on the new route's first step. The walker brakes at the slow-down rate (`SPEED_RAMP.slowDown`), carried on the way it was going (a run takes about 0.9 m to stop at the defaults), as long as that ground is open and on the ground level; if not, it stops at once. Once stopped it stands to turn as above (the time chosen by the speed it had when the order came), then sets off.
+- A sharp corner is a waypoint on the route, not its last point and not a hold point, where the route turns further than `TURNS.pivotOver` (140°), both stretches either side are at least 0.5 m long (**fixed** `TURN_STRETCH` (themes/starter/content/movement.ts); shorter zigzags are the route finder's own and are walked through), and the walker is on the ground. A walker slows to stop on such a corner exactly as at the end of a route (Speeding up and slowing down, below), and on reaching it stands to turn: `TURNS.pivotTicks` ticks (15, 0.75 s) if it was going faster than `TURNS.pivotAbove` (2.5 m/s) when it got there, a runner's pivot; `TURNS.stepRoundTicks` ticks (18, 0.9 s) if slower, a walker stepping round. Its facing swings from the way in to the way out over those ticks (with a sideways part, so it turns one way round rather than flipping). Then it sets off along the next stretch from standing, speeding up as usual.
+- A new route (a new order, a regroup, a chase) whose way 1.5 m ahead (**fixed** `TURN_LOOK` (themes/starter/content/movement.ts)) is more than `TURNS.pivotOver` from the way the walker was moving, while it is moving, is an about-turn too. Checked once, on the new route's first step. The walker brakes at the slow-down rate (`SPEED_RAMP.slowDown`), carried on the way it was going (a run takes about 0.9 m to stop at the defaults), as long as that ground is open and on the ground level; if not, it stops at once. Once stopped it stands to turn as above (the time chosen by the speed it had when the order came), then sets off.
 - While braking or turning it makes no progress toward its route, which does not count toward being stuck.
 - The drawn figures pivot or step round in time with this (chapter 7, Animated figures in play).
 - Why (2026-12-16): Chris, "the lab turns, those need to be as part of the gameplay ... There shouldn't be any gap"; then picked about-turns in play. The times are the lab's: Shuttle run Pivot above and Pivot time, and the stop turn's three 0.3 s steps.
@@ -219,7 +219,7 @@ After everyone has moved:
 - People push apart. Any two living people on foot on the same level who overlap are pushed apart along the line between them. Who gives way more: someone standing still counts double, a civilian triple, so idle people and civilians step aside for those walking. Two people on exactly the same spot are nudged apart in a direction worked out from their ids.
 - Anyone overlapping a blocked tile on its level is pushed out, in two passes.
 
-Stuck walkers (**hard-coded** src/sim/movement.ts, checkProgress):
+Stuck walkers (**hard-coded** `STUCK` (src/sim/movement.ts, checkProgress): engine, it keeps walkers from jamming):
 - Progress means getting more than 30 mm closer to the next waypoint than ever before on this stretch. Each tick without it counts up.
 - More than 15 ticks (0.75 s) without progress within 0.7 m of the final goal: the route counts as finished (crowded at the destination).
 - More than 15 ticks without progress within 0.9 m of the end of an intermediate leg: skip on to the next leg. If that leg was a hold point, wait there as if it had been reached.
@@ -317,7 +317,7 @@ Code: src/sim/orders.ts (case 'attack'); src/sim/squad.ts (agentThink); src/sim/
 A duty order gives each listed living agent one of three location orders, with a point and a radius. For each agent it clears the attack focus, any fetch, the pace cap, route legs and any chase, and sets the patrol clock back. An unknown duty number clears the duty instead. Radius:
 - The command's radius, if it gives one.
 - Otherwise the content default: Fire here 3 m (**tunable** `DUTY.fireRadius`, Tuning > Agents > Location orders > "Fire here: zone on a tap"), Guard 10 m (**tunable** `DUTY.guardRadius`, "Guard: ring on a tap"), Patrol 10 m (**tunable** `DUTY.patrolRadius`, "Patrol: ring on a tap").
-- The client always sends a radius: a press and drag sets 2 to 40 m (**hard-coded** src/client/orders.ts, DUTY_MIN_R, DUTY_MAX_R), and a plain tap sends those three tunables as they stand when tapped (src/client/orders.ts, dutyDefaultR).
+- The client always sends a radius: a press and drag sets 2 to 40 m (**fixed** `DUTY_MIN_R`, `DUTY_MAX_R` (themes/starter/content/combat.ts)), and a plain tap sends those three tunables as they stand when tapped (src/client/orders.ts, dutyDefaultR).
 
 A location order ends on any move, Stop, attack, pick-up, pick-up list, car or train order, or a new location order. While an agent has one, it decides nothing else on its own: no cover seeking, no helping squadmates, no closing in, no walking back to its post (section 2.13).
 
@@ -327,17 +327,17 @@ Fire here:
 - Movement: the agent stays put while it can shoot its target or the spot itself (the spot is in reach of a carried gun with a clear line). Otherwise, once a second while standing still, it walks toward the spot, and stops as soon as it can shoot.
 
 Guard:
-- On giving: the first agent's post is the walkable tile at the point; each other agent's is one of eight points 1.6 m round it, an eighth of a turn apart (**hard-coded** src/sim/orders.ts, applyDuty, RING), taken in turn; a ninth agent and later reuse the same eight points. Each point is the centre of the nearest walkable ground tile. Each agent walks to its own point.
+- On giving: the first agent's post is the walkable tile at the point; each other agent's is one of eight points 1.6 m round it, an eighth of a turn apart (**fixed** `DUTY_RING` (themes/starter/content/combat.ts); the eight directions are RING in src/sim/orders.ts), taken in turn; a ninth agent and later reuse the same eight points. Each point is the centre of the nearest walkable ground tile. Each agent walks to its own point.
 - Each agent's guarded ring is centred on its own guard point, not on the tapped spot, with the order's radius.
 - Fighting: if the agent has a living target it can shoot, it stays (stopping a chase) and fights.
 - Twice a second (staggered): if it is within the radius plus 4 m (**tunable** `DUTY.leash`, Tuning > Agents > Location orders > "Guard: follows past the ring") of its guard point, it goes after the nearest living enemy inside its ring that it has a clear sight line to. Further out than that it looks for nobody.
-- With nobody to go after: if more than 1.5 m from its guard point (**hard-coded** src/sim/squad.ts, dutyThink) and standing still or chasing, it walks back.
+- With nobody to go after: if more than 1.5 m from its guard point (**fixed** `DUTY_REACH.home` (themes/starter/content/combat.ts)) and standing still or chasing, it walks back.
 - Stance: Engage and Pursue guards shoot at enemies anywhere in range; a Covert guard shoots only at enemies inside its ring. Guards of every stance chase only enemies inside the ring.
 
 Patrol:
 - On giving: eight ring points at the order's radius round the point, an eighth of a turn apart, each moved to the centre of the nearest walkable ground tile and kept on the map. The agents start spread out: agent i of n starts at point (8 x i / n), rounded down.
 - Fighting: while the agent has a target, it stops and fights, and the patrol clock is set to now.
-- Walking on: 3 s after the last fight (**tunable** `DUTY.resume`, Tuning > Agents > Location orders > "Patrol: walks on after"), checked four times a second (staggered), if standing still: if within 2.5 m of the current point (**hard-coded** src/sim/squad.ts, dutyThink), or the last try to walk there found no route, it moves on to the next point; then it walks to its current point.
+- Walking on: 3 s after the last fight (**tunable** `DUTY.resume`, Tuning > Agents > Location orders > "Patrol: walks on after"), checked four times a second (staggered), if standing still: if within 2.5 m of the current point (**fixed** `DUTY_REACH.point` (themes/starter/content/combat.ts)), or the last try to walk there found no route, it moves on to the next point; then it walks to its current point.
 - A Covert patrol never has a target (Covert picks none on a patrol), so it never stops to fight and never fires.
 
 Why: decisions.md, 2026-12-13 "Time to think, see-through buildings, location orders": location orders as a sim duty, cleared by any move, stop, attack or pickup order; Fire here "targets any hostile or officer in the zone in line of fire, alerted or not, whatever the stance"; Guard "chases visible intruders inside the ring up to 4 m past it, then walks back"; Patrol uses "integer unit vectors, no trig". 2026-12-13 "Contact pause once per fight; drag sets order rings": the radius comes from the drag, 2 to 40 m, a plain tap 3 m or 10 m.
@@ -347,9 +347,9 @@ Code: src/sim/orders.ts (applyDuty, ringPoint, RING); src/sim/squad.ts (dutyThin
 ## 2.11 Inventory, dropped guns and picking up
 
 Dropped guns:
-- Any unit that dies drops every gun it carried, each keeping the rounds left in it and remembering the body it fell from. The first lands where the body lies, the others 0.45 m off it, one along each direction of the two map axes (**hard-coded** src/sim/loadout.ts, dropWeapons); a gun that would land in a blocked tile lands under the body.
+- Any unit that dies drops every gun it carried, each keeping the rounds left in it and remembering the body it fell from. The first lands where the body lies, the others 0.45 m off it, one along each direction of the two map axes (**fixed** `DROP_SPACING` (themes/starter/content/combat.ts)); a gun that would land in a blocked tile lands under the body.
 - Guns on the ground stay until picked up. Only agents pick guns up.
-- Drawing (src/client/view/drops.ts): a gun on the ground is drawn as the gun itself, the same stand-in shape the figures carry (src/client/animLab/labWeapons.ts), laid on its side in its weapon's colour (the weapons table), turning slowly (1.2 radians a second) and bobbing 5 cm. It is drawn about 0.7 m long, enlarged up to 3 times life but never shrunk (**hard-coded** SHOWN_LENGTH, MOST_ENLARGED), so a pistol shows at about 3 times life and a long rifle a little over life: a real-size pistol is a speck from the tactical camera. Why (decisions.md, 2026-12-15 "Dropped guns drawn as guns"): Chris, "Weapons or items that are dropped should keep the shape of what the actual item was instead of like the spinning box. It can just be a spinning weapon rotating on its side."
+- Drawing (src/client/view/drops.ts): a gun on the ground is drawn as the gun itself, the same stand-in shape the figures carry (src/client/animLab/labWeapons.ts), laid on its side in its weapon's colour (the weapons table), turning slowly (1.2 radians a second) and bobbing 5 cm. It is drawn about 0.7 m long, enlarged up to 3 times life but never shrunk (**fixed** `DROP_LOOK` (themes/starter/look/effects.ts), with the turning and bobbing), so a pistol shows at about 3 times life and a long rifle a little over life: a real-size pistol is a speck from the tactical camera. Why (decisions.md, 2026-12-15 "Dropped guns drawn as guns"): Chris, "Weapons or items that are dropped should keep the shape of what the actual item was instead of like the spinning box. It can just be a spinning weapon rotating on its side."
 
 Who can take a gun (fixed rule): the agent has a free slot (fewer than 4 guns), does not already carry that kind, and the gun's weight fits in what is left of its capacity.
 
@@ -370,7 +370,7 @@ Orders:
 - Unclear from the code: the pickup order does not leave out agents riding a car or train; what happens when one is chosen is not handled. The client's pick-up list does leave riders out.
 - Unclear from the code: an agent left with a list but no fetch (after an enter order) keeps that list indefinitely. Those guns still count as wanted (picked up on walking over them even with auto pick-up off), and the agent never walks back to its post while the list is not empty (section 2.17).
 
-The client's pick-up list (client-side): tapping guns or the body they lie by lists every shown gun within 1.5 m of that body (or of the nearest gun). The candidates are the selected agents on foot, or every agent on foot when none is selected. Tapping one gun, or Pick up all, shares the guns out, heaviest first, each to the candidate it suits best who still has room once earlier shares are counted. Suitability, in order of weight: the gun fills a range band the agent has nothing in (under 13 m, 13 to 25 m, over 25 m of range), then long guns to good shots and short guns to poor ones, then the lightest load share, then the nearer agent (**hard-coded** src/client/lootPanel.ts, suitability, rangeBand). Each agent is sent its share as one pick-up list, in the order the guns are listed.
+The client's pick-up list (client-side): tapping guns or the body they lie by lists every shown gun within 1.5 m of that body (or of the nearest gun). The candidates are the selected agents on foot, or every agent on foot when none is selected. Tapping one gun, or Pick up all, shares the guns out, heaviest first, each to the candidate it suits best who still has room once earlier shares are counted. Suitability, in order of weight: the gun fills a range band the agent has nothing in (under 13 m, 13 to 25 m, over 25 m of range), then long guns to good shots and short guns to poor ones, then the lightest load share, then the nearer agent (**fixed** `LOOT_PICK` (themes/starter/content/combat.ts), used by suitability and rangeBand in src/client/lootPanel.ts). Each agent is sent its share as one pick-up list, in the order the guns are listed.
 
 Choosing which carried gun to fire, reloading and topping up out of a fight are in chapter 3.
 
@@ -394,7 +394,7 @@ Code: src/sim/riding.ts (applyEnter, applyBoard, applyExit, driveCars, boardThin
 
 Where it sits in the tick: scheduled commands are applied first; then civilians, police dispatch, gangs and police decide; then every living agent decides (this section); then arrive-together pacing, vehicles and trains; then everyone walks, pushes apart and is checked for being stuck; then combat (targets, shots, hearing gunfire); then pick-ups. So an agent decides using the target it was given in the previous tick's combat pass.
 
-Several steps only run on the agent's own staggered slot: "once a second" means when (tick + agent id) is a multiple of 20, "twice a second" a multiple of 10, so agents do not all act on the same tick (**hard-coded** src/sim/squad.ts and src/sim/cover.ts).
+Several steps only run on the agent's own staggered slot: "once a second" means when (tick + agent id) is a multiple of 20, "twice a second" a multiple of 10, so agents do not all act on the same tick (**hard-coded** `ONCE_A_SECOND`, `TWICE_A_SECOND` (src/sim/unit.ts): engine work budgets).
 
 Order of decisions for one agent; the first step that decides ends its turn:
 1. Riding a car or train, or held (by Hold or at a hold point): nothing.
@@ -422,7 +422,7 @@ Code: src/sim/tick.ts (stepWorld); src/sim/squad.ts (agentThink, dutyThink); src
 
 All three self-limit: none happens while the agent is unarmed or on a roof. Each sets off at top speed (ignoring the attack pace cap), counts as a cover step (section 2.13 step 7), and gives up if the route found is longer than an allowance, because "a long way round (the other side of a building) is not worth it in a firefight" (cover.ts comment).
 
-A spot counts as taken if any other living non-civilian stands within 0.8 m of it, or is walking to a goal within 0.8 m of it (**hard-coded** src/sim/cover.ts, spotTaken). Taken spots are skipped. Cover levels (none, half, full) are worked out as in chapter 3: from the tile beside the spot on the enemy's side.
+A spot counts as taken if any other living non-civilian stands within 0.8 m of it, or is walking to a goal within 0.8 m of it (**fixed** `SPOT_TAKEN` (themes/starter/content/combat.ts)). Taken spots are skipped. Cover levels (none, half, full) are worked out as in chapter 3: from the tile beside the spot on the enemy's side.
 
 Stepping into cover:
 - Tried once a second, only if the agent's own tile has no cover against the enemy.

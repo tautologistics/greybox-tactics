@@ -14,7 +14,7 @@ import { toast } from './status.ts';
 import { openSheet, closeSheets } from './sheets.ts';
 import { $ } from './dom.ts';
 import { AGENT_BUILDS } from '#theme/content/agents.ts';
-import { CARRY_MAX, WEAPONS } from '#theme/content/combat.ts';
+import { CARRY_MAX, LOOT_PICK, WEAPONS } from '#theme/content/combat.ts';
 import { dropShown } from './visibility.ts';
 
 /**
@@ -73,8 +73,8 @@ function fits(plan: PlannedKit, weapon: number): boolean {
 
 // Range bands for "does this agent already have a gun for this job": a second SMG adds
 // little to someone holding a machine pistol, while a long rifle gives them reach.
-const SHORT_RANGE_MM = 13000;
-const LONG_RANGE_MM = 25000;
+const SHORT_RANGE_MM = LOOT_PICK.short;
+const LONG_RANGE_MM = LOOT_PICK.long;
 function rangeBand(weapon: number): number {
   const range = WEAPONS[weapon].range;
   return range < SHORT_RANGE_MM ? 0 : range > LONG_RANGE_MM ? 2 : 1;
@@ -91,11 +91,11 @@ function suitability(plan: PlannedKit, drop: Drop): number {
   const band = rangeBand(drop.weapon);
   const fillsGap = plan.weapons.every((weapon) => rangeBand(weapon) !== band) ? 1 : 0;
   const build = plan.agent.build >= 0 ? AGENT_BUILDS[plan.agent.build] : undefined;
-  const aimAboveAverage = (build ? build.stats.aim : 3) - 3;
+  const aimAboveAverage = (build ? build.stats.aim : LOOT_PICK.averageAim) - LOOT_PICK.averageAim;
   const aimFit = band === 2 ? aimAboveAverage : band === 0 ? -aimAboveAverage : 0;
   const loadShare = (plan.kg + WEAPONS[drop.weapon].kg) / capacityOf(plan.agent);
   const distanceM = Math.hypot(plan.agent.x - drop.x, plan.agent.y - drop.y) / 1000;
-  return fillsGap * 100 + aimFit * 10 - loadShare * 20 - distanceM / 10;
+  return fillsGap * LOOT_PICK.gap + aimFit * LOOT_PICK.aim - loadShare * LOOT_PICK.load - distanceM / LOOT_PICK.perMetre;
 }
 
 /**

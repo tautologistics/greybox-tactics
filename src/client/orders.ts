@@ -12,7 +12,7 @@ import { settings } from './settings.ts';
 import { mm } from './view/kit.ts';
 import { toast } from './status.ts';
 import { $ } from './dom.ts';
-import { CHARGE, DUTY, NERVE_STEPS, WEAPONS, STANCES } from '#theme/content/combat.ts';
+import { CHARGE, DUTY, DUTY_MAX_R, DUTY_MIN_R, NERVE_STEPS, WEAPONS, STANCES } from '#theme/content/combat.ts';
 import { refreshButtons, setRoute } from './controls.ts';
 import { carAt, enterCar } from './boarding.ts';
 import { carShown } from './visibility.ts';
@@ -192,9 +192,8 @@ export function dutyDefaultR(duty: number): number {
   return [0, DUTY.fireRadius, DUTY.guardRadius, DUTY.patrolRadius][duty] ?? 0;
 }
 
-export const DUTY_MIN_R = 2000;
-
-export const DUTY_MAX_R = 40000;
+/** A drag's radius limits: the theme's. */
+export { DUTY_MAX_R, DUTY_MIN_R };
 
 export function armDuty(duty: number): void {
   if (!selected.size) {
@@ -378,7 +377,8 @@ export function syncDetonateBtn(): void {
   button.classList.toggle('dim', !count);
 }
 
-/** A second move order this soon (ms) and this close (m) to the last is a double-click: run. */
+/** A second move order this soon (ms) and this close (m) to the last is a double-click: run
+ *  (input handling, engine). */
 const DOUBLE_MS = 400;
 const DOUBLE_M = 1.5;
 

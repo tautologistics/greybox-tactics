@@ -9,6 +9,10 @@ import { AGENT_RADIUS, AGENT_SPEED, AGENT_WALK, CIV_RADIUS, CIV_RUN, CIV_SPEED }
 export { AGENT_RADIUS, AGENT_SPEED, AGENT_WALK, CIV_RADIUS, CIV_RUN, CIV_SPEED };
 
 export const TICK_HZ = 20;
+/** Staggered checks: a unit acts on ticks where tick + its id is a multiple of these, so units
+ *  don't all act on one tick (work budgets, engine). */
+export const ONCE_A_SECOND = TICK_HZ;
+export const TWICE_A_SECOND = TICK_HZ / 2;
 
 export const TICK_MS = 1000 / TICK_HZ;
 

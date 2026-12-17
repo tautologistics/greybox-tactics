@@ -63,6 +63,9 @@ export function placeSlots(offs: Offset[], cx: number, cy: number, fx: number, f
   return offs.map((offset) => [cx + idiv(offset.right * -fy + offset.forward * fx, ONE), cy + idiv(offset.right * fx + offset.forward * fy, ONE)]);
 }
 
+/** How many tiles the slot search may reach: at least `least`, else `perSlot` a slot (a work budget, engine). */
+const SLOT_SEARCH = { least: 64, perSlot: 40 };
+
 /**
  * Move slots that land in walls, behind walls from the centre, or too close to
  * another slot, to the nearest free spot that is reachable from the centre.
@@ -80,7 +83,7 @@ export function legalizeSlots(
 ): [number, number][] {
   const [ctx, cty] = nearestWalkable(map, tileOf(cx), tileOf(cy), layer);
   // BFS order of tiles around the centre (connected to it)
-  const limit = Math.max(64, slots.length * 40);
+  const limit = Math.max(SLOT_SEARCH.least, slots.length * SLOT_SEARCH.perSlot);
   const order: number[] = [];
   const seen = new Set<number>();
   const start = cty * map.w + ctx;

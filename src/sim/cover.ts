@@ -3,7 +3,7 @@
 // hit chance that results, and finding a covered spot nearby in a fight.
 
 import { STAT_EFFECT } from '#theme/content/agents.ts';
-import { ADVANCE_TILES, CLOSE_RANGE, COVER_PENALTY, COVER_SEEK_TILES, HEIGHT, LOOKOUT, MAX_CHANCE, MIN_CHANCE, MOVING_TARGET, NERVE, POINT_BLANK, SUPPRESS, WEAPONS } from '#theme/content/combat.ts';
+import { ADVANCE_TILES, CLOSE_RANGE, COVER_PENALTY, COVER_SEEK_TILES, HEIGHT, LOOKOUT, MAX_CHANCE, MIN_CHANCE, MOVING_TARGET, NERVE, POINT_BLANK, SPOT_TAKEN, SUPPRESS, WEAPONS } from '#theme/content/combat.ts';
 import { hasHighGround, fireLine, floorOf } from './lineOfFire.ts';
 import { longestReach, statDelta } from './loadout.ts';
 import { type GameMap, TILE, isBlocked, isOpaque, tileCenter, tileOf } from './map.ts';
@@ -12,7 +12,7 @@ import { routeUnit } from './movement.ts';
 import { charges, pinned } from './nerve.ts';
 import { pathLength } from './path.ts';
 import { stopHere } from './riding.ts';
-import { CIVILIAN, type Unit } from './unit.ts';
+import { CIVILIAN, type Unit, ONCE_A_SECOND, TWICE_A_SECOND } from './unit.ts';
 import type { World } from './worldState.ts';
 
 export const COVERT = 0; // index of the Covert stance in STANCES
@@ -88,8 +88,8 @@ export function rangeAt(world: World, unit: Unit, target: Unit, range: number): 
 export function spotTaken(world: World, unit: Unit, x: number, y: number): boolean {
   for (const other of world.units) {
     if (other === unit || other.kind === CIVILIAN || other.hp <= 0) continue;
-    if (dist(other.x, other.y, x, y) < 800) return true;
-    if (other.moving && dist(other.goalX, other.goalY, x, y) < 800) return true;
+    if (dist(other.x, other.y, x, y) < SPOT_TAKEN) return true;
+    if (other.moving && dist(other.goalX, other.goalY, x, y) < SPOT_TAKEN) return true;
   }
   return false;
 }
@@ -129,7 +129,7 @@ export function rushIn(world: World, unit: Unit, target: Unit): boolean {
   if (!charges(unit) || pinned(unit) || unit.layer || target.layer || target.ride) return false;
   const now = dist(unit.x, unit.y, target.x, target.y);
   if (now <= NERVE.rushTo) return false;
-  if ((world.tick + unit.id) % 10 !== 0) return unit.moving && unit.chasing === 2;
+  if ((world.tick + unit.id) % TWICE_A_SECOND !== 0) return unit.moving && unit.chasing === 2;
   const gx = target.x + idiv((unit.x - target.x) * NERVE.rushTo, Math.max(1, now));
   const gy = target.y + idiv((unit.y - target.y) * NERVE.rushTo, Math.max(1, now));
   return stepTo(world, unit, gx, gy, now * 2);
@@ -142,7 +142,7 @@ export function rushIn(world: World, unit: Unit, target: Unit): boolean {
  * Returns true if it set off.
  */
 export function seekCover(world: World, unit: Unit, target: Unit, leash = 0, needShot = true): boolean {
-  if ((world.tick + unit.id) % 20 !== 0 || unit.weapon < 0 || unit.layer) return false;
+  if ((world.tick + unit.id) % ONCE_A_SECOND !== 0 || unit.weapon < 0 || unit.layer) return false;
   const map = world.map;
   const ux = tileOf(unit.x);
   const uy = tileOf(unit.y);
@@ -225,7 +225,7 @@ export function advanceOn(world: World, unit: Unit, target: Unit): boolean {
   const wk = WEAPONS[unit.weapon];
   const now = dist(unit.x, unit.y, target.x, target.y);
   if (now <= wk.effective) return false;
-  if ((world.tick + unit.id) % 20 !== 0) return false;
+  if ((world.tick + unit.id) % ONCE_A_SECOND !== 0) return false;
   const map = world.map;
   const ux = tileOf(unit.x);
   const uy = tileOf(unit.y);

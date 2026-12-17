@@ -54,6 +54,9 @@ export const STAT_EFFECT = {
   loadSlowest: 75,
 };
 
+/** The most agents a squad can have. */
+export const MAX_AGENTS = 12;
+
 export const AGENT_BUILDS: AgentBuild[] = [
   {
     id: 'scout',

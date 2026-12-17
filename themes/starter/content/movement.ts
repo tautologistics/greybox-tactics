@@ -25,6 +25,21 @@ export const SPEED_RAMP = {
  * a corner tuned in the lab is the corner people run in play (Chris,
  * 2026-12-16: "There shouldn't be any gap"). Values are Chris's lab tuning.
  */
+/** Formations: the spacing choices (mm, G cycles them: tight, normal, loose); a facing drag
+ *  longer than `dragFrom` (m) with two or more agents sets the spacing so the frontage is twice
+ *  the drag, kept between `dragMin` and `dragMax` (mm); slots are kept at least the larger of
+ *  two of the widest body's radii plus `slotGap` (mm) and `slotGapPct` percent of the spacing apart. */
+export const FORMATION = { spacings: [1000, 1500, 2200], dragFrom: 2.5, dragMin: 700, dragMax: 6000, slotGap: 150, slotGapPct: 80 };
+
+/** The slowest pace (mm a tick) an agent drops to so a group arrives together. */
+export const ARRIVE_MIN_PACE = 40;
+
+/** How far along its route (mm) a unit looks for the way it is to go. */
+export const TURN_LOOK = 1500;
+/** A corner is only turned round at if both stretches are at least this long
+ *  (mm): a short zigzag in a route is walked as it comes. */
+export const TURN_STRETCH = 500;
+
 export const TURNS = {
   /** Ticks of travel ahead of a corner at which the turn starts: at 4.4 m/s
    *  (220 mm a tick) 12 ticks is 2.6 m, so the cap below holds; at a 1.4 m/s

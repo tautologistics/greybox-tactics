@@ -686,6 +686,21 @@ export const DUTY = {
  */
 export const SQUAD_LINK = { radius: 50000, recent: 60, hear: 35000 };
 
+/** A press and drag on a location order sets its radius between these (mm). */
+export const DUTY_MIN_R = 2000;
+export const DUTY_MAX_R = 40000;
+/** Agents after the first on a location order take posts this far (mm) round the point. */
+export const DUTY_RING = 1600;
+/** A guard further than `home` (mm) from its post walks back; a patrol within `point` (mm) of its
+ *  current point moves on to the next. */
+export const DUTY_REACH = { home: 1500, point: 2500 };
+/** A cover spot counts as taken if another fighter stands, or is heading, within this many mm. */
+export const SPOT_TAKEN = 800;
+/** Handing out loot (the loot panel): range bands (mm: short under `short`, long over `long`) and
+ *  the weights of filling a band the agent lacks, aim fit (per point of aim from `averageAim`),
+ *  load share and distance (points off per `perMetre` m). */
+export const LOOT_PICK = { short: 13000, long: 25000, gap: 100, aim: 10, load: 20, perMetre: 10, averageAim: 3 };
+
 /** The least hit chance (hitChance's own floor, and what muzzle climb leaves). */
 export const MIN_CHANCE = 5;
 /** The most hit chance. */

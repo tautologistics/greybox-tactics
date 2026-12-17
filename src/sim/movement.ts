@@ -4,7 +4,18 @@
 // overlapping or clipping walls, and noticing when someone is stuck.
 
 import { CROWD } from '#theme/content/crowd.ts';
-import { SPEED_RAMP, TURNS } from '#theme/content/movement.ts';
+import { ARRIVE_MIN_PACE, FORMATION, SPEED_RAMP, TURN_LOOK, TURN_STRETCH, TURNS } from '#theme/content/movement.ts';
+
+/** Agents within this many mm of where they are sent keep the first one's facing: too close to
+ *  tell a direction (engine). */
+const FACING_MIN = 500;
+/** How many tiles a route search may expand before giving up: work budgets (engine). */
+const PATH_BUDGET = { fighter: 40000, civilian: 4000 };
+/** Stuck walkers: progress is getting `gain` mm closer than ever to the next waypoint; after
+ *  `crowded` ticks without it, a walker within `atGoal` mm of its goal is done and one within
+ *  `atLeg` mm of a leg's end skips on; after `replan` ticks it plans again, at most `replans`
+ *  times. Keeps walkers from jamming (engine). */
+const STUCK = { gain: 30, crowded: 15, atGoal: 700, atLeg: 900, replan: 30, replans: 4 };
 import { hungarian } from './assign.ts';
 import { LEG, type MoveCmd } from './commands.ts';
 import { type Formation, legalizeSlots, placeSlots, slotOffsets } from './formation.ts';
@@ -69,13 +80,13 @@ export function planMove(
     }
     const mx = idiv(sx, units.length);
     const my = idiv(sy, units.length);
-    if (dist(mx, my, cx, cy) < 500) [fx, fy] = [units[0].fx, units[0].fy];
+    if (dist(mx, my, cx, cy) < FACING_MIN) [fx, fy] = [units[0].fx, units[0].fy];
     else [fx, fy] = normalize(cx - mx, cy - my);
   }
   const count = units.length;
   const widest = units.reduce((most, person) => Math.max(most, person.radius), 0);
   const ideal = count === 1 ? ([[cx, cy]] as [number, number][]) : placeSlots(slotOffsets(formation, count, spacing), cx, cy, fx, fy);
-  const legal = legalizeSlots(map, cx, cy, ideal, widest, Math.max(2 * widest + 150, idiv(spacing * 4, 5)), gl);
+  const legal = legalizeSlots(map, cx, cy, ideal, widest, Math.max(2 * widest + FORMATION.slotGap, idiv(spacing * FORMATION.slotGapPct, 100)), gl);
   // assign slots to units minimising total straight-line distance
   const cost = units.map((person) => legal.map(([sx, sy]) => dist(ox(person), oy(person), sx, sy)));
   const assign = hungarian(cost);
@@ -105,7 +116,7 @@ export function routeUnit(world: World, unit: Unit, gx: number, gy: number): boo
   }
   world.stats.pathsThisTick++;
   world.stats.pathsTotal++;
-  const tiles = findPath(map, sx, sy, gtx, gty, unit.kind !== CIVILIAN ? 40000 : 4000, undefined, unit.layer, gl, ground);
+  const tiles = findPath(map, sx, sy, gtx, gty, unit.kind !== CIVILIAN ? PATH_BUDGET.fighter : PATH_BUDGET.civilian, undefined, unit.layer, gl, ground);
   if (!tiles) {
     unit.path = [];
     unit.moving = false;
@@ -143,7 +154,7 @@ export function appendLeg(world: World, unit: Unit, gx: number, gy: number): boo
   }
   world.stats.pathsThisTick++;
   world.stats.pathsTotal++;
-  const tiles = findPath(map, sx, sy, gtx, gty, 40000, undefined, sl, gl);
+  const tiles = findPath(map, sx, sy, gtx, gty, PATH_BUDGET.fighter, undefined, sl, gl);
   if (!tiles) return false;
   const seg = smoothPath(map, unit.goalX, unit.goalY, tiles, gx, gy, unit.radius - 20);
   for (const coord of seg) unit.path.push(coord);
@@ -307,7 +318,7 @@ export function paceToArriveTogether(world: World): void {
     // that time out of what is left or the fast ones come in last
     const down = SPEED_RAMP.slowDown > 0 ? Math.ceil(AGENT_SPEED / SPEED_RAMP.slowDown) : 0;
     const brake = down > 0 ? Math.ceil(unit.speed / (2 * down)) : 0;
-    unit.speed = Math.max(40, Math.min(legSpeed(unit), Math.ceil(remaining(unit) / Math.max(1, left - brake))));
+    unit.speed = Math.max(ARRIVE_MIN_PACE, Math.min(legSpeed(unit), Math.ceil(remaining(unit) / Math.max(1, left - brake))));
   }
 }
 
@@ -534,11 +545,6 @@ export function rampSpeed(unit: Unit, map?: GameMap): number {
   return now < want ? Math.min(want, now + up) : Math.max(want, now - down);
 }
 
-/** How far along its route (mm) a unit looks for the way it is to go. */
-const TURN_LOOK = 1500;
-/** A corner is only turned round at if both stretches are at least this long
- *  (mm): a short zigzag in a route is walked as it comes. */
-const TURN_STRETCH = 500;
 
 /** The point `ahead` mm along the unit's route from where it stands (its
  *  route's end if that is nearer). */
@@ -832,7 +838,7 @@ export function checkProgress(world: World, unit: Unit): void {
   const tx = unit.path[unit.pathIdx];
   const ty = unit.path[unit.pathIdx + 1];
   const distance = dist(unit.x, unit.y, tx, ty);
-  if (distance + 30 < unit.bestDist) {
+  if (distance + STUCK.gain < unit.bestDist) {
     unit.bestDist = distance;
     unit.noProgress = 0;
     return;
@@ -840,14 +846,14 @@ export function checkProgress(world: World, unit: Unit): void {
   unit.noProgress++;
   const goalD = dist(unit.x, unit.y, unit.goalX, unit.goalY);
   // crowded at the destination: close enough counts
-  if (goalD < 700 && unit.noProgress > 15) {
+  if (goalD < STUCK.atGoal && unit.noProgress > STUCK.crowded) {
     finishRoute(unit);
     return;
   }
   // crowded at an intermediate waypoint: carry on with the next leg
-  if (unit.noProgress > 15 && skipCrowdedWaypoint(unit)) return;
-  if (unit.noProgress > 30) {
-    if (unit.repaths >= 4) {
+  if (unit.noProgress > STUCK.crowded && skipCrowdedWaypoint(unit)) return;
+  if (unit.noProgress > STUCK.replan) {
+    if (unit.repaths >= STUCK.replans) {
       finishRoute(unit);
       return;
     }
@@ -859,7 +865,7 @@ export function checkProgress(world: World, unit: Unit): void {
 export function skipCrowdedWaypoint(unit: Unit): boolean {
   for (let at = 0; at + LEG < unit.legs.length; at += LEG) {
     if (unit.legs[at + 2] <= unit.pathIdx) continue;
-    if (dist(unit.x, unit.y, unit.legs[at], unit.legs[at + 1]) < 900) {
+    if (dist(unit.x, unit.y, unit.legs[at], unit.legs[at + 1]) < STUCK.atLeg) {
       unit.pathIdx = unit.legs[at + 2];
       unit.bestDist = Infinity;
       unit.noProgress = 0;

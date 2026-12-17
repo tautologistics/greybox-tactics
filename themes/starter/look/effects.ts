@@ -7,6 +7,10 @@
 /** The animation lab's Tracers settings as they start (every gun, lab and game). Chris
  *  (2026-12-16) asked for a fainter shot line, a visible round as the light's source and a
  *  fading tail. */
+/** Dropped guns as drawn: turning (radians a second), bobbing (m, per second), resting height
+ *  (m), drawn `length` m along the barrel but never below life or above `enlarge` times it. */
+export const DROP_LOOK = { spin: 1.2, bob: 0.05, bobSpeed: 3, rest: 0.12, length: 0.7, enlarge: 3 };
+
 export const TRACERS = { speed: 25, tail: 4, afterglow: 0.12, fade: 2, brightness: 1, size: 0.18, glow: 6, reach: 4, line: 8 };
 
 /** A tracer's tail at full brightness, its round's glow (the glow's white centre makes the
