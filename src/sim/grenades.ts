@@ -418,7 +418,7 @@ export function throwGrenade(world: World, unit: Unit, kind: number, x: number, 
   if (kind === STICKY_BOMB) {
     // no bounce or roll: it sticks to the wall it hits or where it comes down (stickStep)
     unit.stickies--;
-    world.throws.push({ id: world.nextThrow++, kind, by: unit.id, x0: ox, y0: oy, downX: spot.x, downY: spot.y, touch, x: spot.x, y: spot.y, at, lands: touch, goes: touch + STICKY.fuse, on: 0, car: 0, ox: 0, oy: 0, wall: onWall ? 1 : 0, ...noBank, under });
+    world.throws.push({ id: world.nextThrow++, kind, by: unit.id, x0: ox, y0: oy, downX: spot.x, downY: spot.y, touch, x: spot.x, y: spot.y, at, lands: touch, goes: touch + STICKY.fuse, on: 0, car: 0, ox: 0, oy: 0, wall: onWall ? 1 : 0, ...noBank, under, reach: 0 });
     afterThrow(world, unit, lx, ly);
     return true;
   }
@@ -445,7 +445,7 @@ export function throwGrenade(world: World, unit: Unit, kind: number, x: number, 
     path.push(px, py, touch + idiv(rolled, speed));
   }
   const lands = touch + idiv(rolled + dist(px, py, rest.x, rest.y), speed);
-  world.throws.push({ id: world.nextThrow++, kind, by: unit.id, x0: ox, y0: oy, downX: spot.x, downY: spot.y, touch, x: rest.x, y: rest.y, at, lands, goes: kind === FRAG ? lands + GRENADE.fuse : kind === FLASHBANG ? lands + FLASH.fuse : lands, on: 0, car: 0, ox: 0, oy: 0, wall: 0, bankX: banked ? bank.x : 0, bankY: banked ? bank.y : 0, bankT, path, under });
+  world.throws.push({ id: world.nextThrow++, kind, by: unit.id, x0: ox, y0: oy, downX: spot.x, downY: spot.y, touch, x: rest.x, y: rest.y, at, lands, goes: kind === FRAG ? lands + GRENADE.fuse : kind === FLASHBANG ? lands + FLASH.fuse : lands, on: 0, car: 0, ox: 0, oy: 0, wall: 0, bankX: banked ? bank.x : 0, bankY: banked ? bank.y : 0, bankT, path, under, reach: 0 });
   afterThrow(world, unit, lx, ly);
   return true;
 }
@@ -631,8 +631,9 @@ function tripBlast(world: World, thrown: Throw): void {
 }
 
 /** Is anyone on a tripwire mine's line: on foot on the street (agents only
- *  while TRIP.anyone is 1), alive, between the face and TRIP.length out from
- *  it, and within TRIP.near of the line. */
+ *  while TRIP.anyone is 1), alive, between the face and the end of its line
+ *  (its reach, TRIP.length for one from before reach was kept), and within
+ *  TRIP.near of the line. */
 export function onTripLine(world: World, thrown: Throw): boolean {
   for (const unit of world.units) {
     if (unit.hp <= 0 || unit.ride || unit.layer || (unit.kind === AGENT && !TRIP.anyone)) continue;
@@ -640,7 +641,7 @@ export function onTripLine(world: World, thrown: Throw): boolean {
     const ry = unit.y - thrown.y;
     const along = idiv(rx * thrown.ox + ry * thrown.oy, ONE);
     const across = Math.abs(idiv(rx * thrown.oy - ry * thrown.ox, ONE));
-    if (along >= -TRIP.near && along <= TRIP.length && across <= TRIP.near) return true;
+    if (along >= -TRIP.near && along <= (thrown.reach || TRIP.length) && across <= TRIP.near) return true;
   }
   return false;
 }
@@ -776,7 +777,9 @@ function plantTicks(mode: number): number {
  *  nearest the spot walks there to plant it (mode 1 timed, 2 remote); a
  *  timed one's timer is `timer` ticks if given (within CHARGE.timerMin and
  *  CHARGE.timerMax), else CHARGE.timer. Mode 3 is a tripwire mine: the
- *  spot is the wall face tripSpot finds for (x, y). False if none can, there
+ *  spot is the wall face tripSpot finds for (x, y), and `timer` is its trip
+ *  line's length, mm (within TRIP.lengthMin and TRIP.lengthMax; 0 for
+ *  TRIP.length). False if none can, there
  *  is no such face, or there is no way there. */
 export function orderPlant(world: World, ids: number[], mode: number, x: number, y: number, timer = 0): boolean {
   if (mode === 3) {
@@ -813,7 +816,7 @@ export function orderPlant(world: World, ids: number[], mode: number, x: number,
     best.plantBackY = -1;
   }
   best.plant = mode;
-  best.plantTimer = timer > 0 ? Math.min(CHARGE.timerMax, Math.max(CHARGE.timerMin, timer)) : 0;
+  best.plantTimer = timer <= 0 ? 0 : mode === 3 ? Math.min(TRIP.lengthMax, Math.max(TRIP.lengthMin, timer)) : Math.min(CHARGE.timerMax, Math.max(CHARGE.timerMin, timer));
   best.plantX = x;
   best.plantY = y;
   best.planting = 0;
@@ -876,11 +879,11 @@ function setCharge(world: World, unit: Unit): void {
       callOffPlant(unit);
       return;
     }
-    world.throws.push({ id: world.nextThrow++, kind: TRIPWIRE, by: unit.id, x0: x, y0: y, downX: x, downY: y, touch: world.tick + TRIP.arm, x: tripAt.x, y: tripAt.y, at: world.tick, lands: world.tick, goes: NEVER, on: 0, car: 0, ox: tripAt.dx * ONE, oy: tripAt.dy * ONE, wall: 1, bankX: 0, bankY: 0, bankT: -1, path: [], under: 0 });
+    world.throws.push({ id: world.nextThrow++, kind: TRIPWIRE, by: unit.id, x0: x, y0: y, downX: x, downY: y, touch: world.tick + TRIP.arm, x: tripAt.x, y: tripAt.y, at: world.tick, lands: world.tick, goes: NEVER, on: 0, car: 0, ox: tripAt.dx * ONE, oy: tripAt.dy * ONE, wall: 1, bankX: 0, bankY: 0, bankT: -1, path: [], under: 0, reach: unit.plantTimer || TRIP.length });
     unit.trips--;
   } else {
     const timer = unit.plantTimer || CHARGE.timer;
-    world.throws.push({ id: world.nextThrow++, kind: timed ? CHARGE_TIMED : CHARGE_REMOTE, by: unit.id, x0: x, y0: y, downX: x, downY: y, touch: world.tick, x, y, at: world.tick, lands: world.tick, goes: timed ? world.tick + timer : NEVER, on: 0, car: 0, ox: 0, oy: 0, wall: 0, bankX: 0, bankY: 0, bankT: -1, path: [], under: 0 });
+    world.throws.push({ id: world.nextThrow++, kind: timed ? CHARGE_TIMED : CHARGE_REMOTE, by: unit.id, x0: x, y0: y, downX: x, downY: y, touch: world.tick, x, y, at: world.tick, lands: world.tick, goes: timed ? world.tick + timer : NEVER, on: 0, car: 0, ox: 0, oy: 0, wall: 0, bankX: 0, bankY: 0, bankT: -1, path: [], under: 0, reach: 0 });
     unit.charges--;
   }
   const backX = unit.plantBackX;

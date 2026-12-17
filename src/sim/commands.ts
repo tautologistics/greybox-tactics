@@ -216,6 +216,9 @@ export interface PlantCmd {
   /** A timed charge's timer, ticks (kept within CHARGE.timerMin and
    *  CHARGE.timerMax); left out for the usual CHARGE.timer. */
   timer?: number;
+  /** A tripwire mine's trip line length, mm (kept within TRIP.lengthMin and
+   *  TRIP.lengthMax); left out for the usual TRIP.length. */
+  reach?: number;
 }
 
 /** Set off every remote charge the agents have planted. */

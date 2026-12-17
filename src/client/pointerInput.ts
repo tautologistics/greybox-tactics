@@ -8,9 +8,9 @@ import { type Ptr, game, type Mode } from './state.ts';
 import { $ } from './dom.ts';
 import { rig, selected, scene, canvas } from './stage.ts';
 import { slotOffsets, unitById, vehicleById } from '../sim/index.ts';
-import { previewFor, orderAt, inMap, wantQueue, orderMove, dutyDefaultR, giveDuty, DUTY_MIN_R, DUTY_MAX_R, giveThrow, TIMED_ARMED, TIMER_PX_PER_SECOND, timerForDrag, timerLimits, pickedUnreachable } from './orders.ts';
+import { previewFor, orderAt, inMap, wantQueue, orderMove, dutyDefaultR, giveDuty, DUTY_MIN_R, DUTY_MAX_R, giveThrow, TIMED_ARMED, TRIP_ARMED, TIMER_PX_PER_SECOND, timerForDrag, timerLimits, TRIP_PX_PER_METRE, tripForDrag, tripLimits, pickedUnreachable } from './orders.ts';
 import { toast } from './status.ts';
-import { CHARGE } from '#theme/content/combat.ts';
+import { CHARGE, TRIP } from '#theme/content/combat.ts';
 import { FORMATION } from '#theme/content/movement.ts';
 import { TICK_HZ } from '../sim/index.ts';
 import { rangePlace } from './worldSetup.ts';
@@ -33,19 +33,21 @@ export const boxEl = $('boxsel');
 
 export const modeTag = $('modeTag');
 
-/** The vertical meter a timed charge's timer is dragged up on, with its seconds above. */
+/** The vertical meter a timed charge's timer, or a tripwire mine's trip line, is dragged up
+ *  on, with its seconds or metres above. */
 const timerMeter = $('timerMeter');
 const timerTrack = timerMeter.querySelector('.track') as HTMLElement;
 const timerFill = timerMeter.querySelector('.fill') as HTMLElement;
 const timerNum = timerMeter.querySelector('.num') as HTMLElement;
 
-/** Stand the meter with its foot on the press (sx, sy), filled to `seconds`. */
-function showTimerMeter(sx: number, sy: number, seconds: number): void {
-  const most = timerLimits()[1];
-  const tall = most * TIMER_PX_PER_SECOND;
+/** Stand the meter with its foot on the press (sx, sy), filled to `value` (seconds, or
+ *  metres for a trip line). */
+function showTimerMeter(sx: number, sy: number, trip: boolean, value: number): void {
+  const most = trip ? tripLimits()[1] : timerLimits()[1];
+  const tall = most * (trip ? TRIP_PX_PER_METRE : TIMER_PX_PER_SECOND);
   timerTrack.style.height = `${tall}px`;
-  timerFill.style.height = `${Math.round((seconds / most) * tall)}px`;
-  timerNum.textContent = `${seconds} s`;
+  timerFill.style.height = `${Math.round((value / most) * tall)}px`;
+  timerNum.textContent = trip ? `${value} m` : `${value} s`;
   timerMeter.style.left = `${sx}px`;
   timerMeter.style.top = `${sy}px`;
   timerMeter.style.display = 'block';
@@ -138,11 +140,14 @@ export function endDutyDrag(): void {
 
 /** A press with a timed charge armed: the press is the spot, and dragging up fills a
  *  vertical meter standing on it, which sets its timer (TIMER_PX_PER_SECOND pixels a
- *  second). A meter, not a ring: a ring on the ground reads as the blast's reach. */
+ *  second). A meter, not a ring: a ring on the ground reads as the blast's reach. With a
+ *  tripwire mine armed the same meter sets how far its trip line reaches
+ *  (TRIP_PX_PER_METRE pixels a metre). */
 export function beginTimerDrag(sx: number, sy: number): Mode {
   const ground = orderAt(sx, sy);
   if (!ground || !inMap(ground.x, ground.z)) return 'tap';
-  game.timerDrag = { cx: ground.x, cz: ground.z, sx, sy, seconds: Math.round(CHARGE.timer / TICK_HZ), dragged: false };
+  const trip = game.throwArmed === TRIP_ARMED;
+  game.timerDrag = { cx: ground.x, cz: ground.z, sx, sy, trip, value: trip ? TRIP.length / 1000 : Math.round(CHARGE.timer / TICK_HZ), dragged: false };
   return 'timer';
 }
 
@@ -244,7 +249,7 @@ export function finishPointer(event: PointerEvent, cancelled: boolean): void {
       case 'timer': {
         const timerDrag = game.timerDrag;
         endDutyDrag();
-        if (timerDrag && timerDrag.dragged && selected.size) giveThrow(timerDrag.cx, timerDrag.cz, timerDrag.seconds);
+        if (timerDrag && timerDrag.dragged && selected.size) giveThrow(timerDrag.cx, timerDrag.cz, timerDrag.trip ? 0 : timerDrag.value, timerDrag.trip ? timerDrag.value : 0);
         else tapAt(pointer.x0, pointer.y0, false, touch ? PICK_PX.touch : PICK_PX.mouse);
         break;
       }
@@ -324,7 +329,7 @@ export function setupPointerInput(): void {
         game.spacePanned = game.spaceHeld;
         canvas.style.cursor = 'grabbing';
       } else if (event.button === 0 && event.altKey) game.mode = 'orbit';
-      else if (event.button === 0) game.mode = game.boxArmed ? 'box' : game.dutyArmed ? beginDutyDrag(pointer.x0, pointer.y0) : game.throwArmed === TIMED_ARMED && selected.size ? beginTimerDrag(pointer.x0, pointer.y0) : 'tap';
+      else if (event.button === 0) game.mode = game.boxArmed ? 'box' : game.dutyArmed ? beginDutyDrag(pointer.x0, pointer.y0) : (game.throwArmed === TIMED_ARMED || game.throwArmed === TRIP_ARMED) && selected.size ? beginTimerDrag(pointer.x0, pointer.y0) : 'tap';
       // press and hold the left button still, with agents selected and not on an agent:
       // the press becomes the destination and dragging sets the facing and spread, as on touch
       clearTimeout(game.longTimer);
@@ -353,8 +358,9 @@ export function setupPointerInput(): void {
         game.mode = beginDutyDrag(pointer.x0, pointer.y0);
         return;
       }
-      if (game.throwArmed === TIMED_ARMED && selected.size) {
-        // the same for a timed charge: the press is the spot, the drag its timer
+      if ((game.throwArmed === TIMED_ARMED || game.throwArmed === TRIP_ARMED) && selected.size) {
+        // the same for a timed charge or a tripwire mine: the press is the spot, the drag its
+        // timer or how far its line reaches
         game.mode = beginTimerDrag(pointer.x0, pointer.y0);
         if (game.mode === 'timer') return;
       }
@@ -424,10 +430,10 @@ export function setupPointerInput(): void {
       case 'timer':
         if (game.timerDrag && (game.timerDrag.dragged || moved > (touch ? 10 : 5))) {
           const drag = game.timerDrag;
-          drag.seconds = timerForDrag(drag.sy - pointer.y);
+          drag.value = drag.trip ? tripForDrag(drag.sy - pointer.y) : timerForDrag(drag.sy - pointer.y);
           drag.dragged = true;
-          showTimerMeter(drag.sx, drag.sy, drag.seconds);
-          modeTag.textContent = `Timer ${drag.seconds} s: release to plant`;
+          showTimerMeter(drag.sx, drag.sy, drag.trip, drag.value);
+          modeTag.textContent = drag.trip ? `Trip line ${drag.value} m: release to plant` : `Timer ${drag.value} s: release to plant`;
           modeTag.style.display = 'block';
         }
         break;

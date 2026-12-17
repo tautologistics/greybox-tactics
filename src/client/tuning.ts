@@ -324,7 +324,9 @@ addTunable('Weapons', 'Charges', 'CHARGE', CHARGE, 'shock', 'm', 'Rattles everyo
 addTunable('Weapons', 'Charges', 'CHARGE', CHARGE, 'agent', '', 'Charges per agent', 'Timed and remote come from the same stock. Each agent sets out with this many (and Restock grenades gives this many back).');
 addTunable('Weapons', 'Tripwire mine', 'TRIP', TRIP, 'reach', 'm', 'Plants from within', 'How close the agent must get to the spot on the wall before fixing the mine.');
 addTunable('Weapons', 'Tripwire mine', 'TRIP', TRIP, 'plant', 's', 'Time to fix', 'How long fixing a mine to the wall takes; the agent can\'t fire meanwhile.');
-addTunable('Weapons', 'Tripwire mine', 'TRIP', TRIP, 'length', 'm', 'Trip line length', 'How far the trip line runs straight out from the wall.');
+addTunable('Weapons', 'Tripwire mine', 'TRIP', TRIP, 'length', 'm', 'Trip line length', 'How far the trip line runs straight out from the wall, unless you drag it out as you place the mine.');
+addTunable('Weapons', 'Tripwire mine', 'TRIP', TRIP, 'lengthMin', 'm', 'Shortest trip line', 'The least a press and drag can set the trip line to.');
+addTunable('Weapons', 'Tripwire mine', 'TRIP', TRIP, 'lengthMax', 'm', 'Longest trip line', 'The most a press and drag can set the trip line to.');
 addTunable('Weapons', 'Tripwire mine', 'TRIP', TRIP, 'near', 'm', 'Trips anyone within', 'Anyone on foot this close to the line sets it off.');
 addTunable('Weapons', 'Tripwire mine', 'TRIP', TRIP, 'arm', 's', 'Goes live after', 'From when it is fixed; it waits longer while anyone is on the line.');
 addTunable('Weapons', 'Tripwire mine', 'TRIP', TRIP, 'fuse', 's', 'Goes off after tripped', 'From when someone walks into the line.');
@@ -333,7 +335,7 @@ addTunable('Weapons', 'Tripwire mine', 'TRIP', TRIP, 'damage', 'hp', 'Damage at 
 addTunable('Weapons', 'Tripwire mine', 'TRIP', TRIP, 'radius', 'm', 'Blast radius', 'How far the blast hurts people.');
 addTunable('Weapons', 'Tripwire mine', 'TRIP', TRIP, 'cars', 'hp', 'Damage to cars', 'At the centre, less further out.');
 addTunable('Weapons', 'Tripwire mine', 'TRIP', TRIP, 'shock', 'm', 'Rattles everyone within', 'How far the blast adds a frag\'s suppression, walls or not.');
-addTunable('Weapons', 'Tripwire mine', 'TRIP', TRIP, 'beam', 'm', 'Laser fades out over', 'How far out the faint red laser drawn along the line reaches before it has faded to nothing.');
+addTunable('Weapons', 'Tripwire mine', 'TRIP', TRIP, 'beam', 'm', 'Laser fades out over', 'How far out the faint red laser drawn along a line of the usual length reaches before it has faded to nothing; longer or shorter lines scale it.');
 addTunable('Weapons', 'Tripwire mine', 'TRIP', TRIP, 'agent', '', 'Tripwire mines per agent', 'Each agent sets out with this many (and Restock grenades gives this many back).');
 
 export const TUNABLES: readonly Tunable[] = list;

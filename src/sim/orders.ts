@@ -103,7 +103,7 @@ export function applyCommand(world: World, command: Command): void {
       if (command.kind === FRAG || command.kind === SMOKE_GRENADE || command.kind === FLASHBANG || command.kind === STICKY_BOMB) orderThrow(world, command.ids, command.kind, command.x, command.y);
       break;
     case 'plant':
-      if (command.mode === 1 || command.mode === 2 || command.mode === 3) orderPlant(world, command.ids, command.mode, command.x, command.y, command.timer ?? 0);
+      if (command.mode === 1 || command.mode === 2 || command.mode === 3) orderPlant(world, command.ids, command.mode, command.x, command.y, command.mode === 3 ? (command.reach ?? 0) : (command.timer ?? 0));
       break;
     case 'detonate':
       detonate(world);

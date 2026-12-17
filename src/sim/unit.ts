@@ -165,8 +165,9 @@ export interface Unit {
    *  charge is set; -1 when they planted where they stood. */
   plantBackX: number;
   plantBackY: number;
-  /** How long a timed charge's timer runs once set, ticks; 0 for the usual
-   *  CHARGE.timer. */
+  /** How long a timed charge's timer runs once set, ticks, or how far a
+   *  tripwire mine's trip line reaches, mm; 0 for the usual CHARGE.timer or
+   *  TRIP.length. */
   plantTimer: number;
   /** 1 when the player has set this agent to walk on its move orders (a
    *  double-click still runs that leg), 0 to run (AGENT_WALK). */

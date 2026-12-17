@@ -1,5 +1,7 @@
 # Completed
 
+- 2026-12-17: Tripwire mines: press on the wall and drag up to set the trip line from 0.5 to 8 m.
+- 2026-12-17: Tripwire mines no longer go off for your own agents (TRIP.anyone defaults to 0).
 - 2026-12-17: Engine/theme split phase 6, batch 7 (chapters 1 and 7, world and play): mission picks, first incident, stop-turn ease and aim colours into the theme; stream salts and the client's controls and budgets named as engine. Phase 6 done apart from map-generator recipes (phase 8 question). Plays the same.
 - 2026-12-17: Engine/theme split phase 6, batch 6 (chapter 6, city): civilian and traffic habits into the theme as CIV_HABITS and TRAFFIC_HABITS; search tries named as engine. Plays the same.
 - 2026-12-17: Engine/theme split phase 6, batch 5 (chapter 5, police): police habits into the theme as POLICE_HABITS; search tries and look rate named as engine. Plays the same.

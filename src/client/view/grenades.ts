@@ -374,7 +374,8 @@ export class GrenadeView {
   }
 
   /** Tripwire mine `i`: its body on the wall face it is fixed to, at shin height, and, if it is
-   *  `live`, laser `laser` from its front along its trip line, TRIP.beam long. True if it drew
+   *  `live`, laser `laser` from its front along its trip line, fading out over TRIP.beam for a
+   *  line TRIP.length long and in proportion for this one's reach. True if it drew
    *  the laser. */
   private drawTrip(i: number, laser: number, thrown: Throw, live: boolean): boolean {
     const dx = thrown.ox / 1024;
@@ -389,7 +390,7 @@ export class GrenadeView {
     this.tripBodies.setMatrixAt(i, scratch.matrix.compose(scratch.pos, scratch.quat, scratch.scale.set(1, 1, 1)));
     if (!live) return false;
     scratch.pos.set(frontX, TRIP_HEIGHT, frontZ);
-    this.lasers.setMatrixAt(laser, scratch.matrix.compose(scratch.pos, scratch.quat, scratch.scale.set(mm(TRIP.beam), LASER_WIDTH, LASER_WIDTH)));
+    this.lasers.setMatrixAt(laser, scratch.matrix.compose(scratch.pos, scratch.quat, scratch.scale.set(mm(((thrown.reach || TRIP.length) * TRIP.beam) / TRIP.length), LASER_WIDTH, LASER_WIDTH)));
     return true;
   }
 

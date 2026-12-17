@@ -2,8 +2,8 @@
 // Tripwire mines: a tap on a wall (or just in front of it) picks the face;
 // an agent walks there and fixes the mine to it; it goes live a while later,
 // once nobody is on its line, and the first person on foot who comes onto the
-// line sets it off. People beside the line don't, and agents are spared only
-// when TRIP.anyone is 0. A mine survives a save.
+// line sets it off. People beside the line don't, and agents are spared unless
+// TRIP.anyone is 1. A mine survives a save.
 import { describe, expect, it } from 'vitest';
 import { TRIP } from '#theme/content/combat.ts';
 import { onTripLine, tripSpot } from '../src/sim/grenades.ts';
@@ -101,29 +101,36 @@ describe('tripwire mine', () => {
   });
 
   it('waits to go live while someone stands on its line', () => {
-    const { w, agent } = yard();
-    // within reach of the face: planted where they stand, on the line
-    Object.assign(agent, { x: mm(17.2), y: mm(20.5), postX: mm(17.2), postY: mm(20.5) });
-    issue(w, { t: 'plant', ids: [agent.id], mode: 3, x: mm(18.2), y: mm(20.5) });
-    expect(agent.moving).toBe(false);
-    stepUntil(w, () => w.throws.length > 0);
-    const mine = w.throws[0];
-    const liveAt = mine.touch;
-    stepUntil(w, () => w.tick > liveAt + 30);
-    // still not live: the planter is on the line
-    expect(onTripLine(w, mine)).toBe(true);
-    expect(mine.touch).toBeGreaterThan(w.tick - 2);
-    expect(mine.goes).toBe(NEVER);
-    // once they step off, it goes live, and nothing sets it off
-    issue(w, { t: 'move', ids: [agent.id], x: mm(17.2), y: mm(24.5), formation: 'line', spacing: 1500, together: false });
-    stepUntil(w, () => !agent.moving);
-    const settled = mine.touch;
-    for (let i = 0; i < 10; i++) step(w);
-    expect(mine.touch).toBe(settled);
-    expect(mine.goes).toBe(NEVER);
+    const anyone = TRIP.anyone;
+    TRIP.anyone = 1;
+    try {
+      const { w, agent } = yard();
+      // within reach of the face: planted where they stand, on the line
+      Object.assign(agent, { x: mm(17.2), y: mm(20.5), postX: mm(17.2), postY: mm(20.5) });
+      issue(w, { t: 'plant', ids: [agent.id], mode: 3, x: mm(18.2), y: mm(20.5) });
+      expect(agent.moving).toBe(false);
+      stepUntil(w, () => w.throws.length > 0);
+      const mine = w.throws[0];
+      const liveAt = mine.touch;
+      stepUntil(w, () => w.tick > liveAt + 30);
+      // still not live: the planter is on the line
+      expect(onTripLine(w, mine)).toBe(true);
+      expect(mine.touch).toBeGreaterThan(w.tick - 2);
+      expect(mine.goes).toBe(NEVER);
+      // once they step off, it goes live, and nothing sets it off
+      issue(w, { t: 'move', ids: [agent.id], x: mm(17.2), y: mm(24.5), formation: 'line', spacing: 1500, together: false });
+      stepUntil(w, () => !agent.moving);
+      const settled = mine.touch;
+      for (let i = 0; i < 10; i++) step(w);
+      expect(mine.touch).toBe(settled);
+      expect(mine.goes).toBe(NEVER);
+    } finally {
+      TRIP.anyone = anyone;
+    }
   });
 
-  it('agents set it off too, unless TRIP.anyone is 0', () => {
+  it('spares agents by default; with TRIP.anyone 1 they set it off too', () => {
+    expect(TRIP.anyone).toBe(0);
     const { w, agent } = yard();
     issue(w, { t: 'plant', ids: [agent.id], mode: 3, x: mm(18.2), y: mm(20.5) });
     stepUntil(w, () => w.throws.length > 0);
@@ -141,6 +148,25 @@ describe('tripwire mine', () => {
     } finally {
       TRIP.anyone = anyone;
     }
+  });
+
+  it('a dragged trip line reaches as far as set, kept within its limits', () => {
+    const { w, agent, person } = yard();
+    issue(w, { t: 'plant', ids: [agent.id], mode: 3, x: mm(18.2), y: mm(20.5), reach: 5000 });
+    stepUntil(w, () => w.throws.length > 0);
+    const mine = w.throws[0];
+    expect(mine.reach).toBe(5000);
+    stepUntil(w, () => !agent.moving && w.tick > mine.touch + 5);
+    expect(mine.goes).toBe(NEVER);
+    // 4.5 m out from the face: past the usual 2 m, inside this one's 5 m
+    person(mine.x - 4500, mine.y);
+    step(w);
+    expect(mine.goes).not.toBe(NEVER);
+    // too long a drag is kept to the most
+    const other = yard();
+    issue(other.w, { t: 'plant', ids: [other.agent.id], mode: 3, x: mm(18.2), y: mm(20.5), reach: TRIP.lengthMax + 5000 });
+    stepUntil(other.w, () => other.w.throws.length > 0);
+    expect(other.w.throws[0].reach).toBe(TRIP.lengthMax);
   });
 
   it('only an agent carrying one plants one, and only on a wall face', () => {

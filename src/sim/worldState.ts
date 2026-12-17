@@ -282,6 +282,8 @@ export interface Throw {
   /** 1 for an underhand toss (a short one with nothing in the way to clear):
    *  drawn from the hip on a low arc. */
   under: number;
+  /** A tripwire mine's trip line length, mm (0 for anything else). */
+  reach: number;
 }
 
 export const FRAG = 0;

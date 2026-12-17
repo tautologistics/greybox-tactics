@@ -12,7 +12,7 @@ import { settings } from './settings.ts';
 import { mm } from './view/kit.ts';
 import { toast } from './status.ts';
 import { $ } from './dom.ts';
-import { CHARGE, DUTY, DUTY_MAX_R, DUTY_MIN_R, NERVE_STEPS, WEAPONS, STANCES } from '#theme/content/combat.ts';
+import { CHARGE, TRIP, DUTY, DUTY_MAX_R, DUTY_MIN_R, NERVE_STEPS, WEAPONS, STANCES } from '#theme/content/combat.ts';
 import { refreshButtons, setRoute } from './controls.ts';
 import { carAt, enterCar } from './boarding.ts';
 import { carShown } from './visibility.ts';
@@ -269,6 +269,21 @@ export function timerForDrag(up: number): number {
   return Math.max(least, Math.min(most, Math.round(up / TIMER_PX_PER_SECOND)));
 }
 
+/** A tripwire mine's trip line set the same way: the meter is this many screen pixels a
+ *  metre tall, snapped to half metres, kept between the sim's least and most. */
+export const TRIP_PX_PER_METRE = 30;
+
+/** The least and most a trip line can be set to, m. */
+export function tripLimits(): [number, number] {
+  return [Math.ceil(TRIP.lengthMin / 500) / 2, Math.floor(TRIP.lengthMax / 500) / 2];
+}
+
+/** The trip line a drag this many pixels up from the press sets, m. */
+export function tripForDrag(up: number): number {
+  const [least, most] = tripLimits();
+  return Math.max(least, Math.min(most, Math.round((up / TRIP_PX_PER_METRE) * 2) / 2));
+}
+
 /** What the armed kind is called with a/an, for "Nobody selected can ...". */
 const THROW_ARTICLES = ['', 'a frag grenade', 'a smoke grenade', 'a flashbang', 'a sticky bomb', 'a timed charge', 'a remote charge', 'a tripwire mine'];
 /** ... and in the plural, for "No ... left". */
@@ -303,7 +318,7 @@ export function armThrow(kind: number): void {
     if (game.routeArmed) setRoute(false);
   }
   refreshButtons();
-  const where = kind === TIMED_ARMED ? 'to plant it, or press and drag up to set its timer' : kind === TRIP_ARMED ? 'on a wall to set it there' : kind >= PLANTED_FROM ? 'to plant it' : 'it should land, or a wall or car to throw it at';
+  const where = kind === TIMED_ARMED ? 'to plant it, or press and drag up to set its timer' : kind === TRIP_ARMED ? 'on a wall to set it there, or press and drag up to set how far its line reaches' : kind >= PLANTED_FROM ? 'to plant it' : 'it should land, or a wall or car to throw it at';
   toast(game.throwArmed ? `${THROW_NAMES[kind]}: tap where ${where}` : `${THROW_NAMES[kind]} cancelled`);
 }
 
@@ -322,21 +337,22 @@ export function throwPointAt(sx: number, sy: number): THREE.Vector3 | null {
 /** Throw the armed grenade at (x, z) metres (at a gang member's feet if one is tapped), or
  *  send the nearest agent with a charge to plant it there (a tripwire mine on the wall face
  *  there); a timed one set to go off
- *  `seconds` after it is set, if given (else the usual CHARGE.timer). */
-export function giveThrow(x: number, z: number, seconds = 0): void {
+ *  `seconds` after it is set, if given (else the usual CHARGE.timer); a tripwire mine's
+ *  trip line `metres` long, if given (else the usual TRIP.length). */
+export function giveThrow(x: number, z: number, seconds = 0, metres = 0): void {
   const kind = game.throwArmed;
   game.throwArmed = 0;
   const ids = [...selected].sort((a, b) => a - b);
   if (kind >= PLANTED_FROM) {
     const px = Math.round(x * 1000);
     const py = Math.round(z * 1000);
-    issue(game.world, { t: 'plant', ids, mode: kind === TRIP_ARMED ? 3 : kind - PLANTED_FROM + 1, x: px, y: py, ...(seconds > 0 ? { timer: Math.round(seconds * TICK_HZ) } : {}) });
+    issue(game.world, { t: 'plant', ids, mode: kind === TRIP_ARMED ? 3 : kind - PLANTED_FROM + 1, x: px, y: py, ...(seconds > 0 ? { timer: Math.round(seconds * TICK_HZ) } : {}), ...(metres > 0 ? { reach: Math.round(metres * 1000) } : {}) });
     scene.flashMarker(mm(px), mm(py));
     refreshButtons();
     // a paused game applies the order at once, so whether it went is known now
     const going = ids.some((id) => (unitById(game.world, id)?.plant ?? 0) > 0);
     if (game.paused && !going) toast(`Nobody selected can plant ${THROW_ARTICLES[kind]} there`);
-    else toast(`${THROW_NAMES[kind]}${seconds > 0 ? ` (${seconds} s)` : ''}: on the way to plant it${game.paused ? ' (paused: press ▶ to carry on)' : ''}`);
+    else toast(`${THROW_NAMES[kind]}${seconds > 0 ? ` (${seconds} s)` : metres > 0 ? ` (${metres} m)` : ''}: on the way to plant it${game.paused ? ' (paused: press ▶ to carry on)' : ''}`);
     return;
   }
   const hostile = hostileNear(x, z);
