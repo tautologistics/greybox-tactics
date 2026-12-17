@@ -15,6 +15,7 @@ import { SpringPoint, type SpringTune } from './springs.ts';
 import { Workings } from './workings.ts';
 import { GRENADE_DEFAULTS, type GrenadeTune } from './grenadeBounce.ts';
 import { TRACER_DEFAULTS, type TracerTune } from '../view/tracerFx.ts';
+import { BODY_SHAPE, CORNERS, GAITS, JOINT_LIMITS, LADDER, SHOOT, SHUTTLE, SPRINGS } from '#theme/animation/lab.ts';
 
 /** A walking or running figure's settings: its gait in real units, and the
  *  upper body as multipliers (1 = as designed). */
@@ -110,43 +111,28 @@ export interface LabTune {
   };
 }
 
-const UPPER = { lean: 1, armSwing: 1, armLoop: 1 };
-
-/** The figures' proportions as Chris tuned them (2026-12-15): fuller limbs
- *  and a torso widening to the shoulders. Every lab figure, and the agents,
- *  gangs and police in play, take the thicknesses and head; only the Body
- *  shape station takes the lengths. The crowd keeps SHAPE_DEFAULTS' look. */
-const SHAPE_TUNED: BodyShape = {
-  thigh: { length: 0.45, start: 17, end: 13 },
-  shin: { length: 0.45, start: 13, end: 7.5 },
-  foot: { length: 0.16, start: 8.5, end: 8.5 },
-  torso: { length: 0.52, start: 19, end: 33 },
-  neck: { length: 0.2, start: 11, end: 7 },
-  upperArm: { length: 0.32, start: 12, end: 9.5 },
-  forearm: { length: 0.28, start: 9.5, end: 6.5 },
-  shoulders: { width: 0.43, diameter: 14 },
-  hips: { width: 0.22, diameter: 14.5 },
-  head: { width: 19, height: 26 },
-};
-
+/** What the lab's sliders start at: the theme's animation weights (themes/<theme>/animation/
+ *  lab.ts), with the drawing switches on. Every lab figure, and the agents, gangs and police in
+ *  play, take the theme's BODY_SHAPE thicknesses and head; only the Body shape station takes
+ *  the lengths. The crowd keeps SHAPE_DEFAULTS' look. */
 export const LAB_DEFAULTS: LabTune = {
-  body: { f: 3, z: 0.7, r: 1.5 },
-  hands: { f: 8.5, z: 0.7, r: 1 },
+  body: { ...SPRINGS.body },
+  hands: { ...SPRINGS.hands },
   timeScale: 1,
-  kneeLimit: 154,
-  elbowLimit: 155,
+  kneeLimit: JOINT_LIMITS.knee,
+  elbowLimit: JOINT_LIMITS.elbow,
   showJoints: true,
   showWorkings: true,
-  walk: { speed: 1.4, stride: 0.7, duty: 0.62, lift: 0.06, bob: 0.025, kick: 0.5, reach: 0.12, crouch: 0.02, footLoop: 1, hipLead: 0.05, ...UPPER },
-  run: { speed: 4.2, stride: 1.4, duty: 0.34, lift: 0.11, bob: 0.055, kick: 1.4, reach: 0.13, crouch: 0.07, footLoop: 1.9, hipLead: 0.12, ...UPPER, lean: 1.4, armLoop: 0.7 },
-  stairs: { speed: 1.3, stride: 0.7, duty: 0.62, lift: 0.14, bob: 0.055, kick: 0.4, reach: 0.1, crouch: 0.03, footLoop: 1, hipLead: 0.05, ...UPPER, lean: 1.25 },
-  corners: { plant: 0.19 },
-  shuttle: { length: 7, top: 4.2, pivotAbove: 2.5, catchFrom: 3.5, accel: 0.8, brake: 2.7, pivot: 0.75, stepOut: 0.65, squat: 0.11, lean: 1.65, ease: 0.35 },
-  shape: SHAPE_TUNED,
+  walk: { ...GAITS.walk },
+  run: { ...GAITS.run },
+  stairs: { ...GAITS.stairs },
+  corners: { ...CORNERS },
+  shuttle: { ...SHUTTLE },
+  shape: JSON.parse(JSON.stringify(BODY_SHAPE)) as BodyShape,
   grenade: GRENADE_DEFAULTS,
-  ladder: { speed: 1.1, lean: 1 },
+  ladder: { ...LADDER },
   tracer: TRACER_DEFAULTS,
-  shoot: { gun: 'rifle', lean: 3, guns: gunDefaults() },
+  shoot: { ...SHOOT, guns: gunDefaults() },
 };
 
 /** The settings of the gun the shooter holds. */

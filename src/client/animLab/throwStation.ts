@@ -13,84 +13,46 @@ import * as THREE from 'three';
 import { BODY, type PoseTargets } from './figure.ts';
 import { afterTouch, type AfterTouch, GRAVITY, hopHeight } from './grenadeBounce.ts';
 import { keyed, type LabTune, Station, torso } from './stations.ts';
+import { OVERHAND, THROW_TIMES, UNDERHAND } from '#theme/animation/throw.ts';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const FACING = new THREE.Vector3(1, 0, 0);
 const RIGHT = new THREE.Vector3().crossVectors(FACING, UP).normalize();
 /** The grenade's radius (m): its centre rides this high on the ground. */
 const RADIUS = 0.045;
-/** Throw timing (s into a throw): wind up, let go, follow through, stand again. */
-const WIND = 0.75;
-const RELEASE = 0.95;
-const FOLLOW = 1.3;
-const SETTLE = 1.8;
-/** Seconds it lies still before the next throw. */
-const REST = 1.2;
+/** Throw timing (s into a throw): wind up, let go, follow through, stand again; and the
+ *  seconds a grenade lies still before the next throw. The theme's (THROW_TIMES). */
+const { wind: WIND, release: RELEASE, follow: FOLLOW, settle: SETTLE, rest: REST } = THROW_TIMES;
 /** The marked line's length (m). */
 const LINE = 20;
 
-/** Hand places through a throw, standing facing +x (station space). */
-const HAND_R: [number, THREE.Vector3][] = [
-  [0, new THREE.Vector3(0.2, 1.15, 0.12)],
-  [0.3, new THREE.Vector3(0.2, 1.15, 0.12)],
-  [WIND, new THREE.Vector3(-0.3, 1.7, 0.3)],
-  [RELEASE, new THREE.Vector3(0.35, 1.85, 0.2)],
-  [FOLLOW, new THREE.Vector3(0.45, 1.0, -0.1)],
-  [SETTLE, new THREE.Vector3(0.15, 0.98, 0.24)],
-];
-const HAND_L: [number, THREE.Vector3][] = [
-  [0, new THREE.Vector3(0.22, 1.15, -0.05)],
-  [0.3, new THREE.Vector3(0.22, 1.15, -0.05)],
-  [WIND, new THREE.Vector3(0.5, 1.55, -0.1)],
-  [RELEASE, new THREE.Vector3(0.35, 1.3, -0.2)],
-  [FOLLOW, new THREE.Vector3(-0.1, 1.0, -0.3)],
-  [SETTLE, new THREE.Vector3(0.0, 0.98, -0.25)],
-];
+/** Keyed hand places from the theme's plain [t, [x, y, z]] lists. */
+function handKeys(keys: (number | number[])[][]): [number, THREE.Vector3][] {
+  return keys.map(([t, at]) => [t as number, new THREE.Vector3(...(at as [number, number, number]))]);
+}
+/** Keyed values from the theme's plain [t, value] lists. */
+function curveKeys(keys: number[][]): [number, number][] {
+  return keys.map(([t, value]) => [t, value]);
+}
+
+/** Hand places through a throw, standing facing +x (station space): the theme's keyframes
+ *  (themes/<theme>/animation/throw.ts, OVERHAND and UNDERHAND). */
+const HAND_R = handKeys(OVERHAND.right);
+const HAND_L = handKeys(OVERHAND.left);
 /** An underhand toss: the hand swings back low past the hip and forward,
  *  letting go about waist high, the body bent forward over it. */
-const UNDER_HAND_R: [number, THREE.Vector3][] = [
-  [0, new THREE.Vector3(0.2, 1.15, 0.12)],
-  [0.3, new THREE.Vector3(0.2, 1.15, 0.12)],
-  [WIND, new THREE.Vector3(-0.35, 0.72, 0.26)],
-  [RELEASE, new THREE.Vector3(0.38, 0.95, 0.18)],
-  [FOLLOW, new THREE.Vector3(0.5, 1.25, 0.08)],
-  [SETTLE, new THREE.Vector3(0.15, 0.98, 0.24)],
-];
-const UNDER_HAND_L: [number, THREE.Vector3][] = [
-  [0, new THREE.Vector3(0.22, 1.15, -0.05)],
-  [0.3, new THREE.Vector3(0.22, 1.15, -0.05)],
-  [WIND, new THREE.Vector3(0.32, 1.1, -0.18)],
-  [RELEASE, new THREE.Vector3(0.25, 1.08, -0.22)],
-  [FOLLOW, new THREE.Vector3(0.05, 1.0, -0.28)],
-  [SETTLE, new THREE.Vector3(0.0, 0.98, -0.25)],
-];
+const UNDER_HAND_R = handKeys(UNDERHAND.right);
+const UNDER_HAND_L = handKeys(UNDERHAND.left);
 /** Lean of the torso (radians forward) through an underhand toss. */
-const UNDER_LEAN: [number, number][] = [
-  [0, 0.03],
-  [WIND, 0.3],
-  [RELEASE, 0.18],
-  [FOLLOW, 0.1],
-  [SETTLE, 0.03],
-];
+const UNDER_LEAN = curveKeys(UNDERHAND.lean);
 /** How far the hips sink (m) through an underhand toss, the knees bent into it. */
-const UNDER_SINK: [number, number][] = [
-  [0, 0],
-  [WIND, 0.1],
-  [RELEASE, 0.06],
-  [SETTLE, 0],
-];
+const UNDER_SINK = curveKeys(UNDERHAND.sink);
 /** An underhand toss leaves the hand this fast (m/s) at most, at this angle (°). */
-const UNDER_SPEED = 6;
-const UNDER_ANGLE = 25;
+const UNDER_SPEED = UNDERHAND.speed;
+const UNDER_ANGLE = UNDERHAND.angle;
 
 /** Lean of the torso (radians forward) through a throw. */
-const LEAN: [number, number][] = [
-  [0, 0.03],
-  [WIND, -0.18],
-  [RELEASE, 0.15],
-  [FOLLOW, 0.3],
-  [SETTLE, 0.03],
-];
+const LEAN = curveKeys(OVERHAND.lean);
 
 /** A value eased between the keyed values of `curve` at `t` seconds. */
 function curveAt(curve: [number, number][], t: number): number {

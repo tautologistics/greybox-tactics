@@ -1,8 +1,9 @@
 # Themes
 
 A theme is everything the engine plays with but does not define: every design number,
-table and name (weapons, unit types, stances, agent builds, crowds, cars, timings), and
-later the animation data, look and sound. The engine has no values of its own, so a build
+table and name (weapons, unit types, stances, agent builds, crowds, cars, timings), the
+animation data (`animation/`: the lab's tuned weights, body shapes, throw keyframes, guns in
+the hand), and later the look and sound. The engine has no values of its own, so a build
 always loads exactly one theme.
 
 - `starter/` is the default theme: the values the graybox prototype is tuned with.
@@ -13,6 +14,9 @@ always loads exactly one theme.
   Its files import nothing outside their own folder (test/themeBoundary.test.ts).
 - A new tunable or table value goes into the starter theme in the same change, so the
   starter is always complete.
+- Theme data is plain values: a theme file can't import the engine, so it can't name the
+  engine's types. The engine gives the shapes (for example `LabTune` in
+  src/client/animLab/stations.ts) and the type checker holds the starter to them.
 - Saves and replays record the theme's id and a hash of its values, and refuse to load
   under a different theme or different values.
 

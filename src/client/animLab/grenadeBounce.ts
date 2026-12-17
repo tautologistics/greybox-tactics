@@ -8,6 +8,8 @@
 // (The sim decides where a game grenade stops, with its own tunables; see
 // docs/rules/03-combat.md, Grenades and smoke, and 07-play.md, Grenade.)
 
+import { GRENADE_BOUNCE } from '#theme/animation/lab.ts';
+
 /** The lab's grenade settings. */
 export interface GrenadeTune {
   /** Speed it leaves the hand at, m/s. */
@@ -23,7 +25,8 @@ export interface GrenadeTune {
   drag: number;
 }
 
-export const GRENADE_DEFAULTS: GrenadeTune = { speed: 10, angle: 30, energy: 10, keep: 50, drag: 4 };
+/** The theme's starting throw and bounce (themes/<theme>/animation/lab.ts, GRENADE_BOUNCE). */
+export const GRENADE_DEFAULTS: GrenadeTune = { ...GRENADE_BOUNCE };
 
 export const GRAVITY = 9.8;
 /** A bounce slower than this upward (m/s, about 2 cm high) counts as rolling. */

@@ -9,6 +9,7 @@
 // chance rather than drawing a cone.
 
 import { FIGHT_PACE, WEAPONS } from '#theme/content/combat.ts';
+import { GUN_LOOKS } from '#theme/animation/guns.ts';
 import { TICK_HZ } from '../../sim/unit.ts';
 
 /** One box or cylinder of a gun's stand-in shape, in the gun's own space:
@@ -84,112 +85,9 @@ export interface LabGun {
  *  degrees, a lab starting point only. */
 const spreadFrom = (accuracy: number): number => Math.round(((100 - accuracy) / 8) * 10) / 10;
 
-/** Shapes, holds and starting recoil per game weapon id. Recoil and spread
- *  are Chris's own tuning from the lab (2026-12-15); the pistol, rifle and
- *  rates of fire come from the game's weapon table. */
-const LOOKS: Record<string, { model: GunModel; burst: number; pellets: number; recoil: [number, number]; spread?: number; climb?: number }> = {
-  pistol: {
-    model: {
-      parts: [
-        { box: [0.028, 0.1, 0.035], at: [0, 0, 0] },
-        { box: [0.02, 0.02, 0.16], at: [0, 0.03, 0.06] },
-      ],
-      stock: false,
-      muzzle: [0, 0.05, 0.155],
-      mag: { size: [0.022, 0.1, 0.03], at: [0, -0.01, 0] },
-      foregrip: 0,
-      action: { part: { box: [0.03, 0.035, 0.19], at: [0, 0.05, 0.06] }, travel: 0.03, by: 'shot' },
-      eject: [-0.02, 0.06, 0.06],
-    },
-    burst: 3,
-    pellets: 1,
-    recoil: [2.15, 21.5],
-  },
-  smg: {
-    model: {
-      parts: [
-        { box: [0.05, 0.07, 0.3], at: [0, 0.055, 0.08] },
-        { box: [0.03, 0.09, 0.04], at: [0, 0.01, 0] },
-        { box: [0.03, 0.03, 0.26], at: [0, 0.04, -0.23] },
-        { tube: [0.013, 0.08], at: [0, 0.06, 0.27] },
-      ],
-      stock: true,
-      muzzle: [0, 0.06, 0.31],
-      mag: { size: [0.03, 0.2, 0.035], at: [0, -0.06, 0.1] },
-      foregrip: 0.15,
-      // the bolt's charging handle on the right side
-      action: { part: { box: [0.025, 0.012, 0.015], at: [-0.035, 0.07, 0.12] }, travel: 0.05, by: 'shot' },
-      eject: [-0.03, 0.065, 0.14],
-    },
-    burst: 10,
-    pellets: 1,
-    recoil: [1.6, 4],
-    climb: 0.3,
-  },
-  rifle: {
-    model: {
-      parts: [
-        { box: [0.05, 0.08, 0.45], at: [0, 0.06, 0.12] },
-        { box: [0.03, 0.09, 0.04], at: [0, 0.01, 0] },
-        { box: [0.04, 0.09, 0.26], at: [0, 0.04, -0.23] },
-        { tube: [0.012, 0.22], at: [0, 0.07, 0.45] },
-      ],
-      stock: true,
-      muzzle: [0, 0.07, 0.56],
-      mag: { size: [0.035, 0.16, 0.05], at: [0, -0.04, 0.12] },
-      foregrip: 0.2,
-      // a bolt action: the handle sticks out to the right and is worked between shots
-      action: { part: { box: [0.05, 0.014, 0.014], at: [-0.045, 0.085, 0.03] }, travel: 0.09, by: 'hand' },
-      eject: [-0.03, 0.08, 0.1],
-    },
-    burst: 3,
-    pellets: 1,
-    recoil: [5.2, 3.5],
-    spread: 0.5,
-  },
-  shotgun: {
-    model: {
-      parts: [
-        { box: [0.05, 0.08, 0.3], at: [0, 0.06, 0.05] },
-        { box: [0.03, 0.09, 0.04], at: [0, 0.01, 0] },
-        { box: [0.04, 0.09, 0.26], at: [0, 0.04, -0.23] },
-        { tube: [0.016, 0.45], at: [0, 0.075, 0.42] },
-      ],
-      stock: true,
-      muzzle: [0, 0.075, 0.645],
-      // a couple of shells in the hand: the shotgun is loaded through its side
-      mag: { size: [0.03, 0.025, 0.07], at: [0.03, 0.04, 0.1] },
-      foregrip: 0.22,
-      // the pump under the barrel, worked by the support hand between shots
-      action: { part: { box: [0.045, 0.045, 0.16], at: [0, 0.035, 0.23] }, travel: 0.09, by: 'hand', pump: true },
-      eject: [-0.03, 0.07, 0.08],
-      shell: true,
-    },
-    burst: 3,
-    pellets: 8,
-    recoil: [6.75, 22.5],
-    spread: 2,
-  },
-  mpistol: {
-    model: {
-      parts: [
-        { box: [0.028, 0.1, 0.035], at: [0, 0, 0] },
-        { box: [0.024, 0.02, 0.22], at: [0, 0.03, 0.08] },
-      ],
-      stock: false,
-      muzzle: [0, 0.05, 0.205],
-      mag: { size: [0.025, 0.22, 0.03], at: [0, -0.07, 0] },
-      foregrip: 0,
-      action: { part: { box: [0.035, 0.045, 0.25], at: [0, 0.05, 0.08] }, travel: 0.03, by: 'shot' },
-      eject: [-0.022, 0.06, 0.07],
-    },
-    burst: 15,
-    pellets: 1,
-    recoil: [2, 18.5],
-    spread: 2.9,
-    climb: 0.8,
-  },
-};
+/** Shapes, holds and starting recoil per game weapon id: the theme's (GUN_LOOKS). */
+// a theme file can't import the engine's types, so its plain arrays are taken as these shapes
+const LOOKS = GUN_LOOKS as unknown as Record<string, { model: GunModel; burst: number; pellets: number; recoil: [number, number]; spread?: number; climb?: number }>;
 
 /** The guns in the game's order. */
 export const LAB_GUNS: LabGun[] = WEAPONS.filter((w) => LOOKS[w.id]).map((w) => {

@@ -42,7 +42,9 @@ The in-game `?` button lists every control.
 ## Layout
 
 - `themes/starter/` The starter theme: every design number and table (weapons,
-  unit types, stances, agent builds, events, vehicles, crowds). Most values are
+  unit types, stances, agent builds, events, vehicles, crowds) in `content/`, and
+  the animation data (lab weights, body shapes, throw keyframes, guns in the
+  hand) in `animation/`. Most values are
   exposed in the in-game Tuning panel. The engine has no values of its own; code
   reads them through the `#theme/...` import, which package.json points at the
   starter. `THEME=<name or folder> npm run build` builds with another theme.

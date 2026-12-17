@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { type GunModel, type GunPart, labGun } from './labWeapons.ts';
 import { solveTwoBone } from './ik.ts';
+import { CROWD_SHAPE } from '#theme/animation/lab.ts';
 
 /** The middle of a long gun's butt plate, from the pistol grip in the gun's
  *  own frame: this far back along the barrel and this far up. The same for
@@ -59,21 +60,9 @@ export interface BodyShape {
   head: { width: number; height: number };
 }
 
-/** The proportions every figure is drawn with: BODY's lengths and the
- *  segment thicknesses in Figure.place, so the standing figure starts out
- *  looking like the rest. */
-export const SHAPE_DEFAULTS: BodyShape = {
-  thigh: { length: 0.45, start: 12, end: 12 },
-  shin: { length: 0.45, start: 10, end: 10 },
-  foot: { length: 0.16, start: 7, end: 7 },
-  torso: { length: 0.52, start: 18, end: 18 },
-  neck: { length: 0.22, start: 8, end: 8 },
-  upperArm: { length: 0.3, start: 9, end: 9 },
-  forearm: { length: 0.28, start: 8, end: 8 },
-  shoulders: { width: 0.38, diameter: 10 },
-  hips: { width: 0.2, diameter: 12 },
-  head: { width: 20, height: 24 },
-};
+/** The plain proportions (the theme's CROWD_SHAPE): BODY's lengths and the segment
+ *  thicknesses in Figure.place, so the standing figure starts out looking like the rest. */
+export const SHAPE_DEFAULTS: BodyShape = JSON.parse(JSON.stringify(CROWD_SHAPE)) as BodyShape;
 
 /** Where the solver should put each part this frame, in world space. Poles
  *  are the points knees and elbows bend toward; left out, knees bend forward
