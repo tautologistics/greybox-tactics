@@ -3,7 +3,7 @@
 // squads to a scene, holding a cordon, hunting wanted agents, and leaving once
 // it is quiet.
 
-import { AWARE, GANG, PACE, POLICE_AWARE, POLICE_CROWD, POLICE_HEAT, POLICE_RESPONSE, STANCES } from '#theme/content/combat.ts';
+import { AWARE, GANG, PACE, POLICE_AWARE, POLICE_HABITS, POLICE_CROWD, POLICE_HEAT, POLICE_RESPONSE, STANCES } from '#theme/content/combat.ts';
 import { EVENT_KINDS } from '#theme/content/events.ts';
 import { PAINT_POLICE, VEHICLE } from '#theme/content/vehicles.ts';
 import { alertGroup, heatOf } from './awareness.ts';
@@ -18,10 +18,17 @@ import { applyMove, clampToMap, hashInt } from './movement.ts';
 import { stopHere, trainArrival, unloadCar } from './riding.ts';
 import { nextInt } from './rng.ts';
 import { addUnit, randomWalkableTile, unitById } from './spawning.ts';
-import { AGENT, AGENT_SPEED, CAUTIOUS, CIVILIAN, FLEEING, HOSTILE, POLICE, type Unit, typeOf } from './unit.ts';
+import { AGENT, AGENT_SPEED, CAUTIOUS, CIVILIAN, FLEEING, HOSTILE, ONCE_A_SECOND, POLICE, type Unit, typeOf } from './unit.ts';
+
 import { DRIVEN, PARKED, arrivalCar, unstamp, CAR_POLICE } from './vehicle.ts';
 import type { PoliceSquad, World } from './worldState.ts';
 import { charges, holdsBack, pinned } from './nerve.ts';
+
+/** How many random tiles the arrival and scene searches try (work budgets, engine). */
+const POLICE_TRIES = { arrival: 48, scene: 16 };
+/** An officer on foot looks every this many ticks (staggered by id), and a squad's meter is fed at
+ *  most this often: the officers' look rate, like VISION_EVERY (engine). */
+const POLICE_LOOK_EVERY = 4;
 
 /** Who police take for armed and dangerous: anyone wanted, and when told to shoot on sight, every agent and gang member. */
 export function wantedBy(world: World, agent: Unit): boolean {
@@ -255,7 +262,7 @@ export function arrivalTile(world: World, x: number, y: number): [number, number
   const cx = tileOf(x);
   const cy = tileOf(y);
   let fallback: [number, number] | null = null;
-  for (let tries = 0; tries < 48; tries++) {
+  for (let tries = 0; tries < POLICE_TRIES.arrival; tries++) {
     const tx = cx - hi + nextInt(world.rng, hi * 2 + 1);
     const ty = cy - hi + nextInt(world.rng, hi * 2 + 1);
     if (tx < 2 || ty < 2 || tx >= map.w - 2 || ty >= map.h - 2) continue;
@@ -277,7 +284,7 @@ export function squadIds(world: World, group: number): number[] {
 export function sendSquad(world: World, group: number, x: number, y: number, speed: number): void {
   const ids = squadIds(world, group);
   for (const id of ids) unitById(world, id)!.maxSpeed = speed;
-  if (ids.length) applyMove(world, { t: 'move', ids, x, y, formation: 'wedge', spacing: 1600, together: true });
+  if (ids.length) applyMove(world, { t: 'move', ids, x, y, formation: 'wedge', spacing: POLICE_HABITS.spacing, together: true });
 }
 
 export function dispatchPolice(world: World): void {
@@ -298,7 +305,7 @@ export function dispatchPolice(world: World): void {
     const car = world.opts.arrivals && !byTrain.length ? arrivalCar(world, cx, cy, VEHICLE.arriveFrom, CAR_POLICE, PAINT_POLICE) : null;
     const crew = byTrain.length ? byTrain : car ? crewCar(world, car, POLICE, size, group) : [];
     for (let index = 0; index < size; index++) {
-      const unit = crew.length ? crew[index] : addUnit(world, POLICE, cx + ((index & 1) * 2 - 1) * 700 + (index >> 2) * 900, cy + (((index >> 1) & 1) * 2 - 1) * 700);
+      const unit = crew.length ? crew[index] : addUnit(world, POLICE, cx + ((index & 1) * 2 - 1) * POLICE_HABITS.stand + (index >> 2) * POLICE_HABITS.row, cy + (((index >> 1) & 1) * 2 - 1) * POLICE_HABITS.stand);
       unit.group = group;
       if (lv >= 2) {
         // a hotter call brings heavier guns and body armour
@@ -308,7 +315,7 @@ export function dispatchPolice(world: World): void {
         unit.hp = unit.maxHp = unit.maxHp + POLICE_HEAT.armour[lv];
       }
     }
-    world.squads.push({ group, x: dispatch.x, y: dispatch.y, until: world.tick + POLICE_RESPONSE.stay + 600 + (car ? 400 : byTrain.length ? 800 : 0), exitX: cx, exitY: cy, leaving: 0 });
+    world.squads.push({ group, x: dispatch.x, y: dispatch.y, until: world.tick + POLICE_RESPONSE.stay + POLICE_HABITS.leave + (car ? POLICE_HABITS.leaveCar : byTrain.length ? POLICE_HABITS.leaveTrain : 0), exitX: cx, exitY: cy, leaving: 0 });
     if (crew.length) continue; // the car or train brings them; they get out and go to the scene
     const siren = EVENT_KINDS.findIndex((kind) => !kind.police && kind.id === 'siren');
     if (siren >= 0) addEvent(world, siren, cx, cy);
@@ -341,12 +348,13 @@ export function sceneTile(world: World, x: number, y: number): [number, number] 
   const map = world.map;
   const cx = tileOf(x);
   const cy = tileOf(y);
-  for (let tries = 0; tries < 16; tries++) {
-    const tx = cx - 18 + nextInt(world.rng, 37);
-    const ty = cy - 18 + nextInt(world.rng, 37);
+  const far = POLICE_HABITS.sceneFar;
+  for (let tries = 0; tries < POLICE_TRIES.scene; tries++) {
+    const tx = cx - far + nextInt(world.rng, 2 * far + 1);
+    const ty = cy - far + nextInt(world.rng, 2 * far + 1);
     if (tx < 2 || ty < 2 || tx >= map.w - 2 || ty >= map.h - 2 || isBlocked(map, tx, ty)) continue;
     const distance = dist(tx, ty, cx, cy);
-    if (distance >= 5 && distance <= 18) return [tx, ty];
+    if (distance >= POLICE_HABITS.sceneNear && distance <= far) return [tx, ty];
   }
   return null;
 }
@@ -365,7 +373,7 @@ export function clearScene(world: World, unit: Unit, sq: PoliceSquad): void {
     const roll = hashInt(Math.imul(sq.group, 97) + other.id) % 100;
     let [dx, dy] = normalize(other.x - sq.x, other.y - sq.y);
     if (distance === 0) [dx, dy] = roll & 1 ? [ONE, 0] : [0, ONE];
-    const reach = POLICE_RESPONSE.cordon + 3000 + (roll % 6) * 1000;
+    const reach = POLICE_RESPONSE.cordon + POLICE_HABITS.clearBeyond + (roll % POLICE_HABITS.clearSteps) * POLICE_HABITS.clearStep;
     other.mood = CAUTIOUS;
     other.react = 1;
     other.gawk = 0;
@@ -420,7 +428,7 @@ export function policeWatch(world: World, unit: Unit): void {
     const distance = dist(unit.x, unit.y, other.x, other.y);
     const reach = policeReach(world, unit, other);
     if (distance > reach) continue;
-    if (distance > GANG.closeNotice && unit.fx * (other.x - unit.x) + unit.fy * (other.y - unit.y) < -idiv(distance * ONE, 3)) continue;
+    if (distance > GANG.closeNotice && unit.fx * (other.x - unit.x) + unit.fy * (other.y - unit.y) < -idiv(distance * ONE, POLICE_HABITS.blindCos)) continue;
     if (!clearLine(world, unit, other)) continue;
     let gained = POLICE_AWARE.gainFar + idiv((POLICE_AWARE.gainNear - POLICE_AWARE.gainFar) * (reach - distance), Math.max(1, reach));
     if (!STANCES[other.stance].chase) gained = idiv(gained * POLICE_AWARE.readyPct, 100);
@@ -434,7 +442,7 @@ export function policeWatch(world: World, unit: Unit): void {
   heat.seen = world.tick;
   heat.x = sus.x;
   heat.y = sus.y;
-  if (world.tick - heat.fed < 4 && heat.fed) return;
+  if (world.tick - heat.fed < POLICE_LOOK_EVERY && heat.fed) return;
   heat.fed = world.tick;
   heat.meter = Math.min(AWARE.max, heat.meter + gain);
   if (heat.meter >= AWARE.max) {
@@ -445,7 +453,7 @@ export function policeWatch(world: World, unit: Unit): void {
 
 export function policeThink(world: World, unit: Unit): void {
   if (unit.ride) return; // on the way in a car
-  if ((world.tick + unit.id) % 4 === 0) policeWatch(world, unit);
+  if ((world.tick + unit.id) % POLICE_LOOK_EVERY === 0) policeWatch(world, unit);
   const sq = world.squads.find((squad) => squad.group === unit.group);
   if (unit.alert) {
     const target = unit.target ? unitById(world, unit.target) : undefined;
@@ -467,13 +475,13 @@ export function policeThink(world: World, unit: Unit): void {
     if (world.tick - unit.alertTick > POLICE_RESPONSE.search) {
       unit.alert = 0;
       unit.maxSpeed = PACE.patrol;
-      unit.idle = 20;
-      if (sq && !sq.leaving) sq.until = Math.max(sq.until, world.tick + (POLICE_RESPONSE.stay >> 1));
+      unit.idle = POLICE_HABITS.giveUpPause;
+      if (sq && !sq.leaving) sq.until = Math.max(sq.until, world.tick + idiv(POLICE_RESPONSE.stay, POLICE_HABITS.huntLeaveDiv));
       return;
     }
     // pinned down, or too careful to push in on a foe it can't hit: hold
   if (pinned(unit) || holdsBack(unit)) return;
-    if (dist(unit.x, unit.y, unit.lastX, unit.lastY) > 2500 && (world.tick + unit.id) % 20 === 0) chasePoint(world, unit, unit.lastX, unit.lastY);
+    if (dist(unit.x, unit.y, unit.lastX, unit.lastY) > POLICE_HABITS.lastSeen && (world.tick + unit.id) % ONCE_A_SECOND === 0) chasePoint(world, unit, unit.lastX, unit.lastY);
     return;
   }
   // suspicious: stop and look, the leader going over
@@ -483,8 +491,8 @@ export function policeThink(world: World, unit: Unit): void {
   if (!sq || unit.moving || !isLeader(world, unit)) return;
   for (const other of world.units) if (other.kind === POLICE && other.group === unit.group && other.hp > 0 && other.alert) return;
   if (sq.leaving) {
-    if (dist(unit.x, unit.y, sq.exitX, sq.exitY) < 4000 || world.tick > sq.until + 1200) despawnSquad(world, sq);
-    else if ((world.tick + unit.id) % 20 === 0) sendSquad(world, sq.group, sq.exitX, sq.exitY, PACE.patrol);
+    if (dist(unit.x, unit.y, sq.exitX, sq.exitY) < POLICE_HABITS.exitReach || world.tick > sq.until + POLICE_HABITS.overstay) despawnSquad(world, sq);
+    else if ((world.tick + unit.id) % ONCE_A_SECOND === 0) sendSquad(world, sq.group, sq.exitX, sq.exitY, PACE.patrol);
     return;
   }
   if (world.tick >= sq.until) {
@@ -497,7 +505,7 @@ export function policeThink(world: World, unit: Unit): void {
     return;
   }
   // look round the scene
-  unit.idle = 30 + nextInt(world.rng, 50);
+  unit.idle = POLICE_HABITS.pause.least + nextInt(world.rng, POLICE_HABITS.pause.spread);
   const tile = sceneTile(world, sq.x, sq.y);
   if (tile) sendSquad(world, sq.group, tileCenter(tile[0]), tileCenter(tile[1]), PACE.patrol);
 }

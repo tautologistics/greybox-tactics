@@ -74,7 +74,7 @@ Police are called by events, not by sight. An event kind with the `police` flag 
 1. An event happens (addEvent). It is reported only if its kind has the police flag, the event was raised as reportable, and police are on.
 2. Not reportable: gunfire from an officer's own guns ("police shots don't call more police"), and car fires.
 3. Reportable sources include agents' and gang members' gunfire, a car exploding, a run-over, the mission's alarm when the target goes down, the random city events (one every 25 s, **fixed** `INCIDENT_EVERY`, themes/starter/content/events.ts, when incidents are on) and events made by hand in the testing ground.
-4. Gunfire makes one event per burst and place: no new gunfire event is made if one was made within 12 m in the last 1.5 s (30 ticks) (**hard-coded** src/sim/fighting.ts, gunNoise). That earlier event can be an officer's own unreported gunfire, in which case the nearby shot is not reported either.
+4. Gunfire makes one event per burst and place: no new gunfire event is made if one was made within 12 m in the last 1.5 s (30 ticks) (**fixed** `GUN_NOISE_MERGE` (themes/starter/content/combat.ts)). That earlier event can be an officer's own unreported gunfire, in which case the nearby shot is not reported either.
 
 When trouble at a point is reported:
 1. If the police posture is Stay out, nothing happens.
@@ -110,13 +110,13 @@ Code: police.ts callSquad.
 
 When a dispatch falls due (checked every tick):
 
-1. **Arrival tile.** A road tile 30 to 55 m from the scene is picked (**tunable** `POLICE.arriveMin`, Tuning > Police > Response > "Car stops at least", and `POLICE.arriveMax`, "Car stops at most"). Up to 48 random tiles in the square around the scene are tried (**hard-coded** src/sim/police.ts, arrivalTile); a tile must be at least 2 tiles inside the map edge, a road, not blocked, and within that distance band. The first such tile the squad's agents cannot currently see is taken; failing that, the first valid tile seen; failing that, any walkable tile within 55 m. If even that fails, the dispatch is dropped.
+1. **Arrival tile.** A road tile 30 to 55 m from the scene is picked (**tunable** `POLICE.arriveMin`, Tuning > Police > Response > "Car stops at least", and `POLICE.arriveMax`, "Car stops at most"). Up to 48 random tiles in the square around the scene are tried (**hard-coded** `POLICE_TRIES` (src/sim/police.ts, arrivalTile): an engine work budget); a tile must be at least 2 tiles inside the map edge, a road, not blocked, and within that distance band. The first such tile the squad's agents cannot currently see is taken; failing that, the first valid tile seen; failing that, any walkable tile within 55 m. If even that fails, the dispatch is dropped.
 2. A new police group number is taken and the squad's size is fixed (by level).
 3. **By train** (only with `opts.arrivals`): if a train on either track still has a stop ahead at a platform within 30 m of the scene (**fixed** `RAIL_RIDE.arriveNear`, themes/starter/content/vehicles.ts), the squad is put aboard that train (the nearest such platform), gets off there and walks to the scene.
 4. **By car** (only with `opts.arrivals`, and only if no train serves the scene): a police car is created on a road lane about 70 m in a straight line from the arrival tile (**tunable** `VEHICLE.arriveFrom`, Tuning > Traffic > Arrivals > "Police and gang cars start"). Up to 24 lane spots are tried, taking the one whose straight-line distance is closest to 70 m, on open road, with no other car within 7 m; it must be able to plan a route to the arrival tile. The officers start aboard it.
-5. **On foot** (arrivals off, or neither a train nor a car could be found): the officers appear at the arrival tile, spread about 0.7 m either side (**hard-coded** src/sim/police.ts, dispatchPolice), a police siren event is raised there, and the squad is sent to the scene at full running speed (4.4 m/s, **fixed** `AGENT_SPEED`, themes/starter/content/movement.ts) in a wedge, 1.6 m apart, keeping together (**hard-coded** src/sim/police.ts, sendSquad).
+5. **On foot** (arrivals off, or neither a train nor a car could be found): the officers appear at the arrival tile, spread about 0.7 m either side (**fixed** `POLICE_HABITS.stand`, `POLICE_HABITS.row` (themes/starter/content/combat.ts)), a police siren event is raised there, and the squad is sent to the scene at full running speed (4.4 m/s, **fixed** `AGENT_SPEED`, themes/starter/content/movement.ts) in a wedge, 1.6 m apart, keeping together (**fixed** `POLICE_HABITS.spacing` (themes/starter/content/combat.ts)).
 6. At level 2 and up each officer gets the level's weapon (the kit rotates through the squad by position) and extra health (armour).
-7. A scene record is made for the squad: the scene point, its way out (the arrival tile, changed to where the car parks for a car), and its leave time: now + 45 s (`POLICE.stay`) + 30 s, plus 20 s for a car or 40 s for a train (**hard-coded** src/sim/police.ts, dispatchPolice).
+7. A scene record is made for the squad: the scene point, its way out (the arrival tile, changed to where the car parks for a car), and its leave time: now + 45 s (`POLICE.stay`) + 30 s, plus 20 s for a car or 40 s for a train (**fixed** `POLICE_HABITS.leave`, `POLICE_HABITS.leaveCar`, `POLICE_HABITS.leaveTrain` (themes/starter/content/combat.ts)).
 
 A car arriving:
 - The car drives to the arrival tile. It lets its squad out when it reaches the end of its route, or when it has been held up by people in the road for longer than 4 s (**tunable** `VEHICLE.turnAfter`, Tuning > Traffic > Stopping > "Turns round after"). Police cars never turn round for people; they wait and then unload.
@@ -196,7 +196,7 @@ Code: police.ts policeHeat, callSquad, dispatchPolice; content/combat.ts POLICE_
 
 ## What police notice: spotting
 
-Each officer on foot looks every 4 ticks (5 times a second, staggered by unit id) (**hard-coded** src/sim/police.ts, policeThink). With the posture at Stay out, officers spot nothing.
+Each officer on foot looks every 4 ticks (5 times a second, staggered by unit id) (**hard-coded** `POLICE_LOOK_EVERY` (src/sim/police.ts): the officers' look rate, engine like `VISION_EVERY`). With the posture at Stay out, officers spot nothing.
 
 An officer spots the nearest unit that meets all of these:
 - alive, and not an officer or a civilian;
@@ -234,12 +234,12 @@ Each police squad has an awareness record like a gang's: a meter from 0 to 1000 
 Suspicion grows only from what police see when they spot no foe. On each look, if the officer spotted nothing:
 1. Every living agent on foot (not riding) that is not Covert is considered.
 2. It must be within reach (sight range times the stance factor, as above).
-3. Beyond 4 m (**tunable** `GANG.closeNotice`, Tuning > Gangs > Noticing > "Notice all round within") it must not be behind the officer: an agent more than about 110 degrees off the officer's facing is not seen (**hard-coded** src/sim/police.ts, policeWatch: dot product below minus a third of the distance).
+3. Beyond 4 m (**tunable** `GANG.closeNotice`, Tuning > Gangs > Noticing > "Notice all round within") it must not be behind the officer: an agent more than about 110 degrees off the officer's facing is not seen (**fixed** `POLICE_HABITS.blindCos` (themes/starter/content/combat.ts): dot product below minus a third of the distance).
 4. There must be a clear line of sight.
 5. The gain falls off with distance: 15 points at the edge of reach (**tunable** `POLICE_AWARE.gainFar`, Tuning > Police > Awareness > "Suspicion per look, far") rising in a straight line to 60 at point blank (**tunable** `POLICE_AWARE.gainNear`, "Suspicion per look, close").
 6. In a stance that does not chase (Engage), the gain is scaled by 0% (**tunable** `POLICE_AWARE.readyPct`, Tuning > Police > Awareness > "Suspicion of Engage agents"), so Engage agents draw no suspicion by default. Only Pursue agents do (**fixed** `STANCES[i].chase`). Covert agents never do.
 7. The agent with the biggest gain is the one watched. The squad's last sighting is updated to it.
-8. The meter is fed at most once every 4 ticks per squad, however many officers are watching (**hard-coded** src/sim/police.ts, policeWatch).
+8. The meter is fed at most once every 4 ticks per squad, however many officers are watching (**hard-coded** `POLICE_LOOK_EVERY` (src/sim/police.ts): engine).
 9. If the meter reaches the top (1000), `knownAt` is set to now and the squad is put on alert at that agent.
 
 With the defaults a Pursue agent at point blank brings the meter to 250 (suspicious) in about 1 s and to 500 in about 2 s; at the edge of reach, about 3.4 s and 6.8 s.
@@ -332,7 +332,7 @@ Honest police (the default):
 Corrupt police (`opts.corrupt` on):
 - Officers and gang members never count each other as enemies, whatever the gang is doing, even under Shoot on sight.
 - Any agent a gang member on alert is targeting counts as a police foe: police spot it, shoot it, and fill their meter on seeing it, and the agent may fire back at police.
-- Every 10 ticks (**hard-coded** src/sim/gangs.ts, joinCorruptAllies), each officer or gang member on alert that is targeting a living agent calls in the other side: every squad of the other kind with a member within 25 m (**fixed** `ALLY_REACH`, themes/starter/content/combat.ts) that is not on alert and not riding is put on alert at that agent's position (one call per squad per round). A police squad set to Stay out ignores this.
+- Every 10 ticks (**hard-coded** `TWICE_A_SECOND` (src/sim/unit.ts): an engine work budget, joinCorruptAllies in src/sim/gangs.ts), each officer or gang member on alert that is targeting a living agent calls in the other side: every squad of the other kind with a member within 25 m (**fixed** `ALLY_REACH`, themes/starter/content/combat.ts) that is not on alert and not riding is put on alert at that agent's position (one call per squad per round). A police squad set to Stay out ignores this.
 - The testing ground has its own "Corrupt cops" button, which flips the same setting and restarts the setup.
 
 Why: "unless a story includes corruption, cops and gangs should be aggressive to each other when there's a battle or weapons drawn". Corruption is "not just off but aligned": "cops and gangs never fight each other, police treat an agent a gang is shooting at as wanted, and every 10 ticks an officer or gang member fighting an agent alerts the other side's squads within 25 m at that agent" (decisions.md, 2026-12-13 Police vs gangs).
@@ -360,9 +360,9 @@ Each tick, for each living officer on foot, in this order:
 2. **On alert, with a target it can hit** (in range, clear line of fire, an enemy): note where the target is, restart its alert clock, and fight from where it stands: stop if moving and, unless its nerve is 80 or more (chapter 3, Nerve), step to nearby cover against the target if it is standing in the open (cover rules are in the fighting chapter). If it is already on its way to cover, it keeps going until it gets there. With nerve 80 or more it doesn't stop at all while more than 4 m off: it charges, running at the target and firing as it goes (chapter 3, Nerve).
 3. **On alert, no target to hit:**
    - if moving, keep moving;
-   - if its alert clock is more than 15 s old (**tunable** `POLICE.search`, Tuning > Police > Wanted > "Gives up the hunt after"), give up: off alert, back to walking pace, a 1 s pause (20 ticks, **hard-coded** src/sim/police.ts, policeThink), and the squad's leave time pushed to at least now + 22.5 s (half of `POLICE.stay`, **hard-coded** halving);
+   - if its alert clock is more than 15 s old (**tunable** `POLICE.search`, Tuning > Police > Wanted > "Gives up the hunt after"), give up: off alert, back to walking pace, a 1 s pause (20 ticks, **fixed** `POLICE_HABITS.giveUpPause` (themes/starter/content/combat.ts)), and the squad's leave time pushed to at least now + 22.5 s (half of `POLICE.stay`, **fixed** `POLICE_HABITS.huntLeaveDiv`);
    - if pinned down by suppression (60 or more for nerve 50, **tunable** `SUPPRESS.pin`, Tuning > Everyone > Suppression > "Pinned down at"; the threshold moves with nerve, chapter 3, Nerve), or its nerve is 20 or less (**tunable** `NERVE.holdBack`), hold;
-   - otherwise, every 20 ticks, if more than 2.5 m from its last known point, set off for it (**hard-coded** src/sim/police.ts, policeThink).
+   - otherwise, every 20 ticks, if more than 2.5 m from its last known point, set off for it (**fixed** `POLICE_HABITS.lastSeen` (themes/starter/content/combat.ts); every 20 ticks is `ONCE_A_SECOND`).
 4. **Not on alert, squad suspicious** (meter 250 or more, squad not leaving, posture not Stay out): stop and look (next section).
 5. **Not on alert, on a scene** (squad not leaving): every 10 ticks, move bystanders back (see "The cordon").
 6. Only the squad's leader (its lowest-id living member) goes further, and only when not moving and when no member is on alert: leaving, or looking round the scene.
@@ -386,14 +386,14 @@ Code: police.ts policeThink; gangs.ts suspiciousThink.
 While a squad holds a scene (not leaving) and is calm:
 
 Looking round (leader only, when no member is on alert and the leader is standing):
-1. Count down a pause of 1.5 to 4 s (30 plus a random 0 to 49 ticks, **hard-coded** src/sim/police.ts, policeThink).
-2. Then pick a walkable tile 5 to 18 tiles (m) from the scene (up to 16 random tries, **hard-coded** src/sim/police.ts, sceneTile) and send the squad there at walking pace, 2.4 m/s (**tunable** `PACE.patrol`, Tuning > Gangs > Hunting > "Patrol pace"), in a wedge.
+1. Count down a pause of 1.5 to 4 s (30 plus a random 0 to 49 ticks, **fixed** `POLICE_HABITS.pause` (themes/starter/content/combat.ts)).
+2. Then pick a walkable tile 5 to 18 tiles (m) from the scene (**fixed** `POLICE_HABITS.sceneNear`, `POLICE_HABITS.sceneFar` (themes/starter/content/combat.ts); up to 16 random tries, **hard-coded** `POLICE_TRIES` (src/sim/police.ts): engine) and send the squad there at walking pace, 2.4 m/s (**tunable** `PACE.patrol`, Tuning > Gangs > Hunting > "Patrol pace"), in a wedge.
 
 The cordon (every officer not on alert or suspicious, every 10 ticks, if within 24 m of the scene, that is cordon plus reach):
 1. Consider every civilian who is not at work (firefighters and paramedics are left alone), not fleeing, and not already on its way somewhere in reaction.
 2. It must be inside the cordon, less than 16 m from the scene (**tunable** `POLICE.cordon`, Tuning > Police > Crowd control > "Cordon radius"), and within 8 m of this officer (**tunable** `POLICE.clearReach`, Tuning > Police > Crowd control > "Moves people within").
 3. Skip anyone already walking to a point outside the cordon.
-4. The civilian is moved straight away from the scene to a point 19 to 24 m from it (cordon plus 3 m plus 0 to 5 m, chosen per person and squad, **hard-coded** src/sim/police.ts, clearScene), clamped to the map. Someone standing exactly on the scene point goes along one axis. They become cautious, stop gawking, and end up facing back toward the scene.
+4. The civilian is moved straight away from the scene to a point 19 to 24 m from it (cordon plus 3 m plus 0 to 5 m, chosen per person and squad, **fixed** `POLICE_HABITS.clearBeyond`, `POLICE_HABITS.clearSteps`, `POLICE_HABITS.clearStep` (themes/starter/content/combat.ts)), clamped to the map. Someone standing exactly on the scene point goes along one axis. They become cautious, stop gawking, and end up facing back toward the scene.
 
 The client draws a faint blue ring at the cordon radius round every scene a squad is holding (not leaving), where the fog of war shows it.
 
@@ -410,7 +410,7 @@ A squad's leave time is set when it is dispatched (see "How a squad arrives": 75
 Leaving (leader only, standing, no member on alert):
 1. When the leave time is reached, the squad is marked as leaving and sent to its way out (where its car parked, or its arrival tile otherwise) at walking pace.
 2. While leaving, the leader resends the squad every 20 ticks. Leaving squads do not hold the cordon, look round, grow suspicious or stay for fresh trouble (fresh trouble near a leaving squad calls a new squad).
-3. The squad is removed when the leader is within 4 m of the way out, or 60 s after the leave time, whichever comes first (**hard-coded** src/sim/police.ts, policeThink).
+3. The squad is removed when the leader is within 4 m of the way out, or 60 s after the leave time, whichever comes first (**fixed** `POLICE_HABITS.exitReach`, `POLICE_HABITS.overstay` (themes/starter/content/combat.ts)).
 4. Removal: the living officers leave the map; fallen officers stay where they fell. The squad's police car goes with them unless it is burning, wrecked, or has anyone aboard.
 
 A squad that is leaving still spots and fights: an alert makes the members hunt, and the leader waits until no one is on alert.

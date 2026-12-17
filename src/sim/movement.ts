@@ -5,6 +5,15 @@
 
 import { CROWD } from '#theme/content/crowd.ts';
 import { ARRIVE_MIN_PACE, FORMATION, SPEED_RAMP, TURN_LOOK, TURN_STRETCH, TURNS } from '#theme/content/movement.ts';
+import { hungarian } from './assign.ts';
+import { LEG, type MoveCmd } from './commands.ts';
+import { type Formation, legalizeSlots, placeSlots, slotOffsets } from './formation.ts';
+import { type GameMap, TILE, circleFree, isBlocked, layerAt, nearestWalkable, tileCenter, tileOf } from './map.ts';
+import { cosDegrees, dist, idiv, isqrt, normalize, ONE } from './math.ts';
+import { findPath, pathLength, smoothPath } from './path.ts';
+import { unitById } from './spawning.ts';
+import { AGENT, AGENT_SPEED, CIVILIAN, legSpeed, setPost, type Unit } from './unit.ts';
+import type { World } from './worldState.ts';
 
 /** Agents within this many mm of where they are sent keep the first one's facing: too close to
  *  tell a direction (engine). */
@@ -16,15 +25,6 @@ const PATH_BUDGET = { fighter: 40000, civilian: 4000 };
  *  `atLeg` mm of a leg's end skips on; after `replan` ticks it plans again, at most `replans`
  *  times. Keeps walkers from jamming (engine). */
 const STUCK = { gain: 30, crowded: 15, atGoal: 700, atLeg: 900, replan: 30, replans: 4 };
-import { hungarian } from './assign.ts';
-import { LEG, type MoveCmd } from './commands.ts';
-import { type Formation, legalizeSlots, placeSlots, slotOffsets } from './formation.ts';
-import { type GameMap, TILE, circleFree, isBlocked, layerAt, nearestWalkable, tileCenter, tileOf } from './map.ts';
-import { cosDegrees, dist, idiv, isqrt, normalize, ONE } from './math.ts';
-import { findPath, pathLength, smoothPath } from './path.ts';
-import { unitById } from './spawning.ts';
-import { AGENT, AGENT_SPEED, CIVILIAN, legSpeed, setPost, type Unit } from './unit.ts';
-import type { World } from './worldState.ts';
 
 export interface MovePlan {
   /** Order centre after snapping out of walls. */

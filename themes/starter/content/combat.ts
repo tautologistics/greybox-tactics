@@ -718,6 +718,39 @@ export const GANG_HABITS = {
   lastSeen: 2500,
 };
 
+/**
+ * Police habits (chapter 5). Officers on foot appear `stand` mm either side of the arrival tile
+ * (rows `row` mm apart) and go in a wedge `spacing` mm apart. A squad leaves at now + stay +
+ * `leave` ticks, plus `leaveCar` for a car or `leaveTrain` for a train. Unalerted officers can't see
+ * behind them where the cosine from their facing is below -1/`blindCos`. Giving up a hunt: a
+ * `giveUpPause` tick pause and leave time at least now + stay / `huntLeaveDiv`. An alerted officer
+ * further than `lastSeen` mm from where it last saw an agent heads there. Looking round the
+ * scene: a pause of `pause` ticks, then a walkable tile `sceneNear` to `sceneFar` tiles off.
+ * Bystanders cleared go `clearBeyond` mm past the cordon plus 0 to `clearSteps` - 1 steps of
+ * `clearStep` mm. A squad is removed when its leader is within `exitReach` mm of its way out, or
+ * `overstay` ticks after its leave time.
+ */
+export const POLICE_HABITS = {
+  stand: 700,
+  row: 900,
+  spacing: 1600,
+  leave: 600,
+  leaveCar: 400,
+  leaveTrain: 800,
+  blindCos: 3,
+  giveUpPause: 20,
+  huntLeaveDiv: 2,
+  lastSeen: 2500,
+  pause: { least: 30, spread: 50 },
+  sceneNear: 5,
+  sceneFar: 18,
+  clearBeyond: 3000,
+  clearSteps: 6,
+  clearStep: 1000,
+  exitReach: 4000,
+  overstay: 1200,
+};
+
 /** A press and drag on a location order sets its radius between these (mm). */
 export const DUTY_MIN_R = 2000;
 export const DUTY_MAX_R = 40000;

@@ -4,9 +4,9 @@ Phase 1 of the engine/theme split (plan: engine-theme-split.md in the project fi
 
 Rule of thumb used: units of measure, the clock, the grid and per-tick work budgets are engine. Every design number (speeds, ranges, damage, timers, odds, counts, names, colours) is theme.
 
-## Content, animation and look values (themes/starter/content, themes/starter/animation, themes/starter/look): 154 exports, 1367 numbers
+## Content, animation and look values (themes/starter/content, themes/starter/animation, themes/starter/look): 155 exports, 1386 numbers
 
-153 theme, 1 engine. The engine has no values of its own: the build loads a theme, the starter by default. The ones tagged engine are candidates to move back into engine code.
+154 theme, 1 engine. The engine has no values of its own: the build loads a theme, the starter by default. The ones tagged engine are candidates to move back into engine code.
 
 | Export | File | Shape | Numbers | Tag |
 |---|---|---|---|---|
@@ -63,6 +63,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `POINT_BLANK` | themes/starter/content/combat.ts | number | 1 | theme |
 | `POLICE_AWARE` | themes/starter/content/combat.ts | 6 fields | 6 | theme |
 | `POLICE_CROWD` | themes/starter/content/combat.ts | 6 fields | 6 | theme |
+| `POLICE_HABITS` | themes/starter/content/combat.ts | 18 fields | 19 | theme |
 | `POLICE_HEAT` | themes/starter/content/combat.ts | 18 fields | 56 | theme |
 | `POLICE_RESPONSE` | themes/starter/content/combat.ts | 12 fields | 12 | theme |
 | `REACTION` | themes/starter/content/combat.ts | 2 fields | 2 | theme |
@@ -165,9 +166,9 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `CAR_COLOURS` | themes/starter/look/vehicles.ts | 10 fields | 22 | theme |
 | `TRAIN_COLOURS` | themes/starter/look/vehicles.ts | 6 fields | 6 | theme |
 
-## Hard-coded and fixed values in the rules book: 314 marks
+## Hard-coded and fixed values in the rules book: 315 marks
 
-288 theme, 26 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
+284 theme, 31 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
 
 | Chapter | Line | Mark | Names | Where | Rule (start of sentence) | Tag |
 |---|---|---|---|---|---|---|
@@ -357,31 +358,32 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 05-police | 28 | fixed | - | - | / Weapon rotation at wanted level 0 or 1 / pistol, shotgun, pistol / | theme |
 | 05-police | 63 | fixed | - | - | An event kind with the `police` flag brings a squad when it is reported ( | theme |
 | 05-police | 76 | fixed | `INCIDENT_EVERY` | - | Reportable sources include agents' and gang members' gunfire, a car exploding, a run-over, the mission's alarm when the target goes down, the rando... | theme |
-| 05-police | 77 | hard-coded | `gunNoise` | src/sim/fighting.ts | Gunfire makes one event per burst and place: no new gunfire event is made if one was made within 12 m in the last 1.5 s (30 ticks) ( | theme |
-| 05-police | 113 | hard-coded | `arrivalTile` | src/sim/police.ts | Up to 48 random tiles in the square around the scene are tried ( | theme |
+| 05-police | 77 | fixed | `GUN_NOISE_MERGE` | - | Gunfire makes one event per burst and place: no new gunfire event is made if one was made within 12 m in the last 1.5 s (30 ticks) ( | theme |
+| 05-police | 113 | hard-coded | `POLICE_TRIES` | src/sim/police.ts | Up to 48 random tiles in the square around the scene are tried ( | engine |
 | 05-police | 115 | fixed | `RAIL_RIDE.arriveNear` | - | **By train** (only with `opts.arrivals`): if a train on either track still has a stop ahead at a platform within 30 m of the scene ( | theme |
-| 05-police | 117 | hard-coded | `dispatchPolice` | src/sim/police.ts | **On foot** (arrivals off, or neither a train nor a car could be found): the officers appear at the arrival tile, spread about 0.7 m either side ( | theme |
+| 05-police | 117 | fixed | `POLICE_HABITS.stand`, `POLICE_HABITS.row` | - | **On foot** (arrivals off, or neither a train nor a car could be found): the officers appear at the arrival tile, spread about 0.7 m either side ( | theme |
 | 05-police | 117 | fixed | `AGENT_SPEED` | - | **On foot** (arrivals off, or neither a train nor a car could be found): the officers appear at the arrival tile, spread about 0.7 m either side (*... | theme |
-| 05-police | 117 | hard-coded | `sendSquad` | src/sim/police.ts | **On foot** (arrivals off, or neither a train nor a car could be found): the officers appear at the arrival tile, spread about 0.7 m either side (*... | theme |
-| 05-police | 119 | hard-coded | `dispatchPolice` | src/sim/police.ts | A scene record is made for the squad: the scene point, its way out (the arrival tile, changed to where the car parks for a car), and its leave time... | theme |
+| 05-police | 117 | fixed | `POLICE_HABITS.spacing` | - | **On foot** (arrivals off, or neither a train nor a car could be found): the officers appear at the arrival tile, spread about 0.7 m either side (*... | theme |
+| 05-police | 119 | fixed | `POLICE_HABITS.leave`, `POLICE_HABITS.leaveCar`, `POLICE_HABITS.leaveTrain` | - | A scene record is made for the squad: the scene point, its way out (the arrival tile, changed to where the car parks for a car), and its leave time... | theme |
 | 05-police | 153 | fixed | `POLICE_HEAT.cap` | - | Points never go above 400 ( | theme |
 | 05-police | 157 | fixed | - | - | Otherwise it is the highest level whose threshold the points reach: 1 star at 1 point ( | theme |
 | 05-police | 181 | fixed | - | - | The level 0 and 1 entries of POLICE_HEAT's squad, max, delay, armour and kit lists are never read for those levels; reinforce for 0 and 1 is read a... | theme |
 | 05-police | 183 | fixed | `POLICE_HEAT.kit` | - | The weapon kits are | theme |
-| 05-police | 199 | hard-coded | `policeThink` | src/sim/police.ts | Each officer on foot looks every 4 ticks (5 times a second, staggered by unit id) ( | theme |
+| 05-police | 199 | hard-coded | `POLICE_LOOK_EVERY` | src/sim/police.ts | Each officer on foot looks every 4 ticks (5 times a second, staggered by unit id) ( | engine |
 | 05-police | 227 | fixed | `AWARE.max` | - | Each police squad has an awareness record like a gang's: a meter from 0 to 1000 ( | theme |
-| 05-police | 237 | hard-coded | `policeWatch` | src/sim/police.ts | Beyond 4 m (**tunable** `GANG.closeNotice`, Tuning > Gangs > Noticing > "Notice all round within") it must not be behind the officer: an agent more... | theme |
+| 05-police | 237 | fixed | `POLICE_HABITS.blindCos` | - | Beyond 4 m (**tunable** `GANG.closeNotice`, Tuning > Gangs > Noticing > "Notice all round within") it must not be behind the officer: an agent more... | theme |
 | 05-police | 240 | fixed | - | - | Only Pursue agents do ( | theme |
-| 05-police | 242 | hard-coded | `policeWatch` | src/sim/police.ts | The meter is fed at most once every 4 ticks per squad, however many officers are watching ( | theme |
-| 05-police | 335 | hard-coded | `joinCorruptAllies` | src/sim/gangs.ts | Every 10 ticks ( | theme |
-| 05-police | 335 | fixed | `ALLY_REACH` | - | Every 10 ticks (**hard-coded** src/sim/gangs.ts, joinCorruptAllies), each officer or gang member on alert that is targeting a living agent calls in... | theme |
-| 05-police | 363 | hard-coded | `policeThink` | src/sim/police.ts | if its alert clock is more than 15 s old (**tunable** `POLICE.search`, Tuning > Police > Wanted > "Gives up the hunt after"), give up: off alert, b... | theme |
-| 05-police | 363 | hard-coded | - | - | if its alert clock is more than 15 s old (**tunable** `POLICE.search`, Tuning > Police > Wanted > "Gives up the hunt after"), give up: off alert, b... | theme |
-| 05-police | 365 | hard-coded | `policeThink` | src/sim/police.ts | otherwise, every 20 ticks, if more than 2.5 m from its last known point, set off for it ( | theme |
-| 05-police | 389 | hard-coded | `policeThink` | src/sim/police.ts | Count down a pause of 1.5 to 4 s (30 plus a random 0 to 49 ticks, | theme |
-| 05-police | 390 | hard-coded | `sceneTile` | src/sim/police.ts | Then pick a walkable tile 5 to 18 tiles (m) from the scene (up to 16 random tries, | theme |
-| 05-police | 396 | hard-coded | `clearScene` | src/sim/police.ts | The civilian is moved straight away from the scene to a point 19 to 24 m from it (cordon plus 3 m plus 0 to 5 m, chosen per person and squad, | theme |
-| 05-police | 413 | hard-coded | `policeThink` | src/sim/police.ts | The squad is removed when the leader is within 4 m of the way out, or 60 s after the leave time, whichever comes first ( | theme |
+| 05-police | 242 | hard-coded | `POLICE_LOOK_EVERY` | src/sim/police.ts | The meter is fed at most once every 4 ticks per squad, however many officers are watching ( | engine |
+| 05-police | 335 | hard-coded | `TWICE_A_SECOND` | src/sim/unit.ts | Every 10 ticks ( | engine |
+| 05-police | 335 | fixed | `ALLY_REACH` | - | Every 10 ticks (**hard-coded** `TWICE_A_SECOND` (src/sim/unit.ts): an engine work budget, joinCorruptAllies in src/sim/gangs.ts), each officer or g... | theme |
+| 05-police | 363 | fixed | `POLICE_HABITS.giveUpPause` | - | if its alert clock is more than 15 s old (**tunable** `POLICE.search`, Tuning > Police > Wanted > "Gives up the hunt after"), give up: off alert, b... | theme |
+| 05-police | 363 | fixed | `POLICE_HABITS.huntLeaveDiv` | - | if its alert clock is more than 15 s old (**tunable** `POLICE.search`, Tuning > Police > Wanted > "Gives up the hunt after"), give up: off alert, b... | theme |
+| 05-police | 365 | fixed | `POLICE_HABITS.lastSeen` | - | otherwise, every 20 ticks, if more than 2.5 m from its last known point, set off for it ( | theme |
+| 05-police | 389 | fixed | `POLICE_HABITS.pause` | - | Count down a pause of 1.5 to 4 s (30 plus a random 0 to 49 ticks, | theme |
+| 05-police | 390 | fixed | `POLICE_HABITS.sceneNear`, `POLICE_HABITS.sceneFar` | - | Then pick a walkable tile 5 to 18 tiles (m) from the scene ( | theme |
+| 05-police | 390 | hard-coded | `POLICE_TRIES` | src/sim/police.ts | Then pick a walkable tile 5 to 18 tiles (m) from the scene (**fixed** `POLICE_HABITS.sceneNear`, `POLICE_HABITS.sceneFar` (themes/starter/content/c... | engine |
+| 05-police | 396 | fixed | `POLICE_HABITS.clearBeyond`, `POLICE_HABITS.clearSteps`, `POLICE_HABITS.clearStep` | - | The civilian is moved straight away from the scene to a point 19 to 24 m from it (cordon plus 3 m plus 0 to 5 m, chosen per person and squad, | theme |
+| 05-police | 413 | fixed | `POLICE_HABITS.exitReach`, `POLICE_HABITS.overstay` | - | The squad is removed when the leader is within 4 m of the way out, or 60 s after the leave time, whichever comes first ( | theme |
 | 05-police | 442 | fixed | `PLACED_CAR_FROM` | - | "Police car" sends a police car with 4 officers (at most the car's 4 seats) from about 30 m off ( | theme |
 | 06-city | 27 | hard-coded | `CIV_PATHS_PER_TICK` | src/sim/tick.ts | Ordinary walks start only while fewer than 3 searches have run this tick ( | engine |
 | 06-city | 27 | hard-coded | `REACT_PATHS_PER_TICK` | src/sim/tick.ts | Ordinary walks start only while fewer than 3 searches have run this tick (**hard-coded** src/sim/tick.ts, CIV_PATHS_PER_TICK); a reaction (fleeing,... | engine |

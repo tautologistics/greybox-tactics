@@ -1,5 +1,6 @@
 # Completed
 
+- 2026-12-17: Engine/theme split phase 6, batch 5 (chapter 5, police): police habits into the theme as POLICE_HABITS; search tries and look rate named as engine. Plays the same.
 - 2026-12-17: Engine/theme split phase 6, batch 4 (chapter 4, gangs): gang habits into the theme as GANG_HABITS; search tries and cadences named as engine. Plays the same.
 - 2026-12-17: Engine/theme split phase 6, batch 3 (chapter 2, agents): squad size, formation spacing, arrive-together pace, turning look-ahead, location-order radii and rings, cover spot spacing, loot hand-out weights and dropped-gun drawing into the theme; path budgets, stuck detection and staggered checks named as engine. Plays the same.
 - 2026-12-17: Engine/theme split phase 6, batch 2 (chapter 3, combat): 18 unnamed design numbers named and moved into the theme (threat scoring, hit chance limits, miss scatter, gun-noise merging, dropped guns, grenade roll, carriage box, take-cover spacing, drawn throw arc); 5 left in the engine as bookkeeping and tagged engine. Plays the same.

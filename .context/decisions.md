@@ -1050,3 +1050,6 @@ Theme (values unchanged): MAX_AGENTS (content/agents.ts); FORMATION (spacings, d
 ## 2026-12-17 Gang habits into the theme (phase 6, batch 4, chapter 4)
 The gangs' bare numbers became one table, GANG_HABITS in content/combat.ts (squad size and stand-off, start distance, idle and wait ranges, patrol leg distances, wedge spacing, zone and post leashes, the blind wedge, the suspicious re-issue pace, hearing share, last-seen reach). Values unchanged. Engine: PATROL_TRIES (search budget), and the half-second cadences of gang word and corrupt allies now use TWICE_A_SECOND. Saves from before refuse to load.
 
+## 2026-12-17 Police habits into the theme (phase 6, batch 5, chapter 5)
+The police's bare numbers became POLICE_HABITS in content/combat.ts (where officers stand, wedge spacing, leave times, the blind wedge, the give-up pause and hunt leave, last-seen reach, the look-round pause and scene distances, how far bystanders are cleared, when a squad is removed). Values unchanged. Engine: POLICE_TRIES (search budgets) and POLICE_LOOK_EVERY (the officers' look rate, which also caps how often a squad's meter is fed, like VISION_EVERY). Saves from before refuse to load.
+
