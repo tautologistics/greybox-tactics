@@ -1053,3 +1053,6 @@ The gangs' bare numbers became one table, GANG_HABITS in content/combat.ts (squa
 ## 2026-12-17 Police habits into the theme (phase 6, batch 5, chapter 5)
 The police's bare numbers became POLICE_HABITS in content/combat.ts (where officers stand, wedge spacing, leave times, the blind wedge, the give-up pause and hunt leave, last-seen reach, the look-round pause and scene distances, how far bystanders are cleared, when a squad is removed). Values unchanged. Engine: POLICE_TRIES (search budgets) and POLICE_LOOK_EVERY (the officers' look rate, which also caps how often a squad's meter is fed, like VISION_EVERY). Saves from before refuse to load.
 
+## 2026-12-17 Civilian and traffic habits into the theme (phase 6, batch 6, chapter 6)
+CIV_HABITS in content/crowd.ts (health, first pause, curious pace, reaction times and distances, placement area, how far a heard incident is fuzzed) and TRAFFIC_HABITS in content/vehicles.ts (start spacing, braking, stopping widths, lane-hop facing, where people get out, a driver's bail-out run, car-fire incidents, emergency retry, arrival spacing, crew wait). Values unchanged. Engine: WALKABLE_TRIES, CAR_TRIES (search budgets), and the half-second emergency check uses TWICE_A_SECOND. Saves from before refuse to load.
+

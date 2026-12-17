@@ -4,6 +4,7 @@
 // same city.
 
 import { AGENT_BUILDS, MAX_AGENTS } from '#theme/content/agents.ts';
+import { CIV_HABITS } from '#theme/content/crowd.ts';
 import { CHARGE, DEFAULT_STANCE, FLASH, GANG_HABITS, STANCES, GRENADE, LOOKOUT, PACE, SMOKE, STICKY, TRIP } from '#theme/content/combat.ts';
 import { refreshVision } from './awareness.ts';
 import { applyBuild, equipNextWeapon, fullMags } from './loadout.ts';
@@ -51,8 +52,8 @@ export function makeUnit(id: number, kind: number, x: number, y: number): Unit {
     react: 0,
     rx: 0,
     ry: 0,
-    hp: 30,
-    maxHp: 30,
+    hp: CIV_HABITS.hp,
+    maxHp: CIV_HABITS.hp,
     weapon: -1,
     cooldown: 0,
     target: 0,
@@ -135,9 +136,12 @@ export function makeUnit(id: number, kind: number, x: number, y: number): Unit {
   };
 }
 
+/** How many random tiles randomWalkableTile tries (a work budget, engine). */
+const WALKABLE_TRIES = 12;
+
 export function randomWalkableTile(world: World, cx: number, cy: number, radiusTiles: number): [number, number] | null {
   const map = world.map;
-  for (let tries = 0; tries < 12; tries++) {
+  for (let tries = 0; tries < WALKABLE_TRIES; tries++) {
     const x = cx - radiusTiles + nextInt(world.rng, radiusTiles * 2 + 1);
     const y = cy - radiusTiles + nextInt(world.rng, radiusTiles * 2 + 1);
     if (!isBlocked(map, x, y)) return [x, y];
@@ -224,7 +228,7 @@ export function createWorld(options: WorldOptions): World {
     if (opts.squad[i]) applyBuild(agent, opts.squad[i]);
   }
   for (let i = 0; i < opts.civilians; i++) {
-    const tile = randomWalkableTile(world, map.spawnX, map.spawnY, opts.size <= 128 ? 50 : (opts.size >> 1) - 4);
+    const tile = randomWalkableTile(world, map.spawnX, map.spawnY, opts.size <= 128 ? CIV_HABITS.spreadSmall : (opts.size >> 1) - CIV_HABITS.spreadEdge);
     if (tile) addUnit(world, CIVILIAN, tileCenter(tile[0]), tileCenter(tile[1]));
   }
   spawnHostiles(world);
@@ -240,7 +244,7 @@ export function addUnit(world: World, kind: number, x: number, y: number): Unit 
   const px = isBlocked(world.map, tileOf(x), tileOf(y)) ? tileCenter(tx) : x;
   const py = isBlocked(world.map, tileOf(x), tileOf(y)) ? tileCenter(ty) : y;
   const unit = makeUnit(world.nextId++, kind, px, py);
-  if (kind === CIVILIAN) unit.idle = nextInt(world.rng, 60);
+  if (kind === CIVILIAN) unit.idle = nextInt(world.rng, CIV_HABITS.startIdle);
   else equipNextWeapon(world, unit);
   world.units.push(unit);
   return unit;

@@ -223,7 +223,7 @@ Every person in the city is a unit of one of four kinds:
 | Gang member (hostile) | 0.35 m | 4.4 m/s | from the gang unit type |
 | Police officer | 0.35 m | 4.4 m/s | from the police unit type |
 
-Radius and base speed are **fixed** (`AGENT_RADIUS`, `CIV_RADIUS`, `AGENT_SPEED`, `CIV_SPEED`, `CIV_RUN` in themes/starter/content/movement.ts); civilian health is **hard-coded** (30, src/sim/spawning.ts, makeUnit). The 0.35 m radius and 4.4 m/s apply to every non-civilian kind. Actual moving speed is then set by stance, build, load, patrol pace and so on; those rules are in the agents, gangs and police chapters. Gang members and civilians both read row 1 of the unit-type table for type values; agents read row 0 and police row 2.
+Radius and base speed are **fixed** (`AGENT_RADIUS`, `CIV_RADIUS`, `AGENT_SPEED`, `CIV_SPEED`, `CIV_RUN` in themes/starter/content/movement.ts); civilian health is **fixed** (30, `CIV_HABITS.hp` in themes/starter/content/crowd.ts). The 0.35 m radius and 4.4 m/s apply to every non-civilian kind. Actual moving speed is then set by stance, build, load, patrol pace and so on; those rules are in the agents, gangs and police chapters. Gang members and civilians both read row 1 of the unit-type table for type values; agents read row 0 and police row 2.
 
 - Ids start at 1 and only go up; an id is never reused.
 - Health 0 means down. Fallen units stay in the list as bodies.

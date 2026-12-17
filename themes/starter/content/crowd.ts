@@ -3,6 +3,35 @@
  * How people on the street move and what draws a crowd. Times in ticks
  * (20 a second), distances in mm.
  */
+/**
+ * Civilians' habits (chapter 6): health; a first pause of up to `startIdle` ticks; curious
+ * walkers go `curiousPct` percent of walking pace; how long fleeing or backing off (`fleeTime`)
+ * and coming to look (`lookTime`) last, a least plus a random spread in ticks. Reactions: flee to
+ * the fear distance plus `fleeBeyond` plus 0 to `fleeSteps` - 1 steps of `step` mm; come to look
+ * only from beyond the watch distance plus `watchMargin`, to the watch distance plus 0 to
+ * `lookSteps` - 1 steps; back off to twice the fear distance plus `backOff`; onlookers spread
+ * sideways in `sideStep` mm steps. Civilians are placed within `spreadSmall` tiles of the start on
+ * a small city, else half the city less `spreadEdge`. A heard-only incident shows up to 512 x
+ * `eventFuzz` mm off on each axis.
+ */
+export const CIV_HABITS = {
+  hp: 30,
+  startIdle: 60,
+  curiousPct: 130,
+  fleeTime: { least: 60, spread: 100 },
+  lookTime: { least: 160, spread: 240 },
+  fleeBeyond: 15000,
+  fleeSteps: 8,
+  step: 1000,
+  watchMargin: 3000,
+  lookSteps: 6,
+  backOff: 5000,
+  sideStep: 1500,
+  spreadSmall: 50,
+  spreadEdge: 4,
+  eventFuzz: 16,
+};
+
 export const CROWD = {
   /** Everyone walks at their own pace: this percentage either side of the usual walk. */
   paceSpread: 18,

@@ -4,7 +4,7 @@
 
 import { POLICE_HEAT, POLICE_RESPONSE, STANCES } from '#theme/content/combat.ts';
 import { EVENT_KINDS } from '#theme/content/events.ts';
-import { EMS, VEHICLE } from '#theme/content/vehicles.ts';
+import { EMS, TRAFFIC_HABITS, VEHICLE } from '#theme/content/vehicles.ts';
 import { addEvent } from './civilians.ts';
 import { addWantedPts, noteAttack } from './police.ts';
 import { applyDamage } from './fighting.ts';
@@ -78,8 +78,8 @@ export function bailOut(world: World, car: Vehicle): void {
     const [dx, dy] = normalize(unit.x - car.x || 1, unit.y - car.y);
     unit.mood = FLEEING;
     unit.react = 1;
-    unit.rx = clampToMap(world, unit.x + idiv(dx * 25000, ONE), world.map.w * TILE);
-    unit.ry = clampToMap(world, unit.y + idiv(dy * 25000, ONE), world.map.h * TILE);
+    unit.rx = clampToMap(world, unit.x + idiv(dx * TRAFFIC_HABITS.bailRun, ONE), world.map.w * TILE);
+    unit.ry = clampToMap(world, unit.y + idiv(dy * TRAFFIC_HABITS.bailRun, ONE), world.map.h * TILE);
   }
   parkCar(world, car);
 }
@@ -90,7 +90,7 @@ export function carFires(world: World): void {
     if (!car.burn || car.wreck) continue;
     car.burn++;
     // the fire keeps drawing a crowd (and the fire crew)
-    if (car.burn % 160 === 0 && EV_FIRE >= 0) addEvent(world, EV_FIRE, car.x, car.y, false);
+    if (car.burn % TRAFFIC_HABITS.fireEvery === 0 && EV_FIRE >= 0) addEvent(world, EV_FIRE, car.x, car.y, false);
     if (car.burn >= VEHICLE.burnFor) explodeCar(world, car);
   }
 }

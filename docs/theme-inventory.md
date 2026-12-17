@@ -4,9 +4,9 @@ Phase 1 of the engine/theme split (plan: engine-theme-split.md in the project fi
 
 Rule of thumb used: units of measure, the clock, the grid and per-tick work budgets are engine. Every design number (speeds, ranges, damage, timers, odds, counts, names, colours) is theme.
 
-## Content, animation and look values (themes/starter/content, themes/starter/animation, themes/starter/look): 155 exports, 1386 numbers
+## Content, animation and look values (themes/starter/content, themes/starter/animation, themes/starter/look): 157 exports, 1417 numbers
 
-154 theme, 1 engine. The engine has no values of its own: the build loads a theme, the starter by default. The ones tagged engine are candidates to move back into engine code.
+156 theme, 1 engine. The engine has no values of its own: the build loads a theme, the starter by default. The ones tagged engine are candidates to move back into engine code.
 
 | Export | File | Shape | Numbers | Tag |
 |---|---|---|---|---|
@@ -86,6 +86,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `WALL_GAP` | themes/starter/content/combat.ts | number | 1 | theme |
 | `WEAPONS` | themes/starter/content/combat.ts | list of 5 | 81 | theme |
 | `ZONE` | themes/starter/content/combat.ts | 9 fields | 9 | theme |
+| `CIV_HABITS` | themes/starter/content/crowd.ts | 15 fields | 17 | theme |
 | `CROWD` | themes/starter/content/crowd.ts | 18 fields | 18 | theme |
 | `VIEW_MM` | themes/starter/content/crowd.ts | number | 1 | theme |
 | `EVENT_KINDS` | themes/starter/content/events.ts | list of 6 | 30 | theme |
@@ -111,6 +112,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `PAINT_POLICE` | themes/starter/content/vehicles.ts | number | 1 | theme |
 | `PLACED_CAR_FROM` | themes/starter/content/vehicles.ts | number | 1 | theme |
 | `RAIL_RIDE` | themes/starter/content/vehicles.ts | 3 fields | 3 | theme |
+| `TRAFFIC_HABITS` | themes/starter/content/vehicles.ts | 14 fields | 14 | theme |
 | `VEHICLE` | themes/starter/content/vehicles.ts | 29 fields | 29 | theme |
 | `BRIDGE_EVERY` | themes/starter/content/world.ts | number | 1 | theme |
 | `CAR_HEIGHT` | themes/starter/content/world.ts | number | 1 | theme |
@@ -166,9 +168,9 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `CAR_COLOURS` | themes/starter/look/vehicles.ts | 10 fields | 22 | theme |
 | `TRAIN_COLOURS` | themes/starter/look/vehicles.ts | 6 fields | 6 | theme |
 
-## Hard-coded and fixed values in the rules book: 315 marks
+## Hard-coded and fixed values in the rules book: 318 marks
 
-284 theme, 31 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
+282 theme, 36 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
 
 | Chapter | Line | Mark | Names | Where | Rule (start of sentence) | Tag |
 |---|---|---|---|---|---|---|
@@ -182,7 +184,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 01-world | 68 | hard-coded | `SPEEDS` | src/client/stage.ts | Game speeds are 1/4x, 1/2x, 1x and 2x ( | engine |
 | 01-world | 105 | hard-coded | - | src/sim/spawning.ts | All of these are | theme |
 | 01-world | 226 | fixed | `AGENT_RADIUS`, `CIV_RADIUS`, `AGENT_SPEED`, `CIV_SPEED`, `CIV_RUN` | - | Radius and base speed are | theme |
-| 01-world | 226 | hard-coded | `makeUnit` | src/sim/spawning.ts | Radius and base speed are **fixed** (`AGENT_RADIUS`, `CIV_RADIUS`, `AGENT_SPEED`, `CIV_SPEED`, `CIV_RUN` in themes/starter/content/movement.ts); ci... | theme |
+| 01-world | 226 | fixed | `CIV_HABITS.hp` | - | Radius and base speed are **fixed** (`AGENT_RADIUS`, `CIV_RADIUS`, `AGENT_SPEED`, `CIV_SPEED`, `CIV_RUN` in themes/starter/content/movement.ts); ci... | theme |
 | 01-world | 280 | hard-coded | `spawnHostiles` | src/sim/spawning.ts | Distances and offsets are | theme |
 | 01-world | 292 | fixed | `LOW_MAX` | src/sim/mapGen.ts | It blocks walking but not sight; it blocks fire only when the shot passes below its top and it is more than 2 tiles from both ends (chapter 3, Line... | theme |
 | 01-world | 296 | hard-coded | - | - | Heights used by generation (all | theme |
@@ -386,50 +388,53 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 05-police | 413 | fixed | `POLICE_HABITS.exitReach`, `POLICE_HABITS.overstay` | - | The squad is removed when the leader is within 4 m of the way out, or 60 s after the leave time, whichever comes first ( | theme |
 | 05-police | 442 | fixed | `PLACED_CAR_FROM` | - | "Police car" sends a police car with 4 officers (at most the car's 4 seats) from about 30 m off ( | theme |
 | 06-city | 27 | hard-coded | `CIV_PATHS_PER_TICK` | src/sim/tick.ts | Ordinary walks start only while fewer than 3 searches have run this tick ( | engine |
-| 06-city | 27 | hard-coded | `REACT_PATHS_PER_TICK` | src/sim/tick.ts | Ordinary walks start only while fewer than 3 searches have run this tick (**hard-coded** src/sim/tick.ts, CIV_PATHS_PER_TICK); a reaction (fleeing,... | engine |
-| 06-city | 27 | hard-coded | `routeUnit` | src/sim/movement.ts | Civilians also search a much smaller area per route (4000 nodes against 40000 for everyone else, | theme |
-| 06-city | 36 | hard-coded | `createWorld` | src/sim/spawning.ts | Each placement tries 12 random tiles and is skipped if none is walkable, so slightly fewer civilians than asked for can appear ( | theme |
-| 06-city | 37 | hard-coded | `makeUnit` | src/sim/spawning.ts | Health: 30 hit points ( | theme |
-| 06-city | 38 | hard-coded | `addUnit` | src/sim/spawning.ts | Each starts with a short random pause of 0 to 3 s (0-59 ticks) before its first walk ( | theme |
+| 06-city | 27 | hard-coded | `REACT_PATHS_PER_TICK` | src/sim/tick.ts | Ordinary walks start only while fewer than 3 searches have run this tick (**hard-coded** `CIV_PATHS_PER_TICK` (src/sim/tick.ts): an engine work bud... | engine |
+| 06-city | 27 | hard-coded | `PATH_BUDGET` | src/sim/movement.ts | Civilians also search a much smaller area per route (4000 nodes against 40000 for everyone else, | engine |
+| 06-city | 36 | fixed | `CIV_HABITS.spreadSmall`, `CIV_HABITS.spreadEdge` | - | Each placement tries 12 random tiles and is skipped if none is walkable, so slightly fewer civilians than asked for can appear (area | theme |
+| 06-city | 36 | hard-coded | `WALKABLE_TRIES` | src/sim/spawning.ts | Each placement tries 12 random tiles and is skipped if none is walkable, so slightly fewer civilians than asked for can appear (area **fixed** `CIV... | engine |
+| 06-city | 37 | fixed | `CIV_HABITS.hp` | - | Health: 30 hit points ( | theme |
+| 06-city | 38 | fixed | `CIV_HABITS.startIdle` | - | Each starts with a short random pause of 0 to 3 s (0-59 ticks) before its first walk ( | theme |
 | 06-city | 43 | fixed | `CIV_SPEED` | - | / Calm (walking about), Cautious (backing off), onlooker walking over / 1.4 m/s (70 mm/tick) / | theme |
-| 06-city | 44 | hard-coded | `moodSpeed` | src/sim/civilians.ts | / Curious (coming to look at an event) / 1.3 x walk, 1.82 m/s / | theme |
+| 06-city | 44 | fixed | `CIV_HABITS.curiousPct` | - | / Curious (coming to look at an event) / 1.3 x walk, 1.82 m/s / | theme |
 | 06-city | 45 | fixed | `CIV_RUN` | - | / Fleeing / 3.8 m/s (190 mm/tick) / | theme |
 | 06-city | 58 | fixed | `CROWD.errandMin`, `CROWD.errandMax` | - | An errand goes to a sidewalk tile 15 to 45 tiles away ( | theme |
 | 06-city | 59 | fixed | `CROWD.stroll` | - | Otherwise a short stroll to a random walkable tile within 8 tiles ( | theme |
 | 06-city | 60 | fixed | `CROWD.pause`, `CROWD.pauseMore` | - | Set the next pause: 1.5 s plus up to 7 s more ( | theme |
 | 06-city | 69 | fixed | `VIEW_MM` | - | Line of sight counts only within 60 m ( | theme |
-| 06-city | 84 | hard-coded | `civilianThink` | src/sim/civilians.ts | / Fleeing or backing off / 3 to 8 s (60 + 0-100 ticks) / | theme |
-| 06-city | 85 | hard-coded | `civilianThink` | src/sim/civilians.ts | / Coming to look at an event / 8 to 20 s (160 + 0-240 ticks) / | theme |
+| 06-city | 84 | fixed | `CIV_HABITS.fleeTime` | - | / Fleeing or backing off / 3 to 8 s (60 + 0-100 ticks) / | theme |
+| 06-city | 85 | fixed | `CIV_HABITS.lookTime` | - | / Coming to look at an event / 8 to 20 s (160 + 0-240 ticks) / | theme |
 | 06-city | 86 | fixed | `CROWD.stayMore` | - | / Onlooker at a body or car (6.5) / 12 s plus up to 18 s more / **tunable** `CROWD.stay` (Tuning > Everyone > Onlookers > "Stay at least"); | theme |
-| 06-city | 88 | hard-coded | `reactCrowd` | src/sim/civilians.ts | All the distances above (flee margin 15 m, look margin 3 m, sideways spread 1.5 m steps, back-off margin 5 m) are | theme |
+| 06-city | 88 | fixed | `CIV_HABITS.fleeBeyond`, `CIV_HABITS.watchMargin`, `CIV_HABITS.sideStep`, `CIV_HABITS.backOff` | - | All the distances above (flee margin 15 m, look margin 3 m, sideways spread 1.5 m steps, back-off margin 5 m) are | theme |
 | 06-city | 96 | fixed | `CROWD.every` | - | Once a second (every 20 ticks, | theme |
 | 06-city | 99 | fixed | `CROWD.wreckFor` | - | every burning car, and every wreck for 60 s after it became one ( | theme |
 | 06-city | 108 | fixed | `CROWD.far` | - | The onlooker walks, at their own walking pace (not the faster Curious pace), to a spot on a ring round the sight: on their own side, turned a littl... | theme |
 | 06-city | 125 | fixed | - | - | All values are | theme |
 | 06-city | 135 | fixed | `INCIDENT_EVERY` | - | **Random incidents:** while **setting** "Settings > Alerts" (`settings.incidents`, default on; world option `opts.incidents`, read when the city is... | theme |
-| 06-city | 155 | hard-coded | `addEvent` | src/sim/civilians.ts | **Where it seems to be:** a heard-only incident is shown at a fuzzed spot, up to about 8 m off on each axis (an offset of up to 512 x 16 mm, from a... | theme |
+| 06-city | 155 | fixed | `CIV_HABITS.eventFuzz` | - | **Where it seems to be:** a heard-only incident is shown at a fuzzed spot, up to about 8 m off on each axis (an offset of up to 512 x 16 mm, from a... | theme |
 | 06-city | 165 | fixed | - | - | Some gives max(4, floor(size x size / 2400)) cars for a city of `size` metres ( | theme |
-| 06-city | 175 | hard-coded | `spawnTraffic` | src/sim/vehicle.ts | **Placing traffic.** Each car is put on a random lane spot, at least 30 m from the squad's spawn, on an open street, and at least 9 m from every ot... | theme |
+| 06-city | 175 | fixed | `TRAFFIC_HABITS.startAway`, `TRAFFIC_HABITS.apart` | - | **Placing traffic.** Each car is put on a random lane spot, at least 30 m from the squad's spawn, on an open street, and at least 9 m from every ot... | theme |
+| 06-city | 175 | hard-coded | `CAR_TRIES` | src/sim/vehicle.ts | **Placing traffic.** Each car is put on a random lane spot, at least 30 m from the squad's spawn, on an open street, and at least 9 m from every ot... | engine |
 | 06-city | 186 | fixed | `VEHICLE.accel` | - | / Speeding up / +0.6 m/s each tick (30 mm/tick per tick) / | theme |
-| 06-city | 187 | hard-coded | `stepVehicles` | src/sim/driving.ts | / Slowing down / twice that, 1.2 m/s each tick / | theme |
-| 06-city | 193 | hard-coded | `blockedAhead` | src/sim/driving.ts | Someone on foot within 3.2 m ahead and within 1.3 m of the car's line (**tunable** `VEHICLE.footAhead`, Tuning > Traffic > Stopping > "Stops for pe... | theme |
-| 06-city | 194 | hard-coded | - | - | Otherwise another car within 6.5 m ahead and within 1.7 m of its line (**tunable** `VEHICLE.carAhead`, Tuning > Traffic > Stopping > "Stops behind ... | theme |
-| 06-city | 201 | hard-coded | `stepVehicles` | src/sim/driving.ts | **Facing.** A car faces along its route; a short sideways hop under 2.6 m (changing lanes) keeps its facing ( | theme |
+| 06-city | 187 | fixed | `TRAFFIC_HABITS.brake` | - | / Slowing down / twice that, 1.2 m/s each tick / | theme |
+| 06-city | 193 | fixed | `TRAFFIC_HABITS.footSide` | - | Someone on foot within 3.2 m ahead and within 1.3 m of the car's line (**tunable** `VEHICLE.footAhead`, Tuning > Traffic > Stopping > "Stops for pe... | theme |
+| 06-city | 194 | fixed | `TRAFFIC_HABITS.carSide` | - | Otherwise another car within 6.5 m ahead and within 1.7 m of its line (**tunable** `VEHICLE.carAhead`, Tuning > Traffic > Stopping > "Stops behind ... | theme |
+| 06-city | 201 | fixed | `TRAFFIC_HABITS.hop` | - | **Facing.** A car faces along its route; a short sideways hop under 2.6 m (changing lanes) keeps its facing ( | theme |
 | 06-city | 211 | fixed | `VEHICLE.seats` | src/client/boarding.ts | A car has 4 seats; the first agent in drives ( | theme |
 | 06-city | 211 | fixed | `VEHICLE.length`, `VEHICLE.width` | - | Body size is 4 m by 2 m ( | theme |
 | 06-city | 246 | fixed | `VEHICLE.hitKeepPct` | - | The car keeps 70 % of its speed ( | theme |
 | 06-city | 246 | fixed | `VEHICLE.hitSelf` | - | The car keeps 70 % of its speed (**fixed** `VEHICLE.hitKeepPct`) and takes 12 damage ( | theme |
-| 06-city | 270 | hard-coded | `exitSpot` | src/sim/vehicle.ts | **Where they get out:** the i-th person getting out of a car (counted among those leaving that car together) goes to a spot 2.2 m to the left or ri... | theme |
-| 06-city | 287 | hard-coded | `bailOut` | src/sim/carDamage.ts | A traffic car also lets out its driver: a new civilian appears at the first exit spot, fleeing to a point 25 m straight away from the car ( | theme |
-| 06-city | 289 | hard-coded | `carFires` | src/sim/carDamage.ts | A "Car fire" incident happens there (not reported to the police), and another every 8 s while it burns ( | theme |
+| 06-city | 270 | fixed | `TRAFFIC_HABITS.exitSide`, `TRAFFIC_HABITS.exitBack`, `TRAFFIC_HABITS.exitAlong` | - | **Where they get out:** the i-th person getting out of a car (counted among those leaving that car together) goes to a spot 2.2 m to the left or ri... | theme |
+| 06-city | 287 | fixed | `TRAFFIC_HABITS.bailRun` | - | A traffic car also lets out its driver: a new civilian appears at the first exit spot, fleeing to a point 25 m straight away from the car ( | theme |
+| 06-city | 289 | fixed | `TRAFFIC_HABITS.fireEvery` | - | A "Car fire" incident happens there (not reported to the police), and another every 8 s while it burns ( | theme |
 | 06-city | 311 | fixed | `CAR_HEIGHT` | - | A parked car (from the map, abandoned by its riders, burning, or a wreck, or a crew car that has unloaded) is stamped onto the map: every tile whos... | theme |
-| 06-city | 321 | hard-coded | `emsStep` | src/sim/emergency.ts | **Calls.** Every 10 ticks (0.5 s, | theme |
-| 06-city | 331 | hard-coded | `emsStep` | src/sim/emergency.ts | If 3 vehicles are already out (driving in or on scene; fire engines and ambulances together, **tunable** `EMS.max`, Tuning > Traffic > Emergency se... | theme |
-| 06-city | 332 | hard-coded | `arrivalCar` | src/sim/vehicle.ts | The spot is the best of 24 random lane points whose straight-line distance is nearest to 70 m and at least 7 m from any other car ( | theme |
+| 06-city | 321 | hard-coded | `TWICE_A_SECOND` | src/sim/unit.ts | **Calls.** Every 10 ticks (0.5 s, | engine |
+| 06-city | 331 | fixed | `TRAFFIC_HABITS.retry` | - | If 3 vehicles are already out (driving in or on scene; fire engines and ambulances together, **tunable** `EMS.max`, Tuning > Traffic > Emergency se... | theme |
+| 06-city | 332 | fixed | `TRAFFIC_HABITS.arriveApart` | - | The spot is the best of 24 random lane points whose straight-line distance is nearest to 70 m and at least 7 m from any other car ( | theme |
+| 06-city | 332 | hard-coded | `CAR_TRIES` | src/sim/vehicle.ts | The spot is the best of 24 random lane points whose straight-line distance is nearest to 70 m and at least 7 m from any other car (**fixed** `TRAFF... | engine |
 | 06-city | 337 | fixed | `EMS.maxOnScene` | - | **On scene.** Each tick, the living crew work, unless the crew is all dead or 2 minutes have passed on scene ( | theme |
 | 06-city | 340 | fixed | `EMS.tendReach` | - | Further than 1.5 m away ( | theme |
 | 06-city | 342 | fixed | `EMS.linger` | - | **Leaving.** After the job the crew stop where they are and hang about for 10 s ( | theme |
-| 06-city | 342 | hard-coded | `emsStep` | src/sim/emergency.ts | If their vehicle is still usable (not gone, not burning, not a wreck), each crew member further than 3 m from it walks back; once all are within 3 ... | theme |
+| 06-city | 342 | fixed | `TRAFFIC_HABITS.crewWait` | - | If their vehicle is still usable (not gone, not burning, not a wreck), each crew member further than 3 m from it walks back; once all are within 3 ... | theme |
 | 06-city | 352 | fixed | `PLACED_CAR_FROM` | - | In the testing ground a "Police car" can be placed by hand; it starts about 30 m off ( | theme |
 | 06-city | 360 | fixed | `TRANSIT_MIN` | - | **When a city has them.** A city whose street grid has at least 20 blocks ( | theme |
 | 06-city | 362 | fixed | `RAIL_HEIGHT` | - | Rail deck height 6 m ( | theme |

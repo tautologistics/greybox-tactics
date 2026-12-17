@@ -24,7 +24,7 @@ Each tick (1/20 s) runs these steps in this order; the ones that belong to this 
 14. **Old incidents expire and a random incident may happen** (updateIncidents).
 15. Mission; vision every 4 ticks (which also updates whether each incident is seen or heard).
 
-Path budget: walking routes cost a path search, and civilians share a per-tick budget. Ordinary walks start only while fewer than 3 searches have run this tick (**hard-coded** src/sim/tick.ts, CIV_PATHS_PER_TICK); a reaction (fleeing, backing off, coming to look) may start while fewer than 9 have run (3 plus 6, **hard-coded** src/sim/tick.ts, REACT_PATHS_PER_TICK). A civilian that misses the budget tries again next tick, so a panicking crowd starts moving over a few ticks rather than all at once. Civilians also search a much smaller area per route (4000 nodes against 40000 for everyone else, **hard-coded** src/sim/movement.ts, routeUnit) and always walk on the ground, never on roofs, walkways or platforms.
+Path budget: walking routes cost a path search, and civilians share a per-tick budget. Ordinary walks start only while fewer than 3 searches have run this tick (**hard-coded** `CIV_PATHS_PER_TICK` (src/sim/tick.ts): an engine work budget); a reaction (fleeing, backing off, coming to look) may start while fewer than 9 have run (3 plus 6, **hard-coded** `REACT_PATHS_PER_TICK` (src/sim/tick.ts): engine). A civilian that misses the budget tries again next tick, so a panicking crowd starts moving over a few ticks rather than all at once. Civilians also search a much smaller area per route (4000 nodes against 40000 for everyone else, **hard-coded** `PATH_BUDGET` (src/sim/movement.ts): engine) and always walk on the ground, never on roofs, walkways or platforms.
 
 Why: REACT_PATHS_PER_TICK was cut from 12 to 6 because bursts of civilian panic repaths caused frame hitches; with 6 the hitches halved and "panicked crowds start moving over a few more ticks" (decisions.md, 2026-12-13, Narrow alleys and the Web Worker).
 
@@ -33,15 +33,15 @@ Code: src/sim/tick.ts stepWorld; src/sim/movement.ts routeUnit.
 ## 6.2 Civilians: who they are and how many
 
 - How many: **setting** "Settings > Civilians" (`settings.civs`, default 60; choices 0, 30, 60, 120, 200). It is read when a city is built (it becomes world option `opts.civilians`; headless runs default to 30, the testing ground uses 0).
-- Where they start: each civilian is placed on a random walkable ground tile near the squad's spawn, within 50 tiles on a city of 128 m or less, otherwise within half the city size less 4 tiles. Each placement tries 12 random tiles and is skipped if none is walkable, so slightly fewer civilians than asked for can appear (**hard-coded** src/sim/spawning.ts, createWorld and randomWalkableTile).
-- Health: 30 hit points (**hard-coded** src/sim/spawning.ts, makeUnit). Civilians carry no weapon, never shoot and are never picked as a target by anyone: every "is this an enemy" check returns no for a civilian, and an attack order only takes a gang member or an officer. They are hurt only by car blasts and by being run over (6.9, 6.12).
-- Each starts with a short random pause of 0 to 3 s (0-59 ticks) before its first walk (**hard-coded** src/sim/spawning.ts, addUnit).
+- Where they start: each civilian is placed on a random walkable ground tile near the squad's spawn, within 50 tiles on a city of 128 m or less, otherwise within half the city size less 4 tiles. Each placement tries 12 random tiles and is skipped if none is walkable, so slightly fewer civilians than asked for can appear (area **fixed** `CIV_HABITS.spreadSmall`, `CIV_HABITS.spreadEdge` (themes/starter/content/crowd.ts); tries **hard-coded** `WALKABLE_TRIES` (src/sim/spawning.ts): engine).
+- Health: 30 hit points (**fixed** `CIV_HABITS.hp` (themes/starter/content/crowd.ts)). Civilians carry no weapon, never shoot and are never picked as a target by anyone: every "is this an enemy" check returns no for a civilian, and an attack order only takes a gang member or an officer. They are hurt only by car blasts and by being run over (6.9, 6.12).
+- Each starts with a short random pause of 0 to 3 s (0-59 ticks) before its first walk (**fixed** `CIV_HABITS.startIdle` (themes/starter/content/crowd.ts)).
 - Moods: Calm, Curious, Cautious, Fleeing. Speeds:
 
 | Mood | Speed | Kind |
 |---|---|---|
 | Calm (walking about), Cautious (backing off), onlooker walking over | 1.4 m/s (70 mm/tick) | **fixed** `CIV_SPEED`, themes/starter/content/movement.ts |
-| Curious (coming to look at an event) | 1.3 x walk, 1.82 m/s | **hard-coded** src/sim/civilians.ts, moodSpeed |
+| Curious (coming to look at an event) | 1.3 x walk, 1.82 m/s | **fixed** `CIV_HABITS.curiousPct` (themes/starter/content/crowd.ts) |
 | Fleeing | 3.8 m/s (190 mm/tick) | **fixed** `CIV_RUN`, themes/starter/content/movement.ts |
 
 - Everyone walks at their own pace: each civilian's speed is scaled by a fixed personal factor between 100 - 18 % and 100 + 18 % of the speeds above, worked out from the unit's id so it never changes (**tunable** `CROWD.paceSpread`, Tuning > Everyone > Walking about > "Pace spread"). Fire crews and paramedics are civilians too, but walk at 4.4 m/s (6.14).
@@ -81,11 +81,11 @@ Any of the first, third and fourth outcomes replaces what the civilian was doing
 
 | Arrived after | Stands for | Kind |
 |---|---|---|
-| Fleeing or backing off | 3 to 8 s (60 + 0-100 ticks) | **hard-coded** src/sim/civilians.ts, civilianThink |
-| Coming to look at an event | 8 to 20 s (160 + 0-240 ticks) | **hard-coded** src/sim/civilians.ts, civilianThink |
+| Fleeing or backing off | 3 to 8 s (60 + 0-100 ticks) | **fixed** `CIV_HABITS.fleeTime` (themes/starter/content/crowd.ts) |
+| Coming to look at an event | 8 to 20 s (160 + 0-240 ticks) | **fixed** `CIV_HABITS.lookTime` (themes/starter/content/crowd.ts) |
 | Onlooker at a body or car (6.5) | 12 s plus up to 18 s more | **tunable** `CROWD.stay` (Tuning > Everyone > Onlookers > "Stay at least"); **fixed** `CROWD.stayMore` |
 
-All the distances above (flee margin 15 m, look margin 3 m, sideways spread 1.5 m steps, back-off margin 5 m) are **hard-coded** in src/sim/civilians.ts, reactCrowd.
+All the distances above (flee margin 15 m, look margin 3 m, sideways spread 1.5 m steps, back-off margin 5 m) are **fixed** `CIV_HABITS.fleeBeyond`, `CIV_HABITS.watchMargin`, `CIV_HABITS.sideStep`, `CIV_HABITS.backOff` (themes/starter/content/crowd.ts), used by reactCrowd in src/sim/civilians.ts.
 
 Police moving bystanders behind a cordon also put civilians into the Cautious mood and walk them out; that rule is in chapter 4 (**tunable** `POLICE.cordon` and `POLICE.clearReach`, Tuning > Police > Crowd control). It skips civilians who are fleeing, already have a reaction waiting, or are crews.
 
@@ -152,7 +152,7 @@ Code: src/sim/civilians.ts addEvent, updateIncidents; src/sim/fighting.ts gunNoi
 
 - **Seen:** an incident is marked seen, for good, if its tile is in the squad's current sight when it happens or at any later vision update (every 4 ticks) while it lasts.
 - **Heard:** an incident counts as heard while any living agent (aboard a vehicle or not) is within its kind's hearing range; this is re-checked at each vision update.
-- **Where it seems to be:** a heard-only incident is shown at a fuzzed spot, up to about 8 m off on each axis (an offset of up to 512 x 16 mm, from a hash of the incident id and the city seed; **hard-coded** src/sim/civilians.ts, addEvent).
+- **Where it seems to be:** a heard-only incident is shown at a fuzzed spot, up to about 8 m off on each axis (an offset of up to 512 x 16 mm, from a hash of the incident id and the city seed; **fixed** `CIV_HABITS.eventFuzz` (themes/starter/content/crowd.ts)).
 - **On screen:** no ring or beam is drawn for an incident whose true spot is in an agent's sight right now, with fog on or off, because its cause is already on screen (the minimap still shows it). Otherwise, with fog off, every incident shows at its true spot; with fog on, an incident that has been seen shows at its true spot as a pulsing ring with a beam in the kind's colour; one only heard shows as a widening ring with no beam at the fuzzed spot ("echo"); anything else is not shown. Each newly known incident brings a toast ("Gunfire heard" / "spotted"); J (or the ! button) jumps the camera to the latest.
 - **Sound:** explosions, crashes, alarms and fires catching play a sound when they happen (muffled when the spot is out of the squad's sight); police cars, fire engines and ambulances play a siren while driving in. The siren incident itself plays no sound.
 
@@ -172,7 +172,7 @@ Code: src/sim/civilians.ts senseIncident; src/sim/awareness.ts refreshVision; sr
 
 The count becomes world option `opts.traffic` (at most 200; headless and the testing ground use 0). City size is **setting** "Settings > City size" (`settings.mapSize`, default 192).
 
-**Placing traffic.** Each car is put on a random lane spot, at least 30 m from the squad's spawn, on an open street, and at least 9 m from every other car; up to 30 tries per car, so a crowded map can get fewer (**hard-coded** src/sim/vehicle.ts, spawnTraffic). It gets one of six paints. Traffic draws from its own random stream.
+**Placing traffic.** Each car is put on a random lane spot, at least 30 m from the squad's spawn, on an open street, and at least 9 m from every other car; up to 30 tries per car, so a crowded map can get fewer (**fixed** `TRAFFIC_HABITS.startAway`, `TRAFFIC_HABITS.apart` (themes/starter/content/vehicles.ts); tries **hard-coded** `CAR_TRIES` (src/sim/vehicle.ts): engine). It gets one of six paints. Traffic draws from its own random stream.
 
 **Roads.** Streets are 6 tiles wide every 26 tiles both ways. Across a street the first two tiles are the curb (parked cars), then one lane each way: south- and westbound nearer the curb, north- and eastbound further out (right-hand traffic). Crossings are the nodes of the road graph; a crossing a park took over is gone, and a street a park, merged block or market lane closed is not driven.
 
@@ -184,21 +184,21 @@ The count becomes world option `opts.traffic` (at most 200; headless and the tes
 | Fleeing traffic | 8.4 m/s | **tunable** `VEHICLE.flee`, Tuning > Traffic > Fleeing > "Fleeing speed" |
 | Any driven car (squad, police, gang, fire engine, ambulance) | 8 m/s | **tunable** `VEHICLE.drive`, Tuning > Traffic > Driving > "Squad car speed" |
 | Speeding up | +0.6 m/s each tick (30 mm/tick per tick) | **fixed** `VEHICLE.accel` |
-| Slowing down | twice that, 1.2 m/s each tick | **hard-coded** src/sim/driving.ts, stepVehicles |
+| Slowing down | twice that, 1.2 m/s each tick | **fixed** `TRAFFIC_HABITS.brake` (themes/starter/content/vehicles.ts) |
 
 **Route choice (ordinary traffic).** Each traffic car drives to the next crossing and picks a way out of it among straight on, left and right (only streets that are open). Straight on is twice as likely as each turn. With no way out it turns round. A car that has turned round inside a crossing whose street ahead is closed chooses at that crossing; a car with no crossing ahead (a dead end) turns round where it stands.
 
 **Stopping, each tick, for every moving car**, looking along the direction to its next waypoint:
 
-1. Someone on foot within 3.2 m ahead and within 1.3 m of the car's line (**tunable** `VEHICLE.footAhead`, Tuning > Traffic > Stopping > "Stops for people within"; 1.3 m **hard-coded** src/sim/driving.ts, blockedAhead) stops it. People who are dead, aboard a vehicle, on a raised level, or of a kind the driver may run over (6.9) do not count. A car within 6.5 m ahead that is itself held up by someone on foot counts the same.
-2. Otherwise another car within 6.5 m ahead and within 1.7 m of its line (**tunable** `VEHICLE.carAhead`, Tuning > Traffic > Stopping > "Stops behind a car within"; 1.7 m **hard-coded**) stops it. Parked cars at the curb are further than 1.7 m from the lane and do not count; a car parked in the lane (abandoned, burnt out) does.
+1. Someone on foot within 3.2 m ahead and within 1.3 m of the car's line (**tunable** `VEHICLE.footAhead`, Tuning > Traffic > Stopping > "Stops for people within"; 1.3 m **fixed** `TRAFFIC_HABITS.footSide`) stops it. People who are dead, aboard a vehicle, on a raised level, or of a kind the driver may run over (6.9) do not count. A car within 6.5 m ahead that is itself held up by someone on foot counts the same.
+2. Otherwise another car within 6.5 m ahead and within 1.7 m of its line (**tunable** `VEHICLE.carAhead`, Tuning > Traffic > Stopping > "Stops behind a car within"; 1.7 m **fixed** `TRAFFIC_HABITS.carSide`) stops it. Parked cars at the curb are further than 1.7 m from the lane and do not count; a car parked in the lane (abandoned, burnt out) does.
 3. Held up by a car: after 3 s of waiting (**tunable** `VEHICLE.waitPast`, Tuning > Traffic > Stopping > "Squeezes past after") it squeezes past, ignoring cars ahead for 1.5 s (**tunable** `VEHICLE.pastFor`, Tuning > Traffic > Stopping > "Squeezes past for"). It never squeezes past people.
 4. Held up by people: the car stands still with no squeeze. After 4 s (**tunable** `VEHICLE.turnAfter`, Tuning > Traffic > Stopping > "Turns round after") ordinary traffic turns round and goes another way. Police, gang and emergency cars and cars agents drive keep waiting (a police, gang or emergency car that was bringing a crew unloads instead, 6.11).
 5. A car whose agent driver is on Hold stands still until released.
 
 **Fleeing.** Every 10 ticks (offset by the car's id) each traffic car looks for a frightening incident (fear range above 0) less than 2 s old within its fear range plus 10 m (**tunable** `VEHICLE.fearExtra`, Tuning > Traffic > Fleeing > "Scared from further by"). It then flees for 12 s (**tunable** `VEHICLE.fleeFor`, Tuning > Traffic > Fleeing > "Flees for"), restarted by each new scare, at fleeing speed. If it was not already fleeing and was heading towards the incident, it turns round at once. While fleeing, at each crossing it takes the way out whose next crossing is furthest from the incident. Only the first matching incident is used. Since sirens and car fires are frightening kinds, traffic also flees police sirens and burning cars within 22 m.
 
-**Facing.** A car faces along its route; a short sideways hop under 2.6 m (changing lanes) keeps its facing (**hard-coded** src/sim/driving.ts, stepVehicles).
+**Facing.** A car faces along its route; a short sideways hop under 2.6 m (changing lanes) keeps its facing (**fixed** `TRAFFIC_HABITS.hop` (themes/starter/content/vehicles.ts)).
 
 **Cars and people on foot.** Moving cars are not obstacles on the map: walkers path as if they were not there. Only parked cars and wrecks block the map (6.13).
 
@@ -267,7 +267,7 @@ Code: src/sim/lineOfFire.ts isEnemy, firesFromCar; src/sim/fighting.ts shoot, ap
 ## 6.11 Getting out of a car
 
 - **Exit command (Exit car button or I):** each selected rider leaves its car. If nobody is left, the car parks where it stands (even in a lane, even while moving) and is stamped onto the map as an obstacle. If riders remain, it keeps driving its route with the next rider as driver.
-- **Where they get out:** the i-th person getting out of a car (counted among those leaving that car together) goes to a spot 2.2 m to the left or right of the car's centre (alternating), 0.6 m behind or ahead of the centre (the first pair behind, the next pair ahead), snapped to the nearest walkable tile (**hard-coded** src/sim/vehicle.ts, exitSpot). They face the car's way and stop.
+- **Where they get out:** the i-th person getting out of a car (counted among those leaving that car together) goes to a spot 2.2 m to the left or right of the car's centre (alternating), 0.6 m behind or ahead of the centre (the first pair behind, the next pair ahead), snapped to the nearest walkable tile (**fixed** `TRAFFIC_HABITS.exitSide`, `TRAFFIC_HABITS.exitBack`, `TRAFFIC_HABITS.exitAlong` (themes/starter/content/vehicles.ts)). They face the car's way and stop.
 - **Post:** an agent getting out has its post set at the spot it got out (the place it returns to once a fight is over, see the agents chapter).
 - **Bail-out:** when a car catches fire everyone gets out the same way (6.12); the post is set there too.
 - **Unloading a crew (police, gang, fire engine, ambulance):** a car bringing a crew unloads when it reaches the end of its route, or after being held up by someone on foot for more than 4 s (**tunable** `VEHICLE.turnAfter`, Tuning > Traffic > Stopping > "Turns round after"). Everyone gets out at exit spots and the car parks. What the crew does next (police siren and search, gang alert) is in chapters 4 and 5; for a fire engine or ambulance the call moves on to "on scene" (6.14).
@@ -284,9 +284,9 @@ Code: src/sim/riding.ts applyExit, unloadCar; src/sim/police.ts arrivals; src/si
 
 1. The car is on fire.
 2. Everyone gets out (bail-out): if it was still bringing a crew, the crew unload first as normal (6.11); then every remaining rider, living or dead, is put out at exit spots and stops (posts set there).
-3. A traffic car also lets out its driver: a new civilian appears at the first exit spot, fleeing to a point 25 m straight away from the car (**hard-coded** src/sim/carDamage.ts, bailOut).
+3. A traffic car also lets out its driver: a new civilian appears at the first exit spot, fleeing to a point 25 m straight away from the car (**fixed** `TRAFFIC_HABITS.bailRun` (themes/starter/content/vehicles.ts)).
 4. The car parks where it is and is stamped onto the map.
-5. A "Car fire" incident happens there (not reported to the police), and another every 8 s while it burns (**hard-coded** src/sim/carDamage.ts, carFires).
+5. A "Car fire" incident happens there (not reported to the police), and another every 8 s while it burns (**fixed** `TRAFFIC_HABITS.fireEvery` (themes/starter/content/vehicles.ts)).
 
 Agents cannot stay in a burning car.
 
@@ -318,7 +318,7 @@ Code: src/sim/vehicle.ts stamp, applyCells, unstamp, parkedFromMap.
 
 Only when **setting** "Settings > Fire engines and ambulances come out (next city)" (`settings.ems`, default on; world option `opts.ems`, off in headless runs and the testing ground) is on.
 
-**Calls.** Every 10 ticks (0.5 s, **hard-coded** src/sim/emergency.ts, emsStep):
+**Calls.** Every 10 ticks (0.5 s, **hard-coded** `TWICE_A_SECOND` (src/sim/unit.ts): an engine work budget, emsStep in src/sim/emergency.ts):
 
 - A **fire call** is made for each burning car that has none yet. It is due 4 s later (**tunable** `EMS.fireDelay`, Tuning > Traffic > Emergency services > "Fire engine sets off after").
 - An **ambulance call** is made at each casualty who is not within 25 m (**tunable** `EMS.scene`, Tuning > Traffic > Emergency services > "Scene size") of an ambulance call that is not yet leaving. It is due 15 s later (**tunable** `EMS.ambulanceDelay`, Tuning > Traffic > Emergency services > "Ambulance sets off after").
@@ -328,8 +328,8 @@ A casualty is anyone dead (gang members and officers included), or a hurt civili
 **Setting off.** When a call is due:
 
 1. A fire call whose car is gone, put out or already exploded is dropped.
-2. If 3 vehicles are already out (driving in or on scene; fire engines and ambulances together, **tunable** `EMS.max`, Tuning > Traffic > Emergency services > "Most out at once"), or there was gunfire or an explosion within 30 m of the call in the last 10 s (**tunable** `EMS.safeReach`, Tuning > Traffic > Emergency services > "Wait while shooting within"; **tunable** `EMS.safeFor`, Tuning > Traffic > Emergency services > "Quiet needed"), it tries again 2 s later (**hard-coded** src/sim/emergency.ts, emsStep).
-3. Otherwise a fire engine or ambulance appears on a lane about 70 m from the scene (**tunable** `VEHICLE.arriveFrom`, Tuning > Traffic > Arrivals > "Police and gang cars start") and is routed by road to it like a squad car (6.9). If no such car can be placed or routed, the call is dropped. The spot is the best of 24 random lane points whose straight-line distance is nearest to 70 m and at least 7 m from any other car (**hard-coded** src/sim/vehicle.ts, arrivalCar).
+2. If 3 vehicles are already out (driving in or on scene; fire engines and ambulances together, **tunable** `EMS.max`, Tuning > Traffic > Emergency services > "Most out at once"), or there was gunfire or an explosion within 30 m of the call in the last 10 s (**tunable** `EMS.safeReach`, Tuning > Traffic > Emergency services > "Wait while shooting within"; **tunable** `EMS.safeFor`, Tuning > Traffic > Emergency services > "Quiet needed"), it tries again 2 s later (**fixed** `TRAFFIC_HABITS.retry` (themes/starter/content/vehicles.ts)).
+3. Otherwise a fire engine or ambulance appears on a lane about 70 m from the scene (**tunable** `VEHICLE.arriveFrom`, Tuning > Traffic > Arrivals > "Police and gang cars start") and is routed by road to it like a squad car (6.9). If no such car can be placed or routed, the call is dropped. The spot is the best of 24 random lane points whose straight-line distance is nearest to 70 m and at least 7 m from any other car (**fixed** `TRAFFIC_HABITS.arriveApart` (themes/starter/content/vehicles.ts); 24 tries **hard-coded** `CAR_TRIES` (src/sim/vehicle.ts): engine).
 4. Its crew of 2 (**tunable** `EMS.crew`, Tuning > Traffic > Emergency services > "Crew per vehicle") ride in it: civilians with a job (firefighter or paramedic) who walk at 4.4 m/s. They ignore incidents, onlookers and police cordons.
 
 It drives at the driven-car speed with a siren, and it unloads at the end of its route or after being held up by people for 4 s (6.11). The call is then on scene.
@@ -339,7 +339,7 @@ It drives at the driven-car speed with a siren, and it unloads at the end of its
 - **Firefighters:** if the car is gone, out or exploded, the job is done. While there was gunfire or an explosion within 30 m of the car in the last 10 s, they wait. Each firefighter within 7 m of the car (**tunable** `EMS.sprayReach`, Tuning > Traffic > Emergency services > "Spray reach") stops, faces it and adds one tick of spraying; one further off walks to a point two thirds of its current distance from the car. When 120 crew-ticks of spraying are done (**tunable** `EMS.douse`, Tuning > Traffic > Emergency services > "Spraying to put a fire out", shown as 6 s: 6 s for one firefighter, 3 s for two), the fire is out: the car becomes a burnt-out wreck (strength 0) and never explodes.
 - **Paramedics:** while there was gunfire or an explosion within 30 m of the call in the last 10 s, they wait. The job is done when no casualty is left within 25 m of the call. Each paramedic keeps its casualty while it still needs care, otherwise picks the nearest casualty no crewmate has claimed. Further than 1.5 m away (**fixed** `EMS.tendReach`) it walks there; within reach it stops, faces them and works for 5 s (**tunable** `EMS.tend`, Tuning > Traffic > Emergency services > "Time with each casualty"). Then the casualty is seen to: a living one is healed to full health, a dead one is covered (a covered body draws fewer onlookers, 6.5).
 
-**Leaving.** After the job the crew stop where they are and hang about for 10 s (**fixed** `EMS.linger`). If their vehicle is still usable (not gone, not burning, not a wreck), each crew member further than 3 m from it walks back; once all are within 3 m, or 30 s more have passed (**hard-coded** src/sim/emergency.ts, emsStep), the living crew and the vehicle are removed from the map. If the vehicle is not usable the living crew vanish straight after the 10 s and the wreck stays. Dead crew stay as bodies.
+**Leaving.** After the job the crew stop where they are and hang about for 10 s (**fixed** `EMS.linger`). If their vehicle is still usable (not gone, not burning, not a wreck), each crew member further than 3 m from it walks back; once all are within 3 m, or 30 s more have passed (**fixed** `TRAFFIC_HABITS.crewWait` (themes/starter/content/vehicles.ts)), the living crew and the vehicle are removed from the map. If the vehicle is not usable the living crew vanish straight after the 10 s and the wreck stays. Dead crew stay as bodies.
 
 **Danger to crews.** Crew members are civilians: nobody targets them with gunfire, and an attack order cannot name them, but car blasts and run-overs hurt them. Their vehicles take damage like any car (stray rounds, blasts) and can burn and explode.
 

@@ -81,6 +81,33 @@ export const PAINT_AMBULANCE = 9;
  * the dead. Both wait while there's shooting close to the scene. Times in
  * ticks, distances in mm.
  */
+/**
+ * Traffic habits (chapter 6). Cars start at least `startAway` mm from the squad's start and
+ * `apart` mm from each other; a car slows `brake` times as fast as it speeds up; it stops for
+ * people within `footSide` mm of its line and cars within `carSide`; a sideways hop under `hop` mm
+ * keeps its facing. People get out `exitSide` mm to either side, `exitBack` mm behind (first
+ * pair) or `exitAlong` - `exitBack` mm ahead. A traffic driver bails out and runs `bailRun` mm.
+ * A burning car makes a fire incident every `fireEvery` ticks. A held emergency call tries again
+ * after `retry` ticks; arriving cars stop at least `arriveApart` mm from other cars; a crew waits
+ * up to `crewWait` ticks for its members to get back.
+ */
+export const TRAFFIC_HABITS = {
+  startAway: 30000,
+  apart: 9000,
+  brake: 2,
+  footSide: 1300,
+  carSide: 1700,
+  hop: 2600,
+  exitSide: 2200,
+  exitBack: 600,
+  exitAlong: 1200,
+  bailRun: 25000,
+  fireEvery: 160,
+  retry: 40,
+  arriveApart: 7000,
+  crewWait: 600,
+};
+
 export const EMS = {
   /** From a car catching fire to the fire engine setting off. */
   fireDelay: 80,

@@ -5,13 +5,16 @@
 // Routes and driving live in roadNetwork.ts and driving.ts. Pure integer maths,
 // like the rest of the sim.
 
-import { VEHICLE } from '#theme/content/vehicles.ts';
+import { TRAFFIC_HABITS, VEHICLE } from '#theme/content/vehicles.ts';
 import { planDrive } from './driving.ts';
 import { CAR_HEIGHT, type GameMap, TILE, nearestWalkable, tileCenter, tileOf } from './map.ts';
 import { ONE, dist } from './math.ts';
 import { nextInt } from './rng.ts';
 import { BLOCK_MM, HEADING_DX, HEADING_DY, ROAD_MIDDLE_MM, laneCentre, onOpenRoad, roadNodes } from './roadNetwork.ts';
 import type { World } from './world.ts';
+
+/** How many lane spots traffic placement (per car) and an arriving car try (work budgets, engine). */
+const CAR_TRIES = { traffic: 30, arrival: 24 };
 
 export const PARKED = 0;
 
@@ -138,7 +141,7 @@ export function arrivalCar(world: World, x: number, y: number, from: number, rol
   if (columns < 2 || rows < 2) return null;
   let best: [number, number, number] | null = null;
   let bd = Infinity;
-  for (let tries = 0; tries < 24; tries++) {
+  for (let tries = 0; tries < CAR_TRIES.arrival; tries++) {
     const vert = nextInt(world.rng, 2) === 0;
     const heading = vert ? nextInt(world.rng, 2) * 2 : 1 + nextInt(world.rng, 2) * 2;
     const rr = nextInt(world.rng, vert ? columns : rows);
@@ -148,7 +151,7 @@ export function arrivalCar(world: World, x: number, y: number, from: number, rol
     const cy = vert ? along : laneCentre(rr, heading);
     if (!onOpenRoad(world, cx, cy)) continue;
     const miss = Math.abs(dist(cx, cy, x, y) - from);
-    if (miss < bd && !world.vehicles.some((otherCar) => dist(otherCar.x, otherCar.y, cx, cy) < 7000)) {
+    if (miss < bd && !world.vehicles.some((otherCar) => dist(otherCar.x, otherCar.y, cx, cy) < TRAFFIC_HABITS.arriveApart)) {
       bd = miss;
       best = [cx, cy, heading];
     }
@@ -181,7 +184,7 @@ export function spawnTraffic(world: World, count: number): void {
   if (columns < 2 || rows < 2) return;
   const sx = tileCenter(world.map.spawnX);
   const sy = tileCenter(world.map.spawnY);
-  for (let tries = 0, made = 0; made < count && tries < count * 30; tries++) {
+  for (let tries = 0, made = 0; made < count && tries < count * CAR_TRIES.traffic; tries++) {
     const vert = nextInt(world.trng, 2) === 0;
     const heading = vert ? nextInt(world.trng, 2) * 2 : 1 + nextInt(world.trng, 2) * 2;
     const road = nextInt(world.trng, vert ? columns : rows);
@@ -189,8 +192,8 @@ export function spawnTraffic(world: World, count: number): void {
     const along = seg * BLOCK_MM + 6000 + nextInt(world.trng, BLOCK_MM - 10000) + 2000;
     const x = vert ? laneCentre(road, heading) : along;
     const y = vert ? along : laneCentre(road, heading);
-    if (dist(x, y, sx, sy) < 30000 || !onOpenRoad(world, x, y)) continue;
-    if (world.vehicles.some((otherCar) => dist(otherCar.x, otherCar.y, x, y) < 9000)) continue;
+    if (dist(x, y, sx, sy) < TRAFFIC_HABITS.startAway || !onOpenRoad(world, x, y)) continue;
+    if (world.vehicles.some((otherCar) => dist(otherCar.x, otherCar.y, x, y) < TRAFFIC_HABITS.apart)) continue;
     const car = makeVehicle(world.nextVehicle++, x, y, heading, TRAFFIC);
     car.paint = nextInt(world.trng, 6);
     world.vehicles.push(car);
@@ -263,8 +266,9 @@ export function vehicleById(world: World, id: number): Vehicle | undefined {
 /** A walkable spot beside a car for the i-th person getting out. */
 export function exitSpot(world: World, car: Vehicle, i: number): [number, number] {
   const side = i & 1 ? 1 : -1;
-  const ox = car.x + (((-car.fy * 2200) / ONE) | 0) * side + (((car.fx * ((i >> 1) * 1200 - 600)) / ONE) | 0);
-  const oy = car.y + (((car.fx * 2200) / ONE) | 0) * side + (((car.fy * ((i >> 1) * 1200 - 600)) / ONE) | 0);
+  const along = (i >> 1) * TRAFFIC_HABITS.exitAlong - TRAFFIC_HABITS.exitBack;
+  const ox = car.x + (((-car.fy * TRAFFIC_HABITS.exitSide) / ONE) | 0) * side + (((car.fx * along) / ONE) | 0);
+  const oy = car.y + (((car.fx * TRAFFIC_HABITS.exitSide) / ONE) | 0) * side + (((car.fy * along) / ONE) | 0);
   const [tx, ty] = nearestWalkable(world.map, tileOf(ox), tileOf(oy));
   return [tileCenter(tx), tileCenter(ty)];
 }

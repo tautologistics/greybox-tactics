@@ -3,7 +3,7 @@
 // explosions they see or hear (fleeing, backing off, gathering to look), and
 // the events (gunfire, alarms, sirens) that drive those reactions.
 
-import { CROWD } from '#theme/content/crowd.ts';
+import { CIV_HABITS, CROWD } from '#theme/content/crowd.ts';
 import { EVENT_KINDS, type EventKind } from '#theme/content/events.ts';
 import { VIEW_MM, hostilesHear } from './awareness.ts';
 import { ROAD_PERIOD, ROAD_WIDTH, TILE, isBlocked, isRoad, tileCenter, tileOf } from './map.ts';
@@ -35,7 +35,7 @@ export function civilianThink(world: World, unit: Unit): void {
   if (unit.moving) return;
   if (unit.mood !== CALM) {
     // got where the reaction was taking them: linger, onlookers longest
-    unit.idle = unit.gawk ? CROWD.stay + nextInt(world.rng, CROWD.stayMore + 1) : unit.mood === CURIOUS ? 160 + nextInt(world.rng, 240) : 60 + nextInt(world.rng, 100);
+    unit.idle = unit.gawk ? CROWD.stay + nextInt(world.rng, CROWD.stayMore + 1) : unit.mood === CURIOUS ? CIV_HABITS.lookTime.least + nextInt(world.rng, CIV_HABITS.lookTime.spread) : CIV_HABITS.fleeTime.least + nextInt(world.rng, CIV_HABITS.fleeTime.spread);
     unit.mood = CALM;
     return;
   }
@@ -124,7 +124,7 @@ export function gawkers(world: World): void {
 
 export function moodSpeed(mood: number): number {
   if (mood === FLEEING) return CIV_RUN;
-  if (mood === CURIOUS) return idiv(CIV_SPEED * 13, 10);
+  if (mood === CURIOUS) return idiv(CIV_SPEED * CIV_HABITS.curiousPct, 100);
   return CIV_SPEED;
 }
 
@@ -143,8 +143,8 @@ export function addEvent(world: World, kind: number, x: number, y: number, repor
     life: kindInfo.life,
     seen: 0,
     heard: 0,
-    ex: x + ((hash & 1023) - 512) * 16,
-    ey: y + (((hash >>> 10) & 1023) - 512) * 16,
+    ex: x + ((hash & 1023) - 512) * CIV_HABITS.eventFuzz,
+    ey: y + (((hash >>> 10) & 1023) - 512) * CIV_HABITS.eventFuzz,
   };
   senseIncident(world, inc);
   world.incidents.push(inc);
@@ -188,22 +188,22 @@ export function reactCrowd(world: World, inc: Incident, kind: EventKind): void {
     if (kind.fear > 0 && distance < kind.fear && (los || distance * 2 < kind.fear)) {
       // close and seen (or very close): run
       mood = FLEEING;
-      reach = kind.fear + 15000 + (roll % 8) * 1000;
+      reach = kind.fear + CIV_HABITS.fleeBeyond + (roll % CIV_HABITS.fleeSteps) * CIV_HABITS.step;
     } else if (unit.mood === FLEEING) {
       continue;
-    } else if (roll < kind.curiosity && distance > kind.watch + 3000) {
+    } else if (roll < kind.curiosity && distance > kind.watch + CIV_HABITS.watchMargin) {
       // far enough to feel safe: come and look
       mood = CURIOUS;
-      reach = kind.watch + (roll % 6) * 1000;
+      reach = kind.watch + (roll % CIV_HABITS.lookSteps) * CIV_HABITS.step;
     } else if (kind.fear > 0 && distance < kind.fear * 2 && los) {
       // seen at a distance: back off quietly
       mood = CAUTIOUS;
-      reach = kind.fear * 2 + 5000;
+      reach = kind.fear * 2 + CIV_HABITS.backOff;
     } else continue;
     // onlookers spread out sideways so they don't stack on one tile
     const side = mood === CURIOUS ? ((roll * 7) % 11) - 5 : 0;
-    const tx = inc.x + idiv(dx * reach, ONE) + idiv(-dy * side * 1500, ONE);
-    const ty = inc.y + idiv(dy * reach, ONE) + idiv(dx * side * 1500, ONE);
+    const tx = inc.x + idiv(dx * reach, ONE) + idiv(-dy * side * CIV_HABITS.sideStep, ONE);
+    const ty = inc.y + idiv(dy * reach, ONE) + idiv(dx * side * CIV_HABITS.sideStep, ONE);
     unit.mood = mood;
     unit.react = 1;
     unit.gawk = 0;

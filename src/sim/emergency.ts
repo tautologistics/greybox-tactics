@@ -2,7 +2,7 @@
 // Emergency services: ambulances for the wounded and fire engines for burning
 // cars, from the call to the crew driving away.
 
-import { EMS, PAINT_AMBULANCE, PAINT_FIRE, VEHICLE } from '#theme/content/vehicles.ts';
+import { EMS, PAINT_AMBULANCE, PAINT_FIRE, TRAFFIC_HABITS, VEHICLE } from '#theme/content/vehicles.ts';
 import { gunfireNear } from './carDamage.ts';
 import { casualty } from './fighting.ts';
 import { nearestWalkable, tileCenter, tileOf } from './map.ts';
@@ -10,7 +10,7 @@ import { dist, idiv, normalize } from './math.ts';
 import { routeUnit } from './movement.ts';
 import { stopHere } from './riding.ts';
 import { addUnit, unitById } from './spawning.ts';
-import { AGENT_SPEED, CIVILIAN, type Unit } from './unit.ts';
+import { AGENT_SPEED, CIVILIAN, TWICE_A_SECOND, type Unit } from './unit.ts';
 import { PARKED, type Vehicle, arrivalCar, unstamp, vehicleById, CAR_AMBULANCE, CAR_FIRE } from './vehicle.ts';
 import type { EmsCall, World } from './worldState.ts';
 
@@ -22,7 +22,7 @@ export function crewOf(world: World, call: EmsCall): Unit[] {
 
 /** Calls in, vehicles out, crews at work, and home again. */
 export function emsStep(world: World): void {
-  if (world.opts.ems && world.tick % 10 === 0) {
+  if (world.opts.ems && world.tick % TWICE_A_SECOND === 0) {
     // new calls: a burning car, or people down away from any open call
     for (const otherCar of world.vehicles) {
       if (!otherCar.burn || otherCar.wreck || world.calls.some((call) => call.kind === 1 && call.target === otherCar.id)) continue;
@@ -49,7 +49,7 @@ export function emsStep(world: World): void {
       let out = 0;
       for (const call of world.calls) if (call.state === 1 || call.state === 2) out++;
       if (out >= EMS.max || gunfireNear(world, call.x, call.y)) {
-        call.due = world.tick + 40;
+        call.due = world.tick + TRAFFIC_HABITS.retry;
         continue;
       }
       const car = arrivalCar(world, call.x, call.y, VEHICLE.arriveFrom, call.kind === 1 ? CAR_FIRE : CAR_AMBULANCE, call.kind === 1 ? PAINT_FIRE : PAINT_AMBULANCE);
@@ -98,7 +98,7 @@ export function emsStep(world: World): void {
         }
       }
     }
-    if (!aboard && world.tick - call.since < EMS.linger + 600) continue;
+    if (!aboard && world.tick - call.since < EMS.linger + TRAFFIC_HABITS.crewWait) continue;
     // off they go (the fallen stay, like anyone else)
     const ids = new Set(crew.map((other) => other.id));
     world.units = world.units.filter((other) => !ids.has(other.id));

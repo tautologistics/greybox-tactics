@@ -4,7 +4,7 @@
 // stops it for people and cars ahead, and turns it away from trouble.
 
 import { EVENT_KINDS } from '#theme/content/events.ts';
-import { VEHICLE } from '#theme/content/vehicles.ts';
+import { TRAFFIC_HABITS, VEHICLE } from '#theme/content/vehicles.ts';
 import { ONE, dist, normalize } from './math.ts';
 import { nextInt } from './rng.ts';
 import { BLOCK_MM, HEADING_DX, HEADING_DY, ROAD_MIDDLE_MM, hasNode, laneCentre, linkOpen, nextNode, roadNodes, straightOpen, turnPoints } from './roadNetwork.ts';
@@ -208,7 +208,7 @@ export function blockedAhead(world: World, car: Vehicle, fx: number, fy: number)
     const along = (rx * fx + ry * fy) / ONE;
     if (along <= 0 || along > VEHICLE.carAhead) continue;
     const lat = Math.abs(rx * fy - ry * fx) / ONE;
-    if (lat < 1700) {
+    if (lat < TRAFFIC_HABITS.carSide) {
       if (otherCar.foot > 0) return 2;
       out = 1;
     }
@@ -220,7 +220,7 @@ export function blockedAhead(world: World, car: Vehicle, fx: number, fy: number)
     const along = (rx * fx + ry * fy) / ONE;
     if (along <= 0 || along > VEHICLE.footAhead) continue;
     const lat = Math.abs(rx * fy - ry * fx) / ONE;
-    if (lat < 1300) return 2;
+    if (lat < TRAFFIC_HABITS.footSide) return 2;
   }
   return out;
 }
@@ -273,7 +273,7 @@ export function stepVehicles(world: World): void {
     // a held driver keeps the car standing until released
     const held = car.mode === DRIVEN && car.riders.length > 0 && !!world.units.find((other) => other.id === car.riders[0])?.hold;
     const want = stuck || held ? 0 : car.mode === DRIVEN ? VEHICLE.drive : car.flee > 0 ? VEHICLE.flee : VEHICLE.cruise;
-    car.speed = car.speed < want ? Math.min(want, car.speed + VEHICLE.accel) : Math.max(want, car.speed - VEHICLE.accel * 2);
+    car.speed = car.speed < want ? Math.min(want, car.speed + VEHICLE.accel) : Math.max(want, car.speed - VEHICLE.accel * TRAFFIC_HABITS.brake);
     if (what === 2) {
       car.speed = 0;
       car.wait = 0;
@@ -317,7 +317,7 @@ export function stepVehicles(world: World): void {
         const [ax, ay] = normalize(nx - car.x, ny - car.y);
         const seg = dist(car.x, car.y, nx, ny);
         const across = Math.abs(car.fx * ax + car.fy * ay) < (ONE * ONE) >> 1;
-        if ((ax || ay) && !(across && seg < 2600)) {
+        if ((ax || ay) && !(across && seg < TRAFFIC_HABITS.hop)) {
           car.fx = ax;
           car.fy = ay;
         }
