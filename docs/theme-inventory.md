@@ -4,9 +4,9 @@ Phase 1 of the engine/theme split (plan: engine-theme-split.md in the project fi
 
 Rule of thumb used: units of measure, the clock, the grid and per-tick work budgets are engine. Every design number (speeds, ranges, damage, timers, odds, counts, names, colours) is theme.
 
-## Content, animation and look values (themes/starter/content, themes/starter/animation, themes/starter/look): 161 exports, 1428 numbers
+## Content, animation and look values (themes/starter/content, themes/starter/animation, themes/starter/look): 163 exports, 1491 numbers
 
-160 theme, 1 engine. The engine has no values of its own: the build loads a theme, the starter by default. The ones tagged engine are candidates to move back into engine code.
+162 theme, 1 engine. The engine has no values of its own: the build loads a theme, the starter by default. The ones tagged engine are candidates to move back into engine code.
 
 | Export | File | Shape | Numbers | Tag |
 |---|---|---|---|---|
@@ -118,6 +118,8 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `VEHICLE` | themes/starter/content/vehicles.ts | 29 fields | 29 | theme |
 | `BRIDGE_EVERY` | themes/starter/content/world.ts | number | 1 | theme |
 | `CAR_HEIGHT` | themes/starter/content/world.ts | number | 1 | theme |
+| `CITY_HEIGHTS` | themes/starter/content/world.ts | 19 fields | 22 | theme |
+| `CITY_RECIPES` | themes/starter/content/world.ts | 8 fields | 41 | theme |
 | `DISTRICT_BLOCKS` | themes/starter/content/world.ts | number | 1 | theme |
 | `DISTRICT_MAX` | themes/starter/content/world.ts | number | 1 | theme |
 | `LANDMARK_BLOCKS` | themes/starter/content/world.ts | number | 1 | theme |
@@ -172,9 +174,9 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `CAR_COLOURS` | themes/starter/look/vehicles.ts | 10 fields | 22 | theme |
 | `TRAIN_COLOURS` | themes/starter/look/vehicles.ts | 6 fields | 6 | theme |
 
-## Hard-coded and fixed values in the rules book: 316 marks
+## Hard-coded and fixed values in the rules book: 322 marks
 
-257 theme, 59 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
+263 theme, 59 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
 
 | Chapter | Line | Mark | Names | Where | Rule (start of sentence) | Tag |
 |---|---|---|---|---|---|---|
@@ -190,17 +192,23 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 01-world | 226 | fixed | `AGENT_RADIUS`, `CIV_RADIUS`, `AGENT_SPEED`, `CIV_SPEED`, `CIV_RUN` | - | Radius and base speed are | theme |
 | 01-world | 226 | fixed | `CIV_HABITS.hp` | - | Radius and base speed are **fixed** (`AGENT_RADIUS`, `CIV_RADIUS`, `AGENT_SPEED`, `CIV_SPEED`, `CIV_RUN` in themes/starter/content/movement.ts); ci... | theme |
 | 01-world | 280 | fixed | `GANG_HABITS` | - | Distances, offsets and waits are | theme |
-| 01-world | 292 | fixed | `LOW_MAX` | src/sim/mapGen.ts | It blocks walking but not sight; it blocks fire only when the shot passes below its top and it is more than 2 tiles from both ends (chapter 3, Line... | theme |
-| 01-world | 296 | hard-coded | - | - | Heights used by generation (all | theme |
+| 01-world | 292 | fixed | `LOW_MAX`, `CITY_HEIGHTS.lowFrom` | src/sim/mapGen.ts | It blocks walking but not sight; it blocks fire only when the shot passes below its top and it is more than 2 tiles from both ends (chapter 3, Line... | theme |
+| 01-world | 296 | fixed | `CITY_HEIGHTS`, `LOTS`, `CAR_HEIGHT` | - | Heights used by generation (all | theme |
 | 01-world | 330 | hard-coded | `ROAD_WIDTH`, `ROAD_PERIOD` | src/sim/map.ts | A street is 6 tiles wide and one starts every 26 tiles in both directions ( | engine |
 | 01-world | 373 | fixed | `DISTRICT_BLOCKS`, `DISTRICT_MAX` | - | The number of district seeds is the number of blocks divided by 7, rounded, kept between 2 and 8 ( | theme |
 | 01-world | 392 | fixed | `PARK_EVERY` | - | **Parks** come first: a city of 16 or more blocks gets floor(blocks / 30) parks, at least 1 ( | theme |
 | 01-world | 393 | fixed | `MERGE_PCT` | - | **Long blocks** next: floor(blocks x 12 / 100) of them, at least 1 on a city of 9 or more blocks ( | theme |
-| 01-world | 395 | hard-coded | `buildPark` | src/sim/mapLots.ts | All park sizes and counts are | theme |
+| 01-world | 395 | fixed | `CITY_RECIPES.park` | src/sim/mapLots.ts | All park sizes and counts are | theme |
 | 01-world | 406 | fixed | `MARKET_LANE_BLOCKS` | - | The number wanted is floor(Market blocks / 4), at least 1 if there are 2 or more Market blocks ( | theme |
+| 01-world | 408 | fixed | `CITY_RECIPES.stalls` | - | Stall lengths, the 3 in 4 and the gaps are | theme |
+| 01-world | 417 | fixed | `CITY_RECIPES.plaza` | - | Inside: 4 m pillars on a 5-tile grid starting 3 tiles in (each placed 2 times in 3), 2 or 3 low walls (1 m, 4 to 8 tiles long), and a 2 by 2 monume... | theme |
 | 01-world | 418 | fixed | `LANDMARK_BLOCKS` | - | **Arcology** (cities of 25 blocks or more, | theme |
+| 01-world | 418 | fixed | `CITY_RECIPES.arcology` | - | It fills the whole lot: 25 m outer walls, a hollow hall inside with 25 m columns every 4 tiles from 4 tiles in, 3 to 5 counters (1.1 m, 2 to 4 tile... | theme |
+| 01-world | 419 | fixed | `CITY_RECIPES.containers` | - | Rows of shipping containers along the yard's longer side: rows 2 tiles deep with 2-tile lanes between (a row every 4 tiles), each container 5 tiles... | theme |
 | 01-world | 432 | fixed | `LOTS` | - | The district table (all | theme |
-| 01-world | 465 | hard-coded | `clutter` | src/sim/mapLots.ts | All counts and sizes are | theme |
+| 01-world | 449 | fixed | `CITY_RECIPES.yard` | - | Industrial lots at least 8 by 8: 1 in 3 is an open yard instead of a building: crates (1.2 m) along each edge tile 2 times in 3, and 1 + area/32 st... | theme |
+| 01-world | 451 | fixed | `CITY_RECIPES.downtown.podiumOneIn` | - | Downtown lots at least 8 by 8: 1 in 2 ( | theme |
+| 01-world | 465 | fixed | `CITY_RECIPES.clutter` | src/sim/mapLots.ts | All counts and sizes are | theme |
 | 01-world | 489 | fixed | `ROOF_ACCESS_PCT` | - | It then has a 44% chance ( | theme |
 | 01-world | 514 | fixed | `BRIDGE_EVERY` | - | Number: floor(blocks / 20), at least 1 on a city of 9 or more blocks ( | theme |
 | 01-world | 515 | fixed | `WALK_MIN_WALL` | - | Candidate spots: on every street except the first on each axis, at every position along each block's stretch (kept 3 tiles from the crossings), the... | theme |

@@ -289,11 +289,11 @@ The map is a square grid of 1 m tiles, as wide and tall as the city size. Each t
 
 - **blocked**: 1 if nobody can stand there on the ground.
 - **height** in decimetres, for blocked tiles.
-- **low**: a blocked tile more than 0.6 m and at most 1.6 m tall is a low obstacle (crates, parked cars, low walls, hedges, ponds, stalls, benches). It blocks walking but not sight; it blocks fire only when the shot passes below its top and it is more than 2 tiles from both ends (chapter 3, Line of fire), and it gives half cover (**fixed** `LOW_MAX` 16 dm, themes/starter/content/world.ts; the 0.6 m floor is **hard-coded** in src/sim/mapGen.ts, markLow).
+- **low**: a blocked tile more than 0.6 m and at most 1.6 m tall is a low obstacle (crates, parked cars, low walls, hedges, ponds, stalls, benches). It blocks walking but not sight; it blocks fire only when the shot passes below its top and it is more than 2 tiles from both ends (chapter 3, Line of fire), and it gives half cover (**fixed** `LOW_MAX` 16 dm, themes/starter/content/world.ts; the 0.6 m floor is **fixed** `CITY_HEIGHTS.lowFrom` 6 dm, themes/starter/content/world.ts, used in src/sim/mapGen.ts markLow).
 - **opaque**: blocked and not low. Opaque tiles stop sight and fire. Note that rubble (0.6 m, see "Outer wall, spawn and connectivity") is not low, so it is opaque.
 - Optional layers: walkable roof id, stair landing id, raised deck flag, park flag, closed-street flag; plus per-block districts, landmarks, parked-car rectangles, and the railway and expressway lines.
 
-Heights used by generation (all **hard-coded** in the named function):
+Heights used by generation (all **fixed** `CITY_HEIGHTS` in themes/starter/content/world.ts, except building heights in `LOTS` and the parked car's `CAR_HEIGHT`; the last column names the function that uses each):
 
 | What | Height | Low? | Where |
 |---|---|---|---|
@@ -392,7 +392,7 @@ Some neighbouring blocks join into one big lot, closing the street between them.
 - **Parks** come first: a city of 16 or more blocks gets floor(blocks / 30) parks, at least 1 (**fixed** `PARK_EVERY` 30, themes/starter/content/world.ts). Each is a 2 by 2 square of blocks. Up to 400 random tries; a spot whose top-left block is not Housing is accepted only 1 time in 3. Because the four spawn blocks and the edge row and column are excluded, a 128 m city (5 by 5 blocks) has no room for one, so in practice parks appear from 192 m up.
 - **Long blocks** next: floor(blocks x 12 / 100) of them, at least 1 on a city of 9 or more blocks (**fixed** `MERGE_PCT` 12, themes/starter/content/world.ts). Each joins two blocks side by side or one above the other (1 in 2 each way). Up to 800 random tries; by the top-left block's district, Industrial is always accepted, Market only 1 time in 4, the others 1 time in 2.
 - The closed street: for two blocks side by side, the stretch of the north-south street between them (not the crossings at either end); for two above each other, the east-west stretch. A park closes both and the crossing in its middle.
-- A long block is split into lots like any block (by its top-left block's district), across what was the street. A park gets lawns (park flag on every tile), two 4-tile-wide paths through its middle left clear, a pond of 5 to 9 by 4 to 7 tiles with rounded corners in one quarter, one tree per 45 square metres (random spots, skipped on paths or taken tiles), and 3 to 5 hedges 3 to 7 tiles long. All park sizes and counts are **hard-coded** (src/sim/mapLots.ts, buildPark).
+- A long block is split into lots like any block (by its top-left block's district), across what was the street. A park gets lawns (park flag on every tile), two 4-tile-wide paths through its middle left clear, a pond of 5 to 9 by 4 to 7 tiles with rounded corners in one quarter, one tree per 45 square metres (random spots, skipped on paths or taken tiles), and 3 to 5 hedges 3 to 7 tiles long. All park sizes and counts are **fixed** `CITY_RECIPES.park`, themes/starter/content/world.ts (used in src/sim/mapLots.ts, buildPark).
 
 Why: Chris asked for a city that is "not a perfect sterile grid". Merges "skip the spawn crossing's blocks and the last row/column, and never touch each other, so every open street stays connected" (decisions 2026-12-13, City variety). "Parks prefer housing, long blocks prefer industry and avoid the market." (decisions 2026-12-13, Richer maps).
 
@@ -405,7 +405,7 @@ A stretch of street between two Market blocks can be closed to traffic and lined
 - Candidates: every street stretch between two side-by-side (or one-above-the-other) Market blocks that are not part of a merge.
 - The number wanted is floor(Market blocks / 4), at least 1 if there are 2 or more Market blocks (**fixed** `MARKET_LANE_BLOCKS` 4, themes/starter/content/world.ts).
 - Candidates are drawn at random and rejected if: the street is the last one on its axis; either end is the spawn crossing; the stretch is already closed; or either end crossing has fewer than 3 open streets now (so after closing, both keep at least 2).
-- A lane keeps its 20-tile length between the crossings. Stalls (1.2 m, low) stand in two rows at tiles 1 and 4 across the 6-tile street, leaving a 2-tile aisle down the middle and a tile at each side; each stall is 1 or 2 tiles long, placed 3 times in 4, with a 1 or 2 tile gap after it; the first and last tiles of the lane are always left open.
+- A lane keeps its 20-tile length between the crossings. Stalls (1.2 m, low) stand in two rows at tiles 1 and 4 across the 6-tile street, leaving a 2-tile aisle down the middle and a tile at each side; each stall is 1 or 2 tiles long, placed 3 times in 4, with a 1 or 2 tile gap after it; the first and last tiles of the lane are always left open. Stall lengths, the 3 in 4 and the gaps are **fixed** `CITY_RECIPES.stalls`, themes/starter/content/world.ts.
 - The first lane is the night market landmark.
 
 Code: src/sim/mapPlan.ts (planLanes), src/sim/mapLots.ts (marketLane).
@@ -414,9 +414,9 @@ Code: src/sim/mapPlan.ts (planLanes), src/sim/mapLots.ts (marketLane).
 
 At most one of each per city. Each records the tiles it covers.
 
-- **Civic square**: one block (any district) becomes an open square. Blocks are filled in row order, and the first block that is the spawn crossing's own block, or wins a 1 in 9 roll, gets it. Inside: 4 m pillars on a 5-tile grid starting 3 tiles in (each placed 2 times in 3), 2 or 3 low walls (1 m, 4 to 8 tiles long), and a 2 by 2 monument 14 m tall in a cleared 4 by 4 centre.
-- **Arcology** (cities of 25 blocks or more, **fixed** `LANDMARK_BLOCKS` 25, themes/starter/content/world.ts): on the Downtown block nearest the spawn crossing's block (squared block distance plus a random 0 or 1), not on the edge, not merged and not the spawn crossing's own block. It fills the whole lot: 25 m outer walls, a hollow hall inside with 25 m columns every 4 tiles from 4 tiles in, 3 to 5 counters (1.1 m, 2 to 4 tiles long), and a door 2 wide and 2 deep in the middle of each wall.
-- **Container yard** (25 blocks or more): on a random Industrial long block if there is one, otherwise on a random Industrial block that is not on the edge, not merged and not the spawn crossing's block. Rows of shipping containers along the yard's longer side: rows 2 tiles deep with 2-tile lanes between (a row every 4 tiles), each container 5 tiles long, 2.6 m (or 5.2 m, 1 in 3), with a 1-tile gap after it (3 tiles, 1 in 3), and a 1-tile margin round the yard.
+- **Civic square**: one block (any district) becomes an open square. Blocks are filled in row order, and the first block that is the spawn crossing's own block, or wins a 1 in 9 roll, gets it. Inside: 4 m pillars on a 5-tile grid starting 3 tiles in (each placed 2 times in 3), 2 or 3 low walls (1 m, 4 to 8 tiles long), and a 2 by 2 monument 14 m tall in a cleared 4 by 4 centre (**fixed** `CITY_RECIPES.plaza`, themes/starter/content/world.ts).
+- **Arcology** (cities of 25 blocks or more, **fixed** `LANDMARK_BLOCKS` 25, themes/starter/content/world.ts): on the Downtown block nearest the spawn crossing's block (squared block distance plus a random 0 or 1), not on the edge, not merged and not the spawn crossing's own block. It fills the whole lot: 25 m outer walls, a hollow hall inside with 25 m columns every 4 tiles from 4 tiles in, 3 to 5 counters (1.1 m, 2 to 4 tiles long), and a door 2 wide and 2 deep in the middle of each wall (**fixed** `CITY_RECIPES.arcology`, themes/starter/content/world.ts).
+- **Container yard** (25 blocks or more): on a random Industrial long block if there is one, otherwise on a random Industrial block that is not on the edge, not merged and not the spawn crossing's block. Rows of shipping containers along the yard's longer side: rows 2 tiles deep with 2-tile lanes between (a row every 4 tiles), each container 5 tiles long, 2.6 m (or 5.2 m, 1 in 3), with a 1-tile gap after it (3 tiles, 1 in 3), and a 1-tile margin round the yard (**fixed** `CITY_RECIPES.containers`, themes/starter/content/world.ts).
 - **Night market**: the first market lane, if there is one.
 
 Measured over 20 seeds each: cities of 64 m and 80 m get only the civic square; 128 m cities always got a civic square and an arcology, a container yard in 19 of 20 and a night market in 8 of 20; 192 m and 256 m cities got a civic square, yard and night market in every seed and an arcology in all but one. The civic square landed on the spawn crossing's block in 20 of 40 seeds at 128 m, 9 of 40 at 192 m and 0 of 40 at 256 m, because a block scanned earlier usually wins the 1 in 9 roll first.
@@ -446,9 +446,9 @@ Splitting a lot:
 
 Making a building on a lot:
 
-1. Industrial lots at least 8 by 8: 1 in 3 is an open yard instead of a building: crates (1.2 m) along each edge tile 2 times in 3, and 1 + area/32 stacks of 1 to 2 by 1 to 2 tiles inside, 1.2 m or 2.6 m.
+1. Industrial lots at least 8 by 8: 1 in 3 is an open yard instead of a building: crates (1.2 m) along each edge tile 2 times in 3, and 1 + area/32 stacks of 1 to 2 by 1 to 2 tiles inside, 1.2 m or 2.6 m (**fixed** `CITY_RECIPES.yard`, themes/starter/content/world.ts).
 2. A height is drawn from the district's range.
-3. Downtown lots at least 8 by 8: 1 in 2 is a tower on a podium: the whole lot at 4 to 6 m, and a tower at the drawn height set 2 tiles in from each edge. Nothing more is done to it.
+3. Downtown lots at least 8 by 8: 1 in 2 (**fixed** `CITY_RECIPES.downtown.podiumOneIn`) is a tower on a podium: the whole lot at 4 to 6 m, and a tower at the drawn height set 2 tiles in from each edge. Nothing more is done to it.
 4. Otherwise the whole lot is filled at the drawn height.
 5. Lots at least 9 by 9 may be hollow (district chance): the inside is cleared, leaving a 1-tile wall, with a single 2-tile door in the middle of a random side. Industrial hollow buildings get columns every 4 tiles from 3 tiles in; other hollow buildings at least 11 by 11 get one column in the middle.
 6. A building that is not hollow and is at least 6 by 6 may lose a corner (district chance): a random corner of 2 to half the width by 2 to half the height is cleared, making an L-shape and a nook on the street.
@@ -462,7 +462,7 @@ Code: src/sim/mapLots.ts (LOTS, splitLot, building, buildYard, fillArea, clearAr
 - **Curb items**: floor(width x height / 220) random tiles are tried. A try counts only on an open street tile that is not in a crossing. 1 in 4 is a crate (1 tile, 1.0 m) on curb tile 0 or 1; otherwise a parked car, 2 by 4 tiles on a north-south street or 4 by 2 on an east-west one, on curb tiles 0 and 1. Every tile must be open street, not inside a crossing's rows or columns, and not in the map's first row or column, or the try is skipped. Parked cars are recorded for the vehicle system (vehicles chapter).
 - **Sidewalk furniture** (planters, bins, barriers): floor(width x height / 140) random tiles are tried. A try counts only on an open, non-street tile on the sidewalk row right next to a street; it is 1 or 2 tiles long, along the wall, and every tile must have a blocked tile directly behind it on the side away from the street, so furniture never stands in front of an alley or a door. Height 0.9 m.
 
-All counts and sizes are **hard-coded** (src/sim/mapLots.ts, clutter).
+All counts and sizes are **fixed** `CITY_RECIPES.clutter`, themes/starter/content/world.ts (used in src/sim/mapLots.ts, clutter).
 
 Why: sidewalk furniture was added for cover; "In probes about a quarter of shots now land against a covered target, up from 2% before leaning and the extra sidewalk furniture." (decisions 2026-12-12, Cover model).
 

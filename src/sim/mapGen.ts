@@ -10,6 +10,7 @@ import { planDistricts, planLanes, planMerges, planSpecials } from './mapPlan.ts
 import { addWalkways } from './mapRaised.ts';
 import { markRoofs } from './mapRoofs.ts';
 import { nextInt, seedRng, STREAM_SALTS } from './rng.ts';
+import { CITY_HEIGHTS } from '#theme/content/world.ts';
 
 /** Make every walkable tile reachable from spawn; unreachable pockets become rubble. */
 export function enforceConnectivity(map: GameMap): void {
@@ -38,7 +39,7 @@ export function enforceConnectivity(map: GameMap): void {
   for (let i = 0; i < map.w * map.h; i++) {
     if (!map.blocked[i] && !seen[i]) {
       map.blocked[i] = 1;
-      map.height[i] = 6;
+      map.height[i] = CITY_HEIGHTS.rubble;
     }
   }
 }
@@ -140,10 +141,10 @@ export function generateMap(seed: number, w = 128, h = 128, extras: MapExtras = 
   clutter(map, rng);
 
   // outer wall
-  fillArea(map, 0, 0, w, 1, 40);
-  fillArea(map, 0, h - 1, w, 1, 40);
-  fillArea(map, 0, 0, 1, h, 40);
-  fillArea(map, w - 1, 0, 1, h, 40);
+  fillArea(map, 0, 0, w, 1, CITY_HEIGHTS.wall);
+  fillArea(map, 0, h - 1, w, 1, CITY_HEIGHTS.wall);
+  fillArea(map, 0, 0, 1, h, CITY_HEIGHTS.wall);
+  fillArea(map, w - 1, 0, 1, h, CITY_HEIGHTS.wall);
 
   // spawn at the intersection nearest the centre, kept clear
   map.spawnX = mid + (ROAD_WIDTH >> 1);
@@ -170,5 +171,5 @@ export function generateMap(seed: number, w = 128, h = 128, extras: MapExtras = 
 
 export function markLow(map: GameMap): void {
   map.low = new Uint8Array(map.w * map.h);
-  for (let i = 0; i < map.w * map.h; i++) if (map.blocked[i] && map.height[i] <= LOW_MAX && map.height[i] > 6) map.low[i] = 1;
+  for (let i = 0; i < map.w * map.h; i++) if (map.blocked[i] && map.height[i] <= LOW_MAX && map.height[i] > CITY_HEIGHTS.lowFrom) map.low[i] = 1;
 }

@@ -67,3 +67,54 @@ export const LOW_MAX = 16;
 
 /** How far an agent sees, in tiles, before sight points and height (chapter 2). */
 export const VIEW_TILES = 28;
+
+/** Heights (decimetres) the city generator builds with, besides LOTS and the raised decks:
+ *  the outer wall, rubble filling cut-off pockets, and the floor a blocked tile must be
+ *  above to count as a low obstacle (up to LOW_MAX); a downtown tower's podium (a range);
+ *  an industrial yard's fence crates and its stacks (low or tall); a park's pond, trees
+ *  (a range) and hedges; a civic square's pillars, low walls and monument; the arcology's
+ *  walls and its counters; a shipping container one high and two high; a market stall; a
+ *  street crate; sidewalk furniture. */
+export const CITY_HEIGHTS = {
+  wall: 40,
+  rubble: 6,
+  lowFrom: 6,
+  podium: [40, 60],
+  yardCrate: 12,
+  yardStack: [12, 26],
+  pond: 7,
+  tree: [45, 74],
+  hedge: 10,
+  pillar: 40,
+  plazaWall: 10,
+  monument: 140,
+  arcology: 250,
+  counter: 11,
+  container: 26,
+  containerDouble: 52,
+  stall: 12,
+  crate: 10,
+  furniture: 9,
+};
+
+/** What the city generator scatters, as counts, sizes (tiles, [least, most]) and chances
+ *  ("1 in N"). Downtown towers stand on a podium 1 in `podiumOneIn`; an industrial lot is an
+ *  open yard 1 in `yardOneIn`, its fence missing 1 tile in `fenceGapOneIn` and one stack per
+ *  `stackArea` square tiles. A park has a pond, one tree per `treeArea` square tiles and some
+ *  hedges. A civic square has pillars every `pillarEvery` tiles (1 in `pillarGapOneIn`
+ *  missing) and some low walls. The arcology has columns every `columnEvery` tiles and some
+ *  counters. Containers are `length` long in rows every `rowEvery` tiles, two high 1 in
+ *  `doubleOneIn`, with a wider gap 1 in `gapOneIn`. Market stalls are 1 in `emptyOneIn`
+ *  left out. Street clutter: one curb try per `curbArea` square tiles (1 in `crateOneIn` a
+ *  crate, else a parked car) and one furniture try per `furnitureArea`. */
+export const CITY_RECIPES = {
+  downtown: { podiumOneIn: 2 },
+  yard: { yardOneIn: 3, fenceGapOneIn: 3, stackArea: 32, stackSize: [1, 2] },
+  park: { pondWide: [5, 9], pondDeep: [4, 7], treeArea: 45, hedges: [3, 5], hedgeLength: [3, 7] },
+  plaza: { pillarEvery: 5, pillarGapOneIn: 3, walls: [2, 3], wallLength: [4, 8] },
+  arcology: { columnEvery: 4, counters: [3, 5], counterLength: [2, 4] },
+  containers: { length: 5, rowEvery: 4, doubleOneIn: 3, gapOneIn: 3, gap: 3 },
+  stalls: { length: [1, 2], emptyOneIn: 4, gap: [1, 2] },
+  clutter: { curbArea: 220, crateOneIn: 4, furnitureArea: 140, furnitureLength: [1, 2] },
+};
+
