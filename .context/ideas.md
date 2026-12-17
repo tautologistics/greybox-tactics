@@ -157,3 +157,7 @@
 
 ## 2026-12-16 Throw distance from strength (Chris, later)
 - How far a unit can throw a grenade or other item should depend on the thrower's strength, an attribute that can improve over time. Chris: "not right now ... That could be dealt with later." Today every throw uses the item's own range.
+
+## 2026-12-17 Climbing extras (Chris, later)
+- Grappling line: shoot a rope to another building and slide across. Chris: "Something I like to add potentially for later is like a grappling hook".
+- Outside elevators on buildings. Chris: "An idea for later could be even external building elevators."

@@ -165,7 +165,7 @@ export function addWalkways(map: GameMap, blocks: number, forceRail = false): vo
             const b0 = block * period + ROAD_WIDTH + 1 + cut;
             const b1 = (block + 1) * period - 2 - cut;
             const decks = [...rect(railVert, pave, pave, b0 + 1, b1 - 1), ...rect(railVert, kerb, kerb, b0, b1)];
-            if (decks.some(([x, y]) => !open(x, y) || (!isRoad(x, y, map) && map.blocked[y * map.w + x]) || (map.park && map.park[y * map.w + x]) || roof[y * map.w + x])) continue;
+            if (decks.some(([x, y]) => !open(x, y) || (!isRoad(x, y, map) && map.blocked[y * map.w + x]) || (map.park && map.park[y * map.w + x]) || roof[y * map.w + x] || stair[y * map.w + x])) continue;
             const heads = [at(railVert, pave, b0), at(railVert, pave, b1)];
             const lands = [at(railVert, pave, b0 - 1), at(railVert, pave, b1 + 1)];
             // the street is marked used, so check the ends here rather than with fits

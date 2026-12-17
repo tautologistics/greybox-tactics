@@ -2,7 +2,8 @@
 // Where things stand vertically, in metres, for drawing and picking. Reads the
 // sim's roof and stair layers; never writes sim state.
 
-import { layerHeight, type GameMap } from '../sim/index.ts';
+import { STAIRS } from '#theme/content/world.ts';
+import { floorAt, layerHeight, type GameMap } from '../sim/index.ts';
 
 /** Height of an accessible roof's top under a world point (metres), or 0. */
 export function roofTop(map: GameMap, x: number, z: number): number {
@@ -11,7 +12,36 @@ export function roofTop(map: GameMap, x: number, z: number): number {
   const ty = Math.floor(z);
   if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) return 0;
   const roof = map.roof[ty * map.w + tx];
-  return roof ? layerHeight(map, roof) / 10 : 0;
+  return roof ? floorAt(map, roof, tx, ty) / 10 : 0;
+}
+
+/** A ladder: a one-tile climb, its landing standing at its layer's full height. */
+function isLadder(map: GameMap, i: number, layer: number): boolean {
+  return !!map.stair && map.stair[i] === layer && !map.roof![i] && floorAt(map, layer, i % map.w, Math.floor(i / map.w)) === layerHeight(map, layer);
+}
+
+/** On `layer` at tile (tx, ty): its floor there, and the floor a step away is
+ *  joined to it (same layer, no more than a step up or down). */
+function joinedFloor(map: GameMap, layer: number, tx: number, ty: number, from: number): number {
+  if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) return from;
+  const i = ty * map.w + tx;
+  const on = layer ? map.roof![i] === layer || (!map.roof![i] && map.stair![i] === layer) : !map.blocked[i];
+  if (!on) return from;
+  const floor = floorAt(map, layer, tx, ty);
+  return floor - from > STAIRS.step || from - floor > STAIRS.step ? from : floor;
+}
+
+/** Floor height (metres) under a point on `layer`, eased between tile centres
+ *  where the floor steps (stair treads, ramps), flat elsewhere. */
+function easedFloor(map: GameMap, layer: number, x: number, y: number): number {
+  const tx = Math.floor(x / 1000);
+  const ty = Math.floor(y / 1000);
+  const here = floorAt(map, layer, tx, ty);
+  const fx = x / 1000 - tx - 0.5;
+  const fy = y / 1000 - ty - 0.5;
+  const sideX = joinedFloor(map, layer, tx + (fx < 0 ? -1 : 1), ty, here);
+  const sideY = joinedFloor(map, layer, tx, ty + (fy < 0 ? -1 : 1), here);
+  return (here + Math.abs(fx) * (sideX - here) + Math.abs(fy) * (sideY - here)) / 10;
 }
 
 /** How far up the stairs at tile i a point is (0 at the foot, 1 at the roof). */
@@ -30,14 +60,14 @@ function stairFrac(map: GameMap, i: number, layer: number, x: number, y: number)
 
 /** Height (metres) a unit on this layer stands at, at sim point (x, y) in mm. */
 export function standY(map: GameMap, layer: number, x: number, y: number): number {
-  if (!layer || !map.roof || !map.stair) return 0;
+  if (!layer || !map.roof || !map.stair) return map.ground ? easedFloor(map, 0, x, y) : 0;
   const deckHeight = layerHeight(map, layer) / 10;
   const tx = Math.floor(x / 1000);
   const ty = Math.floor(y / 1000);
   if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) return deckHeight;
   const i = ty * map.w + tx;
-  if (map.stair[i] === layer) return deckHeight * stairFrac(map, i, layer, x, y);
-  return deckHeight;
+  if (isLadder(map, i, layer)) return deckHeight * stairFrac(map, i, layer, x, y);
+  return map.level ? easedFloor(map, layer, x, y) : deckHeight;
 }
 
 /**
@@ -51,10 +81,10 @@ export function routeY(map: GameMap, x: number, y: number, prevRoof: number, nex
   if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) return 0;
   const i = ty * map.w + tx;
   const roof = map.roof[i];
-  if (roof && (map.blocked[i] || (map.deck && map.deck[i]))) return layerHeight(map, roof) / 10;
+  if (roof && (map.blocked[i] || (map.deck && map.deck[i]))) return floorAt(map, roof, tx, ty) / 10;
   const stair = map.stair[i];
-  if (stair && (stair === prevRoof || stair === nextRoof)) return layerHeight(map, stair) / 20;
-  return 0;
+  if (stair && (stair === prevRoof || stair === nextRoof) && isLadder(map, i, stair)) return layerHeight(map, stair) / 20;
+  return floorAt(map, 0, tx, ty) / 10;
 }
 
 /** The roof id a route point stands on (blocked roof tile or walkway deck), or 0. */

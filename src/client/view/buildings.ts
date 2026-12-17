@@ -131,7 +131,10 @@ export class Buildings {
 
   /** Make the meshes for a new map. Car tiles are skipped: cars are drawn on their own so they can drive off. */
   build(map: GameMap, carTiles: Set<number>, group: THREE.Group): void {
-    const boxes = mergeIntoBoxes(map, carTiles);
+    // stair treads are drawn by the stairs, as steps
+    const skip = new Set(carTiles);
+    for (const roof of map.roofs ?? []) for (const flight of roof.flights ?? []) for (let k = 1; k < flight.length; k++) skip.add(flight[k]);
+    const boxes = mergeIntoBoxes(map, skip);
     this.boxes = boxes;
     this.shade = boxes.map((box) => {
       const metres = box.z / 10;

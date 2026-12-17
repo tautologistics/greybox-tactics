@@ -5,7 +5,7 @@
 // questions everything else asks of it (is this tile blocked, which floor is
 // this, is a circle free here). Building the map lives in the mapGen files.
 
-import { CAR_HEIGHT, LOW_MAX } from '#theme/content/world.ts';
+import { CAR_HEIGHT, LOW_MAX, STAIRS } from '#theme/content/world.ts';
 export { CAR_HEIGHT, LOW_MAX };
 export const TILE = 1000;
 
@@ -50,6 +50,13 @@ export interface GameMap {
   districts?: Uint8Array;
   /** One-off places: their kind (LANDMARKS) and the tiles they cover. */
   landmarks?: Landmark[];
+  /** Floor height in decimetres of the layer tile at each tile: a roof's top,
+   *  a walkway's deck, a stair tread. 0 where no layer is. Missing = each layer
+   *  is flat at its RoofInfo height (see floorAt). */
+  level?: Uint16Array;
+  /** Height in decimetres of the ground itself at each tile (raised ground,
+   *  ramps). Blocked tiles' `height` stands on it. Missing = flat at 0. */
+  ground?: Uint16Array;
 }
 
 /** City districts. Each block belongs to one; it sets how its lots are cut and built. */
@@ -119,6 +126,9 @@ export interface Transit {
 export interface RoofInfo {
   height: number;
   landings: number[];
+  /** Stair flights up to it: each lists the foot (on the ground, also in
+   *  `landings`) then the treads from the bottom one up. */
+  flights?: number[][];
   /** A raised walkway or footbridge, not a building's roof. */
   walk?: boolean;
   /** A railway station's platform (also a walkway). */
@@ -154,9 +164,45 @@ export function layerAt(map: GameMap, x: number, y: number): number {
   return map.blocked[i] || (map.deck && map.deck[i]) ? map.roof[i] : 0;
 }
 
-/** Height in decimetres of the floor a unit on `layer` stands on (0 = ground). */
+/** Height in decimetres of a layer's main floor (0 = ground). Where a unit
+ *  stands, ask floorAt: a layer's floor and the ground can vary tile by tile. */
 export function layerHeight(map: GameMap, layer: number): number {
   return layer && map.roofs ? map.roofs[layer - 1].height : 0;
+}
+
+/** Height in decimetres of the floor on `layer` at tile (tx, ty): the ground's
+ *  own height on layer 0, else the layer's floor there (its tread on a stair). */
+export function floorAt(map: GameMap, layer: number, tx: number, ty: number): number {
+  if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) return layer ? layerHeight(map, layer) : 0;
+  const i = ty * map.w + tx;
+  if (!layer) return map.ground ? map.ground[i] : 0;
+  if (map.level && map.roof && (map.roof[i] === layer || (!map.roof[i] && map.stair && map.stair[i] === layer))) return map.level[i];
+  return layerHeight(map, layer);
+}
+
+/** Height in decimetres of a blocked tile's top above the map's zero: the
+ *  ground under it plus its own height. */
+export function topAt(map: GameMap, i: number): number {
+  return map.ground ? map.ground[i] + map.height[i] : map.height[i];
+}
+
+/** Fill `level` from each layer's height: roof, walkway and platform tiles, and
+ *  stair landings (which stand at their layer's height, as units on them do). */
+export function fillLevels(map: GameMap): void {
+  if (!map.roof || !map.roofs) return;
+  const level = new Uint16Array(map.w * map.h);
+  for (let i = 0; i < level.length; i++) {
+    const id = map.roof[i] || (map.stair ? map.stair[i] : 0);
+    if (id) level[i] = map.roofs[id - 1].height;
+  }
+  // a flight's foot is on the ground and each tread stands as high as it is
+  for (const roof of map.roofs) {
+    for (const flight of roof.flights ?? []) {
+      level[flight[0]] = map.ground ? map.ground[flight[0]] : 0;
+      for (let k = 1; k < flight.length; k++) level[flight[k]] = topAt(map, flight[k]);
+    }
+  }
+  map.level = level;
 }
 
 export function tileOf(mm: number): number {
@@ -210,13 +256,33 @@ export function nearestWalkable(map: GameMap, tx: number, ty: number, layer = 0)
   return [map.spawnX, map.spawnY];
 }
 
-/** True if a circle of radius r (mm) at (x, y) overlaps no blocked tile (square test). */
+/** Can a walker on `layer` go from tile a to the neighbouring tile b: is the
+ *  change in floor height at most a step (STAIRS.step)? Flat maps always can. */
+export function steps(map: GameMap, layer: number, a: number, b: number): boolean {
+  const floors = layer ? map.level : map.ground;
+  if (!floors) return true;
+  const rise = floors[b] - floors[a];
+  return rise <= STAIRS.step && rise >= -STAIRS.step;
+}
+
+/** True if a circle of radius r (mm) at (x, y) overlaps no blocked tile (square
+ *  test). A tile whose floor is more than a step above or below the floor under
+ *  the circle's centre counts as blocked: a wall at that height. */
 export function circleFree(map: GameMap, x: number, y: number, radius: number, layer = 0): boolean {
   const x0 = tileOf(x - radius);
   const x1 = tileOf(x + radius);
   const y0 = tileOf(y - radius);
   const y1 = tileOf(y + radius);
-  for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) if (isBlocked(map, tx, ty, layer)) return false;
+  const floors = layer ? map.level : map.ground;
+  const cx = tileOf(x);
+  const cy = tileOf(y);
+  const centre = floors && inBounds(map, cx, cy) ? cy * map.w + cx : -1;
+  for (let ty = y0; ty <= y1; ty++) {
+    for (let tx = x0; tx <= x1; tx++) {
+      if (isBlocked(map, tx, ty, layer)) return false;
+      if (centre >= 0 && !steps(map, layer, centre, ty * map.w + tx)) return false;
+    }
+  }
   return true;
 }
 

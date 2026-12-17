@@ -648,7 +648,8 @@ if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stan
   if (roof.roofs) {
     const rid = 1;
     let t = -1;
-    for (let i = 0; i < m.w * m.h; i++) if (m.roof[i] === rid) { t = i; break; }
+    // a stair flight's treads carry the roof id too, but stand lower: take a tile at the roof's own height
+    for (let i = 0; i < m.w * m.h; i++) if (m.roof[i] === rid && (!m.level || m.level[i] === m.roofs[rid - 1].height)) { t = i; break; }
     const tx = t % m.w, ty = Math.floor(t / m.w);
     const H = m.roofs[rid - 1].height / 10;
     // look straight down at the roof from close in

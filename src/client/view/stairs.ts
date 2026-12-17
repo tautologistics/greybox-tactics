@@ -15,6 +15,10 @@ const FOUR_SIDES: [number, number][] = [
   [0, -1],
 ];
 
+const UP = new THREE.Vector3(0, 1, 0);
+const ACROSS = new THREE.Vector3(1, 0, 0);
+const SLOPE = new THREE.Quaternion();
+
 export class Stairs {
   private mesh: THREE.InstancedMesh | null = null;
   /** For each piece: the tile whose fog decides whether it shows, and its matrix. */
@@ -39,7 +43,10 @@ export class Stairs {
     map.roofs.forEach((roof, roofIndex) => {
       const roofId = roofIndex + 1;
       const height = roof.height / 10;
+      const feet = new Set((roof.flights ?? []).map((flight) => flight[0]));
+      for (const flight of roof.flights ?? []) this.addFlight(map, roofId, flight);
       for (const landing of roof.landings) {
+        if (feet.has(landing)) continue;
         const tx = landing % map.w;
         const ty = (landing - tx) / map.w;
         // the flight climbs towards whichever neighbour is this roof
@@ -86,6 +93,46 @@ export class Stairs {
     for (let i = 0; i < this.pieceTile.length; i++) mesh.setMatrixAt(i, scratch.matrix.compose(scratch.pos.set(0, 0, 0), scratch.quat.identity(), ZERO_SCALE));
     this.mesh = mesh;
     group.add(mesh);
+  }
+
+  /**
+   * A flight of steps: each 1 m tread drawn as two steps, solid down to the
+   * ground, with a rail on the open side climbing with it, a post at each tread.
+   */
+  private addFlight(map: GameMap, roofId: number, flight: number[]): void {
+    const at = (tile: number): [number, number] => [tile % map.w, Math.floor(tile / map.w)];
+    for (let k = 1; k < flight.length; k++) {
+      const tile = flight[k];
+      const [tx, ty] = at(tile);
+      const [px, py] = at(flight[k - 1]);
+      // up the flight: from the tile below to this one
+      const dx = tx - px;
+      const dy = ty - py;
+      const top = (map.level ? map.level[tile] : map.height[tile]) / 10;
+      const below = k > 1 ? (map.level ? map.level[flight[k - 1]] : map.height[flight[k - 1]]) / 10 : 0;
+      const half = (top + below) / 2;
+      const cx = tx + 0.5;
+      const cz = ty + 0.5;
+      // the lower step on the half nearer the tile below, the upper one beyond it
+      this.addPiece(tile, scratch.pos.set(cx - dx * 0.25, half / 2, cz - dy * 0.25), scratch.quat.identity(), scratch.scale.set(dx ? 0.5 : 1, half, dy ? 0.5 : 1));
+      this.addPiece(tile, scratch.pos.set(cx + dx * 0.25, top / 2, cz + dy * 0.25), scratch.quat.identity(), scratch.scale.set(dx ? 0.5 : 1, top, dy ? 0.5 : 1));
+      // the open side: whichever side across the flight isn't the building
+      let ox = dy;
+      let oz = dx;
+      const wall = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < map.w && y < map.h && map.blocked[y * map.w + x] === 1 && map.roof![y * map.w + x] === roofId && !flight.includes(y * map.w + x);
+      if (wall(tx + ox, ty + oz)) {
+        ox = -ox;
+        oz = -oz;
+      }
+      // a post at the tread's outer edge and a rail sloping with the flight
+      this.addPiece(tile, scratch.pos.set(cx + ox * 0.45, top + 0.45, cz + oz * 0.45), scratch.quat.identity(), scratch.scale.set(0.05, 0.9, 0.05));
+      const rise = top - below;
+      const length = Math.hypot(1, rise);
+      scratch.quat.setFromAxisAngle(UP, Math.atan2(dx, dy));
+      SLOPE.setFromAxisAngle(ACROSS, -Math.atan2(rise, 1));
+      scratch.quat.multiply(SLOPE);
+      this.addPiece(tile, scratch.pos.set(cx + ox * 0.45 - dx * 0.5, (top + below) / 2 + 0.9, cz + oz * 0.45 - dy * 0.5), scratch.quat, scratch.scale.set(0.06, 0.06, length));
+    }
   }
 
   private addPiece(tile: number, pos: THREE.Vector3, rotation: THREE.Quaternion, size: THREE.Vector3): void {

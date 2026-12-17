@@ -19,7 +19,7 @@
 import { HEIGHT, OVER_NEAR } from '#theme/content/combat.ts';
 import { rangeAt } from './cover.ts';
 import { longestReach } from './loadout.ts';
-import { CAR_HEIGHT, type GameMap, isBlocked, layerHeight, TILE, tileCenter, tileOf } from './map.ts';
+import { CAR_HEIGHT, type GameMap, floorAt, isBlocked, TILE, tileCenter, tileOf, topAt } from './map.ts';
 import { VEHICLE } from '#theme/content/vehicles.ts';
 import { dist, idiv, normalize, ONE } from './math.ts';
 import { gangRecognises } from './gangs.ts';
@@ -71,7 +71,7 @@ export function firesFromCar(world: World, shooter: Unit): boolean {
 /** Height (decimetres) of the floor a unit stands on. */
 export function floorOf(world: World, unit: Unit): number {
   if (unit.ride < 0) return world.map.rail?.height ?? 0;
-  return unit.layer ? layerHeight(world.map, unit.layer) : 0;
+  return floorAt(world.map, unit.layer, tileOf(unit.x), tileOf(unit.y));
 }
 
 /** Extra view radius (tiles) from a floor this high. */
@@ -171,14 +171,14 @@ function tileStops(map: GameMap, tx: number, ty: number, from: Along, to: Along,
       const nearB = Math.abs(tx - bx) <= OVER_NEAR && Math.abs(ty - by) <= OVER_NEAR;
       if (nearA || nearB) return false;
     }
-    const top = map.height[i];
+    const top = topAt(map, i);
     if (ha === hb) return ha < top;
     return below(ha, hb, from, top) || below(ha, hb, to, top);
   }
   if (map.deck && map.deck[i] && map.roof && map.roof[i]) {
     // through the deck's thickness: one end of this stretch at or above its
     // underside and the other at or below its top (or one inside it)
-    const top = layerHeight(map, map.roof[i]);
+    const top = floorAt(map, map.roof[i], tx, ty);
     const under = top - HEIGHT.deck;
     const fromAbove = atOrAbove(ha, hb, from, under);
     const toAbove = atOrAbove(ha, hb, to, under);

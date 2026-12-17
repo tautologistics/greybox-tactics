@@ -17,7 +17,7 @@ import { addEvent } from './civilians.ts';
 import { applyDamage } from './fighting.ts';
 import { floorOf } from './lineOfFire.ts';
 import { noteAttack } from './police.ts';
-import { inBounds, isBlocked, tileCenter, tileOf } from './map.ts';
+import { inBounds, isBlocked, tileCenter, tileOf, topAt } from './map.ts';
 import { ONE, dist, idiv, normalize } from './math.ts';
 import { legSpeed, routeUnit } from './movement.ts';
 import { pathLength } from './path.ts';
@@ -52,7 +52,7 @@ export function landingSpot(world: World, x0: number, y0: number, floor: number,
     const i = ty * map.w + tx;
     if (map.blocked[i]) {
       // sails over crates, cars and low walls, not over buildings
-      if (map.height[i] > floor + GRENADE.over) break;
+      if (topAt(map, i) > floor + GRENADE.over) break;
     } else {
       openX = tx;
       openY = ty;
@@ -156,7 +156,7 @@ export function wallSpot(world: World, x0: number, y0: number, floor: number, x:
     const ty = tileOf(y0 + idiv(ey * along, length));
     if (!inBounds(map, tx, ty)) return false;
     const i = ty * map.w + tx;
-    if ((tx !== tx0 || ty !== ty0) && map.blocked[i] && ((tx === tx1 && ty === ty1) || map.height[i] > floor + GRENADE.over)) {
+    if ((tx !== tx0 || ty !== ty0) && map.blocked[i] && ((tx === tx1 && ty === ty1) || topAt(map, i) > floor + GRENADE.over)) {
       // the face it went in through: across x if the column changed, else across y
       hitFace = tx !== px ? 0 : 1;
       const share = hitFace === 0 ? idiv(((ex > 0 ? tx * 1000 : (tx + 1) * 1000) - x0) * ONE, ex) : idiv(((ey > 0 ? ty * 1000 : (ty + 1) * 1000) - y0) * ONE, ey);

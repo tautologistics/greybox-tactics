@@ -24,6 +24,14 @@ export const MARKET_LANE_BLOCKS = 4;
 /** Chance (percent) that a building with a solid, square-ish roof gets stairs up. */
 export const ROOF_ACCESS_PCT = 44;
 
+/** Stairs up to a roof: a flight of 1 m tiles along the building's wall, each
+ *  tread at most `rise` decimetres above the one before (so a 5 m roof takes
+ *  8 treads), the last one beside the roof. A roof that would need more than
+ *  `most` treads keeps a ladder instead (one tile, climbed in place). `step`:
+ *  the most a walker goes up or down from one tile to the next on its level;
+ *  any bigger change in floor height is a wall to it. */
+export const STAIRS = { rise: 6, most: 16, step: 8 };
+
 /** Per district: deepest lot split, smallest side a lot is split at, alley widths
  *  (picked at random), building height range (decimetres), and the chance (in 6)
  *  that a big building is hollow and that a corner is cut out of one. */

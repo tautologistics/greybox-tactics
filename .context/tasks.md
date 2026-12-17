@@ -82,9 +82,21 @@ slice done), M3 Verticality (rooftops done). See `roadmap.md`.
 2. Fire escapes and ladders on more buildings; bridges between roofs.
 3. ~~Camera: optionally fade buildings that hide units on lower levels.~~ done
    2026-12-13 (see-through buildings).
-5. Stairs read as dark slabs (Chris asked what they were): draw steps and a
-   rail.
+5. ~~Stairs read as dark slabs (Chris asked what they were): draw steps and a
+   rail.~~ Done 2026-12-17: real flights along the wall (see decisions).
 4. Balance the HEIGHT numbers once Chris has played.
+
+## Climbing and terrain (Chris, 2026-12-17 20:43 ET: "That I'd like to explore now")
+Plan: /mnt/project-files/cyberpunk-tactics-plans/climbing-and-terrain.md.
+1. ~~Per-tile floor heights and the step rule~~ done 2026-12-17.
+2. ~~Real stairs: flights along the wall, drawn as treads with a rail~~ done 2026-12-17.
+3. Ladders (slow climb, no shooting on them, drawn as ladders) and fire escapes.
+4. Bridges between roofs at any height.
+5. A raised quarter (one per city of 192 m and up, 6 m higher, retaining
+   wall, road ramps, public stairs, grass and brush as half cover). Client work:
+   ground picking, buildings and cars drawn from the ground height, minimap,
+   grenade and cover checks, seeing down from raised ground.
+6. Rules chapter text for each step as it lands.
 
 ## M4 done so far (2026-12-13)
 - Builds, weight and the squad sheet (see decisions 2026-12-13 Agent builds).

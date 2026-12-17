@@ -151,9 +151,10 @@ describe('pathfinding', () => {
   it('smoothed waypoints are all mutually visible in sequence', () => {
     const m = generateMap(7);
     const sx = m.spawnX, sy = m.spawnY;
-    const tiles = findPath(m, sx, sy, 110, 110)!;
+    const [gx, gy] = nearestWalkable(m, 110, 110);
+    const tiles = findPath(m, sx, sy, gx, gy)!;
     expect(tiles).not.toBeNull();
-    const wp = smoothPath(m, tileCenter(sx), tileCenter(sy), tiles, tileCenter(110), tileCenter(110), 330);
+    const wp = smoothPath(m, tileCenter(sx), tileCenter(sy), tiles, tileCenter(gx), tileCenter(gy), 330);
     let px = tileCenter(sx), py = tileCenter(sy);
     for (let i = 0; i < wp.length; i += 2) {
       expect(segmentClear(m, px, py, wp[i], wp[i + 1], 330)).toBe(true);
@@ -1200,7 +1201,7 @@ describe('rooftops', () => {
     const m = w.map;
     // a tall roof
     let rid = 0;
-    for (let k = 0; k < m.roofs!.length && !rid; k++) if (m.roofs![k].height >= 80) rid = k + 1;
+    for (let k = 0; k < m.roofs!.length && !rid; k++) if (m.roofs![k].height >= 80 && !m.roofs![k].flights) rid = k + 1;
     const g = m.roofs![rid - 1].landings[0];
     let edge = -1;
     for (const d of [1, -1, m.w, -m.w]) if (m.roof![g + d] === rid) edge = g + d;

@@ -4,7 +4,7 @@
 // transit. The same seed always makes the same city, because every step draws
 // from its own seeded random stream; adding a step never moves the others.
 
-import { ARCOLOGY, CAR_HEIGHT, CIVIC_SQUARE, CONTAINER_YARD, type GameMap, LOW_MAX, NIGHT_MARKET, ROAD_PERIOD, ROAD_WIDTH, inBounds, isBlocked, tileIndex } from './map.ts';
+import { ARCOLOGY, CAR_HEIGHT, CIVIC_SQUARE, CONTAINER_YARD, type GameMap, LOW_MAX, NIGHT_MARKET, ROAD_PERIOD, ROAD_WIDTH, fillLevels, inBounds, isBlocked, tileIndex } from './map.ts';
 import { arcology, buildPark, buildPlaza, clearArea, clutter, containerYard, fillArea, marketLane, splitLot } from './mapLots.ts';
 import { planDistricts, planLanes, planMerges, planSpecials } from './mapPlan.ts';
 import { addWalkways } from './mapRaised.ts';
@@ -166,6 +166,7 @@ export function generateMap(seed: number, w = 128, h = 128, extras: MapExtras = 
   markLow(map);
   markRoofs(map);
   addWalkways(map, nx * ny, !!extras.rail);
+  fillLevels(map);
   return map;
 }
 

@@ -3,7 +3,7 @@
 // line-of-sight smoothing into millimetre waypoints. Ties break on tile index
 // so results are identical on every runtime.
 
-import { tileIndex, isBlocked, segmentClear, tileCenter, type GameMap } from './map.ts';
+import { tileIndex, isBlocked, segmentClear, steps, tileCenter, type GameMap } from './map.ts';
 import { isqrt } from './math.ts';
 import { CLIMB } from '#theme/content/movement.ts';
 export { CLIMB };
@@ -164,7 +164,7 @@ export function findPath(
       const dy = DIRS[dir + 1];
       const nx = cx + dx;
       const ny = cy + dy;
-      if (isBlocked(map, nx, ny, layer)) continue;
+      if (isBlocked(map, nx, ny, layer) || !steps(map, layer, tile, ny * map.w + nx)) continue;
       const diag = dx !== 0 && dy !== 0;
       if (diag && (isBlocked(map, cx + dx, cy, layer) || isBlocked(map, cx, cy + dy, layer))) continue; // no corner cutting
       visit(cur, ny * map.w + nx + base, cg + (diag ? DIAG : ORTHO), nx, ny);

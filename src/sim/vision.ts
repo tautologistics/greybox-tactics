@@ -4,7 +4,7 @@
 // at street level a ray stops at the first building (whose wall is seen); from
 // a roof or other height each tile gets the same sloped test as a line of fire.
 
-import { inBounds, isOpaque, type GameMap } from './map.ts';
+import { inBounds, isOpaque, topAt, type GameMap } from './map.ts';
 import { HEIGHT } from '#theme/content/combat.ts';
 import { VIEW_TILES } from '#theme/content/world.ts';
 export { VIEW_TILES };
@@ -75,7 +75,7 @@ function seeFromAbove(map: GameMap, vision: Vision, x0: number, y0: number, reac
       if (ddx * ddx + ddy * ddy > r2) continue;
       const i = ty * map.w + tx;
       if (vision.vis[i]) continue;
-      const top = isOpaque(map, i) ? map.height[i] : 0;
+      const top = isOpaque(map, i) ? topAt(map, i) : map.ground ? map.ground[i] : 0;
       if (smoke && smokeBetween(map, smoke, x0, y0, tx, ty)) continue;
       if (!tileLine(map, x0, y0, tx, ty, eye, top + EYE)) continue;
       vision.vis[i] = 1;
@@ -180,7 +180,7 @@ function slopedLine(map: GameMap, x0: number, y0: number, x1: number, y1: number
       if (!inBounds(map, x, y)) return false;
       const i = y * map.w + x;
       const sightHeight = h0 + Math.trunc(((h1 - h0) * step) / steps);
-      if (isOpaque(map, i) && map.height[i] >= sightHeight) return false;
+      if (isOpaque(map, i) && topAt(map, i) >= sightHeight) return false;
     }
     const e2 = 2 * err;
     let moved = false;
