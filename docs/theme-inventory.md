@@ -4,9 +4,9 @@ Phase 1 of the engine/theme split (plan: engine-theme-split.md in the project fi
 
 Rule of thumb used: units of measure, the clock, the grid and per-tick work budgets are engine. Every design number (speeds, ranges, damage, timers, odds, counts, names, colours) is theme.
 
-## Content, animation and look values (themes/starter/content, themes/starter/animation, themes/starter/look): 153 exports, 1346 numbers
+## Content, animation and look values (themes/starter/content, themes/starter/animation, themes/starter/look): 154 exports, 1367 numbers
 
-152 theme, 1 engine. The engine has no values of its own: the build loads a theme, the starter by default. The ones tagged engine are candidates to move back into engine code.
+153 theme, 1 engine. The engine has no values of its own: the build loads a theme, the starter by default. The ones tagged engine are candidates to move back into engine code.
 
 | Export | File | Shape | Numbers | Tag |
 |---|---|---|---|---|
@@ -41,6 +41,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `FIGHT_PACE` | themes/starter/content/combat.ts | 8 fields | 8 | theme |
 | `FLASH` | themes/starter/content/combat.ts | 7 fields | 7 | theme |
 | `GANG` | themes/starter/content/combat.ts | 2 fields | 2 | theme |
+| `GANG_HABITS` | themes/starter/content/combat.ts | 17 fields | 21 | theme |
 | `GANG_WORD` | themes/starter/content/combat.ts | 5 fields | 5 | theme |
 | `GRENADE` | themes/starter/content/combat.ts | 23 fields | 23 | theme |
 | `GRENADE_ROLL` | themes/starter/content/combat.ts | 3 fields | 3 | theme |
@@ -164,9 +165,9 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `CAR_COLOURS` | themes/starter/look/vehicles.ts | 10 fields | 22 | theme |
 | `TRAIN_COLOURS` | themes/starter/look/vehicles.ts | 6 fields | 6 | theme |
 
-## Hard-coded and fixed values in the rules book: 313 marks
+## Hard-coded and fixed values in the rules book: 314 marks
 
-290 theme, 23 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
+288 theme, 26 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
 
 | Chapter | Line | Mark | Names | Where | Rule (start of sentence) | Tag |
 |---|---|---|---|---|---|---|
@@ -325,33 +326,34 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 03-combat | 707 | fixed | `GUN_NOISE_MERGE` | - | Each shot (aimed or at a bare spot) with a gun whose noise kind is not −1 makes a gunfire event at the shooter's position, unless an event of the s... | theme |
 | 03-combat | 717 | fixed | `DROP_SPACING` | - | Dropped guns lie at the body: the first at the body itself, then 0.45 m east, 0.45 m south, 0.45 m west, 0.45 m north, repeating ( | theme |
 | 03-combat | 750 | fixed | `POLICE_HEAT.cap` | - | The total never goes above 400 ( | theme |
-| 04-gangs | 24 | hard-coded | `spawnHostiles` | src/sim/spawning.ts | Squads are four strong ( | theme |
-| 04-gangs | 25 | hard-coded | `spawnHostiles` | src/sim/spawning.ts | Each squad stands at a different road crossing at least 45 m from where the agents start ( | theme |
-| 04-gangs | 26 | hard-coded | `spawnHostiles` | src/sim/spawning.ts | Each member starts idle for a random 2 to 12 s (40 to 239 ticks) ( | theme |
+| 04-gangs | 24 | fixed | `GANG_HABITS.squad` | - | Squads are four strong ( | theme |
+| 04-gangs | 25 | fixed | `GANG_HABITS.startAway` | - | Each squad stands at a different road crossing at least 45 m from where the agents start ( | theme |
+| 04-gangs | 26 | fixed | `GANG_HABITS.startIdle` | - | Each member starts idle for a random 2 to 12 s (40 to 239 ticks) ( | theme |
 | 04-gangs | 27 | fixed | - | - | Weapons are handed out in turn as hostiles are made: pistol, machine pistol, machine pistol, shotgun ( | theme |
 | 04-gangs | 28 | fixed | `AGENT_SPEED` | - | All hostiles start with a top speed of 4.4 m/s (220 mm per tick, | theme |
 | 04-gangs | 30 | fixed | `TARGET_HP_PCT`, `MISSION_GUARDS` | - | The mission (**setting** "Settings > Mission (eliminate and extract)" (`settings.mission`, default on); **world option** `opts.mission`, default of... | theme |
-| 04-gangs | 77 | hard-coded | `hostileThink` | src/sim/gangs.ts | When the leader has nothing to do and no idle time left, it waits a fresh random 0.5 to 2 s (10 to 39 ticks, | theme |
-| 04-gangs | 78 | hard-coded | `patrolTile` | src/sim/gangs.ts | If none is found, it falls back to any walkable tile within 24 m (up to 12 tries); if that fails too, the squad stays where it is until the next id... | theme |
-| 04-gangs | 79 | hard-coded | `hostileThink` | src/sim/gangs.ts | The squad moves in a wedge with 1.6 m spacing, paced so everyone arrives together ( | theme |
-| 04-gangs | 85 | hard-coded | `hostileThink` | src/sim/gangs.ts | The leader waits a random 3 to 6 s (60 to 119 ticks, | theme |
-| 04-gangs | 86 | hard-coded | `hostileThink` | src/sim/gangs.ts | If the leader is more than 6 m from the zone's centre ( | theme |
+| 04-gangs | 77 | fixed | `GANG_HABITS.leaderWait` | - | When the leader has nothing to do and no idle time left, it waits a fresh random 0.5 to 2 s (10 to 39 ticks, | theme |
+| 04-gangs | 78 | fixed | `GANG_HABITS.legNear`, `GANG_HABITS.legFar`, `GANG_HABITS.legFallback` | - | If none is found, it falls back to any walkable tile within 24 m (up to 12 tries); if that fails too, the squad stays where it is until the next id... | theme |
+| 04-gangs | 78 | hard-coded | `PATROL_TRIES` | src/sim/gangs.ts | If none is found, it falls back to any walkable tile within 24 m (up to 12 tries); if that fails too, the squad stays where it is until the next id... | engine |
+| 04-gangs | 79 | fixed | `GANG_HABITS.spacing` | - | The squad moves in a wedge with 1.6 m spacing, paced so everyone arrives together ( | theme |
+| 04-gangs | 85 | fixed | `GANG_HABITS.zoneWait` | - | The leader waits a random 3 to 6 s (60 to 119 ticks, | theme |
+| 04-gangs | 86 | fixed | `GANG_HABITS.zoneLeash` | - | If the leader is more than 6 m from the zone's centre ( | theme |
 | 04-gangs | 101 | fixed | `LOOKOUT.weapon` | - | It carries a machine pistol only ( | theme |
-| 04-gangs | 109 | hard-coded | `lookoutThink` | src/sim/gangs.ts | Every 1 s (staggered by unit id), if it is not moving and is more than 1.5 m from its post ( | theme |
-| 04-gangs | 190 | hard-coded | `hostileWatch` | src/sim/gangs.ts | An agent is out of view when the angle from the hostile's facing is more than about 109.5 degrees either side (cosine below minus one third), so th... | theme |
+| 04-gangs | 109 | fixed | `GANG_HABITS.postLeash` | - | Every 1 s (staggered by unit id), if it is not moving and is more than 1.5 m from its post ( | theme |
+| 04-gangs | 190 | fixed | `GANG_HABITS.blindCos` | - | An agent is out of view when the angle from the hostile's facing is more than about 109.5 degrees either side (cosine below minus one third), so th... | theme |
 | 04-gangs | 210 | fixed | `AWARE.max` | - | Thresholds, in meter points (the top of the meter is 1000, | theme |
-| 04-gangs | 245 | hard-coded | `suspiciousThink` | src/sim/gangs.ts | The leader of a street squad (not a zone squad), when it is more than 6 m (**tunable** `AWARE.investigate`, Tuning > Gangs > Awareness > "Comes to ... | theme |
+| 04-gangs | 245 | fixed | `GANG_HABITS.suspectEvery` | - | The leader of a street squad (not a zone squad), when it is more than 6 m (**tunable** `AWARE.investigate`, Tuning > Gangs > Awareness > "Comes to ... | theme |
 | 04-gangs | 291 | fixed | - | - | When an event that gangs look into happens ( | theme |
-| 04-gangs | 291 | hard-coded | `hostilesHear` | src/sim/awareness.ts | When an event that gangs look into happens (**fixed** `EVENT_KINDS[].gangsLook`: gunfire, an explosion, someone hit by a car, a car fire; not an al... | theme |
+| 04-gangs | 291 | fixed | `GANG_HABITS.hearPct` | - | When an event that gangs look into happens (**fixed** `EVENT_KINDS[].gangsLook`: gunfire, an explosion, someone hit by a car, a car fire; not an al... | theme |
 | 04-gangs | 293 | fixed | - | - | / Event / Hearing distance ( | theme |
 | 04-gangs | 315 | fixed | `HOSTILES_SEEK_COVER` | - | Otherwise it stops if moving, and, unless its nerve is 80 or more (it takes no cover, chapter 3, Nerve), steps into nearby cover within 4 tiles (ho... | theme |
 | 04-gangs | 315 | fixed | `COVER_SEEK_TILES` | - | Otherwise it stops if moving, and, unless its nerve is 80 or more (it takes no cover, chapter 3, Nerve), steps into nearby cover within 4 tiles (ho... | theme |
-| 04-gangs | 317 | hard-coded | `hostileThink` | src/sim/gangs.ts | It stops being alerted, its top speed drops to the patrol pace, and it idles a random 3 to 8 s (60 to 159 ticks, | theme |
-| 04-gangs | 321 | hard-coded | `hostileThink` | src/sim/gangs.ts | If it is more than 2.5 m from the last-seen point ( | theme |
-| 04-gangs | 375 | hard-coded | `gangWord` | src/sim/gangs.ts | Sending (every 0.5 s, 10 ticks, | theme |
+| 04-gangs | 317 | fixed | `GANG_HABITS.calmIdle` | - | It stops being alerted, its top speed drops to the patrol pace, and it idles a random 3 to 8 s (60 to 159 ticks, | theme |
+| 04-gangs | 321 | fixed | `GANG_HABITS.lastSeen` | - | If it is more than 2.5 m from the last-seen point ( | theme |
+| 04-gangs | 375 | hard-coded | `TWICE_A_SECOND` | src/sim/unit.ts | Sending (every 0.5 s, 10 ticks, | engine |
 | 04-gangs | 416 | fixed | `RAIL_RIDE.arriveNear` | - | By train if a train on the map still has to stop at a platform within 30 m of the lead's last-seen point ( | theme |
-| 04-gangs | 461 | hard-coded | `joinCorruptAllies` | src/sim/gangs.ts | Every 0.5 s (10 ticks, | theme |
-| 04-gangs | 461 | fixed | `ALLY_REACH` | - | Every 0.5 s (10 ticks, **hard-coded**, src/sim/gangs.ts, joinCorruptAllies): for each living, alerted officer or gang member whose target is a livi... | theme |
+| 04-gangs | 461 | hard-coded | `TWICE_A_SECOND` | src/sim/unit.ts | Every 0.5 s (10 ticks, | engine |
+| 04-gangs | 461 | fixed | `ALLY_REACH` | - | Every 0.5 s (10 ticks, **hard-coded** `TWICE_A_SECOND` (src/sim/unit.ts): an engine work budget, joinCorruptAllies in src/sim/gangs.ts): for each l... | theme |
 | 05-police | 28 | fixed | - | - | / Weapon rotation at wanted level 0 or 1 / pistol, shotgun, pistol / | theme |
 | 05-police | 63 | fixed | - | - | An event kind with the `police` flag brings a squad when it is reported ( | theme |
 | 05-police | 76 | fixed | `INCIDENT_EVERY` | - | Reportable sources include agents' and gang members' gunfire, a car exploding, a run-over, the mission's alarm when the target goes down, the rando... | theme |

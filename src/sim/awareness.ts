@@ -4,7 +4,7 @@
 // gang.
 
 import { STAT_EFFECT } from '#theme/content/agents.ts';
-import { AWARE, POLICE_AWARE, REACTION, SQUAD_LINK, STANCES, UNIT_TYPES, ZONE } from '#theme/content/combat.ts';
+import { AWARE, GANG_HABITS, POLICE_AWARE, REACTION, SQUAD_LINK, STANCES, UNIT_TYPES, ZONE } from '#theme/content/combat.ts';
 import type { EventKind } from '#theme/content/events.ts';
 import { senseIncident } from './civilians.ts';
 import { COVERT } from './cover.ts';
@@ -175,7 +175,7 @@ export function awareness(world: World): Awareness {
 /** Loud events put idle hostiles on alert and send them to look. */
 export function hostilesHear(world: World, inc: Incident, kind: EventKind): void {
   if (!kind.gangsLook) return;
-  const reach = idiv(kind.hear * 6, 10);
+  const reach = idiv(kind.hear * GANG_HABITS.hearPct, 100);
   for (const unit of world.units) {
     if (unit.kind !== HOSTILE || unit.hp <= 0 || unit.alert) continue;
     if (dist(unit.x, unit.y, inc.x, inc.y) <= reach) alertGroup(world, unit.group, inc.x, inc.y, false);

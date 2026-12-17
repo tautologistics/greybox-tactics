@@ -686,6 +686,38 @@ export const DUTY = {
  */
 export const SQUAD_LINK = { radius: 50000, recent: 60, hear: 35000 };
 
+/**
+ * Gang habits (chapter 4). Squads of `squad`, members `stand` mm off their crossing's centre,
+ * crossings at least `startAway` tiles from the agents' start; waits are a least plus a random
+ * spread, in ticks: starting idle, a leader's pause before the next patrol leg, a zone squad's
+ * check, and the idle after giving up a hunt. Patrol legs go to a road tile `legNear` to `legFar`
+ * tiles off, else any walkable tile within `legFallback`. Squads move in a wedge `spacing` mm apart.
+ * A zone squad's leader further than `zoneLeash` mm from the centre walks it back; a lookout
+ * further than `postLeash` mm from its post walks back. Unalerted, a hostile can't see behind it
+ * where the cosine from its facing is below -1/`blindCos`. A suspicious leader re-issues its move
+ * every `suspectEvery` ticks. Hostiles within `hearPct` percent of an event's hearing distance
+ * hear it. An alerted hostile further than `lastSeen` mm from where it last saw an agent heads there.
+ */
+export const GANG_HABITS = {
+  squad: 4,
+  stand: 900,
+  startAway: 45,
+  startIdle: { least: 40, spread: 200 },
+  leaderWait: { least: 10, spread: 30 },
+  zoneWait: { least: 60, spread: 60 },
+  calmIdle: { least: 60, spread: 100 },
+  legNear: 20,
+  legFar: 60,
+  legFallback: 24,
+  spacing: 1600,
+  zoneLeash: 6000,
+  postLeash: 1500,
+  blindCos: 3,
+  suspectEvery: 40,
+  hearPct: 60,
+  lastSeen: 2500,
+};
+
 /** A press and drag on a location order sets its radius between these (mm). */
 export const DUTY_MIN_R = 2000;
 export const DUTY_MAX_R = 40000;

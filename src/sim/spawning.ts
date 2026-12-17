@@ -4,7 +4,7 @@
 // same city.
 
 import { AGENT_BUILDS, MAX_AGENTS } from '#theme/content/agents.ts';
-import { CHARGE, DEFAULT_STANCE, FLASH, STANCES, GRENADE, LOOKOUT, PACE, SMOKE, STICKY, TRIP } from '#theme/content/combat.ts';
+import { CHARGE, DEFAULT_STANCE, FLASH, GANG_HABITS, STANCES, GRENADE, LOOKOUT, PACE, SMOKE, STICKY, TRIP } from '#theme/content/combat.ts';
 import { refreshVision } from './awareness.ts';
 import { applyBuild, equipNextWeapon, fullMags } from './loadout.ts';
 import { type GameMap, ROAD_PERIOD, ROAD_WIDTH, isBlocked, isRoad, nearestWalkable, tileCenter, tileOf } from './map.ts';
@@ -273,7 +273,7 @@ export function spawnHostiles(world: World): void {
     for (let x = ROAD_PERIOD; x < map.w - 8; x += ROAD_PERIOD) {
       const cx = x + (ROAD_WIDTH >> 1);
       const cy = y + (ROAD_WIDTH >> 1);
-      if (isRoad(cx, cy, map) && dist(cx, cy, map.spawnX, map.spawnY) >= 45) spots.push([cx, cy]);
+      if (isRoad(cx, cy, map) && dist(cx, cy, map.spawnX, map.spawnY) >= GANG_HABITS.startAway) spots.push([cx, cy]);
     }
   }
   if (spots.length === 0) return;
@@ -282,10 +282,10 @@ export function spawnHostiles(world: World): void {
     const pick = nextInt(world.rng, spots.length);
     const [cx, cy] = spots[pick];
     spots.splice(pick, 1);
-    for (let i = 0; i < 4 && made < count; i++, made++) {
-      const unit = addUnit(world, HOSTILE, tileCenter(cx) + ((i & 1) * 2 - 1) * 900, tileCenter(cy) + ((i >> 1) * 2 - 1) * 900);
+    for (let i = 0; i < GANG_HABITS.squad && made < count; i++, made++) {
+      const unit = addUnit(world, HOSTILE, tileCenter(cx) + ((i & 1) * 2 - 1) * GANG_HABITS.stand, tileCenter(cy) + ((i >> 1) * 2 - 1) * GANG_HABITS.stand);
       unit.group = group;
-      unit.idle = 40 + nextInt(world.rng, 200);
+      unit.idle = GANG_HABITS.startIdle.least + nextInt(world.rng, GANG_HABITS.startIdle.spread);
     }
     if (spots.length === 0) break;
   }

@@ -21,9 +21,9 @@ Group numbers:
 Placing the city's squads, when the city is built:
 
 - How many: the number of hostiles is **setting** "Settings > Hostiles" (`settings.hostiles`, default 8; choices None, 1 squad = 4, 2 squads = 8, 4 squads = 16). The world clamps it to 0 to 32 (**world option** `opts.hostiles`, default 0 when no value is given, so headless runs and tests have no gangs).
-- Squads are four strong (**hard-coded**, src/sim/spawning.ts, spawnHostiles). The last squad is smaller if the count is not a multiple of four.
-- Each squad stands at a different road crossing at least 45 m from where the agents start (**hard-coded**, src/sim/spawning.ts, spawnHostiles), picked at random from the city's seed. Members stand at the four corners 0.9 m from the crossing's centre. If crossings run out, no more squads are made.
-- Each member starts idle for a random 2 to 12 s (40 to 239 ticks) (**hard-coded**, src/sim/spawning.ts, spawnHostiles), so squads do not all set off at once.
+- Squads are four strong (**fixed** `GANG_HABITS.squad` (themes/starter/content/combat.ts)). The last squad is smaller if the count is not a multiple of four.
+- Each squad stands at a different road crossing at least 45 m from where the agents start (**fixed** `GANG_HABITS.startAway` (themes/starter/content/combat.ts)), picked at random from the city's seed. Members stand at the four corners 0.9 m from the crossing's centre. If crossings run out, no more squads are made.
+- Each member starts idle for a random 2 to 12 s (40 to 239 ticks) (**fixed** `GANG_HABITS.startIdle` (themes/starter/content/combat.ts)), so squads do not all set off at once.
 - Health is 80 (**tunable** `gang.hp`, Tuning > Gangs > Fighting > "Health", next city). Weapons are handed out in turn as hostiles are made: pistol, machine pistol, machine pistol, shotgun (**fixed** `UNIT_TYPES[1].weapons` (themes/starter/content/combat.ts)).
 - All hostiles start with a top speed of 4.4 m/s (220 mm per tick, **fixed** `AGENT_SPEED`, themes/starter/content/movement.ts) until a patrol order slows them.
 
@@ -74,16 +74,16 @@ A squad that is not alerted and not suspicious walks the streets, unless it hold
 
 Street squads (no zone):
 
-- When the leader has nothing to do and no idle time left, it waits a fresh random 0.5 to 2 s (10 to 39 ticks, **hard-coded**, src/sim/gangs.ts, hostileThink) and then sends the whole squad (all living members except lookouts) to a new spot.
-- The spot is a road tile 20 to 60 m from the leader, picked at random within 60 tiles each way, at least 2 tiles from the map edge and not blocked (up to 24 tries). If none is found, it falls back to any walkable tile within 24 m (up to 12 tries); if that fails too, the squad stays where it is until the next idle runs out (**hard-coded**, src/sim/gangs.ts, patrolTile).
-- The squad moves in a wedge with 1.6 m spacing, paced so everyone arrives together (**hard-coded**, src/sim/gangs.ts, hostileThink).
+- When the leader has nothing to do and no idle time left, it waits a fresh random 0.5 to 2 s (10 to 39 ticks, **fixed** `GANG_HABITS.leaderWait` (themes/starter/content/combat.ts)) and then sends the whole squad (all living members except lookouts) to a new spot.
+- The spot is a road tile 20 to 60 m from the leader, picked at random within 60 tiles each way, at least 2 tiles from the map edge and not blocked (up to 24 tries). If none is found, it falls back to any walkable tile within 24 m (up to 12 tries); if that fails too, the squad stays where it is until the next idle runs out (**fixed** `GANG_HABITS.legNear`, `GANG_HABITS.legFar`, `GANG_HABITS.legFallback` (themes/starter/content/combat.ts); the number of tries **hard-coded** `PATROL_TRIES` (src/sim/gangs.ts): an engine work budget).
+- The squad moves in a wedge with 1.6 m spacing, paced so everyone arrives together (**fixed** `GANG_HABITS.spacing` (themes/starter/content/combat.ts)).
 - Each member's top speed is set to the patrol pace, 2.4 m/s (**tunable** `PACE.patrol`, Tuning > Gangs > Hunting > "Patrol pace"; police looking round use it too).
 - Only the leader decides; other members simply follow the move order.
 
 Zone squads (the target's guards and hideout gangs) hold their ground instead:
 
-- The leader waits a random 3 to 6 s (60 to 119 ticks, **hard-coded**, src/sim/gangs.ts, hostileThink) between checks.
-- If the leader is more than 6 m from the zone's centre (**hard-coded**, src/sim/gangs.ts, hostileThink), it walks the squad (minus lookouts) back to the centre in a wedge with 1.6 m spacing, arriving together. This move does not change their top speed, so after a hunt they may walk back at hunting speed.
+- The leader waits a random 3 to 6 s (60 to 119 ticks, **fixed** `GANG_HABITS.zoneWait` (themes/starter/content/combat.ts)) between checks.
+- If the leader is more than 6 m from the zone's centre (**fixed** `GANG_HABITS.zoneLeash` (themes/starter/content/combat.ts)), it walks the squad (minus lookouts) back to the centre in a wedge with 1.6 m spacing, arriving together. This move does not change their top speed, so after a hunt they may walk back at hunting speed.
 
 Why: "The target's guards and hideout gangs hold their ground rather than walking the streets" (code comment, holdsPost). The mission guards "hold their post instead of patrolling" (decisions.md, 2026-12-13).
 
@@ -106,7 +106,7 @@ How a lookout behaves:
 - It never patrols, never leads, never goes to look when suspicious, never chases and never steps into cover. Squad moves (patrol, return home, going to look) leave it out.
 - Alerted, with a target it can hit: it keeps its last-seen point fresh and stops if moving.
 - Alerted, but nothing to hit for longer than the gang hunt time, 25 s (**tunable** `GANG.search`, Tuning > Gangs > Hunting > "Gives up the hunt after"): it stands down. A lookout uses the plain hunt time even when its squad holds a zone.
-- Every 1 s (staggered by unit id), if it is not moving and is more than 1.5 m from its post (**hard-coded**, src/sim/gangs.ts, lookoutThink), it walks back. This also happens while alerted, when it has no target it can hit.
+- Every 1 s (staggered by unit id), if it is not moving and is more than 1.5 m from its post (**fixed** `GANG_HABITS.postLeash` (themes/starter/content/combat.ts)), it walks back. This also happens while alerted, when it has no target it can hit.
 - Its shots lose 15 points of hit chance (**tunable** `LOOKOUT.aimPenalty`, Tuning > Gangs > Lookouts > "Aim penalty").
 - While not alerted it gets 0% of the height bonus to its spotting range (**tunable** `LOOKOUT.spotPct`, Tuning > Gangs > Lookouts > "Height bonus on watch"). Once alerted it gets the full bonus, like any unit on a roof (see Noticing agents).
 - A squad with a living lookout is watchful: it grows suspicious of Covert agents (see Noticing agents). Killing the lookout ends that, except for the mission's group, which is always watchful.
@@ -187,7 +187,7 @@ For each living agent on foot (not in a car or on a train):
    - the squad's meter is at or above the "knows" level, 500 (**tunable** `AWARE.know`, Tuning > Gangs > Awareness > "Knows you on sight at"), and, if the squad already knew the agents (it has a known-since time, see Cooling), the agent is within half the reach above, 5.4 m for a Covert agent with the defaults (**tunable** `AWARE.covertRecognise`, Tuning > Gangs > Awareness > "Recognises Covert agents within", 50%). A meter that has just reached 500 by suspicion has no known-since time yet, so it recognises from the usual reach. A Covert agent the squad remembers but who is further than that is skipped altogether: it is neither recognised nor a suspect, so watching from afar does not renew the squad's memory;
    - it attacked anyone within the last 20 s (its attack mark `fired`, **tunable** `POLICE.wanted`, Tuning > Police > Wanted > "Wanted for"; the same window police use): a shot, a thrown grenade other than smoke, a charge going off or a run-over (chapter 5, Being wanted). This does not need the police to see it. (2026-12-16: before, this went by being wanted, which every shot set; wanted now needs police to be shot at or to see the attack.)
 4. A Covert agent who is not recognised is skipped unless the squad is watchful (has a living lookout, or is the mission's group) or the agent is inside this squad's zone.
-5. Facing: beyond 4 m (**tunable** `GANG.closeNotice`, Tuning > Gangs > Noticing > "Notice all round within"), the hostile sees only a wide arc in front. An agent is out of view when the angle from the hostile's facing is more than about 109.5 degrees either side (cosine below minus one third), so there is a blind wedge of about 141 degrees behind (**hard-coded**, src/sim/gangs.ts, hostileWatch). Within 4 m, facing does not matter.
+5. Facing: beyond 4 m (**tunable** `GANG.closeNotice`, Tuning > Gangs > Noticing > "Notice all round within"), the hostile sees only a wide arc in front. An agent is out of view when the angle from the hostile's facing is more than about 109.5 degrees either side (cosine below minus one third), so there is a blind wedge of about 141 degrees behind (**fixed** `GANG_HABITS.blindCos` (themes/starter/content/combat.ts)). Within 4 m, facing does not matter.
 6. There must be a clear line of sight (walls, roofs and height are handled by the line-of-sight rules).
 7. If recognised: it becomes the "known" agent for this look (the nearest one wins).
 8. Otherwise (a Covert agent seen by a watchful squad, or inside the zone): work out how much suspicion this look would add (see The awareness meter). The agent that would add the most is the "suspect".
@@ -242,7 +242,7 @@ Code: src/sim/gangs.ts hostileWatch; src/sim/awareness.ts heatOf; src/sim/worldS
 
 A squad member that is not alerted, while its squad's meter is at Suspicious (250) or more but the squad has not been set off:
 
-1. The leader of a street squad (not a zone squad), when it is more than 6 m (**tunable** `AWARE.investigate`, Tuning > Gangs > Awareness > "Comes to look until within") from the last suspicious sighting, re-issues a move every 2 s (40 ticks, staggered by id, **hard-coded**, src/sim/gangs.ts, suspiciousThink): the whole squad, lookouts excepted, goes towards the sighting in a wedge with 1.6 m spacing, arriving together, at patrol pace.
+1. The leader of a street squad (not a zone squad), when it is more than 6 m (**tunable** `AWARE.investigate`, Tuning > Gangs > Awareness > "Comes to look until within") from the last suspicious sighting, re-issues a move every 2 s (40 ticks, staggered by id, **fixed** `GANG_HABITS.suspectEvery` (themes/starter/content/combat.ts)): the whole squad, lookouts excepted, goes towards the sighting in a wedge with 1.6 m spacing, arriving together, at patrol pace.
 2. Otherwise, any member (the leader on other ticks too) that is moving stops once it is within 6 m of the sighting.
 3. A member that is standing turns to face the sighting.
 4. Its idle count is set to at least 1 s (20 ticks), so it does not start a new patrol straight after.
@@ -288,7 +288,7 @@ Code: src/sim/awareness.ts alertGroup; src/sim/fighting.ts applyDamage, shoot, f
 
 ## Hearing
 
-When an event that gangs look into happens (**fixed** `EVENT_KINDS[].gangsLook`: gunfire, an explosion, someone hit by a car, a car fire; not an alarm or a police siren), every living hostile that is not alerted and is within 60% of the event's hearing distance (**hard-coded**, src/sim/awareness.ts, hostilesHear) sets its squad off at the event, without knowing the agents. Until 2026-12-16 every event with a fear radius did this, sirens included, so each police squad arriving with its siren drew the gangs within 54 m onto the scene.
+When an event that gangs look into happens (**fixed** `EVENT_KINDS[].gangsLook`: gunfire, an explosion, someone hit by a car, a car fire; not an alarm or a police siren), every living hostile that is not alerted and is within 60% of the event's hearing distance (**fixed** `GANG_HABITS.hearPct` (themes/starter/content/combat.ts)) sets its squad off at the event, without knowing the agents. Until 2026-12-16 every event with a fear radius did this, sirens included, so each police squad arriving with its siren drew the gangs within 54 m onto the scene.
 
 | Event | Hearing distance (**fixed** `EVENT_KINDS[].hear` (themes/starter/content/events.ts)) | Gangs react within |
 |---|---|---|
@@ -314,11 +314,11 @@ An alerted (non-lookout) hostile, each tick:
    - If it is stepping into cover (chasing state 2), it keeps going; once stopped, it clears that state.
    - Otherwise it stops if moving, and, unless its nerve is 80 or more (it takes no cover, chapter 3, Nerve), steps into nearby cover within 4 tiles (hostiles seek cover is **fixed** `HOSTILES_SEEK_COVER` (themes/starter/content/combat.ts), true; distance **fixed** `COVER_SEEK_TILES`).
 2. If moving: carries on.
-3. Gives up if no alert update has come for longer than the hunt time: 25 s (`GANG.search`), or 50 s for a zone squad (`ZONE.huntPct`). It stops being alerted, its top speed drops to the patrol pace, and it idles a random 3 to 8 s (60 to 159 ticks, **hard-coded**, src/sim/gangs.ts, hostileThink) before patrolling again. Members give up one by one, each on its own alert time.
+3. Gives up if no alert update has come for longer than the hunt time: 25 s (`GANG.search`), or 50 s for a zone squad (`ZONE.huntPct`). It stops being alerted, its top speed drops to the patrol pace, and it idles a random 3 to 8 s (60 to 159 ticks, **fixed** `GANG_HABITS.calmIdle` (themes/starter/content/combat.ts)) before patrolling again. Members give up one by one, each on its own alert time.
 4. If it is pinned down (suppression at 60 or more for nerve 50, **tunable** `SUPPRESS.pin`, Tuning > Everyone > Suppression > "Pinned down at"; the threshold moves with nerve, chapter 3, Nerve), or its nerve is 20 or less (**tunable** `NERVE.holdBack`), it holds where it is. While it holds behind cover it still looks out for a shot now and then (chapter 3, Out from cover), unless pinned.
 5. Only every 1 s (staggered by id) does it decide where to go:
    - Zone squads: if the last-seen point is more than radius + leash from the zone centre, it walks back to the centre if it is outside the radius, and otherwise waits.
-   - If it is more than 2.5 m from the last-seen point (**hard-coded**, src/sim/gangs.ts, hostileThink), it heads there at full top speed (4.4 m/s after being alerted). Points on a roof route up the stairs.
+   - If it is more than 2.5 m from the last-seen point (**fixed** `GANG_HABITS.lastSeen` (themes/starter/content/combat.ts)), it heads there at full top speed (4.4 m/s after being alerted). Points on a roof route up the stairs.
 
 The alert time is refreshed whenever any member sees a recognised agent (every look sets the whole squad off again) or the squad is hit or alerted again, so a squad keeps hunting as long as someone in it keeps seeing the agents.
 
@@ -372,7 +372,7 @@ Code: src/sim/lineOfFire.ts isEnemy; src/sim/gangs.ts gangRecognises; src/sim/fi
 
 Gangs that know the agents tell other gang squads nearby, after a delay.
 
-Sending (every 0.5 s, 10 ticks, **hard-coded**, src/sim/gangs.ts, gangWord; off entirely when the reach is 0):
+Sending (every 0.5 s, 10 ticks, **hard-coded** `TWICE_A_SECOND` (src/sim/unit.ts): an engine work budget, gangWord in src/sim/gangs.ts; off entirely when the reach is 0):
 
 1. Gang squads considered: groups 1 to 999 with at least one living member (riders included). Group 0 and police are left out.
 2. A squad sends word if its meter is at "knows" (500) or more, it saw the agents within the last 2 s (`AWARE.hold`), and it has not sent word in the last 10 s (200 ticks, **tunable** `GANG_WORD.every`, Tuning > Gangs > Passing word > "Passes word at most every"). Its send time is recorded even if nobody receives it.
@@ -458,7 +458,7 @@ With corrupt police:
 
 - Police and gangs never treat each other as foes.
 - An agent that some alerted gang member is shooting at this tick counts as a foe to police, as if wanted.
-- Every 0.5 s (10 ticks, **hard-coded**, src/sim/gangs.ts, joinCorruptAllies): for each living, alerted officer or gang member whose target is a living agent, every squad of the other side within 25 m of it (**fixed** `ALLY_REACH`, themes/starter/content/combat.ts) is set off at that agent's position, if at least one of its members is not alerted and not riding. Each squad is called at most once per check. A gang squad called this way knows the agents (meter to 1000).
+- Every 0.5 s (10 ticks, **hard-coded** `TWICE_A_SECOND` (src/sim/unit.ts): an engine work budget, joinCorruptAllies in src/sim/gangs.ts): for each living, alerted officer or gang member whose target is a living agent, every squad of the other side within 25 m of it (**fixed** `ALLY_REACH`, themes/starter/content/combat.ts) is set off at that agent's position, if at least one of its members is not alerted and not riding. Each squad is called at most once per check. A gang squad called this way knows the agents (meter to 1000).
 
 Why: Chris: "unless a story includes corruption, cops and gangs should be aggressive to each other when there's a battle or weapons drawn"; for corruption, "not just off but aligned" (decisions.md, 2026-12-13, Police vs gangs).
 
