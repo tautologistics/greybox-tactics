@@ -46,10 +46,10 @@ describe('stair flights', () => {
             expect(level - below).toBeLessThanOrEqual(STAIRS.rise);
             below = level;
           }
-          expect(roof.height - below).toBeLessThanOrEqual(STAIRS.rise);
-          // the top tread is beside the roof; the ones below are too far down to step across
+          // the top tread is beside the roof, at most a tread below it (a roof
+          // joined by a bridge keeps its own height)
           const top = treads[treads.length - 1];
-          expect([1, -1, m.w, -m.w].some((d) => m.roof![top + d] === rid && m.level![top + d] === roof.height)).toBe(true);
+          expect([1, -1, m.w, -m.w].some((d) => m.roof![top + d] === rid && m.blocked[top + d] && !treads.includes(top + d) && m.level![top + d] - below <= STAIRS.rise && m.level![top + d] > below)).toBe(true);
         }
       });
     }
@@ -121,7 +121,7 @@ describe('ladders and fire escapes', () => {
         for (const landing of roof.landings) {
           const kind = m.ladder?.[landing] ?? 0;
           if (roof.walk || feet.has(landing)) expect(kind).toBe(0);
-          else expect(kind).toBe(roof.height >= LADDERS.escapeFrom ? 2 : 1);
+          else expect(kind).toBe(m.level![landing] >= LADDERS.escapeFrom ? 2 : 1);
           if (kind === 1) ladders++;
           if (kind === 2) escapes++;
         }

@@ -17,6 +17,7 @@ export const STREAM_SALTS = {
   roofs: 0x700f_5eed,
   footbridges: 0x0b71_d6e5,
   transit: 0x7a1_c0de,
+  roofBridges: 0x5b71_d6e7,
 };
 
 export function seedRng(seed: number): RngState {

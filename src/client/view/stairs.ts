@@ -44,11 +44,12 @@ export class Stairs {
     const tilt = new THREE.Quaternion();
     map.roofs.forEach((roof, roofIndex) => {
       const roofId = roofIndex + 1;
-      const height = roof.height / 10;
       const feet = new Set((roof.flights ?? []).map((flight) => flight[0]));
       for (const flight of roof.flights ?? []) this.addFlight(map, roofId, flight);
       for (const landing of roof.landings) {
         if (feet.has(landing)) continue;
+        // the landing stands at the top of its own stair (a roof bridge joins roofs of different heights)
+        const height = (map.level ? map.level[landing] : roof.height) / 10;
         const tx = landing % map.w;
         const ty = (landing - tx) / map.w;
         // the flight climbs towards whichever neighbour is this roof
@@ -80,20 +81,31 @@ export class Stairs {
       for (let tile = 0; tile < map.deck.length; tile++) {
         if (!map.deck[tile]) continue;
         const roofId = roofOf[tile];
-        const height = map.roofs[roofId - 1].height / 10;
         const tx = tile % map.w;
         const ty = (tile - tx) / map.w;
-        this.addPiece(tile, scratch.pos.set(tx + 0.5, height - 0.15, ty + 0.5), scratch.quat.identity(), scratch.scale.set(1, 0.3, 1));
+        const floorAt = (x: number, y: number): number => (map.level ? map.level[y * map.w + x] : map.roofs![roofId - 1].height) / 10;
+        const height = floorAt(tx, ty);
+        const same = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < map.w && y < map.h && roofOf[y * map.w + x] === roofId;
+        // a roof bridge between roofs of different heights slopes: tilt each
+        // deck tile to the slope through its neighbours along the bridge
+        const slopeX = ((same(tx + 1, ty) ? floorAt(tx + 1, ty) : height) - (same(tx - 1, ty) ? floorAt(tx - 1, ty) : height)) / 2;
+        const slopeZ = ((same(tx, ty + 1) ? floorAt(tx, ty + 1) : height) - (same(tx, ty - 1) ? floorAt(tx, ty - 1) : height)) / 2;
+        const tilt = (): THREE.Quaternion => {
+          // rotate about z for a slope along x, about x for one along z
+          if (slopeX) return scratch.quat.setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.atan(slopeX));
+          if (slopeZ) return scratch.quat.setFromAxisAngle(ACROSS, -Math.atan(slopeZ));
+          return scratch.quat.identity();
+        };
+        const stretch = Math.hypot(1, slopeX || slopeZ);
+        this.addPiece(tile, scratch.pos.set(tx + 0.5, height - 0.15, ty + 0.5), tilt(), scratch.scale.set(slopeX ? stretch : 1, 0.3, slopeZ ? stretch : 1));
         // a rail along each edge that doesn't continue onto the same walkway
         for (const [dx, dy] of FOUR_SIDES) {
-          const nx = tx + dx;
-          const ny = ty + dy;
-          if (nx >= 0 && ny >= 0 && nx < map.w && ny < map.h && roofOf[ny * map.w + nx] === roofId) continue;
+          if (same(tx + dx, ty + dy)) continue;
           this.addPiece(
             tile,
             scratch.pos.set(tx + 0.5 + dx * 0.47, height + 0.45, ty + 0.5 + dy * 0.47),
-            scratch.quat.identity(),
-            scratch.scale.set(dx ? 0.06 : 1, 0.9, dy ? 0.06 : 1),
+            tilt(),
+            scratch.scale.set(dx ? 0.06 : stretch, 0.9, dy ? 0.06 : stretch),
           );
         }
       }

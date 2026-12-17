@@ -2,11 +2,11 @@
 // Walkable roofs: picks buildings whose roof people can stand on and puts a
 // stair beside each, so agents and lookouts can get up there.
 
-import { type GameMap, LOW_MAX, type RoofInfo, inBounds, isBlocked, isRoad } from './map.ts';
+import { type GameMap, LOW_MAX, ROAD_PERIOD, ROAD_WIDTH, type RoofInfo, type Transit, inBounds, isBlocked, isRoad } from './map.ts';
 import { dist } from './math.ts';
 import { nextInt, seedRng, STREAM_SALTS } from './rng.ts';
-import { LADDERS, ROOF_ACCESS_PCT, STAIRS } from '#theme/content/world.ts';
-export { ROOF_ACCESS_PCT, STAIRS };
+import { LADDERS, ROOF_ACCESS_PCT, ROOF_BRIDGES, STAIRS } from '#theme/content/world.ts';
+export { ROOF_ACCESS_PCT, ROOF_BRIDGES, STAIRS };
 
 /**
  * Give some buildings walkable roofs with a stair beside them (two on big
@@ -217,4 +217,95 @@ function layFlight(map: GameMap, comp: Int32Array, owner: number, stair: Uint16A
     if (ok) return tiles.reverse();
   }
   return null;
+}
+
+/**
+ * Bridges from roof to roof (ROOF_BRIDGES): straight across one street, two
+ * tiles wide, from a walkable roof's edge on one side to another's on the
+ * other, over the pavement and road at each roof's own height, sloping evenly
+ * between them where they differ (at most a step a tile). The two roofs become
+ * one layer: the far roof's tiles, landings, flights and ladders take the near
+ * one's id. The deck tiles are walkable on top for that layer and underneath on
+ * the ground, as a footbridge's are. Runs after fillLevels, from its own random
+ * stream.
+ */
+export function addRoofBridges(map: GameMap, blocks: number): void {
+  if (!map.roof || !map.roofs || !map.level || !map.stair) return;
+  const want = blocks >= 9 ? Math.max(1, Math.floor(blocks / ROOF_BRIDGES.every)) : 0;
+  if (!want) return;
+  const rng = seedRng((map.seed ^ STREAM_SALTS.roofBridges) >>> 0);
+  const roof = map.roof;
+  const stair = map.stair;
+  const level = map.level;
+  const roofs = map.roofs;
+  const deck = map.deck ?? new Uint8Array(map.w * map.h);
+  const span = ROAD_WIDTH + 2; // pavement, road, pavement
+  const most = (span + 1) * STAIRS.step;
+  type Site = { vert: boolean; c: number; b: number };
+  const at = (vert: boolean, across: number, along: number): number => (vert ? along * map.w + across : across * map.w + along);
+  const len = (vert: boolean): number => (vert ? map.w : map.h);
+  const along = (vert: boolean): number => (vert ? map.h : map.w);
+  // a building's own roof tile at its full height
+  const top = (i: number): number => {
+    const id = roof[i];
+    return id && map.blocked[i] && !roofs[id - 1].walk && level[i] === roofs[id - 1].height ? id : 0;
+  };
+  const transit = [map.rail, map.skyway].filter((line): line is Transit => !!line);
+  const clear = (vert: boolean, c: number, b: number): boolean => {
+    if (transit.some((line) => line.vert === vert && line.road === c)) return false;
+    for (let l = b - 2; l <= b + 3; l++) {
+      if (l < 1 || l >= along(vert) - 1) return false;
+      for (let a = c - 1; a <= c + ROAD_WIDTH; a++) {
+        const i = at(vert, a, l);
+        if (roof[i] || stair[i] || deck[i]) return false;
+        const road = a >= c && a < c + ROAD_WIDTH;
+        // open underneath: no parked car, crate or wall under the deck
+        if (l >= b && l <= b + 1 && (map.blocked[i] || (road ? !isRoad(...((vert ? [a, l] : [l, a]) as [number, number]), map) : map.park && map.park[i]))) return false;
+      }
+    }
+    return true;
+  };
+  const sites: Site[] = [];
+  for (const vert of [true, false]) {
+    for (let c = ROAD_PERIOD; c + ROAD_WIDTH + 1 < len(vert) - 1; c += ROAD_PERIOD) {
+      for (let b = 1; b + 1 < along(vert) - 1; b++) {
+        const a0 = top(at(vert, c - 2, b));
+        const b0 = top(at(vert, c + ROAD_WIDTH + 1, b));
+        if (!a0 || !b0 || a0 === b0 || top(at(vert, c - 2, b + 1)) !== a0 || top(at(vert, c + ROAD_WIDTH + 1, b + 1)) !== b0) continue;
+        if (Math.abs(roofs[a0 - 1].height - roofs[b0 - 1].height) > most) continue;
+        if (clear(vert, c, b)) sites.push({ vert, c, b });
+      }
+    }
+  }
+  let made = 0;
+  while (made < want && sites.length) {
+    const { vert, c, b } = sites.splice(nextInt(rng, sites.length), 1)[0];
+    const near = roof[at(vert, c - 2, b)];
+    const far = roof[at(vert, c + ROAD_WIDTH + 1, b)];
+    // already one layer (an earlier bridge), or an earlier bridge too close
+    if (near === far || !clear(vert, c, b)) continue;
+    const from = level[at(vert, c - 2, b)];
+    const to = level[at(vert, c + ROAD_WIDTH + 1, b)];
+    for (let k = 1; k <= span; k++) {
+      for (const l of [b, b + 1]) {
+        const i = at(vert, c - 2 + k, l);
+        roof[i] = near;
+        deck[i] = 1;
+        level[i] = from + Math.round(((to - from) * k) / (span + 1));
+      }
+    }
+    // the far roof joins the near one's layer
+    for (let i = 0; i < roof.length; i++) {
+      if (roof[i] === far) roof[i] = near;
+      if (stair[i] === far) stair[i] = near;
+    }
+    const info = roofs[near - 1];
+    const gone = roofs[far - 1];
+    info.landings.push(...gone.landings);
+    if (gone.flights) info.flights = [...(info.flights ?? []), ...gone.flights];
+    roofs[far - 1] = { height: gone.height, landings: [], joined: near };
+    for (const other of roofs) if (other.joined === far) other.joined = near;
+    made++;
+  }
+  if (made && !map.deck) map.deck = deck;
 }

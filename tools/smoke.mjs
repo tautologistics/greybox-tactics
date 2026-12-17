@@ -586,7 +586,8 @@ st.stanceRow = w.document.querySelectorAll('[data-stance].on').length;
       await sleep(120);
       let tspot = null;
       for (let sy = 150; sy < 750 && !tspot; sy += 5)
-        for (let sx = 150; sx < 950 && !tspot; sx += 5) if (w.graybox.trainUnder(sx, sy)) tspot = [sx, sy];
+        // not where an agent stands on screen too: a tap there picks the agent first
+        for (let sx = 150; sx < 950 && !tspot; sx += 5) if (w.graybox.trainUnder(sx, sy) && w.graybox.pickAgent(sx, sy, 48) === null) tspot = [sx, sy];
       if (!tspot) errors.push('could not find the train on screen');
       else {
         ptr('pointerdown', canvas, tspot[0], tspot[1], { id: 46 }); ptr('pointerup', canvas, tspot[0], tspot[1], { id: 46 });

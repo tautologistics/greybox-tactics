@@ -101,6 +101,7 @@ Random numbers come from seeded generators (xoshiro128**, four 32-bit words of s
 | Map: roofs | seed XOR 0x700f5eed | which buildings get walkable roofs, and their stairs |
 | Map: footbridges | seed XOR 0x0b71d6e5 | footbridges |
 | Map: transit | seed XOR 0x07a1c0de | railway and expressway streets, and which platform side is built first |
+| Map: roof bridges | seed XOR 0x5b71d6e7 | which roof bridges are built |
 
 All of these are **hard-coded** `STREAM_SALTS` (src/sim/rng.ts): engine, they only keep the streams apart.
 
@@ -361,6 +362,7 @@ The same seed and size (and railway option) always make the same city.
 15. Low obstacles are marked.
 16. Walkable roofs and their stairs are chosen.
 17. The raised railway and expressway (with stations and pillars), then footbridges, are added.
+18. Each layer tile's floor height is filled in, then roof bridges are added (see Roof bridges).
 
 Unclear from the code: the comment at the top of mapGen.ts says "every step draws from its own seeded random stream; adding a step never moves the others". That holds for districts, merges, market lanes, landmarks, roofs, footbridges and transit, but steps 7 to 10 (lots, the civic square, parks, yards, stalls, clutter) all share one stream, so a change to any of them moves the rest.
 
@@ -491,14 +493,14 @@ Which buildings get a roof (after connectivity and low obstacles are known):
 5. One landing is picked at random from the candidates (sorted by tile index). A building of 80 tiles or more also gets a second landing at the candidate farthest from the first, if that is at least 6 tiles away.
 6. Each landing then becomes a **stair flight** where one fits, else it stays a **ladder** (a one-tile climb). A flight needs height / 0.6 m treads, rounded up, less one (a 5 m roof takes 8); a roof needing more than 16 keeps a ladder (**fixed** `STAIRS.rise` 6 dm and `STAIRS.most` 16, themes/starter/content/world.ts). The flight's top tread is a candidate from step 4: the one nearest the picked landing (by steps along the grid, then tile index) for which a flight fits. From it the treads run round the ring of tiles just outside the building's bounding box, one way or the other (clockwise tried first), turning its corners, and end at a foot tile. Every tread must be open, not street, not park, not touching a landing, against the building (beside or diagonal to one of its tiles), open on the side away from it, and must not split the open ground round it in two (the open tiles beside it must still join up through the tiles round it). The foot must be open, not street, not park and not touching a landing. Nothing here draws on the random stream, so which buildings get roofs is unchanged.
 7. A flight's treads become blocked tiles of the roof's layer, tread k (1 at the bottom) standing at height x k / (treads + 1), so each is at most 0.6 m above the one below and the top one at most 0.6 m below the roof. Treads up to 1.6 m are low obstacles, taller ones opaque. The foot becomes the landing (on the ground, walkable on both levels) in place of the picked spot. Over 5 seeds of 192 m cities (346 building stairs), 62% are flights.
-8. A landing with no flight is climbed in place: a **ladder** on a roof under 9 m, a **fire escape** on one of 9 m or more (**fixed** `LADDERS.escapeFrom` 90 dm, themes/starter/content/world.ts). Over the same 5 seeds that is 37 ladders and 96 fire escapes. Footbridge and platform stairs are neither.
+8. A landing with no flight is climbed in place: a **ladder** to a roof under 9 m, a **fire escape** to one of 9 m or more (**fixed** `LADDERS.escapeFrom` 90 dm, themes/starter/content/world.ts). Over the same 5 seeds that is 37 ladders and 96 fire escapes. Footbridge and platform stairs are neither.
 
 A podium tower gets no roof, because the podium surrounds it and leaves no open ground beside it.
 
 The level rules:
 
 - On the ground (level 0), a tile is walkable when it is not blocked.
-- On a roof layer, a tile is walkable only if it is that roof's tile (its treads included) or one of its landings. A landing is an ordinary ground tile that is walkable on both levels; that is how units go up and down.
+- On a roof layer, a tile is walkable only if it is that roof's tile (its treads and any roof bridge's deck included) or one of its landings. A landing is an ordinary ground tile that is walkable on both levels; that is how units go up and down.
 - Floors vary by tile: each tile of a layer has its own floor height (a roof's top, a tread, a deck; a flight's foot is at ground level, a ladder's landing at the roof's). A walker steps from one tile to the next on its level only if the floor changes by at most 0.8 m (**fixed** `STAIRS.step` 8 dm, themes/starter/content/world.ts); a bigger change is a wall to it, in route search, route smoothing and every move (a body overlapping a tile more than a step above or below the floor at its centre is not free there). So a flight is walked tread by tread, and only the top tread steps onto the roof.
 - A footbridge or platform's deck tiles over the street are not blocked, so they are walkable on the ground (under the deck) and on the layer (on top).
 - A goal point is on a layer if its tile is blocked or a deck tile and has a layer id; otherwise it is on the ground. So an order on a roof or a deck means "go up there".
@@ -528,6 +530,21 @@ A few short bridges cross a street between two buildings that face each other.
 Why: Chris wanted "short straight connectors between buildings immediately opposite each other with opposing faces" (decisions 2026-12-13, Footbridges redone). The rule "every walkway crosses a street" and the removal of the long walkway along a street come from decisions 2026-12-13, Long walkway removed again: walkways should go over a street, "a good indicator whether you have a valid or a reasonable building connector".
 
 Code: src/sim/mapRaised.ts (addWalkways: face, fits, build).
+
+## Roof bridges
+
+Bridges from one walkable roof to another across a street, at the roofs' own heights.
+
+- Number: floor(blocks / 12), at least 1 on a city of 9 or more blocks (**fixed** `ROOF_BRIDGES.every` 12, themes/starter/content/world.ts). Fewer are built when fewer spots fit; over 8 seeds of 192 m cities, 1 to 5 each.
+- Candidate spots: on every street except the first on each axis, at every position along it, the tile just beyond the sidewalk on each side, for 2 tiles along, must be a building roof tile (not a footbridge or platform, not a stair tread) of two different walkable roofs, standing at its roof's full height, and the two heights may differ by at most 9 steps (7.2 m: 9 x `STAIRS.step`). The street must not carry the railway or expressway. From 2 tiles before to 3 tiles after the spot along the street, the sidewalks and road must have no roof, deck, landing or stair; and for the 2 tiles of the bridge, nothing under it may be blocked (a parked car, crate or wall), in a park, or (on the road) not street.
+- Shape: a deck 2 tiles wide and 8 long (sidewalk, 6 road tiles, sidewalk) from one roof edge to the other. Deck tile k (1 to 8 from the near side) stands at near + (far - near) x k / 9, rounded, so it slopes evenly and each tile is within a step of the next. The deck tiles are not blocked: walkable underneath on the ground, and on top on the bridge's layer, like a footbridge's.
+- Random spots are tried until enough bridges are built. A spot is skipped if the two roofs are already one layer (through an earlier bridge) or an earlier bridge now touches its clearance.
+- The far roof joins the near one's layer: every tile, stair tread and landing of the far roof takes the near roof's id, its landings, flights, ladders and fire escapes move to the near roof, and the far roof's own entry is left empty, marked joined. So both buildings and the bridge are one walkable surface, reached by either building's stairs.
+- Lookouts and other roof rules see the joined layer as one roof, with the near roof's height as its height.
+
+Why: Chris, 2026-12-17: "We already have bridges between buildings, but they're just at the ground level, one level up. Honestly, they could be at any level." Joining the two roofs into one layer with per-tile floors keeps the two-plane route search unchanged.
+
+Code: src/sim/mapRoofs.ts (addRoofBridges), src/sim/mapGen.ts (generateMap).
 
 ## Raised railway and expressway
 

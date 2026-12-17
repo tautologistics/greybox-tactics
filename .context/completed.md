@@ -264,3 +264,4 @@
 - 2026-12-17 Theme split phase 8: behaviour stays in the engine (Chris); city generation heights and recipes moved to the theme (CITY_HEIGHTS, CITY_RECIPES); rules chapter 1 marks updated.
 - 2026-12-17 Real stairs: per-tile floor heights and the 0.8 m step rule; 62% of building stairs are now flights of treads along the wall (drawn with half-steps, posts and a rail), the rest stay ladders; plan for climbing and terrain written.
 - 2026-12-17 Ladders and fire escapes: climbed in place at 1 m/s and 2 m/s, no shooting while climbing, drawn on the wall.
+- 2026-12-17 Roof bridges: decks from roof to roof across a street at the roofs' heights, sloped where they differ; the two roofs become one layer.

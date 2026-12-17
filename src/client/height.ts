@@ -17,7 +17,7 @@ export function roofTop(map: GameMap, x: number, z: number): number {
 
 /** A ladder: a one-tile climb, its landing standing at its layer's full height. */
 function isLadder(map: GameMap, i: number, layer: number): boolean {
-  return !!map.stair && map.stair[i] === layer && !map.roof![i] && floorAt(map, layer, i % map.w, Math.floor(i / map.w)) === layerHeight(map, layer);
+  return !!map.stair && map.stair[i] === layer && !map.roof![i] && (!!(map.ladder && map.ladder[i]) || floorAt(map, layer, i % map.w, Math.floor(i / map.w)) === layerHeight(map, layer));
 }
 
 /** On `layer` at tile (tx, ty): its floor there, and the floor a step away is
@@ -67,7 +67,7 @@ export function standY(map: GameMap, layer: number, x: number, y: number): numbe
   if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) return deckHeight;
   const i = ty * map.w + tx;
   // a building's ladder or fire escape: climbed in place (unitY), so off it a unit is at the top
-  if (map.ladder && map.ladder[i] && map.stair[i] === layer && !map.roof[i]) return deckHeight;
+  if (map.ladder && map.ladder[i] && map.stair[i] === layer && !map.roof[i]) return floorAt(map, layer, tx, ty) / 10;
   if (isLadder(map, i, layer)) return deckHeight * stairFrac(map, i, layer, x, y);
   return map.level ? easedFloor(map, layer, x, y) : deckHeight;
 }
@@ -92,7 +92,7 @@ export function routeY(map: GameMap, x: number, y: number, prevRoof: number, nex
   const roof = map.roof[i];
   if (roof && (map.blocked[i] || (map.deck && map.deck[i]))) return floorAt(map, roof, tx, ty) / 10;
   const stair = map.stair[i];
-  if (stair && (stair === prevRoof || stair === nextRoof) && isLadder(map, i, stair)) return layerHeight(map, stair) / 20;
+  if (stair && (stair === prevRoof || stair === nextRoof) && isLadder(map, i, stair)) return floorAt(map, stair, tx, ty) / 20;
   return floorAt(map, 0, tx, ty) / 10;
 }
 

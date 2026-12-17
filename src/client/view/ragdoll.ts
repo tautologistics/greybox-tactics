@@ -16,7 +16,7 @@
 // small step, and cheap for the 19 points of a figure. View only.
 
 import * as THREE from 'three';
-import { type GameMap, layerHeight } from '../../sim/index.ts';
+import { floorAt, type GameMap } from '../../sim/index.ts';
 import { BODY, type Skeleton } from '../animLab/figure.ts';
 
 /** The solid on the 1 m tile under a point (x, z in metres): the height of its
@@ -34,7 +34,7 @@ export function mapSolids(map: GameMap): SolidAt {
     if (tx < 0 || tz < 0 || tx >= map.w || tz >= map.h) return 0;
     const i = tz * map.w + tx;
     if (map.blocked[i]) return map.height[i] / 10;
-    if (map.deck && map.deck[i] && map.roof && map.roof[i]) return -layerHeight(map, map.roof[i]) / 10;
+    if (map.deck && map.deck[i] && map.roof && map.roof[i]) return -floorAt(map, map.roof[i], i % map.w, Math.floor(i / map.w)) / 10;
     return 0;
   };
 }

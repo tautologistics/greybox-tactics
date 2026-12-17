@@ -134,6 +134,9 @@ export interface RoofInfo {
   flights?: number[][];
   /** A raised walkway or footbridge, not a building's roof. */
   walk?: boolean;
+  /** Joined by a roof bridge to this roof id, whose layer its tiles, stairs
+   *  and landings now belong to; it has none of its own. */
+  joined?: number;
   /** A railway station's platform (also a walkway). */
   station?: boolean;
 }
@@ -196,7 +199,8 @@ export function topAt(map: GameMap, i: number): number {
 export function climbTicks(map: GameMap, i: number): number {
   const kind = map.ladder ? map.ladder[i] : 0;
   if (!kind || !map.stair || !map.roofs) return 0;
-  const height = map.roofs[map.stair[i] - 1].height - (map.ground ? map.ground[i] : 0);
+  const top = map.level ? map.level[i] : map.roofs[map.stair[i] - 1].height;
+  const height = top - (map.ground ? map.ground[i] : 0);
   return Math.max(1, Math.ceil((height * (kind === 2 ? LADDERS.escapePerMetre : LADDERS.ladderPerMetre)) / 10));
 }
 

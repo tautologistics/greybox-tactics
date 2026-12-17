@@ -92,7 +92,7 @@ Plan: /mnt/project-files/cyberpunk-tactics-plans/climbing-and-terrain.md.
 2. ~~Real stairs: flights along the wall, drawn as treads with a rail~~ done 2026-12-17.
 3. ~~Ladders (slow climb, no shooting on them, drawn as ladders) and fire escapes.~~ done 2026-12-17.
    Open: two units on one ladder overlap (no queue); a fire escape is climbed in place like a fast ladder, not stood on at a middle platform.
-4. Bridges between roofs at any height.
+4. ~~Bridges between roofs at any height.~~ done 2026-12-17 (roof bridges; footbridges kept).
 5. A raised quarter (one per city of 192 m and up, 6 m higher, retaining
    wall, road ramps, public stairs, grass and brush as half cover). Client work:
    ground picking, buildings and cars drawn from the ground height, minimap,

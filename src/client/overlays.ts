@@ -45,7 +45,7 @@ export function skylineNear(x: number, z: number): number {
     for (let ty = 0; ty < map.h; ty++) {
       for (let tx = 0; tx < map.w; tx++) {
         const i = ty * map.w + tx;
-        const height = map.blocked[i] ? (map.height[i] || 10) / 10 : map.deck && map.deck[i] ? deckH : 0;
+        const height = map.blocked[i] ? (map.height[i] || 10) / 10 : map.deck && map.deck[i] ? Math.max(deckH, (map.level ? map.level[i] : 0) / 10 + 1.2) : 0;
         const cell = Math.floor(ty / SKY_CELL) * nx + Math.floor(tx / SKY_CELL);
         if (height > top[cell]) top[cell] = height;
       }

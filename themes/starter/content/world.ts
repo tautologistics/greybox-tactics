@@ -57,6 +57,12 @@ export const WALK_MIN_WALL = 60;
 
 export const BRIDGE_EVERY = 20;
 
+/** Bridges from roof to roof across a street, at the roofs' own heights: one
+ *  for every `every` city blocks (on cities of 9 blocks or more), between two
+ *  walkable roofs that face each other across a street. A bridge between
+ *  roofs of different heights slopes, never more than a step a tile. */
+export const ROOF_BRIDGES = { every: 12 };
+
 /** Raised railway and expressway: deck heights (decimetres), the fewest blocks
  *  a city needs to get them, and a pillar every this many tiles. */
 export const RAIL_HEIGHT = 60;
