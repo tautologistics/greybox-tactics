@@ -177,7 +177,7 @@ function closeFight(world: World, unit: Unit): boolean {
   // a dead attack target is cleared up first (the focus branch does it)
   if (unit.focus && !(unitById(world, unit.focus)?.hp ?? 0)) return false;
   const target = unitById(world, unit.target);
-  if (!target || target.hp <= 0 || dist(unit.x, unit.y, target.x, target.y) > THREAT.close || !canHit(world, unit, target)) return false;
+  if (!target || target.hp <= 0 || dist(unit.x, unit.y, target.x, target.y) > THREAT.stand || !canHit(world, unit, target)) return false;
   if (unit.chasing) {
     if (unit.moving) stopHere(unit);
     unit.chasing = 0;

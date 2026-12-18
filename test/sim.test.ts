@@ -938,7 +938,7 @@ describe('police', () => {
     b.y = tileCenter(15);
     a.hp = a.maxHp = b.hp = b.maxHp = 100000;
     // b holds its fire: shooting at the officer from close by would make it
-    // the officer's first target (a close threat comes first)
+    // the officer's first target (nearness raises its threat)
     b.stance = 0;
     issue(w, { t: 'spawn', kind: POLICE, x: tileCenter(15), y: tileCenter(10) });
     const c = w.units[2];

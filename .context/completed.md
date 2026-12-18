@@ -268,4 +268,4 @@
 - 2026-12-18 Fire escapes rebuilt: a drop ladder then zigzag flights along the wall, 4 to 5 m wide with platforms to turn on; the figure climbs the ladder and walks the flights; agents can be sent to stand on a platform (tap it) and fight from there.
 - 2026-12-18 Roof bridge decks meet the roof edge (deck tile k at near + (far - near)(k - 1/2)/8).
 - 2026-12-18 Tripwires plant on a bridge's rails and sides, on the deck's level, and trip only people on that level.
-- 2026-12-18 A close enemy (within 4 m, in a fight, with a clear shot) is the target first, over an attack order; agents stand and fight it instead of walking past (no shoving dance).
+- 2026-12-18 Nearness raises an enemy's threat in the target score (up to 4 times at point blank, from 10 m in), so a close enemy usually comes first, also over an attack order; agents stand and fight an enemy within 4 m instead of walking past (no shoving dance).

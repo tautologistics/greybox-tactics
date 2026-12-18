@@ -59,20 +59,20 @@ export function pickTarget(world: World, unit: Unit): Unit | null {
     if (unit.duty !== DUTY_GUARD) return null;
     zoneOnly = true;
   }
-  // an armed enemy right up close with a clear shot: deal with it first, even
-  // over an attack order (Chris, 2026-12-18: "If something gets really close
-  // and has a shot on you, that has to become the most immediate threat");
-  // covert agents still hold fire
-  if (unit.kind !== AGENT || STANCES[unit.stance].fireAtWill) {
-    const near = closeThreat(world, unit);
-    if (near) {
-      if (near.id !== unit.target) unit.picked = world.tick;
-      return near;
-    }
-  }
   if (unit.focus) {
     const other = unitById(world, unit.focus);
-    if (other && canHit(world, unit, other)) return other;
+    if (other && canHit(world, unit, other)) {
+      // the order holds unless an enemy close by outweighs it (Chris,
+      // 2026-12-18: nearness is part of the calculation, not a hard rule);
+      // Covert fires at the ordered target only
+      if (unit.kind === AGENT && !STANCES[unit.stance].fireAtWill) return other;
+      const rival = nearRival(world, unit, other);
+      if (rival) {
+        if (rival.id !== unit.target) unit.picked = world.tick;
+        return rival;
+      }
+      return other;
+    }
     // covert with an attack order: the order is the only licence to fire, so
     // while the ordered target can't be hit, nobody else gets shot either
     if (unit.kind === AGENT && !STANCES[unit.stance].fireAtWill) return null;
@@ -91,7 +91,7 @@ export function pickTarget(world: World, unit: Unit): Unit | null {
     if (target.hp <= 0 || !isEnemy(world, unit, target) || (zoneOnly && !inZone(unit, target))) continue;
     const distance = dist(unit.x, unit.y, target.x, target.y);
     if (distance > rangeAt(world, unit, target, range) || !fireClear(world, unit, target) || !seesToShoot(world, unit, target, distance)) continue;
-    const score = tactics * threatPosedBy(target, unit) - idiv((100 - tactics) * distance, 10);
+    const score = targetScore(tactics, target, unit, distance);
     if (score > bs) {
       best = target;
       bs = score;
@@ -100,24 +100,41 @@ export function pickTarget(world: World, unit: Unit): Unit | null {
   return best;
 }
 
-/** The nearest armed enemy within THREAT.close that is in a fight (has a
- *  target), would shoot this unit and has a clear line of fire with it, or null. */
-export function closeThreat(world: World, unit: Unit): Unit | null {
-  if (THREAT.close <= 0 || unit.weapon < 0) return null;
+/** A candidate's score: tactics x threat (nearness included) less
+ *  (100 - tactics) x distance (mm) / 10. */
+function targetScore(tactics: number, target: Unit, unit: Unit, distance: number): number {
+  return tactics * nearThreat(threatPosedBy(target, unit), distance) - idiv((100 - tactics) * distance, 10);
+}
+
+/** Threat raised for nearness: within THREAT.near mm it grows steadily, up to
+ *  1 + THREAT.nearMul times at point blank. Someone close is harder to miss,
+ *  and harder for them to miss you. */
+export function nearThreat(threat: number, distance: number): number {
+  if (distance >= THREAT.near) return threat;
+  return threat + idiv(threat * THREAT.nearMul * (THREAT.near - distance), THREAT.near);
+}
+
+/** While an attack order's target can be hit: an enemy within THREAT.near
+ *  that the unit could shoot now whose score beats the ordered target's, with
+ *  the order adding THREAT.order % to that target's threat. Null if none. */
+function nearRival(world: World, unit: Unit, ordered: Unit): Unit | null {
+  const tactics = typeOf(unit.kind).tactics;
+  const od = dist(unit.x, unit.y, ordered.x, ordered.y);
+  let bs = tactics * nearThreat(idiv(threatPosedBy(ordered, unit) * (100 + THREAT.order), 100), od) - idiv((100 - tactics) * od, 10);
   let best: Unit | null = null;
-  let bestD = THREAT.close + 1;
-  for (const other of world.units) {
-    if (other === unit || other.hp <= 0 || other.weapon < 0 || other.ride) continue;
-    const dx = other.x - unit.x;
-    const dy = other.y - unit.y;
-    if (dx > bestD || dx < -bestD || dy > bestD || dy < -bestD) continue;
-    // it is in a fight and would shoot this unit: someone standing by, or
-    // holding fire, is no reason to drop everything
-    if (!other.target || !isEnemy(world, unit, other) || !isEnemy(world, other, unit)) continue;
-    const d = dist(unit.x, unit.y, other.x, other.y);
-    if (d >= bestD || !fireClear(world, unit, other)) continue;
-    best = other;
-    bestD = d;
+  const range = longestReach(unit);
+  for (const target of world.units) {
+    if (target === ordered || target.hp <= 0) continue;
+    const dx = target.x - unit.x;
+    const dy = target.y - unit.y;
+    if (dx > THREAT.near || dx < -THREAT.near || dy > THREAT.near || dy < -THREAT.near) continue;
+    const distance = dist(unit.x, unit.y, target.x, target.y);
+    if (distance >= THREAT.near || !isEnemy(world, unit, target) || distance > rangeAt(world, unit, target, range) || !fireClear(world, unit, target) || !seesToShoot(world, unit, target, distance)) continue;
+    const score = targetScore(tactics, target, unit, distance);
+    if (score > bs) {
+      best = target;
+      bs = score;
+    }
   }
   return best;
 }

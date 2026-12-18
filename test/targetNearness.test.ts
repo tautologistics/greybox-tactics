@@ -2,20 +2,46 @@
 import { describe, expect, it } from 'vitest';
 import { AGENT, HOSTILE, createWorld, issue, step } from '../src/sim/index.ts';
 import { addUnit } from '../src/sim/spawning.ts';
+import { nearThreat } from '../src/sim/fighting.ts';
+import { THREAT } from '../themes/starter/content/combat.ts';
 
-function setup(stance: number, attack: boolean) {
+function setup(stance: number, attack: boolean, nearAt = 2000) {
   const w = createWorld({ seed: 2, size: 128, civilians: 0, hostiles: 0, police: false, incidents: false, traffic: 0, mission: false });
   const agents = w.units.filter((u) => u.kind === AGENT);
   const a = agents[0];
   for (const o of agents.slice(1)) o.hp = 0;
   a.stance = stance;
-  const near = addUnit(w, HOSTILE, a.x + 2000, a.y);
+  const near = addUnit(w, HOSTILE, a.x + nearAt, a.y);
   const far = addUnit(w, HOSTILE, a.x + 16000, a.y);
   near.alert = 1;
   far.alert = 1;
   if (attack) issue(w, { t: 'attack', ids: [a.id], target: far.id });
   return { w, a, near, far };
 }
+
+describe('nearness in the target score', () => {
+  it('raises threat steadily inside THREAT.near and not beyond', () => {
+    expect(nearThreat(3000, THREAT.near)).toBe(3000);
+    expect(nearThreat(3000, THREAT.near + 5000)).toBe(3000);
+    expect(nearThreat(3000, 0)).toBe(3000 * (1 + THREAT.nearMul));
+    let last = Infinity;
+    for (let d = 0; d <= THREAT.near; d += 500) {
+      const t = nearThreat(3000, d);
+      expect(t).toBeLessThanOrEqual(last);
+      last = t;
+    }
+  });
+
+  it('an enemy beyond THREAT.near never takes over from an attack order', () => {
+    const { w, a, near, far } = setup(1, true, THREAT.near + 2000);
+    let stolen = false;
+    for (let i = 0; i < 60; i++) {
+      step(w);
+      if (a.target === near.id && far.hp > 0) stolen = true;
+    }
+    expect(stolen).toBe(false);
+  });
+});
 
 describe('a close enemy with a shot comes first', () => {
   for (const stance of [1, 2]) {
