@@ -4,7 +4,7 @@ Phase 1 of the engine/theme split (plan: engine-theme-split.md in the project fi
 
 Rule of thumb used: units of measure, the clock, the grid and per-tick work budgets are engine. Every design number (speeds, ranges, damage, timers, odds, counts, names, colours) is theme.
 
-## Content, animation and look values (themes/starter/content, themes/starter/animation, themes/starter/look): 166 exports, 1498 numbers
+## Content, animation and look values (themes/starter/content, themes/starter/animation, themes/starter/look): 166 exports, 1506 numbers
 
 165 theme, 1 engine. The engine has no values of its own: the build loads a theme, the starter by default. The ones tagged engine are candidates to move back into engine code.
 
@@ -78,7 +78,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `SWITCH_TICKS` | themes/starter/content/combat.ts | number | 1 | theme |
 | `TAKE_COVER` | themes/starter/content/combat.ts | 14 fields | 14 | theme |
 | `TARGET_HP_PCT` | themes/starter/content/combat.ts | number | 1 | theme |
-| `THREAT` | themes/starter/content/combat.ts | 5 fields | 5 | theme |
+| `THREAT` | themes/starter/content/combat.ts | 6 fields | 6 | theme |
 | `TOPUP_AFTER` | themes/starter/content/combat.ts | number | 1 | theme |
 | `TRIP` | themes/starter/content/combat.ts | 14 fields | 14 | theme |
 | `TRIP_EDGE` | themes/starter/content/combat.ts | number | 1 | theme |
@@ -122,7 +122,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `CITY_RECIPES` | themes/starter/content/world.ts | 8 fields | 41 | theme |
 | `DISTRICT_BLOCKS` | themes/starter/content/world.ts | number | 1 | theme |
 | `DISTRICT_MAX` | themes/starter/content/world.ts | number | 1 | theme |
-| `LADDERS` | themes/starter/content/world.ts | 3 fields | 3 | theme |
+| `LADDERS` | themes/starter/content/world.ts | 10 fields | 10 | theme |
 | `LANDMARK_BLOCKS` | themes/starter/content/world.ts | number | 1 | theme |
 | `LOTS` | themes/starter/content/world.ts | list of 4 | 36 | theme |
 | `LOW_MAX` | themes/starter/content/world.ts | number | 1 | theme |
@@ -177,9 +177,9 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `CAR_COLOURS` | themes/starter/look/vehicles.ts | 10 fields | 22 | theme |
 | `TRAIN_COLOURS` | themes/starter/look/vehicles.ts | 6 fields | 6 | theme |
 
-## Hard-coded and fixed values in the rules book: 327 marks
+## Hard-coded and fixed values in the rules book: 330 marks
 
-268 theme, 59 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
+271 theme, 59 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
 
 | Chapter | Line | Mark | Names | Where | Rule (start of sentence) | Tag |
 |---|---|---|---|---|---|---|
@@ -215,19 +215,20 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 01-world | 491 | fixed | `ROOF_ACCESS_PCT` | - | It then has a 44% chance ( | theme |
 | 01-world | 494 | fixed | `STAIRS.rise`, `STAIRS.most` | - | A flight needs height / 0.6 m treads, rounded up, less one (a 5 m roof takes 8); a roof needing more than 16 keeps a ladder ( | theme |
 | 01-world | 496 | fixed | `LADDERS.escapeFrom` | - | A landing with no flight is climbed in place: a **ladder** to a roof under 9 m, a **fire escape** to one of 9 m or more ( | theme |
-| 01-world | 504 | fixed | `STAIRS.step` | - | A walker steps from one tile to the next on its level only if the floor changes by at most 0.8 m ( | theme |
-| 01-world | 508 | fixed | - | - | **Climbing**: when a unit's level changes on a ladder or fire escape landing (which happens once it has reached the landing's waypoint), it climbs ... | theme |
-| 01-world | 522 | fixed | `BRIDGE_EVERY` | - | Number: floor(blocks / 20), at least 1 on a city of 9 or more blocks ( | theme |
-| 01-world | 523 | fixed | `WALK_MIN_WALL` | - | Candidate spots: on every street except the first on each axis, at every position along each block's stretch (kept 3 tiles from the crossings), the... | theme |
-| 01-world | 524 | fixed | `WALK_HEIGHT` | - | Deck height: 1.5 m under the lower wall, but no more than 5 m ( | theme |
-| 01-world | 538 | fixed | `ROOF_BRIDGES.every` | - | Number: floor(blocks / 12), at least 1 on a city of 9 or more blocks ( | theme |
-| 01-world | 551 | fixed | `TRANSIT_MIN` | - | Cities of 20 blocks or more ( | theme |
-| 01-world | 554 | fixed | `RAIL_HEIGHT`, `SKYWAY_HEIGHT` | - | **Heights**: railway 6 m, expressway 9 m ( | theme |
-| 01-world | 556 | fixed | `PILLAR_EVERY` | - | A pillar is blocked and opaque, as tall as its line ( | theme |
-| 01-world | 585 | fixed | `VIEW_TILES` | - | How far: each agent sees a disc of 28 tiles (28 m) radius ( | theme |
-| 01-world | 588 | fixed | `STAT_EFFECT.sight` | - | **Eyesight**: 2 tiles per point of the agent's sight stat above 3, or minus 2 per point below ( | theme |
-| 01-world | 629 | fixed | `HEIGHT.eye` | - | **Either end raised**: the line rises or falls from one eye height to the other (eye height is 1.7 m above each unit's floor, | theme |
-| 01-world | 633 | fixed | `HEIGHT.eye` | - | vision.ts reads the eye height as `EYE`, which is | theme |
+| 01-world | 497 | fixed | `LADDERS` | - | Each fire escape is then laid out against the building, once roof bridges are placed (src/sim/mapEscapes.ts, layEscapes; all numbers | theme |
+| 01-world | 509 | fixed | `STAIRS.step` | - | A walker steps from one tile to the next on its level only if the floor changes by at most 0.8 m ( | theme |
+| 01-world | 513 | fixed | - | - | A fire escape takes its drop ladder at that rate, then for each flight 6 ticks to turn on the platform (`LADDERS.turnTicks`) and its rise (m) x `LA... | theme |
+| 01-world | 529 | fixed | `BRIDGE_EVERY` | - | Number: floor(blocks / 20), at least 1 on a city of 9 or more blocks ( | theme |
+| 01-world | 530 | fixed | `WALK_MIN_WALL` | - | Candidate spots: on every street except the first on each axis, at every position along each block's stretch (kept 3 tiles from the crossings), the... | theme |
+| 01-world | 531 | fixed | `WALK_HEIGHT` | - | Deck height: 1.5 m under the lower wall, but no more than 5 m ( | theme |
+| 01-world | 545 | fixed | `ROOF_BRIDGES.every` | - | Number: floor(blocks / 12), at least 1 on a city of 9 or more blocks ( | theme |
+| 01-world | 558 | fixed | `TRANSIT_MIN` | - | Cities of 20 blocks or more ( | theme |
+| 01-world | 561 | fixed | `RAIL_HEIGHT`, `SKYWAY_HEIGHT` | - | **Heights**: railway 6 m, expressway 9 m ( | theme |
+| 01-world | 563 | fixed | `PILLAR_EVERY` | - | A pillar is blocked and opaque, as tall as its line ( | theme |
+| 01-world | 592 | fixed | `VIEW_TILES` | - | How far: each agent sees a disc of 28 tiles (28 m) radius ( | theme |
+| 01-world | 595 | fixed | `STAT_EFFECT.sight` | - | **Eyesight**: 2 tiles per point of the agent's sight stat above 3, or minus 2 per point below ( | theme |
+| 01-world | 636 | fixed | `HEIGHT.eye` | - | **Either end raised**: the line rises or falls from one eye height to the other (eye height is 1.7 m above each unit's floor, | theme |
+| 01-world | 640 | fixed | `HEIGHT.eye` | - | vision.ts reads the eye height as `EYE`, which is | theme |
 | 02-agents | 13 | fixed | `STAT_EFFECT.aim` | - | / Aim / hit chance with every weapon (see chapter 3) / 5 points / | theme |
 | 02-agents | 14 | fixed | `STAT_EFFECT.speed` | - | / Speed / running speed / 8 % / | theme |
 | 02-agents | 15 | fixed | `STAT_EFFECT.sight` | - | / Sight / view radius for fog of war (tiles) and noticing range for the squad's own sight checks (metres) / 2 tiles / 2 m / | theme |
@@ -271,84 +272,86 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 02-agents | 358 | fixed | `PICKUP_REACH` | - | Each tick, after combat, for each living agent on foot, every gun within 1.2 m ( | theme |
 | 02-agents | 373 | fixed | `LOOT_PICK` | - | Suitability, in order of weight: the gun fills a range band the agent has nothing in (under 13 m, 13 to 25 m, over 25 m of range), then long guns t... | theme |
 | 02-agents | 397 | hard-coded | `ONCE_A_SECOND`, `TWICE_A_SECOND` | src/sim/unit.ts | Several steps only run on the agent's own staggered slot: "once a second" means when (tick + agent id) is a multiple of 20, "twice a second" a mult... | engine |
-| 02-agents | 425 | fixed | `SPOT_TAKEN` | - | A spot counts as taken if any other living non-civilian stands within 0.8 m of it, or is walking to a goal within 0.8 m of it ( | theme |
-| 02-agents | 429 | fixed | `COVER_SEEK_TILES` | - | Looks at every walkable tile within 4 tiles each way ( | theme |
-| 02-agents | 443 | fixed | `ADVANCE_TILES` | - | Looks at every walkable tile within 6 tiles each way ( | theme |
+| 02-agents | 405 | fixed | `THREAT.close` | - | A close fight: its current target is alive, is not its attack target, is within 4 m ( | theme |
+| 02-agents | 426 | fixed | `SPOT_TAKEN` | - | A spot counts as taken if any other living non-civilian stands within 0.8 m of it, or is walking to a goal within 0.8 m of it ( | theme |
+| 02-agents | 430 | fixed | `COVER_SEEK_TILES` | - | Looks at every walkable tile within 4 tiles each way ( | theme |
+| 02-agents | 444 | fixed | `ADVANCE_TILES` | - | Looks at every walkable tile within 6 tiles each way ( | theme |
 | 03-combat | 13 | hard-coded | `SHOT_KEEP` | src/sim/fighting.ts | Shot records older than 6 ticks (0.3 s) are dropped ( | engine |
 | 03-combat | 18 | hard-coded | `TOPUP_LOOK_EVERY` | src/sim/fighting.ts | If the unit is reloading a gun that is not the one in hand (a top-up of a spare), then every 10 ticks (on ticks where tick + unit id is a multiple ... | engine |
 | 03-combat | 81 | fixed | `STANCES.fireAtWill` | - | An agent with no attack order whose stance does not fire at will (Covert; | theme |
-| 03-combat | 85 | fixed | `REPICK_TICKS` | - | Sticky target: if the unit already has a target and can still hit it, it keeps it until 20 ticks (1 s) have passed since it last chose from scratch ( | theme |
-| 03-combat | 100 | fixed | `THREAT` | - | `threat` is how dangerous the candidate is to the shooter ( | theme |
-| 03-combat | 129 | fixed | `HEIGHT.fire` | - | A shot is a straight line from the shooter's gun to the target's chest: from each unit's exact position (mm), at its floor height plus 1.4 m ( | theme |
-| 03-combat | 131 | fixed | `TRAIN.carLength` | - | A carriage's body is a box 8.4 m long ( | theme |
-| 03-combat | 131 | fixed | `TRAIN.carWidth` | - | A carriage's body is a box 8.4 m long (**fixed** `TRAIN.carLength` (themes/starter/content/world.ts)) and 2.6 m wide ( | theme |
-| 03-combat | 131 | fixed | `RAIL_HEIGHT` | - | A carriage's body is a box 8.4 m long (**fixed** `TRAIN.carLength` (themes/starter/content/world.ts)) and 2.6 m wide (**fixed** `TRAIN.carWidth` (t... | theme |
-| 03-combat | 131 | fixed | `TRAIN.carHeight` | - | A carriage's body is a box 8.4 m long (**fixed** `TRAIN.carLength` (themes/starter/content/world.ts)) and 2.6 m wide (**fixed** `TRAIN.carWidth` (t... | theme |
-| 03-combat | 134 | fixed | `OVER_NEAR` | - | a low obstacle (crate, low wall, planter, parked car; `map.low`): the same, except that low obstacles within 2 tiles of either end's tile, diagonal... | theme |
-| 03-combat | 135 | fixed | `HEIGHT.deck` | - | a raised walkway's deck: if the line passes through the deck, taken as the 0.4 m ( | theme |
-| 03-combat | 139 | fixed | `HEIGHT.lean` | - | If the straight line is blocked and both units are on the ground (not on a roof or walkway, not on a train; riders in a car count as on the ground)... | theme |
-| 03-combat | 174 | fixed | `POINT_BLANK` | - | If the shooter is within one tile of the target (the 8 tiles around it, or the same tile), there is no cover ( | theme |
-| 03-combat | 181 | fixed | `COVER_PENALTY` | - | Cover penalty to the shooter's hit chance ( | theme |
-| 03-combat | 201 | fixed | `TAKE_COVER.held` | - | a tile where another fighter (not one of this order's agents) stands or is heading, within 0.8 m ( | theme |
-| 03-combat | 210 | fixed | `TAKE_COVER.tries` | - | Of the best 8 ( | theme |
-| 03-combat | 225 | fixed | `MOVING_TARGET` | - | Subtract 5 if the target is moving ( | theme |
-| 03-combat | 226 | fixed | `CLOSE_RANGE` | - | Guns with a close-range penalty (only the long rifle): inside 10 m ( | theme |
-| 03-combat | 229 | fixed | `STAT_EFFECT.aim` | - | Add 5 points per point of the agent's aim stat above 3, or subtract per point below ( | theme |
-| 03-combat | 232 | fixed | `MIN_CHANCE`, `MAX_CHANCE` | - | Clamp to 5 to 95 ( | theme |
-| 03-combat | 237 | fixed | `RAIL_RIDE.rideBy` | - | From a train that is between stations: multiply by 60% ( | theme |
-| 03-combat | 264 | fixed | `MIN_CHANCE` | - | Work out the hit chance, take off the shooter's muzzle climb (see Muzzle climb), but never below 5 ( | theme |
-| 03-combat | 268 | fixed | `MISS.scatter` | - | Then work out where the round lands: on a hit, the target's body; on a miss, the target's body moved by a random amount up to 1.2 m each way in x a... | theme |
-| 03-combat | 271 | fixed | `MISS.carHit` | - | Then, if the landing point is on the body of a car (within 0.2 m of it, | theme |
-| 03-combat | 302 | fixed | - | - | Every tick, before anything else in the shooter's combat pass, the climb settles by `CLIMB_SETTLE`% (15%, | theme |
-| 03-combat | 318 | fixed | `STANCES.carry` | - | An agent's rest carry is its stance's `carry` (chapter 2, Stances, | theme |
-| 03-combat | 361 | fixed | `ENEMY_RAMP.min` | - | Mission N (1 or more): toughness = 70 + (N − 1) × 10, and damage = 70 + (N − 1) × 10, each kept between 10% ( | theme |
-| 03-combat | 412 | fixed | `RAIL_RIDE.passThrough` | - | Target aboard a train: damage × 35%, at least 1 if it was any ( | theme |
-| 03-combat | 430 | fixed | - | - | Agents: 100 health ( | theme |
-| 03-combat | 430 | fixed | `STAT_EFFECT.tough` | - | With a build, 100 + 15 per point of toughness above 3, or less per point below ( | theme |
-| 03-combat | 461 | fixed | `WEAPONS.noise` | - | / noise: event kind each burst makes / 0 (gunfire) / 0 / 0 / 0 / 0 / | theme |
-| 03-combat | 462 | fixed | - | - | / id, label, short (HUD tag), color (dropped gun) / PST / SMG / RFL / SHG / MPL / | theme |
-| 03-combat | 481 | fixed | `UNIT_TYPES.hp`, `gang.hp`, `cop.hp` | - | / hp / 100 / 80 / 70 / agent | theme |
-| 03-combat | 482 | fixed | `UNIT_TYPES.weapons` | - | / weapons: handed out in turn as units are created / SMG, long rifle, SMG, pistol / pistol, machine pistol, machine pistol, shotgun / pistol, shotg... | theme |
-| 03-combat | 485 | fixed | `UNIT_TYPES.nerve`, `gang.nerve` | - | / nerve: risk it takes, 0 to 100 (see Nerve) / 50 (each agent's own, set by the player) / 60 / 40 / agent | theme |
-| 03-combat | 490 | fixed | `LOOKOUT.weapon` | - | Rooftop lookouts carry a machine pistol ( | theme |
-| 03-combat | 491 | fixed | `POLICE_HEAT.kit` | - | Officers sent at wanted level 2 or more carry that level's rotation ( | theme |
-| 03-combat | 507 | fixed | `SWITCH_TICKS` | - | The swap takes 0.4 s (8 ticks, | theme |
-| 03-combat | 511 | fixed | `CARRY_MAX` | - | Units carry at most 4 guns, no two the same ( | theme |
-| 03-combat | 523 | fixed | `TOPUP_AFTER` | - | Top-up: once a unit has had no target and fired no shot for 1.5 s (30 ticks, | theme |
-| 03-combat | 534 | hard-coded | `STAGGER_MIX` | src/sim/awareness.ts | The extra is fixed per unit: (unit id × 7) modulo (spread + 1) ticks ( | engine |
-| 03-combat | 548 | fixed | `SUPPRESS.max` | - | Each unit has a suppression level from 0 to 100 ( | theme |
-| 03-combat | 581 | fixed | `UNIT_TYPES.nerve` | - | Changing an agent's guns resets it to its type's starting value ( | theme |
-| 03-combat | 582 | fixed | `NERVE.spread` | - | Gang members and officers: their side's nerve (`gang.nerve`, `cop.nerve`) moved by up to 15 either way by unit id ((id × 7919) modulo 31, minus 15; | theme |
-| 03-combat | 623 | fixed | `GRENADE_ROLL.leanGain` | - | Leaning out to throw (src/sim/grenades.ts, leanToThrow): a thrower on foot at ground level whose throw a wall would stop short of the spot (the ban... | theme |
-| 03-combat | 624 | fixed | `GRENADE.over` | - | The flight: tile by tile from the thrower (or its lean) to the spot, the grenade sails over anything blocked that is no more than 3 m above the thr... | theme |
-| 03-combat | 626 | hard-coded | `WALL_LOOK` | src/sim/grenades.ts | Banking off a wall (src/sim/grenades.ts, bankOff and wallSpot): going along the line every 5 cm ( | engine |
-| 03-combat | 626 | fixed | `WALL_GAP` | - | It hits the face it goes in through 0.15 m in front of it ( | theme |
-| 03-combat | 626 | fixed | `GRENADE.drop` | - | It hits the face it goes in through 0.15 m in front of it (**fixed** `WALL_GAP`, themes/starter/content/combat.ts) and drops back off it 0.5 s later ( | theme |
-| 03-combat | 626 | fixed | `GRENADE.wallBackMax` | - | It hits the face it goes in through 0.15 m in front of it (**fixed** `WALL_GAP`, themes/starter/content/combat.ts) and drops back off it 0.5 s late... | theme |
-| 03-combat | 627 | fixed | - | - | Bounce and roll (src/sim/grenades.ts, rollOn): from where it came down it rolls on by a random third, two thirds or all of 20% of the distance it w... | theme |
-| 03-combat | 627 | hard-coded | `ROLL_STEP` | src/sim/grenades.ts | It looks every 0.1 m ( | engine |
-| 03-combat | 627 | fixed | `GRENADE_ROLL.feet` | - | Rolling into the feet of a living person on foot at ground level (within 0.3 m of their middle, | theme |
-| 03-combat | 627 | fixed | `GRENADE_ROLL.bounces` | - | After 4 bounces ( | theme |
-| 03-combat | 628 | fixed | `GRENADE.windup` | - | It leaves the hand 0.7 s after the order ( | theme |
-| 03-combat | 628 | fixed | `GRENADE.speed` | - | It flies at 12 m/s ( | theme |
-| 03-combat | 633 | fixed | `GRENADE.recent` | - | Gang members on their own, checked twice a second (ticks where tick + unit id is a multiple of 20), when all of these hold: alerted, on foot at gro... | theme |
-| 03-combat | 633 | fixed | `GRENADE.minThrow` | - | Gang members on their own, checked twice a second (ticks where tick + unit id is a multiple of 20), when all of these hold: alerted, on foot at gro... | theme |
-| 03-combat | 652 | fixed | `SMOKE.grow` | - | It spreads from nothing to 4.5 m radius (**tunable** `SMOKE.radius`, "Cloud radius") over 1.5 s ( | theme |
-| 03-combat | 652 | fixed | `SMOKE.thin` | - | Its last 3 s ( | theme |
-| 03-combat | 658 | fixed | `WALL_GAP` | - | It sticks 0.15 m in front of the face it meets ( | theme |
-| 03-combat | 667 | fixed | `CHARGE.timerMin` | - | A timed charge goes off 10 s after it is set (**tunable** `CHARGE.timer`, "Timed charge goes off after"), or after the timer the player set by drag... | theme |
-| 03-combat | 667 | fixed | `CHARGE.timerMax` | - | A timed charge goes off 10 s after it is set (**tunable** `CHARGE.timer`, "Timed charge goes off after"), or after the timer the player set by drag... | theme |
-| 03-combat | 673 | fixed | `TRIP_PICK` | - | A tap on a blocked tile picks its face nearest the tap that has open street in front; a tap on the street picks the nearest edge of that tile with ... | theme |
-| 03-combat | 673 | fixed | `TRIP_EDGE` | - | The mine sits 0.15 m out from the face (`WALL_GAP`, as a sticky bomb on a wall), across from the tap but at least 0.2 m from the ends of that tile'... | theme |
-| 03-combat | 680 | fixed | `THROW_ARC` | - | Drawing (src/client/view/grenades.ts): a grenade flies on a high arc from the thrower's hand to where it comes down (an underhand toss leaves the h... | theme |
-| 03-combat | 680 | fixed | `THROW_ARC.banksAt` | - | Drawing (src/client/view/grenades.ts): a grenade flies on a high arc from the thrower's hand to where it comes down (an underhand toss leaves the h... | theme |
-| 03-combat | 680 | fixed | `EXPLOSIVE_COLOURS` | - | Frags are olive drab, smoke grenades grey, flashbangs blue, sticky bombs yellow, bright and unshaded by the material ( | theme |
-| 03-combat | 680 | fixed | `EXPLOSIVE_COLOURS.chargeTimed`, `EXPLOSIVE_COLOURS.chargeRemote` | - | A planted charge is a small box with a light on top, red for a timed one and orange for a remote one ( | theme |
-| 03-combat | 680 | fixed | `EXPLOSIVE_COLOURS.trip` | - | A tripwire mine is a small purple box ( | theme |
-| 03-combat | 680 | fixed | `BLAST_COLOURS` | - | Chris (2026-12-17): "a very, very faint reddish laser line coming straight out of the trigger line that goes out for two to three meters and fades ... | theme |
-| 03-combat | 707 | fixed | `GUN_NOISE_MERGE` | - | Each shot (aimed or at a bare spot) with a gun whose noise kind is not −1 makes a gunfire event at the shooter's position, unless an event of the s... | theme |
-| 03-combat | 717 | fixed | `DROP_SPACING` | - | Dropped guns lie at the body: the first at the body itself, then 0.45 m east, 0.45 m south, 0.45 m west, 0.45 m north, repeating ( | theme |
-| 03-combat | 750 | fixed | `POLICE_HEAT.cap` | - | The total never goes above 400 ( | theme |
+| 03-combat | 82 | fixed | `THREAT.close` | - | **Close threat first.** Anyone else (an agent that fires at will, a gang member, an officer) first looks for a close threat: the nearest other livi... | theme |
+| 03-combat | 86 | fixed | `REPICK_TICKS` | - | Sticky target: if the unit already has a target and can still hit it, it keeps it until 20 ticks (1 s) have passed since it last chose from scratch ( | theme |
+| 03-combat | 101 | fixed | `THREAT` | - | `threat` is how dangerous the candidate is to the shooter ( | theme |
+| 03-combat | 130 | fixed | `HEIGHT.fire` | - | A shot is a straight line from the shooter's gun to the target's chest: from each unit's exact position (mm), at its floor height plus 1.4 m ( | theme |
+| 03-combat | 132 | fixed | `TRAIN.carLength` | - | A carriage's body is a box 8.4 m long ( | theme |
+| 03-combat | 132 | fixed | `TRAIN.carWidth` | - | A carriage's body is a box 8.4 m long (**fixed** `TRAIN.carLength` (themes/starter/content/world.ts)) and 2.6 m wide ( | theme |
+| 03-combat | 132 | fixed | `RAIL_HEIGHT` | - | A carriage's body is a box 8.4 m long (**fixed** `TRAIN.carLength` (themes/starter/content/world.ts)) and 2.6 m wide (**fixed** `TRAIN.carWidth` (t... | theme |
+| 03-combat | 132 | fixed | `TRAIN.carHeight` | - | A carriage's body is a box 8.4 m long (**fixed** `TRAIN.carLength` (themes/starter/content/world.ts)) and 2.6 m wide (**fixed** `TRAIN.carWidth` (t... | theme |
+| 03-combat | 135 | fixed | `OVER_NEAR` | - | a low obstacle (crate, low wall, planter, parked car; `map.low`): the same, except that low obstacles within 2 tiles of either end's tile, diagonal... | theme |
+| 03-combat | 136 | fixed | `HEIGHT.deck` | - | a raised walkway's deck: if the line passes through the deck, taken as the 0.4 m ( | theme |
+| 03-combat | 140 | fixed | `HEIGHT.lean` | - | If the straight line is blocked and both units are on the ground (not on a roof or walkway, not on a train; riders in a car count as on the ground)... | theme |
+| 03-combat | 175 | fixed | `POINT_BLANK` | - | If the shooter is within one tile of the target (the 8 tiles around it, or the same tile), there is no cover ( | theme |
+| 03-combat | 182 | fixed | `COVER_PENALTY` | - | Cover penalty to the shooter's hit chance ( | theme |
+| 03-combat | 202 | fixed | `TAKE_COVER.held` | - | a tile where another fighter (not one of this order's agents) stands or is heading, within 0.8 m ( | theme |
+| 03-combat | 211 | fixed | `TAKE_COVER.tries` | - | Of the best 8 ( | theme |
+| 03-combat | 226 | fixed | `MOVING_TARGET` | - | Subtract 5 if the target is moving ( | theme |
+| 03-combat | 227 | fixed | `CLOSE_RANGE` | - | Guns with a close-range penalty (only the long rifle): inside 10 m ( | theme |
+| 03-combat | 230 | fixed | `STAT_EFFECT.aim` | - | Add 5 points per point of the agent's aim stat above 3, or subtract per point below ( | theme |
+| 03-combat | 233 | fixed | `MIN_CHANCE`, `MAX_CHANCE` | - | Clamp to 5 to 95 ( | theme |
+| 03-combat | 238 | fixed | `RAIL_RIDE.rideBy` | - | From a train that is between stations: multiply by 60% ( | theme |
+| 03-combat | 265 | fixed | `MIN_CHANCE` | - | Work out the hit chance, take off the shooter's muzzle climb (see Muzzle climb), but never below 5 ( | theme |
+| 03-combat | 269 | fixed | `MISS.scatter` | - | Then work out where the round lands: on a hit, the target's body; on a miss, the target's body moved by a random amount up to 1.2 m each way in x a... | theme |
+| 03-combat | 272 | fixed | `MISS.carHit` | - | Then, if the landing point is on the body of a car (within 0.2 m of it, | theme |
+| 03-combat | 303 | fixed | - | - | Every tick, before anything else in the shooter's combat pass, the climb settles by `CLIMB_SETTLE`% (15%, | theme |
+| 03-combat | 319 | fixed | `STANCES.carry` | - | An agent's rest carry is its stance's `carry` (chapter 2, Stances, | theme |
+| 03-combat | 362 | fixed | `ENEMY_RAMP.min` | - | Mission N (1 or more): toughness = 70 + (N − 1) × 10, and damage = 70 + (N − 1) × 10, each kept between 10% ( | theme |
+| 03-combat | 413 | fixed | `RAIL_RIDE.passThrough` | - | Target aboard a train: damage × 35%, at least 1 if it was any ( | theme |
+| 03-combat | 431 | fixed | - | - | Agents: 100 health ( | theme |
+| 03-combat | 431 | fixed | `STAT_EFFECT.tough` | - | With a build, 100 + 15 per point of toughness above 3, or less per point below ( | theme |
+| 03-combat | 462 | fixed | `WEAPONS.noise` | - | / noise: event kind each burst makes / 0 (gunfire) / 0 / 0 / 0 / 0 / | theme |
+| 03-combat | 463 | fixed | - | - | / id, label, short (HUD tag), color (dropped gun) / PST / SMG / RFL / SHG / MPL / | theme |
+| 03-combat | 482 | fixed | `UNIT_TYPES.hp`, `gang.hp`, `cop.hp` | - | / hp / 100 / 80 / 70 / agent | theme |
+| 03-combat | 483 | fixed | `UNIT_TYPES.weapons` | - | / weapons: handed out in turn as units are created / SMG, long rifle, SMG, pistol / pistol, machine pistol, machine pistol, shotgun / pistol, shotg... | theme |
+| 03-combat | 486 | fixed | `UNIT_TYPES.nerve`, `gang.nerve` | - | / nerve: risk it takes, 0 to 100 (see Nerve) / 50 (each agent's own, set by the player) / 60 / 40 / agent | theme |
+| 03-combat | 491 | fixed | `LOOKOUT.weapon` | - | Rooftop lookouts carry a machine pistol ( | theme |
+| 03-combat | 492 | fixed | `POLICE_HEAT.kit` | - | Officers sent at wanted level 2 or more carry that level's rotation ( | theme |
+| 03-combat | 508 | fixed | `SWITCH_TICKS` | - | The swap takes 0.4 s (8 ticks, | theme |
+| 03-combat | 512 | fixed | `CARRY_MAX` | - | Units carry at most 4 guns, no two the same ( | theme |
+| 03-combat | 524 | fixed | `TOPUP_AFTER` | - | Top-up: once a unit has had no target and fired no shot for 1.5 s (30 ticks, | theme |
+| 03-combat | 535 | hard-coded | `STAGGER_MIX` | src/sim/awareness.ts | The extra is fixed per unit: (unit id × 7) modulo (spread + 1) ticks ( | engine |
+| 03-combat | 549 | fixed | `SUPPRESS.max` | - | Each unit has a suppression level from 0 to 100 ( | theme |
+| 03-combat | 582 | fixed | `UNIT_TYPES.nerve` | - | Changing an agent's guns resets it to its type's starting value ( | theme |
+| 03-combat | 583 | fixed | `NERVE.spread` | - | Gang members and officers: their side's nerve (`gang.nerve`, `cop.nerve`) moved by up to 15 either way by unit id ((id × 7919) modulo 31, minus 15; | theme |
+| 03-combat | 624 | fixed | `GRENADE_ROLL.leanGain` | - | Leaning out to throw (src/sim/grenades.ts, leanToThrow): a thrower on foot at ground level whose throw a wall would stop short of the spot (the ban... | theme |
+| 03-combat | 625 | fixed | `GRENADE.over` | - | The flight: tile by tile from the thrower (or its lean) to the spot, the grenade sails over anything blocked that is no more than 3 m above the thr... | theme |
+| 03-combat | 627 | hard-coded | `WALL_LOOK` | src/sim/grenades.ts | Banking off a wall (src/sim/grenades.ts, bankOff and wallSpot): going along the line every 5 cm ( | engine |
+| 03-combat | 627 | fixed | `WALL_GAP` | - | It hits the face it goes in through 0.15 m in front of it ( | theme |
+| 03-combat | 627 | fixed | `GRENADE.drop` | - | It hits the face it goes in through 0.15 m in front of it (**fixed** `WALL_GAP`, themes/starter/content/combat.ts) and drops back off it 0.5 s later ( | theme |
+| 03-combat | 627 | fixed | `GRENADE.wallBackMax` | - | It hits the face it goes in through 0.15 m in front of it (**fixed** `WALL_GAP`, themes/starter/content/combat.ts) and drops back off it 0.5 s late... | theme |
+| 03-combat | 628 | fixed | - | - | Bounce and roll (src/sim/grenades.ts, rollOn): from where it came down it rolls on by a random third, two thirds or all of 20% of the distance it w... | theme |
+| 03-combat | 628 | hard-coded | `ROLL_STEP` | src/sim/grenades.ts | It looks every 0.1 m ( | engine |
+| 03-combat | 628 | fixed | `GRENADE_ROLL.feet` | - | Rolling into the feet of a living person on foot at ground level (within 0.3 m of their middle, | theme |
+| 03-combat | 628 | fixed | `GRENADE_ROLL.bounces` | - | After 4 bounces ( | theme |
+| 03-combat | 629 | fixed | `GRENADE.windup` | - | It leaves the hand 0.7 s after the order ( | theme |
+| 03-combat | 629 | fixed | `GRENADE.speed` | - | It flies at 12 m/s ( | theme |
+| 03-combat | 634 | fixed | `GRENADE.recent` | - | Gang members on their own, checked twice a second (ticks where tick + unit id is a multiple of 20), when all of these hold: alerted, on foot at gro... | theme |
+| 03-combat | 634 | fixed | `GRENADE.minThrow` | - | Gang members on their own, checked twice a second (ticks where tick + unit id is a multiple of 20), when all of these hold: alerted, on foot at gro... | theme |
+| 03-combat | 653 | fixed | `SMOKE.grow` | - | It spreads from nothing to 4.5 m radius (**tunable** `SMOKE.radius`, "Cloud radius") over 1.5 s ( | theme |
+| 03-combat | 653 | fixed | `SMOKE.thin` | - | Its last 3 s ( | theme |
+| 03-combat | 659 | fixed | `WALL_GAP` | - | It sticks 0.15 m in front of the face it meets ( | theme |
+| 03-combat | 668 | fixed | `CHARGE.timerMin` | - | A timed charge goes off 10 s after it is set (**tunable** `CHARGE.timer`, "Timed charge goes off after"), or after the timer the player set by drag... | theme |
+| 03-combat | 668 | fixed | `CHARGE.timerMax` | - | A timed charge goes off 10 s after it is set (**tunable** `CHARGE.timer`, "Timed charge goes off after"), or after the timer the player set by drag... | theme |
+| 03-combat | 674 | fixed | `TRIP_PICK` | - | A tap on a blocked tile picks its face nearest the tap that has open street in front; a tap on the street picks the nearest edge of that tile with ... | theme |
+| 03-combat | 674 | fixed | `TRIP_EDGE` | - | The mine sits 0.15 m out from the face (`WALL_GAP`, as a sticky bomb on a wall), across from the tap but at least 0.2 m from the ends of that tile'... | theme |
+| 03-combat | 682 | fixed | `THROW_ARC` | - | Drawing (src/client/view/grenades.ts): a grenade flies on a high arc from the thrower's hand to where it comes down (an underhand toss leaves the h... | theme |
+| 03-combat | 682 | fixed | `THROW_ARC.banksAt` | - | Drawing (src/client/view/grenades.ts): a grenade flies on a high arc from the thrower's hand to where it comes down (an underhand toss leaves the h... | theme |
+| 03-combat | 682 | fixed | `EXPLOSIVE_COLOURS` | - | Frags are olive drab, smoke grenades grey, flashbangs blue, sticky bombs yellow, bright and unshaded by the material ( | theme |
+| 03-combat | 682 | fixed | `EXPLOSIVE_COLOURS.chargeTimed`, `EXPLOSIVE_COLOURS.chargeRemote` | - | A planted charge is a small box with a light on top, red for a timed one and orange for a remote one ( | theme |
+| 03-combat | 682 | fixed | `EXPLOSIVE_COLOURS.trip` | - | A tripwire mine is a small purple box ( | theme |
+| 03-combat | 682 | fixed | `BLAST_COLOURS` | - | Chris (2026-12-17): "a very, very faint reddish laser line coming straight out of the trigger line that goes out for two to three meters and fades ... | theme |
+| 03-combat | 709 | fixed | `GUN_NOISE_MERGE` | - | Each shot (aimed or at a bare spot) with a gun whose noise kind is not −1 makes a gunfire event at the shooter's position, unless an event of the s... | theme |
+| 03-combat | 719 | fixed | `DROP_SPACING` | - | Dropped guns lie at the body: the first at the body itself, then 0.45 m east, 0.45 m south, 0.45 m west, 0.45 m north, repeating ( | theme |
+| 03-combat | 752 | fixed | `POLICE_HEAT.cap` | - | The total never goes above 400 ( | theme |
 | 04-gangs | 24 | fixed | `GANG_HABITS.squad` | - | Squads are four strong ( | theme |
 | 04-gangs | 25 | fixed | `GANG_HABITS.startAway` | - | Each squad stands at a different road crossing at least 45 m from where the agents start ( | theme |
 | 04-gangs | 26 | fixed | `GANG_HABITS.startIdle` | - | Each member starts idle for a random 2 to 12 s (40 to 239 ticks) ( | theme |
@@ -494,22 +497,22 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 07-play | 436 | fixed | `STEP_ROUND_EASE` | - | When the turn ends it eases back into the walk or run (the Shuttle's ease, 0.35 s at the default; 0.15 s after a stop turn, | theme |
 | 07-play | 440 | hard-coded | `BOX_MUZZLE_OUT`, `BOX_MUZZLE_UP` | src/client/view/shots.ts | A shooter drawn as a plain box (beyond the animated figures' limit) has no gun drawn, so its shots start 0.6 m out toward the target and 1.4 m abov... | engine |
 | 07-play | 463 | hard-coded | `PICK_PX`, `PICK_HEIGHT` | src/client/pointerInput.ts | Pick radius 18 px with a mouse, 34 px on touch, measured to the agent's projected position 0.45 m above where it stands ( | engine |
-| 07-play | 503 | hard-coded | `CAR_TOP` | src/client/orders.ts | A tap on (or within 1.6 m of) a visible gang member or officer throws at that person's feet; otherwise at the first thing under the pointer: a buil... | engine |
-| 07-play | 506 | fixed | `AIM_COLOURS` | - | Colour: a light tint of that kind's body colour ( | theme |
-| 07-play | 511 | hard-coded | `TIMER_PX_PER_SECOND` | src/client/orders.ts | A vertical meter stands on the press, 4 px tall for every second up to the most (60 s, so 240 px; | engine |
-| 07-play | 521 | hard-coded | `MOUSE_HOLD_MS` | src/client/pointerInput.ts | Mouse: hold the left button still for 350 ms ( | engine |
-| 07-play | 531 | hard-coded | `HOSTILE_PICK` | src/client/orders.ts | The pick reach is 1.6 m from the tap point ( | engine |
-| 07-play | 535 | fixed | `NERVE_STEPS` | - | Nerve: the Cautious / Careful / Steady / Bold / Reckless buttons (nerve 0, 25, 50, 75, 100; | theme |
-| 07-play | 539 | fixed | `DUTY_MIN_R`, `DUTY_MAX_R` | - | Pressing and dragging more than 5 px (10 px on touch) sizes the ring to the drag, 2 to 40 m ( | theme |
-| 07-play | 606 | hard-coded | `PITCH_MIN`, `PITCH_MAX`, `PITCH_ISO`, `DIST_MIN`, `DIST_MAX` | src/client/camera.ts | All | engine |
-| 07-play | 671 | hard-coded | `SPEEDS` | src/client/stage.ts | to step down and up ( | engine |
-| 07-play | 687 | hard-coded | `FIGHT_OVER` | src/client/loop.ts | Otherwise, if the last contact was within 20 s ( | engine |
-| 07-play | 771 | hard-coded | `SPOT_RADIUS` | src/client/lootPanel.ts | Every shown gun within 1.5 m of that spot is listed ( | engine |
-| 07-play | 777 | fixed | `CARRY_MAX` | - | For each, consider every candidate who would still have room once the guns already given out are counted: not already carrying (or planned to carry... | theme |
-| 07-play | 797 | fixed | `STAT_EFFECT.loadFree` | - | Weight line: "X / Y kg", in amber with ", slowed" when the load is over half the capacity ( | theme |
-| 07-play | 831 | hard-coded | `MAX_VOICES` | src/client/sound.ts | At most 32 sounds at once count against new gunshots ( | engine |
-| 07-play | 832 | fixed | `SOUND_REACH`, `SHOT_VOICES`, `SIRENS`, `ALARM`, `CLANG`, `CUES` | - | All reaches, the gunshot voices, siren pitches and cycles, the car alarm's notes, the crash's clang and the two cues are | theme |
-| 07-play | 840 | fixed | - | - | What the world looks like is the theme's, in themes/starter/look/ (all | theme |
+| 07-play | 504 | hard-coded | `CAR_TOP` | src/client/orders.ts | A tap on (or within 1.6 m of) a visible gang member or officer throws at that person's feet; otherwise at the first thing under the pointer: a buil... | engine |
+| 07-play | 507 | fixed | `AIM_COLOURS` | - | Colour: a light tint of that kind's body colour ( | theme |
+| 07-play | 512 | hard-coded | `TIMER_PX_PER_SECOND` | src/client/orders.ts | A vertical meter stands on the press, 4 px tall for every second up to the most (60 s, so 240 px; | engine |
+| 07-play | 522 | hard-coded | `MOUSE_HOLD_MS` | src/client/pointerInput.ts | Mouse: hold the left button still for 350 ms ( | engine |
+| 07-play | 532 | hard-coded | `HOSTILE_PICK` | src/client/orders.ts | The pick reach is 1.6 m from the tap point ( | engine |
+| 07-play | 536 | fixed | `NERVE_STEPS` | - | Nerve: the Cautious / Careful / Steady / Bold / Reckless buttons (nerve 0, 25, 50, 75, 100; | theme |
+| 07-play | 540 | fixed | `DUTY_MIN_R`, `DUTY_MAX_R` | - | Pressing and dragging more than 5 px (10 px on touch) sizes the ring to the drag, 2 to 40 m ( | theme |
+| 07-play | 607 | hard-coded | `PITCH_MIN`, `PITCH_MAX`, `PITCH_ISO`, `DIST_MIN`, `DIST_MAX` | src/client/camera.ts | All | engine |
+| 07-play | 672 | hard-coded | `SPEEDS` | src/client/stage.ts | to step down and up ( | engine |
+| 07-play | 688 | hard-coded | `FIGHT_OVER` | src/client/loop.ts | Otherwise, if the last contact was within 20 s ( | engine |
+| 07-play | 772 | hard-coded | `SPOT_RADIUS` | src/client/lootPanel.ts | Every shown gun within 1.5 m of that spot is listed ( | engine |
+| 07-play | 778 | fixed | `CARRY_MAX` | - | For each, consider every candidate who would still have room once the guns already given out are counted: not already carrying (or planned to carry... | theme |
+| 07-play | 798 | fixed | `STAT_EFFECT.loadFree` | - | Weight line: "X / Y kg", in amber with ", slowed" when the load is over half the capacity ( | theme |
+| 07-play | 832 | hard-coded | `MAX_VOICES` | src/client/sound.ts | At most 32 sounds at once count against new gunshots ( | engine |
+| 07-play | 833 | fixed | `SOUND_REACH`, `SHOT_VOICES`, `SIRENS`, `ALARM`, `CLANG`, `CUES` | - | All reaches, the gunshot voices, siren pitches and cycles, the car alarm's notes, the crash's clang and the two cues are | theme |
+| 07-play | 841 | fixed | - | - | What the world looks like is the theme's, in themes/starter/look/ (all | theme |
 
 ## Theme data in the client
 

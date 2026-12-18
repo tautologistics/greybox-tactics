@@ -120,6 +120,22 @@ export class CameraRig {
     this.ortho.updateMatrixWorld();
   }
 
+  /** Point at height y (metres) under a screen pixel, or null above that level's horizon. */
+  levelAt(sx: number, sy: number, y: number, out = new THREE.Vector3()): THREE.Vector3 | null {
+    if (!y) return this.groundAt(sx, sy, out);
+    plane.constant = -y;
+    const point = this.groundAt(sx, sy, out);
+    plane.constant = 0;
+    return point;
+  }
+
+  /** The ray from the camera through a screen pixel (a copy). */
+  rayAt(sx: number, sy: number): THREE.Ray {
+    ndc.set((sx / this.w) * 2 - 1, -(sy / this.h) * 2 + 1);
+    ray.setFromCamera(ndc, this.camera);
+    return ray.ray.clone();
+  }
+
   /** Ground point (y = 0) under a screen pixel, or null above the horizon. */
   groundAt(sx: number, sy: number, out = new THREE.Vector3()): THREE.Vector3 | null {
     ndc.set((sx / this.w) * 2 - 1, -(sy / this.h) * 2 + 1);

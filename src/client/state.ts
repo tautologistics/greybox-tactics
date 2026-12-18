@@ -83,7 +83,7 @@ export const game = {
     sx: number;
     sy: number;
     /** For a tripwire mine: where it would sit on the face and the way its line runs, mm. */
-    trip: { x: number; y: number; dx: number; dy: number } | null;
+    trip: { x: number; y: number; dx: number; dy: number; layer: number } | null;
     value: number;
     dragged: boolean;
   } | null,

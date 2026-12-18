@@ -150,9 +150,13 @@ export function hashWorld(world: World): string {
     hasher.int(unit.plantBackX);
     hasher.int(unit.plantBackY);
     hasher.int(unit.plantTimer);
+    hasher.int(unit.plantLayer);
     hasher.int(unit.walking);
     hasher.int(unit.dazed);
     hasher.int(unit.climb);
+    hasher.int(unit.climbTo);
+    hasher.int(unit.perch);
+    hasher.int(unit.perchAt);
     hasher.int(unit.wanted);
     hasher.int(unit.fired);
     hasher.int(unit.layer);
@@ -205,6 +209,7 @@ export function hashWorld(world: World): string {
     hasher.int(thrown.bankT);
     hasher.int(thrown.under);
     hasher.int(thrown.reach);
+    hasher.int(thrown.layer);
     hasher.int(thrown.path.length);
   }
   for (const cloud of world.clouds) {
@@ -423,9 +428,14 @@ export function restore(snapshot: Snapshot): World {
       plantBackX: other.plantBackX ?? -1,
       plantBackY: other.plantBackY ?? -1,
       plantTimer: other.plantTimer ?? 0,
+      plantLayer: other.plantLayer ?? 0,
       walking: other.walking ?? 0,
       dazed: other.dazed ?? 0,
-      climb: other.climb ?? 0,
+      // older saves counted climb ticks down another way: drop that climb
+      climb: other.climbTo === undefined ? 0 : (other.climb ?? 0),
+      climbTo: other.climbTo ?? 0,
+      perch: other.perch ?? 0,
+      perchAt: other.perchAt ?? 0,
       busyTick: other.busyTick ?? -1000,
       wanted: other.wanted ?? -1,
       fired: other.fired ?? other.wanted ?? -1,
@@ -496,7 +506,7 @@ export function restore(snapshot: Snapshot): World {
     nextGang: copy.nextGang ?? 901,
     posture: copy.posture ? [...copy.posture] : [1, 1],
     calls: copy.calls ?? [],
-    throws: (copy.throws ?? []).map((thrown) => ({ ...thrown, on: thrown.on ?? 0, car: thrown.car ?? 0, ox: thrown.ox ?? 0, oy: thrown.oy ?? 0, wall: thrown.wall ?? 0, bankX: thrown.bankX ?? 0, bankY: thrown.bankY ?? 0, bankT: thrown.bankT ?? -1, path: [...(thrown.path ?? [])], under: thrown.under ?? 0, reach: thrown.reach ?? 0 })),
+    throws: (copy.throws ?? []).map((thrown) => ({ ...thrown, on: thrown.on ?? 0, car: thrown.car ?? 0, ox: thrown.ox ?? 0, oy: thrown.oy ?? 0, wall: thrown.wall ?? 0, bankX: thrown.bankX ?? 0, bankY: thrown.bankY ?? 0, bankT: thrown.bankT ?? -1, path: [...(thrown.path ?? [])], under: thrown.under ?? 0, reach: thrown.reach ?? 0, layer: thrown.layer ?? 0 })),
     clouds: copy.clouds ?? [],
     nextThrow: copy.nextThrow ?? 1,
   };

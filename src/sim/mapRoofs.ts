@@ -222,8 +222,8 @@ function layFlight(map: GameMap, comp: Int32Array, owner: number, stair: Uint16A
 /**
  * Bridges from roof to roof (ROOF_BRIDGES): straight across one street, two
  * tiles wide, from a walkable roof's edge on one side to another's on the
- * other, over the pavement and road at each roof's own height, sloping evenly
- * between them where they differ (at most a step a tile). The two roofs become
+ * other, over the pavement and road, meeting each roof edge at that roof's
+ * height and sloping evenly between them where they differ (at most a step a tile). The two roofs become
  * one layer: the far roof's tiles, landings, flights and ladders take the near
  * one's id. The deck tiles are walkable on top for that layer and underneath on
  * the ground, as a footbridge's are. Runs after fillLevels, from its own random
@@ -240,7 +240,9 @@ export function addRoofBridges(map: GameMap, blocks: number): void {
   const roofs = map.roofs;
   const deck = map.deck ?? new Uint8Array(map.w * map.h);
   const span = ROAD_WIDTH + 2; // pavement, road, pavement
-  const most = (span + 1) * STAIRS.step;
+  // the deck meets each roof edge at that roof's height, so its slope is
+  // spread over the span: at most a step a tile
+  const most = span * STAIRS.step;
   type Site = { vert: boolean; c: number; b: number };
   const at = (vert: boolean, across: number, along: number): number => (vert ? along * map.w + across : across * map.w + along);
   const len = (vert: boolean): number => (vert ? map.w : map.h);
@@ -291,7 +293,8 @@ export function addRoofBridges(map: GameMap, blocks: number): void {
         const i = at(vert, c - 2 + k, l);
         roof[i] = near;
         deck[i] = 1;
-        level[i] = from + Math.round(((to - from) * k) / (span + 1));
+        // tile centre k - 1/2 of the span along: the deck's ends meet the roof edges
+        level[i] = from + Math.round(((to - from) * (2 * k - 1)) / (2 * span));
       }
     }
     // the far roof joins the near one's layer

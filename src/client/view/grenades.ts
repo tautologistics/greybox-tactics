@@ -23,7 +23,7 @@ import { SMOKE, TRIP } from '#theme/content/combat.ts';
 import { EVENT_KINDS } from '#theme/content/events.ts';
 import { THROW_ARC } from '#theme/animation/throw.ts';
 import { BLAST_COLOURS, EXPLOSIVE_COLOURS } from '#theme/look/effects.ts';
-import { CHARGE_REMOTE, CHARGE_TIMED, FLASHBANG, FRAG, NEVER, ONE, STICKY_BOMB, TRIPWIRE, cloudRadius, unitById, type Cloud, type Throw } from '../../sim/index.ts';
+import { CHARGE_REMOTE, CHARGE_TIMED, FLASHBANG, FRAG, NEVER, ONE, STICKY_BOMB, TRIPWIRE, cloudRadius, floorAt, unitById, type Cloud, type Throw } from '../../sim/index.ts';
 import { unitY } from '../height.ts';
 import { inSquadSight } from '../visibility.ts';
 import { glowTexture } from './glow.ts';
@@ -140,6 +140,8 @@ export interface TripPreview {
   dx: number;
   dy: number;
   reach: number;
+  /** The floor it stands on, metres: a roof edge's or deck's (0 or left out: the street). */
+  floor?: number;
 }
 
 /** A laser beam one metre long along +x from the origin, as two thin crossed strips (one flat,
@@ -242,7 +244,7 @@ export class GrenadeView {
    *  explosion incident each one makes can be told from a frag's. Kept a few ticks
    *  after they go: the sim drops a throw the tick it goes off, before this sees the
    *  incident it made. */
-  private blastSpots = new Map<number, { x: number; y: number; goes: number; charge: boolean; seen: number }>();
+  private blastSpots = new Map<number, { x: number; y: number; goes: number; charge: boolean; seen: number; floor: number }>();
   private nextBlast = 0;
   private lights: THREE.PointLight[] = [];
   private nextLight = 0;
@@ -304,13 +306,15 @@ export class GrenadeView {
     let lasers = 0;
     for (const thrown of world.throws) {
       const charge = thrown.kind === CHARGE_TIMED || thrown.kind === CHARGE_REMOTE || thrown.kind === TRIPWIRE;
-      if (thrown.kind === FLASHBANG || charge) this.blastSpots.set(thrown.id, { x: thrown.x, y: thrown.y, goes: thrown.goes, charge, seen: world.tick });
+      // a tripwire mine on a roof edge or deck rail stands on that level's floor
+      const floor = thrown.layer ? floorAt(world.map, thrown.layer, Math.floor(thrown.x / 1000), Math.floor(thrown.y / 1000)) / 10 : 0;
+      if (thrown.kind === FLASHBANG || charge) this.blastSpots.set(thrown.id, { x: thrown.x, y: thrown.y, goes: thrown.goes, charge, seen: world.tick, floor });
       if (thrown.kind === TRIPWIRE) {
         // the squad knows where its own mines are, fog or not; the laser shows once it is live
         if (trips < TRIPS_MAX) {
           const since = world.tick - thrown.touch;
           const live = since > 0 && thrown.goes === NEVER && (since >= BLINK_TICKS || Math.floor(since / BLINK_EVERY) % 2 === 0);
-          if (this.drawTrip(trips++, lasers, thrown.x, thrown.y, thrown.ox / ONE, thrown.oy / ONE, thrown.reach || TRIP.length, live)) lasers++;
+          if (this.drawTrip(trips++, lasers, thrown.x, thrown.y, thrown.ox / ONE, thrown.oy / ONE, thrown.reach || TRIP.length, live, floor)) lasers++;
         }
         continue;
       }
@@ -384,7 +388,7 @@ export class GrenadeView {
     markInstancesChanged(this.chargeBoxes);
     markInstancesChanged(this.chargeLights);
     const preview = this.tripPreview;
-    if (preview && this.drawTrip(trips++, lasers, preview.x, preview.y, preview.dx, preview.dy, preview.reach, true)) lasers++;
+    if (preview && this.drawTrip(trips++, lasers, preview.x, preview.y, preview.dx, preview.dy, preview.reach, true, preview.floor ?? 0)) lasers++;
     this.tripBodies.count = trips;
     this.lasers.count = lasers;
     markInstancesChanged(this.tripBodies);
@@ -396,17 +400,17 @@ export class GrenadeView {
   /** Tripwire mine `i` at (x, y) mm, its line running (dx, dz) out from the face: its body on
    *  the wall face at shin height and, if it is `live`, laser `laser` from its front along the
    *  whole of its trip line, `reach` mm. True if it drew the laser. */
-  private drawTrip(i: number, laser: number, x: number, y: number, dx: number, dz: number, reach: number, live: boolean): boolean {
+  private drawTrip(i: number, laser: number, x: number, y: number, dx: number, dz: number, reach: number, live: boolean, floor: number): boolean {
     // the sim's spot is WALL_GAP (0.15 m) out from the face: the body sits against the face,
     // and the laser starts from its front
     const out = mm(150) - TRIP_BOX[0];
     const frontX = mm(x) - dx * out;
     const frontZ = mm(y) - dz * out;
     scratch.quat.setFromAxisAngle(UP, Math.atan2(-dz, dx));
-    scratch.pos.set(frontX - (dx * TRIP_BOX[0]) / 2, TRIP_HEIGHT, frontZ - (dz * TRIP_BOX[0]) / 2);
+    scratch.pos.set(frontX - (dx * TRIP_BOX[0]) / 2, floor + TRIP_HEIGHT, frontZ - (dz * TRIP_BOX[0]) / 2);
     this.tripBodies.setMatrixAt(i, scratch.matrix.compose(scratch.pos, scratch.quat, scratch.scale.set(1, 1, 1)));
     if (!live) return false;
-    scratch.pos.set(frontX, TRIP_HEIGHT, frontZ);
+    scratch.pos.set(frontX, floor + TRIP_HEIGHT, frontZ);
     this.lasers.setMatrixAt(laser, scratch.matrix.compose(scratch.pos, scratch.quat, scratch.scale.set(mm(reach), LASER_WIDTH, LASER_WIDTH)));
     return true;
   }
@@ -473,19 +477,21 @@ export class GrenadeView {
       if (world.tick - incident.tick > 2) continue;
       let white = false;
       let ours = false;
+      let floor = 0;
       for (const spot of this.blastSpots.values()) {
         if (spot.x !== incident.x || spot.y !== incident.y) continue;
+        floor = spot.floor;
         // a remote charge's goes was NEVER until detonated: match it by place alone
         if (spot.charge) ours = true;
         else if (Math.abs(spot.goes - incident.tick) <= 2) white = true;
       }
       if (!ours && !visible(incident.x, incident.y)) continue;
       const i = this.nextBlast++ % BLASTS;
-      this.blastAt.set([mm(incident.x), 1.2, mm(incident.y)], i * 3);
+      this.blastAt.set([mm(incident.x), floor + 1.2, mm(incident.y)], i * 3);
       this.blastAge[i] = 0;
       this.blastWhite[i] = white ? 1 : 0;
       const light = this.lights[this.nextLight++ % this.lights.length];
-      light.position.set(mm(incident.x), 2, mm(incident.y));
+      light.position.set(mm(incident.x), floor + 2, mm(incident.y));
       light.color.setHex(white ? BLAST_COLOURS.flashLight : BLAST_COLOURS.light);
       light.intensity = BLAST_BRIGHTNESS * (white ? FLASH_BRIGHTNESS : 1);
       light.userData.peak = light.intensity;

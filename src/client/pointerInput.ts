@@ -8,11 +8,11 @@ import { type Ptr, game, type Mode } from './state.ts';
 import { $ } from './dom.ts';
 import { rig, selected, scene, canvas } from './stage.ts';
 import { slotOffsets, unitById, vehicleById } from '../sim/index.ts';
-import { previewFor, orderAt, inMap, wantQueue, orderMove, dutyDefaultR, giveDuty, DUTY_MIN_R, DUTY_MAX_R, giveThrow, TIMED_ARMED, TRIP_ARMED, TIMER_PX_PER_SECOND, timerForDrag, timerLimits, tripForDrag, pickedUnreachable } from './orders.ts';
+import { previewFor, orderAt, inMap, wantQueue, orderMove, orderPerchAt, dutyDefaultR, giveDuty, DUTY_MIN_R, DUTY_MAX_R, giveThrow, TIMED_ARMED, TRIP_ARMED, TIMER_PX_PER_SECOND, timerForDrag, timerLimits, tripForDrag, pickedUnreachable, tripLayer } from './orders.ts';
 import { toast } from './status.ts';
 import { CHARGE, TRIP } from '#theme/content/combat.ts';
 import { FORMATION } from '#theme/content/movement.ts';
-import { TICK_HZ } from '../sim/index.ts';
+import { TICK_HZ, floorAt } from '../sim/index.ts';
 import { rangePlace } from './worldSetup.ts';
 import { pickAgent, toggleSelected, setSelection, withGroup, focusSelection, selectInRect } from './selection.ts';
 import { lootAtSpot, openLoot } from './lootPanel.ts';
@@ -146,10 +146,10 @@ export function endDutyDrag(): void {
 export function beginTimerDrag(sx: number, sy: number): Mode {
   const ground = orderAt(sx, sy);
   if (!ground || !inMap(ground.x, ground.z)) return 'tap';
-  let trip: { x: number; y: number; dx: number; dy: number } | null = null;
+  let trip: { x: number; y: number; dx: number; dy: number; layer: number } | null = null;
   if (game.throwArmed === TRIP_ARMED) {
-    trip = { x: 0, y: 0, dx: 0, dy: 0 };
-    if (!tripSpot(game.world, Math.round(ground.x * 1000), Math.round(ground.z * 1000), trip)) return 'tap';
+    trip = { x: 0, y: 0, dx: 0, dy: 0, layer: tripLayer };
+    if (!tripSpot(game.world, Math.round(ground.x * 1000), Math.round(ground.z * 1000), trip, tripLayer)) return 'tap';
   }
   game.timerDrag = { cx: ground.x, cz: ground.z, sx, sy, trip, value: trip ? TRIP.length / 1000 : Math.round(CHARGE.timer / TICK_HZ), dragged: false };
   return 'timer';
@@ -193,6 +193,7 @@ export function tapAt(x: number, y: number, add: boolean, radius: number): void 
   }
   if (!settings.leftMove && !add && !game.routeArmed && !game.dutyArmed && !game.throwArmed) return;
   if (!add && !game.routeArmed && !game.dutyArmed && !game.throwArmed && boardTap(x, y)) return;
+  if (!add && !game.routeArmed && orderPerchAt(x, y)) return;
   const ground = orderAt(x, y);
   if (ground) orderMove(ground.x, ground.z, undefined, wantQueue(add));
   else if (pickedUnreachable) toast('No way up there');
@@ -253,7 +254,7 @@ export function finishPointer(event: PointerEvent, cancelled: boolean): void {
       case 'timer': {
         const timerDrag = game.timerDrag;
         endDutyDrag();
-        if (timerDrag && timerDrag.dragged && selected.size) giveThrow(timerDrag.cx, timerDrag.cz, timerDrag.trip ? 0 : timerDrag.value, timerDrag.trip ? timerDrag.value : 0);
+        if (timerDrag && timerDrag.dragged && selected.size) giveThrow(timerDrag.cx, timerDrag.cz, timerDrag.trip ? 0 : timerDrag.value, timerDrag.trip ? timerDrag.value : 0, timerDrag.trip ? timerDrag.trip.layer : 0);
         else tapAt(pointer.x0, pointer.y0, false, touch ? PICK_PX.touch : PICK_PX.mouse);
         break;
       }
@@ -265,6 +266,7 @@ export function finishPointer(event: PointerEvent, cancelled: boolean): void {
           break;
         }
         if (!event.shiftKey && !game.routeArmed && !game.dutyArmed && !game.throwArmed && boardTap(pointer.x, pointer.y)) break;
+        if (!event.shiftKey && !game.routeArmed && orderPerchAt(pointer.x, pointer.y)) break;
         const ground = orderAt(pointer.x, pointer.y);
         if (ground) orderMove(ground.x, ground.z, undefined, wantQueue(event.shiftKey));
         break;
@@ -437,9 +439,11 @@ export function setupPointerInput(): void {
           drag.dragged = true;
           if (drag.trip) {
             // the line runs out from the face to the street under the pointer, along its way
-            const street = rig.groundAt(pointer.x, pointer.y);
+            // (on a roof edge or deck rail, over that level's floor)
+            const floor = drag.trip.layer ? floorAt(game.world.map, drag.trip.layer, Math.floor(drag.trip.x / 1000), Math.floor(drag.trip.y / 1000)) / 10 : 0;
+            const street = rig.levelAt(pointer.x, pointer.y, floor);
             if (street) drag.value = tripForDrag(((street.x * 1000 - drag.trip.x) * drag.trip.dx + (street.z * 1000 - drag.trip.y) * drag.trip.dy) / 1000);
-            scene.setTripPreview({ x: drag.trip.x, y: drag.trip.y, dx: drag.trip.dx, dy: drag.trip.dy, reach: Math.round(drag.value * 1000) });
+            scene.setTripPreview({ x: drag.trip.x, y: drag.trip.y, dx: drag.trip.dx, dy: drag.trip.dy, reach: Math.round(drag.value * 1000), floor });
             modeTag.textContent = `Trip line ${drag.value} m: release to plant`;
           } else {
             drag.value = timerForDrag(drag.sy - pointer.y);

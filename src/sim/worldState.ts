@@ -284,6 +284,9 @@ export interface Throw {
   under: number;
   /** A tripwire mine's trip line length, mm (0 for anything else). */
   reach: number;
+  /** The layer it sits on: 0 the street, else a roof or walkway's id (a
+   *  tripwire mine set on a roof edge or a deck's rail). */
+  layer: number;
 }
 
 export const FRAG = 0;

@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { PEOPLE_COLOURS } from '#theme/look/people.ts';
 import { AGENT, CIVILIAN, HOSTILE, POLICE, type Unit, type World } from '../../sim/index.ts';
 import { SUBGROUP_HEX } from '../groups.ts';
+import { type Climber, climberAt } from '../escapeRoute.ts';
 import { unitY } from '../height.ts';
 import { figureShown } from '../visibility.ts';
 import { ACCENT, FIGURE_HEIGHT, HOLD, UNIT_SCALE, emptyInstances, groundRing, markInstancesChanged, mergeGeometries, mm, scratch, type ViewState } from './kit.ts';
@@ -31,6 +32,8 @@ export interface UnitPose {
   /** Height of the floor it stands on: 0 on the street, else its roof or walkway. */
   floor: number;
   yaw: number;
+  /** On a ladder or fire escape: where along it. */
+  climber?: Climber;
 }
 
 /** Smooth a unit's position between the previous tick (prev holds x, y per unit index) and this one. */
@@ -40,6 +43,9 @@ export function unitPose(world: World, unit: Unit, index: number, prev: Float64A
   const py = hasPrev ? prev[index * 2 + 1] : unit.y;
   const xMm = px + (unit.x - px) * alpha;
   const yMm = py + (unit.y - py) * alpha;
+  // on a ladder or fire escape: where along it, which the sim doesn't place
+  const climber = climberAt(world.map, unit, alpha);
+  if (climber) return { x: climber.x, z: climber.z, floor: climber.y, yaw: climber.yaw, climber };
   return {
     x: mm(xMm),
     z: mm(yMm),

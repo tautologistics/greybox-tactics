@@ -3,7 +3,7 @@
 // its roof, walked one tread after another.
 import { describe, expect, it } from 'vitest';
 import { LADDERS, STAIRS } from '#theme/content/world.ts';
-import { climbTicks } from '../src/sim/map.ts';
+import { climbTicks, escapeAt } from '../src/sim/map.ts';
 import { floorOf } from '../src/sim/lineOfFire.ts';
 import { AGENT, createWorld, findPath, floorAt, generateMap, isBlocked, issue, step, tileCenter, tileOf, type GameMap, type World } from '../src/sim/index.ts';
 
@@ -121,7 +121,9 @@ describe('ladders and fire escapes', () => {
         for (const landing of roof.landings) {
           const kind = m.ladder?.[landing] ?? 0;
           if (roof.walk || feet.has(landing)) expect(kind).toBe(0);
-          else expect(kind).toBe(m.level![landing] >= LADDERS.escapeFrom ? 2 : 1);
+          // a tall one is a fire escape where there's room for one along the wall, else a ladder
+          else if (m.level![landing] < LADDERS.escapeFrom) expect(kind).toBe(1);
+          else expect(kind === 1 || (kind === 2 && !!escapeAt(m, landing))).toBe(true);
           if (kind === 1) ladders++;
           if (kind === 2) escapes++;
         }
@@ -138,7 +140,7 @@ describe('ladders and fire escapes', () => {
       const { rid, landing } = firstClimb(m, kind);
       const height = m.roofs![rid - 1].height;
       const ticks = climbTicks(m, landing);
-      expect(ticks).toBe(Math.ceil((height * (kind === 1 ? LADDERS.ladderPerMetre : LADDERS.escapePerMetre)) / 10));
+      expect(ticks).toBe(kind === 1 ? Math.ceil((height * LADDERS.ladderPerMetre) / 10) : escapeAt(m, landing)!.at.at(-1));
       let goal = -1;
       for (let i = 0; i < m.w * m.h && goal < 0; i++) if (m.roof![i] === rid && m.level![i] === height && Math.abs((i % m.w) - (landing % m.w)) + Math.abs(Math.floor(i / m.w) - Math.floor(landing / m.w)) > 3) goal = i;
       const agent = w.units.find((u) => u.kind === AGENT)!;

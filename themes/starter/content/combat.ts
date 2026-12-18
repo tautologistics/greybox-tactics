@@ -778,8 +778,9 @@ export const MOVING_TARGET = 5;
 export const POINT_BLANK = 1;
 /** How a candidate's threat is scored when picking a target: damage x rate x mul / div, plus
  *  1/onMe of that if it is aiming at the shooter, plus 1/hurt of the running total if it is
- *  below 1/hurtBelow of its health. */
-export const THREAT = { mul: 5, div: 3, onMe: 2, hurtBelow: 3, hurt: 3 };
+ *  below 1/hurtBelow of its health. An armed enemy within `close` mm with a clear shot comes
+ *  before all that, and before an attack order: the nearest such is shot at once. */
+export const THREAT = { mul: 5, div: 3, onMe: 2, hurtBelow: 3, hurt: 3, close: 4000 };
 /** Where a miss lands: up to `scatter` mm each way of the target's body; a landing point within
  *  `carHit` mm of a car's body hits that car. */
 export const MISS = { scatter: 1200, carHit: 200 };

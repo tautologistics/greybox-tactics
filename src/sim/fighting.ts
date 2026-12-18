@@ -20,7 +20,7 @@ import { nextInt } from './rng.ts';
 import { unitById } from './spawning.ts';
 import { spotClear } from './squad.ts';
 import { trainState } from './transit.ts';
-import { AGENT, CIVILIAN, DUTY_FIRE, DUTY_GUARD, HOSTILE, POLICE, TICK_HZ, type Unit, typeOf } from './unit.ts';
+import { AGENT, CIVILIAN, DUTY_FIRE, DUTY_GUARD, HOSTILE, POLICE, TICK_HZ, type Unit, climbing, typeOf } from './unit.ts';
 import { onCar, vehicleById } from './vehicle.ts';
 import type { World } from './worldState.ts';
 
@@ -59,6 +59,17 @@ export function pickTarget(world: World, unit: Unit): Unit | null {
     if (unit.duty !== DUTY_GUARD) return null;
     zoneOnly = true;
   }
+  // an armed enemy right up close with a clear shot: deal with it first, even
+  // over an attack order (Chris, 2026-12-18: "If something gets really close
+  // and has a shot on you, that has to become the most immediate threat");
+  // covert agents still hold fire
+  if (unit.kind !== AGENT || STANCES[unit.stance].fireAtWill) {
+    const near = closeThreat(world, unit);
+    if (near) {
+      if (near.id !== unit.target) unit.picked = world.tick;
+      return near;
+    }
+  }
   if (unit.focus) {
     const other = unitById(world, unit.focus);
     if (other && canHit(world, unit, other)) return other;
@@ -85,6 +96,28 @@ export function pickTarget(world: World, unit: Unit): Unit | null {
       best = target;
       bs = score;
     }
+  }
+  return best;
+}
+
+/** The nearest armed enemy within THREAT.close that is in a fight (has a
+ *  target), would shoot this unit and has a clear line of fire with it, or null. */
+export function closeThreat(world: World, unit: Unit): Unit | null {
+  if (THREAT.close <= 0 || unit.weapon < 0) return null;
+  let best: Unit | null = null;
+  let bestD = THREAT.close + 1;
+  for (const other of world.units) {
+    if (other === unit || other.hp <= 0 || other.weapon < 0 || other.ride) continue;
+    const dx = other.x - unit.x;
+    const dy = other.y - unit.y;
+    if (dx > bestD || dx < -bestD || dy > bestD || dy < -bestD) continue;
+    // it is in a fight and would shoot this unit: someone standing by, or
+    // holding fire, is no reason to drop everything
+    if (!other.target || !isEnemy(world, unit, other) || !isEnemy(world, other, unit)) continue;
+    const d = dist(unit.x, unit.y, other.x, other.y);
+    if (d >= bestD || !fireClear(world, unit, other)) continue;
+    best = other;
+    bestD = d;
   }
   return best;
 }
@@ -507,8 +540,9 @@ export function resolveCombat(world: World): void {
       }
       continue;
     }
-    // dazed by a flashbang (can't see to aim) or climbing (hands full): no target and no shot
-    if (unit.dazed > 0 || unit.climb > 0) {
+    // dazed by a flashbang (can't see to aim) or climbing (hands full): no
+    // target and no shot; stopped on a fire escape's platform it can shoot
+    if (unit.dazed > 0 || climbing(unit)) {
       unit.target = 0;
       continue;
     }

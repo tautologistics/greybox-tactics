@@ -219,6 +219,20 @@ export interface PlantCmd {
   /** A tripwire mine's trip line length, mm (kept within TRIP.lengthMin and
    *  TRIP.lengthMax); left out for the usual TRIP.length. */
   reach?: number;
+  /** A tripwire mine set on a roof's edge or a deck's rail: that roof or
+   *  deck's id; left out for the street. */
+  layer?: number;
+}
+
+/** Send agents up (or down) a fire escape to one of its platforms: stop index
+ *  `stop` (1 = the top of its ladder, up to one short of the roof) of the
+ *  escape whose landing is tile `landing`. */
+export interface PerchCmd {
+  t: 'perch';
+  tick?: number;
+  ids: number[];
+  landing: number;
+  stop: number;
 }
 
 /** Set off every remote charge the agents have planted. */
@@ -234,6 +248,7 @@ export interface RestockCmd {
 }
 
 export type Command =
+  | PerchCmd
   | ThrowCmd
   | PlantCmd
   | DetonateCmd

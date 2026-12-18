@@ -19,7 +19,7 @@
 import { HEIGHT, OVER_NEAR } from '#theme/content/combat.ts';
 import { rangeAt } from './cover.ts';
 import { longestReach } from './loadout.ts';
-import { CAR_HEIGHT, type GameMap, climbTicks, floorAt, isBlocked, TILE, tileCenter, tileOf, topAt } from './map.ts';
+import { CAR_HEIGHT, type GameMap, climbTicks, escapeAt, escapeHeight, floorAt, isBlocked, TILE, tileCenter, tileOf, topAt } from './map.ts';
 import { VEHICLE } from '#theme/content/vehicles.ts';
 import { dist, idiv, normalize, ONE } from './math.ts';
 import { gangRecognises } from './gangs.ts';
@@ -77,17 +77,19 @@ export function floorOf(world: World, unit: Unit): number {
   return floorAt(world.map, unit.layer, tx, ty);
 }
 
-/** Partway up a ladder or fire escape: its height so far, climbing towards
- *  its layer's floor (up to the roof, or down to the ground). */
+/** On a ladder or fire escape: the height it has reached (`unit.climb`, ticks
+ *  from the ground end + 1): evenly up a ladder; on a fire escape as
+ *  escapeHeight has it. */
 export function climbFloor(map: GameMap, unit: Unit, tx: number, ty: number): number {
   const i = ty * map.w + tx;
   const ticks = climbTicks(map, i);
   const stair = map.stair ? map.stair[i] : 0;
   if (!ticks || !stair) return floorAt(map, unit.layer, tx, ty);
   const low = floorAt(map, 0, tx, ty);
-  const high = floorAt(map, stair, tx, ty);
-  const done = ticks - Math.min(unit.climb, ticks);
-  return unit.layer ? low + Math.floor(((high - low) * done) / ticks) : high - Math.floor(((high - low) * done) / ticks);
+  const pos = Math.min(Math.max(unit.climb - 1, 0), ticks);
+  const escape = escapeAt(map, i);
+  if (escape) return low + escapeHeight(escape, pos);
+  return low + Math.floor(((floorAt(map, stair, tx, ty) - low) * pos) / ticks);
 }
 
 /** Extra view radius (tiles) from a floor this high. */

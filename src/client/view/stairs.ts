@@ -5,7 +5,8 @@
 
 import * as THREE from 'three';
 import { CITY_COLOURS } from '#theme/look/city.ts';
-import type { GameMap } from '../../sim/index.ts';
+import { type Escape, type GameMap, escapeAt } from '../../sim/index.ts';
+import { ESCAPE_DEPTH, FLIGHT_NEAR, FLIGHT_SHORT, INNER_LANE, TREAD_RISE, flightRun } from '../escapeRoute.ts';
 import { ZERO_SCALE, scratch } from './kit.ts';
 
 const FOUR_SIDES: [number, number][] = [
@@ -18,8 +19,6 @@ const FOUR_SIDES: [number, number][] = [
 const UP = new THREE.Vector3(0, 1, 0);
 const ACROSS = new THREE.Vector3(1, 0, 0);
 const SLOPE = new THREE.Quaternion();
-/** A fire escape's platforms: one a storey (metres). */
-const ESCAPE_STOREY = 3;
 
 export class Stairs {
   private mesh: THREE.InstancedMesh | null = null;
@@ -65,8 +64,13 @@ export class Stairs {
           this.addLadder(landing, tx, ty, dx, dy, 0, height);
           continue;
         }
+        const escape = kind === 2 ? escapeAt(map, landing) : undefined;
+        if (escape) {
+          this.addEscape(map, escape);
+          continue;
+        }
         if (kind === 2) {
-          this.addEscape(landing, tx, ty, dx, dy, height);
+          this.addLadder(landing, tx, ty, dx, dy, 0, height);
           continue;
         }
         const length = Math.hypot(1, height);
@@ -87,9 +91,19 @@ export class Stairs {
         const height = floorAt(tx, ty);
         const same = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < map.w && y < map.h && roofOf[y * map.w + x] === roofId;
         // a roof bridge between roofs of different heights slopes: tilt each
-        // deck tile to the slope through its neighbours along the bridge
-        const slopeX = ((same(tx + 1, ty) ? floorAt(tx + 1, ty) : height) - (same(tx - 1, ty) ? floorAt(tx - 1, ty) : height)) / 2;
-        const slopeZ = ((same(tx, ty + 1) ? floorAt(tx, ty + 1) : height) - (same(tx, ty - 1) ? floorAt(tx, ty - 1) : height)) / 2;
+        // deck tile to the slope through its deck neighbours along the bridge
+        // (one-sided at an end, so the end meets the roof edge at its height)
+        const onDeck = (x: number, y: number): boolean => same(x, y) && !!map.deck![y * map.w + x];
+        const slopeAlong = (ax: number, ay: number): number => {
+          const ahead = onDeck(tx + ax, ty + ay);
+          const behind = onDeck(tx - ax, ty - ay);
+          if (ahead && behind) return (floorAt(tx + ax, ty + ay) - floorAt(tx - ax, ty - ay)) / 2;
+          if (ahead) return floorAt(tx + ax, ty + ay) - height;
+          if (behind) return height - floorAt(tx - ax, ty - ay);
+          return 0;
+        };
+        const slopeX = slopeAlong(1, 0);
+        const slopeZ = slopeX ? 0 : slopeAlong(0, 1);
         const tilt = (): THREE.Quaternion => {
           // rotate about z for a slope along x, about x for one along z
           if (slopeX) return scratch.quat.setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.atan(slopeX));
@@ -176,34 +190,71 @@ export class Stairs {
   }
 
   /**
-   * A fire escape on the wall face towards (dx, dy): a platform with a rail
-   * every 3 m, a steep flight between each pair, turning back at each level,
-   * and a ladder from the street to the lowest platform.
+   * A fire escape (escapeRoute.ts has its shape): a drop ladder from the street
+   * to the first platform, then a platform at each stop, full width in the lane
+   * the next flight leaves from plus a square to step round on at the end of
+   * the lane the last one came up, railed on its outer edge and ends; flights
+   * of steps zigzag between them, out along the outer lane and back along the
+   * inner one, the last ending by the roof; a post up each outer corner.
    */
-  private addEscape(tile: number, tx: number, ty: number, dx: number, dy: number, height: number): void {
-    const ax = dy;
-    const az = dx;
-    const cx = tx + 0.5 + dx * 0.1;
-    const cz = ty + 0.5 + dy * 0.1;
-    const levels: number[] = [];
-    for (let y = ESCAPE_STOREY; y < height - 0.5; y += ESCAPE_STOREY) levels.push(y);
-    levels.push(height);
-    this.addLadder(tile, tx, ty, dx, dy, 0, levels[0]);
-    levels.forEach((y, k) => {
-      // the platform, and a rail along its outer edge and its ends
-      this.addPiece(tile, scratch.pos.set(cx, y - 0.04, cz), scratch.quat.identity(), scratch.scale.set(dx ? 0.8 : 1, 0.08, dy ? 0.8 : 1));
-      this.addPiece(tile, scratch.pos.set(cx - dx * 0.38, y + 0.9, cz - dy * 0.38), scratch.quat.identity(), scratch.scale.set(dx ? 0.05 : 1, 0.05, dy ? 0.05 : 1));
-      for (const end of [-0.48, 0.48]) this.addPiece(tile, scratch.pos.set(cx - dx * 0.38 + ax * end, y + 0.45, cz - dy * 0.38 + az * end), scratch.quat.identity(), scratch.scale.set(0.05, 0.9, 0.05));
-      if (k === 0) return;
-      // the flight up from the platform below, alternating which way it climbs
-      const below = levels[k - 1];
-      const rise = y - below;
-      const way = k % 2 ? 1 : -1;
-      scratch.quat.setFromAxisAngle(UP, Math.atan2(ax * way, az * way));
-      SLOPE.setFromAxisAngle(ACROSS, -Math.atan2(rise, 0.9));
+  private addEscape(map: GameMap, escape: Escape): void {
+    const tile = escape.landing;
+    const tx = tile % map.w;
+    const ty = (tile - tx) / map.w;
+    const ground = map.ground ? map.ground[tile] / 10 : 0;
+    const { wx, wy, ax, ay, width, stops } = escape;
+    const last = stops.length - 1;
+    const sMin = -0.45;
+    const sMax = width - 0.55;
+    const half = ESCAPE_DEPTH / 2;
+    const along = ax !== 0;
+    // a box centred at (s, o, height) sized along the wall, up and out from it
+    const box = (s: number, o: number, y: number, long: number, tall: number, out: number): void => {
+      scratch.pos.set(tx + 0.5 + wx * (0.5 - o) + ax * s, ground + y, ty + 0.5 + wy * (0.5 - o) + ay * s);
+      this.addPiece(tile, scratch.pos, scratch.quat.identity(), scratch.scale.set(along ? long : out, tall, along ? out : long));
+    };
+    this.addLadder(tile, tx, ty, wx, wy, ground, ground + stops[1] / 10);
+    for (let k = 1; k < last; k++) {
+      const y = stops[k] / 10;
+      // the platform: the lane the next flight leaves from, and the arrival square
+      const leave = flightRun(escape, k);
+      box((sMin + sMax) / 2, leave.o, y - 0.03, sMax - sMin, 0.06, half);
+      const came = k === 1 ? { o: INNER_LANE, to: FLIGHT_NEAR } : flightRun(escape, k - 1);
+      const [a, b] = came.to < width / 2 ? [sMin, FLIGHT_NEAR + 0.35] : [width - FLIGHT_SHORT - 0.35, sMax];
+      box((a + b) / 2, came.o, y - 0.03, b - a, 0.06, half);
+      // rails: along the outer edge and across both ends, with posts
+      box((sMin + sMax) / 2, ESCAPE_DEPTH, y + 0.95, sMax - sMin, 0.05, 0.05);
+      box((sMin + sMax) / 2, ESCAPE_DEPTH, y + 0.5, sMax - sMin, 0.03, 0.03);
+      for (const end of [sMin, sMax]) box(end, half, y + 0.95, 0.05, 0.05, ESCAPE_DEPTH);
+    }
+    // a post up each outer corner, from the first platform to the last's rail
+    const lowest = stops[1] / 10;
+    const highest = stops[last - 1] / 10 + 1;
+    for (const end of [sMin, sMax]) box(end, ESCAPE_DEPTH, (lowest + highest) / 2 - 0.03, 0.06, highest - lowest, 0.06);
+    // a grate at the top, between the last flight and the roof's edge
+    box((sMin + FLIGHT_NEAR) / 2, INNER_LANE, stops[last] / 10 - 0.03, FLIGHT_NEAR - sMin, 0.06, half);
+    for (let f = 1; f < last; f++) {
+      const run = flightRun(escape, f);
+      const low = stops[f] / 10;
+      const rise = (stops[f + 1] - stops[f]) / 10;
+      const length = Math.abs(run.to - run.from);
+      const way = run.to > run.from ? 1 : -1;
+      const steps = Math.max(1, Math.round(rise / TREAD_RISE));
+      // the treads, flat, each at the height the climber's feet find it (flightStep)
+      for (let i = 1; i < steps; i++) box(run.from + (way * length * i) / steps, run.o, low + (rise * i) / steps - 0.02, length / steps + 0.04, 0.04, half - 0.1);
+      // two stringers and a handrail on the open side, sloping with the flight
+      scratch.quat.setFromAxisAngle(UP, Math.atan2(ax * way, ay * way));
+      SLOPE.setFromAxisAngle(ACROSS, -Math.atan2(rise, length));
       scratch.quat.multiply(SLOPE);
-      this.addPiece(tile, scratch.pos.set(cx + dx * 0.15, (y + below) / 2, cz + dy * 0.15), scratch.quat, scratch.scale.set(0.45, 0.06, Math.hypot(0.9, rise)));
-    });
+      const slope = scratch.quat.clone();
+      const mid = (run.from + run.to) / 2;
+      const slant = (o: number, y: number, thick: number): void => {
+        scratch.pos.set(tx + 0.5 + wx * (0.5 - o) + ax * mid, ground + y, ty + 0.5 + wy * (0.5 - o) + ay * mid);
+        this.addPiece(tile, scratch.pos, slope, scratch.scale.set(0.05, thick, Math.hypot(length, rise)));
+      };
+      for (const side of [-1, 1]) slant(run.o + side * (half - 0.06), low + rise / 2 - 0.05, 0.16);
+      slant(run.o === INNER_LANE ? half - 0.04 : ESCAPE_DEPTH - 0.04, low + rise / 2 + 0.9, 0.05);
+    }
   }
 
   private addPiece(tile: number, pos: THREE.Vector3, rotation: THREE.Quaternion, size: THREE.Vector3): void {

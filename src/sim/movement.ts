@@ -8,7 +8,7 @@ import { ARRIVE_MIN_PACE, FORMATION, SPEED_RAMP, TURN_LOOK, TURN_STRETCH, TURNS 
 import { hungarian } from './assign.ts';
 import { LEG, type MoveCmd } from './commands.ts';
 import { type Formation, legalizeSlots, placeSlots, slotOffsets } from './formation.ts';
-import { type GameMap, TILE, circleFree, climbTicks, isBlocked, layerAt, nearestWalkable, tileCenter, tileOf } from './map.ts';
+import { type GameMap, TILE, circleFree, climbTicks, escapeAt, isBlocked, layerAt, nearestWalkable, tileCenter, tileOf } from './map.ts';
 import { cosDegrees, dist, idiv, isqrt, normalize, ONE } from './math.ts';
 import { findPath, pathLength, smoothPath } from './path.ts';
 import { unitById } from './spawning.ts';
@@ -100,13 +100,13 @@ export function planMove(
   };
 }
 
-export function routeUnit(world: World, unit: Unit, gx: number, gy: number): boolean {
+export function routeUnit(world: World, unit: Unit, gx: number, gy: number, goalLayer?: number): boolean {
   const map = world.map;
   let sx = tileOf(unit.x);
   let sy = tileOf(unit.y);
   if (isBlocked(map, sx, sy, unit.layer)) [sx, sy] = nearestWalkable(map, sx, sy, unit.layer);
   const ground = unit.kind === CIVILIAN;
-  const gl = ground ? 0 : layerAt(map, gx, gy);
+  const gl = ground ? 0 : (goalLayer ?? layerAt(map, gx, gy));
   let gtx = tileOf(gx);
   let gty = tileOf(gy);
   if (isBlocked(map, gtx, gty, gl)) {
@@ -172,7 +172,9 @@ export function rerouteKeepingLegs(world: World, unit: Unit): void {
   let at = 0;
   while (at < unit.legs.length && unit.legs[at + 2] <= unit.pathIdx) at += LEG;
   if (at >= unit.legs.length) {
-    routeUnit(world, unit, unit.goalX, unit.goalY);
+    // on the way to a fire escape's platform: still to its landing, on the level it set out for
+    const layer = unit.perch && world.map.stair ? world.map.stair[unit.perchAt] : 0;
+    routeUnit(world, unit, unit.goalX, unit.goalY, unit.perch ? (unit.layer === layer ? layer : 0) : undefined);
     return;
   }
   const tail = unit.path.slice(unit.legs[at + 2]);
@@ -616,10 +618,18 @@ function turnRound(unit: Unit, map: GameMap): boolean {
 }
 
 export function moveUnit(unit: Unit, map?: GameMap): void {
-  // on a ladder or fire escape: nothing else until it reaches the other end
+  // on a ladder or fire escape: nothing else until it reaches where it's
+  // climbing to; at an end it steps off, at a platform it stays
   if (unit.climb > 0) {
-    if (unit.hp > 0) unit.climb--;
     unit.nowSpeed = 0;
+    if (unit.hp <= 0 || unit.climb === unit.climbTo) return;
+    unit.climb += unit.climb < unit.climbTo ? 1 : -1;
+    if (unit.climb !== unit.climbTo) return;
+    const ticks = map ? climbTicks(map, tileOf(unit.y) * map.w + tileOf(unit.x)) : 0;
+    if (unit.climb === 1 || unit.climb === ticks + 1) {
+      unit.climb = 0;
+      unit.climbTo = 0;
+    }
     return;
   }
   if (!unit.moving || unit.pathIdx >= unit.path.length || unit.hp <= 0 || unit.hold) {
@@ -752,18 +762,63 @@ export function updateLayer(map: GameMap, unit: Unit): void {
     unit.layer = 0;
     return;
   }
-  const nx = tileOf(unit.path[unit.pathIdx]);
-  const ny = tileOf(unit.path[unit.pathIdx + 1]);
-  const ni = ny * map.w + nx;
-  if (ni === i) return;
-  const layer = (map.blocked[ni] || (map.deck && map.deck[ni])) && map.roof[ni] === stair ? stair : 0;
-  if (layer === unit.layer) return;
-  unit.layer = layer;
-  // a ladder or fire escape is climbed from one end to the other; turning
-  // back partway climbs back the way it came
+  // the next waypoint off this tile: onto the roof, or out on the ground
+  let ni = i;
+  for (let k = unit.pathIdx; k < unit.path.length && ni === i; k += 2) ni = tileOf(unit.path[k + 1]) * map.w + tileOf(unit.path[k]);
   const ticks = climbTicks(map, i);
-  if (ticks) unit.climb = ticks - Math.min(unit.climb, ticks - 1);
+  // stopped on a fire escape's platform with nowhere to go off it: down
+  if (ni === i && !(ticks && unit.climb > 0)) return;
+  const layer = ni !== i && (map.blocked[ni] || (map.deck && map.deck[ni])) && map.roof[ni] === stair ? stair : 0;
+  if (ticks) {
+    // a ladder or fire escape is climbed from one end to the other; on it
+    // already (turning back partway, or leaving a platform) it climbs on from
+    // where it is
+    const end = layer ? ticks + 1 : 1;
+    if (unit.climb > 0) {
+      unit.climbTo = end;
+      unit.layer = layer;
+      return;
+    }
+    if (layer === unit.layer) return;
+    unit.climb = layer ? 1 : ticks + 1;
+    unit.climbTo = end;
+  }
+  unit.layer = layer;
 }
+
+/**
+ * Sent to a fire escape's platform (`perch`): once it reaches the escape's
+ * landing, it steps on from the end it came to and climbs to that platform.
+ * Stopped anywhere else first, the order lapses.
+ */
+export function startPerch(map: GameMap, unit: Unit): void {
+  if (!unit.perch || unit.climb || unit.hp <= 0 || unit.ride) return;
+  const landing = unit.perchAt;
+  const escape = escapeAt(map, landing);
+  const lx = landing % map.w;
+  const ly = (landing - lx) / map.w;
+  const dx = unit.x - tileCenter(lx);
+  const dy = unit.y - tileCenter(ly);
+  const near = tileOf(unit.x) === lx && tileOf(unit.y) === ly && (!unit.moving || dx * dx + dy * dy <= PERCH_REACH * PERCH_REACH);
+  if (!escape || !near) {
+    if (!escape || !unit.moving) unit.perch = 0;
+    return;
+  }
+  const layer = map.stair![landing];
+  const top = escape.at[escape.at.length - 1];
+  unit.climb = (unit.layer === layer ? top : 0) + 1;
+  unit.climbTo = escape.at[unit.perch - 1] + 1;
+  unit.layer = layer;
+  unit.x = tileCenter(lx);
+  unit.y = tileCenter(ly);
+  unit.path = [];
+  unit.pathIdx = 0;
+  unit.moving = false;
+  unit.perch = 0;
+}
+
+/** How close (mm) to its landing's centre a unit sent to a platform steps on. */
+const PERCH_REACH = 400;
 
 export function separate(world: World): void {
   const us = world.units;

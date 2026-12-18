@@ -6,15 +6,15 @@
 import { DUTY, DUTY_RING, PICKUP_REACH } from '#theme/content/combat.ts';
 import { PAINT_POLICE, PLACED_CAR_FROM, VEHICLE } from '#theme/content/vehicles.ts';
 import { addEvent } from './civilians.ts';
-import type { Command, DutyCmd, HoldCmd, LootCmd, PlaceCmd } from './commands.ts';
+import type { Command, DutyCmd, HoldCmd, LootCmd, PerchCmd, PlaceCmd } from './commands.ts';
 import { crewCar } from './emergency.ts';
 import { chasePoint } from './gangs.ts';
 import { callOffPlant, detonate, orderPlant, orderThrow, restock } from './grenades.ts';
 import { canHit } from './lineOfFire.ts';
 import { canCarry, setStance, takeDrop } from './loadout.ts';
-import { TILE, nearestWalkable, tileCenter, tileOf } from './map.ts';
+import { TILE, escapeAt, nearestWalkable, tileCenter, tileOf } from './map.ts';
 import { dist, idiv } from './math.ts';
-import { applyMove, hurry, setPace, ticksToArrive } from './movement.ts';
+import { applyMove, hurry, routeUnit, setPace, ticksToArrive } from './movement.ts';
 import { applyBoard, applyEnter, applyExit, boardSquad, driveCars, stopHere } from './riding.ts';
 import { nextInt } from './rng.ts';
 import { addUnit, unitById } from './spawning.ts';
@@ -45,9 +45,13 @@ export function applyCommand(world: World, command: Command): void {
       if (unit) {
         unit.loot = [];
         unit.pickup = 0;
+        unit.perch = 0;
       }
     }
   switch (command.t) {
+    case 'perch':
+      applyPerch(world, command);
+      break;
     case 'move': {
       const foot = driveCars(world, command.ids, command.x, command.y);
       if (foot.length === command.ids.length) applyMove(world, command);
@@ -80,6 +84,7 @@ export function applyCommand(world: World, command: Command): void {
         unit.path = [];
         unit.legs = [];
         unit.moving = false;
+        unit.perch = 0;
         unit.order = 0;
         unit.pace = 0;
         unit.duty = 0;
@@ -103,7 +108,7 @@ export function applyCommand(world: World, command: Command): void {
       if (command.kind === FRAG || command.kind === SMOKE_GRENADE || command.kind === FLASHBANG || command.kind === STICKY_BOMB) orderThrow(world, command.ids, command.kind, command.x, command.y);
       break;
     case 'plant':
-      if (command.mode === 1 || command.mode === 2 || command.mode === 3) orderPlant(world, command.ids, command.mode, command.x, command.y, command.mode === 3 ? (command.reach ?? 0) : (command.timer ?? 0));
+      if (command.mode === 1 || command.mode === 2 || command.mode === 3) orderPlant(world, command.ids, command.mode, command.x, command.y, command.mode === 3 ? (command.reach ?? 0) : (command.timer ?? 0), command.layer ?? 0);
       break;
     case 'detonate':
       detonate(world);
@@ -383,6 +388,45 @@ export function nextLoot(world: World, unit: Unit): void {
     }
     fetchDrop(world, unit, drop);
     return;
+  }
+}
+
+/** Agents to a fire escape's platform: one already on that escape climbs
+ *  there from where it is; others walk to its landing (on the roof's level if
+ *  they're up there, else the ground) and climb on from there (startPerch). */
+export function applyPerch(world: World, cmd: PerchCmd): void {
+  const map = world.map;
+  const escape = escapeAt(map, cmd.landing);
+  if (!escape || !map.stair || cmd.stop < 1 || cmd.stop >= escape.stops.length - 1) return;
+  const layer = map.stair[cmd.landing];
+  const lx = cmd.landing % map.w;
+  const ly = (cmd.landing - lx) / map.w;
+  for (const id of cmd.ids) {
+    const unit = unitById(world, id);
+    if (!unit || unit.kind !== AGENT || unit.hp <= 0 || unit.ride) continue;
+    unit.board = 0;
+    unit.rail = 0;
+    unit.loot = [];
+    unit.pickup = 0;
+    unit.focus = 0;
+    unit.duty = 0;
+    unit.chasing = 0;
+    unit.pace = 0;
+    if (unit.plant) callOffPlant(unit);
+    // its post is the landing: done fighting, it comes back to the escape
+    setPost(unit, tileCenter(lx), tileCenter(ly));
+    if (unit.climb > 0 && tileOf(unit.x) === lx && tileOf(unit.y) === ly) {
+      unit.climbTo = escape.at[cmd.stop] + 1;
+      unit.layer = layer;
+      unit.path = [];
+      unit.legs = [];
+      unit.moving = false;
+      unit.perch = 0;
+      continue;
+    }
+    if (!routeUnit(world, unit, tileCenter(lx), tileCenter(ly), unit.layer === layer ? layer : 0)) continue;
+    unit.perch = cmd.stop + 1;
+    unit.perchAt = cmd.landing;
   }
 }
 

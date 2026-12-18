@@ -7,7 +7,8 @@ import * as THREE from 'three';
 import { rig, selected, SPACINGS, scene } from './stage.ts';
 import { roofTop } from './height.ts';
 import { game } from './state.ts';
-import { type MoveCmd, type MovePlan, planMove, HOSTILE, POLICE, issue, unitById, AGENT, CHARGE_REMOTE, TICK_HZ } from '../sim/index.ts';
+import { type MoveCmd, type MovePlan, planMove, HOSTILE, POLICE, issue, unitById, AGENT, CHARGE_REMOTE, TICK_HZ, floorAt, escapeAt, tileCenter as tileCenterMm } from '../sim/index.ts';
+import { ESCAPE_DEPTH } from './escapeRoute.ts';
 import { settings } from './settings.ts';
 import { mm } from './view/kit.ts';
 import { toast } from './status.ts';
@@ -19,7 +20,7 @@ import { carShown } from './visibility.ts';
 import { VEHICLE } from '#theme/content/vehicles.ts';
 import { lootAtSpot, openLoot } from './lootPanel.ts';
 import { agentList } from './selection.ts';
-import { dropShown, intelShown } from './visibility.ts';
+import { dropShown, groundShown, intelShown } from './visibility.ts';
 
 /** How tall a car is to a throw being aimed, m (the drawn body's roof). */
 const CAR_TOP = 1.4;
@@ -60,9 +61,43 @@ export let pickedUnreachable = false;
  *  While a grenade or sticky bomb is being aimed, or a tripwire mine placed, the first thing
  *  the pointer is over, a wall's face or a car included, so that it can be thrown at it or
  *  the mine set on it. */
+/** The level the last orderAt with a tripwire mine armed landed on: a raised
+ *  walkway's deck (its side or rail too) or a walkable roof's top gives that
+ *  layer, so the mine goes on its rail or edge; else 0, the street. */
+export let tripLayer = 0;
+
+/** A tripwire mine's spot: as a throw's, but a raised deck counts as solid
+ *  (its side and rail catch the pointer), and a walkable roof's top, or a
+ *  deck, puts it on that level (tripLayer). */
+function tripAt(sx: number, sy: number) {
+  const map = game.world.map;
+  tripLayer = 0;
+  const deckTop = (x: number, z: number): number => {
+    const tx = Math.floor(x);
+    const tz = Math.floor(z);
+    if (tx < 0 || tz < 0 || tx >= map.w || tz >= map.h) return 0;
+    const i = tz * map.w + tx;
+    return map.deck && map.deck[i] && map.roof && map.roof[i] ? floorAt(map, map.roof[i], tx, tz) / 10 : aimTop(x, z);
+  };
+  const point = rig.pointAt(sx, sy, deckTop);
+  if (!point || !map.roof) return point;
+  const tx = Math.floor(point.x);
+  const tz = Math.floor(point.z);
+  if (tx < 0 || tz < 0 || tx >= map.w || tz >= map.h) return point;
+  const i = tz * map.w + tx;
+  if (map.deck && map.deck[i] && map.roof[i]) tripLayer = map.roof[i];
+  else if (map.blocked[i] && map.roof[i]) {
+    // a roof's top (not its side): the pointer lands there with tops alone counting too
+    const top = rig.pointAt(sx, sy, deckTop, undefined, undefined, true);
+    if (top && Math.floor(top.x) === tx && Math.floor(top.z) === tz) tripLayer = map.roof[i];
+  }
+  return point;
+}
+
 export function orderAt(sx: number, sy: number) {
   pickedUnreachable = false;
-  if (game.throwArmed && (game.throwArmed < PLANTED_FROM || game.throwArmed === TRIP_ARMED)) return rig.pointAt(sx, sy, aimTop);
+  if (game.throwArmed === TRIP_ARMED) return tripAt(sx, sy);
+  if (game.throwArmed && game.throwArmed < PLANTED_FROM) return rig.pointAt(sx, sy, aimTop);
   const map = game.world.map;
   const carTiles = new Set<number>();
   for (const car of game.world.vehicles) for (const tile of car.cells) carTiles.add(tile);
@@ -336,14 +371,14 @@ export function throwPointAt(sx: number, sy: number): THREE.Vector3 | null {
  *  there); a timed one set to go off
  *  `seconds` after it is set, if given (else the usual CHARGE.timer); a tripwire mine's
  *  trip line `metres` long, if given (else the usual TRIP.length). */
-export function giveThrow(x: number, z: number, seconds = 0, metres = 0): void {
+export function giveThrow(x: number, z: number, seconds = 0, metres = 0, layer = tripLayer): void {
   const kind = game.throwArmed;
   game.throwArmed = 0;
   const ids = [...selected].sort((a, b) => a - b);
   if (kind >= PLANTED_FROM) {
     const px = Math.round(x * 1000);
     const py = Math.round(z * 1000);
-    issue(game.world, { t: 'plant', ids, mode: kind === TRIP_ARMED ? 3 : kind - PLANTED_FROM + 1, x: px, y: py, ...(seconds > 0 ? { timer: Math.round(seconds * TICK_HZ) } : {}), ...(metres > 0 ? { reach: Math.round(metres * 1000) } : {}) });
+    issue(game.world, { t: 'plant', ids, mode: kind === TRIP_ARMED ? 3 : kind - PLANTED_FROM + 1, x: px, y: py, ...(seconds > 0 ? { timer: Math.round(seconds * TICK_HZ) } : {}), ...(metres > 0 ? { reach: Math.round(metres * 1000) } : {}), ...(kind === TRIP_ARMED && layer ? { layer } : {}) });
     scene.flashMarker(mm(px), mm(py));
     refreshButtons();
     // a paused game applies the order at once, so whether it went is known now
@@ -397,6 +432,61 @@ export function syncDetonateBtn(): void {
  *  (input handling, engine). */
 const DOUBLE_MS = 400;
 const DOUBLE_M = 1.5;
+
+/** A fire escape's platform under a screen pixel, nearer than the street or
+ *  roof behind it: the escape's landing tile, the stop's index and where it
+ *  was hit. Its rails count as well as its floor. */
+export function platformAt(sx: number, sy: number): { landing: number; stop: number; at: THREE.Vector3 } | null {
+  const world = game.world;
+  const map = world.map;
+  if (!map.escapes) return null;
+  const ray = rig.rayAt(sx, sy);
+  const box = new THREE.Box3();
+  const hit = new THREE.Vector3();
+  let best: { landing: number; stop: number; at: THREE.Vector3 } | null = null;
+  let bestD = Infinity;
+  for (const escape of map.escapes) {
+    const lx = escape.landing % map.w;
+    const ly = (escape.landing - lx) / map.w;
+    if (!groundShown(world, settings.fogMode, tileCenterMm(lx), tileCenterMm(ly))) continue;
+    const ground = map.ground ? map.ground[escape.landing] / 10 : 0;
+    // its footprint: across the wall from the near end to the far, out to its depth
+    const corner = (s: number, o: number): [number, number] => [lx + 0.5 + escape.wx * (0.5 - o) + escape.ax * s, ly + 0.5 + escape.wy * (0.5 - o) + escape.ay * s];
+    const [x0, z0] = corner(-0.45, 0);
+    const [x1, z1] = corner(escape.width - 0.55, ESCAPE_DEPTH);
+    for (let stop = 1; stop < escape.stops.length - 1; stop++) {
+      const y = ground + escape.stops[stop] / 10;
+      box.min.set(Math.min(x0, x1), y - 0.1, Math.min(z0, z1));
+      box.max.set(Math.max(x0, x1), y + 1, Math.max(z0, z1));
+      if (!ray.intersectBox(box, hit)) continue;
+      const d = hit.distanceTo(ray.origin);
+      if (d < bestD) {
+        bestD = d;
+        best = { landing: escape.landing, stop, at: hit.clone().setY(y) };
+      }
+    }
+  }
+  if (!best) return null;
+  // a roof or wall in front of it wins
+  const behind = orderAt(sx, sy);
+  if (behind && behind.distanceTo(ray.origin) < bestD - 0.3) return null;
+  return best;
+}
+
+/** Send the selected agents to the fire escape platform under a screen
+ *  pixel; false if there's none there. */
+export function orderPerchAt(sx: number, sy: number): boolean {
+  if (selected.size === 0 || game.throwArmed || game.dutyArmed) return false;
+  const platform = platformAt(sx, sy);
+  if (!platform) return false;
+  const ids = [...selected].filter((id) => unitById(game.world, id)?.kind === AGENT).sort((a, b) => a - b);
+  if (!ids.length) return false;
+  issue(game.world, { t: 'perch', ids, landing: platform.landing, stop: platform.stop });
+  scene.flashMarker(platform.at.x, platform.at.z);
+  const escape = escapeAt(game.world.map, platform.landing)!;
+  toast(`Fire escape: platform ${platform.stop} of ${escape.stops.length - 2}`);
+  return true;
+}
 
 export function orderMove(x: number, z: number, facing?: [number, number], queue = false): void {
   if (selected.size === 0 || !inMap(x, z)) return;

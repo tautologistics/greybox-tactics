@@ -4,6 +4,7 @@
 
 import { STAIRS } from '#theme/content/world.ts';
 import { climbFloor, floorAt, layerHeight, type GameMap, type Unit } from '../sim/index.ts';
+import { climberAt } from './escapeRoute.ts';
 
 /** Height of an accessible roof's top under a world point (metres), or 0. */
 export function roofTop(map: GameMap, x: number, z: number): number {
@@ -75,7 +76,7 @@ export function standY(map: GameMap, layer: number, x: number, y: number): numbe
 /** Height (metres) a unit stands at, drawn at sim point (x, y) in mm: partway
  *  up while it climbs a ladder or fire escape, else as standY. */
 export function unitY(map: GameMap, unit: Unit, x: number, y: number): number {
-  if (unit.climb > 0) return climbFloor(map, unit, Math.floor(unit.x / 1000), Math.floor(unit.y / 1000)) / 10;
+  if (unit.climb > 0) return climberAt(map, unit)?.y ?? climbFloor(map, unit, Math.floor(unit.x / 1000), Math.floor(unit.y / 1000)) / 10;
   return standY(map, unit.layer, x, y);
 }
 

@@ -418,7 +418,7 @@ export function throwGrenade(world: World, unit: Unit, kind: number, x: number, 
   if (kind === STICKY_BOMB) {
     // no bounce or roll: it sticks to the wall it hits or where it comes down (stickStep)
     unit.stickies--;
-    world.throws.push({ id: world.nextThrow++, kind, by: unit.id, x0: ox, y0: oy, downX: spot.x, downY: spot.y, touch, x: spot.x, y: spot.y, at, lands: touch, goes: touch + STICKY.fuse, on: 0, car: 0, ox: 0, oy: 0, wall: onWall ? 1 : 0, ...noBank, under, reach: 0 });
+    world.throws.push({ id: world.nextThrow++, kind, by: unit.id, x0: ox, y0: oy, downX: spot.x, downY: spot.y, touch, x: spot.x, y: spot.y, at, lands: touch, goes: touch + STICKY.fuse, on: 0, car: 0, ox: 0, oy: 0, wall: onWall ? 1 : 0, ...noBank, under, reach: 0, layer: 0 });
     afterThrow(world, unit, lx, ly);
     return true;
   }
@@ -445,7 +445,7 @@ export function throwGrenade(world: World, unit: Unit, kind: number, x: number, 
     path.push(px, py, touch + idiv(rolled, speed));
   }
   const lands = touch + idiv(rolled + dist(px, py, rest.x, rest.y), speed);
-  world.throws.push({ id: world.nextThrow++, kind, by: unit.id, x0: ox, y0: oy, downX: spot.x, downY: spot.y, touch, x: rest.x, y: rest.y, at, lands, goes: kind === FRAG ? lands + GRENADE.fuse : kind === FLASHBANG ? lands + FLASH.fuse : lands, on: 0, car: 0, ox: 0, oy: 0, wall: 0, bankX: banked ? bank.x : 0, bankY: banked ? bank.y : 0, bankT, path, under, reach: 0 });
+  world.throws.push({ id: world.nextThrow++, kind, by: unit.id, x0: ox, y0: oy, downX: spot.x, downY: spot.y, touch, x: rest.x, y: rest.y, at, lands, goes: kind === FRAG ? lands + GRENADE.fuse : kind === FLASHBANG ? lands + FLASH.fuse : lands, on: 0, car: 0, ox: 0, oy: 0, wall: 0, bankX: banked ? bank.x : 0, bankY: banked ? bank.y : 0, bankT, path, under, reach: 0, layer: 0 });
   afterThrow(world, unit, lx, ly);
   return true;
 }
@@ -476,7 +476,7 @@ function afterThrow(world: World, unit: Unit, lx: number, ly: number): void {
 
 /** True if nothing solid (a building, wall, crate or car) stands between a
  *  blast at tile (x0, y0) and someone at tile (x1, y1): the ends don't count. */
-export function blastReaches(world: World, x0: number, y0: number, x1: number, y1: number): boolean {
+export function blastReaches(world: World, x0: number, y0: number, x1: number, y1: number, layer = 0): boolean {
   const map = world.map;
   let x = x0;
   let y = y0;
@@ -487,7 +487,7 @@ export function blastReaches(world: World, x0: number, y0: number, x1: number, y
   let err = dx + dy;
   for (;;) {
     if (x === x1 && y === y1) return true;
-    if ((x !== x0 || y !== y0) && (!inBounds(map, x, y) || map.blocked[y * map.w + x])) return false;
+    if ((x !== x0 || y !== y0) && (layer ? isBlocked(map, x, y, layer) : !inBounds(map, x, y) || map.blocked[y * map.w + x])) return false;
     const e2 = 2 * err;
     if (e2 >= dy) {
       err += dy;
@@ -549,7 +549,7 @@ const FRAG_BLAST: BlastSize = { damage: 0, radius: 0, cars: 0, shock: 0 };
 
 /** A blast at (x, y): hurts everyone on the street it reaches (less further
  *  out), cars nearby, rattles everyone close, and is heard far off. */
-function blast(world: World, x: number, y: number, by: number, size: BlastSize): void {
+function blast(world: World, x: number, y: number, by: number, size: BlastSize, layer = 0): void {
   const thrower = unitById(world, by);
   const blame = thrower ?? ({ id: 0, kind: CIVILIAN, x, y } as Unit);
   const radius = size.radius;
@@ -557,12 +557,14 @@ function blast(world: World, x: number, y: number, by: number, size: BlastSize):
   const ty = tileOf(y);
   if (EV_BOOM >= 0) addEvent(world, EV_BOOM, x, y, !thrower || thrower.kind !== POLICE);
   for (const unit of world.units) {
-    if (unit.hp <= 0 || unit.ride || unit.layer) continue;
+    // one set on a roof or deck (layer) hurts those on that level only
+    if (unit.hp <= 0 || unit.ride || unit.layer !== layer) continue;
     const distance = dist(unit.x, unit.y, x, y);
     if (distance < size.shock) unit.supp = Math.min(SUPPRESS.max, unit.supp + GRENADE.suppress);
-    if (distance >= radius || !blastReaches(world, tx, ty, tileOf(unit.x), tileOf(unit.y))) continue;
+    if (distance >= radius || !blastReaches(world, tx, ty, tileOf(unit.x), tileOf(unit.y), layer)) continue;
     applyDamage(world, unit, blame, Math.max(1, idiv(size.damage * (radius - distance), radius)));
   }
+  if (layer) return;
   const carReach = radius + (VEHICLE.length >> 1);
   for (const car of world.vehicles) {
     if (car.wreck) continue;
@@ -625,18 +627,19 @@ function chargeBlast(world: World, thrown: Throw): void {
 
 /** A tripwire mine goes off: TRIP's blast, and its planter is wanted. */
 function tripBlast(world: World, thrown: Throw): void {
-  blast(world, thrown.x, thrown.y, thrown.by, TRIP);
+  blast(world, thrown.x, thrown.y, thrown.by, TRIP, thrown.layer);
   const planter = unitById(world, thrown.by);
   if (planter) noteAttack(world, planter, false);
 }
 
-/** Is anyone on a tripwire mine's line: on foot on the street (agents only
+/** Is anyone on a tripwire mine's line: on foot on its level (the street, or
+ *  the roof or deck it is set on; not climbing), (agents only
  *  while TRIP.anyone is 1), alive, between the face and the end of its line
  *  (its reach, TRIP.length for one from before reach was kept), and within
  *  TRIP.near of the line. */
 export function onTripLine(world: World, thrown: Throw): boolean {
   for (const unit of world.units) {
-    if (unit.hp <= 0 || unit.ride || unit.layer || (unit.kind === AGENT && !TRIP.anyone)) continue;
+    if (unit.hp <= 0 || unit.ride || unit.layer !== thrown.layer || unit.climb || (unit.kind === AGENT && !TRIP.anyone)) continue;
     const rx = unit.x - thrown.x;
     const ry = unit.y - thrown.y;
     const along = idiv(rx * thrown.ox + ry * thrown.oy, ONE);
@@ -675,19 +678,20 @@ const SIDES: [number, number][] = [
  *  WALL_GAP in front of the face, across from the tap (kept TRIP_EDGE from
  *  the ends of the face), and the way the trip line runs out from the face
  *  (dx, dy: -1, 0 or 1). False if there is no such face. */
-export function tripSpot(world: World, x: number, y: number, out: { x: number; y: number; dx: number; dy: number }): boolean {
+export function tripSpot(world: World, x: number, y: number, out: { x: number; y: number; dx: number; dy: number }, layer = 0): boolean {
   const map = world.map;
   const tx = tileOf(x);
   const ty = tileOf(y);
   if (!inBounds(map, tx, ty)) return false;
-  const solid = isBlocked(map, tx, ty);
+  // on a roof or deck (layer), its edge is the face: a parapet or a rail
+  const solid = isBlocked(map, tx, ty, layer);
   let best = -1;
   let bd = solid ? Infinity : TRIP_PICK + 1;
   for (let side = 0; side < 4; side++) {
     const [sx, sy] = SIDES[side];
     const nx = tx + sx;
     const ny = ty + sy;
-    if (!inBounds(map, nx, ny) || isBlocked(map, nx, ny) === solid) continue;
+    if (!inBounds(map, nx, ny) || isBlocked(map, nx, ny, layer) === solid) continue;
     const edge = sx > 0 ? (tx + 1) * 1000 - x : sx < 0 ? x - tx * 1000 : sy > 0 ? (ty + 1) * 1000 - y : y - ty * 1000;
     if (edge < bd) {
       bd = edge;
@@ -781,9 +785,11 @@ function plantTicks(mode: number): number {
  *  line's length, mm (within TRIP.lengthMin and TRIP.lengthMax; 0 for
  *  TRIP.length). False if none can, there
  *  is no such face, or there is no way there. */
-export function orderPlant(world: World, ids: number[], mode: number, x: number, y: number, timer = 0): boolean {
+export function orderPlant(world: World, ids: number[], mode: number, x: number, y: number, timer = 0, layer = 0): boolean {
+  // only a tripwire mine goes on a roof or deck; a charge goes on the street
+  if (mode !== 3) layer = 0;
   if (mode === 3) {
-    if (!tripSpot(world, x, y, tripAt)) return false;
+    if (!tripSpot(world, x, y, tripAt, layer)) return false;
     x = tripAt.x;
     y = tripAt.y;
   }
@@ -802,7 +808,7 @@ export function orderPlant(world: World, ids: number[], mode: number, x: number,
   // where to walk back to once it is set: where they stand now
   const backX = best.x;
   const backY = best.y;
-  if (bd > plantReach(mode)) {
+  if (bd > plantReach(mode) || best.layer !== layer) {
     best.goalFx = 0;
     best.goalFy = 0;
     best.repaths = 0;
@@ -819,6 +825,7 @@ export function orderPlant(world: World, ids: number[], mode: number, x: number,
   best.plantTimer = timer <= 0 ? 0 : mode === 3 ? Math.min(TRIP.lengthMax, Math.max(TRIP.lengthMin, timer)) : Math.min(CHARGE.timerMax, Math.max(CHARGE.timerMin, timer));
   best.plantX = x;
   best.plantY = y;
+  best.plantLayer = layer;
   best.planting = 0;
   return true;
 }
@@ -830,6 +837,7 @@ export function callOffPlant(unit: Unit): void {
   unit.plantBackX = -1;
   unit.plantBackY = -1;
   unit.plantTimer = 0;
+  unit.plantLayer = 0;
 }
 
 /**
@@ -847,7 +855,7 @@ function plantStep(world: World): void {
       callOffPlant(unit);
       continue;
     }
-    const near = dist(unit.x, unit.y, unit.plantX, unit.plantY) <= plantReach(unit.plant);
+    const near = unit.layer === unit.plantLayer && dist(unit.x, unit.y, unit.plantX, unit.plantY) <= plantReach(unit.plant);
     if (unit.planting) {
       if (!near) callOffPlant(unit);
       else if (world.tick >= unit.planting) setCharge(world, unit);
@@ -875,15 +883,15 @@ function setCharge(world: World, unit: Unit): void {
   const y = unit.plantY;
   if (unit.plant === 3) {
     // a tripwire mine: on the face, live TRIP.arm ticks on
-    if (!tripSpot(world, x, y, tripAt)) {
+    if (!tripSpot(world, x, y, tripAt, unit.plantLayer)) {
       callOffPlant(unit);
       return;
     }
-    world.throws.push({ id: world.nextThrow++, kind: TRIPWIRE, by: unit.id, x0: x, y0: y, downX: x, downY: y, touch: world.tick + TRIP.arm, x: tripAt.x, y: tripAt.y, at: world.tick, lands: world.tick, goes: NEVER, on: 0, car: 0, ox: tripAt.dx * ONE, oy: tripAt.dy * ONE, wall: 1, bankX: 0, bankY: 0, bankT: -1, path: [], under: 0, reach: unit.plantTimer || TRIP.length });
+    world.throws.push({ id: world.nextThrow++, kind: TRIPWIRE, by: unit.id, x0: x, y0: y, downX: x, downY: y, touch: world.tick + TRIP.arm, x: tripAt.x, y: tripAt.y, at: world.tick, lands: world.tick, goes: NEVER, on: 0, car: 0, ox: tripAt.dx * ONE, oy: tripAt.dy * ONE, wall: 1, bankX: 0, bankY: 0, bankT: -1, path: [], under: 0, reach: unit.plantTimer || TRIP.length, layer: unit.plantLayer });
     unit.trips--;
   } else {
     const timer = unit.plantTimer || CHARGE.timer;
-    world.throws.push({ id: world.nextThrow++, kind: timed ? CHARGE_TIMED : CHARGE_REMOTE, by: unit.id, x0: x, y0: y, downX: x, downY: y, touch: world.tick, x, y, at: world.tick, lands: world.tick, goes: timed ? world.tick + timer : NEVER, on: 0, car: 0, ox: 0, oy: 0, wall: 0, bankX: 0, bankY: 0, bankT: -1, path: [], under: 0, reach: 0 });
+    world.throws.push({ id: world.nextThrow++, kind: timed ? CHARGE_TIMED : CHARGE_REMOTE, by: unit.id, x0: x, y0: y, downX: x, downY: y, touch: world.tick, x, y, at: world.tick, lands: world.tick, goes: timed ? world.tick + timer : NEVER, on: 0, car: 0, ox: 0, oy: 0, wall: 0, bankX: 0, bankY: 0, bankT: -1, path: [], under: 0, reach: 0, layer: 0 });
     unit.charges--;
   }
   const backX = unit.plantBackX;

@@ -8,6 +8,7 @@ import { ARCOLOGY, CAR_HEIGHT, CIVIC_SQUARE, CONTAINER_YARD, type GameMap, LOW_M
 import { arcology, buildPark, buildPlaza, clearArea, clutter, containerYard, fillArea, marketLane, splitLot } from './mapLots.ts';
 import { planDistricts, planLanes, planMerges, planSpecials } from './mapPlan.ts';
 import { addWalkways } from './mapRaised.ts';
+import { layEscapes } from './mapEscapes.ts';
 import { addRoofBridges, markRoofs } from './mapRoofs.ts';
 import { nextInt, seedRng, STREAM_SALTS } from './rng.ts';
 import { CITY_HEIGHTS } from '#theme/content/world.ts';
@@ -168,6 +169,7 @@ export function generateMap(seed: number, w = 128, h = 128, extras: MapExtras = 
   addWalkways(map, nx * ny, !!extras.rail);
   fillLevels(map);
   addRoofBridges(map, nx * ny);
+  layEscapes(map);
   return map;
 }
 

@@ -12,7 +12,7 @@ import { grenadeStep } from './grenades.ts';
 import { joinCorruptAllies, gangBackup, gangWord, hostileThink, huntNearestAgents } from './gangs.ts';
 import { pickups } from './loadout.ts';
 import { updateMission } from './mission.ts';
-import { checkProgress, moveUnit, paceToArriveTogether, pushOutOfWalls, separate, updateLayer } from './movement.ts';
+import { checkProgress, moveUnit, paceToArriveTogether, pushOutOfWalls, separate, startPerch, updateLayer } from './movement.ts';
 import { applyCommand } from './orders.ts';
 import { arrivals, dispatchPolice, policeHeat, policeThink } from './police.ts';
 import { trainRiders } from './riding.ts';
@@ -69,6 +69,7 @@ export function stepWorld(world: World): void {
     if (unit.ride) continue;
     moveUnit(unit, world.map);
     updateLayer(world.map, unit);
+    startPerch(world.map, unit);
   }
   separate(world);
   for (const unit of world.units) if (!unit.ride) pushOutOfWalls(world.map, unit);

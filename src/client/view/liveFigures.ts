@@ -50,7 +50,9 @@ import { TURNS } from '#theme/content/movement.ts';
 import { STEP_ROUND_EASE } from '#theme/animation/lab.ts';
 import { easeBank, type LabTune, outsidePlantFor, Station, torso } from '../animLab/stations.ts';
 import { DEATH_PUSH, mapSolids, Ragdoll, type SolidAt } from './ragdoll.ts';
+import { climberFloor } from '../escapeRoute.ts';
 import { standY } from '../height.ts';
+import { ladderTargets } from './climbPose.ts';
 import type { UnitPose } from './units.ts';
 
 /** Most units drawn as animated figures at once. */
@@ -124,6 +126,9 @@ interface Drive {
    *  set off (unit length), and whether it pivots (a runner) or steps round
    *  (a walker); null when not. */
   turning?: { out: THREE.Vector3; pivot: boolean } | null;
+  /** On a ladder: the foot of its rails (on the wall, at the ground), the
+   *  way to the wall (unit), and how far up it the climber has risen (m). */
+  ladder?: { foot: THREE.Vector3; toWall: THREE.Vector3; risen: number } | null;
 }
 
 
@@ -209,6 +214,8 @@ class LiveFigure extends Station {
   private turnKind: 'pivot' | 'stop' | null = null;
   private readonly pivotTurn = new PivotTurn();
   private readonly stopTurn = new StopTurn();
+  /** Posed on a ladder last frame: the walk starts over when it steps off. */
+  private offLadder = false;
   /** The hips as last placed, for a turn to start from. */
   private readonly lastPelvis = new THREE.Vector3(0, BODY.stand, 0);
 
@@ -315,6 +322,17 @@ class LiveFigure extends Station {
 
   protected targets(dt: number, tune: LabTune): PoseTargets {
     const drive = this.drive!;
+    if (drive.ladder) {
+      // hand over hand as the lab's ladder does; off it, it stands afresh
+      this.offLadder = true;
+      // the springs smooth relative to this, so it rises with the climb
+      this.root.copy(drive.ladder.foot).addScaledVector(UP, drive.ladder.risen);
+      return ladderTargets(drive.ladder.foot, drive.ladder.toWall, drive.ladder.risen, tune.ladder.lean);
+    }
+    if (this.offLadder) {
+      this.offLadder = false;
+      this.walker = new Walker(drive.at.clone(), this.heading);
+    }
     const ground: Ground = { height: drive.floor };
     // from the walk's settings to the run's by degrees as the lab's shuttle
     // does, so speeding up or slowing down never snaps from one gait to the
@@ -552,7 +570,9 @@ export class LiveFigures {
     let figure = this.figures.get(unit.id);
     const map = world.map;
     const layer = unit.layer;
-    const floor = (fx: number, fz: number): number => (layer ? standY(map, layer, fx * 1000, fz * 1000) : 0);
+    // on a fire escape the step under each foot; on a ladder it hangs there
+    const climber = pose.climber;
+    const floor = climber ? (fx: number, fz: number): number => climberFloor(map, climber, fx, fz) : (fx: number, fz: number): number => (layer ? standY(map, layer, fx * 1000, fz * 1000) : 0);
     const at = new THREE.Vector3(pose.x, pose.floor, pose.z);
     // a body lies where the sim has it, not where the smoothing has got to:
     // a car's hit puts the unit metres aside at once, and the body is thrown
@@ -580,6 +600,7 @@ export class LiveFigures {
         crouch: target ? crouchOver(map, unit, target) : 0,
         lean: unit.outUntil > world.tick ? new THREE.Vector3(unit.outX / 1000, 0, unit.outY / 1000) : ZERO,
         turning: turningOf(unit),
+        ladder: climber && climber.mode === 'ladder' ? { foot: new THREE.Vector3(climber.ladderX, climber.ground, climber.ladderZ), toWall: new THREE.Vector3(climber.wx, 0, climber.wz), risen: climber.risen } : null,
       },
       dt,
       this.tune,

@@ -34,10 +34,25 @@ export const STAIRS = { rise: 6, most: 16, step: 8 };
 
 /** A stair that can't fit a flight is climbed in place. Up to `escapeFrom`
  *  decimetres it is a ladder, climbed at `ladderPerMetre` ticks a metre (20
- *  ticks = 1 s, so 1 m/s); from there up it is a fire escape, stairs in a metal
- *  frame on the wall, climbed at `escapePerMetre` ticks a metre (2 m/s). Nobody
- *  shoots or throws while climbing either. */
-export const LADDERS = { ladderPerMetre: 20, escapePerMetre: 10, escapeFrom: 90 };
+ *  ticks = 1 s, so 1 m/s). From there up it is a fire escape on the wall, where
+ *  there is room for one: up to `escapeWidth` tiles along it, at least
+ *  `escapeLeast`. A drop ladder (`ladderPerMetre`) rises `firstLow` to
+ *  `firstHigh` decimetres to the first platform; flights of steps then zigzag up
+ *  an even number of storeys of `storeyLow` to `storeyHigh` decimetres each,
+ *  each taking `turnTicks` to step round onto plus `escapePerMetre` ticks a
+ *  metre of rise. Without room, or with no such split, it stays a ladder. */
+export const LADDERS = {
+  ladderPerMetre: 20,
+  escapePerMetre: 12,
+  escapeFrom: 90,
+  escapeWidth: 5,
+  escapeLeast: 4,
+  turnTicks: 6,
+  firstLow: 24,
+  firstHigh: 40,
+  storeyLow: 22,
+  storeyHigh: 36,
+};
 
 /** Per district: deepest lot split, smallest side a lot is split at, alley widths
  *  (picked at random), building height range (decimetres), and the chance (in 6)

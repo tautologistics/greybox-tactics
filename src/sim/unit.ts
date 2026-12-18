@@ -25,6 +25,11 @@ export const HOSTILE = 2;
 export const POLICE = 3;
 
 /** UNIT_TYPES row for a unit kind. */
+/** Partway along a ladder or fire escape and still going (not stopped on a platform). */
+export function climbing(unit: Unit): boolean {
+  return unit.climb > 0 && unit.climb !== unit.climbTo;
+}
+
 export function typeOf(kind: number) {
   return UNIT_TYPES[kind === AGENT ? 0 : kind === POLICE ? 2 : 1];
 }
@@ -169,14 +174,25 @@ export interface Unit {
    *  tripwire mine's trip line reaches, mm; 0 for the usual CHARGE.timer or
    *  TRIP.length. */
   plantTimer: number;
+  /** The level the spot to plant at is on: 0 the street, else a roof or
+   *  deck's id (only a tripwire mine goes up there). */
+  plantLayer: number;
   /** 1 when the player has set this agent to walk on its move orders (a
    *  double-click still runs that leg), 0 to run (AGENT_WALK). */
   walking: number;
   /** Ticks left dazed by a flashbang: can't aim or fire, pinned down (FLASH). */
   dazed: number;
-  /** Ticks left climbing the ladder or fire escape it stands at (LADDERS):
-   *  can't move on, aim, fire or throw until it reaches the other end. */
+  /** On the ladder or fire escape it stands at: how far along it is, in
+   *  ticks from the ground end, + 1 (0 = not on one; LADDERS). */
   climb: number;
+  /** Where along it (ticks + 1) it is climbing to: an end, or a fire escape's
+   *  platform it was sent to. While short of it, it can't move on, aim, fire,
+   *  throw or plant; stopped on a platform it can aim and fire. */
+  climbTo: number;
+  /** Sent to a fire escape's platform: that stop's index + 1 on the escape at
+   *  landing `perchAt`, while it walks there (0 = not). */
+  perch: number;
+  perchAt: number;
   /** Weapons carried (indexes into WEAPONS); `weapon` is the one in hand. */
   inv: number[];
   /** Agents: dropped weapon ordered to fetch (0 = none). */

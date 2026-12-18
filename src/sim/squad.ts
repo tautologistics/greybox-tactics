@@ -3,7 +3,7 @@
 // returning fire, taking cover, helping a squadmate who is in a fight, closing
 // in (Pursue stance), and going back to their post once a fight is over.
 
-import { BACK_TO_POST, DUTY, DUTY_REACH, HEIGHT, SQUAD_LINK, STANCES } from '#theme/content/combat.ts';
+import { BACK_TO_POST, DUTY, DUTY_REACH, HEIGHT, SQUAD_LINK, STANCES, THREAT } from '#theme/content/combat.ts';
 import { squadSees } from './awareness.ts';
 import { advanceOn, rangeAt, rushIn, seekCover, seekShot } from './cover.ts';
 import { chasePoint } from './gangs.ts';
@@ -106,6 +106,7 @@ export function agentThink(world: World, unit: Unit): void {
   if (unit.board) return boardThink(world, unit);
   if (unit.rail) return railThink(world, unit);
   if (unit.duty && dutyThink(world, unit)) return;
+  if (closeFight(world, unit)) return;
   if (unit.focus) {
     // attack order: close in until there is a clear shot
     const other = unitById(world, unit.focus);
@@ -162,6 +163,26 @@ export function agentThink(world: World, unit: Unit): void {
   if (assistThink(world, unit)) return;
   if (stance.chase && closeOnNearest(world, unit)) return;
   backToPost(world, unit);
+}
+
+/**
+ * Shooting it out with an enemy close by (not the one it was told to attack):
+ * stand and fight. A move it set off on by itself (closing on its attack
+ * target, a chase, a rush) stops here, so it doesn't walk past or into the
+ * enemy and the two don't shove each other about. A move the player ordered
+ * goes on. Returns true while that fight is on.
+ */
+function closeFight(world: World, unit: Unit): boolean {
+  if (!unit.target || unit.target === unit.focus) return false;
+  // a dead attack target is cleared up first (the focus branch does it)
+  if (unit.focus && !(unitById(world, unit.focus)?.hp ?? 0)) return false;
+  const target = unitById(world, unit.target);
+  if (!target || target.hp <= 0 || dist(unit.x, unit.y, target.x, target.y) > THREAT.close || !canHit(world, unit, target)) return false;
+  if (unit.chasing) {
+    if (unit.moving) stopHere(unit);
+    unit.chasing = 0;
+  }
+  return true;
 }
 
 /** Pursue, idle: close in on the nearest hostile the squad can see. Returns true if it set off. */

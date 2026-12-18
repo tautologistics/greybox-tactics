@@ -265,3 +265,7 @@
 - 2026-12-17 Real stairs: per-tile floor heights and the 0.8 m step rule; 62% of building stairs are now flights of treads along the wall (drawn with half-steps, posts and a rail), the rest stay ladders; plan for climbing and terrain written.
 - 2026-12-17 Ladders and fire escapes: climbed in place at 1 m/s and 2 m/s, no shooting while climbing, drawn on the wall.
 - 2026-12-17 Roof bridges: decks from roof to roof across a street at the roofs' heights, sloped where they differ; the two roofs become one layer.
+- 2026-12-18 Fire escapes rebuilt: a drop ladder then zigzag flights along the wall, 4 to 5 m wide with platforms to turn on; the figure climbs the ladder and walks the flights; agents can be sent to stand on a platform (tap it) and fight from there.
+- 2026-12-18 Roof bridge decks meet the roof edge (deck tile k at near + (far - near)(k - 1/2)/8).
+- 2026-12-18 Tripwires plant on a bridge's rails and sides, on the deck's level, and trip only people on that level.
+- 2026-12-18 A close enemy (within 4 m, in a fight, with a clear shot) is the target first, over an attack order; agents stand and fight it instead of walking past (no shoving dance).

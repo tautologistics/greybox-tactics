@@ -33,6 +33,8 @@ export interface GameMap {
   /** At a building's stair landing that has no flight: 1 for a ladder, 2 for
    *  a fire escape (LADDERS), both climbed in place. Missing = none. */
   ladder?: Uint8Array;
+  /** The fire escapes (ladder kind 2), one per such landing (see mapEscapes.ts). */
+  escapes?: Escape[];
   /** Per roof id - 1: height in decimetres and its landing tiles. */
   roofs?: RoofInfo[];
   /** Parked cars from generation: x, y, w, h in tiles, four numbers each. */
@@ -126,6 +128,27 @@ export interface Transit {
   shuttle?: boolean;
 }
 
+/** A fire escape up a building's wall from its landing: a drop ladder to the
+ *  first platform, then flights of steps that zigzag between platforms, one
+ *  way along the wall and back, up to the roof. */
+export interface Escape {
+  /** The landing tile it starts from (and ends beside, at the roof). */
+  landing: number;
+  /** One tile step from the landing towards the building's wall. */
+  wx: number;
+  wy: number;
+  /** One tile step along the wall, the way the escape spans. */
+  ax: number;
+  ay: number;
+  /** Tiles it spans along the wall, the landing's included. */
+  width: number;
+  /** Height (decimetres above the ground at the landing) of each stop: the
+   *  ground, the top of the ladder, each platform, the roof. */
+  stops: number[];
+  /** Ticks from the ground to reach each stop (LADDERS). */
+  at: number[];
+}
+
 export interface RoofInfo {
   height: number;
   landings: number[];
@@ -192,6 +215,27 @@ export function topAt(map: GameMap, i: number): number {
   return map.ground ? map.ground[i] + map.height[i] : map.height[i];
 }
 
+/** Height (decimetres above the ground) of a climber `pos` ticks along fire
+ *  escape `escape`: up the ladder evenly, then on each flight a turn on the
+ *  platform (LADDERS.turnTicks) at its height, then up the steps evenly. */
+export function escapeHeight(escape: Escape, pos: number): number {
+  const { stops, at } = escape;
+  let k = 1;
+  while (k < at.length - 1 && pos > at[k]) k++;
+  if (pos <= 0) return 0;
+  if (k === 1) return Math.floor((stops[1] * Math.min(pos, at[1])) / at[1]);
+  const turn = at[k - 1] + LADDERS.turnTicks;
+  if (pos <= turn) return stops[k - 1];
+  return stops[k - 1] + Math.floor(((stops[k] - stops[k - 1]) * (Math.min(pos, at[k]) - turn)) / (at[k] - turn));
+}
+
+/** The fire escape whose landing is tile `i`, if any. */
+export function escapeAt(map: GameMap, i: number): Escape | undefined {
+  if (!map.escapes) return undefined;
+  for (const escape of map.escapes) if (escape.landing === i) return escape;
+  return undefined;
+}
+
 /** Fill `level` from each layer's height: roof, walkway and platform tiles, and
  *  stair landings (which stand at their layer's height, as units on them do). */
 /** Ticks to climb the ladder or fire escape at landing tile `i` from one end
@@ -199,6 +243,8 @@ export function topAt(map: GameMap, i: number): number {
 export function climbTicks(map: GameMap, i: number): number {
   const kind = map.ladder ? map.ladder[i] : 0;
   if (!kind || !map.stair || !map.roofs) return 0;
+  const escape = kind === 2 ? escapeAt(map, i) : undefined;
+  if (escape) return escape.at[escape.at.length - 1];
   const top = map.level ? map.level[i] : map.roofs[map.stair[i] - 1].height;
   const height = top - (map.ground ? map.ground[i] : 0);
   return Math.max(1, Math.ceil((height * (kind === 2 ? LADDERS.escapePerMetre : LADDERS.ladderPerMetre)) / 10));
