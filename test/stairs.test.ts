@@ -35,9 +35,11 @@ describe('stair flights', () => {
           const [foot, ...treads] = flight;
           expect(roof.landings).toContain(foot);
           expect(m.blocked[foot]).toBe(0);
-          expect(floorAt(m, rid, foot % m.w, Math.floor(foot / m.w))).toBe(0);
+          // the foot is on the ground (raised ground in the raised quarter)
+          const base = m.ground ? m.ground[foot] : 0;
+          expect(floorAt(m, rid, foot % m.w, Math.floor(foot / m.w))).toBe(base);
           expect(treads.length).toBeLessThanOrEqual(STAIRS.most);
-          let below = 0;
+          let below = base;
           for (const tread of treads) {
             expect(m.blocked[tread]).toBe(1); // solid under the walker, so no one walks through
             expect(m.roof![tread]).toBe(rid);
@@ -140,7 +142,9 @@ describe('ladders and fire escapes', () => {
       const { rid, landing } = firstClimb(m, kind);
       const height = m.roofs![rid - 1].height;
       const ticks = climbTicks(m, landing);
-      expect(ticks).toBe(kind === 1 ? Math.ceil((height * LADDERS.ladderPerMetre) / 10) : escapeAt(m, landing)!.at.at(-1));
+      // the climb is from the ground at the foot (raised ground in the raised quarter)
+      const rise = height - (m.ground ? m.ground[landing] : 0);
+      expect(ticks).toBe(kind === 1 ? Math.ceil((rise * LADDERS.ladderPerMetre) / 10) : escapeAt(m, landing)!.at.at(-1));
       let goal = -1;
       for (let i = 0; i < m.w * m.h && goal < 0; i++) if (m.roof![i] === rid && m.level![i] === height && Math.abs((i % m.w) - (landing % m.w)) + Math.abs(Math.floor(i / m.w) - Math.floor(landing / m.w)) > 3) goal = i;
       const agent = w.units.find((u) => u.kind === AGENT)!;

@@ -572,7 +572,7 @@ export class LiveFigures {
     const layer = unit.layer;
     // on a fire escape the step under each foot; on a ladder it hangs there
     const climber = pose.climber;
-    const floor = climber ? (fx: number, fz: number): number => climberFloor(map, climber, fx, fz) : (fx: number, fz: number): number => (layer ? standY(map, layer, fx * 1000, fz * 1000) : 0);
+    const floor = climber ? (fx: number, fz: number): number => climberFloor(map, climber, fx, fz) : (fx: number, fz: number): number => (layer || map.ground ? standY(map, layer, fx * 1000, fz * 1000) : 0);
     const at = new THREE.Vector3(pose.x, pose.floor, pose.z);
     // a body lies where the sim has it, not where the smoothing has got to:
     // a car's hit puts the unit metres aside at once, and the body is thrown

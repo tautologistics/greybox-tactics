@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { rig, selected, SPACINGS, scene } from './stage.ts';
-import { roofTop } from './height.ts';
+import { groundTop, roofTop } from './height.ts';
 import { game } from './state.ts';
 import { type MoveCmd, type MovePlan, planMove, HOSTILE, POLICE, issue, unitById, AGENT, CHARGE_REMOTE, TICK_HZ, floorAt, escapeAt, tileCenter as tileCenterMm } from '../sim/index.ts';
 import { ESCAPE_DEPTH } from './escapeRoute.ts';
@@ -34,14 +34,15 @@ function aimTop(x: number, z: number): number {
   const tz = Math.floor(z);
   if (tx < 0 || tz < 0 || tx >= map.w || tz >= map.h) return 0;
   const i = tz * map.w + tx;
-  if (map.blocked[i]) return map.height[i] / 10;
+  const ground = groundTop(map, x, z);
+  if (map.blocked[i]) return ground + map.height[i] / 10;
   for (const car of game.world.vehicles) {
     if (!carShown(game.world, settings.fogMode, car)) continue;
     const rx = x * 1000 - car.x;
     const rz = z * 1000 - car.y;
-    if (Math.abs(rx * car.fx + rz * car.fy) / 1024 <= VEHICLE.length / 2 && Math.abs(rx * car.fy - rz * car.fx) / 1024 <= VEHICLE.width / 2) return CAR_TOP;
+    if (Math.abs(rx * car.fx + rz * car.fy) / 1024 <= VEHICLE.length / 2 && Math.abs(rx * car.fy - rz * car.fx) / 1024 <= VEHICLE.width / 2) return ground + CAR_TOP;
   }
-  return 0;
+  return ground;
 }
 
 /** The last orderAt landed on the top of a building, crate or low wall with no way onto it
@@ -106,10 +107,11 @@ export function orderAt(sx: number, sy: number) {
     const tz = Math.floor(z);
     if (tx < 0 || tz < 0 || tx >= map.w || tz >= map.h) return 0;
     const i = tz * map.w + tx;
-    return !map.blocked[i] || carTiles.has(i) ? 0 : map.height[i] / 10;
+    return !map.blocked[i] || carTiles.has(i) ? 0 : groundTop(map, x, z) + map.height[i] / 10;
   };
-  const point = rig.pointAt(sx, sy, (x, z) => roofTop(map, x, z) || solidTop(x, z), undefined, undefined, true);
-  if (!point || point.y === 0 || roofTop(map, point.x, point.z) > 0) return point;
+  const point = rig.pointAt(sx, sy, (x, z) => roofTop(map, x, z) || solidTop(x, z) || groundTop(map, x, z), undefined, undefined, true);
+  // open ground (the raised quarter's too, or the street seen past its wall), or a roof
+  if (!point || point.y <= groundTop(map, point.x, point.z) || roofTop(map, point.x, point.z) > 0) return point;
   pickedUnreachable = true;
   return null;
 }

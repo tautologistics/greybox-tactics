@@ -20,7 +20,7 @@ import { floorAt, type GameMap } from '../../sim/index.ts';
 import { BODY, type Skeleton } from '../animLab/figure.ts';
 
 /** The solid on the 1 m tile under a point (x, z in metres): the height of its
- *  top in metres, 0 for open ground. Positive: a solid block from the ground
+ *  top in metres, 0 for open ground (the raised quarter's ground height on it). Positive: a solid block from the ground
  *  up (a building, a crate, a parked car). Negative: minus the top of a slab
  *  that can be passed under (a raised walkway). A number, not an object, as
  *  it is asked for every point several times a step. */
@@ -33,9 +33,11 @@ export function mapSolids(map: GameMap): SolidAt {
     const tz = Math.floor(z);
     if (tx < 0 || tz < 0 || tx >= map.w || tz >= map.h) return 0;
     const i = tz * map.w + tx;
-    if (map.blocked[i]) return map.height[i] / 10;
+    // the raised quarter's ground is a solid block from 0 up, the walls on it stand on it
+    const ground = map.ground ? map.ground[i] : 0;
+    if (map.blocked[i]) return (ground + map.height[i]) / 10;
     if (map.deck && map.deck[i] && map.roof && map.roof[i]) return -floorAt(map, map.roof[i], i % map.w, Math.floor(i / map.w)) / 10;
-    return 0;
+    return ground / 10;
   };
 }
 

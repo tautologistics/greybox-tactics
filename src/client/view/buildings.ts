@@ -34,13 +34,15 @@ const SEE_THROUGH_MIN_HEIGHT = 2.2;
 /** An enemy this close to an agent (mm, each axis) counts as part of the squad's fight. */
 const FIGHT_RANGE = 30000;
 
-/** One box of solid tiles of equal height: tiles x..x+w, y..y+h, height z in decimetres. */
+/** One box of solid tiles of equal height on equal ground: tiles x..x+w, y..y+h, height z
+ *  in decimetres standing on ground g (decimetres, 0 off the raised quarter). */
 export interface BuildingBox {
   x: number;
   y: number;
   w: number;
   h: number;
   z: number;
+  g: number;
 }
 
 /** Fog state of a building: never seen, explored but out of sight, or in sight. */
@@ -55,6 +57,7 @@ const IN_SIGHT = 2;
  */
 function mergeIntoBoxes(map: GameMap, skipTiles: Set<number>): BuildingBox[] {
   const solid = (i: number): boolean => map.blocked[i] === 1 && !skipTiles.has(i);
+  const groundOf = (i: number): number => (map.ground ? map.ground[i] : 0);
   const rows: BuildingBox[][] = [];
   for (let y = 0; y < map.h; y++) {
     const row: BuildingBox[] = [];
@@ -66,9 +69,10 @@ function mergeIntoBoxes(map: GameMap, skipTiles: Set<number>): BuildingBox[] {
         continue;
       }
       const z = map.height[i] || 10;
+      const g = groundOf(i);
       let end = x + 1;
-      while (end < map.w && solid(y * map.w + end) && (map.height[y * map.w + end] || 10) === z) end++;
-      row.push({ x, y, w: end - x, h: 1, z });
+      while (end < map.w && solid(y * map.w + end) && (map.height[y * map.w + end] || 10) === z && groundOf(y * map.w + end) === g) end++;
+      row.push({ x, y, w: end - x, h: 1, z, g });
       x = end;
     }
     rows.push(row);
@@ -78,7 +82,7 @@ function mergeIntoBoxes(map: GameMap, skipTiles: Set<number>): BuildingBox[] {
   for (let y = 0; y < map.h; y++) {
     const next = new Map<string, BuildingBox>();
     for (const run of rows[y]) {
-      const key = `${run.x},${run.w},${run.z}`;
+      const key = `${run.x},${run.w},${run.z},${run.g}`;
       const above = open.get(key);
       if (above && above.y + above.h === y) {
         above.h++;
@@ -183,7 +187,7 @@ export class Buildings {
     const box = this.boxes[i];
     const show = this.fogState[i] > UNSEEN && !this.drawnAsGhost[i];
     const size = show ? scratch.scale.set(box.w, box.z / 10, box.h) : ZERO_SCALE;
-    this.solidMesh.setMatrixAt(i, scratch.matrix.compose(scratch.pos.set(box.x, 0, box.y), scratch.quat.identity(), size));
+    this.solidMesh.setMatrixAt(i, scratch.matrix.compose(scratch.pos.set(box.x, box.g / 10, box.y), scratch.quat.identity(), size));
   }
 
   /**
@@ -268,7 +272,7 @@ export class Buildings {
       let blocks = 0;
       if (targets.length && this.fogState[i] > UNSEEN && top >= SEE_THROUGH_MIN_HEIGHT) {
         for (let at = 0; at < targets.length && !blocks; at += 3) {
-          if (segHitsBox(ex, ey, ez, targets[at], targets[at + 1], targets[at + 2], box.x, 0, box.y, box.x + box.w, top, box.y + box.h)) blocks = 1;
+          if (segHitsBox(ex, ey, ez, targets[at], targets[at + 1], targets[at + 2], box.x, box.g / 10, box.y, box.x + box.w, box.g / 10 + top, box.y + box.h)) blocks = 1;
         }
       }
       this.inTheWay[i] = blocks;
@@ -304,7 +308,7 @@ export class Buildings {
         continue;
       }
       const box = this.boxes[i];
-      this.ghostMesh.setMatrixAt(count, scratch.matrix.compose(scratch.pos.set(box.x, 0, box.y), scratch.quat.identity(), scratch.scale.set(box.w, box.z / 10, box.h)));
+      this.ghostMesh.setMatrixAt(count, scratch.matrix.compose(scratch.pos.set(box.x, box.g / 10, box.y), scratch.quat.identity(), scratch.scale.set(box.w, box.z / 10, box.h)));
       this.solidMesh.getColorAt(i, scratch.color);
       this.ghostMesh.setColorAt(count, scratch.color);
       this.ghostOpacity.setX(count, (1 - (1 - GHOST_OPACITY) * smoothstep(out)) * smoothstep(reveal));

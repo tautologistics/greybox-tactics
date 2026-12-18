@@ -54,6 +54,16 @@ export const LADDERS = {
   storeyHigh: 36,
 };
 
+/** The raised quarter: on a city at least `minSize` tiles across both ways,
+ *  one corner of `blocks` by `blocks` blocks (their streets too) stands `rise`
+ *  decimetres higher behind a retaining wall. The streets that cross its edge
+ *  ramp down over their last block; a public stair of STAIRS.rise treads runs
+ *  along the wall beside each edge block where it fits. Park ground up there
+ *  grows brush: clumps of up to `brushSize` by `brushSize` tiles, about one
+ *  tile in `brushEvery` of the open grass, each `brushHeight` decimetres high
+ *  (low cover: it stops walkers, not eyes). */
+export const TERRAIN = { minSize: 192, blocks: 3, rise: 60, brushEvery: 9, brushSize: 2, brushHeight: 9 };
+
 /** Per district: deepest lot split, smallest side a lot is split at, alley widths
  *  (picked at random), building height range (decimetres), and the chance (in 6)
  *  that a big building is hollow and that a corner is cut out of one. */

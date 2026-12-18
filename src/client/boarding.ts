@@ -9,7 +9,7 @@ import { selected, scene, rig } from './stage.ts';
 import { settings } from './settings.ts';
 import { toast } from './status.ts';
 import { refreshButtons } from './controls.ts';
-import { roofTop } from './height.ts';
+import { floorTop } from './height.ts';
 import { carShown, raisedMoverShown } from './visibility.ts';
 
 /** A car under the ground point (x, z) in metres that the selection could climb into. */
@@ -69,7 +69,7 @@ export function trainUnder(sx: number, sy: number): Mover | null {
     const across = Math.abs((line.vert ? x * 1000 - carriage.x : z * 1000 - carriage.y));
     return along <= 4700 && across <= 1300;
   };
-  const ground = rig.pointAt(sx, sy, (x, z) => (cars.some((trainCar) => inside(trainCar, x, z)) ? top : roofTop(map, x, z)));
+  const ground = rig.pointAt(sx, sy, (x, z) => (cars.some((trainCar) => inside(trainCar, x, z)) ? top : floorTop(map, x, z)));
   if (!ground || ground.y < top - 0.05) return null;
   return cars.find((trainCar) => inside(trainCar, ground.x, ground.z)) ?? null;
 }

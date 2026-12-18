@@ -152,13 +152,14 @@ export class CameraRig {
    * meets (top(x, z) gives its height in metres, 0 for none), else the ground.
    * y of the result is the surface height.
    */
-  pointAt(sx: number, sy: number, top: (x: number, z: number) => number, maxH = 26, out = new THREE.Vector3(), throughWalls = false): THREE.Vector3 | null {
+  pointAt(sx: number, sy: number, top: (x: number, z: number) => number, maxH = 34, out = new THREE.Vector3(), throughWalls = false): THREE.Vector3 | null {
     const ground = this.groundAt(sx, sy, out);
     if (!ground) return null;
     const origin = ray.ray.origin;
     const direction = ray.ray.direction;
     if (direction.y > -1e-4) return ground;
-    // walk the ray from where it drops below the tallest roof down to the ground
+    // walk the ray from where it drops below the tallest roof (26 m, on the
+    // raised quarter's 6 m) down to the ground
     const t0 = origin.y > maxH ? (maxH - origin.y) / direction.y : 0;
     const t1 = -origin.y / direction.y;
     const horiz = Math.hypot(direction.x, direction.z) * (t1 - t0);

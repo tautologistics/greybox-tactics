@@ -24,7 +24,7 @@ import { EVENT_KINDS } from '#theme/content/events.ts';
 import { THROW_ARC } from '#theme/animation/throw.ts';
 import { BLAST_COLOURS, EXPLOSIVE_COLOURS } from '#theme/look/effects.ts';
 import { CHARGE_REMOTE, CHARGE_TIMED, FLASHBANG, FRAG, NEVER, ONE, STICKY_BOMB, TRIPWIRE, cloudRadius, floorAt, unitById, type Cloud, type Throw } from '../../sim/index.ts';
-import { unitY } from '../height.ts';
+import { standY, unitY } from '../height.ts';
 import { inSquadSight } from '../visibility.ts';
 import { glowTexture } from './glow.ts';
 import { afterTouch, GRAVITY, type GrenadeTune, hopHeight } from '../animLab/grenadeBounce.ts';
@@ -298,6 +298,8 @@ export class GrenadeView {
     const world = this.view.world;
     const fogged = this.view.fogMode !== 'off';
     const visible = (x: number, y: number): boolean => !fogged || inSquadSight(world, x, y);
+    // the street's height under a point, mm: the raised quarter's ground, else 0
+    const ground = (x: number, y: number): number => (world.map.ground ? standY(world.map, 0, x, y) : 0);
     const now = world.tick + alpha;
     let count = 0;
     for (const [id, spot] of this.blastSpots) if (spot.seen < world.tick - SPOT_KEEP || spot.seen > world.tick) this.blastSpots.delete(id);
@@ -307,7 +309,7 @@ export class GrenadeView {
     for (const thrown of world.throws) {
       const charge = thrown.kind === CHARGE_TIMED || thrown.kind === CHARGE_REMOTE || thrown.kind === TRIPWIRE;
       // a tripwire mine on a roof edge or deck rail stands on that level's floor
-      const floor = thrown.layer ? floorAt(world.map, thrown.layer, Math.floor(thrown.x / 1000), Math.floor(thrown.y / 1000)) / 10 : 0;
+      const floor = thrown.layer ? floorAt(world.map, thrown.layer, Math.floor(thrown.x / 1000), Math.floor(thrown.y / 1000)) / 10 : ground(thrown.x, thrown.y);
       if (thrown.kind === FLASHBANG || charge) this.blastSpots.set(thrown.id, { x: thrown.x, y: thrown.y, goes: thrown.goes, charge, seen: world.tick, floor });
       if (thrown.kind === TRIPWIRE) {
         // the squad knows where its own mines are, fog or not; the laser shows once it is live
@@ -320,7 +322,7 @@ export class GrenadeView {
       }
       if (charge) {
         // the squad knows where its own charges are, fog or not
-        if (charges < CHARGES_MAX) this.drawCharge(charges++, thrown.kind === CHARGE_TIMED, thrown.x, thrown.y, now - thrown.at, thrown.goes - thrown.at);
+        if (charges < CHARGES_MAX) this.drawCharge(charges++, thrown.kind === CHARGE_TIMED, thrown.x, thrown.y, now - thrown.at, thrown.goes - thrown.at, floor);
         continue;
       }
       if (count >= GRENADES_MAX || now < thrown.at) continue;
@@ -329,7 +331,7 @@ export class GrenadeView {
       const startY = (thrower ? unitY(world.map, thrower, thrown.x0, thrown.y0) : 0) + (thrown.under ? UNDER_HAND : OVER_HAND);
       // a sticky bomb that hit a wall ends its flight on the wall, not the ground
       const floorY = startY - (thrown.under ? UNDER_HAND : OVER_HAND);
-      const endY = thrown.wall ? floorY + STUCK_ON_WALL : 0.11;
+      const endY = thrown.wall ? floorY + STUCK_ON_WALL : ground(thrown.x, thrown.y) + 0.11;
       let x: number, y: number, z: number;
       if (thrown.wall && now >= thrown.touch) {
         x = mm(thrown.x);
@@ -342,7 +344,7 @@ export class GrenadeView {
         y = host ? (host.hp > 0 ? unitY(world.map, host, host.x, host.y) + STUCK_ON_PERSON : 0.2) : STUCK_ON_CAR;
       } else if (now >= thrown.lands) {
         x = mm(thrown.x);
-        y = 0.11;
+        y = ground(thrown.x, thrown.y) + 0.11;
         z = mm(thrown.y);
       } else if (now >= thrown.touch) {
         // bouncing and rolling on from where it came down, off whatever it bounced off; it
@@ -357,14 +359,14 @@ export class GrenadeView {
         alongRoll(thrown, now, rollAt);
         x = mm(rollAt.x);
         z = mm(rollAt.z);
-        y = 0.11 + bounceHeight(t, rolled, along, down, this.bounce);
+        y = ground(rollAt.x, rollAt.z) + 0.11 + bounceHeight(t, rolled, along, down, this.bounce);
       } else if (thrown.bankT >= 0 && now >= thrown.bankT) {
         // dropping back off the wall it banked off, falling faster and faster
         const t = (now - thrown.bankT) / Math.max(1, thrown.touch - thrown.bankT);
         const top = floorY + BANKS_AT;
         x = mm(thrown.bankX + (thrown.downX - thrown.bankX) * t);
         z = mm(thrown.bankY + (thrown.downY - thrown.bankY) * t);
-        y = top + (0.11 - top) * t * t;
+        y = top + (ground(thrown.downX, thrown.downY) + 0.11 - top) * t * t;
       } else {
         // a parabola from hand to where it comes down (or hits the wall it banks off),
         // highest in the middle
@@ -418,8 +420,8 @@ export class GrenadeView {
   /** Charge `i`: a box on the ground at (x, y) mm with its light on top. A timed one's
    *  light blinks faster and faster as it runs down (`age` of `span` ticks), from
    *  TIMED_BLINK_FROM to TIMED_BLINK_TO a second; a remote one's blinks slowly. */
-  private drawCharge(i: number, timed: boolean, x: number, y: number, age: number, span: number): void {
-    const at = scratch.pos.set(mm(x), CHARGE_BOX[1] / 2, mm(y));
+  private drawCharge(i: number, timed: boolean, x: number, y: number, age: number, span: number, floor: number): void {
+    const at = scratch.pos.set(mm(x), floor + CHARGE_BOX[1] / 2, mm(y));
     this.chargeBoxes.setMatrixAt(i, scratch.matrix.compose(at, scratch.quat.identity(), scratch.scale.set(1, 1, 1)));
     this.chargeBoxes.setColorAt(i, scratch.color.setHex(timed ? CHARGE_TIMED_COLOUR : CHARGE_REMOTE_COLOUR));
     const seconds = Math.max(0, age) / TICKS_PER_SECOND;
@@ -428,7 +430,7 @@ export class GrenadeView {
     // the rate summed over that time (its integral)
     const blinks = timed ? TIMED_BLINK_FROM * seconds + ((TIMED_BLINK_TO - TIMED_BLINK_FROM) * Math.min(seconds, total) ** 3) / (3 * total * total) : REMOTE_BLINK * seconds;
     const lit = blinks % 1 < 0.35;
-    at.y = CHARGE_BOX[1] + 0.02;
+    at.y = floor + CHARGE_BOX[1] + 0.02;
     this.chargeLights.setMatrixAt(i, scratch.matrix.compose(at, scratch.quat.identity(), scratch.scale.set(1, 1, 1)));
     this.chargeLights.setColorAt(i, scratch.color.setHex(lit ? (timed ? LIGHT_TIMED : LIGHT_REMOTE) : LIGHT_OFF));
   }
@@ -442,7 +444,7 @@ export class GrenadeView {
       if (radius <= 0.05) continue;
       if (!cloudInSight(cloud.x, cloud.y, radius * 1000, visible)) continue;
       for (const [px, py, pz, size] of PUFF_LAYOUT) {
-        scratch.pos.set(mm(cloud.x) + px * radius, py * radius, mm(cloud.y) + pz * radius);
+        scratch.pos.set(mm(cloud.x) + px * radius, (world.map.ground ? standY(world.map, 0, cloud.x, cloud.y) : 0) + py * radius, mm(cloud.y) + pz * radius);
         // flattened a little: smoke hugs the ground
         scratch.scale.set(size * radius, size * radius * 0.7, size * radius);
         this.puffs.setMatrixAt(count++, scratch.matrix.compose(scratch.pos, scratch.quat.identity(), scratch.scale));

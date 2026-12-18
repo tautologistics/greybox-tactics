@@ -140,7 +140,8 @@ describe('riding trains', () => {
   it('walks agents to the platform, boards the next train, and gets off near where they are sent', () => {
     const { w, m, ids } = setup();
     expect(m.rail!.stations.length).toBeGreaterThanOrEqual(3);
-    issue(w, { t: 'board', ids, station: 0 });
+    // a station in the middle of the line: trains either way have stations ahead
+    issue(w, { t: 'board', ids, station: m.rail!.stations.length >> 1 });
     let t = 0;
     for (; t < 6000 && !ids.every((id) => w.units.find((u) => u.id === id)!.ride < 0); t++) step(w);
     const us = ids.map((id) => w.units.find((u) => u.id === id)!);
@@ -157,9 +158,11 @@ describe('riding trains', () => {
     // sent to beyond the last station ahead: off there, then on foot to the spot
     const last = trainState(m, lane, w.tick)!.ahead.at(-1)!;
     const [lx, ly] = door(m, last);
-    // a street-level spot about 9 m off the line (not a roof or a walkway)
-    const tx = tileOf(m.rail!.vert ? lx + 9000 : lx);
-    const ty = tileOf(m.rail!.vert ? ly : ly + 9000);
+    // a street-level spot about 9 m off the line (not a roof or a walkway),
+    // on the side with room (the line may run along the city's edge)
+    const off = (m.rail!.vert ? lx : ly) + 12000 < (m.rail!.vert ? m.w : m.h) * 1000 ? 9000 : -9000;
+    const tx = tileOf(m.rail!.vert ? lx + off : lx);
+    const ty = tileOf(m.rail!.vert ? ly : ly + off);
     let [ox, oy] = [tx, ty];
     let bestD = Infinity;
     for (let y = ty - 8; y <= ty + 8; y++)

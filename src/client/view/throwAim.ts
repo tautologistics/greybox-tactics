@@ -9,7 +9,7 @@
 
 import * as THREE from 'three';
 import { AGENT, type World } from '../../sim/index.ts';
-import { unitY } from '../height.ts';
+import { standY, unitY } from '../height.ts';
 import { canThrow, throwRange } from '../../sim/grenades.ts';
 import { mm, type ViewState } from './kit.ts';
 import { AIM_COLOURS } from '#theme/look/effects.ts';
@@ -84,7 +84,7 @@ export class ThrowAim {
     const fromY = unitY(world.map, unit, ux, uy) + LIFT;
     // held at the limit, the ring lies on the street there (throws only come down on
     // the street); within reach, on whatever the pointer is over
-    const toY = aim.held ? LIFT : pointer.y + LIFT;
+    const toY = aim.held ? (world.map.ground ? standY(world.map, 0, aim.x, aim.y) : 0) + LIFT : pointer.y + LIFT;
     const colour = AIM_COLOURS[armed];
     const ringMat = this.ring.material as THREE.MeshBasicMaterial;
     ringMat.color.setHex(colour);

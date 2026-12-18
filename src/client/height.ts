@@ -16,6 +16,21 @@ export function roofTop(map: GameMap, x: number, z: number): number {
   return roof ? floorAt(map, roof, tx, ty) / 10 : 0;
 }
 
+/** Height of the open ground under a world point (metres): the raised quarter's
+ *  ground, its ramps and stairs, or 0. Tile by tile, not eased. */
+export function groundTop(map: GameMap, x: number, z: number): number {
+  if (!map.ground) return 0;
+  const tx = Math.floor(x);
+  const ty = Math.floor(z);
+  if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) return 0;
+  return map.ground[ty * map.w + tx] / 10;
+}
+
+/** The walkable floor under a world point (metres): an accessible roof's top, else the ground. */
+export function floorTop(map: GameMap, x: number, z: number): number {
+  return roofTop(map, x, z) || groundTop(map, x, z);
+}
+
 /** A ladder: a one-tile climb, its landing standing at its layer's full height. */
 function isLadder(map: GameMap, i: number, layer: number): boolean {
   return !!map.stair && map.stair[i] === layer && !map.roof![i] && (!!(map.ladder && map.ladder[i]) || floorAt(map, layer, i % map.w, Math.floor(i / map.w)) === layerHeight(map, layer));

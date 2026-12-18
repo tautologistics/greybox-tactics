@@ -13,6 +13,7 @@ import { POLICE_RESPONSE, ZONE } from '#theme/content/combat.ts';
 import { EXTRACT_RADIUS, HOSTILE, MISSION_EXTRACT, MISSION_RUNNING, type Incident } from '../../sim/index.ts';
 import { incidentView, inSquadSight, intelShown, zoneShown } from '../visibility.ts';
 import { groundRing, mm, type ViewState } from './kit.ts';
+import { standY } from '../height.ts';
 
 /** Zone rings as fractions of the zone's radius, and how strongly each shows. */
 const ZONE_RING_OPACITY = [0.22, 0.32, 0.5];
@@ -68,13 +69,13 @@ export class MapMarkers {
         x = px + (unit.x - px) * alpha;
         y = py + (unit.y - py) * alpha;
       }
-      target.position.set(mm(x), 0.05, mm(y));
+      target.position.set(mm(x), this.groundY(x, y) + 0.05, mm(y));
       const pulse = 1 + 0.12 * Math.sin(performance.now() / 180);
       target.scale.set(pulse, 1, pulse);
     } else target.visible = false;
     const open = mission.state >= MISSION_EXTRACT;
-    extract.position.set(mm(mission.ex), 0.05, mm(mission.ey));
-    beacon.position.set(mm(mission.ex), 7, mm(mission.ey));
+    extract.position.set(mm(mission.ex), this.groundY(mission.ex, mission.ey) + 0.05, mm(mission.ey));
+    beacon.position.set(mm(mission.ex), this.groundY(mission.ex, mission.ey) + 7, mm(mission.ey));
     (extract.material as THREE.MeshBasicMaterial).opacity = open ? 0.9 : 0.3;
     (beacon.material as THREE.MeshBasicMaterial).opacity = open ? 0.55 : 0.15;
   }
@@ -98,7 +99,7 @@ export class MapMarkers {
         }
         const ring = this.zoneRings[count++];
         ring.visible = true;
-        ring.position.set(mm(zone.x), 0.035, mm(zone.y));
+        ring.position.set(mm(zone.x), this.groundY(zone.x, zone.y) + 0.035, mm(zone.y));
         const radius = radii[ringIndex] / 1000;
         ring.scale.set(radius, 1, radius);
         (ring.material as THREE.MeshBasicMaterial).opacity = ZONE_RING_OPACITY[ringIndex];
@@ -119,10 +120,16 @@ export class MapMarkers {
         this.view.scene.add(ring);
         this.cordons.push(ring);
       }
-      this.cordons[count].position.set(mm(squad.x), 0.04, mm(squad.y));
+      this.cordons[count].position.set(mm(squad.x), this.groundY(squad.x, squad.y) + 0.04, mm(squad.y));
       this.cordons[count++].visible = true;
     }
     for (let i = count; i < this.cordons.length; i++) this.cordons[i].visible = false;
+  }
+
+  /** The street's height (metres) under a sim point (mm): the raised quarter's ground, else 0. */
+  private groundY(x: number, y: number): number {
+    const map = this.view.world.map;
+    return map.ground ? standY(map, 0, x, y) : 0;
   }
 
   /** Place a ring for each incident the player knows of. Call when incidents or vision change. */
@@ -160,7 +167,8 @@ export class MapMarkers {
       marker.userData.echo = echo;
       // each incident pulses out of step with the others
       marker.userData.phase = (incident.id * 0.37) % 1;
-      marker.position.set(mm(echo ? incident.ex : incident.x), 0, mm(echo ? incident.ey : incident.y));
+      const [ix, iy] = echo ? [incident.ex, incident.ey] : [incident.x, incident.y];
+      marker.position.set(mm(ix), this.groundY(ix, iy), mm(iy));
     });
   }
 

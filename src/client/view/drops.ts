@@ -109,7 +109,7 @@ export class DroppedWeapons {
       const mesh = this.meshes.get(kind)!;
       // a weapon lies where its owner fell, so a body on a roof leaves its guns on the roof
       const owner = drop.from ? unitById(world, drop.from) : undefined;
-      const floor = owner && owner.layer ? standY(world.map, owner.layer, drop.x, drop.y) : 0;
+      const floor = standY(world.map, owner ? owner.layer : 0, drop.x, drop.y);
       // the id offsets each gun's phase so a pile of guns doesn't turn in lockstep
       SPIN.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, seconds * SPIN_SPEED + drop.id);
       scratch.quat.copy(SPIN).multiply(ON_ITS_SIDE);

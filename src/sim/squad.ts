@@ -9,7 +9,7 @@ import { advanceOn, rangeAt, rushIn, seekCover, seekShot } from './cover.ts';
 import { chasePoint } from './gangs.ts';
 import { canHit, clearLine, fireClear, fireLine, floorOf, isEnemy, shotPath } from './lineOfFire.ts';
 import { longestReach } from './loadout.ts';
-import { tileOf } from './map.ts';
+import { groundAtMm, tileOf } from './map.ts';
 import { dist } from './math.ts';
 import { inZone } from './mission.ts';
 import { ringPoint } from './orders.ts';
@@ -22,7 +22,7 @@ import { charges } from './nerve.ts';
 /** Can the unit land a shot on the spot (x, y) from where it stands, with some gun it carries? */
 export function spotClear(world: World, unit: Unit, x: number, y: number): boolean {
   if (dist(unit.x, unit.y, x, y) > longestReach(unit)) return false;
-  if (unit.layer) return shotPath(world.map, unit.x, unit.y, floorOf(world, unit) + HEIGHT.fire, x, y, HEIGHT.fire);
+  if (unit.layer) return shotPath(world.map, unit.x, unit.y, floorOf(world, unit) + HEIGHT.fire, x, y, groundAtMm(world.map, x, y) + HEIGHT.fire);
   return fireLine(world.map, tileOf(unit.x), tileOf(unit.y), tileOf(x), tileOf(y));
 }
 

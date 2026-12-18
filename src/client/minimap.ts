@@ -71,6 +71,8 @@ export class Minimap {
         let shade: number;
         if (map.blocked[i]) shade = 110 + Math.min(110, map.height[i] / 2);
         else shade = isRoad(x, y, map) ? 26 : 44;
+        // the raised quarter's open ground a little lighter, its ramps and stairs between
+        if (!map.blocked[i] && map.ground && map.ground[i]) shade += Math.round((map.ground[i] * 10) / 60);
         // raised walkways read as a pale strip over the street
         if (map.deck && map.deck[i]) shade = 92;
         // accessible roofs read faintly cool, their stairs a little brighter

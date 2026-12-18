@@ -53,6 +53,9 @@ export function landingSpot(world: World, x0: number, y0: number, floor: number,
     if (map.blocked[i]) {
       // sails over crates, cars and low walls, not over buildings
       if (topAt(map, i) > floor + GRENADE.over) break;
+    } else if (map.ground && map.ground[i] > floor + GRENADE.over) {
+      // nor up over a retaining wall: raised ground too high above the thrower
+      break;
     } else {
       openX = tx;
       openY = ty;
@@ -156,7 +159,8 @@ export function wallSpot(world: World, x0: number, y0: number, floor: number, x:
     const ty = tileOf(y0 + idiv(ey * along, length));
     if (!inBounds(map, tx, ty)) return false;
     const i = ty * map.w + tx;
-    if ((tx !== tx0 || ty !== ty0) && map.blocked[i] && ((tx === tx1 && ty === ty1) || topAt(map, i) > floor + GRENADE.over)) {
+    const wall = map.blocked[i] ? (tx === tx1 && ty === ty1) || topAt(map, i) > floor + GRENADE.over : !!map.ground && map.ground[i] > floor + GRENADE.over;
+    if ((tx !== tx0 || ty !== ty0) && wall) {
       // the face it went in through: across x if the column changed, else across y
       hitFace = tx !== px ? 0 : 1;
       const share = hitFace === 0 ? idiv(((ex > 0 ? tx * 1000 : (tx + 1) * 1000) - x0) * ONE, ex) : idiv(((ey > 0 ? ty * 1000 : (ty + 1) * 1000) - y0) * ONE, ey);

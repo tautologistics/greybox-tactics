@@ -58,10 +58,12 @@ export class Stairs {
         else if (roofOf[landing - 1] === roofId) dx = -1;
         else if (roofOf[landing + map.w] === roofId) dy = 1;
         else dy = -1;
+        // the street at the landing: the raised quarter's ground, else 0
+        const base = map.ground ? map.ground[landing] / 10 : 0;
         // a building's ladder or fire escape, climbed in place against the wall
         const kind = map.ladder ? map.ladder[landing] : 0;
         if (kind === 1) {
-          this.addLadder(landing, tx, ty, dx, dy, 0, height);
+          this.addLadder(landing, tx, ty, dx, dy, base, height);
           continue;
         }
         const escape = kind === 2 ? escapeAt(map, landing) : undefined;
@@ -70,15 +72,16 @@ export class Stairs {
           continue;
         }
         if (kind === 2) {
-          this.addLadder(landing, tx, ty, dx, dy, 0, height);
+          this.addLadder(landing, tx, ty, dx, dy, base, height);
           continue;
         }
-        const length = Math.hypot(1, height);
+        const rise = height - base;
+        const length = Math.hypot(1, rise);
         // a slab along +z, tilted up by the climb angle, then turned to face the wall
         scratch.quat.setFromAxisAngle(up, Math.atan2(dx, dy));
-        tilt.setFromAxisAngle(across, -Math.atan2(height, 1));
+        tilt.setFromAxisAngle(across, -Math.atan2(rise, 1));
         scratch.quat.multiply(tilt);
-        this.addPiece(landing, scratch.pos.set(tx + 0.5, height / 2, ty + 0.5), scratch.quat, scratch.scale.set(0.8, 0.14, length));
+        this.addPiece(landing, scratch.pos.set(tx + 0.5, base + rise / 2, ty + 0.5), scratch.quat, scratch.scale.set(0.8, 0.14, length));
       }
     });
     if (map.deck) {
@@ -146,8 +149,9 @@ export class Stairs {
       // up the flight: from the tile below to this one
       const dx = tx - px;
       const dy = ty - py;
-      const top = (map.level ? map.level[tile] : map.height[tile]) / 10;
-      const below = k > 1 ? (map.level ? map.level[flight[k - 1]] : map.height[flight[k - 1]]) / 10 : 0;
+      const ground = (i: number): number => (map.ground ? map.ground[i] : 0);
+      const top = (map.level ? map.level[tile] : ground(tile) + map.height[tile]) / 10;
+      const below = (k > 1 ? (map.level ? map.level[flight[k - 1]] : ground(flight[k - 1]) + map.height[flight[k - 1]]) : ground(flight[0])) / 10;
       const half = (top + below) / 2;
       const cx = tx + 0.5;
       const cz = ty + 0.5;

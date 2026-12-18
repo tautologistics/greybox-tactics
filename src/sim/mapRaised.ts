@@ -37,7 +37,8 @@ export function addWalkways(map: GameMap, blocks: number, forceRail = false): vo
     heads: T[];
     landings: T[][]; // per head: the stair spots to choose from
   }
-  const open = (x: number, y: number): boolean => inBounds(map, x, y) && x > 0 && y > 0 && x < map.w - 1 && y < map.h - 1;
+  // walkways and transit keep off raised ground (the raised quarter)
+  const open = (x: number, y: number): boolean => inBounds(map, x, y) && x > 0 && y > 0 && x < map.w - 1 && y < map.h - 1 && !(map.ground && map.ground[y * map.w + x]);
   const free = (x: number, y: number): boolean => {
     const i = y * map.w + x;
     return !used[i] && !roof[i] && !stair[i] && !deck[i];
@@ -89,7 +90,12 @@ export function addWalkways(map: GameMap, blocks: number, forceRail = false): vo
     const whole = (vert: boolean, road: number): boolean => {
       const len = vert ? map.h : map.w;
       if (road + ROAD_WIDTH >= (vert ? map.w : map.h) - 1) return false;
-      for (let along = 1; along < len - 1; along++) for (let across = road; across < road + ROAD_WIDTH; across++) if (!isRoad(...at(vert, across, along), map)) return false;
+      for (let along = 1; along < len - 1; along++)
+        for (let across = road - 1; across <= road + ROAD_WIDTH; across++) {
+          const [x, y] = at(vert, across, along);
+          if (map.ground && inBounds(map, x, y) && map.ground[y * map.w + x]) return false;
+          if (across >= road && across < road + ROAD_WIDTH && !isRoad(x, y, map)) return false;
+        }
       return true;
     };
     const pick = (vert: boolean): number => {

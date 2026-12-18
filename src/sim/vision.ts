@@ -122,7 +122,7 @@ export function updateVision(map: GameMap, vision: Vision, viewers: number[], ra
     const floor = floors ? floors[at >> 1] : 0;
     const reach = radius + (extra ? extra[at >> 1] : 0);
     const r2 = reach * reach;
-    if (floor > 0) {
+    if (floor > 0 || nearRaised(map, x0, y0, reach)) {
       seeFromAbove(map, vision, x0, y0, reach, floor, smoke);
       continue;
     }
@@ -136,12 +136,26 @@ export function updateVision(map: GameMap, vision: Vision, viewers: number[], ra
   vision.version++;
 }
 
+/** The raised quarter's ground is within `reach` tiles of (x0, y0): flat
+ *  street-level rays would see straight through its wall, so the sloped test
+ *  decides there. */
+function nearRaised(map: GameMap, x0: number, y0: number, reach: number): boolean {
+  const q = map.quarter;
+  if (!q) return false;
+  // the ramps' feet and the stairs' foot treads lie just inside the quarter
+  return x0 >= q.x0 - reach - 1 && x0 < q.x1 + reach + 1 && y0 >= q.y0 - reach - 1 && y0 < q.y1 + reach + 1;
+}
+
 /**
  * True if nothing blocked lies strictly between two tiles. With eye heights
  * (decimetres above the ground) the line rises or falls between the two, and a
  * tile blocks only if it stands at least as tall as the line where it crosses.
+ * Left out, each end's height is eye height above the ground there, and on
+ * raised ground (the raised quarter) the ground itself blocks like a wall.
  */
 export function tileLine(map: GameMap, x0: number, y0: number, x1: number, y1: number, h0 = EYE, h1 = EYE): boolean {
+  if (map.ground && h0 === EYE && h1 === EYE && inBounds(map, x0, y0) && inBounds(map, x1, y1))
+    return slopedLine(map, x0, y0, x1, y1, map.ground[y0 * map.w + x0] + EYE, map.ground[y1 * map.w + x1] + EYE);
   if (h0 !== EYE || h1 !== EYE) return slopedLine(map, x0, y0, x1, y1, h0, h1);
   let x = x0;
   let y = y0;
@@ -181,6 +195,7 @@ function slopedLine(map: GameMap, x0: number, y0: number, x1: number, y1: number
       const i = y * map.w + x;
       const sightHeight = h0 + Math.trunc(((h1 - h0) * step) / steps);
       if (isOpaque(map, i) && topAt(map, i) >= sightHeight) return false;
+      if (map.ground && map.ground[i] >= sightHeight) return false;
     }
     const e2 = 2 * err;
     let moved = false;

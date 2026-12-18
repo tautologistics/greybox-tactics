@@ -6,7 +6,8 @@
 
 import * as THREE from 'three';
 import { CITY_COLOURS } from '#theme/look/city.ts';
-import { isRoad, type GameMap, type Vision } from '../../sim/index.ts';
+import { STAIRS } from '#theme/content/world.ts';
+import { isRoad, PUBLIC_STAIR, type GameMap, type Vision } from '../../sim/index.ts';
 
 /** Fog overlay opacity (0-255) over unexplored ground, and over explored ground out of sight in full fog. */
 const UNEXPLORED_DARKNESS = 236;
@@ -49,13 +50,119 @@ function mapPlane(map: GameMap, material: THREE.Material, height: number): THREE
   return plane;
 }
 
+/** The raised quarter's concrete: its retaining wall, the sides of its ramp cuts and its stair risers. */
+const CONCRETE = 0x6e6e72;
+
+/**
+ * The raised quarter as a mesh: a top for each tile at its ground height, textured like
+ * the flat ground (u, v in map fractions), and a face down each edge where the next
+ * tile is lower. A tile's corner sits at the mean height of the tiles round it that a
+ * walker could step between (no more than STAIRS.step apart), so ramps slope smoothly
+ * while the wall's top and foot stay sharp; stair treads stay flat, with risers between.
+ * Group 0 is the tops, group 1 the faces. Covers the quarter and a tile round it; null
+ * when the map is flat.
+ */
+export function terrainGeometry(map: GameMap): THREE.BufferGeometry | null {
+  const ground = map.ground;
+  const q = map.quarter;
+  if (!ground || !q) return null;
+  const x0 = Math.max(0, q.x0 - 1);
+  const y0 = Math.max(0, q.y0 - 1);
+  const x1 = Math.min(map.w, q.x1 + 1);
+  const y1 = Math.min(map.h, q.y1 + 1);
+  const g = (x: number, y: number): number => ground[y * map.w + x] / 10;
+  const stair = (x: number, y: number): boolean => !!map.terrain && map.terrain[y * map.w + x] === PUBLIC_STAIR;
+  const step = STAIRS.step / 10;
+  /** Height of tile (x, y)'s corner at grid point (cx, cy). */
+  const corner = (x: number, y: number, cx: number, cy: number): number => {
+    const own = g(x, y);
+    if (stair(x, y)) return own;
+    let sum = 0;
+    let n = 0;
+    for (let ty = cy - 1; ty <= cy; ty++) {
+      for (let tx = cx - 1; tx <= cx; tx++) {
+        if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h || stair(tx, ty)) continue;
+        const h = g(tx, ty);
+        if (Math.abs(h - own) > step) continue;
+        sum += h;
+        n++;
+      }
+    }
+    return n ? sum / n : own;
+  };
+  const tops: number[] = [];
+  const topUv: number[] = [];
+  const faces: number[] = [];
+  const faceUv: number[] = [];
+  const uv = (x: number, y: number): [number, number] => [(x + 0.5) / map.w, 1 - (y + 0.5) / map.h];
+  const tileUv = (out: number[], x: number, y: number, verts: number): void => {
+    const [u, v] = uv(x, y);
+    for (let k = 0; k < verts; k++) out.push(u, v);
+  };
+  // corners of each tile: north-west, north-east, south-east, south-west (y down the map)
+  const cornersOf = (x: number, y: number): number[] => [corner(x, y, x, y), corner(x, y, x + 1, y), corner(x, y, x + 1, y + 1), corner(x, y, x, y + 1)];
+  // the edge of a tile: its two corner indices and the neighbour across it
+  const EDGES: [number, number, number, number][] = [
+    [0, 1, 0, -1],
+    [1, 2, 1, 0],
+    [2, 3, 0, 1],
+    [3, 0, -1, 0],
+  ];
+  const at = (x: number, y: number, k: number): [number, number] => [x + (k === 1 || k === 2 ? 1 : 0), y + (k >= 2 ? 1 : 0)];
+  for (let y = y0; y < y1; y++) {
+    for (let x = x0; x < x1; x++) {
+      const c = cornersOf(x, y);
+      if (c[0] + c[1] + c[2] + c[3] <= 0) continue;
+      const [ax, az] = at(x, y, 0);
+      const [bx, bz] = at(x, y, 1);
+      const [cx, cz] = at(x, y, 2);
+      const [dx, dz] = at(x, y, 3);
+      // two triangles, wound counter-clockwise seen from above
+      tops.push(ax, c[0], az, dx, c[3], dz, bx, c[1], bz, bx, c[1], bz, dx, c[3], dz, cx, c[2], cz);
+      tileUv(topUv, x, y, 6);
+      for (const [i, j, nx, ny] of EDGES) {
+        const ox = x + nx;
+        const oy = y + ny;
+        let lowI = 0;
+        let lowJ = 0;
+        if (ox >= 0 && oy >= 0 && ox < map.w && oy < map.h) {
+          const other = cornersOf(ox, oy);
+          // the neighbour's corners on the shared edge, matched to ours
+          const k = EDGES.findIndex((e) => e[2] === -nx && e[3] === -ny);
+          lowJ = other[EDGES[k][0]];
+          lowI = other[EDGES[k][1]];
+        }
+        if (c[i] - lowI < 0.005 && c[j] - lowJ < 0.005) continue;
+        const [ix, iz] = at(x, y, i);
+        const [jx, jz] = at(x, y, j);
+        const li = Math.min(lowI, c[i]);
+        const lj = Math.min(lowJ, c[j]);
+        // a quad facing out across the edge
+        faces.push(ix, c[i], iz, jx, c[j], jz, ix, li, iz, jx, c[j], jz, jx, lj, jz, ix, li, iz);
+        tileUv(faceUv, x, y, 6);
+      }
+    }
+  }
+  if (!tops.length) return null;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute([...tops, ...faces], 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute([...topUv, ...faceUv], 2));
+  geometry.addGroup(0, tops.length / 3, 0);
+  geometry.addGroup(tops.length / 3, faces.length / 3, 1);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 export class Ground {
   private fogCanvas = document.createElement('canvas');
   private fogTexture: THREE.CanvasTexture | null = null;
 
   /** Make the ground, grid and fog overlay for a new map. */
   build(map: GameMap, group: THREE.Group): void {
-    group.add(mapPlane(map, new THREE.MeshLambertMaterial({ map: groundTexture(map) }), 0));
+    const groundMat = new THREE.MeshLambertMaterial({ map: groundTexture(map) });
+    group.add(mapPlane(map, groundMat, 0));
+    const terrain = terrainGeometry(map);
+    if (terrain) group.add(new THREE.Mesh(terrain, [groundMat, new THREE.MeshLambertMaterial({ color: CONCRETE })]));
     const grid = new THREE.GridHelper(map.w, map.w, CITY_COLOURS.grid, CITY_COLOURS.grid);
     const gridMat = grid.material as THREE.Material;
     gridMat.transparent = true;
@@ -72,6 +179,14 @@ export class Ground {
     const fog = mapPlane(map, new THREE.MeshBasicMaterial({ map: this.fogTexture, transparent: true, depthWrite: false }), 0.015);
     fog.renderOrder = 2;
     group.add(fog);
+    if (terrain) {
+      // the fog over the raised quarter: its own mesh, lifted the same small step
+      const fogMat = fog.material as THREE.Material;
+      const raisedFog = new THREE.Mesh(terrain, [fogMat, fogMat]);
+      raisedFog.position.y = 0.015;
+      raisedFog.renderOrder = 2;
+      group.add(raisedFog);
+    }
   }
 
   /** Redraw the fog overlay for the squad's current vision. */

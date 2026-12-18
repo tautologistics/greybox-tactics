@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { CAR_COLOURS } from '#theme/look/vehicles.ts';
 import { CAR_AMBULANCE, CAR_FIRE, CAR_GANG, CAR_POLICE, type Vehicle } from '../../sim/index.ts';
 import { carShown, isSquadCar } from '../visibility.ts';
+import { standY } from '../height.ts';
 import { ACCENT, UNIT_SCALE, disposeMesh, emptyInstances, markInstancesChanged, mm, scratch, type ViewState } from './kit.ts';
 
 /** Ordinary car colours and dark roofs: the theme's (themes/starter/look/vehicles.ts). */
@@ -91,7 +92,7 @@ export class Cars {
       const y = py + (car.y - py) * alpha;
       if (!carShown(world, this.view.fogMode, car, x, y)) return;
       scratch.quat.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, Math.atan2(car.fx, car.fy));
-      scratch.matrix.compose(scratch.pos.set(mm(x), 0, mm(y)), scratch.quat, UNIT_SCALE);
+      scratch.matrix.compose(scratch.pos.set(mm(x), world.map.ground ? standY(world.map, 0, x, y) : 0, mm(y)), scratch.quat, UNIT_SCALE);
       bodies.setMatrixAt(count, scratch.matrix);
       cabins.setMatrixAt(count, scratch.matrix);
       const [paint, roof] = carColours(car, car.riders.some((id) => selected.has(id)), flickerOn);

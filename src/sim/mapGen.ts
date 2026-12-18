@@ -4,16 +4,19 @@
 // transit. The same seed always makes the same city, because every step draws
 // from its own seeded random stream; adding a step never moves the others.
 
-import { ARCOLOGY, CAR_HEIGHT, CIVIC_SQUARE, CONTAINER_YARD, type GameMap, LOW_MAX, NIGHT_MARKET, ROAD_PERIOD, ROAD_WIDTH, fillLevels, inBounds, isBlocked, tileIndex } from './map.ts';
+import { ARCOLOGY, CAR_HEIGHT, CIVIC_SQUARE, CONTAINER_YARD, type GameMap, LOW_MAX, NIGHT_MARKET, ROAD_PERIOD, ROAD_WIDTH, fillLevels, inBounds, isBlocked, steps, tileIndex } from './map.ts';
 import { arcology, buildPark, buildPlaza, clearArea, clutter, containerYard, fillArea, marketLane, splitLot } from './mapLots.ts';
 import { planDistricts, planLanes, planMerges, planSpecials } from './mapPlan.ts';
 import { addWalkways } from './mapRaised.ts';
 import { layEscapes } from './mapEscapes.ts';
 import { addRoofBridges, markRoofs } from './mapRoofs.ts';
+import { raiseQuarter } from './mapTerrain.ts';
 import { nextInt, seedRng, STREAM_SALTS } from './rng.ts';
 import { CITY_HEIGHTS } from '#theme/content/world.ts';
 
-/** Make every walkable tile reachable from spawn; unreachable pockets become rubble. */
+/** Make every walkable tile reachable from spawn on foot (no step up or down
+ *  bigger than STAIRS.step, so a retaining wall is no way through); unreachable
+ *  pockets become rubble. */
 export function enforceConnectivity(map: GameMap): void {
   const seen = new Uint8Array(map.w * map.h);
   const queue = new Int32Array(map.w * map.h);
@@ -32,7 +35,7 @@ export function enforceConnectivity(map: GameMap): void {
       const ny = nb[dir + 1];
       if (isBlocked(map, nx, ny)) continue;
       const next = ny * map.w + nx;
-      if (seen[next]) continue;
+      if (seen[next] || !steps(map, 0, tile, next)) continue;
       seen[next] = 1;
       queue[tail++] = next;
     }
@@ -151,6 +154,8 @@ export function generateMap(seed: number, w = 128, h = 128, extras: MapExtras = 
   map.spawnX = mid + (ROAD_WIDTH >> 1);
   map.spawnY = midY + (ROAD_WIDTH >> 1);
   clearArea(map, map.spawnX - 2, map.spawnY - 2, 5, 5);
+  // one corner a few metres up, with ramps, stairs and brush
+  raiseQuarter(map, nx, ny, merges);
 
   enforceConnectivity(map);
   // keep only cars that came through whole (the spawn clearing and the wall can cut one)

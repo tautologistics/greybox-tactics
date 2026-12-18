@@ -62,6 +62,27 @@ export interface GameMap {
   /** Height in decimetres of the ground itself at each tile (raised ground,
    *  ramps). Blocked tiles' `height` stands on it. Missing = flat at 0. */
   ground?: Uint16Array;
+  /** What shapes the ground at each tile: RAMP, PUBLIC_STAIR or BRUSH (0 =
+   *  plain ground or a building). Missing = no terrain. */
+  terrain?: Uint8Array;
+  /** The raised quarter's tiles, x0..x1 by y0..y1 (end exclusive), if any. */
+  quarter?: { x0: number; y0: number; x1: number; y1: number };
+}
+
+/** terrain: a street ramp down from the raised quarter. */
+export const RAMP = 1;
+/** terrain: a tread of a public stair along the retaining wall. */
+export const PUBLIC_STAIR = 2;
+/** terrain: brush (blocked, low: half cover). */
+export const BRUSH = 3;
+
+/** Height in decimetres of the ground under sim point (x, y) in mm (0 off the map or where it is flat). */
+export function groundAtMm(map: GameMap, x: number, y: number): number {
+  if (!map.ground) return 0;
+  const tx = Math.floor(x / TILE);
+  const ty = Math.floor(y / TILE);
+  if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) return 0;
+  return map.ground[ty * map.w + tx];
 }
 
 /** City districts. Each block belongs to one; it sets how its lots are cut and built. */

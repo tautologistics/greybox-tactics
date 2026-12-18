@@ -95,10 +95,11 @@ Plan: /mnt/project-files/cyberpunk-tactics-plans/climbing-and-terrain.md.
    ~~Fire escape stood on at a middle platform, drawn as zigzag flights~~ done 2026-12-18 (see decisions).
    Open: the climbing figure and platform tap need a look in a real browser (jsdom only here).
 4. ~~Bridges between roofs at any height.~~ done 2026-12-17 (roof bridges; footbridges kept).
-5. A raised quarter (one per city of 192 m and up, 6 m higher, retaining
-   wall, road ramps, public stairs, grass and brush as half cover). Client work:
-   ground picking, buildings and cars drawn from the ground height, minimap,
-   grenade and cover checks, seeing down from raised ground.
+5. ~~A raised quarter (one per city of 192 m and up, 6 m higher, retaining
+   wall, road ramps, public stairs, grass and brush as half cover).~~ done 2026-12-18 (see decisions).
+   Open: needs a look in a real browser (the height mesh, picking on and below
+   the wall, units walking the ramps and stairs). The camera does not fade the
+   wall when it hides an agent in the street below it.
 6. Rules chapter text for each step as it lands.
 
 ## M4 done so far (2026-12-13)

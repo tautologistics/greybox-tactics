@@ -440,7 +440,7 @@ export function setupPointerInput(): void {
           if (drag.trip) {
             // the line runs out from the face to the street under the pointer, along its way
             // (on a roof edge or deck rail, over that level's floor)
-            const floor = drag.trip.layer ? floorAt(game.world.map, drag.trip.layer, Math.floor(drag.trip.x / 1000), Math.floor(drag.trip.y / 1000)) / 10 : 0;
+            const floor = floorAt(game.world.map, drag.trip.layer, Math.floor(drag.trip.x / 1000), Math.floor(drag.trip.y / 1000)) / 10;
             const street = rig.levelAt(pointer.x, pointer.y, floor);
             if (street) drag.value = tripForDrag(((street.x * 1000 - drag.trip.x) * drag.trip.dx + (street.z * 1000 - drag.trip.y) * drag.trip.dy) / 1000);
             scene.setTripPreview({ x: drag.trip.x, y: drag.trip.y, dx: drag.trip.dx, dy: drag.trip.dy, reach: Math.round(drag.value * 1000), floor });

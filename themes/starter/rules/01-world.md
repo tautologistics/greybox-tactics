@@ -292,6 +292,7 @@ The map is a square grid of 1 m tiles, as wide and tall as the city size. Each t
 - **height** in decimetres, for blocked tiles.
 - **low**: a blocked tile more than 0.6 m and at most 1.6 m tall is a low obstacle (crates, parked cars, low walls, hedges, ponds, stalls, benches). It blocks walking but not sight; it blocks fire only when the shot passes below its top and it is more than 2 tiles from both ends (chapter 3, Line of fire), and it gives half cover (**fixed** `LOW_MAX` 16 dm, themes/starter/content/world.ts; the 0.6 m floor is **fixed** `CITY_HEIGHTS.lowFrom` 6 dm, themes/starter/content/world.ts, used in src/sim/mapGen.ts markLow).
 - **opaque**: blocked and not low. Opaque tiles stop sight and fire. Note that rubble (0.6 m, see "Outer wall, spawn and connectivity") is not low, so it is opaque.
+- **ground** in decimetres: 0, except on the raised quarter, its ramps and its public stairs (The raised quarter). A blocked tile's height, and a roof's, is measured from its own ground for walking past it, and its top for sight and fire is ground plus height.
 - Optional layers: walkable roof id, stair landing id, raised deck flag, park flag, closed-street flag; plus per-block districts, landmarks, parked-car rectangles, and the railway and expressway lines.
 
 Heights used by generation (all **fixed** `CITY_HEIGHTS` in themes/starter/content/world.ts, except building heights in `LOTS` and the parked car's `CAR_HEIGHT`; the last column names the function that uses each):
@@ -310,6 +311,7 @@ Heights used by generation (all **fixed** `CITY_HEIGHTS` in themes/starter/conte
 | Park pond | 0.7 m | yes | mapLots.ts buildPark |
 | Park trees | 4.5 to 7.4 m | no | mapLots.ts buildPark |
 | Park hedges and benches | 1.0 m | yes | mapLots.ts buildPark |
+| Brush on the raised quarter's park grass | 0.9 m | yes | mapTerrain.ts raiseQuarter |
 | Civic square pillars | 4 m | no | mapLots.ts buildPlaza |
 | Civic square low walls | 1.0 m | yes | mapLots.ts buildPlaza |
 | Civic square monument | 14 m | no | mapLots.ts buildPlaza |
@@ -357,7 +359,8 @@ The same seed and size (and railway option) always make the same city.
 10. Street clutter, parked cars and sidewalk furniture are placed.
 11. The outer wall is built (1 tile wide, 4 m).
 12. A 5 by 5 tile area round the spawn tile (the centre of the spawn crossing) is cleared.
-13. Connectivity is enforced (cut-off open ground becomes rubble).
+12a. On a city at least 192 m across, one corner is raised, with its ramps, public stairs and brush (The raised quarter).
+13. Connectivity is enforced (cut-off open ground becomes rubble; ground more than a step higher or lower than the next tile is not walked onto).
 14. Parked cars that were cut by the spawn clearing or the wall are dropped from the parked-car list (a car stays only if every one of its tiles is still blocked at car height).
 15. Low obstacles are marked.
 16. Walkable roofs and their stairs are chosen.
@@ -480,6 +483,23 @@ Measured: 128 m cities average about 4 rubble tiles, 192 m about 59, 256 m about
 
 Code: src/sim/mapGen.ts (generateMap, enforceConnectivity).
 
+## The raised quarter: ramps, public stairs and brush
+
+On a city at least 192 m across both ways (**fixed** `TERRAIN.minSize` 192, themes/starter/content/world.ts), one corner of 3 by 3 blocks (**fixed** `TERRAIN.blocks` 3) stands 6 m higher than the rest of the city (**fixed** `TERRAIN.rise` 60 dm) behind a retaining wall. Smaller cities stay flat.
+
+- **Which corner**: the four corners are tried in an order drawn from the map's own terrain stream (**fixed** `STREAM_SALTS.terrain`, src/sim/rng.ts, so nothing else in the city moves). A corner is skipped when a merged block or park lies partly inside it and partly out, or when the spawn tile lies within 3 tiles of it. Of the corners left, the first with any park ground in it is taken, else the first. If none is left the city stays flat.
+- **Its extent**: on the map's left or top side it runs from the edge to the end of its third block's street (x or y 0 to 78); on the right or bottom it starts at the first pavement past the street that bounds it, so that street stays low and runs along the foot of the wall. Every tile inside, streets, pavements and blocks, has ground 6 m.
+- **Ramps**: each street that crosses the quarter's edge slopes down over its last block, 20 tiles (the street between two crossings). The tile d tiles in from the edge has ground floor(60 x d / 21) dm, so each tile is under 0.3 m above the next and a walker never meets a step. The pavement and blocks either side of a ramp stay at 6 m, so a ramp runs down a cut between two walls.
+- **Public stairs**: beside each block on the edge, a flight of 9 treads, 0.6 m apart (**fixed** `STAIRS.rise` 6 dm; 9 is 60 / 6 rounded up, less one), runs along the raised pavement at the top of the wall, centred in the block's 20 tiles and climbing one way or the other (drawn from the stream). Its lowest tread is one step above the low street beside it and its top tread one step below the raised pavement. A flight is left out if any of its tiles, or the tile past either end, is blocked or already ramp or stair, or the low street at its foot is blocked. The corner block, which has the wall along two of its sides, gets a flight on one of them only: two would shut off the bit of pavement round the corner between them.
+- **Brush**: on the quarter's park grass (not its paths), each open tile rolls 1 in 18 (**fixed** `TERRAIN.brushEvery` 9 x `TERRAIN.brushSize` 2) to start a clump 1 or 2 tiles by 1 or 2 tiles. The clump is kept only if every tile in it is open park grass and every tile round it is open, so no clump closes a path or walls in a patch of grass. Brush is blocked, 0.9 m tall (**fixed** `TERRAIN.brushHeight` 9 dm): a low obstacle, so it gives half cover, stops walkers and never stops sight (The map grid). Measured: about 100 to 135 brush tiles when the quarter holds a park.
+- **Walking**: walkers step between two tiles only when their ground differs by no more than a step (**fixed** `STAIRS.step` 8 dm), so the wall can be climbed only by a ramp or a public stair. Paths, crowd steering, cars and the connectivity check (Outer wall, spawn and connectivity) all use the same test. Measured on 192 m cities: 600 to 720 ramp tiles and 3 to 5 public stairs.
+- **What stands on it**: buildings, clutter and parked cars stand on the raised ground as they would anywhere; a building's height is still measured from its own ground. Walkable roofs, their stairs and landings, and fire escapes are only placed where every tile of the flight stands on the building's own ground. Footbridges, stations, railway pillars and the railway and expressway are kept off raised ground altogether.
+- **Height and sight**: a unit's floor on the raised quarter is its ground height, so an agent up there sees 6 tiles further (Squad sight) and has the high ground over someone in the low street (chapter 3). Sight and fire treat the raised ground as a wall to anyone below it (Line of sight between two tiles; chapter 3, Line of fire).
+
+Why (2026-12-17, Climbing and terrain step 5): Chris, "having... varying terrain, meaning certain areas are like higher than others, like a corner or quarter of the map is maybe a couple stories higher, and there's cement and grasses. We don't need to do render grasses, but there could be brush or other things, as well as stairs that connect higher and lower sections. That I'd like to explore now." Checked by test/terrain.test.ts.
+
+Code: themes/starter/content/world.ts (TERRAIN), src/sim/mapTerrain.ts (raiseQuarter), src/sim/map.ts (GameMap.ground, terrain, quarter, RAMP, PUBLIC_STAIR, BRUSH, groundAtMm, steps), src/sim/mapGen.ts (generateMap, enforceConnectivity).
+
 ## Walkable roofs, stairs and levels
 
 Some buildings have roofs people can stand on, reached by a stair landing beside them. Each roof, footbridge and station platform is a "layer" with its own id (1 and up) and height.
@@ -591,7 +611,7 @@ Who looks: every agent with health above 0, including agents riding in a car or 
 
 How far: each agent sees a disc of 28 tiles (28 m) radius (**fixed** `VIEW_TILES` 28, themes/starter/content/world.ts), plus:
 
-- **Height**: one extra tile per 1 m of floor height (**tunable** `HEIGHT.viewPer`, Tuning > Everyone > High ground > "One extra tile of sight per", default 10 dm), at most 16 extra tiles (**tunable** `HEIGHT.viewMax`, Tuning > Everyone > High ground > "Most extra sight", default 16). Floor height is the roof, footbridge or platform's height, or the railway's height for a train rider, otherwise 0.
+- **Height**: one extra tile per 1 m of floor height (**tunable** `HEIGHT.viewPer`, Tuning > Everyone > High ground > "One extra tile of sight per", default 10 dm), at most 16 extra tiles (**tunable** `HEIGHT.viewMax`, Tuning > Everyone > High ground > "Most extra sight", default 16). Floor height is the roof, footbridge or platform's height, or the railway's height for a train rider, otherwise the ground's (6 m on the raised quarter, part of that on its ramps and stairs, else 0).
 - **Eyesight**: 2 tiles per point of the agent's sight stat above 3, or minus 2 per point below (**fixed** `STAT_EFFECT.sight` 2, themes/starter/content/agents.ts; the stat is **fixed** `AGENT_BUILDS[].stats.sight`, themes/starter/content/agents.ts). An agent without a build counts as 3.
 
 | Agent build | Sight stat | Sight on the ground |
@@ -604,14 +624,14 @@ How far: each agent sees a disc of 28 tiles (28 m) radius (**fixed** `VIEW_TILES
 
 How sight is traced depends on the agent's floor height.
 
-At street level (floor 0):
+At street level (floor 0), more than the agent's reach plus 1 tile from the raised quarter:
 1. From the agent's tile, a straight grid line (Bresenham) is traced to every tile on the edge of the square of half-width equal to the agent's reach (4 x (2 x reach + 1) rays).
 2. Each tile the line passes is marked visible now and explored.
 3. The line stops when it leaves the map, goes further than the reach (squared tile distance greater than reach squared, so the seen area is a disc), reaches the edge tile, has just marked an opaque tile, or has just marked a tile inside a smoke cloud. The agent's own tile never stops it.
 4. So walls themselves show and low obstacles (0.7 to 1.6 m) never block sight.
 5. A line can step diagonally between two blocked tiles that touch only at a corner.
 
-From above the street (a roof, footbridge, platform or train, floor above 0), every tile within the reach disc is tested on its own with the same sloped test as a line of fire (Line of sight between two tiles, below): from the agent's eye (1.7 m above its floor) to the eye of a person standing on that tile (1.7 m above the tile's own floor: a building's top, or the street). The tile is visible now and explored when that line is clear and no smoke-cloud tile lies strictly between the two. So a building lower than the roof hides the street just behind it, the agent's own roof hides the street right below its edge from someone standing back from it, and what the fog shows from a roof is exactly where the agent could spot or shoot someone standing.
+From above the street (a roof, footbridge, platform or train, floor above 0), and from any tile within its reach plus 1 of the raised quarter (where the ground itself can hide what lies past the wall), every tile within the reach disc is tested on its own with the same sloped test as a line of fire (Line of sight between two tiles, below): from the agent's eye (1.7 m above its floor) to the eye of a person standing on that tile (1.7 m above the tile's own floor: a building's top, or the street). The tile is visible now and explored when that line is clear and no smoke-cloud tile lies strictly between the two. So a building lower than the roof hides the street just behind it, the agent's own roof hides the street right below its edge from someone standing back from it, and what the fog shows from a roof is exactly where the agent could spot or shoot someone standing.
 
 Why (2026-12-16, "Roof sight matches the line of fire"): Chris, "Definitely fix the roof site." Before, a roof viewer's rays were stopped only by buildings taller than its roof, with no slope, so the fog showed the street behind lower buildings and enemies drawn there could be neither spotted nor shot. Checked by test/roofSight.test.ts: from up to 12 roofs in each of 3 cities, every street tile in range is shown by the fog exactly when the line of fire to it is clear (before the fix, in the first city, about 5,400 tiles were shown that the line said were hidden, against about 5,900 that both agreed on).
 
@@ -632,7 +652,8 @@ Code: src/sim/awareness.ts (refreshVision), src/sim/vision.ts (updateVision, cas
 
 A separate test answers "can this tile see that one", used for spotting and for fire lines (the combat, gangs and police chapters say where).
 
-- **Both units on the ground at eye height** (neither on a roof or train): a straight grid line between the two tiles is clear if no tile strictly between them is opaque or off the map. Any opaque tile blocks, including rubble.
+- **Both units on the ground at eye height** (neither on a roof or train) on a flat city: a straight grid line between the two tiles is clear if no tile strictly between them is opaque or off the map. Any opaque tile blocks, including rubble.
+- **On a city with a raised quarter**, two units at eye height above their own ground: the line runs from 1.7 m above the ground at one end to 1.7 m above the ground at the other, as for a raised end (below). An opaque tile blocks if its top (ground plus height) is at least as tall as the line there, and any tile whose ground is at least that tall blocks too: the wall hides the raised quarter from the street below it, and the street right below the wall from someone standing back from its edge.
 - **Either end raised**: the line rises or falls from one eye height to the other (eye height is 1.7 m above each unit's floor, **fixed** `HEIGHT.eye` 17 dm, themes/starter/content/combat.ts). At each step between the ends, the sight height is worked out by straight interpolation (truncated); an opaque tile blocks if it is at least as tall as the sight height there. Off-map tiles block.
 - The start and end tiles never block.
 - Like squad sight, the line can pass diagonally between two tiles that touch only at a corner.

@@ -51,12 +51,17 @@ describe('roof bridges', () => {
     const layer = m.roofs![k].joined!;
     // tiles of the joined roof are now on the layer: find a roof tile at each end
     const deck = bridgeDecks(m).find((i) => m.roof![i] === layer)!;
-    const dx = m.deck![deck + 1] && m.roof![deck + 1] === layer ? 1 : m.deck![deck - 1] && m.roof![deck - 1] === layer ? 1 : 0;
-    const dir = dx ? 1 : m.w;
-    let a = deck;
-    while (!m.blocked[a]) a -= dir;
-    let b = deck;
-    while (!m.blocked[b]) b += dir;
+    // the way the bridge runs: both ends of the deck reach the layer's roofs
+    // (a deck two tiles wide has a deck tile beside it too)
+    const ends = (dir: number): [number, number] => {
+      let a = deck;
+      while (!m.blocked[a]) a -= dir;
+      let b = deck;
+      while (!m.blocked[b]) b += dir;
+      return [a, b];
+    };
+    const across = ends(1);
+    const [a, b] = m.roof![across[0]] === layer && m.roof![across[1]] === layer ? across : ends(m.w);
     expect(m.roof![a]).toBe(layer);
     expect(m.roof![b]).toBe(layer);
     // a route on the layer from one end to the other crosses the deck

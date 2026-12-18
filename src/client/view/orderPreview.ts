@@ -6,7 +6,7 @@
 
 import * as THREE from 'three';
 import { DUTY_FIRE, DUTY_GUARD, unitById } from '../../sim/index.ts';
-import { roofTop } from '../height.ts';
+import { floorTop } from '../height.ts';
 import { ACCENT, groundRing, mm, type ViewState } from './kit.ts';
 
 /** A planned move: the formation's centre and facing, and each agent's spot (all in mm). */
@@ -79,14 +79,14 @@ export class OrderPreview {
       ring.visible = i < preview.slots.length;
       if (!ring.visible) return;
       const [sx, sy] = preview.slots[i];
-      ring.position.set(mm(sx), roofTop(map, mm(sx), mm(sy)) + 0.03, mm(sy));
+      ring.position.set(mm(sx), floorTop(map, mm(sx), mm(sy)) + 0.03, mm(sy));
       // amber beside low cover, pale beside a wall, so the player sees which spots are covered
       const cover = this.coverBeside(Math.floor(sx / 1000), Math.floor(sy / 1000));
       (ring.material as THREE.MeshBasicMaterial).color.setHex(cover === 2 ? 0xbfe8ff : cover === 1 ? 0xffb020 : ACCENT);
     });
     this.arrow.visible = showArrow;
     if (showArrow) {
-      this.arrow.position.set(mm(preview.cx), roofTop(map, mm(preview.cx), mm(preview.cy)) + 0.04, mm(preview.cy));
+      this.arrow.position.set(mm(preview.cx), floorTop(map, mm(preview.cx), mm(preview.cy)) + 0.04, mm(preview.cy));
       this.arrow.rotation.y = Math.atan2(preview.fx, preview.fy);
     }
   }
@@ -108,7 +108,7 @@ export class OrderPreview {
 
   /** A ring that pops where the player tapped (x, z in metres). */
   popTapRing(x: number, z: number): void {
-    this.tapRing.position.set(x, roofTop(this.view.world.map, x, z) + 0.03, z);
+    this.tapRing.position.set(x, floorTop(this.view.world.map, x, z) + 0.03, z);
     this.tapRing.visible = true;
     this.tapAge = 0;
   }

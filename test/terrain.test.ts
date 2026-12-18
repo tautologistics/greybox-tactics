@@ -1,0 +1,216 @@
+// SPDX-License-Identifier: Apache-2.0
+// The raised quarter: a corner of a big city a few metres up behind a
+// retaining wall, with street ramps, public stairs and brush in its parks.
+import { describe, expect, it } from 'vitest';
+import { LOW_MAX, STAIRS, TERRAIN } from '#theme/content/world.ts';
+import { BRUSH, PUBLIC_STAIR, RAMP, type GameMap, steps } from '../src/sim/map.ts';
+import { findPath } from '../src/sim/path.ts';
+import { fireLine, shotPath } from '../src/sim/lineOfFire.ts';
+import { makeVision, tileLine, updateVision } from '../src/sim/vision.ts';
+import { HEIGHT } from '#theme/content/combat.ts';
+import { AGENT, createWorld, generateMap, issue, step, tileOf } from '../src/sim/index.ts';
+
+const inQuarter = (m: GameMap, x: number, y: number): boolean => {
+  const q = m.quarter!;
+  return x >= q.x0 && x < q.x1 && y >= q.y0 && y < q.y1;
+};
+
+/** A low street tile right below the wall and a raised tile a few tiles in from it, both open. */
+function acrossTheWall(m: GameMap): { low: [number, number]; high: [number, number]; edge: [number, number] } {
+  const q = m.quarter!;
+  const left = q.x0 === 0;
+  // walk along the wall across x, beside block pavement (not a ramp or stair)
+  const ex = left ? q.x1 - 1 : q.x0;
+  const out = left ? 1 : -1;
+  for (let y = q.y0 + 8; y < q.y1 - 8; y++) {
+    const edge = y * m.w + ex;
+    if (m.blocked[edge] || m.terrain![edge] || m.ground![edge] !== TERRAIN.rise) continue;
+    const low = edge + out;
+    if (m.blocked[low] || m.ground![low]) continue;
+    // a raised tile straight in from the wall, open, with open raised ground between
+    for (let d = 4; d <= 8; d++) {
+      const hx = ex - out * d;
+      let clear = true;
+      for (let k = 0; k <= d; k++) if (m.blocked[y * m.w + ex - out * k] || m.ground![y * m.w + ex - out * k] !== TERRAIN.rise) clear = false;
+      if (clear) return { low: [ex + out, y], high: [hx, y], edge: [ex, y] };
+    }
+  }
+  throw new Error('no clear spot across the wall');
+}
+
+describe('raised quarter layout', () => {
+  it('only on big cities: a 128 city stays flat', () => {
+    for (const seed of [1, 2, 3]) {
+      const m = generateMap(seed, 128, 128);
+      expect(m.ground).toBeUndefined();
+      expect(m.quarter).toBeUndefined();
+    }
+  });
+
+  it('raises one corner of whole blocks, with ramps, stairs and a wall walkers cannot step', () => {
+    for (const seed of [1, 2, 3, 4]) {
+      const m = generateMap(seed, 192, 192);
+      const q = m.quarter!;
+      expect(q).toBeDefined();
+      // a corner
+      expect(q.x0 === 0 || q.x1 === m.w).toBe(true);
+      expect(q.y0 === 0 || q.y1 === m.h).toBe(true);
+      expect(inQuarter(m, m.spawnX, m.spawnY)).toBe(false);
+      let ramps = 0;
+      let stairs = 0;
+      for (let y = 0; y < m.h; y++) {
+        for (let x = 0; x < m.w; x++) {
+          const i = y * m.w + x;
+          const kind = m.terrain![i];
+          if (!inQuarter(m, x, y)) {
+            expect(m.ground![i]).toBe(0);
+            continue;
+          }
+          if (kind === RAMP) ramps++;
+          else if (kind === PUBLIC_STAIR) stairs++;
+          else expect(m.ground![i]).toBe(TERRAIN.rise);
+        }
+      }
+      expect(ramps).toBeGreaterThan(0);
+      expect(stairs).toBeGreaterThan(0);
+      // a ramp climbs in steps a walker can take, from the street below to the top
+      for (let i = 0; i < m.w * m.h; i++) {
+        if (m.terrain![i] !== RAMP) continue;
+        for (const j of [i + 1, i - 1, i + m.w, i - m.w]) if (m.terrain![j] === RAMP && !m.blocked[i] && !m.blocked[j]) expect(steps(m, 0, i, j)).toBe(true);
+      }
+      // the wall: from the street below, no step up onto the pavement on top
+      const { low, edge } = acrossTheWall(m);
+      expect(steps(m, 0, low[1] * m.w + low[0], edge[1] * m.w + edge[0])).toBe(false);
+    }
+  });
+
+  it('a public stair climbs the wall a tread at a time, its foot a step above the street', () => {
+    let seen = 0;
+    for (const seed of [1, 2, 3]) {
+      const m = generateMap(seed, 192, 192);
+      for (let i = 0; i < m.w * m.h; i++) {
+        if (m.terrain![i] !== PUBLIC_STAIR || m.ground![i] !== STAIRS.rise) continue;
+        seen++;
+        // walk up from the foot: each next tread STAIRS.rise higher, till the top
+        let at = i;
+        let height = STAIRS.rise;
+        for (let guard = 0; guard < 20 && height < TERRAIN.rise; guard++) {
+          const next = [at + 1, at - 1, at + m.w, at - m.w].find((j) => m.ground![j] === height + STAIRS.rise && (m.terrain![j] === PUBLIC_STAIR || !m.terrain![j]));
+          expect(next).toBeDefined();
+          at = next!;
+          height += STAIRS.rise;
+        }
+        expect(height).toBe(TERRAIN.rise);
+        // the foot is a step from the street
+        expect([i + 1, i - 1, i + m.w, i - m.w].some((j) => !m.blocked[j] && m.ground![j] === 0)).toBe(true);
+      }
+    }
+    expect(seen).toBeGreaterThan(5);
+  });
+
+  it('grows brush in its parks: low, blocked, half cover', () => {
+    let brush = 0;
+    for (const seed of [2, 3, 4]) {
+      const m = generateMap(seed, 192, 192);
+      for (let i = 0; i < m.w * m.h; i++) {
+        if (m.terrain![i] !== BRUSH) continue;
+        brush++;
+        expect(m.park![i]).toBe(1);
+        expect(m.blocked[i]).toBe(1);
+        expect(m.low![i]).toBe(1);
+        expect(m.height[i]).toBeLessThanOrEqual(LOW_MAX);
+      }
+    }
+    expect(brush).toBeGreaterThan(50);
+  });
+
+  it('roofs up there stand on the raised ground; no walkway or railway on it', () => {
+    for (const seed of [1, 2]) {
+      const m = generateMap(seed, 192, 192);
+      let raisedRoofs = 0;
+      for (let i = 0; i < m.w * m.h; i++) {
+        const id = m.roof![i];
+        if (id && m.ground![i] && m.deck && m.deck[i]) throw new Error('walkway deck on raised ground');
+        if (!id || !m.blocked[i] || !m.ground![i] || m.roofs![id - 1].walk) continue;
+        if (m.terrain![i]) continue;
+        if (m.level![i] !== m.roofs![id - 1].height) continue;
+        raisedRoofs++;
+        expect(m.roofs![id - 1].height).toBe(m.ground![i] + m.height[i]);
+      }
+      expect(raisedRoofs).toBeGreaterThan(0);
+      for (const line of [m.rail, m.skyway]) {
+        if (!line) continue;
+        for (let along = 0; along < m.w; along++) for (let across = line.road; across < line.road + 6; across++) {
+          const [x, y] = line.vert ? [across, along] : [along, across];
+          expect(m.ground![y * m.w + x]).toBe(0);
+        }
+      }
+    }
+  });
+
+  it('every open tile up there can be walked to from the spawn', () => {
+    const m = generateMap(1, 192, 192);
+    const q = m.quarter!;
+    // a handful of raised open tiles spread over the quarter
+    let tried = 0;
+    for (let y = q.y0 + 3; y < q.y1 - 3; y += 11) {
+      for (let x = q.x0 + 3; x < q.x1 - 3; x += 11) {
+        const i = y * m.w + x;
+        if (m.blocked[i]) continue;
+        tried++;
+        expect(findPath(m, m.spawnX, m.spawnY, x, y, 200000)).not.toBeNull();
+      }
+    }
+    expect(tried).toBeGreaterThan(5);
+  });
+});
+
+describe('raised quarter: walking, sight and fire', () => {
+  it('the wall blocks sight from the street below; from on top the street is in view', () => {
+    const m = generateMap(1, 192, 192);
+    const { low, high, edge } = acrossTheWall(m);
+    // standing in the street right under the wall: the ground a few tiles in is out of sight
+    expect(tileLine(m, low[0], low[1], high[0], high[1])).toBe(false);
+    const fromBelow = makeVision(m);
+    updateVision(m, fromBelow, [low[0], low[1]]);
+    expect(fromBelow.vis[high[1] * m.w + high[0]]).toBe(0);
+    // from the top of the wall, the street below is in sight (from further
+    // back the wall's own edge hides its foot, as it should)
+    const fromAbove = makeVision(m);
+    updateVision(m, fromAbove, [edge[0], edge[1]], undefined, [TERRAIN.rise]);
+    expect(fromAbove.vis[low[1] * m.w + low[0]]).toBe(1);
+    expect(fromAbove.vis[low[1] * m.w + low[0] + (low[0] - edge[0]) * 3]).toBe(1);
+    // two people on the raised ground see each other over its flat top
+    const q = m.quarter!;
+    expect(tileLine(m, high[0], high[1], high[0] + (q.x0 === 0 ? -3 : 3), high[1])).toBe(m.blocked[high[1] * m.w + high[0] + (q.x0 === 0 ? -1 : 1)] === 0 && m.blocked[high[1] * m.w + high[0] + (q.x0 === 0 ? -2 : 2)] === 0);
+  });
+
+  it('a shot from the street below into the quarter hits the wall; along the top it is clear', () => {
+    const m = generateMap(1, 192, 192);
+    const { low, high, edge } = acrossTheWall(m);
+    const c = (t: number): number => t * 1000 + 500;
+    expect(shotPath(m, c(low[0]), c(low[1]), HEIGHT.fire, c(high[0]), c(high[1]), TERRAIN.rise + HEIGHT.fire)).toBe(false);
+    expect(fireLine(m, low[0], low[1], high[0], high[1])).toBe(false);
+    // on top, from the edge to the tile further in
+    expect(fireLine(m, edge[0], edge[1], high[0], high[1])).toBe(true);
+    // from the edge down into the street below
+    expect(shotPath(m, c(edge[0]), c(edge[1]), TERRAIN.rise + HEIGHT.fire, c(low[0] + (low[0] - edge[0]) * 3), c(low[1]), HEIGHT.fire)).toBe(true);
+  });
+
+  it('an agent walks from the street up into the quarter, by a ramp or a stair', () => {
+    const w = createWorld({ seed: 1, size: 192, civilians: 0, hostiles: 0, police: false, incidents: false, traffic: 0, mission: false });
+    const m = w.map;
+    const { high } = acrossTheWall(m);
+    const agent = w.units.find((u) => u.kind === AGENT)!;
+    issue(w, { t: 'move', ids: [agent.id], x: high[0] * 1000 + 500, y: high[1] * 1000 + 500, formation: 'line', spacing: 1500, together: false });
+    let wasUp = false;
+    for (let t = 0; t < 6000 && (agent.moving || t < 5); t++) {
+      step(w);
+      const i = tileOf(agent.y) * m.w + tileOf(agent.x);
+      if (m.ground![i] === TERRAIN.rise) wasUp = true;
+    }
+    expect(wasUp).toBe(true);
+    expect(Math.abs(tileOf(agent.x) - high[0]) + Math.abs(tileOf(agent.y) - high[1])).toBeLessThanOrEqual(1);
+    expect(m.ground![tileOf(agent.y) * m.w + tileOf(agent.x)]).toBe(TERRAIN.rise);
+  });
+});

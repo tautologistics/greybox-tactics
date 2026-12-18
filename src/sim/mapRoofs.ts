@@ -68,7 +68,7 @@ export function markRoofs(map: GameMap): void {
         const gy = nb[j + 1];
         if (isBlocked(map, gx, gy) || isRoad(gx, gy, map)) continue;
         const landing = gy * map.w + gx;
-        if (stair[landing] || cands.includes(landing)) continue;
+        if (stair[landing] || cands.includes(landing) || (map.terrain && map.terrain[landing]) || (map.ground && map.ground[landing] !== map.ground[start])) continue;
         let near = false;
         for (let yy = gy - 1; yy <= gy + 1 && !near; yy++) for (let xx = gx - 1; xx <= gx + 1; xx++) if (inBounds(map, xx, yy) && stair[yy * map.w + xx]) near = true;
         if (!near) cands.push(landing);
@@ -118,7 +118,9 @@ export function markRoofs(map: GameMap): void {
     for (const landing of landings) stair[landing] = id;
     // a stair with no flight is climbed in place: a ladder, or a fire escape on a tall building
     for (const landing of landings) if (!flights.some((flight) => flight[0] === landing)) ladder[landing] = hgt >= LADDERS.escapeFrom ? 2 : 1;
-    roofs.push(flights.length ? { height: hgt, landings, flights } : { height: hgt, landings });
+    // the roof's floor stands on the ground under the building (raised ground)
+    const floor = hgt + (map.ground ? map.ground[start] : 0);
+    roofs.push(flights.length ? { height: floor, landings, flights } : { height: floor, landings });
   }
   if (roofs.length === 0) return;
   map.roof = roof;
@@ -155,6 +157,8 @@ function layFlight(map: GameMap, comp: Int32Array, owner: number, stair: Uint16A
     if (x < 1 || y < 1 || x >= map.w - 1 || y >= map.h - 1) return false;
     const i = y * map.w + x;
     if (map.blocked[i] || isRoad(x, y, map) || (map.park && map.park[i])) return false;
+    // on the same ground as the building (not a ramp, a public stair or over the wall)
+    if (map.ground && (map.ground[i] !== map.ground[owner] || map.terrain![i])) return false;
     for (let yy = y - 1; yy <= y + 1; yy++) for (let xx = x - 1; xx <= x + 1; xx++) if (stair[yy * map.w + xx]) return false;
     return true;
   };

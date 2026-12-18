@@ -19,8 +19,9 @@
 import { HEIGHT, OVER_NEAR } from '#theme/content/combat.ts';
 import { rangeAt } from './cover.ts';
 import { longestReach } from './loadout.ts';
-import { CAR_HEIGHT, type GameMap, climbTicks, escapeAt, escapeHeight, floorAt, isBlocked, TILE, tileCenter, tileOf, topAt } from './map.ts';
+import { CAR_HEIGHT, type GameMap, climbTicks, escapeAt, escapeHeight, floorAt, groundAtMm, isBlocked, TILE, tileCenter, tileOf, topAt } from './map.ts';
 import { VEHICLE } from '#theme/content/vehicles.ts';
+import { STAIRS } from '#theme/content/world.ts';
 import { dist, idiv, normalize, ONE } from './math.ts';
 import { gangRecognises } from './gangs.ts';
 import { pinned } from './nerve.ts';
@@ -204,6 +205,13 @@ function tileStops(map: GameMap, tx: number, ty: number, from: Along, to: Along,
     const toOver = !below(ha, hb, to, top + 1);
     return (fromAbove || toAbove) && !(fromOver && toOver);
   }
+  if (map.ground && map.ground[i]) {
+    // raised ground: the line passes below its surface (a retaining wall, a
+    // ramp's side, a stair) where it is lower than the ground there
+    const top = map.ground[i];
+    if (ha === hb) return ha < top;
+    return below(ha, hb, from, top) || below(ha, hb, to, top);
+  }
   return false;
 }
 
@@ -287,7 +295,10 @@ const STOP_STEPS = 10;
 export function missStops(map: GameMap, ax: number, ay: number, bx: number, by: number, out: { x: number; y: number }): void {
   out.x = bx;
   out.y = by;
-  if (shotPath(map, ax, ay, HEIGHT.fire, bx, by, HEIGHT.fire)) return;
+  // fire height above the ground at each end (raised ground)
+  const ha = groundAtMm(map, ax, ay) + HEIGHT.fire;
+  const hb = groundAtMm(map, bx, by) + HEIGHT.fire;
+  if (shotPath(map, ax, ay, ha, bx, by, hb)) return;
   // the clear part of a straight path only grows towards its start
   let clear = 0;
   let blocked = 1024;
@@ -295,7 +306,7 @@ export function missStops(map: GameMap, ax: number, ay: number, bx: number, by: 
     const mid = (clear + blocked) >> 1;
     const x = ax + idiv((bx - ax) * mid, 1024);
     const y = ay + idiv((by - ay) * mid, 1024);
-    if (shotPath(map, ax, ay, HEIGHT.fire, x, y, HEIGHT.fire)) clear = mid;
+    if (shotPath(map, ax, ay, ha, x, y, ha + idiv((hb - ha) * mid, 1024))) clear = mid;
     else blocked = mid;
   }
   out.x = ax + idiv((bx - ax) * clear, 1024);
@@ -338,7 +349,7 @@ export function carBlocks(world: World, ax: number, ay: number, ha: number, bx: 
     if (!slab(a0, a1 - a0, hl) || !slab(c0, c1 - c0, hw)) continue;
     const h0 = ha + idiv((hb - ha) * t0, 1000);
     const h1 = ha + idiv((hb - ha) * t1, 1000);
-    if (Math.min(h0, h1) < CAR_HEIGHT) return true;
+    if (Math.min(h0, h1) < groundAtMm(world.map, car.x, car.y) + CAR_HEIGHT) return true;
   }
   return false;
 }
@@ -391,8 +402,14 @@ function leanedPath(map: GameMap, world: World | null, ax: number, ay: number, b
     const ey = by + ly * j;
     if (i !== 0 && isBlocked(map, tileOf(sx), tileOf(sy))) continue;
     if (j !== 0 && isBlocked(map, tileOf(ex), tileOf(ey))) continue;
-    if (!shotPath(map, sx, sy, HEIGHT.fire, ex, ey, HEIGHT.fire)) continue;
-    if (world && carBlocks(world, sx, sy, HEIGHT.fire, ex, ey, HEIGHT.fire, skipA, skipB)) continue;
+    // each end at fire height above the ground it stands on (raised ground);
+    // a lean stays on that ground, never out over a drop
+    const ha = groundAtMm(map, ax, ay) + HEIGHT.fire;
+    const hb = groundAtMm(map, bx, by) + HEIGHT.fire;
+    if (i !== 0 && Math.abs(groundAtMm(map, sx, sy) + HEIGHT.fire - ha) > STAIRS.step) continue;
+    if (j !== 0 && Math.abs(groundAtMm(map, ex, ey) + HEIGHT.fire - hb) > STAIRS.step) continue;
+    if (!shotPath(map, sx, sy, ha, ex, ey, hb)) continue;
+    if (world && carBlocks(world, sx, sy, ha, ex, ey, hb, skipA, skipB)) continue;
     fireLean.x = sx - ax;
     fireLean.y = sy - ay;
     fireLean.tx = ex - bx;

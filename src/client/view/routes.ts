@@ -6,7 +6,7 @@
 
 import * as THREE from 'three';
 import { AGENT, LEG } from '../../sim/index.ts';
-import { roofTop, routeRoof, routeY } from '../height.ts';
+import { floorTop, routeRoof, routeY } from '../height.ts';
 import { ACCENT, HOLD, mm, type ViewState } from './kit.ts';
 import { unitPose } from './units.ts';
 
@@ -91,7 +91,7 @@ export class Routes {
     mesh.visible = true;
     mesh.material = material;
     mesh.scale.setScalar(size);
-    mesh.position.set(x, roofTop(this.view.world.map, x, z) + 0.04, z);
+    mesh.position.set(x, floorTop(this.view.world.map, x, z) + 0.04, z);
     this.dotsUsed++;
   }
 }
