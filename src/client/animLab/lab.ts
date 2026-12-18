@@ -320,9 +320,9 @@ export function openAnimLab(hooks: LabHooks = {}): void {
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -19, right: 19, top: 19, bottom: -19, near: 1, far: 60 });
   scene.add(sun);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(46, 32), new THREE.MeshStandardMaterial({ color: 0x2c2e34, roughness: 1 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(56, 32), new THREE.MeshStandardMaterial({ color: 0x2c2e34, roughness: 1 }));
   floor.rotation.x = -Math.PI / 2;
-  floor.position.x = -1.5;
+  floor.position.x = 3.5;
   floor.receiveShadow = true;
   scene.add(floor);
   const grid = new THREE.GridHelper(40, 40, 0x3a3d44, 0x26282d);
@@ -367,11 +367,13 @@ export function openAnimLab(hooks: LabHooks = {}): void {
     const [x, z] = rig.groundBehind(at.x, at.z, height);
     rig.jumpTo(x, z);
   };
-  button('All', () => focus(new THREE.Vector3(-1.5, 0, 0), 0.9, 32));
+  button('All', () => focus(new THREE.Vector3(3.5, 0, 0), 0.9, 38));
   for (const station of stations)
     button(station.label, () => {
       // the shooter's view takes in its 10 m range from beside the middle of it
       if (station.label === 'Shoot and reload') focus(station.origin.clone().setZ(station.origin.z - 5), 0.9, 12);
+      // the courses go round a building: take it all in
+      else if (station.label === 'Carved stairs' || station.label === 'Fire escape') focus(station.origin, 2, 16);
       else focus(station.origin, station.label === 'Ladder' ? 1.6 : 0.9, 7);
       // open that animation's settings too
       const section = sections.get(station.label);

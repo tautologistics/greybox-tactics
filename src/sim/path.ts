@@ -166,7 +166,9 @@ export function findPath(
       const ny = cy + dy;
       if (isBlocked(map, nx, ny, layer) || !steps(map, layer, tile, ny * map.w + nx)) continue;
       const diag = dx !== 0 && dy !== 0;
-      if (diag && (isBlocked(map, cx + dx, cy, layer) || isBlocked(map, cx, cy + dy, layer))) continue; // no corner cutting
+      // no corner cutting: past a wall, or past a drop or rise of more than a step
+      if (diag && (isBlocked(map, cx + dx, cy, layer) || isBlocked(map, cx, cy + dy, layer))) continue;
+      if (diag && (!steps(map, layer, tile, cy * map.w + cx + dx) || !steps(map, layer, tile, (cy + dy) * map.w + cx))) continue;
       visit(cur, ny * map.w + nx + base, cg + (diag ? DIAG : ORTHO), nx, ny);
     }
     // stairs: a landing links the ground and its roof; a ladder or fire escape

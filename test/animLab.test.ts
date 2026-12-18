@@ -272,6 +272,44 @@ describe('lab stations', () => {
     expect(worst).toBeLessThan(0.2);
   });
 
+  it('climbs the carved stairs and the fire escapes, round the turns, and comes down the far side', () => {
+    for (const [name, top] of [
+      ['Carved stairs', 2.4],
+      ['Fire escape', 6],
+    ] as const) {
+      const tune = freshTune();
+      const station = find(makeStations(), name);
+      const st = station as unknown as { distance: number; track: { length: number }; walker: { feet: { swinging: boolean; at: THREE.Vector3; planted: THREE.Vector3 }[] }; ground: { height(x: number, z: number): number } };
+      let highest = 0;
+      let worstMiss = 0;
+      let short = 0;
+      let frames = 0;
+      let worstFloor = 0;
+      for (let i = 0; i < 60 * 120; i++) {
+        station.update(1 / 60, tune);
+        if (i < 120) continue;
+        const joints = (station.figure as unknown as { joints: THREE.Mesh[] }).joints;
+        highest = Math.max(highest, (joints[0].position.y + joints[1].position.y) / 2);
+        const miss = Math.max(...station.figure.solved.slice(0, 2).map((leg) => leg.end.distanceTo(leg.target)));
+        worstMiss = Math.max(worstMiss, miss);
+        frames++;
+        if (miss > 0.05) short++;
+        // a planted foot stands on the floor under it (its toes may reach over a tread's nose)
+        for (const foot of st.walker.feet) if (!foot.swinging) worstFloor = Math.max(worstFloor, Math.abs(foot.planted.y - st.ground.height(foot.planted.x, foot.planted.z)));
+      }
+      // right round, more than once, up to the top
+      expect(st.distance).toBeGreaterThan(st.track.length);
+      expect(highest).toBeGreaterThan(top + 0.8);
+      // never a foot sent off a landing's edge or up onto the wall beside it (was
+      // 1.3 m short on the carved stairs' landing and 5 m off the fire escape's
+      // roof before feet were kept within reach); a few frames short as a foot
+      // lands on a tall tread or comes round a landing
+      expect(worstFloor).toBeLessThan(0.01);
+      expect(worstMiss).toBeLessThan(0.3);
+      expect(short / frames).toBeLessThan(0.03);
+    }
+  });
+
   it('draws the workings when asked and nothing when not', () => {
     const tune = freshTune();
     tune.showWorkings = false;

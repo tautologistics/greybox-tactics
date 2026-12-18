@@ -75,6 +75,9 @@ export const RAMP = 1;
 export const PUBLIC_STAIR = 2;
 /** terrain: brush (blocked, low: half cover). */
 export const BRUSH = 3;
+/** terrain: the level landing at a public stair's foot, cut down to the street
+ *  below, where a walker turns from the street onto the stair. */
+export const STAIR_LANDING = 4;
 
 /** Height in decimetres of the ground under sim point (x, y) in mm (0 off the map or where it is flat). */
 export function groundAtMm(map: GameMap, x: number, y: number): number {
@@ -340,12 +343,29 @@ export function nearestWalkable(map: GameMap, tx: number, ty: number, layer = 0)
 }
 
 /** Can a walker on `layer` go from tile a to the neighbouring tile b: is the
- *  change in floor height at most a step (STAIRS.step)? Flat maps always can. */
+ *  change in floor height at most a step (STAIRS.step)? A public stair's
+ *  treads are walked onto and off only along the stair, never from the side or
+ *  across a corner. Flat maps always can. */
 export function steps(map: GameMap, layer: number, a: number, b: number): boolean {
   const floors = layer ? map.level : map.ground;
   if (!floors) return true;
   const rise = floors[b] - floors[a];
-  return rise <= STAIRS.step && rise >= -STAIRS.step;
+  if (rise > STAIRS.step || rise < -STAIRS.step) return false;
+  const terrain = layer ? undefined : map.terrain;
+  if (terrain && a !== b && (terrain[a] === PUBLIC_STAIR || terrain[b] === PUBLIC_STAIR)) return alongStair(map, terrain, a, b);
+  return true;
+}
+
+/** Is the move from tile a to neighbouring tile b, one of them a public stair's
+ *  tread, along that stair (the way its treads run)? */
+function alongStair(map: GameMap, terrain: Uint8Array, a: number, b: number): boolean {
+  const d = b - a;
+  const across = d === 1 || d === -1;
+  if (!across && d !== map.w && d !== -map.w) return false;
+  const tread = terrain[a] === PUBLIC_STAIR ? a : b;
+  const x = tread % map.w;
+  const runsAcross = (x + 1 < map.w && terrain[tread + 1] === PUBLIC_STAIR) || (x > 0 && terrain[tread - 1] === PUBLIC_STAIR);
+  return across === runsAcross;
 }
 
 /** True if a circle of radius r (mm) at (x, y) overlaps no blocked tile (square

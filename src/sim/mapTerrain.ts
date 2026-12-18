@@ -6,7 +6,7 @@
 // else (walking, sight, fire, roofs) reads the ground height and needs nothing
 // of its own. Own random stream, so nothing else moves.
 
-import { BRUSH, type GameMap, PUBLIC_STAIR, RAMP, ROAD_PERIOD, ROAD_WIDTH, inBounds, isRoad } from './map.ts';
+import { BRUSH, type GameMap, PUBLIC_STAIR, RAMP, STAIR_LANDING, ROAD_PERIOD, ROAD_WIDTH, inBounds, isRoad } from './map.ts';
 import type { Merge } from './mapPlan.ts';
 import { nextInt, seedRng, STREAM_SALTS } from './rng.ts';
 import { STAIRS, TERRAIN } from '#theme/content/world.ts';
@@ -99,15 +99,17 @@ export function raiseQuarter(map: GameMap, nx: number, ny: number, merges: Merge
     const span = RAMP_TILES;
     const start = b0 + ((span - treads) >> 1);
     const up = nextInt(rng, 2) === 0; // climbing towards higher `along`
-    const head = up ? start + treads : start - 1;
-    for (let t = -1; t <= treads; t++) {
+    // the landing below the foot tread, cut down to the street: walkers come in
+    // off the street beside it, turn, and climb straight up the treads
+    const landing = up ? start - 1 : start + treads;
+    for (let t = -2; t <= treads + 1; t++) {
       const along = start + t;
       const i = at(along, across);
       if (along < 1 || along >= (vert ? map.h : map.w) - 1 || map.blocked[i] || terrain[i]) return;
     }
-    const foot = up ? start : start + treads - 1;
-    if (map.blocked[at(foot, low)]) return;
-    if (map.blocked[at(head, across)]) return;
+    if (map.blocked[at(landing, low)] || terrain[at(landing, low)]) return;
+    ground[at(landing, across)] = 0;
+    terrain[at(landing, across)] = STAIR_LANDING;
     for (let t = 0; t < treads; t++) {
       const along = up ? start + t : start + treads - 1 - t;
       const i = at(along, across);

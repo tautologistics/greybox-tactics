@@ -3,12 +3,13 @@
 // retaining wall, with street ramps, public stairs and brush in its parks.
 import { describe, expect, it } from 'vitest';
 import { LOW_MAX, STAIRS, TERRAIN } from '#theme/content/world.ts';
-import { BRUSH, PUBLIC_STAIR, RAMP, type GameMap, steps } from '../src/sim/map.ts';
+import { BRUSH, PUBLIC_STAIR, RAMP, STAIR_LANDING, type GameMap, steps } from '../src/sim/map.ts';
 import { findPath } from '../src/sim/path.ts';
 import { fireLine, shotPath } from '../src/sim/lineOfFire.ts';
 import { makeVision, tileLine, updateVision } from '../src/sim/vision.ts';
 import { HEIGHT } from '#theme/content/combat.ts';
 import { AGENT, createWorld, generateMap, issue, step, tileOf } from '../src/sim/index.ts';
+import { footY } from '../src/client/height.ts';
 
 const inQuarter = (m: GameMap, x: number, y: number): boolean => {
   const q = m.quarter!;
@@ -68,6 +69,7 @@ describe('raised quarter layout', () => {
           }
           if (kind === RAMP) ramps++;
           else if (kind === PUBLIC_STAIR) stairs++;
+          else if (kind === STAIR_LANDING) expect(m.ground![i]).toBe(0);
           else expect(m.ground![i]).toBe(TERRAIN.rise);
         }
       }
@@ -82,6 +84,60 @@ describe('raised quarter layout', () => {
       const { low, edge } = acrossTheWall(m);
       expect(steps(m, 0, low[1] * m.w + low[0], edge[1] * m.w + edge[0])).toBe(false);
     }
+  });
+
+  it('a public stair is walked onto from its landing and off at its head, only along the stair', () => {
+    let seen = 0;
+    for (const seed of [1, 2, 3]) {
+      const m = generateMap(seed, 192, 192);
+      for (let i = 0; i < m.w * m.h; i++) {
+        if (m.terrain![i] !== PUBLIC_STAIR || m.ground![i] !== STAIRS.rise) continue;
+        seen++;
+        const near = [i + 1, i - 1, i + m.w, i - m.w];
+        // the foot tread: one way on, from the landing in line with the treads
+        const landing = near.find((j) => m.terrain![j] === STAIR_LANDING)!;
+        expect(landing).toBeDefined();
+        const ahead = i + (i - landing);
+        expect(m.terrain![ahead]).toBe(PUBLIC_STAIR);
+        for (const j of near) expect(steps(m, 0, j, i)).toBe(j === landing || j === ahead);
+        // the landing is level with the street beside it, which walkers come in from
+        expect([landing + 1, landing - 1, landing + m.w, landing - m.w].some((j) => !m.blocked[j] && m.ground![j] === 0 && !m.terrain![j] && steps(m, 0, j, landing))).toBe(true);
+        // never across a corner onto a tread
+        for (const j of [i + m.w + 1, i + m.w - 1, i - m.w + 1, i - m.w - 1]) expect(steps(m, 0, j, i)).toBe(false);
+      }
+    }
+    expect(seen).toBeGreaterThan(5);
+  });
+
+  it('a foot on a stair lands on its half-step treads, never on the street or the wall beside them', () => {
+    let seen = 0;
+    for (const seed of [1, 2, 3]) {
+      const m = generateMap(seed, 192, 192);
+      for (let i = 0; i < m.w * m.h; i++) {
+        if (m.terrain![i] !== PUBLIC_STAIR) continue;
+        const tx = i % m.w;
+        const ty = (i - tx) / m.w;
+        const down = [i + 1, i - 1, i + m.w, i - m.w].find((j) => (m.terrain![j] === PUBLIC_STAIR || m.terrain![j] === STAIR_LANDING) && m.ground![j] < m.ground![i]);
+        if (down === undefined) continue;
+        seen++;
+        const quarter = (m.ground![i] - m.ground![down]) / 40;
+        const high = m.ground![i] / 10 + quarter;
+        const half = m.ground![i] / 10 - quarter;
+        const dx = (down % m.w) - tx;
+        const dy = Math.floor(down / m.w) - ty;
+        const mm = (fx: number, fy: number): [number, number] => [(tx + fx) * 1000, (ty + fy) * 1000];
+        // the half towards the way down stands half a rise below the other
+        expect(footY(m, 0, ...mm(0.5 + dx * 0.3, 0.5 + dy * 0.3), i)).toBeCloseTo(half, 5);
+        expect(footY(m, 0, ...mm(0.5 - dx * 0.3, 0.5 - dy * 0.3), i)).toBeCloseTo(high, 5);
+        // over the tiles either side (street, raised ground) a foot stays on the tread
+        for (const [sx, sy] of [[dy, dx], [-dy, -dx]]) {
+          const y = footY(m, 0, ...mm(0.5 + sx * 0.9, 0.5 + sy * 0.9), i);
+          expect(y).toBeGreaterThanOrEqual(half - 1e-6);
+          expect(y).toBeLessThanOrEqual(high + 1e-6);
+        }
+      }
+    }
+    expect(seen).toBeGreaterThan(20);
   });
 
   it('a public stair climbs the wall a tread at a time, its foot a step above the street', () => {
@@ -101,8 +157,8 @@ describe('raised quarter layout', () => {
           height += STAIRS.rise;
         }
         expect(height).toBe(TERRAIN.rise);
-        // the foot is a step from the street
-        expect([i + 1, i - 1, i + m.w, i - m.w].some((j) => !m.blocked[j] && m.ground![j] === 0)).toBe(true);
+        // the foot is a step above its landing, which is level with the street
+        expect([i + 1, i - 1, i + m.w, i - m.w].some((j) => m.terrain![j] === STAIR_LANDING && m.ground![j] === 0)).toBe(true);
       }
     }
     expect(seen).toBeGreaterThan(5);
@@ -212,5 +268,46 @@ describe('raised quarter: walking, sight and fire', () => {
     expect(wasUp).toBe(true);
     expect(Math.abs(tileOf(agent.x) - high[0]) + Math.abs(tileOf(agent.y) - high[1])).toBeLessThanOrEqual(1);
     expect(m.ground![tileOf(agent.y) * m.w + tileOf(agent.x)]).toBe(TERRAIN.rise);
+  });
+  it('an agent takes a public stair from its landing, straight up the treads, and back down the same way', () => {
+    const w = createWorld({ seed: 1, size: 192, civilians: 0, hostiles: 0, police: false, incidents: false, traffic: 0, mission: false });
+    const m = w.map;
+    const foot = [...m.terrain!.keys()].find((i) => m.terrain![i] === PUBLIC_STAIR && m.ground![i] === STAIRS.rise)!;
+    const near = (i: number): number[] => [i + 1, i - 1, i + m.w, i - m.w];
+    const landing = near(foot).find((j) => m.terrain![j] === STAIR_LANDING)!;
+    const d = foot - landing;
+    let head = foot;
+    while (m.terrain![head + d] === PUBLIC_STAIR) head += d;
+    const top = head + d;
+    const street = near(landing).find((j) => j !== foot && !m.blocked[j] && m.ground![j] === 0 && !m.terrain![j])!;
+    // start a few tiles along the street from the landing, the way the stair climbs
+    const start = street + d * -4;
+    const agent = w.units.find((u) => u.kind === AGENT)!;
+    for (const u of w.units) if (u !== agent) u.hp = 0;
+    const walk = (from: number, to: number): number[] => {
+      agent.x = (from % m.w) * 1000 + 500;
+      agent.y = Math.floor(from / m.w) * 1000 + 500;
+      issue(w, { t: 'move', ids: [agent.id], x: (to % m.w) * 1000 + 500, y: Math.floor(to / m.w) * 1000 + 500, formation: 'line', spacing: 1500, together: false });
+      const tiles = [from];
+      for (let t = 0; t < 3000 && (agent.moving || t < 5); t++) {
+        step(w);
+        const i = tileOf(agent.y) * m.w + tileOf(agent.x);
+        if (i !== tiles[tiles.length - 1]) tiles.push(i);
+      }
+      return tiles;
+    };
+    for (const [from, to] of [
+      [start, top],
+      [top, start],
+    ]) {
+      const tiles = walk(from, to);
+      expect(tiles[tiles.length - 1]).toBe(to);
+      // every tile to the next a walker could step, and onto or off a tread only along the stair
+      for (let k = 1; k < tiles.length; k++) expect(steps(m, 0, tiles[k - 1], tiles[k]), `${tiles[k - 1]} to ${tiles[k]}`).toBe(true);
+      // the foot tread is met from the landing (going up) or left onto it (going down)
+      const at = tiles.indexOf(foot);
+      expect(at).toBeGreaterThan(0);
+      expect(from === start ? tiles[at - 1] : tiles[at + 1]).toBe(landing);
+    }
   });
 });

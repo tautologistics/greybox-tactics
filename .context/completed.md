@@ -270,3 +270,4 @@
 - 2026-12-18 Tripwires plant on a bridge's rails and sides, on the deck's level, and trip only people on that level.
 - 2026-12-18 Nearness raises an enemy's threat in the target score (up to 4 times at point blank, from 10 m in), so a close enemy usually comes first, also over an attack order; agents stand and fight an enemy within 4 m instead of walking past (no shoving dance).
 - 2026-12-18 Raised quarter: on 192 m cities one corner of 3 by 3 blocks stands 6 m up behind a retaining wall, with ramps on the streets that cross its edge, public stairs along the wall and brush (low cover) in its parks; walking, sight, fire, grenades and drawing all follow the ground.
+- 2026-12-18 Public stairs: a landing at the foot, stepped onto only along the run, no corner cutting; treads drawn as half steps, feet kept on them. Lab: Carved stairs and Fire escape loops.

@@ -51,7 +51,7 @@ import { STEP_ROUND_EASE } from '#theme/animation/lab.ts';
 import { easeBank, type LabTune, outsidePlantFor, Station, torso } from '../animLab/stations.ts';
 import { DEATH_PUSH, mapSolids, Ragdoll, type SolidAt } from './ragdoll.ts';
 import { climberFloor } from '../escapeRoute.ts';
-import { standY } from '../height.ts';
+import { footY, standY } from '../height.ts';
 import { ladderTargets } from './climbPose.ts';
 import type { UnitPose } from './units.ts';
 
@@ -572,7 +572,9 @@ export class LiveFigures {
     const layer = unit.layer;
     // on a fire escape the step under each foot; on a ladder it hangs there
     const climber = pose.climber;
-    const floor = climber ? (fx: number, fz: number): number => climberFloor(map, climber, fx, fz) : (fx: number, fz: number): number => (layer || map.ground ? standY(map, layer, fx * 1000, fz * 1000) : 0);
+    // the tile the figure is drawn on: a foot lands only where it could step from there
+    const own = Math.min(map.h - 1, Math.max(0, Math.floor(pose.z))) * map.w + Math.min(map.w - 1, Math.max(0, Math.floor(pose.x)));
+    const floor = climber ? (fx: number, fz: number): number => climberFloor(map, climber, fx, fz) : (fx: number, fz: number): number => (layer || map.ground ? footY(map, layer, fx * 1000, fz * 1000, own) : 0);
     const at = new THREE.Vector3(pose.x, pose.floor, pose.z);
     // a body lies where the sim has it, not where the smoothing has got to:
     // a car's hit puts the unit metres aside at once, and the body is thrown

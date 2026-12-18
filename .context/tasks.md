@@ -100,6 +100,11 @@ Plan: /mnt/project-files/cyberpunk-tactics-plans/climbing-and-terrain.md.
    Open: needs a look in a real browser (the height mesh, picking on and below
    the wall, units walking the ramps and stairs). The camera does not fade the
    wall when it hides an agent in the street below it.
+   ~~Stairs entered from the side, the jump at either end and the squat~~ done
+   2026-12-18 (landing, along-the-run rule, half-step treads, footY; see decisions).
+   Lab: Carved stairs and Fire escape loops added the same day. Open: the fire
+   escape climb in play is the client's escapeRoute, not the lab's walker, so the
+   lab loop shows the walker on that layout rather than the game's own climb.
 6. Rules chapter text for each step as it lands.
 
 ## M4 done so far (2026-12-13)

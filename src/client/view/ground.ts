@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { CITY_COLOURS } from '#theme/look/city.ts';
 import { STAIRS } from '#theme/content/world.ts';
-import { isRoad, PUBLIC_STAIR, type GameMap, type Vision } from '../../sim/index.ts';
+import { isRoad, PUBLIC_STAIR, STAIR_LANDING, type GameMap, type Vision } from '../../sim/index.ts';
 
 /** Fog overlay opacity (0-255) over unexplored ground, and over explored ground out of sight in full fog. */
 const UNEXPLORED_DARKNESS = 236;
@@ -58,7 +58,8 @@ const CONCRETE = 0x6e6e72;
  * the flat ground (u, v in map fractions), and a face down each edge where the next
  * tile is lower. A tile's corner sits at the mean height of the tiles round it that a
  * walker could step between (no more than STAIRS.step apart), so ramps slope smoothly
- * while the wall's top and foot stay sharp; stair treads stay flat, with risers between.
+ * while the wall's top and foot stay sharp. A public stair's tread is two half-tread steps
+ * (as a building's flight is drawn), with risers and sides.
  * Group 0 is the tops, group 1 the faces. Covers the quarter and a tile round it; null
  * when the map is flat.
  */
@@ -109,8 +110,91 @@ export function terrainGeometry(map: GameMap): THREE.BufferGeometry | null {
     [3, 0, -1, 0],
   ];
   const at = (x: number, y: number, k: number): [number, number] => [x + (k === 1 || k === 2 ? 1 : 0), y + (k >= 2 ? 1 : 0)];
+  /** A stair tread's way down: the neighbour in line with it a tread lower (the landing for the foot). */
+  const downOf = (x: number, y: number): [number, number] => {
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      const ox = x + dx;
+      const oy = y + dy;
+      if (ox < 0 || oy < 0 || ox >= map.w || oy >= map.h) continue;
+      if (stair(ox, oy) || map.terrain![oy * map.w + ox] === STAIR_LANDING) {
+        if (g(ox, oy) < g(x, y)) return [dx, dy];
+      }
+    }
+    return [0, 0];
+  };
+  /** A tread's two halves: the one towards its way down a quarter rise below the
+   *  tread's height, the other a quarter above, so every riser up the flight is
+   *  half a tread's rise but the first and last, a little more. */
+  const halves = (x: number, y: number): [number, number] => {
+    const [dx, dy] = downOf(x, y);
+    const quarter = dx || dy ? (g(x, y) - g(x + dx, y + dy)) / 4 : 0;
+    return [g(x, y) - quarter, g(x, y) + quarter];
+  };
+  /** The height of a tread's edge on its (nx, ny) side: its upper half towards its way up, else its lower. */
+  const edgeOf = (x: number, y: number, nx: number, ny: number): number => {
+    const [dx, dy] = downOf(x, y);
+    const [low, high] = halves(x, y);
+    return (dx || dy) && nx === -dx && ny === -dy ? high : low;
+  };
+  /** A face down from `top` to `low` along the line a to b, facing out to the left of a to b (y down the map). */
+  const face = (x: number, y: number, ax: number, az: number, bx: number, bz: number, top: number, low: number): void => {
+    faces.push(ax, top, az, bx, top, bz, ax, low, az, bx, top, bz, bx, low, bz, ax, low, az);
+    tileUv(faceUv, x, y, 6);
+  };
+  /** How high the ground is just across from tile (x, y) the way (nx, ny), along that edge (the lower end). */
+  const across = (x: number, y: number, nx: number, ny: number): number => {
+    const ox = x + nx;
+    const oy = y + ny;
+    if (ox < 0 || oy < 0 || ox >= map.w || oy >= map.h) return 0;
+    if (stair(ox, oy)) return edgeOf(ox, oy, -nx, -ny);
+    const other = cornersOf(ox, oy);
+    const k = EDGES.findIndex((e) => e[2] === -nx && e[3] === -ny);
+    return Math.min(other[EDGES[k][0]], other[EDGES[k][1]]);
+  };
+  /** A public stair's tread: two half-tread steps, like a building's flight, with risers and sides. */
+  const tread = (x: number, y: number): void => {
+    const [dx, dy] = downOf(x, y);
+    const [low, high] = halves(x, y);
+    // the two halves as [x0, z0, x1, z1, height]; along x or along z
+    const mid = 0.5;
+    const parts: [number, number, number, number, number][] = dx
+      ? [
+          [dx < 0 ? x : x + mid, y, dx < 0 ? x + mid : x + 1, y + 1, low],
+          [dx < 0 ? x + mid : x, y, dx < 0 ? x + 1 : x + mid, y + 1, high],
+        ]
+      : [
+          [x, dy < 0 ? y : y + mid, x + 1, dy < 0 ? y + mid : y + 1, low],
+          [x, dy < 0 ? y + mid : y, x + 1, dy < 0 ? y + 1 : y + mid, high],
+        ];
+    for (const [hx0, hz0, hx1, hz1, h] of parts) {
+      tops.push(hx0, h, hz0, hx0, h, hz1, hx1, h, hz0, hx1, h, hz0, hx0, h, hz1, hx1, h, hz1);
+      tileUv(topUv, x, y, 6);
+      // each side: [outward x, outward z, a, b] with a to b running with the outside on its left
+      const sides: [number, number, number, number, number, number][] = [
+        [0, -1, hx0, hz0, hx1, hz0],
+        [1, 0, hx1, hz0, hx1, hz1],
+        [0, 1, hx1, hz1, hx0, hz1],
+        [-1, 0, hx0, hz1, hx0, hz0],
+      ];
+      for (const [nx, ny, ax, az, bx, bz] of sides) {
+        // inside the tile: only the upper half's riser down to the lower half
+        const inside = nx ? (nx < 0 ? ax > x + 0.01 : ax < x + 0.99) : ny < 0 ? az > y + 0.01 : az < y + 0.99;
+        const below = inside ? (h === high ? low : h) : across(x, y, nx, ny);
+        if (h - below > 0.005) face(x, y, ax, az, bx, bz, h, below);
+      }
+    }
+  };
   for (let y = y0; y < y1; y++) {
     for (let x = x0; x < x1; x++) {
+      if (stair(x, y)) {
+        tread(x, y);
+        continue;
+      }
       const c = cornersOf(x, y);
       if (c[0] + c[1] + c[2] + c[3] <= 0) continue;
       const [ax, az] = at(x, y, 0);
@@ -125,7 +209,11 @@ export function terrainGeometry(map: GameMap): THREE.BufferGeometry | null {
         const oy = y + ny;
         let lowI = 0;
         let lowJ = 0;
-        if (ox >= 0 && oy >= 0 && ox < map.w && oy < map.h) {
+        if (ox >= 0 && oy >= 0 && ox < map.w && oy < map.h && stair(ox, oy)) {
+          // a stair beside: down to the top of its half on our side (its lower half,
+          // or its upper half where we are its way up)
+          lowI = lowJ = edgeOf(ox, oy, -nx, -ny);
+        } else if (ox >= 0 && oy >= 0 && ox < map.w && oy < map.h) {
           const other = cornersOf(ox, oy);
           // the neighbour's corners on the shared edge, matched to ours
           const k = EDGES.findIndex((e) => e[2] === -nx && e[3] === -ny);

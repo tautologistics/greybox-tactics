@@ -3,7 +3,7 @@
 // sim's roof and stair layers; never writes sim state.
 
 import { STAIRS } from '#theme/content/world.ts';
-import { climbFloor, floorAt, layerHeight, type GameMap, type Unit } from '../sim/index.ts';
+import { climbFloor, floorAt, layerHeight, PUBLIC_STAIR, STAIR_LANDING, steps, type GameMap, type Unit } from '../sim/index.ts';
 import { climberAt } from './escapeRoute.ts';
 
 /** Height of an accessible roof's top under a world point (metres), or 0. */
@@ -38,11 +38,13 @@ function isLadder(map: GameMap, i: number, layer: number): boolean {
 
 /** On `layer` at tile (tx, ty): its floor there, and the floor a step away is
  *  joined to it (same layer, no more than a step up or down). */
-function joinedFloor(map: GameMap, layer: number, tx: number, ty: number, from: number): number {
+function joinedFloor(map: GameMap, layer: number, tx: number, ty: number, from: number, fromI: number): number {
   if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) return from;
   const i = ty * map.w + tx;
   const on = layer ? map.roof![i] === layer || (!map.roof![i] && map.stair![i] === layer) : !map.blocked[i];
   if (!on) return from;
+  // a public stair joins only along its run: the street beside a tread is not under it
+  if (!layer && map.terrain && !steps(map, 0, fromI, i)) return from;
   const floor = floorAt(map, layer, tx, ty);
   return floor - from > STAIRS.step || from - floor > STAIRS.step ? from : floor;
 }
@@ -55,8 +57,8 @@ function easedFloor(map: GameMap, layer: number, x: number, y: number): number {
   const here = floorAt(map, layer, tx, ty);
   const fx = x / 1000 - tx - 0.5;
   const fy = y / 1000 - ty - 0.5;
-  const sideX = joinedFloor(map, layer, tx + (fx < 0 ? -1 : 1), ty, here);
-  const sideY = joinedFloor(map, layer, tx, ty + (fy < 0 ? -1 : 1), here);
+  const sideX = joinedFloor(map, layer, tx + (fx < 0 ? -1 : 1), ty, here, ty * map.w + tx);
+  const sideY = joinedFloor(map, layer, tx, ty + (fy < 0 ? -1 : 1), here, ty * map.w + tx);
   return (here + Math.abs(fx) * (sideX - here) + Math.abs(fy) * (sideY - here)) / 10;
 }
 
@@ -86,6 +88,59 @@ export function standY(map: GameMap, layer: number, x: number, y: number): numbe
   if (map.ladder && map.ladder[i] && map.stair[i] === layer && !map.roof[i]) return floorAt(map, layer, tx, ty) / 10;
   if (isLadder(map, i, layer)) return deckHeight * stairFrac(map, i, layer, x, y);
   return map.level ? easedFloor(map, layer, x, y) : deckHeight;
+}
+
+/** The way down from a public stair's tread at tile i: the in-line neighbour a
+ *  tread lower (the landing for the foot), as a tile offset, or 0. */
+export function treadDown(map: GameMap, i: number): number {
+  const ground = map.ground!;
+  const terrain = map.terrain!;
+  const x = i % map.w;
+  for (const d of [1, -1, map.w, -map.w]) {
+    const o = i + d;
+    if (o < 0 || o >= map.w * map.h || ((d === 1 || d === -1) && Math.floor(o / map.w) !== Math.floor(i / map.w))) continue;
+    if ((terrain[o] === PUBLIC_STAIR || terrain[o] === STAIR_LANDING) && ground[o] < ground[i] && (d !== -1 || x > 0)) return d;
+  }
+  return 0;
+}
+
+/** Height (metres) of a public stair's tread under sim point (x, y), drawn as two
+ *  half-tread steps: the half towards its way down a quarter rise below the
+ *  tread's height, the other a quarter above (as the ground's drawing has them). */
+function treadY(map: GameMap, i: number, x: number, y: number): number {
+  const d = treadDown(map, i);
+  const high = map.ground![i];
+  if (!d) return high / 10;
+  const tx = i % map.w;
+  const ty = (i - tx) / map.w;
+  const fx = x / 1000 - tx;
+  const fy = y / 1000 - ty;
+  const lower = d === 1 ? fx >= 0.5 : d === -1 ? fx < 0.5 : d === map.w ? fy >= 0.5 : fy < 0.5;
+  const quarter = (high - map.ground![i + d]) / 4;
+  return (lower ? high - quarter : high + quarter) / 10;
+}
+
+/**
+ * Height (metres) a unit's foot lands at, at sim point (x, y), for a unit on tile
+ * `own`. On open ground a foot over a tile the unit could not step onto from
+ * its own (the street beside a stair's tread, the raised ground over it) lands
+ * on its own tile's edge instead, and a stair's tread is its two drawn half-steps.
+ */
+export function footY(map: GameMap, layer: number, x: number, y: number, own: number): number {
+  if (layer || !map.ground || !map.terrain) return standY(map, layer, x, y);
+  let tx = Math.floor(x / 1000);
+  let ty = Math.floor(y / 1000);
+  const ox = own % map.w;
+  const oy = (own - ox) / map.w;
+  if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h || Math.abs(tx - ox) > 1 || Math.abs(ty - oy) > 1 || !steps(map, 0, own, ty * map.w + tx)) {
+    x = Math.min(Math.max(x, ox * 1000 + 10), ox * 1000 + 990);
+    y = Math.min(Math.max(y, oy * 1000 + 10), oy * 1000 + 990);
+    tx = ox;
+    ty = oy;
+  }
+  const i = ty * map.w + tx;
+  if (map.terrain[i] === PUBLIC_STAIR) return treadY(map, i, x, y);
+  return easedFloor(map, 0, x, y);
 }
 
 /** Height (metres) a unit stands at, drawn at sim point (x, y) in mm: partway

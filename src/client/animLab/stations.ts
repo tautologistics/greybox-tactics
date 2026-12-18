@@ -395,7 +395,7 @@ export function outsidePlantFor(most: number, speed: number, turn: number): numb
 }
 
 /** How a loop station adjusts its gait and body at a point of its loop. */
-interface Pace {
+export interface Pace {
   speed: number;
   stride: number;
   lead: number;
@@ -430,7 +430,7 @@ export class LoopStation extends Station {
     this.ground = ground;
     const start = track.at(0);
     this.walker = new Walker(start.pos, start.heading);
-    this.line = trackLine(track);
+    this.line = trackLine(track, ground);
     this.group.add(this.line);
   }
 
@@ -440,7 +440,7 @@ export class LoopStation extends Station {
     this.track = path;
     this.group.remove(this.line);
     this.line.geometry.dispose();
-    this.line = trackLine(path);
+    this.line = trackLine(path, this.ground);
     this.group.add(this.line);
   }
 
@@ -538,9 +538,12 @@ export function swingingHands(chest: THREE.Vector3, right: THREE.Vector3, headin
 }
 
 /** A thin line on the floor along a track. */
-export function trackLine(track: LoopPath): THREE.Line {
+export function trackLine(track: LoopPath, ground: Ground = FLAT): THREE.Line {
   const points: THREE.Vector3[] = [];
-  for (let s = 0; s <= track.length; s += 0.2) points.push(track.at(s).pos.setY(0.005));
+  for (let s = 0; s <= track.length; s += 0.2) {
+    const pos = track.at(s).pos;
+    points.push(pos.setY(ground.height(pos.x, pos.z) + 0.005));
+  }
   return new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color: 0x4a4e57 }));
 }
 

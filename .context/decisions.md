@@ -1097,3 +1097,24 @@ Chris, on the close-threat rule: "I think the proximity of an enemy should be pa
 
 ## 2026-12-18 The raised quarter: ramps, public stairs and brush (climbing and terrain, step 5)
 Chris: "maybe having... varying terrain, meaning certain areas are like higher than others, like a corner or quarter of the map is maybe a couple stories higher, and there's cement and grasses. We don't need to do render grasses, but there could be brush or other things, as well as stairs that connect higher and lower sections." On cities at least TERRAIN.minSize (192) across, one corner of TERRAIN.blocks (3) by 3 blocks, streets included, has ground TERRAIN.rise (6 m) behind a retaining wall; the street bounding it stays low. Each street crossing its edge ramps down over its last block (20 tiles, floor(60 d / 21) dm, so never a step), and a public stair of 9 treads (STAIRS.rise) runs along the raised pavement beside each edge block where it fits (the corner block gets one, two would cut off its corner pavement). Park grass up there grows brush (blocked, 0.9 m, low cover) in clumps with clear ground round them. Corner order is drawn from its own stream (STREAM_SALTS.terrain), skipping corners a merge straddles or the spawn is near, preferring one with park. Nothing else needed its own rule: walking, connectivity and crowd clearance already use steps() on the ground, and sight, fire, grenades, roof stairs and the transit and footbridge placers now read the ground (a raised open tile blocks a line below it; a lean must stay within a step of the unit's ground; roof flights and landings only on the building's own ground; skyway, rail, stations and footbridges kept off raised ground). Viewers within reach of the quarter use the sloped sight test. Drawn as a height mesh over the quarter (tops textured like the street, corners averaged between steppable neighbours so ramps slope, concrete faces down the wall and stair risers), with buildings, cars, stairs, markers, grenades, drops, ragdolls and order picking lifted onto it. 192 m maps change, so saves and replays from before refuse to load.
+
+## 2026-12-18 Public stairs walked on along their run, from a landing; drawn as half steps
+Chris saw agents fly up to the top for a step at a wall stair's foot and drop
+back, get slung back up coming down, and squat on the treads: "It needs to be
+aware of what someone's capable of entering, or how a person is able to
+enter." Three causes: a tread was a legal step from the street or pavement
+beside it (within 0.8 m), so routes came onto the flight from the side and cut
+corners past the wall; the first tread was the first tile off the street; and
+a figure's foot over the street or raised pavement beside a one-tile-wide tread
+was drawn at that tile's height (pulling the hips down or up). Now: a landing
+tile at street level is cut into the pavement in line with the treads; steps()
+allows moves onto or off a tread only along the flight's run; path search
+refuses a diagonal unless both tiles it cuts past can be stepped onto; the
+ground draws each tread as two half-steps (0.3 m risers, 0.45 m first and last)
+and footY (client/height.ts) puts a foot on the half-step under it and keeps a
+foot that reaches over a tile the unit can't step onto on its own tile. The
+animation lab gained Carved stairs (zigzag in a block) and Fire escape (two
+storeys, game layout) loops, which showed the lab walker sending feet straight
+ahead off tight turns; the courses pull such a foot back within reach.
+Checked by test/terrain.test.ts and test/animLab.test.ts; not yet seen in a
+real browser.
