@@ -27,8 +27,9 @@ export const GAITS = {
   stairs: { speed: 1.3, stride: 0.7, duty: 0.62, lift: 0.14, bob: 0.055, kick: 0.4, reach: 0.1, crouch: 0.03, footLoop: 1, hipLead: 0.05, ...UPPER, lean: 1.25 },
 };
 
-/** Hard turns: how far the outside foot is set out wider, m. */
-export const CORNERS = { plant: 0.19 };
+/** Hard turns: how far the outside foot is set out wider, m; the speeds
+ *  (m/s) the tilt into a bend starts from and is full at. */
+export const CORNERS = { plant: 0.19, leanFrom: 2.2, leanFull: 3.6 };
 
 /** The shuttle run and every pivot and stop in play (m, m/s, s). */
 export const SHUTTLE = { length: 7, top: 4.2, pivotAbove: 2.5, catchFrom: 3.5, accel: 0.8, brake: 2.7, pivot: 0.75, stepOut: 0.65, squat: 0.11, lean: 1.65, ease: 0.35 };

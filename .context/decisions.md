@@ -1118,3 +1118,12 @@ storeys, game layout) loops, which showed the lab walker sending feet straight
 ahead off tight turns; the courses pull such a foot back within reach.
 Checked by test/terrain.test.ts and test/animLab.test.ts; not yet seen in a
 real browser.
+
+## 2026-12-18 Lean into bends only at speed
+Chris: "an agent casually walking in a turn leans over in a very bizarre way",
+asking for a speed threshold and a blend. The tilt into a bend (easeBank) is now
+scaled by bankShare: none below Corners > Lean from (2.2 m/s), full from Full
+lean at (3.6 m/s), smoothstep between. Walk is 1.4 m/s and run 4.2, so a walk
+round a corner stays upright and a run tips as before. Same code in the lab and
+in play; both values are lab settings (theme CORNERS). The outside-foot plant is
+unchanged. Rules chapter 7. Checked by test/animLab.test.ts.

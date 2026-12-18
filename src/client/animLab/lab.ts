@@ -175,6 +175,8 @@ const GROUPS: { title: string; station?: string; sliders: Slider[] }[] = [
       gameNum('TURNS.max', 'Most reach (m)', 'The furthest before a corner the turn can start, however fast. The game\'s own setting, as above. Never more than half of either side.', 0, 3, 0.05),
       gameNum('TURNS.shrink', 'Tight-turn shrink (%)', 'For a turn past a right angle, how much the reach shrinks toward a sharp pivot: 100 shrinks it to nothing at an about-turn (reach times 1 + cos of the turn), 0 rounds every corner as wide. The game\'s own setting, as above.', 0, 100, 5),
       num('Outside foot out (m)', 'How much wider the foot on the outside of a turn is set down, to push off into it. Full on a turn of half a g sideways, less on gentler ones.', 0, 0.3, 0.01, (t) => t.corners.plant, (t, v) => (t.corners.plant = v)),
+      num('Lean from (m/s)', 'Below this speed the body doesn\'t tip into a bend at all, so a walk round a corner stays upright. Walk is 1.4 m/s, run 4.2. In play too.', 0, 6, 0.1, (t) => t.corners.leanFrom, (t, v) => (t.corners.leanFrom = v)),
+      num('Full lean at (m/s)', 'From this speed the tip into a bend is full; between Lean from and this it blends in smoothly. In play too.', 0, 8, 0.1, (t) => t.corners.leanFull, (t, v) => (t.corners.leanFull = v)),
       gameNum('TURNS.pivotOver', 'Pivot corners over (°)', 'A corner turning further than this is not rounded: here the runner brakes into it and pivots as at the shuttle\'s ends (with the Shuttle run\'s pivot settings), if Run\'s speed is over the shuttle\'s Pivot above; in play people go to the corner and turn there. The game\'s own setting, as above. The triangle turns 80°, 130° and 150°.', 90, 180, 5),
     ],
   },

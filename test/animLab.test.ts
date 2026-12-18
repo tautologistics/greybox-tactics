@@ -10,7 +10,7 @@ import { solveTwoBone } from '../src/client/animLab/ik.ts';
 import { SpringPoint } from '../src/client/animLab/springs.ts';
 import { BODY, GUN_BUTT, type PoseTargets } from '../src/client/animLab/figure.ts';
 import { makeStations } from '../src/client/animLab/allStations.ts';
-import { actionBack, freshTune, type LabTune, ShootStation, type Station } from '../src/client/animLab/stations.ts';
+import { actionBack, bankShare, easeBank, freshTune, type LabTune, ShootStation, type Station } from '../src/client/animLab/stations.ts';
 import { CornerPath, type CornerStation, ShuttleStation } from '../src/client/animLab/turns.ts';
 import { standingSkeleton } from '../src/client/animLab/shape.ts';
 import { landing, ShotFx, strayed } from '../src/client/animLab/shotFx.ts';
@@ -639,5 +639,27 @@ describe('turning stations', () => {
     const station = find(makeStations(), 'Body shape');
     station.update(1 / 30, tune);
     expect(station.figure.lastSkeleton?.hipL.distanceTo(station.figure.lastSkeleton.kneeL)).toBeCloseTo(0.55, 6);
+  });
+});
+
+describe('tipping into a bend', () => {
+  const corners = freshTune().corners;
+  const settle = (speed: number) => {
+    let bank = 0;
+    for (let i = 0; i < 200; i++) bank = easeBank(bank, 1, speed, 1, 0.02, corners);
+    return bank;
+  };
+  it('stays upright walking round a tight corner', () => {
+    expect(settle(1.4)).toBe(0);
+    expect(settle(corners.leanFrom)).toBe(0);
+  });
+  it('tips fully at a run and blends in between', () => {
+    const run = settle(4.2);
+    expect(run).toBeGreaterThan(0.1);
+    const mid = settle((corners.leanFrom + corners.leanFull) / 2);
+    expect(mid).toBeGreaterThan(0);
+    expect(bankShare((corners.leanFrom + corners.leanFull) / 2, corners)).toBeCloseTo(0.5);
+    expect(bankShare(corners.leanFull, corners)).toBe(1);
+    expect(bankShare(9, { leanFrom: 3, leanFull: 3 })).toBe(1);
   });
 });

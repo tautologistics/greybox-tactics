@@ -55,6 +55,12 @@ export interface LabTune {
     /** How far the foot on the outside of a hard turn is set out wider,
      *  metres: it plants to push off into the turn. */
     plant: number;
+    /** Below this speed (m/s) the body doesn't tip into a bend at all, so a
+     *  walk round a corner stays upright. */
+    leanFrom: number;
+    /** At and above this speed (m/s) the tip into a bend is full; between
+     *  the two it blends in smoothly. */
+    leanFull: number;
   };
   /** The shuttle run: there and back along a line. */
   shuttle: {
@@ -377,15 +383,27 @@ const BANK_EASE = 0.3;
  * Banking: on a bend the whole body tips toward the bend's centre from the
  * feet up. The angle comes from physics, the one that balances the turn
  * (tan = v^2 / (g r)), scaled to a third because a full balancing lean looked
- * far too much. It eases in and out over about a third of a second instead of
+ * far too much. Only a figure going fast tips: none below `from.leanFrom`
+ * (m/s), full from `from.leanFull`, blended smoothly between, because a
+ * person walking round a corner stays upright and a tilt there looked
+ * bizarre. It eases in and out over about a third of a second instead of
  * snapping, because a bend starts and ends abruptly. Returns the new bank
  * (radians) from the last one; `turn` is the bend's curvature (1 / radius, m),
  * `lean` the gait's lean setting. The lab's loops and the figures in play
  * both bank by this.
  */
-export function easeBank(bank: number, lean: number, speed: number, turn: number, dt: number): number {
-  const target = lean * CORNER_LEAN * Math.atan((speed * speed * turn) / 9.8);
+export function easeBank(bank: number, lean: number, speed: number, turn: number, dt: number, from: { leanFrom: number; leanFull: number }): number {
+  const target = lean * CORNER_LEAN * bankShare(speed, from) * Math.atan((speed * speed * turn) / 9.8);
   return bank + (target - bank) * (1 - Math.exp(-dt / BANK_EASE));
+}
+
+/** Share (0 to 1) of the tilt into a bend at this speed: 0 below `leanFrom`,
+ *  1 from `leanFull`, a smoothstep between. */
+export function bankShare(speed: number, from: { leanFrom: number; leanFull: number }): number {
+  const span = from.leanFull - from.leanFrom;
+  if (span <= 0) return speed >= from.leanFrom ? 1 : 0;
+  const t = Math.min(1, Math.max(0, (speed - from.leanFrom) / span));
+  return t * t * (3 - 2 * t);
 }
 
 /** How much wider (m) the foot on the outside of a bend is set down, out of
@@ -486,7 +504,7 @@ export class LoopStation extends Station {
     const pelvis = this.walker.update(dt, pos, heading, gait, this.ground, pace.lead, plant > 0 ? inward.clone().negate() : undefined, plant);
     const right = new THREE.Vector3().crossVectors(heading, UP).normalize();
     // tip into the bend (easeBank)
-    this.bank = easeBank(this.bank, tune.lean, gait.speed, turn, dt);
+    this.bank = easeBank(this.bank, tune.lean, gait.speed, turn, dt, labTune.corners);
     const bank = this.bank;
     // `inward` is zero on straights, so the side to tip to is kept from the bend
     if (turn > 0) this.inward.copy(inward);

@@ -4,7 +4,7 @@ Phase 1 of the engine/theme split (plan: engine-theme-split.md in the project fi
 
 Rule of thumb used: units of measure, the clock, the grid and per-tick work budgets are engine. Every design number (speeds, ranges, damage, timers, odds, counts, names, colours) is theme.
 
-## Content, animation and look values (themes/starter/content, themes/starter/animation, themes/starter/look): 167 exports, 1515 numbers
+## Content, animation and look values (themes/starter/content, themes/starter/animation, themes/starter/look): 167 exports, 1517 numbers
 
 166 theme, 1 engine. The engine has no values of its own: the build loads a theme, the starter by default. The ones tagged engine are candidates to move back into engine code.
 
@@ -144,7 +144,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `WALK_MIN_WALL` | themes/starter/content/world.ts | number | 1 | theme |
 | `GUN_LOOKS` | themes/starter/animation/guns.ts | 5 fields | 218 | theme |
 | `BODY_SHAPE` | themes/starter/animation/lab.ts | 10 fields | 27 | theme |
-| `CORNERS` | themes/starter/animation/lab.ts | 1 fields | 1 | theme |
+| `CORNERS` | themes/starter/animation/lab.ts | 3 fields | 3 | theme |
 | `CROWD_SHAPE` | themes/starter/animation/lab.ts | 10 fields | 27 | theme |
 | `GAITS` | themes/starter/animation/lab.ts | 3 fields | 39 | theme |
 | `GRENADE_BOUNCE` | themes/starter/animation/lab.ts | 5 fields | 5 | theme |

@@ -359,7 +359,7 @@ class LiveFigure extends Station {
       // wider to push off, and the body tipped into it from the feet up
       const plant = outsidePlantFor(tune.corners.plant, gait.speed, this.bend);
       pelvis = this.walker.update(dt, at.clone(), heading, gait, ground, 0, plant > 0 ? this.inward.clone().negate() : undefined, plant);
-      this.bank = easeBank(this.bank, g.lean, gait.speed, this.bend, dt);
+      this.bank = easeBank(this.bank, g.lean, gait.speed, this.bend, dt, tune.corners);
       pelvis.addScaledVector(this.inward, (pelvis.y - at.y) * Math.tan(this.bank));
     }
     this.lastPelvis.copy(pelvis);
