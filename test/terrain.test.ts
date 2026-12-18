@@ -10,6 +10,10 @@ import { makeVision, tileLine, updateVision } from '../src/sim/vision.ts';
 import { HEIGHT } from '#theme/content/combat.ts';
 import { AGENT, createWorld, generateMap, issue, step, tileOf } from '../src/sim/index.ts';
 import { footY } from '../src/client/height.ts';
+import * as THREE from 'three';
+import { LiveFigures } from '../src/client/view/liveFigures.ts';
+import { unitPose } from '../src/client/view/units.ts';
+import { FOOT } from '../src/client/animLab/figure.ts';
 
 const inQuarter = (m: GameMap, x: number, y: number): boolean => {
   const q = m.quarter!;
@@ -308,6 +312,80 @@ describe('raised quarter: walking, sight and fire', () => {
       const at = tiles.indexOf(foot);
       expect(at).toBeGreaterThan(0);
       expect(from === start ? tiles[at - 1] : tiles[at + 1]).toBe(landing);
+    }
+  });
+
+  it('an agent running up and down a public stair sets each foot in the middle of a tread, a tread a step', () => {
+    // Chris (2026-12-18): foot placement on a higher or lower surface "should
+    // check whether the front and back edge ... is within a small enough
+    // distance that it should try to center the foot on it"
+    const w = createWorld({ seed: 1, size: 192, civilians: 0, hostiles: 0, police: false, incidents: false, traffic: 0, mission: false });
+    const m = w.map;
+    const foot = [...m.terrain!.keys()].find((i) => m.terrain![i] === PUBLIC_STAIR && m.ground![i] === STAIRS.rise)!;
+    const near = (i: number): number[] => [i + 1, i - 1, i + m.w, i - m.w];
+    const landing = near(foot).find((j) => m.terrain![j] === STAIR_LANDING)!;
+    const d = foot - landing;
+    let head = foot;
+    while (m.terrain![head + d] === PUBLIC_STAIR) head += d;
+    const top = head + d;
+    const street = near(landing).find((j) => j !== foot && !m.blocked[j] && m.ground![j] === 0 && !m.terrain![j])!;
+    const start = street + d * -4;
+    const agent = w.units.find((u) => u.kind === AGENT)!;
+    for (const u of w.units) if (u !== agent) u.hp = 0;
+    const live = new LiveFigures(new THREE.Scene());
+    // a point two tiles up the flight is on its tread, not at the height of the tile below
+    const tx = (i: number): number => (i % m.w) * 1000 + 500;
+    const ty = (i: number): number => Math.floor(i / m.w) * 1000 + 500;
+    expect(footY(m, 0, tx(foot + 2 * d), ty(foot + 2 * d), foot)).toBeCloseTo(footY(m, 0, tx(foot + 2 * d), ty(foot + 2 * d), foot + 2 * d), 6);
+    for (const [from, to] of [[start, top], [top, start]]) {
+      agent.x = tx(from);
+      agent.y = ty(from);
+      issue(w, { t: 'move', ids: [agent.id], x: tx(to), y: ty(to), formation: 'line', spacing: 1500, together: false });
+      const was = [false, false];
+      const onTreads: number[] = [];
+      const offs: number[] = [];
+      let worstMiss = 0;
+      for (let t = 0; t < 3000 && (agent.moving || t < 5); t++) {
+        const prev = new Float64Array(w.units.length * 2);
+        w.units.forEach((u, i) => {
+          prev[i * 2] = u.x;
+          prev[i * 2 + 1] = u.y;
+        });
+        step(w);
+        for (let f = 1; f <= 3; f++) {
+          live.choose(w, () => true, 40, 40);
+          w.units.forEach((u, i) => live.drive(w, u, unitPose(w, u, i, prev, f / 3), 1 / 60, 0xffffff, 0));
+          live.finish(w);
+          const fig = (live as unknown as { figures: Map<number, { walker: { feet: { swinging: boolean; planted: THREE.Vector3 }[] }; figure: { solved: { end: THREE.Vector3; target: THREE.Vector3 }[] } }> }).figures.get(agent.id)!;
+          for (const leg of fig.figure.solved.slice(0, 2)) worstMiss = Math.max(worstMiss, leg.end.distanceTo(leg.target));
+          fig.walker.feet.forEach((ft, k) => {
+            if (was[k] && !ft.swinging) {
+              const tile = Math.floor(ft.planted.z) * m.w + Math.floor(ft.planted.x);
+              if (m.terrain![tile] === PUBLIC_STAIR) onTreads.push(ft.planted.y);
+              if (m.terrain![tile] === PUBLIC_STAIR) {
+                // the middle of the sole within 3 cm of the middle of a half tread, along the flight
+                const run = Math.abs(d) === 1 ? ft.planted.x : ft.planted.z;
+                const sign = d === 1 || d === m.w ? 1 : -1;
+                const goingUp = from === start;
+                const middle = run + (goingUp ? sign : -sign) * (FOOT.toe - FOOT.heel) / 2;
+                offs.push(Math.abs((((middle % 0.5) + 0.5) % 0.5) - 0.25));
+              }
+            }
+            was[k] = ft.swinging;
+          });
+        }
+      }
+      // all but the first steps onto the flight within 3 cm; those, taken
+      // coming round onto it at an angle (placed along the way the body
+      // goes, not along the flight), up to 17 cm, the toe a few cm over
+      expect(offs.filter((o) => o > 0.03).length).toBeLessThanOrEqual(2);
+      expect(Math.max(...offs)).toBeLessThan(0.17);
+      // one half tread (0.3 m) a step, each on its own tread
+      const steps = onTreads.slice(1).map((y, k) => Math.abs(y - onTreads[k]));
+      expect(onTreads.length).toBeGreaterThan(15);
+      expect(steps.filter((s) => Math.abs(s - 0.3) < 0.01).length).toBeGreaterThan(steps.length * 0.8);
+      expect(Math.max(...steps)).toBeLessThan(0.46);
+      expect(worstMiss).toBeLessThan(0.3);
     }
   });
 });

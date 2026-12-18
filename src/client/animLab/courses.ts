@@ -346,3 +346,56 @@ export function fireEscapeStation(origin: THREE.Vector3): LoopStation {
   }
   return station;
 }
+
+/** Treads of the Steps course, in order up: depth (m) and the height of its
+ *  top (m). A run of ordinary short treads, then deeper and deeper ones, and a
+ *  long top to turn on. */
+const STEPS: [number, number][] = [
+  [0.3, 0.15],
+  [0.3, 0.3],
+  [0.45, 0.45],
+  [0.7, 0.6],
+  [1.0, 0.75],
+  [1.4, 0.9],
+  [2.0, 1.05],
+];
+
+/** Steps of every depth, 15 cm high, walked up and back down at the Walk
+ *  settings on a floor that places no feet itself, so each footfall is the
+ *  walker's own (placeFoot, footing.ts), as for the figures in play: a short
+ *  tread gets a foot in its middle, one a step; a deep one is walked on as
+ *  level ground, the foot only kept whole on it, so some steps come up short.
+ *  Chris (2026-12-18): "if they're very shallow but deep steps ... the stride
+ *  length of the character can't just take each step in one shot. And it will
+ *  lead for a more awkward walking or movement, but that's true for humans
+ *  too." */
+export function stepsStation(origin: THREE.Vector3): LoopStation {
+  const slabs: Slab[] = [];
+  let x = -4;
+  for (const [depth, h] of STEPS) {
+    slabs.push({ x0: x, x1: x + depth, z0: -1.2, z1: 1.2, h });
+    x += depth;
+  }
+  const course = new Course(slabs, []);
+  const height = (px: number, pz: number): number => course.height(px, pz);
+  const ground: Ground = {
+    height,
+    // the springs' frame rides a smoothed line over the steps (the hips
+    // themselves are carried from the feet)
+    bodyHeight: (px, pz) => {
+      let sum = 0;
+      for (let k = -3; k <= 3; k++) sum += height(px + k * 0.1, pz);
+      return sum / 7;
+    },
+  };
+  const top = x - STEPS[STEPS.length - 1][0] / 2;
+  const path = new FilletPath([
+    [-6.5, 0.6, 0.6],
+    [top + 0.3, 0.6, 0.6],
+    [top + 0.3, -0.6, 0.6],
+    [-6.5, -0.6, 0.6],
+  ]);
+  const station = new LoopStation('Steps', origin, path, 'walk', ground);
+  station.group.add(course.mesh(0x6e6e72, slabs));
+  return station;
+}

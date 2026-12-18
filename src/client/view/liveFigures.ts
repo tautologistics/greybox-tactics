@@ -51,7 +51,7 @@ import { STEP_ROUND_EASE } from '#theme/animation/lab.ts';
 import { easeBank, type LabTune, outsidePlantFor, Station, torso } from '../animLab/stations.ts';
 import { DEATH_PUSH, mapSolids, Ragdoll, type SolidAt } from './ragdoll.ts';
 import { climberFloor } from '../escapeRoute.ts';
-import { footY, standY } from '../height.ts';
+import { footSpot, footY, standY } from '../height.ts';
 import { ladderTargets } from './climbPose.ts';
 import type { UnitPose } from './units.ts';
 
@@ -117,6 +117,8 @@ interface Drive {
   gunId: string | null;
   reloading: boolean;
   floor: (x: number, z: number) => number;
+  /** Moves a planned footfall onto floor it could stand on (Ground.keepIn). */
+  keepIn?: (foot: THREE.Vector3) => void;
   /** How far to lower the hips (m) to fire over low cover; 0 standing. */
   crouch: number;
   /** Where the sim has it leaned out to from cover, off where it stands (m);
@@ -333,7 +335,7 @@ class LiveFigure extends Station {
       this.offLadder = false;
       this.walker = new Walker(drive.at.clone(), this.heading);
     }
-    const ground: Ground = { height: drive.floor };
+    const ground: Ground = { height: drive.floor, keepIn: drive.keepIn };
     // from the walk's settings to the run's by degrees as the lab's shuttle
     // does, so speeding up or slowing down never snaps from one gait to the
     // other (the sim eases people between speeds, SPEED_RAMP)
@@ -575,6 +577,14 @@ export class LiveFigures {
     // the tile the figure is drawn on: a foot lands only where it could step from there
     const own = Math.min(map.h - 1, Math.max(0, Math.floor(pose.z))) * map.w + Math.min(map.w - 1, Math.max(0, Math.floor(pose.x)));
     const floor = climber ? (fx: number, fz: number): number => climberFloor(map, climber, fx, fz) : (fx: number, fz: number): number => (layer || map.ground ? footY(map, layer, fx * 1000, fz * 1000, own) : 0);
+    const keepIn =
+      climber || layer || !map.ground
+        ? undefined
+        : (foot: THREE.Vector3): void => {
+            const [x, y] = footSpot(map, foot.x * 1000, foot.z * 1000, own);
+            foot.x = x / 1000;
+            foot.z = y / 1000;
+          };
     const at = new THREE.Vector3(pose.x, pose.floor, pose.z);
     // a body lies where the sim has it, not where the smoothing has got to:
     // a car's hit puts the unit metres aside at once, and the body is thrown
@@ -599,6 +609,7 @@ export class LiveFigures {
         gunId: unit.weapon >= 0 ? (WEAPONS[unit.weapon]?.id ?? null) : null,
         reloading: unit.reloading > 0,
         floor,
+        keepIn,
         crouch: target ? crouchOver(map, unit, target) : 0,
         lean: unit.outUntil > world.tick ? new THREE.Vector3(unit.outX / 1000, 0, unit.outY / 1000) : ZERO,
         turning: turningOf(unit),

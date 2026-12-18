@@ -272,3 +272,4 @@
 - 2026-12-18 Raised quarter: on 192 m cities one corner of 3 by 3 blocks stands 6 m up behind a retaining wall, with ramps on the streets that cross its edge, public stairs along the wall and brush (low cover) in its parks; walking, sight, fire, grenades and drawing all follow the ground.
 - 2026-12-18 Public stairs: a landing at the foot, stepped onto only along the run, no corner cutting; treads drawn as half steps, feet kept on them. Lab: Carved stairs and Fire escape loops.
 - 2026-12-18 Lean into bends only above 2.2 m/s, full at 3.6 m/s, smooth blend between; walking round corners stays upright (lab and play).
+- 2026-12-18 Feet centred on treads and steps from the floor's heights (play and lab Steps course); feet no longer a metre off a flight; steps as long as the Stride setting.

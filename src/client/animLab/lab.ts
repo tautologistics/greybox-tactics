@@ -376,6 +376,7 @@ export function openAnimLab(hooks: LabHooks = {}): void {
       if (station.label === 'Shoot and reload') focus(station.origin.clone().setZ(station.origin.z - 5), 0.9, 12);
       // the courses go round a building: take it all in
       else if (station.label === 'Carved stairs' || station.label === 'Fire escape') focus(station.origin, 2, 16);
+      else if (station.label === 'Steps') focus(station.origin, 0.9, 11);
       else focus(station.origin, station.label === 'Ladder' ? 1.6 : 0.9, 7);
       // open that animation's settings too
       const section = sections.get(station.label);

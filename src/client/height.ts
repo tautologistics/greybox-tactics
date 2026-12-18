@@ -122,25 +122,100 @@ function treadY(map: GameMap, i: number, x: number, y: number): number {
 
 /**
  * Height (metres) a unit's foot lands at, at sim point (x, y), for a unit on tile
- * `own`. On open ground a foot over a tile the unit could not step onto from
- * its own (the street beside a stair's tread, the raised ground over it) lands
- * on its own tile's edge instead, and a stair's tread is its two drawn half-steps.
+ * `own`. On open ground a foot over a tile the unit could not walk to from its
+ * own, a tile at a time within 3 tiles (the street beside a stair's tread, the
+ * raised ground over it), lands on the edge of the nearest tile it could
+ * instead, and a stair's tread is its two drawn half-steps. So a foot planned
+ * a stride ahead up a flight lands on the tread there; before 2026-12-18 a
+ * point more than one tile away took the own tile's height, and feet planned
+ * two tiles up a stair came down a metre below the tread or above it.
  */
 export function footY(map: GameMap, layer: number, x: number, y: number, own: number): number {
   if (layer || !map.ground || !map.terrain) return standY(map, layer, x, y);
-  let tx = Math.floor(x / 1000);
-  let ty = Math.floor(y / 1000);
-  const ox = own % map.w;
-  const oy = (own - ox) / map.w;
-  if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h || Math.abs(tx - ox) > 1 || Math.abs(ty - oy) > 1 || !steps(map, 0, own, ty * map.w + tx)) {
-    x = Math.min(Math.max(x, ox * 1000 + 10), ox * 1000 + 990);
-    y = Math.min(Math.max(y, oy * 1000 + 10), oy * 1000 + 990);
-    tx = ox;
-    ty = oy;
-  }
-  const i = ty * map.w + tx;
+  [x, y] = footSpot(map, x, y, own);
+  const i = Math.floor(y / 1000) * map.w + Math.floor(x / 1000);
   if (map.terrain[i] === PUBLIC_STAIR) return treadY(map, i, x, y);
   return easedFloor(map, 0, x, y);
+}
+
+/** How far (tiles, each way) around a walker's tile footY looks for tiles it
+ *  can walk to. */
+const NEAR = 3;
+const SIDE = NEAR * 2 + 1;
+/** Per map, per tile: for each tile of the square NEAR around it, how many
+ *  steps (steps(), a tile at a time, without leaving the square) a walker
+ *  takes to get there, plus one; 0 where it can't. The ground never changes,
+ *  so each is worked out once. */
+const reachCache = new WeakMap<GameMap, Map<number, Uint8Array>>();
+
+function reachFrom(map: GameMap, from: number): Uint8Array {
+  let byTile = reachCache.get(map);
+  if (!byTile) reachCache.set(map, (byTile = new Map()));
+  const known = byTile.get(from);
+  if (known) return known;
+  const ox = from % map.w;
+  const oy = (from - ox) / map.w;
+  const reach = new Uint8Array(SIDE * SIDE);
+  const queue = [from];
+  reach[NEAR * SIDE + NEAR] = 1;
+  while (queue.length) {
+    const at = queue.shift()!;
+    const ax = at % map.w;
+    const ay = (at - ax) / map.w;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = ax + dx;
+      const ny = ay + dy;
+      if (nx < 0 || ny < 0 || nx >= map.w || ny >= map.h || Math.abs(nx - ox) > NEAR || Math.abs(ny - oy) > NEAR) continue;
+      const k = (ny - oy + NEAR) * SIDE + (nx - ox + NEAR);
+      if (reach[k] || !steps(map, 0, at, ny * map.w + nx)) continue;
+      reach[k] = reach[(ay - oy + NEAR) * SIDE + (ax - ox + NEAR)] + 1;
+      queue.push(ny * map.w + nx);
+    }
+  }
+  byTile.set(from, reach);
+  return reach;
+}
+
+/** The tile a walker on tile `from` gets to that is nearest point (x, y) (mm):
+ *  the tile under the point when it can walk there straight, a tile at a time
+ *  within NEAR tiles and in no more steps than the tiles between (a foot goes
+ *  straight; the raised ground beside a stair's tread is three steps round by
+ *  the top, not one), else the nearest it can so. */
+function walkTo(map: GameMap, from: number, x: number, y: number): number {
+  const ox = from % map.w;
+  const oy = (from - ox) / map.w;
+  const reach = reachFrom(map, from);
+  const tx = Math.floor(x / 1000);
+  const ty = Math.floor(y / 1000);
+  const straight = (k: number, cx: number, cy: number): boolean => reach[k] > 0 && reach[k] - 1 <= Math.abs(cx - ox) + Math.abs(cy - oy);
+  if (Math.abs(tx - ox) <= NEAR && Math.abs(ty - oy) <= NEAR && straight((ty - oy + NEAR) * SIDE + (tx - ox + NEAR), tx, ty)) return ty * map.w + tx;
+  let best = from;
+  let bestD = Infinity;
+  for (let k = 0; k < reach.length; k++) {
+    const cx = ox + (k % SIDE) - NEAR;
+    const cy = oy + Math.floor(k / SIDE) - NEAR;
+    if (!straight(k, cx, cy)) continue;
+    // distance from the point to the tile's square
+    const ex = Math.max(cx * 1000 - x, 0, x - (cx * 1000 + 1000));
+    const ey = Math.max(cy * 1000 - y, 0, y - (cy * 1000 + 1000));
+    const d = ex * ex + ey * ey;
+    if (d < bestD) {
+      bestD = d;
+      best = cy * map.w + cx;
+    }
+  }
+  return best;
+}
+
+/** Where a foot of a unit on tile `own` can come down nearest sim point
+ *  (x, y) (mm), on open ground: the point itself on a tile the unit could
+ *  walk to (as footY), else the nearest point of the nearest tile it could. */
+export function footSpot(map: GameMap, x: number, y: number, own: number): [number, number] {
+  const at = walkTo(map, own, x, y);
+  if (at === Math.floor(y / 1000) * map.w + Math.floor(x / 1000)) return [x, y];
+  const ax = at % map.w;
+  const ay = (at - ax) / map.w;
+  return [Math.min(Math.max(x, ax * 1000 + 10), ax * 1000 + 990), Math.min(Math.max(y, ay * 1000 + 10), ay * 1000 + 990)];
 }
 
 /** Height (metres) a unit stands at, drawn at sim point (x, y) in mm: partway

@@ -1127,3 +1127,25 @@ lean at (3.6 m/s), smoothstep between. Walk is 1.4 m/s and run 4.2, so a walk
 round a corner stays upright and a run tips as before. Same code in the lab and
 in play; both values are lab settings (theme CORNERS). The outside-foot plant is
 unchanged. Rules chapter 7. Checked by test/animLab.test.ts.
+
+## 2026-12-18 Feet set on treads and steps by the floor's heights; steps as long as the stride
+Chris asked whether stair foot placement is just the stride, and asked for feet
+centred on a higher or lower surface whose edges are near, extra steps on deep
+shallow ones, citing odd hips and feet flying up. Found three faults in play:
+no tread rule at all; footY gave a point over a tile more than one away the
+figure's own tile height (feet a metre off the tread, hips down to 0.1 m); and
+the step catch-up (2026-12-16) took a whole stance as half of one, so every
+foot left mid-stance (steps 0.4 m walking, 1.0 m running, lab loops too).
+Decided: footing.ts places feet from the height field alone (level patches cut
+at edges; short ones take the foot in the middle; deep ones keep it whole and
+off edges; never the other foot's tread or behind it; no more than 0.5 m climb
+a step), and on a flight the stride becomes whole treads (one a step unless the
+stride is 2.5 treads). Used for any Ground with no snap of its own: play, and
+the new lab Steps course; lab Stairs and courses keep their own snap. footY and
+the new footSpot reach tiles walkable straight within 3 tiles (BFS, cached per
+tile); feet are moved there, not just given its height. Catch-up: a foot lifts
+after a whole stance (2 x duty x stride) or once it trails as far as in a
+steady stride, whichever first. The sim's speed on stairs is unchanged: agents
+still run up public stairs at about 4.3 m/s, so their feet patter a half tread
+every 0.12 s; slowing people on stairs is a separate sim decision, put to Chris.
+Rules chapters 1 and 7. Tests: test/footing.test.ts, test/terrain.test.ts.

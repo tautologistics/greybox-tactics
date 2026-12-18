@@ -8,6 +8,7 @@
 
 import * as THREE from 'three';
 import { BODY, FOOT, footPoint } from './figure.ts';
+import { flightStride, placeFoot } from './footing.ts';
 
 /** The floor a walker treads on. */
 export interface Ground {
@@ -20,6 +21,10 @@ export interface Ground {
    *  moves its springs' frame along it (the hips themselves are carried from
    *  the feet, Walker.update). */
   bodyHeight?(x: number, z: number): number;
+  /** Move a planned footfall (on the ground, changed in place) to the nearest
+   *  spot the walker could stand on from where it is: not beside a stair's
+   *  tread in the air, nor up on a wall. */
+  keepIn?(foot: THREE.Vector3): void;
 }
 
 /** How a walker moves, from the lab's sliders and the station. */
@@ -80,6 +85,9 @@ interface Foot {
    *  the start of its stance: with where it is now, how much ground the body
    *  has covered over it. NaN when a turn handed it over and it is not known. */
   landAhead: number;
+  /** How far this swing's landing was moved along the heading from where
+   *  the stride put it, to sit well on a tread or step (placeFoot). */
+  nudge: number;
 }
 
 /** How far the heel has come up by the moment the foot leaves the ground. */
@@ -102,7 +110,7 @@ export class Walker {
     const right = new THREE.Vector3().crossVectors(heading, UP).normalize();
     const make = (side: number): Foot => {
       const at = start.clone().addScaledVector(right, side * BODY.hipHalf);
-      return { planted: at.clone(), stance: 0.5, from: at.clone(), target: at.clone(), swinging: false, at, fromRel: new THREE.Vector3(), pitch: 0, fromPitch: 0, fromFloor: at.y, landPitch: 0, landAhead: 0 };
+      return { planted: at.clone(), stance: 0.5, from: at.clone(), target: at.clone(), swinging: false, at, fromRel: new THREE.Vector3(), pitch: 0, fromPitch: 0, fromFloor: at.y, landPitch: 0, landAhead: 0, nudge: 0 };
     };
     this.feet = [make(-1), make(1)];
   }
@@ -113,6 +121,14 @@ export class Walker {
    *  vector away from the bend's centre) and `plant` set the foot on the
    *  outside of the turn down `plant` metres wider, to push off into it. */
   update(dt: number, body: THREE.Vector3, heading: THREE.Vector3, tune: GaitTune, ground: Ground, lead = 0, outward?: THREE.Vector3, plant = 0): THREE.Vector3 {
+    // On a flight of treads, on a floor that doesn't place feet itself, the
+    // steps keep time with the treads: the stride becomes a whole number of
+    // them (flightStride), so each foot comes down near the middle of one
+    // and placeFoot only has to set it there.
+    if (!ground.snap && tune.speed > 0.01) {
+      const onFlight = flightStride(ground.height, body, heading, tune.stride);
+      if (onFlight !== undefined) tune = { ...tune, stride: onFlight };
+    }
     const cycleLength = Math.max(0.2, tune.stride * 2);
     this.phase += (tune.speed * dt) / cycleLength;
     const right = new THREE.Vector3().crossVectors(heading, UP).normalize();
@@ -123,11 +139,16 @@ export class Walker {
     // at every start (Chris, 2026-12-16). So the step cycle never falls
     // behind the ground covered: a planted foot is at least as far through its
     // stance as the body has gone past it, and leaves the ground once the body
-    // has gone a whole stance past it, so a figure getting faster quickens its
-    // steps. Not on stairs (a ground that snaps footfalls to treads), where
-    // the steps follow the treads instead.
+    // has gone a whole stance past it, or once it is as far behind the body
+    // as a foot leaves the ground in a steady stride, whichever comes first,
+    // so a figure getting faster quickens its steps. (Until 2026-12-18 a
+    // whole stance was taken as half the ground a stance covers, so every
+    // foot left half way through its stance and runners in play took steps
+    // of about 1 m where their stride is 1.4 m.) Not on stairs (a ground that
+    // snaps footfalls to treads), where the steps follow the treads instead.
     if (tune.speed > 0.01 && !ground.snap) {
-      const planned = Math.max(0.05, tune.stride * tune.duty);
+      const planned = Math.max(0.05, 2 * tune.stride * tune.duty);
+      const trail = Math.max(0.05, tune.stride * tune.duty + tune.hipLead);
       this.feet.forEach((foot, i) => {
         if (foot.swinging) return;
         const local = (((this.phase + i * 0.5) % 1) + 1) % 1;
@@ -139,7 +160,8 @@ export class Walker {
         if (Number.isNaN(foot.landAhead)) foot.landAhead = (foot.planted.x - body.x) * heading.x + (foot.planted.z - body.z) * heading.z;
         const share = (local - swing) / tune.duty;
         const covered = foot.landAhead - (foot.planted.x - body.x) * heading.x - (foot.planted.z - body.z) * heading.z;
-        const need = Math.min(1, covered / planned);
+        const behind = -((foot.planted.x - body.x) * heading.x + (foot.planted.z - body.z) * heading.z);
+        const need = Math.min(1, Math.max(covered / planned, behind / trail));
         if (need > share) this.phase += (need - share) * tune.duty;
       });
     }
@@ -168,8 +190,25 @@ export class Walker {
         .addScaledVector(right, (i === 0 ? -1 : 1) * BODY.hipHalf);
       // the foot on the outside of a bend goes down wider, to push off
       if (outward && plant > 0 && right.dot(outward) * (i === 0 ? -1 : 1) > 0) landing.addScaledVector(outward, plant);
+      ground.keepIn?.(landing);
       landing.y = ground.height(landing.x, landing.z);
-      ground.snap?.(landing, heading, this.feet[1 - i].at);
+      if (ground.snap) ground.snap(landing, heading, this.feet[1 - i].at);
+      else if (swingingNow) {
+        // a floor that doesn't place feet itself: put the foot well on any
+        // tread or step it comes down on, read from the floor's heights
+        // (placeFoot), chosen at lift-off; a foot so placed may after that
+        // only follow the body sideways, staying as far along as chosen
+        if (!wasSwinging) {
+          // the other foot's floor: where it is coming down if it's in the air
+          const other = this.feet[1 - i];
+          foot.nudge = placeFoot(ground.height, landing, heading, tune.stride, other.swinging ? other.target : other.at);
+        }
+        else if (foot.nudge) {
+          landing.addScaledVector(heading, (foot.target.x - landing.x) * heading.x + (foot.target.z - landing.z) * heading.z);
+          ground.keepIn?.(landing);
+          landing.y = ground.height(landing.x, landing.z);
+        }
+      }
       // The landing is chosen at lift-off. Later it may only follow the body
       // sideways round a bend at the same floor height: switching to another
       // tread mid-swing made the foot sink into a step and pop up onto it.

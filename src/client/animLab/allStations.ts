@@ -10,7 +10,7 @@ import { ShapeStation } from './shape.ts';
 import { GrenadeStation } from './throwStation.ts';
 import { LadderStation, LoopStation, ShootStation, type Station, StairsStation, Track } from './stations.ts';
 import { CornerStation, ShuttleStation } from './turns.ts';
-import { carvedStairsStation, fireEscapeStation } from './courses.ts';
+import { carvedStairsStation, fireEscapeStation, stepsStation } from './courses.ts';
 
 export function makeStations(): Station[] {
   return [
@@ -26,6 +26,7 @@ export function makeStations(): Station[] {
     new GrenadeStation(new THREE.Vector3(-11.5, 0, -12)),
     // beyond the stairs; and off to the right of the ladder and the shooter
     carvedStairsStation(new THREE.Vector3(-1, 0, 11.5)),
+    stepsStation(new THREE.Vector3(19, 0, 12.5)),
     fireEscapeStation(new THREE.Vector3(19, 0, 4)),
   ];
 }
