@@ -273,3 +273,4 @@
 - 2026-12-18 Public stairs: a landing at the foot, stepped onto only along the run, no corner cutting; treads drawn as half steps, feet kept on them. Lab: Carved stairs and Fire escape loops.
 - 2026-12-18 Lean into bends only above 2.2 m/s, full at 3.6 m/s, smooth blend between; walking round corners stays upright (lab and play).
 - 2026-12-18 Feet centred on treads and steps from the floor's heights (play and lab Steps course); feet no longer a metre off a flight; steps as long as the Stride setting.
+- 2026-12-18 Stairs at the walk or run setting (sim unchanged); a running figure takes two half treads a step.

@@ -1149,3 +1149,15 @@ steady stride, whichever first. The sim's speed on stairs is unchanged: agents
 still run up public stairs at about 4.3 m/s, so their feet patter a half tread
 every 0.12 s; slowing people on stairs is a separate sim decision, put to Chris.
 Rules chapters 1 and 7. Tests: test/footing.test.ts, test/terrain.test.ts.
+
+## 2026-12-18 Stairs at each unit's walk or run setting; runs take two treads a step
+Asked whether to slow people on public stairs, Chris: "Stairs should be traveled
+at whatever the setting is ... walking or running. There shouldn't just be one
+speed." The sim already moves people at their walk (1.4 m/s) or run (4.4 m/s)
+on stairs, with no stair speed, so the sim is unchanged. The drawn run took a
+half tread a step, 8.6 steps a second; treadsPerStep now adds treads to a step
+past 5 steps a second (MOST_CADENCE), up to 0.65 m of climb (MOST_BOUND): a run
+takes two half treads (0.6 m) a step, a walk one. The step catch-up now moves the
+phase at most twice a frame's step at once (it had thrown a swinging foot a
+stride in one frame setting off down a flight). Rules chapter 7; tests in
+test/terrain.test.ts and test/footing.test.ts.

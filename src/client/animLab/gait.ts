@@ -126,7 +126,7 @@ export class Walker {
     // them (flightStride), so each foot comes down near the middle of one
     // and placeFoot only has to set it there.
     if (!ground.snap && tune.speed > 0.01) {
-      const onFlight = flightStride(ground.height, body, heading, tune.stride);
+      const onFlight = flightStride(ground.height, body, heading, tune.stride, tune.speed);
       if (onFlight !== undefined) tune = { ...tune, stride: onFlight };
     }
     const cycleLength = Math.max(0.2, tune.stride * 2);
@@ -162,7 +162,11 @@ export class Walker {
         const covered = foot.landAhead - (foot.planted.x - body.x) * heading.x - (foot.planted.z - body.z) * heading.z;
         const behind = -((foot.planted.x - body.x) * heading.x + (foot.planted.z - body.z) * heading.z);
         const need = Math.min(1, Math.max(covered / planned, behind / trail));
-        if (need > share) this.phase += (need - share) * tune.duty;
+        // at most twice the frame's own step, so the other foot, in the air,
+        // is never thrown through its swing in a frame or two (it landed a
+        // stride away at once, the leg left 0.5 m short, where a flight's
+        // shorter stride began as the figure set off down it)
+        if (need > share) this.phase += Math.min((need - share) * tune.duty, (2 * tune.speed * dt) / cycleLength);
       });
     }
     for (let i = 0; i < 2; i++) {
@@ -201,7 +205,7 @@ export class Walker {
         if (!wasSwinging) {
           // the other foot's floor: where it is coming down if it's in the air
           const other = this.feet[1 - i];
-          foot.nudge = placeFoot(ground.height, landing, heading, tune.stride, other.swinging ? other.target : other.at);
+          foot.nudge = placeFoot(ground.height, landing, heading, tune.stride, other.swinging ? other.target : other.at, tune.speed);
         }
         else if (foot.nudge) {
           landing.addScaledVector(heading, (foot.target.x - landing.x) * heading.x + (foot.target.z - landing.z) * heading.z);

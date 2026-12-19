@@ -24,6 +24,12 @@ const MOST_BACK = 0.95;
  *  a flight with taller treads is taken a tread a step, never two at once
  *  however long the stride. */
 export const MOST_RISE = 0.5;
+/** Most steps a second up or down a flight: a figure going faster than this
+ *  a tread a step takes more treads to a step (a run up the game's stairs
+ *  takes them two at a time), up to MOST_BOUND of climb. */
+export const MOST_CADENCE = 5;
+/** Most climb or drop in one step (m) when the pace calls for it. */
+export const MOST_BOUND = 0.65;
 /** Least a step goes on past the other foot (m). */
 const AHEAD = 0.1;
 /** Room kept between the foot (heel or toe) and an edge, m. */
@@ -60,18 +66,23 @@ export function patchesAlong(height: (x: number, z: number) => number, start: TH
   return out;
 }
 
-/** How many treads a step takes on a flight of treads `depth` deep, for a
- *  stride `stride` and treads `rise` high: one unless the stride is 2.5
- *  treads long or more (a run up ordinary stairs takes them two at a time, a
- *  walk one), and never climbing or dropping more than MOST_RISE at once. */
-export function treadsPerStep(stride: number, depth: number, rise: number): number {
-  const most = Math.max(1, Math.floor(MOST_RISE / Math.max(rise, 1e-6) + 1e-9));
-  return Math.min(most, Math.max(1, Math.floor(stride / (2.5 * depth) + 1e-9)));
+/** How many treads a step takes on a flight of treads `depth` deep and
+ *  `rise` high, for a stride `stride` at `speed` m/s: one unless the stride is
+ *  2.5 treads long or more (a run up ordinary stairs takes them two at a time,
+ *  a walk one), never climbing more than MOST_RISE at once; but at a pace that
+ *  would need more than MOST_CADENCE steps a second, as many as keep it under
+ *  that, up to MOST_BOUND of climb. Running up the game's public stairs (0.5 m
+ *  half treads, 0.3 m high, 4.4 m/s) that's two at a time; a walk one. */
+export function treadsPerStep(stride: number, depth: number, rise: number, speed = 0): number {
+  const r = Math.max(rise, 1e-6);
+  const calm = Math.min(Math.max(1, Math.floor(MOST_RISE / r + 1e-9)), Math.max(1, Math.floor(stride / (2.5 * depth) + 1e-9)));
+  const quick = Math.min(Math.max(1, Math.floor(MOST_BOUND / r + 1e-9)), Math.ceil(speed / (MOST_CADENCE * depth) - 1e-9));
+  return Math.max(calm, quick);
 }
 
 /**
  * Move a planned landing `landing` (on the floor, changed in place) for a foot
- * whose body goes `heading` with a stride of `stride` m, the other foot at
+ * whose body goes `heading` at `speed` m/s with a stride of `stride` m, the other foot at
  * `other` (where it is coming down, if it is in the air). Along the heading
  * only: the landing keeps its side. Returns how far it was moved along the
  * heading (m, forward positive). The rules, in order:
@@ -79,13 +90,14 @@ export function treadsPerStep(stride: number, depth: number, rise: number): numb
  *   the stride put it, kept whole on it (heel and toe EDGE_ROOM off its edges)
  *   and never behind the other foot;
  * - never onto the tread the other foot stands on, nor behind that foot;
- * - no treads passed over beyond what the stride takes (treadsPerStep), and
- *   no climb or drop over MOST_RISE from the other foot's floor;
+ * - no treads passed over beyond what the step takes (treadsPerStep), and
+ *   no climb or drop from the other foot's floor over MOST_RISE, or what
+ *   those treads climb if more;
  * - of what's left, the spot nearest the plan, within MOST_ON on and
  *   MOST_BACK back; if nothing is, the nearest anywhere in the look, the
  *   climb rule then only weighed against the distance.
  */
-export function placeFoot(height: (x: number, z: number) => number, landing: THREE.Vector3, heading: THREE.Vector3, stride: number, other: THREE.Vector3): number {
+export function placeFoot(height: (x: number, z: number) => number, landing: THREE.Vector3, heading: THREE.Vector3, stride: number, other: THREE.Vector3, speed = 0): number {
   const way = new THREE.Vector3(heading.x, 0, heading.z);
   if (way.lengthSq() < 1e-9) return 0;
   way.normalize();
@@ -116,9 +128,10 @@ export function placeFoot(height: (x: number, z: number) => number, landing: THR
       // treads passed over between the other foot and this one
       let passed = 0;
       for (let j = 0; j < k; j++) if (isShort(patches[j]) && patches[j].a > otherAt) passed++;
-      const allowed = short ? treadsPerStep(stride, p.b - p.a, Math.abs(p.y - patches[k - 1].y)) - 1 : 0;
-      const skips = Math.max(0, passed - allowed);
-      const over = Math.max(0, Math.abs(p.y - otherY) - MOST_RISE);
+      const rise = k > 0 ? Math.abs(p.y - patches[k - 1].y) : 0;
+      const treads = short ? treadsPerStep(stride, p.b - p.a, rise, speed) : 1;
+      const skips = Math.max(0, passed - (treads - 1));
+      const over = Math.max(0, Math.abs(p.y - otherY) - Math.max(MOST_RISE, treads * rise + 0.02));
       const move = spot - at;
       if (!loose && (over > 0 || skips > 0 || move > MOST_ON || move < -MOST_BACK)) continue;
       // nearest to the plan, a little in favour of going on rather than back
@@ -141,12 +154,12 @@ const FLIGHT_LOOK = 1.6;
 
 /**
  * The stride to take on a flight of short treads at or ahead of `body` going
- * `heading`, for a gait whose stride is `stride`: treadsPerStep treads, so the
+ * `heading` at `speed` m/s, for a gait whose stride is `stride`: treadsPerStep treads, so the
  * steps keep time with the treads, eased in from the gait's own stride over
  * the last stride before the first tread. Undefined when no flight is ahead
  * (level ground, a ramp, deep steps).
  */
-export function flightStride(height: (x: number, z: number) => number, body: THREE.Vector3, heading: THREE.Vector3, stride: number): number | undefined {
+export function flightStride(height: (x: number, z: number) => number, body: THREE.Vector3, heading: THREE.Vector3, stride: number, speed = 0): number | undefined {
   const way = new THREE.Vector3(heading.x, 0, heading.z);
   if (way.lengthSq() < 1e-9) return undefined;
   way.normalize();
@@ -161,7 +174,7 @@ export function flightStride(height: (x: number, z: number) => number, body: THR
     const d = p.b - p.a;
     if (d > CENTRE_UP_TO || d < FOOT.toe + FOOT.heel) continue;
     const r = Math.max(Math.abs(p.y - patches[k - 1].y), Math.abs(patches[k + 1].y - p.y));
-    if (r > MOST_RISE * 1.5) continue;
+    if (r > MOST_BOUND * 1.2) continue;
     depth += d;
     rise = Math.max(rise, r);
     n++;
@@ -169,7 +182,7 @@ export function flightStride(height: (x: number, z: number) => number, body: THR
   }
   if (n < 1) return undefined;
   depth /= n;
-  const onFlight = treadsPerStep(stride, depth, rise) * depth;
+  const onFlight = treadsPerStep(stride, depth, rise, speed) * depth;
   const t = Math.min(1, Math.max(0, first / Math.max(0.1, stride)));
   return onFlight + (stride - onFlight) * t;
 }

@@ -42,12 +42,16 @@ describe('foot placement', () => {
     }
   });
 
-  it('takes ordinary stairs a tread a step walking, two running, never two tall ones', () => {
+  it('takes ordinary stairs a tread a step walking, two running, two tall ones only at a run', () => {
     expect(treadsPerStep(0.7, 0.28, 0.17)).toBe(1);
     expect(treadsPerStep(1.4, 0.28, 0.17)).toBe(2);
     // the game's public stairs: 0.5 m half treads, 0.3 m high
     expect(treadsPerStep(1.4, 0.5, 0.3)).toBe(1);
     expect(treadsPerStep(3, 0.28, 0.3)).toBe(1);
+    // at a pace a tread a step can't keep (over 5 steps a second), more to a step
+    expect(treadsPerStep(0.7, 0.5, 0.3, 1.4)).toBe(1);
+    expect(treadsPerStep(1.4, 0.5, 0.3, 4.4)).toBe(2);
+    expect(treadsPerStep(1.4, 0.28, 0.17, 4.4)).toBe(3);
   });
 
   it('shortens the stride to the treads on a flight, eased in over the last stride before it', () => {
