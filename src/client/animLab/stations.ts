@@ -15,6 +15,7 @@ import { SpringPoint, type SpringTune } from './springs.ts';
 import { Workings } from './workings.ts';
 import { GRENADE_DEFAULTS, type GrenadeTune } from './grenadeBounce.ts';
 import { TRACER_DEFAULTS, type TracerTune } from '../view/tracerFx.ts';
+import type { MotionSample } from '../motionRecorder.ts';
 import { BODY_SHAPE, CORNERS, GAITS, JOINT_LIMITS, LADDER, SHOOT, SHUTTLE, SPRINGS } from '#theme/animation/lab.ts';
 
 /** A walking or running figure's settings: its gait in real units, and the
@@ -207,6 +208,22 @@ export abstract class Station {
   /** A short reading shown with the station's name; most have none. */
   note(): string {
     return '';
+  }
+
+  /** What the Record button keeps of this figure each frame
+   *  (motionRecorder.ts): its pose, legs, and the walker's feet and the floor
+   *  under them where it walks. */
+  motionSample(): MotionSample {
+    const self = this as unknown as { walker?: Walker; ground?: Ground };
+    const ground = self.ground;
+    return {
+      id: this.label,
+      skeleton: this.figure.lastSkeleton,
+      solved: this.figure.solved,
+      feet: self.walker?.feet,
+      floor: ground ? (x, z) => ground.height(x, z) : self.walker ? () => 0 : undefined,
+      origin: this.origin,
+    };
   }
 
   /** Floor height under a point, for the workings' plumb line. */

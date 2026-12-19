@@ -178,9 +178,9 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `CAR_COLOURS` | themes/starter/look/vehicles.ts | 10 fields | 22 | theme |
 | `TRAIN_COLOURS` | themes/starter/look/vehicles.ts | 6 fields | 6 | theme |
 
-## Hard-coded and fixed values in the rules book: 346 marks
+## Hard-coded and fixed values in the rules book: 347 marks
 
-286 theme, 60 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
+287 theme, 60 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
 
 | Chapter | Line | Mark | Names | Where | Rule (start of sentence) | Tag |
 |---|---|---|---|---|---|---|
@@ -524,12 +524,13 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 07-play | 618 | hard-coded | `PITCH_MIN`, `PITCH_MAX`, `PITCH_ISO`, `DIST_MIN`, `DIST_MAX` | src/client/camera.ts | All | engine |
 | 07-play | 683 | hard-coded | `SPEEDS` | src/client/stage.ts | to step down and up ( | engine |
 | 07-play | 699 | hard-coded | `FIGHT_OVER` | src/client/loop.ts | Otherwise, if the last contact was within 20 s ( | engine |
-| 07-play | 783 | hard-coded | `SPOT_RADIUS` | src/client/lootPanel.ts | Every shown gun within 1.5 m of that spot is listed ( | engine |
-| 07-play | 789 | fixed | `CARRY_MAX` | - | For each, consider every candidate who would still have room once the guns already given out are counted: not already carrying (or planned to carry... | theme |
-| 07-play | 809 | fixed | `STAT_EFFECT.loadFree` | - | Weight line: "X / Y kg", in amber with ", slowed" when the load is over half the capacity ( | theme |
-| 07-play | 843 | hard-coded | `MAX_VOICES` | src/client/sound.ts | At most 32 sounds at once count against new gunshots ( | engine |
-| 07-play | 844 | fixed | `SOUND_REACH`, `SHOT_VOICES`, `SIRENS`, `ALARM`, `CLANG`, `CUES` | - | All reaches, the gunshot voices, siren pitches and cycles, the car alarm's notes, the crash's clang and the two cues are | theme |
-| 07-play | 852 | fixed | - | - | What the world looks like is the theme's, in themes/starter/look/ (all | theme |
+| 07-play | 740 | hard-coded | `KEEP_SECONDS` | src/client/motionRecorder.ts | ⏺ Rec, beside the view picker: saves the last 10 seconds ( | theme |
+| 07-play | 784 | hard-coded | `SPOT_RADIUS` | src/client/lootPanel.ts | Every shown gun within 1.5 m of that spot is listed ( | engine |
+| 07-play | 790 | fixed | `CARRY_MAX` | - | For each, consider every candidate who would still have room once the guns already given out are counted: not already carrying (or planned to carry... | theme |
+| 07-play | 810 | fixed | `STAT_EFFECT.loadFree` | - | Weight line: "X / Y kg", in amber with ", slowed" when the load is over half the capacity ( | theme |
+| 07-play | 844 | hard-coded | `MAX_VOICES` | src/client/sound.ts | At most 32 sounds at once count against new gunshots ( | engine |
+| 07-play | 845 | fixed | `SOUND_REACH`, `SHOT_VOICES`, `SIRENS`, `ALARM`, `CLANG`, `CUES` | - | All reaches, the gunshot voices, siren pitches and cycles, the car alarm's notes, the crash's clang and the two cues are | theme |
+| 07-play | 853 | fixed | - | - | What the world looks like is the theme's, in themes/starter/look/ (all | theme |
 
 ## Theme data in the client
 

@@ -29,6 +29,7 @@ import { GrenadeView, type TripPreview } from './view/grenades.ts';
 import { Stairs } from './view/stairs.ts';
 import { RaisedTransit } from './view/transit.ts';
 import { UnitFigures } from './view/units.ts';
+import type { RecordedFrame } from './motionRecorder.ts';
 
 /** Find buildings in the camera's way every this many frames: it tests every building against every agent. */
 const SEE_THROUGH_EVERY_FRAMES = 3;
@@ -139,6 +140,11 @@ export class Scene {
   /** Draw the nearest living people as the animation lab's figures (experiment). */
   set animatedFigures(on: boolean) {
     this.figures.animated = on;
+  }
+
+  /** The last 10 seconds of the animated figures (the Record button). */
+  get recordedMotion(): RecordedFrame[] {
+    return this.figures.live.recorder.kept();
   }
 
   /** Read the lab's saved settings again for the animated figures. */

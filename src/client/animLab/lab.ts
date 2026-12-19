@@ -15,6 +15,7 @@ import { makeStations } from './allStations.ts';
 import { freshTune, heldGun, type LabTune, type Station } from './stations.ts';
 import { WORKINGS_KEY } from './workings.ts';
 import { loadTune, saveTune } from './savedTune.ts';
+import { MotionRecorder, motionFile, saveMotion } from '../motionRecorder.ts';
 import { TUNABLES, displayValue, rawValue, resetOne, setShown } from '../tuning.ts';
 import { saveTuning } from '../settings.ts';
 
@@ -363,6 +364,21 @@ export function openAnimLab(hooks: LabHooks = {}): void {
     hooks.picker(select);
     bar.appendChild(select);
   }
+  // the Record button: the last 10 seconds of every station's figure to a file
+  const recorder = new MotionRecorder();
+  const rec = button('⏺ Rec', () => {
+    const frames = recorder.kept();
+    if (!frames.length) return;
+    rec.textContent = 'Saving';
+    saveMotion(motionFile('lab', frames, { labTune: tune })).then(
+      () => {
+        rec.textContent = 'Saved';
+        setTimeout(() => (rec.textContent = '⏺ Rec'), 2000);
+      },
+      () => (rec.textContent = 'Save blocked'),
+    );
+  });
+  rec.title = 'Record: save the last 10 seconds of every figure\'s motion to a file, to look into a glitch';
   // centre a point `height` up (a figure's middle) at `distance`
   const focus = (at: THREE.Vector3, height: number, distance: number): void => {
     rig.target.dist = distance;
@@ -626,8 +642,11 @@ export function openAnimLab(hooks: LabHooks = {}): void {
       shapeBuilt = shapeKey;
       for (const station of stations) station.figure.setShape(tune.shape);
     }
-    if (!paused) for (const station of stations) station.update(real * tune.timeScale, tune);
-    else if (stepOnce) for (const station of stations) station.update(1 / 60, tune);
+    const dt = !paused ? real * tune.timeScale : stepOnce ? 1 / 60 : 0;
+    if (dt > 0) {
+      for (const station of stations) station.update(dt, tune);
+      recorder.record(dt, stations.map((station) => station.motionSample()));
+    }
     stepOnce = false;
     stepKeys(real);
     rig.update(real);

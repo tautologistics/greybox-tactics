@@ -274,3 +274,4 @@
 - 2026-12-18 Lean into bends only above 2.2 m/s, full at 3.6 m/s, smooth blend between; walking round corners stays upright (lab and play).
 - 2026-12-18 Feet centred on treads and steps from the floor's heights (play and lab Steps course); feet no longer a metre off a flight; steps as long as the Stride setting.
 - 2026-12-18 Stairs at the walk or run setting (sim unchanged); a running figure takes two half treads a step.
+- 2026-12-19 Record button (game top bar and lab bar): last 10 s of the stick figures to a file; tools/motion.ts finds faults and draws frames.

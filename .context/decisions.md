@@ -1161,3 +1161,16 @@ takes two half treads (0.6 m) a step, a walk one. The step catch-up now moves th
 phase at most twice a frame's step at once (it had thrown a swinging foot a
 stride in one frame setting off down a flight). Rules chapter 7; tests in
 test/terrain.test.ts and test/footing.test.ts.
+
+## 2026-12-19 Record button: the last 10 seconds of the stick figures, to a file
+Chris asked for a way to capture play so the glitched motion can be studied
+slowly, then for a record button saving the last 10 seconds. Decided: a ring
+buffer (src/client/motionRecorder.ts) of every drawn figure each frame (joints,
+legs as solved, the walker's feet and their targets, floor under each foot, the
+frame's dt and sim tick), saved with ⏺ Rec in the top bar and the lab's bar as
+gzipped JSON with the lab settings and the replay. tools/motion.ts lists faults
+by figure and time and draws a figure from its side as an SVG contact sheet
+(rasterised here with ffmpeg, which has librsvg), so I can look at the motion
+frame by frame. A download from the claude.ai page may be blocked inside the
+Android app; the GitHub Pages demo is an ordinary page. Rules chapter 7;
+test/motionRecorder.test.ts.

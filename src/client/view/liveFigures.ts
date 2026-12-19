@@ -54,6 +54,7 @@ import { climberFloor } from '../escapeRoute.ts';
 import { footSpot, footY, standY } from '../height.ts';
 import { ladderTargets } from './climbPose.ts';
 import type { UnitPose } from './units.ts';
+import { MotionRecorder, type MotionSample } from '../motionRecorder.ts';
 
 /** Most units drawn as animated figures at once. */
 export const MAX_LIVE = 40;
@@ -225,6 +226,19 @@ class LiveFigure extends Station {
     super('live', new THREE.Vector3());
     this.walker = new Walker(new THREE.Vector3(), this.heading);
     this.workings.show(false);
+  }
+
+  /** What the Record button keeps of this figure each frame, for unit `id`. */
+  motionOf(id: number): MotionSample {
+    const floor = this.drive?.floor;
+    return {
+      id: String(id),
+      skeleton: this.figure.lastSkeleton,
+      solved: this.figure.solved,
+      feet: this.walker.feet,
+      floor,
+      info: { speed: this.speed, bend: this.bend, bank: this.bank, ladder: this.drive?.ladder ? 1 : 0, turning: this.turnKind ? 1 : 0 },
+    };
   }
 
   /** Set what the unit is doing, then pose it `dt` seconds of play on. */
@@ -544,8 +558,21 @@ export class LiveFigures {
    *  so a body that leaves the drawn set and comes back lies the same way. */
   private readonly atRest = new Map<number, { points: Skeleton; at: THREE.Vector3 }>();
 
+  /** The last 10 seconds of the drawn figures, for the Record button. */
+  readonly recorder = new MotionRecorder();
+
   constructor(scene: THREE.Scene) {
     this.scene = scene;
+  }
+
+  /** Keep this frame of the living figures (not bodies) for the Record
+   *  button: `dt` seconds of play, drawn `alpha` of the way from `tick` to the
+   *  next. Nothing while paused. */
+  record(dt: number, tick: number, alpha: number): void {
+    if (dt <= 0) return;
+    const samples: MotionSample[] = [];
+    for (const [id, figure] of this.figures) if (!figure.ragdoll) samples.push(figure.motionOf(id));
+    this.recorder.record(dt, samples, { tick, alpha });
   }
 
   /** Pick which units are drawn this way this frame: of the living, agents

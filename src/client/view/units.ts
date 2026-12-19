@@ -242,6 +242,7 @@ export class UnitFigures {
       else this.drawInCrowd(unit, pose, animated);
     }
     this.live.finish(world);
+    this.live.record(animDt, world.tick, alpha);
     for (const crowd of Object.values(this.crowds)) crowd.end();
     this.marks.end();
   }
