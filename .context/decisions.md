@@ -1171,6 +1171,8 @@ frame's dt and sim tick), saved with ⏺ Rec in the top bar and the lab's bar as
 gzipped JSON with the lab settings and the replay. tools/motion.ts lists faults
 by figure and time and draws a figure from its side as an SVG contact sheet
 (rasterised here with ffmpeg, which has librsvg), so I can look at the motion
-frame by frame. A download from the claude.ai page may be blocked inside the
-Android app; the GitHub Pages demo is an ordinary page. Rules chapter 7;
+frame by frame. On the claude.ai page a plain download does nothing, so the
+pages declare the `downloads` capability and save through the host (plain
+.json, the host takes no .gz); some Android apps answer host_unavailable, and
+the toast says to open the page in a browser. The demo site downloads .json.gz. Rules chapter 7;
 test/motionRecorder.test.ts.

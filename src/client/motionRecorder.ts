@@ -123,11 +123,44 @@ export function motionFile(view: string, frames: RecordedFrame[], extra: Record<
   return { format: 'greybox-motion', version: 1, view, savedAt: new Date().toISOString(), seconds: KEEP_SECONDS, joints: JOINTS, units: 'mm', ...extra, frames };
 }
 
-/** Save `data` as a gzipped JSON file (plain JSON where the browser can't
- *  gzip); resolves to the file's name. */
+/** The page host's file saving, where the page runs as a claude.ai artifact
+ *  (it may not download files itself there); looked up once, at load. */
+interface Downloads {
+  save(request: { filename: string; data: Blob }): Promise<{ status: string }>;
+}
+let hostSaver: Downloads | null | undefined;
+{
+  const host = (globalThis as { claude?: { use?: (name: string) => Promise<unknown> } }).claude;
+  if (host?.use) {
+    host.use('downloads').then(
+      (ns) => (hostSaver = (ns as Downloads | null) ?? null),
+      () => (hostSaver = null),
+    );
+  }
+}
+
+/** Why a save didn't happen, for the toast. */
+export class SaveRefused extends Error {}
+
+/** Save `data` to a file; resolves to the file's name. In a claude.ai
+ *  artifact the host saves it, as plain JSON (the host takes no .gz), after
+ *  the viewer confirms; elsewhere (the demo site, a local build) it is
+ *  downloaded gzipped where the browser can gzip. */
 export async function saveMotion(data: Record<string, unknown>): Promise<string> {
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
   const text = JSON.stringify(data);
+  if (hostSaver) {
+    const name = `greybox-motion-${stamp}.json`;
+    try {
+      await hostSaver.save({ filename: name, data: new Blob([text], { type: 'application/json' }) });
+      return name;
+    } catch (err) {
+      const code = (err as { code?: string }).code;
+      if (code === 'declined') throw new SaveRefused('Not saved');
+      if (code === 'host_unavailable') throw new SaveRefused('This app can\'t save files: open the page in a browser or on a computer');
+      throw new SaveRefused('Saving isn\'t available here: try the demo site');
+    }
+  }
   let blob: Blob = new Blob([text], { type: 'application/json' });
   let name = `greybox-motion-${stamp}.json`;
   if (typeof CompressionStream !== 'undefined') {

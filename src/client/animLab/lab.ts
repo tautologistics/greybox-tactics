@@ -375,7 +375,11 @@ export function openAnimLab(hooks: LabHooks = {}): void {
         rec.textContent = 'Saved';
         setTimeout(() => (rec.textContent = '⏺ Rec'), 2000);
       },
-      () => (rec.textContent = 'Save blocked'),
+      (err: unknown) => {
+        rec.textContent = 'Not saved';
+        rec.title = err instanceof Error ? err.message : 'Saving was blocked';
+        setTimeout(() => (rec.textContent = '⏺ Rec'), 3000);
+      },
     );
   });
   rec.title = 'Record: save the last 10 seconds of every figure\'s motion to a file, to look into a glitch';

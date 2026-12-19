@@ -19,7 +19,7 @@ import { setPaused, buildSquadChips, refreshButtons } from './controls.ts';
 import { agentList } from './selection.ts';
 import { changes } from './tuning.ts';
 import { loadTune, saveTune } from './animLab/savedTune.ts';
-import { motionFile, saveMotion } from './motionRecorder.ts';
+import { motionFile, SaveRefused, saveMotion } from './motionRecorder.ts';
 
 export function syncSettingsForm(): void {
   ($('sLeftMove') as HTMLInputElement).checked = settings.leftMove;
@@ -317,7 +317,7 @@ export function setupSettingsSheet(): void {
     const replay = Object.keys(tuned).length ? { ...makeReplay(game.world), tuning: tuned } : makeReplay(game.world);
     saveMotion(motionFile('play', frames, { labTune: loadTune(), replay })).then(
       (name) => toast(`Saved the last ${Math.round(frames[frames.length - 1].t - frames[0].t)} s to ${name}`),
-      () => toast('Saving was blocked by the browser'),
+      (err: unknown) => toast(err instanceof SaveRefused ? err.message : 'Saving was blocked by the browser'),
     );
   });
   $('replayBtn').addEventListener('click', () => {
