@@ -158,9 +158,9 @@ export interface Unit {
   /** Sticky bombs and planted charges carried (STICKY, CHARGE). */
   stickies: number;
   charges: number;
-  /** Tripwire mines carried (TRIP). */
+  /** Mines carried (TRIP), each set as a tripwire or proximity mine. */
   trips: number;
-  /** A charge to plant: 0 none, 1 timed, 2 remote, 3 a tripwire mine, at (plantX, plantY);
+  /** A charge to plant: 0 none, 1 timed, 2 remote, 3 a tripwire mine, 4 a proximity mine, at (plantX, plantY);
    *  `planting` is the tick it will be set, 0 while still on the way. */
   plant: number;
   plantX: number;
@@ -171,11 +171,11 @@ export interface Unit {
   plantBackX: number;
   plantBackY: number;
   /** How long a timed charge's timer runs once set, ticks, or how far a
-   *  tripwire mine's trip line reaches, mm; 0 for the usual CHARGE.timer or
-   *  TRIP.length. */
+   *  tripwire mine's trip line reaches or a proximity mine's ring, mm; 0 for
+   *  the usual CHARGE.timer, TRIP.length or TRIP.ring. */
   plantTimer: number;
   /** The level the spot to plant at is on: 0 the street, else a roof or
-   *  deck's id (only a tripwire mine goes up there). */
+   *  deck's id (only a mine goes up there). */
   plantLayer: number;
   /** 1 when the player has set this agent to walk on its move orders (a
    *  double-click still runs that leg), 0 to run (AGENT_WALK). */

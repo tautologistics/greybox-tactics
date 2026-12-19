@@ -8,7 +8,7 @@ import { type Ptr, game, type Mode } from './state.ts';
 import { $ } from './dom.ts';
 import { rig, selected, scene, canvas } from './stage.ts';
 import { slotOffsets, unitById, vehicleById } from '../sim/index.ts';
-import { previewFor, orderAt, inMap, wantQueue, orderMove, orderPerchAt, dutyDefaultR, giveDuty, DUTY_MIN_R, DUTY_MAX_R, giveThrow, TIMED_ARMED, TRIP_ARMED, TIMER_PX_PER_SECOND, timerForDrag, timerLimits, tripForDrag, pickedUnreachable, tripLayer } from './orders.ts';
+import { previewFor, orderAt, inMap, wantQueue, orderMove, orderPerchAt, dutyDefaultR, giveDuty, DUTY_MIN_R, DUTY_MAX_R, giveThrow, TIMED_ARMED, TRIP_ARMED, TIMER_PX_PER_SECOND, timerForDrag, timerLimits, tripForDrag, ringForDrag, pickedUnreachable, tripLayer } from './orders.ts';
 import { toast } from './status.ts';
 import { CHARGE, TRIP } from '#theme/content/combat.ts';
 import { FORMATION } from '#theme/content/movement.ts';
@@ -16,7 +16,8 @@ import { TICK_HZ, floorAt } from '../sim/index.ts';
 import { rangePlace } from './worldSetup.ts';
 import { pickAgent, toggleSelected, setSelection, withGroup, focusSelection, selectInRect } from './selection.ts';
 import { lootAtSpot, openLoot } from './lootPanel.ts';
-import { tripSpot } from '../sim/grenades.ts';
+import { proximitySpot, tripSpot } from '../sim/grenades.ts';
+import { standY } from './height.ts';
 import { settings } from './settings.ts';
 import { boardTap, enterCar } from './boarding.ts';
 import { refreshButtons } from './controls.ts';
@@ -135,23 +136,33 @@ export function endDutyDrag(): void {
   game.timerDrag = null;
   game.dutyPreview = null;
   scene.setTripPreview(null);
+  scene.setRingPreview(null);
   timerMeter.style.display = 'none';
 }
 
 /** A press with a timed charge armed: the press is the spot, and dragging up fills a
  *  vertical meter standing on it, which sets its timer (TIMER_PX_PER_SECOND pixels a
  *  second). A meter, not a ring: a ring on the ground reads as the blast's reach. With a
- *  tripwire mine armed the press must be on a wall face (tripSpot), and dragging out over
- *  the street stretches the mine's own laser line to the pointer, which sets its length. */
+ *  mine armed, a press on a wall face (tripSpot) is a tripwire mine, and dragging out over
+ *  the street stretches the mine's own laser line to the pointer, which sets its length; a
+ *  press on open ground (proximitySpot) is a proximity mine, and dragging out draws its red
+ *  ring out to the pointer, which sets how near sets it off. */
 export function beginTimerDrag(sx: number, sy: number): Mode {
   const ground = orderAt(sx, sy);
   if (!ground || !inMap(ground.x, ground.z)) return 'tap';
   let trip: { x: number; y: number; dx: number; dy: number; layer: number } | null = null;
+  let ring: { x: number; y: number; layer: number } | null = null;
   if (game.throwArmed === TRIP_ARMED) {
+    const x = Math.round(ground.x * 1000);
+    const y = Math.round(ground.z * 1000);
     trip = { x: 0, y: 0, dx: 0, dy: 0, layer: tripLayer };
-    if (!tripSpot(game.world, Math.round(ground.x * 1000), Math.round(ground.z * 1000), trip, tripLayer)) return 'tap';
+    if (!tripSpot(game.world, x, y, trip, tripLayer)) {
+      trip = null;
+      if (!proximitySpot(game.world, x, y, tripLayer)) return 'tap';
+      ring = { x, y, layer: tripLayer };
+    }
   }
-  game.timerDrag = { cx: ground.x, cz: ground.z, sx, sy, trip, value: trip ? TRIP.length / 1000 : Math.round(CHARGE.timer / TICK_HZ), dragged: false };
+  game.timerDrag = { cx: ground.x, cz: ground.z, sx, sy, trip, ring, value: trip ? TRIP.length / 1000 : ring ? TRIP.ring / 1000 : Math.round(CHARGE.timer / TICK_HZ), dragged: false };
   return 'timer';
 }
 
@@ -254,7 +265,8 @@ export function finishPointer(event: PointerEvent, cancelled: boolean): void {
       case 'timer': {
         const timerDrag = game.timerDrag;
         endDutyDrag();
-        if (timerDrag && timerDrag.dragged && selected.size) giveThrow(timerDrag.cx, timerDrag.cz, timerDrag.trip ? 0 : timerDrag.value, timerDrag.trip ? timerDrag.value : 0, timerDrag.trip ? timerDrag.trip.layer : 0);
+        const mine = timerDrag?.trip ?? timerDrag?.ring;
+        if (timerDrag && timerDrag.dragged && selected.size) giveThrow(timerDrag.cx, timerDrag.cz, mine ? 0 : timerDrag.value, mine ? timerDrag.value : 0, mine ? mine.layer : 0);
         else tapAt(pointer.x0, pointer.y0, false, touch ? PICK_PX.touch : PICK_PX.mouse);
         break;
       }
@@ -445,6 +457,13 @@ export function setupPointerInput(): void {
             if (street) drag.value = tripForDrag(((street.x * 1000 - drag.trip.x) * drag.trip.dx + (street.z * 1000 - drag.trip.y) * drag.trip.dy) / 1000);
             scene.setTripPreview({ x: drag.trip.x, y: drag.trip.y, dx: drag.trip.dx, dy: drag.trip.dy, reach: Math.round(drag.value * 1000), floor });
             modeTag.textContent = `Trip line ${drag.value} m: release to plant`;
+          } else if (drag.ring) {
+            // the ring runs round the mine out to the ground under the pointer, on its floor
+            const floor = drag.ring.layer ? floorAt(game.world.map, drag.ring.layer, Math.floor(drag.ring.x / 1000), Math.floor(drag.ring.y / 1000)) / 10 : standY(game.world.map, 0, drag.ring.x, drag.ring.y);
+            const there = rig.levelAt(pointer.x, pointer.y, floor);
+            if (there) drag.value = ringForDrag(Math.hypot(there.x * 1000 - drag.ring.x, there.z * 1000 - drag.ring.y) / 1000);
+            scene.setRingPreview({ x: drag.ring.x, y: drag.ring.y, reach: Math.round(drag.value * 1000), floor });
+            modeTag.textContent = `Proximity mine, sets off within ${drag.value} m: release to plant`;
           } else {
             drag.value = timerForDrag(drag.sy - pointer.y);
             showTimerMeter(drag.sx, drag.sy, drag.value);

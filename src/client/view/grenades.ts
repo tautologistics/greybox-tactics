@@ -9,7 +9,10 @@
 // blinking faster as a timed one runs down, green and slow for a remote one. A tripwire mine is a
 // small purple box on the wall face at shin height; once live, a very faint red laser runs straight
 // out from it along the whole of its trip line, fading towards the far end, blinking on as it
-// goes live; while the player drags a mine's line out, a preview mine and line show where. Each explosion
+// goes live; while the player drags a mine's line out, a preview mine and line show where. A
+// proximity mine is a flat purple puck on the ground; once live, a faint red ring of laser light
+// on the ground shows how near sets it off, blinking on as it goes live and then shimmering a
+// little, as a laser does through a haze of smoke; dragging one out previews its ring. Each explosion
 // (a grenade's, a charge's or a car's) gives a big orange flash and a burst of light, and a flashbang a bigger, brighter white
 // one; a smoke cloud is a cluster of soft grey puffs that swells as it spreads and shrinks
 // away as it thins.
@@ -23,7 +26,7 @@ import { SMOKE, TRIP } from '#theme/content/combat.ts';
 import { EVENT_KINDS } from '#theme/content/events.ts';
 import { THROW_ARC } from '#theme/animation/throw.ts';
 import { BLAST_COLOURS, EXPLOSIVE_COLOURS } from '#theme/look/effects.ts';
-import { CHARGE_REMOTE, CHARGE_TIMED, FLASHBANG, FRAG, NEVER, ONE, STICKY_BOMB, TRIPWIRE, cloudRadius, floorAt, unitById, type Cloud, type Throw } from '../../sim/index.ts';
+import { CHARGE_REMOTE, CHARGE_TIMED, FLASHBANG, FRAG, NEVER, ONE, PROXIMITY, STICKY_BOMB, TRIPWIRE, cloudRadius, floorAt, unitById, type Cloud, type Throw } from '../../sim/index.ts';
 import { standY, unitY } from '../height.ts';
 import { inSquadSight } from '../visibility.ts';
 import { glowTexture } from './glow.ts';
@@ -133,6 +136,59 @@ const LASER_END = 0.25;
 const BLINK_TICKS = 12;
 const BLINK_EVERY = 2;
 
+/** Proximity mines: the puck's size against the tripwire mine's box (it lies flat: 0.12 m
+ *  across, 0.04 m tall), how far above the floor the ring lies (m), its pieces round, and its
+ *  shimmer: how much its brightness wanders (0..1), how many patches run round it, and how
+ *  fast they drift (turns a second). Chris (2026-12-19): "just kind of like a faint laser
+ *  line that kind of fades in and out a little bit, kind of like a laser going through a
+ *  little bit of smoke. Just something subtle." */
+const PUCK_SCALE: [number, number, number] = [2, 0.5, 1];
+const RING_LIFT = 0.03;
+const RING_STEPS = 72;
+const SHIMMER = 0.35;
+const SHIMMER_PATCHES = 5;
+const SHIMMER_DRIFT = 0.04;
+
+/** A proximity mine being placed: where it would sit, and how near sets it off, mm. */
+export interface RingPreview {
+  x: number;
+  y: number;
+  reach: number;
+  /** The floor it stands on, metres (0 or left out: the street). */
+  floor?: number;
+}
+
+/** A flat ring of laser light round the origin, `radius` m out and LASER_WIDTH wide, in
+ *  RING_STEPS pieces, with a colour per point for its shimmer (ringShimmer). */
+function ringGeometry(radius: number): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const index: number[] = [];
+  for (let i = 0; i <= RING_STEPS; i++) {
+    const a = (i / RING_STEPS) * Math.PI * 2;
+    for (const r of [radius - LASER_WIDTH / 2, radius + LASER_WIDTH / 2]) positions.push(Math.cos(a) * r, 0, Math.sin(a) * r);
+    if (i < RING_STEPS) {
+      const k = i * 2;
+      index.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(new Array(positions.length).fill(1), 3));
+  geometry.setIndex(index);
+  return geometry;
+}
+
+/** A ring's brightness round it at time `t` (s): patches drifting slowly round and swelling
+ *  and fading in their own time, never below 1 - SHIMMER, seeded by `seed` so no two rings
+ *  shimmer together. */
+export function ringShimmer(angle: number, t: number, seed: number): number {
+  const a = Math.sin(SHIMMER_PATCHES * angle + 2 * Math.PI * SHIMMER_DRIFT * t * 3 + seed);
+  const b = Math.sin((SHIMMER_PATCHES - 2) * angle - 2 * Math.PI * SHIMMER_DRIFT * t * 2 + seed * 1.7);
+  const swell = 0.5 + 0.5 * Math.sin(2 * Math.PI * 0.35 * t + seed * 2.3);
+  const haze = 0.5 + 0.5 * a * b;
+  return 1 - SHIMMER * (0.6 * haze + 0.4 * swell);
+}
+
 /** A tripwire mine being placed: where it would sit, the way its line runs, and how long, mm. */
 export interface TripPreview {
   x: number;
@@ -234,6 +290,11 @@ export class GrenadeView {
   private lasers: THREE.InstancedMesh;
   /** The mine the player is dragging out, drawn after the real ones; null when none. */
   tripPreview: TripPreview | null = null;
+  /** The proximity mine the player is dragging out; null when none. */
+  ringPreview: RingPreview | null = null;
+  /** Proximity mines' rings, made as needed and kept, each with the radius it was made at. */
+  private rings: { mesh: THREE.Mesh; radius: number }[] = [];
+  private ringMaterial = new THREE.MeshBasicMaterial({ color: LASER_COLOUR, vertexColors: true, transparent: true, opacity: LASER_GLOW, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   private puffs: THREE.InstancedMesh;
   private blastSprites: THREE.InstancedMesh;
   private blastAt = new Float32Array(BLASTS * 3);
@@ -306,11 +367,23 @@ export class GrenadeView {
     let charges = 0;
     let trips = 0;
     let lasers = 0;
+    let rings = 0;
+    const seconds = now / TICKS_PER_SECOND;
     for (const thrown of world.throws) {
-      const charge = thrown.kind === CHARGE_TIMED || thrown.kind === CHARGE_REMOTE || thrown.kind === TRIPWIRE;
+      const charge = thrown.kind === CHARGE_TIMED || thrown.kind === CHARGE_REMOTE || thrown.kind === TRIPWIRE || thrown.kind === PROXIMITY;
       // a tripwire mine on a roof edge or deck rail stands on that level's floor
       const floor = thrown.layer ? floorAt(world.map, thrown.layer, Math.floor(thrown.x / 1000), Math.floor(thrown.y / 1000)) / 10 : ground(thrown.x, thrown.y);
       if (thrown.kind === FLASHBANG || charge) this.blastSpots.set(thrown.id, { x: thrown.x, y: thrown.y, goes: thrown.goes, charge, seen: world.tick, floor });
+      if (thrown.kind === PROXIMITY) {
+        // as a tripwire mine: known to the squad, its ring shown once live, blinking on
+        if (trips < TRIPS_MAX) {
+          const since = world.tick - thrown.touch;
+          const live = since > 0 && thrown.goes === NEVER && (since >= BLINK_TICKS || Math.floor(since / BLINK_EVERY) % 2 === 0);
+          this.drawPuck(trips++, thrown.x, thrown.y, floor);
+          if (live) this.drawRing(rings++, thrown.x, thrown.y, thrown.reach || TRIP.ring, floor, seconds, thrown.id);
+        }
+        continue;
+      }
       if (thrown.kind === TRIPWIRE) {
         // the squad knows where its own mines are, fog or not; the laser shows once it is live
         if (trips < TRIPS_MAX) {
@@ -391,6 +464,12 @@ export class GrenadeView {
     markInstancesChanged(this.chargeLights);
     const preview = this.tripPreview;
     if (preview && this.drawTrip(trips++, lasers, preview.x, preview.y, preview.dx, preview.dy, preview.reach, true, preview.floor ?? 0)) lasers++;
+    const ring = this.ringPreview;
+    if (ring) {
+      this.drawPuck(trips++, ring.x, ring.y, ring.floor ?? 0);
+      this.drawRing(rings++, ring.x, ring.y, ring.reach, ring.floor ?? 0, seconds, 0);
+    }
+    for (let i = rings; i < this.rings.length; i++) this.rings[i].mesh.visible = false;
     this.tripBodies.count = trips;
     this.lasers.count = lasers;
     markInstancesChanged(this.tripBodies);
@@ -415,6 +494,38 @@ export class GrenadeView {
     scratch.pos.set(frontX, floor + TRIP_HEIGHT, frontZ);
     this.lasers.setMatrixAt(laser, scratch.matrix.compose(scratch.pos, scratch.quat, scratch.scale.set(mm(reach), LASER_WIDTH, LASER_WIDTH)));
     return true;
+  }
+
+  /** Proximity mine body `i`: a flat puck on the floor at (x, y) mm. */
+  private drawPuck(i: number, x: number, y: number, floor: number): void {
+    scratch.pos.set(mm(x), floor + (TRIP_BOX[1] * PUCK_SCALE[1]) / 2, mm(y));
+    this.tripBodies.setMatrixAt(i, scratch.matrix.compose(scratch.pos, scratch.quat.identity(), scratch.scale.set(...PUCK_SCALE)));
+  }
+
+  /** Ring `i`: a proximity mine's reach, `reach` mm round (x, y) mm, just over the floor,
+   *  shimmering (ringShimmer) at time `t` s; `seed` keeps each ring's own shimmer. */
+  private drawRing(i: number, x: number, y: number, reach: number, floor: number, t: number, seed: number): void {
+    const radius = mm(reach);
+    let ring = this.rings[i];
+    if (!ring || Math.abs(ring.radius - radius) > 1e-4) {
+      if (ring) {
+        this.view.scene.remove(ring.mesh);
+        ring.mesh.geometry.dispose();
+      }
+      const mesh = new THREE.Mesh(ringGeometry(radius), this.ringMaterial);
+      mesh.renderOrder = 8;
+      mesh.frustumCulled = false;
+      this.view.scene.add(mesh);
+      ring = this.rings[i] = { mesh, radius };
+    }
+    ring.mesh.visible = true;
+    ring.mesh.position.set(mm(x), floor + RING_LIFT, mm(y));
+    const colours = ring.mesh.geometry.getAttribute('color') as THREE.BufferAttribute;
+    for (let k = 0; k <= RING_STEPS; k++) {
+      const glow = ringShimmer((k / RING_STEPS) * Math.PI * 2, t, seed * 0.618);
+      for (const side of [0, 1]) colours.setXYZ(k * 2 + side, glow, glow, glow);
+    }
+    colours.needsUpdate = true;
   }
 
   /** Charge `i`: a box on the ground at (x, y) mm with its light on top. A timed one's

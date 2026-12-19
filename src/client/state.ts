@@ -84,6 +84,8 @@ export const game = {
     sy: number;
     /** For a tripwire mine: where it would sit on the face and the way its line runs, mm. */
     trip: { x: number; y: number; dx: number; dy: number; layer: number } | null;
+    /** For a proximity mine (a mine pressed on open ground): where it would sit, mm. */
+    ring?: { x: number; y: number; layer: number } | null;
     value: number;
     dragged: boolean;
   } | null,

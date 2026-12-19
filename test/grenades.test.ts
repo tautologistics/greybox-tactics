@@ -492,4 +492,22 @@ describe('drawing smoke', () => {
     expect(seen(mm(18.5), mm(20.5))).toBe(false);
     expect(cloudInSight(mm(18.5), mm(20.5), SMOKE.radius, seen)).toBe(true);
   });
+
+  it("a proximity mine's ring shimmers a little, never out or brighter than full", async () => {
+    // Chris (2026-12-19): "a faint laser line that kind of fades in and out a little bit ... Just something subtle"
+    const { ringShimmer } = await import('../src/client/view/grenades.ts');
+    let low = 1;
+    let high = 0;
+    for (let t = 0; t < 20; t += 0.05)
+      for (let a = 0; a < Math.PI * 2; a += 0.1) {
+        const b = ringShimmer(a, t, 1.3);
+        low = Math.min(low, b);
+        high = Math.max(high, b);
+      }
+    expect(low).toBeGreaterThan(0.6);
+    expect(high).toBeLessThanOrEqual(1);
+    expect(high - low).toBeGreaterThan(0.15);
+    // two rings don't shimmer together
+    expect(ringShimmer(1, 3, 0)).not.toBeCloseTo(ringShimmer(1, 3, 2.5), 3);
+  });
 });

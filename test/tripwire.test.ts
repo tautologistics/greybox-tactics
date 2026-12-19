@@ -6,8 +6,8 @@
 // TRIP.anyone is 1. A mine survives a save.
 import { describe, expect, it } from 'vitest';
 import { TRIP } from '#theme/content/combat.ts';
-import { onTripLine, tripSpot } from '../src/sim/grenades.ts';
-import { CIVILIAN, NEVER, TRIPWIRE, createWorld, type GameMap, hashWorld, issue, restore, snapshot, step, type World } from '../src/sim/index.ts';
+import { inProximity, onTripLine, proximitySpot, tripSpot } from '../src/sim/grenades.ts';
+import { CIVILIAN, NEVER, PROXIMITY, TRIPWIRE, createWorld, type GameMap, hashWorld, issue, restore, snapshot, step, type World } from '../src/sim/index.ts';
 import type { Unit } from '../src/sim/unit.ts';
 
 function openMap(w: number, h: number): GameMap {
@@ -169,9 +169,10 @@ describe('tripwire mine', () => {
     expect(other.w.throws[0].reach).toBe(TRIP.lengthMax);
   });
 
-  it('only an agent carrying one plants one, and only on a wall face', () => {
+  it('only an agent carrying one plants one, at a wall face or on open ground', () => {
     const { w, agent } = yard();
-    issue(w, { t: 'plant', ids: [agent.id], mode: 3, x: mm(14.5), y: mm(20.5) });
+    // inside the building: neither a face nor ground to stand on
+    issue(w, { t: 'plant', ids: [agent.id], mode: 3, x: mm(19.5), y: mm(20.5) });
     expect(agent.plant).toBe(0);
     agent.trips = 0;
     issue(w, { t: 'plant', ids: [agent.id], mode: 3, x: mm(18.2), y: mm(20.5) });
@@ -188,5 +189,60 @@ describe('tripwire mine', () => {
     expect(hashWorld(copy)).toBe(hashWorld(w));
     expect(copy.throws.map((thrown) => [thrown.kind, thrown.x, thrown.y, thrown.ox, thrown.oy, thrown.touch, thrown.goes])).toEqual(w.throws.map((thrown) => [thrown.kind, thrown.x, thrown.y, thrown.ox, thrown.oy, thrown.touch, thrown.goes]));
     expect(copy.units.find((unit) => unit.id === agent.id)!.trips).toBe(agent.trips);
+  });
+
+  // Chris (2026-12-19): "If the click is on a wall, then dragging out draws a
+  // line, and it's a tripwire. If the click is on the ground, it's kind of
+  // more like a proximity or landmine, and the dragging should be a red circle
+  // that shows the trigger radius."
+  it('set on open ground it is a proximity mine: anyone coming within its ring sets it off', () => {
+    const { w, agent, person } = yard();
+    expect(proximitySpot(w, mm(14.5), mm(20.5))).toBe(true);
+    // just in front of a wall is a tripwire mine's spot, not a proximity mine's
+    expect(proximitySpot(w, mm(17.7), mm(20.5))).toBe(false);
+    issue(w, { t: 'plant', ids: [agent.id], mode: 3, x: mm(14.5), y: mm(20.5), reach: 2500 });
+    expect(agent.plant).toBe(4);
+    stepUntil(w, () => w.throws.length > 0);
+    const mine = w.throws[0];
+    expect(mine.kind).toBe(PROXIMITY);
+    expect([mine.x, mine.y, mine.reach, mine.wall]).toEqual([mm(14.5), mm(20.5), 2500, 0]);
+    expect(agent.trips).toBe(TRIP.agent - 1);
+    // the planter, an agent, is spared; it goes live once they walk off
+    stepUntil(w, () => !agent.moving && w.tick > mine.touch + 5);
+    expect(mine.goes).toBe(NEVER);
+    // someone 3 m off is outside its 2.5 m ring; at 2 m, in it
+    const walker = person(mm(14.5), mm(23.5));
+    for (let i = 0; i < 10; i++) {
+      hold(walker, mm(14.5), mm(23.5));
+      step(w);
+    }
+    expect(inProximity(w, mine)).toBe(false);
+    expect(mine.goes).toBe(NEVER);
+    hold(walker, mm(14.5), mm(22.5));
+    const hp = walker.hp;
+    step(w);
+    expect(mine.goes).toBe(w.tick - 1 + TRIP.fuse);
+    stepUntil(w, () => !w.throws.length);
+    expect(walker.hp).toBeLessThan(hp);
+  });
+
+  it('a proximity mine waits to go live while someone is in its ring, and its ring is kept within its limits', () => {
+    const { w, agent, person } = yard();
+    issue(w, { t: 'plant', ids: [agent.id], mode: 3, x: mm(14.5), y: mm(20.5) });
+    stepUntil(w, () => w.throws.length > 0);
+    const mine = w.throws[0];
+    expect(mine.reach).toBe(TRIP.ring);
+    const stander = person(mm(15), mm(20.5));
+    const liveAt = mine.touch;
+    for (let i = 0; w.tick <= liveAt + 20 && i < 200; i++) {
+      hold(stander, mm(15), mm(20.5));
+      step(w);
+    }
+    expect(mine.goes).toBe(NEVER);
+    expect(mine.touch).toBeGreaterThan(liveAt + 15);
+    const other = yard();
+    issue(other.w, { t: 'plant', ids: [other.agent.id], mode: 3, x: mm(14.5), y: mm(20.5), reach: TRIP.ringMax + 5000 });
+    stepUntil(other.w, () => other.w.throws.length > 0);
+    expect(other.w.throws[0].reach).toBe(TRIP.ringMax);
   });
 });

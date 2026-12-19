@@ -278,7 +278,7 @@ export function giveDuty(x: number, z: number, radius = 0): void {
   toast(`${DUTY_NAMES[duty]}: ${Math.round(ringRadius / 1000)} m ${duty === 1 ? 'zone' : 'ring'}${game.paused ? ' (paused: press ▶ to carry on)' : ''}`);
 }
 
-export const THROW_NAMES = ['', 'Frag', 'Smoke', 'Flashbang', 'Sticky bomb', 'Timed charge', 'Remote charge', 'Tripwire mine'];
+export const THROW_NAMES = ['', 'Frag', 'Smoke', 'Flashbang', 'Sticky bomb', 'Timed charge', 'Remote charge', 'Mine'];
 
 /** Armed kinds 5 and 6 are charges and 7 a tripwire mine, planted rather than thrown. */
 const PLANTED_FROM = 5;
@@ -311,6 +311,17 @@ export function tripLimits(): [number, number] {
   return [Math.ceil(TRIP.lengthMin / 500) / 2, Math.floor(TRIP.lengthMax / 500) / 2];
 }
 
+/** The least and most a proximity mine's ring can be set to, m. */
+export function ringLimits(): [number, number] {
+  return [Math.ceil(TRIP.ringMin / 500) / 2, Math.floor(TRIP.ringMax / 500) / 2];
+}
+
+/** A proximity mine's ring for a drag this far from it, m: half metres, within ringLimits. */
+export function ringForDrag(out: number): number {
+  const [least, most] = ringLimits();
+  return Math.min(most, Math.max(least, Math.round(out * 2) / 2));
+}
+
 /** The trip line for a drag this far out from the wall along the line, m: half metres,
  *  kept between the least and most. */
 export function tripForDrag(out: number): number {
@@ -319,9 +330,9 @@ export function tripForDrag(out: number): number {
 }
 
 /** What the armed kind is called with a/an, for "Nobody selected can ...". */
-const THROW_ARTICLES = ['', 'a frag grenade', 'a smoke grenade', 'a flashbang', 'a sticky bomb', 'a timed charge', 'a remote charge', 'a tripwire mine'];
+const THROW_ARTICLES = ['', 'a frag grenade', 'a smoke grenade', 'a flashbang', 'a sticky bomb', 'a timed charge', 'a remote charge', 'a mine'];
 /** ... and in the plural, for "No ... left". */
-const THROW_PLURALS = ['', 'frag grenades', 'smoke grenades', 'flashbangs', 'sticky bombs', 'charges', 'charges', 'tripwire mines'];
+const THROW_PLURALS = ['', 'frag grenades', 'smoke grenades', 'flashbangs', 'sticky bombs', 'charges', 'charges', 'mines'];
 
 /** Grenades or charges of this armed kind (1 frag, 2 smoke, 3 flashbang, 4 sticky bomb,
  *  5 or 6 charges, 7 tripwire mines) the selected agents carry between them. */
@@ -352,8 +363,8 @@ export function armThrow(kind: number): void {
     if (game.routeArmed) setRoute(false);
   }
   refreshButtons();
-  const where = kind === TIMED_ARMED ? 'to plant it, or press and drag up to set its timer' : kind === TRIP_ARMED ? 'on a wall to set it there, or press on the wall and drag out to stretch its line' : kind >= PLANTED_FROM ? 'to plant it' : 'it should land, or a wall or car to throw it at';
-  toast(game.throwArmed ? `${THROW_NAMES[kind]}: tap where ${where}` : `${THROW_NAMES[kind]} cancelled`);
+  const where = kind === TIMED_ARMED ? 'to plant it, or press and drag up to set its timer' : kind === TRIP_ARMED ? 'on a wall for a tripwire mine (press and drag out to stretch its line), or on open ground for a proximity mine (press and drag out to set how near sets it off)' : kind >= PLANTED_FROM ? 'to plant it' : 'it should land, or a wall or car to throw it at';
+  toast(game.throwArmed ? (kind === TRIP_ARMED ? `Mine: tap ${where}` : `${THROW_NAMES[kind]}: tap where ${where}`) : `${THROW_NAMES[kind]} cancelled`);
 }
 
 /** Where a tap at screen (sx, sy) would aim the armed grenade or sticky bomb, scene metres:
@@ -386,7 +397,12 @@ export function giveThrow(x: number, z: number, seconds = 0, metres = 0, layer =
     // a paused game applies the order at once, so whether it went is known now
     const going = ids.some((id) => (unitById(game.world, id)?.plant ?? 0) > 0);
     if (game.paused && !going) toast(`Nobody selected can plant ${THROW_ARTICLES[kind]} there`);
-    else toast(`${THROW_NAMES[kind]}${seconds > 0 ? ` (${seconds} s)` : metres > 0 ? ` (${metres} m)` : ''}: on the way to plant it${game.paused ? ' (paused: press ▶ to carry on)' : ''}`);
+    else {
+      // a mine at a wall is a tripwire mine, on open ground a proximity mine (the sim decides)
+      const mode = ids.map((id) => unitById(game.world, id)?.plant ?? 0).find((m) => m >= 3);
+      const name = kind === TRIP_ARMED ? (mode === 4 ? 'Proximity mine' : mode === 3 ? 'Tripwire mine' : 'Mine') : THROW_NAMES[kind];
+      toast(`${name}${seconds > 0 ? ` (${seconds} s)` : metres > 0 ? ` (${metres} m)` : ''}: on the way to plant it${game.paused ? ' (paused: press ▶ to carry on)' : ''}`);
+    }
     return;
   }
   const hostile = hostileNear(x, z);

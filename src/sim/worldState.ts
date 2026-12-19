@@ -245,7 +245,7 @@ export interface EmsCall {
  *  flashbang goes off, a smoke grenade starts its cloud). Positions in mm. */
 export interface Throw {
   id: number;
-  /** FRAG, SMOKE_GRENADE, FLASHBANG, STICKY_BOMB, CHARGE_TIMED, CHARGE_REMOTE or TRIPWIRE. */
+  /** FRAG, SMOKE_GRENADE, FLASHBANG, STICKY_BOMB, CHARGE_TIMED, CHARGE_REMOTE, TRIPWIRE or PROXIMITY. */
   kind: number;
   /** The thrower's unit id. */
   by: number;
@@ -282,7 +282,7 @@ export interface Throw {
   /** 1 for an underhand toss (a short one with nothing in the way to clear):
    *  drawn from the hip on a low arc. */
   under: number;
-  /** A tripwire mine's trip line length, mm (0 for anything else). */
+  /** A tripwire mine's trip line length, a proximity mine's trigger radius, mm (0 for anything else). */
   reach: number;
   /** The layer it sits on: 0 the street, else a roof or walkway's id (a
    *  tripwire mine set on a roof edge or a deck's rail). */
@@ -307,6 +307,11 @@ export const CHARGE_REMOTE = 5;
  *  ONE); it is live from tick `touch` (put back a tick at a time while
  *  someone is on the line), and `goes` is NEVER until someone trips it. */
 export const TRIPWIRE = 6;
+
+/** A proximity mine on open ground (TRIP): at (x, y) on the floor of its
+ *  layer; `reach` is how near (mm) someone must come to set it off; live from
+ *  `touch` as a tripwire mine is (put back while someone is that near). */
+export const PROXIMITY = 7;
 
 /** `goes` of a remote charge not yet detonated. */
 export const NEVER = 0x7fffffff;

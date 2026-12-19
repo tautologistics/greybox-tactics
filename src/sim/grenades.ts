@@ -27,7 +27,7 @@ import { unitById } from './spawning.ts';
 import { AGENT, CIVILIAN, CIV_RUN, HOSTILE, POLICE, setPost, type Unit } from './unit.ts';
 import { onCar, vehicleById } from './vehicle.ts';
 import { smokeBlocks } from './smoke.ts';
-import { CHARGE_REMOTE, CHARGE_TIMED, FLASHBANG, FRAG, NEVER, SMOKE_GRENADE, STICKY_BOMB, TRIPWIRE, type Throw, type World } from './worldState.ts';
+import { CHARGE_REMOTE, CHARGE_TIMED, FLASHBANG, FRAG, NEVER, PROXIMITY, SMOKE_GRENADE, STICKY_BOMB, TRIPWIRE, type Throw, type World } from './worldState.ts';
 
 /** Where a grenade thrown from (x0, y0) on a floor this high (decimetres) at
  *  (x, y) comes down: (x, y) itself, or, if something taller than GRENADE.over
@@ -609,13 +609,13 @@ export function grenadeStep(world: World): void {
   FRAG_BLAST.shock = GRENADE.shock;
   for (const thrown of world.throws) {
     if (thrown.kind === STICKY_BOMB) stickStep(world, thrown);
-    else if (thrown.kind === TRIPWIRE) tripStep(world, thrown);
+    else if (thrown.kind === TRIPWIRE || thrown.kind === PROXIMITY) tripStep(world, thrown);
     if ((thrown.kind === FRAG || thrown.kind === STICKY_BOMB) && world.tick === thrown.lands + GRENADE.react && thrown.goes > world.tick) scatterFrom(world, thrown.x, thrown.y, thrown.on);
     // a remote charge detonated this tick has goes = this tick
     if (thrown.goes > world.tick) continue;
     if (thrown.kind === FRAG || thrown.kind === STICKY_BOMB) blast(world, thrown.x, thrown.y, thrown.by, FRAG_BLAST);
     else if (thrown.kind === CHARGE_TIMED || thrown.kind === CHARGE_REMOTE) chargeBlast(world, thrown);
-    else if (thrown.kind === TRIPWIRE) tripBlast(world, thrown);
+    else if (thrown.kind === TRIPWIRE || thrown.kind === PROXIMITY) tripBlast(world, thrown);
     else if (thrown.kind === FLASHBANG) flashbang(world, thrown.x, thrown.y, thrown.by);
     else world.clouds.push({ id: thrown.id, x: thrown.x, y: thrown.y, at: world.tick, until: world.tick + SMOKE.ticks });
   }
@@ -629,7 +629,7 @@ function chargeBlast(world: World, thrown: Throw): void {
   if (planter) noteAttack(world, planter, false);
 }
 
-/** A tripwire mine goes off: TRIP's blast, and its planter is wanted. */
+/** A tripwire or proximity mine goes off: TRIP's blast, and its planter is wanted. */
 function tripBlast(world: World, thrown: Throw): void {
   blast(world, thrown.x, thrown.y, thrown.by, TRIP, thrown.layer);
   const planter = unitById(world, thrown.by);
@@ -653,12 +653,25 @@ export function onTripLine(world: World, thrown: Throw): boolean {
   return false;
 }
 
-/** A tripwire mine each tick: until it is live (touch) it waits, and on the
- *  tick it would go live with someone on the line it waits a tick more; once
- *  live, the first person on the line sets it off TRIP.fuse ticks later. */
+/** Is anyone near a proximity mine: on foot on its level (not climbing),
+ *  alive (agents only while TRIP.anyone is 1), within its reach (TRIP.ring
+ *  if none was kept) of it. */
+export function inProximity(world: World, thrown: Throw): boolean {
+  const reach = thrown.reach || TRIP.ring;
+  for (const unit of world.units) {
+    if (unit.hp <= 0 || unit.ride || unit.layer !== thrown.layer || unit.climb || (unit.kind === AGENT && !TRIP.anyone)) continue;
+    if (dist(unit.x, unit.y, thrown.x, thrown.y) <= reach) return true;
+  }
+  return false;
+}
+
+/** A tripwire or proximity mine each tick: until it is live (touch) it
+ *  waits, and on the tick it would go live with someone on the line (or
+ *  near) it waits a tick more; once live, the first person on the line (or
+ *  near) sets it off TRIP.fuse ticks later. */
 function tripStep(world: World, thrown: Throw): void {
   if (thrown.goes !== NEVER) return;
-  const someone = onTripLine(world, thrown);
+  const someone = thrown.kind === PROXIMITY ? inProximity(world, thrown) : onTripLine(world, thrown);
   if (world.tick <= thrown.touch) {
     if (world.tick === thrown.touch && someone) thrown.touch++;
     return;
@@ -719,6 +732,18 @@ export function tripSpot(world: World, x: number, y: number, out: { x: number; y
 
 const tripAt = { x: 0, y: 0, dx: 0, dy: 0 };
 
+/** Can a proximity mine go at (x, y) on `layer` (0 the street): in the map,
+ *  on floor someone can stand on there (open street, or that roof's or
+ *  deck's walkable floor), and with no wall face for a tripwire mine there
+ *  (tripSpot), since a tap at a wall sets a tripwire mine. */
+export function proximitySpot(world: World, x: number, y: number, layer = 0): boolean {
+  const map = world.map;
+  const tx = tileOf(x);
+  const ty = tileOf(y);
+  if (!inBounds(map, tx, ty) || isBlocked(map, tx, ty, layer)) return false;
+  return !tripSpot(world, x, y, { x: 0, y: 0, dx: 0, dy: 0 }, layer);
+}
+
 /**
  * A sticky bomb: one that hit a wall stays on it. Otherwise, as it comes
  * down it sticks to the nearest living person
@@ -767,18 +792,18 @@ function stickStep(world: World, thrown: Throw): void {
   }
 }
 
-/** Can plant a charge (mode 1 or 2) or a tripwire mine (mode 3): alive, on
- *  foot, not dazed, carrying one. */
+/** Can plant a charge (mode 1 or 2) or a mine (mode 3 tripwire, 4
+ *  proximity): alive, on foot, not dazed, carrying one. */
 export function canPlant(unit: Unit, mode = 1): boolean {
-  return unit.hp > 0 && unit.ride === 0 && unit.dazed === 0 && unit.climb === 0 && (mode === 3 ? unit.trips : unit.charges) > 0;
+  return unit.hp > 0 && unit.ride === 0 && unit.dazed === 0 && unit.climb === 0 && (mode >= 3 ? unit.trips : unit.charges) > 0;
 }
 
 /** How near the spot a planter stops, and how many ticks setting it takes. */
 function plantReach(mode: number): number {
-  return mode === 3 ? TRIP.reach : CHARGE.reach;
+  return mode >= 3 ? TRIP.reach : CHARGE.reach;
 }
 function plantTicks(mode: number): number {
-  return mode === 3 ? TRIP.plant : CHARGE.plant;
+  return mode >= 3 ? TRIP.plant : CHARGE.plant;
 }
 
 /** The plant order: of the agents named, the one carrying a charge who is
@@ -790,12 +815,15 @@ function plantTicks(mode: number): number {
  *  TRIP.length). False if none can, there
  *  is no such face, or there is no way there. */
 export function orderPlant(world: World, ids: number[], mode: number, x: number, y: number, timer = 0, layer = 0): boolean {
-  // only a tripwire mine goes on a roof or deck; a charge goes on the street
+  // only a mine goes on a roof or deck; a charge goes on the street
   if (mode !== 3) layer = 0;
   if (mode === 3) {
-    if (!tripSpot(world, x, y, tripAt, layer)) return false;
-    x = tripAt.x;
-    y = tripAt.y;
+    // on a wall face a tripwire mine; on open ground a proximity mine (4)
+    if (tripSpot(world, x, y, tripAt, layer)) {
+      x = tripAt.x;
+      y = tripAt.y;
+    } else if (proximitySpot(world, x, y, layer)) mode = 4;
+    else return false;
   }
   let best: Unit | null = null;
   let bd = Infinity;
@@ -826,7 +854,8 @@ export function orderPlant(world: World, ids: number[], mode: number, x: number,
     best.plantBackY = -1;
   }
   best.plant = mode;
-  best.plantTimer = timer <= 0 ? 0 : mode === 3 ? Math.min(TRIP.lengthMax, Math.max(TRIP.lengthMin, timer)) : Math.min(CHARGE.timerMax, Math.max(CHARGE.timerMin, timer));
+  best.plantTimer =
+    timer <= 0 ? 0 : mode === 3 ? Math.min(TRIP.lengthMax, Math.max(TRIP.lengthMin, timer)) : mode === 4 ? Math.min(TRIP.ringMax, Math.max(TRIP.ringMin, timer)) : Math.min(CHARGE.timerMax, Math.max(CHARGE.timerMin, timer));
   best.plantX = x;
   best.plantY = y;
   best.plantLayer = layer;
@@ -892,6 +921,14 @@ function setCharge(world: World, unit: Unit): void {
       return;
     }
     world.throws.push({ id: world.nextThrow++, kind: TRIPWIRE, by: unit.id, x0: x, y0: y, downX: x, downY: y, touch: world.tick + TRIP.arm, x: tripAt.x, y: tripAt.y, at: world.tick, lands: world.tick, goes: NEVER, on: 0, car: 0, ox: tripAt.dx * ONE, oy: tripAt.dy * ONE, wall: 1, bankX: 0, bankY: 0, bankT: -1, path: [], under: 0, reach: unit.plantTimer || TRIP.length, layer: unit.plantLayer });
+    unit.trips--;
+  } else if (unit.plant === 4) {
+    // a proximity mine: on the ground there, live TRIP.arm ticks on
+    if (!proximitySpot(world, x, y, unit.plantLayer)) {
+      callOffPlant(unit);
+      return;
+    }
+    world.throws.push({ id: world.nextThrow++, kind: PROXIMITY, by: unit.id, x0: x, y0: y, downX: x, downY: y, touch: world.tick + TRIP.arm, x, y, at: world.tick, lands: world.tick, goes: NEVER, on: 0, car: 0, ox: 0, oy: 0, wall: 0, bankX: 0, bankY: 0, bankT: -1, path: [], under: 0, reach: unit.plantTimer || TRIP.ring, layer: unit.plantLayer });
     unit.trips--;
   } else {
     const timer = unit.plantTimer || CHARGE.timer;

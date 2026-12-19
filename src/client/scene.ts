@@ -25,7 +25,7 @@ import { OrderPreview, type DutyRing, type MovePreview } from './view/orderPrevi
 import { Routes } from './view/routes.ts';
 import { Lighting, type LightingMode, type SunSettings } from './view/lighting.ts';
 import { Gunfire } from './view/shots.ts';
-import { GrenadeView, type TripPreview } from './view/grenades.ts';
+import { GrenadeView, type RingPreview, type TripPreview } from './view/grenades.ts';
 import { Stairs } from './view/stairs.ts';
 import { RaisedTransit } from './view/transit.ts';
 import { UnitFigures } from './view/units.ts';
@@ -173,6 +173,11 @@ export class Scene {
     this.buildings.applyFog(hideUnseen, dim, mode === this.fogModeDrawn);
     this.fogModeDrawn = mode;
     this.stairs.applyFog(world.vision.vis, world.vision.seen, hideUnseen);
+  }
+
+  /** Show a proximity mine's ring being dragged out (null to clear it). */
+  setRingPreview(preview: RingPreview | null): void {
+    this.grenades.ringPreview = preview;
   }
 
   /** Show a tripwire mine being dragged out (null to clear it). */

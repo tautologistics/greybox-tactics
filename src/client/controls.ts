@@ -213,7 +213,7 @@ export function refreshButtons(): void {
   $('stickyBtn').textContent = selected.size ? `Sticky ${grenadesLeft(4)}` : 'Sticky';
   $('timerBtn').textContent = selected.size ? `Timer ${grenadesLeft(5)}` : 'Timer';
   $('remoteBtn').textContent = selected.size ? `Remote ${grenadesLeft(6)}` : 'Remote';
-  $('tripBtn').textContent = selected.size ? `Trip ${grenadesLeft(7)}` : 'Trip';
+  $('tripBtn').textContent = selected.size ? `Mine ${grenadesLeft(7)}` : 'Mine';
   $('pausedBar').classList.toggle('show', game.paused);
   syncExitBtn();
   $('pauseBtn').classList.toggle('on', game.paused);

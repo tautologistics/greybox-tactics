@@ -328,6 +328,9 @@ addTunable('Weapons', 'Tripwire mine', 'TRIP', TRIP, 'length', 'm', 'Trip line l
 addTunable('Weapons', 'Tripwire mine', 'TRIP', TRIP, 'lengthMin', 'm', 'Shortest trip line', 'The least a press and drag can set the trip line to.');
 addTunable('Weapons', 'Tripwire mine', 'TRIP', TRIP, 'lengthMax', 'm', 'Longest trip line', 'The most a press and drag can set the trip line to.');
 addTunable('Weapons', 'Tripwire mine', 'TRIP', TRIP, 'near', 'm', 'Trips anyone within', 'Anyone on foot this close to the line sets it off.');
+addTunable('Weapons', 'Tripwire mine', 'TRIP', TRIP, 'ring', 'm', 'Proximity ring', 'Set on open ground, a mine is a proximity mine: anyone on foot this close sets it off, unless you drag its ring out as you place it.');
+addTunable('Weapons', 'Tripwire mine', 'TRIP', TRIP, 'ringMin', 'm', 'Smallest proximity ring', 'The least a press and drag on the ground can set the ring to.');
+addTunable('Weapons', 'Tripwire mine', 'TRIP', TRIP, 'ringMax', 'm', 'Largest proximity ring', 'The most a press and drag on the ground can set the ring to.');
 addTunable('Weapons', 'Tripwire mine', 'TRIP', TRIP, 'arm', 's', 'Goes live after', 'From when it is fixed; it waits longer while anyone is on the line.');
 addTunable('Weapons', 'Tripwire mine', 'TRIP', TRIP, 'fuse', 's', 'Goes off after tripped', 'From when someone walks into the line.');
 addTunable('Weapons', 'Tripwire mine', 'TRIP', TRIP, 'anyone', '', 'Agents set it off too', '1: anyone on foot sets it off, your agents included. 0: only others do.');

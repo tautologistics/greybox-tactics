@@ -203,9 +203,10 @@ export interface ThrowCmd {
   y: number;
 }
 
-/** Plant a charge (mode 1 timed, 2 remote) or a tripwire mine (mode 3, on
- *  the wall face nearest the spot) at a spot: of the agents named, the one
- *  carrying one who is nearest the spot walks there and sets it. */
+/** Plant a charge (mode 1 timed, 2 remote) or a mine (mode 3: a tripwire
+ *  mine on the wall face nearest the spot if there is one there, else a
+ *  proximity mine on the open ground at the spot) at a spot: of the agents
+ *  named, the one carrying one who is nearest the spot walks there and sets it. */
 export interface PlantCmd {
   t: 'plant';
   tick?: number;
@@ -217,10 +218,11 @@ export interface PlantCmd {
    *  CHARGE.timerMax); left out for the usual CHARGE.timer. */
   timer?: number;
   /** A tripwire mine's trip line length, mm (kept within TRIP.lengthMin and
-   *  TRIP.lengthMax); left out for the usual TRIP.length. */
+   *  TRIP.lengthMax; left out for the usual TRIP.length), or a proximity
+   *  mine's trigger radius (TRIP.ringMin to TRIP.ringMax; TRIP.ring). */
   reach?: number;
-  /** A tripwire mine set on a roof's edge or a deck's rail: that roof or
-   *  deck's id; left out for the street. */
+  /** A mine set on a roof or a deck (its edge or rail, or its floor): that
+   *  roof or deck's id; left out for the street. */
   layer?: number;
 }
 

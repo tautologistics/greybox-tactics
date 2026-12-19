@@ -173,8 +173,13 @@ export const CHARGE = { reach: 1000, plant: 40, timer: 200, timerMin: 60, timerM
  * warning, and its planter is wanted for it. The laser drawn along the line
  * runs the line's whole length, fading towards its far end. Agents set out
  * with `agent`.
+ * Set on open ground instead of a wall it is a proximity mine (Chris,
+ * 2026-12-19: "If the click is on the ground, it's kind of more like a
+ * proximity or landmine"): anyone within `ring` mm of it (or what the player
+ * dragged out, within `ringMin` and `ringMax`) sets it off, the same stock,
+ * arming and blast.
  */
-export const TRIP = { reach: 1000, plant: 30, length: 2000, lengthMin: 500, lengthMax: 8000, near: 250, arm: 40, fuse: 2, damage: 160, radius: 5000, cars: 120, shock: 9000, anyone: 0, agent: 2 };
+export const TRIP = { reach: 1000, plant: 30, length: 2000, lengthMin: 500, lengthMax: 8000, near: 250, arm: 40, fuse: 2, damage: 160, radius: 5000, cars: 120, shock: 9000, anyone: 0, agent: 2, ring: 1500, ringMin: 500, ringMax: 4000 };
 
 /** The nerve levels the player picks from for agents. */
 export const NERVE_STEPS = [
