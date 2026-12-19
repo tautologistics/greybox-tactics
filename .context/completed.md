@@ -276,3 +276,4 @@
 - 2026-12-18 Stairs at the walk or run setting (sim unchanged); a running figure takes two half treads a step.
 - 2026-12-19 Record button (game top bar and lab bar): last 10 s of the stick figures to a file; tools/motion.ts finds faults and draws frames.
 - 2026-12-19 General motion rules (hip floor line, one reach rule, rise limit, fold limit, signed lean, hinge knees) and a motion audit test.
+- 2026-12-19 Sim slows for corners it can't round (stairs, landings); flight treads no longer rounded across buildings; feet plan along the sim's way ahead (routeAhead), never step more than 1 m up or down; motion test covers turns at stair feet.

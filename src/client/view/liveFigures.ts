@@ -40,8 +40,9 @@ import { WEAPONS } from '#theme/content/combat.ts';
 import type { Unit, World } from '../../sim/index.ts';
 import { AGENT, DRIVEN, HOSTILE, ONE, POLICE, TICK_HZ, tileOf, type Vehicle } from '../../sim/index.ts';
 import { raiseTicks } from '../../sim/fighting.ts';
+import { routeAhead } from '../../sim/movement.ts';
 import { BODY, type PoseTargets, seatedGrip, type Skeleton } from '../animLab/figure.ts';
-import { type GaitTune, type Ground, Walker } from '../animLab/gait.ts';
+import { type GaitTune, type Ground, Walker, wayAlong } from '../animLab/gait.ts';
 import { labGun } from '../animLab/labWeapons.ts';
 import { loadTune } from '../animLab/savedTune.ts';
 import { walkToRun } from '../animLab/turns.ts';
@@ -132,7 +133,13 @@ interface Drive {
   /** On a ladder: the foot of its rails (on the wall, at the ground), the
    *  way to the wall (unit), and how far up it the climber has risen (m). */
   ladder?: { foot: THREE.Vector3; toWall: THREE.Vector3; risen: number } | null;
+  /** The way the sim will take it next (routeAhead): points on the ground
+   *  (x and z, m), from where the sim has it now round its next turns. */
+  route?: THREE.Vector3[];
 }
+
+/** How much of a unit's way ahead its feet plan along (mm). */
+const ROUTE_AHEAD = 6000;
 
 
 /** Firing over low cover: the gun (about this high standing, m) is brought
@@ -171,6 +178,13 @@ function turningOf(unit: Unit): { out: THREE.Vector3; pivot: boolean } | null {
   const out = new THREE.Vector3(unit.path[unit.pathIdx] - unit.x, 0, unit.path[unit.pathIdx + 1] - unit.y);
   if (out.lengthSq() < 1) out.set(unit.fx, 0, unit.fy);
   return { out: out.normalize(), pivot: unit.speed > TURNS.pivotAbove };
+}
+
+/** Points on the ground (m) from x, y pairs in mm. */
+function pointsOf(xy: number[]): THREE.Vector3[] {
+  const out: THREE.Vector3[] = [];
+  for (let i = 0; i + 1 < xy.length; i += 2) out.push(new THREE.Vector3(xy[i] / 1000, 0, xy[i + 1] / 1000));
+  return out;
 }
 
 /** Agents, gangs and police: the figures built to the lab's Body shape. */
@@ -380,7 +394,9 @@ class LiveFigure extends Station {
       // into it are signed, positive to the left
       const left = new THREE.Vector3().crossVectors(UP, heading).normalize();
       const plant = outsidePlantFor(tune.corners.plant, gait.speed, Math.abs(this.bend));
-      pelvis = this.walker.update(dt, at.clone(), heading, gait, ground, 0, plant > 0 ? left.clone().multiplyScalar(-Math.sign(this.bend)) : undefined, plant);
+      // the feet plan along the sim's way ahead, from where the figure is drawn
+      const way = drive.route && gait.speed > 0.01 ? wayAlong([at.clone().setY(0), ...drive.route]) : undefined;
+      pelvis = this.walker.update(dt, at.clone(), heading, gait, ground, 0, plant > 0 ? left.clone().multiplyScalar(-Math.sign(this.bend)) : undefined, plant, way);
       this.bank = easeBank(this.bank, g.lean, gait.speed, this.bend, dt, tune.corners);
       pelvis.addScaledVector(left, (pelvis.y - at.y) * Math.tan(this.bank));
     }
@@ -646,6 +662,7 @@ export class LiveFigures {
         crouch: target ? crouchOver(map, unit, target) : 0,
         lean: unit.outUntil > world.tick ? new THREE.Vector3(unit.outX / 1000, 0, unit.outY / 1000) : ZERO,
         turning: turningOf(unit),
+        route: climber || unit.turn !== 0 || unit.pathIdx >= unit.path.length ? undefined : pointsOf(routeAhead(map, unit, ROUTE_AHEAD)),
         ladder: climber && climber.mode === 'ladder' ? { foot: new THREE.Vector3(climber.ladderX, climber.ground, climber.ladderZ), toWall: new THREE.Vector3(climber.wx, 0, climber.wz), risen: climber.risen } : null,
       },
       dt,

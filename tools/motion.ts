@@ -110,11 +110,16 @@ export function findFaults(data: MotionFile): Finding[] {
             mark(fig.id, `${side} swinging foot under the floor (m)`, t, -(footAt[1] - floorAt), footAt[1] - floorAt < -0.03);
           }
         }
-        // hips over the higher foot: a figure standing has them about 0.9 m up
-        const pelvis = at(fig.p, J.pelvis);
-        // (the floor under the feet: a swinging foot's own height is not where it stands)
-        const over = pelvis[1] - Math.max(fig.floor[0], fig.floor[1]) / 1000;
-        mark(fig.id, 'hips sunk: m less than 0.55 m over the higher foot', t, 0.55 - over, over < 0.55);
+        // a leg folded under the body: a planted foot's ankle nearer its hip
+        // than 0.45 m (standing about 0.87 m, running on the level never under
+        // 0.78 m, a step up a 0.3 m tread about 0.58 m), the knee bent deep with the body on it. (Until 2026-12-19
+        // this was the hips under 0.55 m over the higher foot, which read
+        // every stride down a flight as sunk.)
+        for (let k = 0; k < 2; k++) {
+          if (fig.feet[k * 7 + 6] === 1) continue;
+          const reach = dist(at(fig.p, k ? J.hipR : J.hipL), at(fig.p, k ? J.ankleR : J.ankleL));
+          mark(fig.id, `${k ? 'right' : 'left'} planted leg folded (m hip to ankle, under 0.45)`, t, 0.45 - reach, reach < 0.45);
+        }
       }
       const before = last.get(fig.id);
       if (before && frame.dt > 0 && t - before.t < 0.1) {

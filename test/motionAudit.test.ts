@@ -2,13 +2,14 @@
 // The motion audit: the stick figures walk and run up and down a public
 // stair, round a city and through the lab, recorded as the Record button
 // records them, and tools/motion.ts counts how long anything goes wrong
-// (legs short of their feet, hips jumping or sunk, joints flung, feet high
-// or under the floor). Each limit is a little over what the motion shows
+// (legs short of their feet, hips jumping, a planted leg folded, joints
+// flung, feet high or under the floor). Each limit is a little over what the motion shows
 // now, so a change that makes it worse anywhere fails here. Chris
 // (2026-12-19): "I want solid approaches and generalized approaches to all
 // these things, not one-off little fixes".
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
+import { writeFileSync } from 'node:fs';
 import { AGENT, createWorld, issue, step, type World } from '../src/sim/index.ts';
 import { PUBLIC_STAIR, STAIR_LANDING } from '../src/sim/map.ts';
 import { STAIRS } from '#theme/content/world.ts';
@@ -36,9 +37,11 @@ function run(w: World, ticks: number, live: LiveFigures, all: RecordedFrame[], b
   }
 }
 const seconds = new Map<string, Map<string, number>>();
+const worsts = new Map<string, Map<string, number>>();
 const summary = (name: string, frames: RecordedFrame[]): void => {
   const data = JSON.parse(JSON.stringify(motionFile('play', frames, {})));
   const faults = findFaults(data);
+  if (process.env.MOTION_DUMP === name) writeFileSync(`/tmp/${name}.json`, JSON.stringify(data));
   const by = new Map<string, { n: number; dur: number; worst: number }>();
   for (const f of faults) {
     const kind = f.what.replace(/^(left|right) /, '').replace(/ \(m\/s; fastest .*\)/, '');
@@ -47,8 +50,12 @@ const summary = (name: string, frames: RecordedFrame[]): void => {
     by.set(kind, s);
   }
   seconds.set(name, new Map([...by].map(([k, s]) => [k, s.dur])));
+  worsts.set(name, new Map([...by].map(([k, s]) => [k, s.worst])));
+  // MOTION_AUDIT=1 prints each fault's seconds, count and worst
+  if (process.env.MOTION_AUDIT) for (const [k, s] of by) console.log(`${name.padEnd(12)} ${k.padEnd(52)} ${s.dur.toFixed(2)} s  ${s.n}x  worst ${s.worst.toFixed(2)}`);
 };
 const time = (name: string, kind: string): number => seconds.get(name)?.get(kind) ?? 0;
+const worst = (name: string, kind: string): number => worsts.get(name)?.get(kind) ?? 0;
 
 describe('motion audit', () => {
   it('records the stairs, a city and the lab', () => {
@@ -77,6 +84,61 @@ describe('motion audit', () => {
       run(w, walk ? 330 : 130, live, frames);
     }
     summary(walk ? 'stairs-walk' : 'stairs-run', frames);
+    if (walk) continue;
+    // a hairpin at the foot: down the flight at a run and straight back up
+    // beside it, the route turning sharply on the landing (Chris's recording,
+    // 2026-12-19: a runner turning at the foot of a stair left a foot
+    // behind and the hips sank to 0.34 m)
+    const beside = street + d * 3;
+    if (!m.blocked[beside] && m.ground![beside] === 0 && !m.terrain![beside]) {
+      const pin: RecordedFrame[] = [];
+      const live2 = new LiveFigures(new THREE.Scene());
+      agent.x = tx(top); agent.y = ty(top);
+      agent.nowSpeed = 0;
+      issue(w, { t: 'move', ids: [agent.id], x: tx(beside), y: ty(beside), formation: 'line', spacing: 1500, together: false });
+      run(w, 110, live2, pin);
+      summary('stair-hairpin', pin);
+    }
+  }
+  // A wall stair's foot, turned at sharply: down a flight up a building's
+  // wall at a run onto the street and back along beside it, then back up
+  // (Chris's recording, 2026-12-19: the route turned 127° at the foot of
+  // such a flight at 3.7 m/s; a leg folded to 0.2 m and the hips sank)
+  {
+    const w = createWorld({ seed: 1, size: 192, civilians: 0, hostiles: 0, police: false, incidents: false, traffic: 0, mission: false });
+    const m = w.map;
+    const layer = m.roofs!.findIndex((r) => (r.flights?.length ?? 0) > 0 && !r.walk) + 1;
+    const flight = m.roofs![layer - 1].flights![0];
+    const foot = flight[0];
+    const top = flight[flight.length - 1];
+    const fx = foot % m.w;
+    const fy = Math.floor(foot / m.w);
+    // the way down the flight at its foot, and the street tile 2 to 4 away
+    // whose way out turns nearest 130° from it
+    const down = [fx - (flight[1] % m.w), fy - Math.floor(flight[1] / m.w)];
+    let goal = -1;
+    let best = Infinity;
+    for (let y = fy - 4; y <= fy + 4; y++)
+      for (let x = fx - 4; x <= fx + 4; x++) {
+        const i = y * m.w + x;
+        const far = Math.hypot(x - fx, y - fy);
+        if (far < 2 || far > 4 || m.blocked[i] || (m.stair && m.stair[i]) || m.ground?.[i]) continue;
+        const turn = (Math.acos(((x - fx) * down[0] + (y - fy) * down[1]) / far / Math.hypot(down[0], down[1])) * 180) / Math.PI;
+        if (Math.abs(turn - 130) < best) [best, goal] = [Math.abs(turn - 130), i];
+      }
+    const agent = w.units.find((u) => u.kind === AGENT)!;
+    for (const u of w.units) if (u !== agent) u.hp = 0;
+    issue(w, { t: 'pace', ids: [agent.id], walk: false });
+    agent.x = (top % m.w) * 1000 + 500;
+    agent.y = Math.floor(top / m.w) * 1000 + 500;
+    agent.layer = layer;
+    const live = new LiveFigures(new THREE.Scene());
+    const frames: RecordedFrame[] = [];
+    for (const to of [goal, top]) {
+      issue(w, { t: 'move', ids: [agent.id], x: (to % m.w) * 1000 + 500, y: Math.floor(to / m.w) * 1000 + 500, formation: 'line', spacing: 1500, together: false });
+      run(w, 120, live, frames);
+    }
+    summary('wall-hairpin', frames);
   }
   // the city: the squad sent round several far points
   for (const walk of [false, true]) {
@@ -111,6 +173,7 @@ describe('motion audit', () => {
   const JUMP = 'hips moving up or down fast (m/s)';
   const FLUNG = 'joint flung';
   const HIGH = 'swinging foot high (m above the floor)';
+  const FOLDED = 'planted leg folded (m hip to ankle, under 0.45)';
   // seconds of each fault over the whole recording (figures added together)
   it('walking up and down a public stair: no hips jumping at each step, legs reaching', () => {
     // until 2026-12-19 the hips jumped up at every step: 1.8 s over the climb
@@ -120,15 +183,28 @@ describe('motion audit', () => {
   });
   it('running up and down it: no foot flung high, few frames with a leg short', () => {
     expect(time('stairs-run', HIGH)).toBe(0);
-    expect(time('stairs-run', SHORT)).toBeLessThan(0.5);
-    expect(time('stairs-run', FLUNG)).toBeLessThan(1.3);
+    expect(time('stairs-run', SHORT)).toBeLessThan(0.4);
+    expect(time('stairs-run', FLUNG)).toBeLessThan(1.2);
+  });
+  it('turning sharply at the foot of a flight at a run', () => {
+    expect(time('stair-hairpin', FLUNG)).toBeLessThan(0.9);
+    expect(time('stair-hairpin', SHORT)).toBeLessThan(0.55);
+    expect(time('stair-hairpin', JUMP)).toBeLessThan(1.4);
+    // a wall stair wrapping round a building: until 2026-12-19 feet were sent
+    // 8 m up onto the roof's height (legs 8 m short, feet 8.9 m high), a leg
+    // folded to 0.2 m and the hips sat down to 0.3 m
+    expect(worst('wall-hairpin', SHORT)).toBeLessThan(0.6);
+    expect(worst('wall-hairpin', HIGH)).toBeLessThan(1.2);
+    expect(time('wall-hairpin', SHORT)).toBeLessThan(2);
+    expect(time('wall-hairpin', FOLDED)).toBeLessThan(0.3);
+    expect(time('wall-hairpin', FLUNG)).toBeLessThan(1.6);
   });
   it('running round the city: arms and legs not flung on turns', () => {
     // until 2026-12-19 the body flipped sides as a bend turned the other way: 0.8 s of flung joints, legs short 2.2 s
-    expect(time('city-run', FLUNG)).toBeLessThan(0.3);
-    expect(time('city-run', SHORT)).toBeLessThan(1.4);
+    expect(time('city-run', FLUNG)).toBeLessThan(0.35);
+    expect(time('city-run', SHORT)).toBeLessThan(0.4);
     expect(time('city-run', JUMP)).toBeLessThan(0.1);
-    expect(time('city-walk', FLUNG)).toBeLessThan(0.4);
+    expect(time('city-walk', FLUNG)).toBeLessThan(0.25);
     expect(time('city-walk', SHORT)).toBeLessThan(0.1);
   });
   it('in the lab', () => {

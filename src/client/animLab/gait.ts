@@ -90,6 +90,32 @@ interface Foot {
   nudge: number;
 }
 
+/** Where the body will be (on the ground) after going `d` metres more along
+ *  its way: the route it is following, round any turns in it. */
+export type Way = (d: number) => THREE.Vector3;
+
+/** A way along a line of points on the ground (x and z used), held at the
+ *  last point past its end. */
+export function wayAlong(points: THREE.Vector3[]): Way {
+  return (d: number): THREE.Vector3 => {
+    let left = Math.max(0, d);
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1];
+      const b = points[i];
+      const len = Math.hypot(b.x - a.x, b.z - a.z);
+      if (left <= len && len > 1e-9) return new THREE.Vector3(a.x + ((b.x - a.x) * left) / len, a.y, a.z + ((b.z - a.z) * left) / len);
+      left -= len;
+    }
+    return points[points.length - 1].clone();
+  };
+}
+
+/** The most the hips sink to let a leg reach its foot (m). */
+const DROP_MOST = 0.45;
+
+/** The most a foot steps up or down from the floor under the body (m). */
+const STEP_MOST = 1;
+
 /** Least distance (m) a swinging ankle comes to its hip. */
 const FOLD = 0.36;
 
@@ -126,7 +152,20 @@ export class Walker {
    *  body (the feet still land from the body). On a bend, `outward` (a unit
    *  vector away from the bend's centre) and `plant` set the foot on the
    *  outside of the turn down `plant` metres wider, to push off into it. */
-  update(dt: number, body: THREE.Vector3, heading: THREE.Vector3, tune: GaitTune, ground: Ground, lead = 0, outward?: THREE.Vector3, plant = 0): THREE.Vector3 {
+  update(dt: number, body: THREE.Vector3, heading: THREE.Vector3, tune: GaitTune, ground: Ground, lead = 0, outward?: THREE.Vector3, plant = 0, way?: Way): THREE.Vector3 {
+    // Where the body will be, `d` metres on: along the way it will go when
+    // that is given (in play, the sim's route round its turns), so a foot
+    // comes down where the body will be after a turn and not where it would
+    // be had it gone straight on. Running down a flight that turns a corner
+    // round a building, a foot planned straight ahead came down on the roof
+    // beyond, 3 m up (Chris's recording, 2026-12-19).
+    const along: Way = way ?? ((d: number) => body.clone().addScaledVector(heading, d));
+    const dirAt = (d: number): THREE.Vector3 => {
+      const a = along(Math.max(0, d - 0.15));
+      const b = along(d + 0.15);
+      const v = new THREE.Vector3(b.x - a.x, 0, b.z - a.z);
+      return v.lengthSq() < 1e-8 ? heading.clone() : v.normalize();
+    };
     // On a flight of treads, on a floor that doesn't place feet itself, the
     // steps keep time with the treads: the stride becomes a whole number of
     // them (flightStride), so each foot comes down near the middle of one
@@ -194,14 +233,28 @@ export class Walker {
       // before, put a running foot down far in front and left the hips
       // trailing over the back foot.
       const timeLeft = swingingNow ? ((swing - local) * cycleLength) / Math.max(0.01, tune.speed) : 0;
-      const landing = body
-        .clone()
-        .addScaledVector(heading, tune.speed * timeLeft + (tune.stride * tune.duty - tune.hipLead) * (swingingNow ? 1 : 0))
-        .addScaledVector(right, (i === 0 ? -1 : 1) * BODY.hipHalf);
+      const aheadBy = tune.speed * timeLeft + (tune.stride * tune.duty - tune.hipLead) * (swingingNow ? 1 : 0);
+      // the way the body will be going there, and its right
+      const landDir = swingingNow ? dirAt(aheadBy) : heading;
+      const landRight = swingingNow ? new THREE.Vector3().crossVectors(landDir, UP).normalize() : right;
+      const landing = (swingingNow ? along(aheadBy).setY(body.y) : body.clone()).addScaledVector(landRight, (i === 0 ? -1 : 1) * BODY.hipHalf);
       // the foot on the outside of a bend goes down wider, to push off
       if (outward && plant > 0 && right.dot(outward) * (i === 0 ? -1 : 1) > 0) landing.addScaledVector(outward, plant);
       ground.keepIn?.(landing);
       landing.y = ground.height(landing.x, landing.z);
+      // Never a step onto floor more than STEP_MOST above or below the floor
+      // under the body (a roof beside a flight, a drop off an edge): the
+      // landing comes back toward the body until it is floor it could step
+      // onto, whatever put it there.
+      if (swingingNow && Math.abs(landing.y - body.y) > STEP_MOST) {
+        const from = body.clone().addScaledVector(landRight, (i === 0 ? -1 : 1) * BODY.hipHalf);
+        const far = landing.clone();
+        for (let k = 1; k <= 10; k++) {
+          landing.lerpVectors(far, from, k / 10);
+          landing.y = ground.height(landing.x, landing.z);
+          if (Math.abs(landing.y - body.y) <= STEP_MOST) break;
+        }
+      }
       if (ground.snap) ground.snap(landing, heading, this.feet[1 - i].at);
       else if (swingingNow) {
         // a floor that doesn't place feet itself: put the foot well on any
@@ -211,10 +264,10 @@ export class Walker {
         if (!wasSwinging) {
           // the other foot's floor: where it is coming down if it's in the air
           const other = this.feet[1 - i];
-          foot.nudge = placeFoot(ground.height, landing, heading, tune.stride, other.swinging ? other.target : other.at, tune.speed);
+          foot.nudge = placeFoot(ground.height, landing, landDir, tune.stride, other.swinging ? other.target : other.at, tune.speed);
         }
         else if (foot.nudge) {
-          landing.addScaledVector(heading, (foot.target.x - landing.x) * heading.x + (foot.target.z - landing.z) * heading.z);
+          landing.addScaledVector(landDir, (foot.target.x - landing.x) * landDir.x + (foot.target.z - landing.z) * landDir.z);
           ground.keepIn?.(landing);
           landing.y = ground.height(landing.x, landing.z);
         }
@@ -229,9 +282,9 @@ export class Walker {
         const u = local / swing;
         // where the body will be when this foot lands, so the loop (drawn
         // relative to the body) ends exactly on the landing spot
-        const bodyAtLanding = body.clone().addScaledVector(heading, tune.speed * timeLeft).setY(0);
+        const bodyAtLanding = along(tune.speed * timeLeft).setY(0);
         const toRel = landing.clone().setY(0).sub(bodyAtLanding);
-        swingLoop(u, foot, toRel, landing.y, heading, tune);
+        swingLoop(u, foot, toRel, landing.y, landDir, tune);
         foot.at.add(new THREE.Vector3(body.x, 0, body.z));
         foot.planted.copy(landing);
       } else {
@@ -322,9 +375,13 @@ export class Walker {
       // the first 40% of the swing; where it will come down counts more and
       // more all the way there
       ask(i, foot.at, pelvis, 1 - smooth(u / 0.4));
-      ask(i, foot.target, pelvis.clone().addScaledVector(heading, (1 - u) * swing * cycleLength), u);
+      ask(i, foot.target, along((1 - u) * swing * cycleLength).addScaledVector(heading, lead).setY(pelvis.y), u);
     });
-    pelvis.y = base - drop;
+    // never lower than DROP_MOST under where the floor line puts them: a foot
+    // further off than that is out of reach, the leg stopping short of it,
+    // rather than the hips sinking to the floor after it (a runner turning
+    // off a stair's foot sat down to 0.3 m, 2026-12-19)
+    pelvis.y = base - Math.min(drop, DROP_MOST);
     // The hips never rise faster than they can be pushed up: at most 1.2 m/s,
     // or twice as fast as the floor line climbs (a run up a flight), so a
     // leg letting go of a lower foot behind never throws them up at once.
@@ -348,7 +405,9 @@ export class Walker {
       const across = Math.hypot(dx, dz);
       if (across >= FOLD) return;
       const lowest = hip.y - Math.sqrt(FOLD * FOLD - across * across) - BODY.ankle;
-      if (foot.at.y > lowest) foot.at.y = lowest;
+      // but never into the floor under it: a foot pushed down there flicked
+      // through the step and back up
+      if (foot.at.y > lowest) foot.at.y = Math.max(lowest, ground.height(foot.at.x, foot.at.z));
     });
     return pelvis;
   }

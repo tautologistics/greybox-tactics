@@ -131,6 +131,18 @@ function treadY(map: GameMap, i: number, x: number, y: number): number {
  * two tiles up a stair came down a metre below the tread or above it.
  */
 export function footY(map: GameMap, layer: number, x: number, y: number, own: number): number {
+  // A unit up on a roof, a walkway or a building's stair whose foot reaches
+  // a tile that isn't part of that layer (the street at the foot of the
+  // flight, beside its landing) stands on that tile's own ground there. The
+  // layer's height is only where the layer is: a runner turning off a wall
+  // stair's foot had a foot sent 8.8 m up to the roof's height over the
+  // street (2026-12-19).
+  if (layer && map.roof && map.stair) {
+    const tx = Math.floor(x / 1000);
+    const ty = Math.floor(y / 1000);
+    const i = ty * map.w + tx;
+    if (tx >= 0 && ty >= 0 && tx < map.w && ty < map.h && !map.blocked[i] && map.roof[i] !== layer && !(map.stair[i] === layer && !map.roof[i])) return footY(map, 0, x, y, i);
+  }
   if (layer || !map.ground || !map.terrain) return standY(map, layer, x, y);
   [x, y] = footSpot(map, x, y, own);
   const i = Math.floor(y / 1000) * map.w + Math.floor(x / 1000);

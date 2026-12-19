@@ -65,6 +65,14 @@ export const TURNS = {
   /** Ticks a walker stands stepping round: 18 is 0.9 s, the lab's stop turn
    *  (three steps of 0.3 s). */
   stepRoundTicks: 18,
+  /** mm a tick: the most a person's velocity can swing round at a corner
+   *  that isn't rounded (on a stair, a landing or a deck, or where the next
+   *  stretch is): they slow for it so the change of velocity through it,
+   *  2 × speed × sin(half the turn), is no more than this. 125 is 2.5 m/s:
+   *  a right angle at 1.8 m/s, a turn of 130° at about a walk (Chris,
+   *  2026-12-19: a runner took a 127° corner at the foot of a stair at
+   *  3.7 m/s, which no body can, and its feet and hips were thrown about). */
+  cornerSwing: 125,
 };
 
 /** Body sizes (radius, mm) and speeds (mm per tick; 20 ticks a second): an agent's

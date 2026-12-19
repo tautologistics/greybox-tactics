@@ -349,14 +349,17 @@ export function turnReach(unit: Unit, cos: number): number {
   return cos >= 0 ? reach : idiv(reach * (100 * ONE + TURNS.shrink * cos), 100 * ONE);
 }
 
-/** Street level with no stairs or deck over it: where a corner can be cut
- *  without changing what level the route is on. */
+/** Street level with no stairs or deck over it, and not a stair's tread:
+ *  where a corner can be cut without changing what level the route is on.
+ *  (Until 2026-12-19 a wall stair's treads counted, so a route turning at the
+ *  corner of a flight that wraps round a building was rounded across the
+ *  building's roof, the runner drawn up on it for a moment.) */
 function plainGround(map: GameMap, x: number, y: number): boolean {
   const tx = tileOf(x);
   const ty = tileOf(y);
   if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) return false;
   const i = ty * map.w + tx;
-  return !(map.stair && map.stair[i]) && !(map.deck && map.deck[i]) && layerAt(map, x, y) === 0;
+  return !(map.stair && map.stair[i]) && !(map.deck && map.deck[i]) && !(map.level && map.level[i]) && layerAt(map, x, y) === 0;
 }
 
 /**
@@ -371,36 +374,30 @@ function plainGround(map: GameMap, x: number, y: number): boolean {
  * before and after the corner, so the unit leaves the straight and joins the
  * next one heading along it, without a kink at either end.
  */
-function roundCorner(
-  map: GameMap,
-  unit: Unit,
-  px: number,
-  py: number,
-  wx: number,
-  wy: number,
-  nx: number,
-  ny: number,
-  budget: number,
-): number {
+/** The curve a unit takes round the corner at waypoint W, between the
+ *  stretch in from P and the stretch out to N (see roundCorner), or null where
+ *  the corner isn't rounded: nearly straight, too sharp (TURNS.pivotOver), too
+ *  short a reach or radius, or no room at its middle for a body. */
+function cornerArc(map: GameMap, unit: Unit, px: number, py: number, wx: number, wy: number, nx: number, ny: number) {
   const ax = wx - px;
   const ay = wy - py;
   const bx = nx - wx;
   const by = ny - wy;
   const inLength = isqrt(ax * ax + ay * ay);
   const outLength = isqrt(bx * bx + by * by);
-  if (inLength === 0 || outLength === 0) return 0;
+  if (inLength === 0 || outLength === 0) return null;
   const [ix, iy] = normalize(ax, ay);
   const [ox, oy] = normalize(bx, by);
   const cos = idiv(ix * ox + iy * oy, ONE);
   const cross = idiv(ix * oy - iy * ox, ONE);
   // nearly straight on: nothing to round
-  if (Math.abs(cross) < 20 && cos > 0) return 0;
+  if (Math.abs(cross) < 20 && cos > 0) return null;
   // too sharp to curve round (TURNS.pivotOver): turned at the corner
-  if (cos < cosDegrees(TURNS.pivotOver)) return 0;
+  if (cos < cosDegrees(TURNS.pivotOver)) return null;
   // each corner may use up to half of the stretches either side of it, so
   // two curves never overlap
   const reach = Math.min(turnReach(unit, cos), idiv(inLength, 2), idiv(outLength, 2));
-  if (reach < 50) return 0;
+  if (reach < 50) return null;
   // where the curve leaves the way in (t1) and joins the way out (t2)
   const t1x = wx - idiv(ix * reach, ONE);
   const t1y = wy - idiv(iy * reach, ONE);
@@ -413,13 +410,71 @@ function roundCorner(
   const sx = -iy * side;
   const sy = ix * side;
   const radius = idiv(reach * (ONE + cos), Math.abs(cross));
-  if (radius < 20) return 0;
+  if (radius < 20) return null;
   const cx = t1x + idiv(sx * radius, ONE);
   const cy = t1y + idiv(sy * radius, ONE);
   // the middle of the curve, nearest the inside of the corner: if a body
   // there would touch a wall, there's no room to cut this corner at all
   const [mx, my] = normalize(wx - cx, wy - cy);
-  if (!circleFree(map, cx + idiv(mx * radius, ONE), cy + idiv(my * radius, ONE), unit.radius - 20)) return 0;
+  if (!circleFree(map, cx + idiv(mx * radius, ONE), cy + idiv(my * radius, ONE), unit.radius - 20)) return null;
+  return { ix, iy, ox, oy, t1x, t1y, t2x, t2y, cx, cy, radius, side };
+}
+
+/** Points (x, y pairs, mm) along the way a unit will go from where it stands,
+ *  about `cap` mm of it: its route's waypoints, each corner it will round
+ *  (cornerArc) drawn as its curve. Read only, for the drawn figure's feet to
+ *  plan along; the curve is the one the unit is given now, at its speed now. */
+export function routeAhead(map: GameMap, unit: Unit, cap: number): number[] {
+  const out = [unit.x, unit.y];
+  let x = unit.x;
+  let y = unit.y;
+  let total = 0;
+  const add = (ax: number, ay: number): void => {
+    total += dist(x, y, ax, ay);
+    out.push(ax, ay);
+    x = ax;
+    y = ay;
+  };
+  for (let i = unit.pathIdx; i + 1 < unit.path.length && total < cap; i += 2) {
+    const wx = unit.path[i];
+    const wy = unit.path[i + 1];
+    if (i + 3 < unit.path.length && plainGround(map, wx, wy) && plainGround(map, unit.path[i + 2], unit.path[i + 3])) {
+      const px = i >= 2 ? unit.path[i - 2] : unit.routeX;
+      const py = i >= 2 ? unit.path[i - 1] : unit.routeY;
+      const arc = cornerArc(map, unit, px, py, wx, wy, unit.path[i + 2], unit.path[i + 3]);
+      if (arc) {
+        // the curve from t1 to t2 in eight pieces, past where the unit is on it
+        const { t1x, t1y, t2x, t2y, cx, cy, radius } = arc;
+        const [chx, chy] = normalize(t2x - t1x, t2y - t1y);
+        const at = (unit.x - t1x) * chx + (unit.y - t1y) * chy;
+        for (let k = 0; k <= 8; k++) {
+          const [ux, uy] = normalize(t1x - cx + idiv((t2x - t1x) * k, 8), t1y - cy + idiv((t2y - t1y) * k, 8));
+          const sx = cx + idiv(ux * radius, ONE);
+          const sy = cy + idiv(uy * radius, ONE);
+          if (i > unit.pathIdx || (sx - t1x) * chx + (sy - t1y) * chy > at) add(sx, sy);
+        }
+        continue;
+      }
+    }
+    add(wx, wy);
+  }
+  return out;
+}
+
+function roundCorner(
+  map: GameMap,
+  unit: Unit,
+  px: number,
+  py: number,
+  wx: number,
+  wy: number,
+  nx: number,
+  ny: number,
+  budget: number,
+): number {
+  const arc = cornerArc(map, unit, px, py, wx, wy, nx, ny);
+  if (!arc) return 0;
+  const { ix, iy, ox, oy, t1x, t1y, t2x, t2y, cx, cy, radius, side } = arc;
   const before = idiv((t1x - unit.x) * ix + (t1y - unit.y) * iy, ONE);
   // come round: on along the next stretch (only checked once past where the
   // curve starts: far back on a stretch at a slant to the next, it can look
@@ -526,6 +581,50 @@ function groundToStop(unit: Unit, cap: number, map?: GameMap): number {
 }
 
 /**
+ * The fastest a unit may pass waypoint `i` (mm a tick), or Infinity: a corner
+ * that is not rounded (roundCorner rounds only on plain ground at both ends)
+ * is taken no faster than turns its velocity by TURNS.cornerSwing; one
+ * turning past TURNS.pivotOver is a sharp corner (sharpCornerAt) and is
+ * stopped on instead. The route finder's own short zigzags (a stretch under
+ * TURN_STRETCH) are not corners.
+ */
+function cornerSpeedAt(map: GameMap, unit: Unit, i: number): number {
+  if (i + 3 >= unit.path.length || holdLegAt(unit, i + 2) >= 0) return Infinity;
+  const wx = unit.path[i];
+  const wy = unit.path[i + 1];
+  const nx = unit.path[i + 2];
+  const ny = unit.path[i + 3];
+  if (plainGround(map, wx, wy) && plainGround(map, nx, ny)) return Infinity;
+  const px = i >= 2 ? unit.path[i - 2] : unit.routeX;
+  const py = i >= 2 ? unit.path[i - 1] : unit.routeY;
+  if ((wx === px && wy === py) || (wx === nx && wy === ny)) return Infinity;
+  if (dist(px, py, wx, wy) < TURN_STRETCH || dist(wx, wy, nx, ny) < TURN_STRETCH) return Infinity;
+  const [ix, iy] = normalize(wx - px, wy - py);
+  const [ox, oy] = normalize(nx - wx, ny - wy);
+  // sin(half the turn) = sqrt((1 - cos turn) / 2), scaled by ONE
+  const half = isqrt(((ONE - idiv(ix * ox + iy * oy, ONE)) * ONE) >> 1);
+  return half > 0 ? idiv(TURNS.cornerSwing * ONE, 2 * half) : Infinity;
+}
+
+/** The fastest a unit may go now and still slow, by `down` a tick, to each
+ *  unrounded corner's speed (cornerSpeedAt) by the time it gets there,
+ *  looking no further than `cap` mm. */
+function cornerCap(map: GameMap, unit: Unit, down: number, cap: number): number {
+  let x = unit.x;
+  let y = unit.y;
+  let total = 0;
+  let most = Infinity;
+  for (let i = unit.pathIdx; i + 1 < unit.path.length && total < cap; i += 2) {
+    total += dist(x, y, unit.path[i], unit.path[i + 1]);
+    const at = cornerSpeedAt(map, unit, i);
+    if (at !== Infinity) most = Math.min(most, isqrt(at * at + 2 * down * total));
+    x = unit.path[i];
+    y = unit.path[i + 1];
+  }
+  return most;
+}
+
+/**
  * This tick's speed: up toward `speed` by SPEED_RAMP.speedUp's rate, down by
  * slowDown's, and never faster than it can still stop in before the route's
  * end, a hold point or (given the map) a corner too sharp to round. It always
@@ -542,6 +641,8 @@ export function rampSpeed(unit: Unit, map?: GameMap): number {
     const stopIn = groundToStop(unit, idiv(want * want, 2 * down) + want, map);
     const k = idiv(isqrt(down * (down + 8 * stopIn)) - down, 2 * down);
     want = Math.min(want, Math.max(down, k * down));
+    // and slow enough for any corner ahead it can't round
+    if (map) want = Math.min(want, Math.max(down, cornerCap(map, unit, down, idiv(want * want, 2 * down) + want)));
   }
   const now = unit.nowSpeed;
   return now < want ? Math.min(want, now + up) : Math.max(want, now - down);
