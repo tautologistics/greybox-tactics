@@ -138,16 +138,28 @@ const BLINK_EVERY = 2;
 
 /** Proximity mines: the puck's size against the tripwire mine's box (it lies flat: 0.12 m
  *  across, 0.04 m tall), how far above the floor the ring lies (m), its pieces round, and its
- *  shimmer: how much its brightness wanders (0..1), how many patches run round it, and how
- *  fast they drift (turns a second). Chris (2026-12-19): "just kind of like a faint laser
- *  line that kind of fades in and out a little bit, kind of like a laser going through a
- *  little bit of smoke. Just something subtle." */
+ *  shimmer: the ring's brightness at its dimmest and brightest (it never goes out, so the ring
+ *  still reads as a ring), and how bright its patches are against the rest. Chris
+ *  (2026-12-19): "just kind of like a faint laser line that kind of fades in and out a little
+ *  bit, kind of like a laser going through a little bit of smoke. Just something subtle."
+ *  First tried between 65% and full of a 30% glow, slowly: Chris, "There's no shimmer or
+ *  variation. It's all just one semi-transparent red circle." */
 const PUCK_SCALE: [number, number, number] = [2, 0.5, 1];
 const RING_LIFT = 0.03;
-const RING_STEPS = 72;
-const SHIMMER = 0.35;
-const SHIMMER_PATCHES = 5;
-const SHIMMER_DRIFT = 0.04;
+const RING_STEPS = 96;
+const RING_GLOW = 0.55;
+const SHIMMER_LOW = 0.15;
+/** The patches: [how many round the ring, how fast they drift round (rad/s; negative the
+ *  other way), share of the pattern]. Three patterns at odd counts and speeds, so the patches
+ *  never line up or repeat. */
+const SHIMMER_WAVES: [number, number, number][] = [
+  [7, 0.55, 0.45],
+  [11, -0.8, 0.35],
+  [17, 1.3, 0.2],
+];
+/** The whole ring swells and dims a little this often (Hz), by this share. */
+const SWELL_HZ = 0.45;
+const SWELL = 0.2;
 
 /** A proximity mine being placed: where it would sit, and how near sets it off, mm. */
 export interface RingPreview {
@@ -178,15 +190,16 @@ function ringGeometry(radius: number): THREE.BufferGeometry {
   return geometry;
 }
 
-/** A ring's brightness round it at time `t` (s): patches drifting slowly round and swelling
- *  and fading in their own time, never below 1 - SHIMMER, seeded by `seed` so no two rings
- *  shimmer together. */
+/** A ring's brightness round it at time `t` (s), 0..1: patches like dust in a laser's light,
+ *  drifting round and changing as they go (SHIMMER_WAVES, sharpened so the bright ones stand
+ *  out), the whole ring swelling a little (SWELL), never below SHIMMER_LOW; `seed` keeps each
+ *  ring's own pattern. */
 export function ringShimmer(angle: number, t: number, seed: number): number {
-  const a = Math.sin(SHIMMER_PATCHES * angle + 2 * Math.PI * SHIMMER_DRIFT * t * 3 + seed);
-  const b = Math.sin((SHIMMER_PATCHES - 2) * angle - 2 * Math.PI * SHIMMER_DRIFT * t * 2 + seed * 1.7);
-  const swell = 0.5 + 0.5 * Math.sin(2 * Math.PI * 0.35 * t + seed * 2.3);
-  const haze = 0.5 + 0.5 * a * b;
-  return 1 - SHIMMER * (0.6 * haze + 0.4 * swell);
+  let wave = 0;
+  for (const [count, drift, share] of SHIMMER_WAVES) wave += share * (0.5 + 0.5 * Math.sin(count * angle + drift * t + seed * count));
+  const patch = wave * wave;
+  const swell = 1 - SWELL * (0.5 + 0.5 * Math.sin(2 * Math.PI * SWELL_HZ * t + seed * 2.3));
+  return (SHIMMER_LOW + (1 - SHIMMER_LOW) * patch) * swell;
 }
 
 /** A tripwire mine being placed: where it would sit, the way its line runs, and how long, mm. */
@@ -294,7 +307,7 @@ export class GrenadeView {
   ringPreview: RingPreview | null = null;
   /** Proximity mines' rings, made as needed and kept, each with the radius it was made at. */
   private rings: { mesh: THREE.Mesh; radius: number }[] = [];
-  private ringMaterial = new THREE.MeshBasicMaterial({ color: LASER_COLOUR, vertexColors: true, transparent: true, opacity: LASER_GLOW, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  private ringMaterial = new THREE.MeshBasicMaterial({ color: LASER_COLOUR, vertexColors: true, transparent: true, opacity: RING_GLOW, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   private puffs: THREE.InstancedMesh;
   private blastSprites: THREE.InstancedMesh;
   private blastAt = new Float32Array(BLASTS * 3);
@@ -368,7 +381,8 @@ export class GrenadeView {
     let trips = 0;
     let lasers = 0;
     let rings = 0;
-    const seconds = now / TICKS_PER_SECOND;
+    // the shimmer runs on the clock, not game time, so it moves while paused too
+    const seconds = performance.now() / 1000;
     for (const thrown of world.throws) {
       const charge = thrown.kind === CHARGE_TIMED || thrown.kind === CHARGE_REMOTE || thrown.kind === TRIPWIRE || thrown.kind === PROXIMITY;
       // a tripwire mine on a roof edge or deck rail stands on that level's floor
