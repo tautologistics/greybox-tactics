@@ -200,11 +200,10 @@ class LiveFigure extends Station {
   /** Where it last leaned out to fire from (m, along the ground), for how
    *  much longer (s), and how far out it is now. */
   private readonly leanNow = new THREE.Vector3();
-  /** The bend it is going round (1 / radius, m), eased, and the side the
-   *  bend's centre is on: what it banks into and plants its outside foot
+  /** The bend it is going round (1 / radius, m, positive with its centre on
+   *  the left), eased: what it banks into and plants its outside foot
    *  against, as the lab's Corners loop does. */
   private bend = 0;
-  private readonly inward = new THREE.Vector3();
   /** Its tilt into the bend, radians (easeBank). */
   private bank = 0;
   /** Set once it has died: its limp body, and where the unit lay when it fell. */
@@ -276,9 +275,13 @@ class LiveFigure extends Station {
       // the bend: how fast the heading turns over how fast it goes (turning
       // left about up is positive, the bend's centre then on its left)
       const swung = Math.atan2(was.z * this.heading.x - was.x * this.heading.z, was.dot(this.heading));
-      const bend = this.speed > STILL_BELOW ? Math.min(BEND_MAX, Math.abs(swung) / dt / this.speed) : 0;
+      // Signed (positive, its centre on the left) and eased as one number, so
+      // a bend to the left that turns into one to the right passes through
+      // straight, the body tipping over smoothly; kept as a size and a side,
+      // the side flipped at once and the hips and chest jumped half a metre
+      // sideways in a frame (2026-12-19).
+      const bend = this.speed > STILL_BELOW ? Math.sign(swung) * Math.min(BEND_MAX, Math.abs(swung) / dt / this.speed) : 0;
       this.bend += (bend - this.bend) * Math.min(1, dt * BEND_RATE);
-      if (Math.abs(swung) > 1e-5) this.inward.crossVectors(this.heading, UP).normalize().multiplyScalar(swung > 0 ? -1 : 1);
     }
     this.last.copy(drive.at);
     if (dt > 0) {
@@ -373,10 +376,13 @@ class LiveFigure extends Station {
     } else {
       // round a bend as the lab's Corners loop does: the outside foot set down
       // wider to push off, and the body tipped into it from the feet up
-      const plant = outsidePlantFor(tune.corners.plant, gait.speed, this.bend);
-      pelvis = this.walker.update(dt, at.clone(), heading, gait, ground, 0, plant > 0 ? this.inward.clone().negate() : undefined, plant);
+      // `left` points to the left of the way it faces; the bend and the tip
+      // into it are signed, positive to the left
+      const left = new THREE.Vector3().crossVectors(UP, heading).normalize();
+      const plant = outsidePlantFor(tune.corners.plant, gait.speed, Math.abs(this.bend));
+      pelvis = this.walker.update(dt, at.clone(), heading, gait, ground, 0, plant > 0 ? left.clone().multiplyScalar(-Math.sign(this.bend)) : undefined, plant);
       this.bank = easeBank(this.bank, g.lean, gait.speed, this.bend, dt, tune.corners);
-      pelvis.addScaledVector(this.inward, (pelvis.y - at.y) * Math.tan(this.bank));
+      pelvis.addScaledVector(left, (pelvis.y - at.y) * Math.tan(this.bank));
     }
     this.lastPelvis.copy(pelvis);
     const gun = this.gunId ? labGun(this.gunId) : null;
@@ -393,7 +399,7 @@ class LiveFigure extends Station {
     const right = new THREE.Vector3().crossVectors(body, UP).normalize();
     const lean = gun && aimFlat ? 0.04 * tune.shoot.lean + 0.02 * this.speed : g.lean * (0.04 + 0.035 * this.speed);
     // turning round, the turn's own lean and twist unless the gun is up
-    const [chest, head] = turned && !aimFlat ? [turned.chest.clone(), turned.head.clone()] : torso(pelvis, body, right, lean, this.bank * this.inward.dot(right));
+    const [chest, head] = turned && !aimFlat ? [turned.chest.clone(), turned.head.clone()] : torso(pelvis, body, right, lean, this.bank * new THREE.Vector3().crossVectors(UP, heading).normalize().dot(right));
     const base: PoseTargets = {
       pelvis,
       chest,

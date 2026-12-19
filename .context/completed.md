@@ -275,3 +275,4 @@
 - 2026-12-18 Feet centred on treads and steps from the floor's heights (play and lab Steps course); feet no longer a metre off a flight; steps as long as the Stride setting.
 - 2026-12-18 Stairs at the walk or run setting (sim unchanged); a running figure takes two half treads a step.
 - 2026-12-19 Record button (game top bar and lab bar): last 10 s of the stick figures to a file; tools/motion.ts finds faults and draws frames.
+- 2026-12-19 General motion rules (hip floor line, one reach rule, rise limit, fold limit, signed lean, hinge knees) and a motion audit test.

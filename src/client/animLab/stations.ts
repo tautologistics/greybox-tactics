@@ -441,10 +441,9 @@ export interface Pace {
 export class LoopStation extends Station {
   protected distance = 0;
   protected readonly walker: Walker;
-  /** Current side tilt into a bend, radians; eases toward the target. */
+  /** Current side tilt into a bend, radians, positive to the left; eases
+   *  toward the target. */
   private bank = 0;
-  /** Toward the centre of the last bend, so the tilt can ease out after it. */
-  private readonly inward = new THREE.Vector3();
 
   protected track: LoopPath;
   /** How far the body is off the path (metres, flat), e.g. coming out of a
@@ -520,15 +519,18 @@ export class LoopStation extends Station {
     const plant = outsidePlantFor(this.outsidePlant(labTune), gait.speed, turn);
     const pelvis = this.walker.update(dt, pos, heading, gait, this.ground, pace.lead, plant > 0 ? inward.clone().negate() : undefined, plant);
     const right = new THREE.Vector3().crossVectors(heading, UP).normalize();
-    // tip into the bend (easeBank)
-    this.bank = easeBank(this.bank, tune.lean, gait.speed, turn, dt, labTune.corners);
+    // tip into the bend (easeBank), signed: positive to the left, so a bend
+    // one way that turns into one the other way passes upright between them
+    // (kept as a size and a side, the side flipped at once and the hips and
+    // chest jumped sideways in a frame; 2026-12-19)
+    const left = new THREE.Vector3().crossVectors(UP, heading).normalize();
+    const signed = inward.dot(left) < 0 ? -turn : turn;
+    this.bank = easeBank(this.bank, tune.lean, gait.speed, signed, dt, labTune.corners);
     const bank = this.bank;
-    // `inward` is zero on straights, so the side to tip to is kept from the bend
-    if (turn > 0) this.inward.copy(inward);
-    pelvis.addScaledVector(this.inward, (pelvis.y - pos.y) * Math.tan(bank));
+    pelvis.addScaledVector(left, (pelvis.y - pos.y) * Math.tan(bank));
     // lean forward into speed
     const forward = tune.lean * (0.04 + 0.035 * gait.speed + pace.lean);
-    const sideways = this.inward.dot(right) < 0 ? -bank : bank;
+    const sideways = -bank;
     const [chest, head] = torso(pelvis, heading, right, forward, sideways);
     const [handL, handR] = swingingHands(chest, right, heading, this.walker.phase, gait.duty, tune, this.running ? 1 : 0);
     return {

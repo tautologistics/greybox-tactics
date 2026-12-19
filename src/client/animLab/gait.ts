@@ -90,6 +90,9 @@ interface Foot {
   nudge: number;
 }
 
+/** Least distance (m) a swinging ankle comes to its hip. */
+const FOLD = 0.36;
+
 /** How far the heel has come up by the moment the foot leaves the ground. */
 const TOE_OFF = 0.5;
 /** Share of the stance, from its end, over which the heel peels up. */
@@ -104,6 +107,9 @@ export class Walker {
   /** The floor the body was last carried from: between the floors the feet
    *  stand on (see update). */
   bodyFloor = 0;
+  /** The hips' height and the floor line last frame, for how fast they rise. */
+  private lastHips = -Infinity;
+  private lastFloor = 0;
   readonly feet: [Foot, Foot];
 
   constructor(start: THREE.Vector3, heading: THREE.Vector3) {
@@ -263,63 +269,86 @@ export class Walker {
     let support = 0;
     for (const foot of this.feet) if (!foot.swinging) support = Math.max(support, Math.sin(Math.PI * foot.stance));
     const rise = tune.duty >= 0.5 ? support : 1 - support;
-    // The floor the body is carried from comes from the feet, not from the
-    // ground under the hips: halfway between the floors they stand on, a
-    // swinging foot's moving steadily from the floor it left to the one it
-    // will land on as it swings (never its height in the air). On stairs the
-    // hips then rise and sink a tread a step with the feet, without jumping
-    // at each footfall. Taken from the ground under the hips, the feet could
-    // drift a tread out of step with it over a few laps, and the hips were
-    // then carried from the tread behind and squatted far down.
-    const standsOn = (foot: Foot, i: number): number => (foot.swinging ? foot.fromFloor + (foot.target.y - foot.fromFloor) * this.swingShare(i, tune) : foot.planted.y);
-    const floor = (standsOn(this.feet[0], 0) + standsOn(this.feet[1], 1)) / 2;
+    // The floor the body is carried from comes from the floors the feet
+    // stand on, not from the ground under the hips: it moves steadily from
+    // the floor under one foot, as that foot passes mid-stance, to the floor
+    // the other foot stands on (or will come down on) at its own mid-stance,
+    // half a cycle later, and so on, a straight line from each foothold to the
+    // next. So the hips rise or sink with the floors the feet stand on, at an
+    // even pace through every step, walking or running (a run's flight
+    // included): on stairs a tread a step, never at once at a footfall or a
+    // lift-off. (Until 2026-12-19 it was halfway between the floors under the
+    // two feet, a swinging foot's moving from the floor it left to the one it
+    // lands on; with the reach limits below switching on and off at set
+    // moments, walking up the stairs the hips jumped 0.3 m in a tenth of a
+    // second at each lift-off.)
+    const floorOf = (foot: Foot, ahead: boolean): number => (foot.swinging ? (ahead ? foot.target.y : foot.fromFloor) : foot.planted.y);
+    let floor: number;
+    if (tune.speed <= 0.01) floor = (this.feet[0].planted.y + this.feet[1].planted.y) / 2;
+    else {
+      const mid = 1 - tune.duty / 2;
+      const since = [0, 1].map((i) => (((this.phase + i * 0.5 - mid) % 1) + 1) % 1);
+      const last = since[0] <= since[1] ? 0 : 1;
+      const share = Math.min(1, since[last] / 0.5);
+      floor = floorOf(this.feet[last], false) + (floorOf(this.feet[1 - last], true) - floorOf(this.feet[last], false)) * share;
+    }
     this.bodyFloor = floor;
     const pelvis = body.clone().addScaledVector(heading, lead);
     pelvis.y = floor + BODY.stand - tune.crouch + tune.bob * (2 * rise - 1);
-    // Never higher than the legs reach: each foot on the ground, or coming
-    // down onto it, must be within reach of its hip, so the hips drop a little
-    // while the feet are far apart (a walk's lowest point is with both down).
+    // Never higher than the legs reach. Each foot asks the hips to be low
+    // enough for its leg to reach it: a foot on the ground fully, from where
+    // it is; a swinging foot from where it is, letting go over the first 40%
+    // of the swing, and from where it will come down and where the hips will
+    // be then, counting for its share of the swing done, so the hips go down
+    // a step at an even pace and come down ahead of a long or lower step. No
+    // ask starts or stops at once, so the hips never jump. This one rule took
+    // the place of three (2026-12-19): stepping down, coming down on the
+    // level, and a trailing foot climbing a flight, each switched on at its
+    // own set moment.
     const leg = (BODY.thigh + BODY.shin) * 0.97;
+    const base = pelvis.y;
+    let drop = 0;
+    const ask = (i: number, to: THREE.Vector3, hipAt: THREE.Vector3, share: number): void => {
+      if (share <= 0) return;
+      const hip = hipAt.clone().addScaledVector(right, (i === 0 ? -1 : 1) * BODY.hipHalf);
+      const apart = Math.hypot(to.x - hip.x, to.z - hip.z);
+      const reach = to.y + BODY.ankle + Math.sqrt(Math.max(0, leg * leg - apart * apart));
+      drop = Math.max(drop, share * Math.max(0, base - reach));
+    };
     this.feet.forEach((foot, i) => {
-      // Stepping down, the leg standing on the higher tread bends to lower
-      // the body before the swinging foot touches, as people do going down
-      // stairs: ease the hips down over the second half of that swing to where
-      // the leg will reach the lower tread from where the hips will be then.
-      // Left to the rule below (from 0.6 of the swing, from the foot's place
-      // that moment) the hips dropped late and quickly and the springs left
-      // the landing foot hanging short of the tread.
-      if (foot.swinging && foot.target.y < foot.fromFloor - 0.01) {
-        const share = this.swingShare(i, tune);
-        const ahead = (1 - share) * swing * cycleLength;
-        const hipThen = pelvis.clone().addScaledVector(heading, ahead).addScaledVector(right, (i === 0 ? -1 : 1) * BODY.hipHalf);
-        const apart = Math.hypot(foot.target.x - hipThen.x, foot.target.z - hipThen.z);
-        const reach = foot.target.y + BODY.ankle + Math.sqrt(Math.max(0, leg * leg - apart * apart));
-        pelvis.y -= smooth((share - 0.35) / 0.5) * Math.max(0, pelvis.y - reach);
-        return;
-      }
-      // Coming down on level ground, likewise ease the hips down ahead of
-      // time to where the leg will reach its landing spot from where the hips
-      // will be then. Capped only from the foot's place each moment (below),
-      // the hips sprang down too late, and with the hips riding high on a
-      // long running stride (Chris, 2026-12-16) the landing foot hung a few cm
-      // short of the ground.
-      if (foot.swinging && Math.abs(foot.target.y - foot.fromFloor) <= 0.01) {
-        const share = this.swingShare(i, tune);
-        if (share > 0.4) {
-          const ahead = (1 - share) * swing * cycleLength;
-          const hipThen = pelvis.clone().addScaledVector(heading, ahead).addScaledVector(right, (i === 0 ? -1 : 1) * BODY.hipHalf);
-          const apart = Math.hypot(foot.target.x - hipThen.x, foot.target.z - hipThen.z);
-          const reach = foot.target.y + BODY.ankle + Math.sqrt(Math.max(0, leg * leg - apart * apart));
-          pelvis.y -= smooth((share - 0.4) / 0.5) * Math.max(0, pelvis.y - reach);
-        }
-      }
-      // Early in a swing the foot is in the air and free, except climbing:
-      // the trailing foot leaves the lower tread just as the hips go up the
-      // flight, so it still has to be reached (on a tall step it wasn't).
-      if (foot.swinging && this.swingShare(i, tune) < 0.6 && foot.target.y <= foot.fromFloor + 0.01) return;
+      if (!foot.swinging || tune.speed <= 0.01) return ask(i, foot.at, pelvis, 1);
+      const u = this.swingShare(i, tune);
+      // just off the ground it is still reached where it is, letting go over
+      // the first 40% of the swing; where it will come down counts more and
+      // more all the way there
+      ask(i, foot.at, pelvis, 1 - smooth(u / 0.4));
+      ask(i, foot.target, pelvis.clone().addScaledVector(heading, (1 - u) * swing * cycleLength), u);
+    });
+    pelvis.y = base - drop;
+    // The hips never rise faster than they can be pushed up: at most 1.2 m/s,
+    // or twice as fast as the floor line climbs (a run up a flight), so a
+    // leg letting go of a lower foot behind never throws them up at once.
+    // (They may go down as fast as a leg needs to reach; rising slower never
+    // leaves a foot out of reach.) A jump of over half a metre, a body put
+    // somewhere else, is taken at once.
+    const climb = Math.abs(floor - this.lastFloor) / Math.max(dt, 1e-4);
+    const most = Math.max(1.2, 2 * climb) * dt;
+    if (pelvis.y > this.lastHips + most && pelvis.y - this.lastHips < 0.5 && dt > 0) pelvis.y = this.lastHips + most;
+    this.lastHips = pelvis.y;
+    this.lastFloor = floor;
+    // A swinging foot never comes up closer to its hip than FOLD: at the
+    // knee's fold limit the leg has nowhere to go, and a foot carried up past
+    // it (a high step at a run, the hips not yet risen) swung the knee round
+    // over the top in a frame or two. It is held down instead, under the hip.
+    this.feet.forEach((foot, i) => {
+      if (!foot.swinging) return;
       const hip = pelvis.clone().addScaledVector(right, (i === 0 ? -1 : 1) * BODY.hipHalf);
-      const apart = Math.hypot(foot.at.x - hip.x, foot.at.z - hip.z);
-      pelvis.y = Math.min(pelvis.y, foot.at.y + BODY.ankle + Math.sqrt(Math.max(0, leg * leg - apart * apart)));
+      const dx = foot.at.x - hip.x;
+      const dz = foot.at.z - hip.z;
+      const across = Math.hypot(dx, dz);
+      if (across >= FOLD) return;
+      const lowest = hip.y - Math.sqrt(FOLD * FOLD - across * across) - BODY.ankle;
+      if (foot.at.y > lowest) foot.at.y = lowest;
     });
     return pelvis;
   }

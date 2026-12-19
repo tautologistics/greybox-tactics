@@ -1176,3 +1176,28 @@ pages declare the `downloads` capability and save through the host (plain
 .json, the host takes no .gz); some Android apps answer host_unavailable, and
 the toast says to open the page in a browser. The demo site downloads .json.gz. Rules chapter 7;
 test/motionRecorder.test.ts.
+
+## 2026-12-19 Motion: general rules for hips, lean and knees, and a motion audit
+Chris, approving the stair-run fix: "solid approaches and generalized approaches
+... not one-off little fixes ... a very sound and solid approach that works for
+99.9% of the cases". Recorded walks and runs (public stair, city, lab) with the
+recorder and sorted faults by cause, then fixed causes, not cases:
+- Hip floor: a straight line from each foot's floor at mid-stance to the next
+  foot's (where it lands), not the average of the two feet's floors.
+- Reach limit: one continuous rule (planted full; swinging lets go of where it
+  is over 40% of the swing, asks for where it lands in proportion to the swing
+  done), replacing three special cases switched on at set moments.
+- Hips rise at most 1.2 m/s or twice the floor line's climb; swinging ankle never
+  within 0.36 m of its hip (FOLD).
+- Lean into bends kept signed (left positive), in play and the lab: the side used
+  to flip at once when a bend changed direction (hips and chest jumped 0.5 m).
+- Knee: a hinge across the hips (bend direction = right x leg line), not a pole
+  point that could fall on the leg's line.
+test/motionAudit.test.ts runs the scenarios on every build with limits on each
+fault's total time. Before/after (fault seconds): stair walk hips jumping 1.83 to
+0.07; city run flung joints 0.77 (worst 50 m/s) to 0.13 (22), legs short 2.23 to
+0.95; stair run legs short 0.80 to 0.28; lab hips jumping 0.83 to 0.25, flung
+0.45 to 0.17. Left: running up the stairs at full speed still flings feet and
+knees at about 1 s per 13 s (0.6 m steps at 4.4 a second).
+Tried and dropped: lifting a planted foot once its leg is stretched (made city
+runs much worse).

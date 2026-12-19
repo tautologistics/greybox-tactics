@@ -312,11 +312,22 @@ export class Figure {
     const shoulderR = t.chest.clone().addScaledVector(right, BODY.shoulderHalf);
     const ankleL = t.footL.clone().add(new THREE.Vector3(0, BODY.ankle, 0));
     const ankleR = t.footR.clone().add(new THREE.Vector3(0, BODY.ankle, 0));
-    const kneePole = (hip: THREE.Vector3): THREE.Vector3 => hip.clone().addScaledVector(t.facing, 1).add(new THREE.Vector3(0, -0.3, 0));
+    // The knee is a hinge across the body: it bends in the plane of the leg
+    // square to the hips' side-to-side axis, forward of the leg's line (with
+    // the leg hanging, straight ahead; with the foot raised in front, up; with
+    // the heel kicked up behind, down). Steered toward a point ahead of and
+    // below the hip instead, the knee had no direction when the ankle came
+    // to lie on the line to that point (a foot set high on a step ahead) and
+    // flipped across in a frame (2026-12-19).
+    const kneePole = (hip: THREE.Vector3, ankle: THREE.Vector3): THREE.Vector3 => {
+      const along = ankle.clone().sub(hip);
+      if (along.lengthSq() < 1e-9) return hip.clone().addScaledVector(t.facing, 1);
+      return hip.clone().add(new THREE.Vector3().crossVectors(right, along.normalize()));
+    };
     const elbowPole = (shoulder: THREE.Vector3, side: number): THREE.Vector3 =>
       shoulder.clone().addScaledVector(t.facing, -0.6).addScaledVector(right, 0.4 * side).add(new THREE.Vector3(0, -0.5, 0));
-    const poleKL = t.kneePoleL ?? kneePole(hipL);
-    const poleKR = t.kneePoleR ?? kneePole(hipR);
+    const poleKL = t.kneePoleL ?? kneePole(hipL, ankleL);
+    const poleKR = t.kneePoleR ?? kneePole(hipR, ankleR);
     const [kneeL, footEndL] = solveTwoBone(hipL, ankleL, poleKL, BODY.thigh, BODY.shin, kneeLimit);
     const [kneeR, footEndR] = solveTwoBone(hipR, ankleR, poleKR, BODY.thigh, BODY.shin, kneeLimit);
     let handL = t.handL;

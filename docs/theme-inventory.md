@@ -178,9 +178,9 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `CAR_COLOURS` | themes/starter/look/vehicles.ts | 10 fields | 22 | theme |
 | `TRAIN_COLOURS` | themes/starter/look/vehicles.ts | 6 fields | 6 | theme |
 
-## Hard-coded and fixed values in the rules book: 347 marks
+## Hard-coded and fixed values in the rules book: 348 marks
 
-287 theme, 60 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
+288 theme, 60 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
 
 | Chapter | Line | Mark | Names | Where | Rule (start of sentence) | Tag |
 |---|---|---|---|---|---|---|
@@ -509,6 +509,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 07-play | 378 | fixed | `UNDERHAND.speed`, `UNDERHAND.angle` | - | Overhand, it leaves the hand at Throw speed (10 m/s) and Throw angle (30° above level); underhand, the hand swings back low past the hip as the hip... | theme |
 | 07-play | 390 | hard-coded | `CENTRE_UP_TO` | - | A patch 0.75 m deep or less between two edges (a tread, a step; | theme |
 | 07-play | 394 | hard-coded | `FLIGHT_LOOK` | - | On a flight of treads (short patches within 1.6 m ahead, | theme |
+| 07-play | 394 | hard-coded | `FOLD` | src/client/animLab/gait.ts | A swinging ankle never comes closer to its hip than 0.36 m ( | theme |
 | 07-play | 442 | hard-coded | `MAX_LIVE` | src/client/view/liveFigures.ts | With Settings' Animated figures on (`settings.animFigures`, default on), the living people nearest the point the camera looks at are drawn as the a... | engine |
 | 07-play | 442 | hard-coded | `MAX_BODIES` | - | With Settings' Animated figures on (`settings.animFigures`, default on), the living people nearest the point the camera looks at are drawn as the a... | engine |
 | 07-play | 447 | fixed | `STEP_ROUND_EASE` | - | When the turn ends it eases back into the walk or run (the Shuttle's ease, 0.35 s at the default; 0.15 s after a stop turn, | theme |

@@ -112,7 +112,8 @@ export function findFaults(data: MotionFile): Finding[] {
         }
         // hips over the higher foot: a figure standing has them about 0.9 m up
         const pelvis = at(fig.p, J.pelvis);
-        const over = pelvis[1] - Math.max(fig.feet[1], fig.feet[8]) / 1000;
+        // (the floor under the feet: a swinging foot's own height is not where it stands)
+        const over = pelvis[1] - Math.max(fig.floor[0], fig.floor[1]) / 1000;
         mark(fig.id, 'hips sunk: m less than 0.55 m over the higher foot', t, 0.55 - over, over < 0.55);
       }
       const before = last.get(fig.id);
