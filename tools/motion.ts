@@ -79,7 +79,7 @@ export function findFaults(data: MotionFile): Finding[] {
       }
     }
   };
-  const last = new Map<string, { t: number; p: number[] }>();
+  const last = new Map<string, { t: number; p: number[]; feet?: number[] }>();
   for (const frame of data.frames) {
     for (const fig of frame.figs) {
       const t = frame.t;
@@ -137,8 +137,22 @@ export function findFaults(data: MotionFile): Finding[] {
           }
         }
         mark(fig.id, `joint flung (m/s; fastest ${which})`, t, fastest, fastest > 14);
+        // a foot lifting while still ahead of the hips, along the way they
+        // go: the legs out in front of the body (Chris's recording of the
+        // lab's Steps, 2026-12-20); a steady stride lifts a foot well behind
+        const mx = fig.p[J.pelvis * 3] - before.p[J.pelvis * 3];
+        const mz = fig.p[J.pelvis * 3 + 2] - before.p[J.pelvis * 3 + 2];
+        const moved = Math.hypot(mx, mz);
+        if (fig.feet && before.feet && moved / 1000 / dt > 0.3) {
+          for (let k = 0; k < 2; k++) {
+            if (!(fig.feet[k * 7 + 6] === 1 && before.feet[k * 7 + 6] !== 1)) continue;
+            const ankle = k ? J.ankleR : J.ankleL;
+            const ahead = ((before.p[ankle * 3] - before.p[J.pelvis * 3]) * mx + (before.p[ankle * 3 + 2] - before.p[J.pelvis * 3 + 2]) * mz) / moved / 1000;
+            mark(fig.id, `${k ? 'right' : 'left'} foot lifted ahead of the hips (m)`, t, ahead, ahead > 0.05);
+          }
+        }
       }
-      last.set(fig.id, { t, p: fig.p });
+      last.set(fig.id, { t, p: fig.p, feet: fig.feet });
     }
   }
   out.push(...open.values());

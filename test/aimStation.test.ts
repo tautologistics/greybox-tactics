@@ -33,3 +33,21 @@ describe('aim station', () => {
     expect(slowest).toBeCloseTo((AIM.backpedal * TICK_HZ) / 1000, 1);
   });
 });
+
+describe('aim station hips', () => {
+  it('turn the short way: never more than HIP_TURN a frame, and no full turns round the loop', () => {
+    const st = new AimStation(new THREE.Vector3());
+    const tune = freshTune();
+    let last: number | null = null;
+    let total = 0;
+    for (let i = 0; i < 60 * 30; i++) {
+      st.update(1 / 60, tune);
+      const f = st.aimed!.facing;
+      const a = Math.atan2(f.x, f.z);
+      if (last !== null && i > 300) total += Math.abs(Math.atan2(Math.sin(a - last), Math.cos(a - last)));
+      last = a;
+    }
+    // until 2026-12-20 the hips wound on past straight behind and spun back: 1674° in 30 s
+    expect((total * 180) / Math.PI).toBeLessThan(900);
+  });
+});

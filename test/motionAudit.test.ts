@@ -174,6 +174,7 @@ describe('motion audit', () => {
   const FLUNG = 'joint flung';
   const HIGH = 'swinging foot high (m above the floor)';
   const FOLDED = 'planted leg folded (m hip to ankle, under 0.45)';
+  const LIFTED = 'foot lifted ahead of the hips (m)';
   // seconds of each fault over the whole recording (figures added together)
   it('walking up and down a public stair: no hips jumping at each step, legs reaching', () => {
     // until 2026-12-19 the hips jumped up at every step: 1.8 s over the climb
@@ -211,5 +212,8 @@ describe('motion audit', () => {
     expect(time('lab', JUMP)).toBeLessThan(0.45);
     expect(time('lab', FLUNG)).toBeLessThan(0.3);
     expect(time('lab', SHORT)).toBeLessThan(0.6);
+    // until 2026-12-20 a foot coming down the Steps lifted again still 0.3 m
+    // in front of the hips, the legs out ahead of the body all the way down
+    expect(worst('lab', LIFTED)).toBeLessThan(0.1);
   });
 });

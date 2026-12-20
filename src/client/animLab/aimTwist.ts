@@ -12,10 +12,8 @@ import { AIM } from '#theme/content/combat.ts';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
-/** How fast the hips turn toward or away from where the gun points (rad/s), and how far
- *  past straight behind the gun may swing before the hips go round the other way (rad). */
+/** How fast the hips turn toward or away from where the gun points (rad/s). */
 export const HIP_TURN = 6;
-export const HIP_KEEP = Math.PI / 6;
 
 /** The angle (rad) to turn `a` by about UP (applyAxisAngle) to point along `b`, -pi to pi. */
 export function turnTo(a: THREE.Vector3, b: THREE.Vector3): number {
@@ -40,12 +38,22 @@ export function hipTurn(travel: THREE.Vector3, torsoWant: THREE.Vector3, hipOff:
   const twist = twistLimit();
   let off = 0;
   if (aiming) {
-    let want = turnTo(travel, torsoWant);
-    // past straight behind, keep turning the side the hips already turn
-    if (hipOff !== 0 && Math.sign(want) !== Math.sign(hipOff) && Math.abs(want) > Math.PI - HIP_KEEP) want += 2 * Math.PI * Math.sign(hipOff);
+    const want = turnTo(travel, torsoWant);
     off = Math.sign(want) * Math.max(0, ((Math.abs(want) - twist) * Math.PI) / (Math.PI - twist));
   }
-  return hipOff + Math.max(-HIP_TURN * dt, Math.min(HIP_TURN * dt, off - hipOff));
+  // The hips always turn the short way round to where they are wanted. With
+  // the gun straight behind, wanted half a turn either side is the same way
+  // to face: as the gun swung past behind the hips used to wind on round the
+  // way they were going, and then, a little past it, spin most of a turn
+  // back through the front, where a small turn the other way and the chest's
+  // own twist were all it needed (Chris's recording, 2026-12-20).
+  const step = Math.max(-HIP_TURN * dt, Math.min(HIP_TURN * dt, wrap(off - hipOff)));
+  return wrap(hipOff + step);
+}
+
+/** An angle brought into -pi to pi. */
+function wrap(a: number): number {
+  return Math.atan2(Math.sin(a), Math.cos(a));
 }
 
 /** Turn `chest` (in place) back to within the twist limit of the hips' `heading`. */

@@ -10,6 +10,28 @@ import * as THREE from 'three';
 import { BODY, FOOT, footPoint } from './figure.ts';
 import { flightStride, placeFoot } from './footing.ts';
 
+/** The hips over the feet (Walker.update): how long (s) the planted feet's
+ *  place is averaged over, how far on of the hips it may lie before the hips
+ *  follow it, and the most they are carried on after it (m). */
+const SUPPORT_EASE = 0.5;
+const SUPPORT_SLACK = 0.1;
+const SUPPORT_MOST = 0.35;
+
+/** The whole foot (heel to toe, going `way`) on floor of one height at `at`:
+ *  a swinging foot follows the body round a bend only while it stays so, and
+ *  is never slid off the step it was set on (2026-12-20). */
+function wholeOn(ground: Ground, at: THREE.Vector3, way: THREE.Vector3): boolean {
+  for (const s of [-FOOT.heel, FOOT.toe]) if (Math.abs(ground.height(at.x + way.x * s, at.z + way.z * s) - at.y) > 1e-3) return false;
+  return true;
+}
+
+/** Share of a steady stride's trail (how far behind the hips a foot is as it
+ *  lifts) the hips must be past a planted foot before it may lift (update). */
+const LIFT_PAST = 0.5;
+/** The shortest time, in seconds, a foot's swing may take however far the
+ *  step cycle is hurried (catching up with the body). */
+const SWING_LEAST = 0.15;
+
 /** The floor a walker treads on. */
 export interface Ground {
   /** Floor height at a point. */
@@ -135,6 +157,9 @@ export class Walker {
   bodyFloor = 0;
   /** The hips' height and the floor line last frame, for how fast they rise. */
   private lastHips = -Infinity;
+  /** How far on (m, along the way it goes) the planted feet have lately been
+   *  from the body, averaged over about a step (SUPPORT_EASE). */
+  private support = 0;
   private lastFloor = 0;
   readonly feet: [Foot, Foot];
 
@@ -183,6 +208,7 @@ export class Walker {
       if (onFlight !== undefined) tune = { ...tune, stride: onFlight };
     }
     const cycleLength = Math.max(0.2, tune.stride * 2);
+    const phaseBefore = this.phase;
     this.phase += (tune.speed * dt) / cycleLength;
     const right = new THREE.Vector3().crossVectors(heading, UP).normalize();
     const swing = 1 - tune.duty;
@@ -221,6 +247,47 @@ export class Walker {
         // shorter stride began as the figure set off down it)
         if (need > share) this.phase += Math.min((need - share) * tune.duty, (2 * tune.speed * dt) / cycleLength);
       });
+    }
+    // However the cycle is hurried, a swing never takes less than SWING_LEAST:
+    // the cycle runs no faster than a swing's share of it per SWING_LEAST. A
+    // foot held down under the body (below) left the catch-up wanting the
+    // other foot's whole stance at once, and on the Steps' short strides the
+    // next swing was thrown through in four frames, landing a tread ahead
+    // before the body or the leg could get there (2026-12-20).
+    this.phase = Math.min(this.phase, phaseBefore + Math.max((tune.speed * dt) / cycleLength, (swing * dt) / SWING_LEAST));
+    // The body over its feet: a planted foot doesn't leave the ground until the
+    // hips have gone past it by LIFT_PAST of the way a steady stride's foot is
+    // behind them when it lifts (duty x stride + hip lead). The step cycle
+    // waits for the body instead, both feet down, and the foot in the air
+    // lands later, nearer under the body. A foot set down further on than the
+    // stride planned (moved onto a tread's middle, or never onto the other
+    // foot's tread) is so kept under the body: walking down short steps every
+    // foot landed a tread ahead and lifted again still 0.3 m in front of the
+    // hips, the legs out ahead of the body the whole way down (Chris's
+    // recording, 2026-12-20). The rule holds wherever the foot came down.
+    if (tune.speed > 0.01 && !ground.snap) {
+      const trail = Math.max(0.05, tune.stride * tune.duty + tune.hipLead);
+      for (let i = 0; i < 2; i++) {
+        const foot = this.feet[i];
+        if (foot.swinging) continue;
+        const before = (((phaseBefore + i * 0.5) % 1) + 1) % 1;
+        const now = (((this.phase + i * 0.5) % 1) + 1) % 1;
+        // about to lift this frame: its cycle came round past 1 into the swing
+        if (!(now < before && now < swing)) continue;
+        const behind = -((foot.planted.x - body.x) * go.x + (foot.planted.z - body.z) * go.z);
+        // never while the other foot, planted, is already left further behind than
+        // a steady stride leaves one (the body turned back over its feet): that
+        // foot has to go first, and holding this one only stretched it (2026-12-20)
+        const other = this.feet[1 - i];
+        const otherBehind = -((other.planted.x - body.x) * go.x + (other.planted.z - body.z) * go.z);
+        if (!other.swinging && otherBehind > trail) continue;
+        if (behind >= LIFT_PAST * trail) continue;
+        // and never by taking back the other foot's landing: a foot just set
+        // down would lift again, from wherever it stood
+        const otherNow = (((this.phase + (1 - i) * 0.5) % 1) + 1) % 1;
+        if (!other.swinging && otherNow - (now + 1e-6) < swing) continue;
+        this.phase -= now + 1e-6;
+      }
     }
     for (let i = 0; i < 2; i++) {
       const foot = this.feet[i];
@@ -286,7 +353,7 @@ export class Walker {
       // sideways round a bend at the same floor height: switching to another
       // tread mid-swing made the foot sink into a step and pop up onto it.
       if (swingingNow && !wasSwinging) foot.target.copy(landing);
-      else if (swingingNow && Math.abs(landing.y - foot.target.y) < 1e-6) foot.target.copy(landing);
+      else if (swingingNow && Math.abs(landing.y - foot.target.y) < 1e-6 && wholeOn(ground, landing, landDir)) foot.target.copy(landing);
       if (swingingNow) landing.copy(foot.target);
       if (swingingNow) {
         const u = local / swing;
@@ -356,7 +423,24 @@ export class Walker {
       floor = floorOf(this.feet[last], false) + (floorOf(this.feet[1 - last], true) - floorOf(this.feet[last], false)) * share;
     }
     this.bodyFloor = floor;
-    const pelvis = body.clone().addScaledVector(go, lead);
+    // The hips over the feet: averaged over about a step, the planted feet sit
+    // under the hips (on the level, within a few centimetres). When they have
+    // lately been further on than SUPPORT_SLACK (each foot set down a tread on
+    // from the plan going down steps, where only the treads' middles will
+    // take it), the hips are carried on toward them by the difference, up to
+    // SUPPORT_MOST, so the body stays over what holds it up rather than the
+    // legs reaching out ahead of it (Chris's recording, 2026-12-20: "Legs get
+    // way out ahead of the hips/body").
+    let planted = 0;
+    let feetOn = 0;
+    for (const foot of this.feet) {
+      if (foot.swinging) continue;
+      planted += (foot.at.x - body.x) * go.x + (foot.at.z - body.z) * go.z;
+      feetOn++;
+    }
+    if (feetOn && tune.speed > 0.01) this.support += (planted / feetOn - this.support) * Math.min(1, dt / SUPPORT_EASE);
+    else if (tune.speed <= 0.01) this.support = 0;
+    const pelvis = body.clone().addScaledVector(go, lead + Math.min(SUPPORT_MOST, Math.max(0, this.support - SUPPORT_SLACK)));
     pelvis.y = floor + BODY.stand - tune.crouch + tune.bob * (2 * rise - 1);
     // Never higher than the legs reach. Each foot asks the hips to be low
     // enough for its leg to reach it: a foot on the ground fully, from where
