@@ -7,7 +7,7 @@ import { RAIL_RIDE, VEHICLE } from '#theme/content/vehicles.ts';
 import { agentSight, alertGroup, hearShot } from './awareness.ts';
 import { carDamage } from './carDamage.ts';
 import { addEvent } from './civilians.ts';
-import { coverAgainst, hitChance, rangeAt } from './cover.ts';
+import { coverAgainst, damageAt, hitChance, rangeAt } from './cover.ts';
 import { canHit, clearLine, fireClear, fireLean, floorOf, isEnemy, lookOutLine, missStops, viewBonus } from './lineOfFire.ts';
 import { bestWeapon, dropWeapons, longestReach, startReload, topUp } from './loadout.ts';
 import { TILE, tileOf } from './map.ts';
@@ -145,7 +145,7 @@ export function threatPosedBy(target: Unit, unit: Unit): number {
   if (target.weapon < 0) return 0;
   const wk = WEAPONS[target.weapon];
   // damage x shots a second x 100: 2175 (long rifle) to 18000 (machine pistol) with the built-in table
-  let threat = idiv(wk.damage * wk.rate * THREAT.mul, THREAT.div);
+  let threat = idiv(damageAt(wk, dist(target.x, target.y, unit.x, unit.y)) * wk.rate * THREAT.mul, THREAT.div);
   if (target.target === unit.id) threat += idiv(threat, THREAT.onMe);
   if (target.hp * THREAT.hurtBelow < target.maxHp) threat += idiv(threat, THREAT.hurt);
   return threat;
@@ -193,8 +193,8 @@ export function enemyRamp(world: World): { toughness: number; damage: number } {
  *  (toughness only for fighters) and the mission's enemy ramp (enemies'
  *  toughness, their hits on agents). Kept in hundredths so a light, fast gun's
  *  small hits add up exactly (see woundFrom) instead of each rounding to 1. */
-export function hitDamage(world: World, wk: { damage: number }, target: Unit, src: Unit): number {
-  let damage = wk.damage * FIGHT_PACE.damage;
+export function hitDamage(world: World, wk: { damage: number; effective: number; range: number; farDamage: number }, target: Unit, src: Unit): number {
+  let damage = damageAt(wk, dist(src.x, src.y, target.x, target.y)) * FIGHT_PACE.damage;
   const ramp = enemyRamp(world);
   if (target.kind === AGENT) {
     damage = idiv(damage * 100, Math.max(1, idiv(FIGHT_PACE.toughness * FIGHT_PACE.agents, 100)));
@@ -319,7 +319,7 @@ export function shoot(world: World, unit: Unit, target: Unit): void {
     // a stray round that lands on a car dents it
     for (const otherCar of world.vehicles) {
       if (otherCar.wreck || otherCar.id === unit.ride || !onCar(otherCar, x1, y1, MISS.carHit)) continue;
-      carDamage(world, otherCar, wk.damage, unit);
+      carDamage(world, otherCar, damageAt(wk, dist(unit.x, unit.y, x1, y1)), unit);
       break;
     }
   }
@@ -370,7 +370,7 @@ export function fireAtSpot(world: World, unit: Unit): boolean {
   // Fire here on a car: rounds that land on it wear it down until it burns
   for (const car of world.vehicles) {
     if (car.wreck || car.id === unit.ride || !onCar(car, x1, y1, sc >> 1)) continue;
-    carDamage(world, car, wk.damage, unit);
+    carDamage(world, car, damageAt(wk, dist(unit.x, unit.y, x1, y1)), unit);
     break;
   }
   gunNoise(world, unit);

@@ -175,8 +175,8 @@ Code: police.ts earnWanted, wantedLevel, policeHeat; fighting.ts applyDamage.
 | 0 | 3 | 9 | 18 s | 0 | never | pistol, shotgun, pistol |
 | 1 | 3 | 9 | 18 s | 0 | never | pistol, shotgun, pistol |
 | 2 | 4 | 12 | 15 s | 0 | 45 s | SMG, pistol, shotgun |
-| 3 | 4 | 16 | 12 s | 20 | 30 s | SMG, shotgun, long rifle |
-| 4 | 5 | 20 | 9 s | 40 | 20 s | SMG, long rifle, shotgun |
+| 3 | 4 | 16 | 12 s | 200 | 30 s | SMG, shotgun, long rifle |
+| 4 | 5 | 20 | 9 s | 400 | 20 s | SMG, long rifle, shotgun |
 
 - Levels 0 and 1 use the plain POLICE_RESPONSE numbers and the officer type's rotation (see "Calling a squad" and "The officer"). The level 0 and 1 entries of POLICE_HEAT's squad, max, delay, armour and kit lists are never read for those levels; reinforce for 0 and 1 is read and is 0 (never) (**fixed** `POLICE_HEAT.reinforce[0..1]`).
 - Level 2 to 4 values are all tunable under Tuning > Police > Escalation: `HEAT_SQUAD.N` "Squad size at N stars", `HEAT_MAX.N` "Most officers at N stars", `HEAT_DELAY.N` "Response time at N stars", `HEAT_ARMOUR.N` "Armour at N stars", `HEAT_REINF.N` "Extra squad every, at N stars" (0 = none), for N = 2, 3, 4.

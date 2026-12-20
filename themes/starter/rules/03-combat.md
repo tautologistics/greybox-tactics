@@ -99,7 +99,7 @@ score = tactics × threat − (100 − tactics) × distance(mm) / 10
 - `tactics` is the shooter's type's target sense, 0 to 100 (see Unit types): agents 70 (**tunable** `agent.tactics`, Tuning > Agents > Senses and fighting > "Target sense"), gang members 25 (**tunable** `gang.tactics`, Tuning > Gangs > Fighting > "Target sense"), officers 45 (**tunable** `cop.tactics`, Tuning > Police > Fighting > "Target sense"). 0 shoots whoever is closest, 100 the biggest threat.
 - `threat` is how dangerous the candidate is to the shooter (**fixed** `THREAT` (themes/starter/content/combat.ts), used by threatPosedBy in src/sim/fighting.ts):
   - unarmed: 0;
-  - otherwise weapon damage × rate of fire × 5 / 3 (the table's own numbers, before Fight pace): pistol 3000, SMG 5666, long rifle 2175, shotgun 4466, machine pistol 6000;
+  - otherwise weapon damage at the distance between them (see Damage falls off with distance) × rate of fire × 5 / 3 (the table's own numbers, before Fight pace): within effective range pistol 30000, SMG 56666, long rifle 21750, shotgun 44666, machine pistol 60000;
   - plus half again if the candidate's current target is this shooter;
   - plus a third again (of the running total) if the candidate is below a third of its maximum health;
   - then, within 10 m (**fixed** `THREAT.near` 10000 mm), raised for nearness: threat + threat × 3 × (10 m − distance) / 10 m (**fixed** `THREAT.nearMul` 3), so four times as much at point blank, two and a half times at 5 m, unchanged from 10 m out (nearThreat in src/sim/fighting.ts). Someone close is harder to miss and harder for them to miss you. For example, an agent scores a pistol-armed gang member 2 m away at 70 × 10,200 − 6,000 = 708,000 and one with a machine pistol 16 m away at 70 × 6,000 − 48,000 = 372,000, so it shoots the near one; at 8 m the pistol scores 70 × 4,800 − 24,000 = 312,000 and the machine pistol wins. With an attack order on the machine pistol, that target counts 9,000 threat (582,000), so the pistol at 2 m still comes first, at 5 m (510,000) it doesn't, unless it is aiming at the agent (half again: 763,500).
@@ -411,34 +411,38 @@ A hit's damage goes through three steps: the scaled hit, the burst guard, then t
 
 **1. Scaled hit.** All arithmetic is whole numbers, rounding towards zero, kept in hundredths of a hit point until step 3.
 
-- d = gun damage × `FIGHT_PACE.damage` (a hundredths scale).
+- d = gun damage at the distance from shooter to target (below) × `FIGHT_PACE.damage` (a hundredths scale).
 - Target is an agent: d = d × 100 / (toughness × agents / 100) = d × 100 / 480 with shipped numbers. If the shooter is a gang member or officer, d = d × ramp damage / 100.
 - Target is a gang member or officer: d = d × 100 / toughness (d × 100 / 200). If the shooter is an agent, d = d × 100 / ramp toughness.
 - Any other target: d as it is. (No gunfire path targets civilians today, see Who counts as an enemy, so this branch is not reached by shooting.)
 - Never below 0.
 
-Resulting damage per hit with shipped numbers, in hit points:
+Damage falls off with distance: a round does the gun's full damage out to its effective range, then less evenly to `farDamage` percent of it at its full range (**tunable** `weapon.<id>.farDamage`, Tuning > Weapons > (gun) > "Damage at full range"): damage × (100 − (100 − farDamage) × (distance − effective) / (range − effective)) / 100, whole numbers, rounding down (damageAt in src/sim/cover.ts). The same damage at the distance counts for a stray round landing on a car (from the shooter to where it lands), for which carried gun an agent picks (Choosing a weapon) and for how dangerous a gun-holder is (threat, above). Shipped: pistol 55%, SMG 45%, long rifle 80%, shotgun 25%, machine pistol 40% (see the weapons table). Why (2026-12-20): Chris had asked for it (2026-12-16: "there's also a need to have a trail off of damage over a distance"), and picked it with the tenfold hit points as the next piece.
+
+Resulting damage per hit with shipped numbers within effective range, in hit points:
 
 | Gun | Agent hit by gang or police (base / mission 1 / mission 8) | Gang or officer hit by agent (base / mission 1 / mission 8) | Gang hit by police, or officer hit by gang |
 |---|---|---|---|
-| Pistol | 3.18 / 2.22 / 4.45 | 7.65 / 10.92 / 5.46 | 7.65 |
-| SMG | 0.7 / 0.49 / 0.98 | 1.7 / 2.42 / 1.21 | 1.7 |
-| Long rifle | 7.96 / 5.57 / 11.14 | 19.12 / 27.31 / 13.65 | 19.12 |
-| Shotgun | 7.08 / 4.95 / 9.91 | 17 / 24.28 / 12.14 | 17 |
-| Machine pistol | 0.53 / 0.37 / 0.74 | 1.27 / 1.81 / 0.9 | 1.27 |
+| Pistol | 31.87 / 22.31 / 44.62 | 76.5 / 109.28 / 54.64 | 76.5 |
+| SMG | 7.08 / 4.95 / 9.91 | 17 / 24.28 / 12.14 | 17 |
+| Long rifle | 79.68 / 55.78 / 111.56 | 191.25 / 273.21 / 136.6 | 191.25 |
+| Shotgun | 70.83 / 49.58 / 99.16 | 170 / 242.85 / 121.42 | 170 |
+| Machine pistol | 5.31 / 3.71 / 7.43 | 12.75 / 18.21 / 9.1 | 12.75 |
+
+Hit points are ten times what they were until 2026-12-20 (health, every damage, armour, car strength), so a light gun's damage can be set in finer steps (an SMG's 4 against a machine pistol's 3 was a third apart; now 40 and 30, with room between). Why: Chris, 2026-12-16, "if total hit points went up by a tenfold ... then all of a sudden you've got a lot more range for the lower powered weapons"; picked 2026-12-20.
 
 Until 2026-12-15 each hit was rounded down to whole hit points, at least 1, so an SMG or machine pistol hit on an agent always did 1 and the enemy ramp had no effect on them. Keeping hundredths lets a light, fast gun's small hits add up exactly (step 3).
 
 **2. Burst guard.** Only for agents, gang members and officers:
 
 1. If 20 ticks (`FIGHT_PACE.span`) or more have passed since the unit's current burst window began, a new window begins now with nothing counted. The window is fixed from its first hit, not sliding.
-2. The cap is maxHealth × 25% for agents (`FIGHT_PACE.burst`) or 35% for others (`FIGHT_PACE.burstOthers`): 25 for a 100-health agent, 28 for a gang member (80), 24.5 for an officer (70).
+2. The cap is maxHealth × 25% for agents (`FIGHT_PACE.burst`) or 35% for others (`FIGHT_PACE.burstOthers`): 250 for a 1000-health agent, 280 for a gang member (800), 245 for an officer (700).
 3. The part of this hit that still fits under the cap (cap minus what the window has already counted) lands in full. The rest lands at 35% (`FIGHT_PACE.burstCut`), rounded down.
 4. The window counts the hit's full amount before the cut.
 
 **3. Vehicle shield and applying the damage.**
 
-1. Whole hit points: the hit's hundredths plus what the target has carried from earlier hits (its hurt carry), divided by 100, rounded down; the part of a point left over is carried to the target's next gunfire hit. For example three machine pistol hits on an agent (0.53 each) take 0, 1 and 0 hit points, with 0.59 left to carry. A hit that takes 0 hit points still counts as a hit in the steps below.
+1. Whole hit points: the hit's hundredths plus what the target has carried from earlier hits (its hurt carry), divided by 100, rounded down; the part of a point left over is carried to the target's next gunfire hit. For example three machine pistol hits on an agent (5.31 each) take 5, 5 and 5 hit points, with 0.93 left to carry. A hit that takes 0 hit points still counts as a hit in the steps below.
 2. Target aboard a train: damage × 35%, at least 1 if it was any (**fixed** `RAIL_RIDE.passThrough` (themes/starter/content/vehicles.ts)). The carriage takes no harm.
 3. Target in a car that exists and is not wrecked: the rider takes damage × 30%, rounded down, which can be 0 (**tunable** `VEHICLE.passThrough`, Tuning > Traffic > Damage > "Shots through to riders"); the car takes the rest (chapter 6). A 1-damage hit on a car rider therefore does nothing to the rider.
 4. Health drops by the damage, not below 0.
@@ -457,10 +461,10 @@ Code: `src/sim/fighting.ts` hitDamage, enemyRamp, burstGuard, woundFrom, applyDa
 
 ## Health and armour
 
-- Agents: 100 health (**fixed** `UNIT_TYPES[0].hp` (themes/starter/content/combat.ts)). With a build, 100 + 15 per point of toughness above 3, or less per point below (**fixed** `STAT_EFFECT.tough` (themes/starter/content/agents.ts)): scout 70, gunner 115, marksman 85, heavy 130.
-- Gang members: 80 (**tunable** `gang.hp`, Tuning > Gangs > Fighting > "Health"). The panel marks it "next city", but it is read whenever a gang member is created, so gang backup arriving later in the same city uses the new value too. The mission's target has 150% of the usual health (mission chapter).
-- Officers: 70 (**tunable** `cop.hp`, Tuning > Police > Fighting > "Health"), read when each officer is created. Officers sent while the wanted level is 2 or more get that level's body armour as extra health: +0 at 2 stars, +20 at 3, +40 at 4 (**tunable** `HEAT_ARMOUR.2`, `HEAT_ARMOUR.3`, `HEAT_ARMOUR.4`, Tuning > Police > Escalation > "Armour at 2 stars" / "Armour at 3 stars" / "Armour at 4 stars"; details in chapter 5). Armour is just extra health.
-- Civilians: 30, unarmed.
+- Agents: 1000 health (**fixed** `UNIT_TYPES[0].hp` (themes/starter/content/combat.ts)). With a build, 1000 + 150 per point of toughness above 3, or less per point below (**fixed** `STAT_EFFECT.tough` (themes/starter/content/agents.ts)): scout 700, gunner 1150, marksman 850, heavy 1300.
+- Gang members: 800 (**tunable** `gang.hp`, Tuning > Gangs > Fighting > "Health"). The panel marks it "next city", but it is read whenever a gang member is created, so gang backup arriving later in the same city uses the new value too. The mission's target has 150% of the usual health (mission chapter).
+- Officers: 700 (**tunable** `cop.hp`, Tuning > Police > Fighting > "Health"), read when each officer is created. Officers sent while the wanted level is 2 or more get that level's body armour as extra health: +0 at 2 stars, +200 at 3, +400 at 4 (**tunable** `HEAT_ARMOUR.2`, `HEAT_ARMOUR.3`, `HEAT_ARMOUR.4`, Tuning > Police > Escalation > "Armour at 2 stars" / "Armour at 3 stars" / "Armour at 4 stars"; details in chapter 5). Armour is just extra health.
+- Civilians: 300, unarmed.
 
 There is no other armour: damage is not reduced by anything but the toughness percentages, the enemy ramp, the burst guard and the vehicle shield.
 
@@ -474,7 +478,8 @@ Five guns. All distances are from unit centre to unit centre. Each row's per-wea
 |---|---|---|---|---|---|---|
 | range: furthest it can hit | 20 m | 18 m | 45 m | 11 m | 16 m | **tunable**, "Range" |
 | effective: where a Pursue agent stops closing in (chapter 2) | 12 m | 10 m | 28 m | 7 m | 8 m | **tunable**, "Best range" |
-| damage per hit (before Fight pace) | 18 | 4 | 45 | 40 | 3 | **tunable**, "Damage" |
+| damage per hit out to effective range (before Fight pace) | 180 | 40 | 450 | 400 | 30 | **tunable**, "Damage" |
+| farDamage: percent of it left at full range | 55% | 45% | 80% | 25% | 40% | **tunable** `weapon.<id>.farDamage`, "Damage at full range" |
 | rate: rate of fire, shots a minute (before Fight pace) | 100 | 850 | 29 | 67 | 1200 | **tunable** `weapon.<id>.rate`, "Rate of fire" |
 | climb: hit-chance points lost per shot through a run of fire (see Muzzle climb) | 0 | 1 | 0 | 0 | 2 | **tunable** `weapon.<id>.climb`, "Hit chance lost per shot in a run" |
 | draw: put away to aimed (see Bringing a gun to bear) | 0.7 s (14) | 1.0 s (20) | 1.3 s (26) | 1.1 s (22) | 0.8 s (16) | **tunable** `weapon.<id>.draw`, "Draw time" |
@@ -508,7 +513,7 @@ Code: `themes/starter/content/combat.ts` WEAPONS; `src/client/tuning.ts`.
 
 | Field | Agent | Gang member | Officer | How it is changed |
 |---|---|---|---|---|
-| hp | 100 | 80 | 70 | agent **fixed** `UNIT_TYPES.hp`; **tunable** `gang.hp`, `cop.hp` (see Health and armour) |
+| hp | 1000 | 800 | 700 | agent **fixed** `UNIT_TYPES.hp`; **tunable** `gang.hp`, `cop.hp` (see Health and armour) |
 | weapons: handed out in turn as units are created | SMG, long rifle, SMG, pistol | pistol, machine pistol, machine pistol, shotgun | pistol, shotgun, pistol | **fixed** `UNIT_TYPES.weapons` |
 | spot: how far it notices enemies | 28 m | 24 m | 26 m | **tunable** `agent.spot` (Agents > Senses and fighting > "Closes in on enemies within"), `gang.spot` (Gangs > Noticing > "Sight range"), `cop.spot` (Police > Wanted > "Sight range"); used by awareness, not by hitting |
 | tactics: target sense, 0 to 100 | 70 | 25 | 45 | **tunable** `agent.tactics`, `gang.tactics`, `cop.tactics` ("Target sense") |
@@ -531,7 +536,7 @@ Code: `themes/starter/content/combat.ts` UNIT_TYPES; `src/sim/unit.ts` typeOf; `
 A unit carrying more than one gun picks one before every shot it could take at its target:
 
 1. Consider each carried gun that reaches the target (its range, stretched by the high ground) and has at least one round in its magazine.
-2. Score = hit chance with that gun × damage × rate of fire ÷ 12 (the table's own numbers). Highest score wins; on a tie, the earlier gun in the carried list.
+2. Score = hit chance with that gun × its damage at the target's distance (Damage falls off with distance) × rate of fire ÷ 12 (the table's own numbers). Highest score wins; on a tie, the earlier gun in the carried list.
 3. Then:
    - If the gun in hand is empty and no gun qualifies, or the best is the gun in hand: reload the gun in hand.
    - If the best is another gun: swap to it. The swap takes 0.4 s (8 ticks, **fixed** `SWITCH_TICKS` (themes/starter/content/combat.ts)) instead of a shot.
@@ -666,8 +671,8 @@ A frag landing:
 - 0.4 s after it lands (**tunable** `GRENADE.react`, "People run clear after"), everyone alive at ground level on foot within 6 m (the blast radius + 1 m) who isn't already walking to somewhere at least 5 m from it runs clear: gang members, officers, civilians and agents alike, held agents included. Each runs at full speed to the point 6.5 m from the grenade straight away from it (or straight back, if standing on it), by the street. If that route is more than 15 m long (3 × the radius) it doesn't run and stops where it is. Running clear drops the move order the unit had; agents and fighters walk all the way rather than stopping to shoot (src/sim/grenades.ts, runClear).
 - 1 s after it lands (**tunable** `GRENADE.fuse`, "Goes off after landing") it explodes:
   - Everyone at ground level within 9 m (**tunable** `GRENADE.shock`, "Rattles everyone within") gains 50 suppression (**tunable** `GRENADE.suppress`, "Suppression"), up to the maximum, walls or not.
-  - Everyone at ground level within 5 m (**tunable** `GRENADE.radius`, "Blast radius") with nothing blocked on any tile strictly between the grenade's tile and theirs takes 140 (**tunable** `GRENADE.damage`, "Damage at the centre") × (5 m − distance) / 5 m, at least 1. Friend or foe, the thrower included. This damage isn't scaled by the fight pace (as car explosions aren't). People on roofs, walkways and in cars aren't touched.
-  - Every car not yet a wreck within 5 m plus half a car's length, or with the grenade on it, takes 120 (**tunable** `GRENADE.cars`, "Damage to cars") scaled the same way (chapter 6).
+  - Everyone at ground level within 5 m (**tunable** `GRENADE.radius`, "Blast radius") with nothing blocked on any tile strictly between the grenade's tile and theirs takes 1400 (**tunable** `GRENADE.damage`, "Damage at the centre") × (5 m − distance) / 5 m, at least 1. Friend or foe, the thrower included. This damage isn't scaled by the fight pace (as car explosions aren't). People on roofs, walkways and in cars aren't touched.
+  - Every car not yet a wreck within 5 m plus half a car's length, or with the grenade on it, takes 1200 (**tunable** `GRENADE.cars`, "Damage to cars") scaled the same way (chapter 6).
   - It makes an explosion event at the spot, heard like a car blowing up: crowds flee and police may be called (reported unless an officer threw it).
 
 A flashbang landing (src/sim/grenades.ts, flashbang):
@@ -695,7 +700,7 @@ Planted charges (src/sim/grenades.ts, orderPlant, plantStep, setCharge, detonate
 - The plant order: of the selected agents, the one carrying a charge (alive, on foot, not dazed, not climbing) nearest the spot walks there by the street, at its walk or run setting (chapter 2, section 2.4). Within 1 m (**tunable** `CHARGE.reach`, "Plants from within") it stops, faces the spot and spends 2 s (**tunable** `CHARGE.plant`, "Time to set") setting it, unable to fire. Then the charge is down at the spot and the stock goes down by one, and an agent who had to go there walks back (again at its walk or run setting) to where it stood when given the order, which becomes its post. One that planted from where it stood (within reach) stays put.
 - The agent gives the plant up (keeping the charge, and not walking back) when given any other order (move, attack, pick up, a duty, loot, stop, another plant), when it stops short of the spot, when moved off it while setting, or when dazed, in a car or down.
 - A timed charge goes off 10 s after it is set (**tunable** `CHARGE.timer`, "Timed charge goes off after"), or after the timer the player set by dragging out from the spot when ordering it (chapter 7), kept from 3 s (**fixed** `CHARGE.timerMin`, 60 ticks) to 60 s (**fixed** `CHARGE.timerMax`, 1200 ticks). The planter carries the timer until the charge is set (src/sim/unit.ts, plantTimer); calling the plant off drops it. A remote charge goes off on the tick the player detonates; Detonate sets off every remote charge the agents have planted at once. Nobody is warned and nobody runs from a charge.
-- The blast is a frag's (people at ground level, walls shielding, cars, rattle, an explosion event) at its own size: 220 at the centre (**tunable** `CHARGE.damage`, "Damage at the centre"), reaching 7 m (**tunable** `CHARGE.radius`, "Blast radius"), 300 to cars (**tunable** `CHARGE.cars`, "Damage to cars"), and rattling everyone within 12 m (**tunable** `CHARGE.shock`, "Rattles everyone within"). Going off is an attack by the agent who planted it (its attack mark, and wanted only if an officer on foot sees that agent then), not setting it.
+- The blast is a frag's (people at ground level, walls shielding, cars, rattle, an explosion event) at its own size: 2200 at the centre (**tunable** `CHARGE.damage`, "Damage at the centre"), reaching 7 m (**tunable** `CHARGE.radius`, "Blast radius"), 300 to cars (**tunable** `CHARGE.cars`, "Damage to cars"), and rattling everyone within 12 m (**tunable** `CHARGE.shock`, "Rattles everyone within"). Going off is an attack by the agent who planted it (its attack mark, and wanted only if an officer on foot sees that agent then), not setting it.
 - A dead planter's charges stay down: timed ones still go off, remote ones can still be detonated, by the player as long as any agent is still alive (none alive, Detonate does nothing). Every device is the world's once it is out of the hand: a grenade thrown (its windup started), a charge or mine set, flies, arms and goes off whatever becomes of whoever threw or set it; only one still being fixed when its planter falls is not set. Why (2026-12-20): Chris, "I want to make sure that all any devices, their lifetime is immediately severed from the agent that deployed it ... as long as it's an active agent, a trigger should be able to be activated by, regardless if the person said it is no longer alive." The sim already ran them on their own; what he saw was the drawing: with fog on, a grenade whose thrower was killed lost the squad's sight with them and was neither drawn nor seen to go off. The squad's own grenades are now drawn, and their blasts shown, fog or not, as its charges and mines were (src/client/view/grenades.ts, thrownBy, which also keeps the floor the throw left from, so a body carried off doesn't move the arc).
 
 Tripwire and proximity mines (src/sim/grenades.ts, tripSpot, proximitySpot, orderPlant, setCharge, tripStep, onTripLine, inProximity):
@@ -705,7 +710,7 @@ Tripwire and proximity mines (src/sim/grenades.ts, tripSpot, proximitySpot, orde
 - Planting is a plant order (mode 3) as for charges above: the nearest selected agent carrying one walks there, stops within 1 m (**tunable** `TRIP.reach`, "Plants from within"), faces the wall and spends 1.5 s (**tunable** `TRIP.plant`, "Time to fix") fixing it, unable to fire, and gives it up as for a charge. Then the stock goes down by one and an agent who had to go there walks back.
 - The trip line runs straight out from the face, 2 m (**tunable** `TRIP.length`, "Trip line length"), or what the player set by pressing on the wall and dragging (chapter 7), kept between 0.5 m and 8 m (**tunable** `TRIP.lengthMin`, "Shortest trip line"; `TRIP.lengthMax`, "Longest trip line"). Each mine keeps its own length. The mine goes live 2 s after it is fixed (**tunable** `TRIP.arm`, "Goes live after"); if anyone is on the line then (the planter included), it waits until the line is clear, a tick at a time.
 - Once live, the first person on foot on its level (at street level for one on the street, or on its roof or deck; alive, not in a car, not climbing) within 0.25 m of the line (**tunable** `TRIP.near`, "Trips anyone within"), from just behind the mine to the end of its line, sets it off; it goes 0.1 s later (**tunable** `TRIP.fuse`). Your agents don't set it off (**tunable** `TRIP.anyone`, "Agents set it off too": 0 no, the default; 1 yes; Chris, 2026-12-17: "Tripwire should not trigger on friendlies"). Nobody steers round it, the squad included, and nobody is warned. Cars don't set it off.
-- The blast is a frag's at its own size: 160 at the centre (**tunable** `TRIP.damage`), reaching 5 m (**tunable** `TRIP.radius`), 120 to cars (**tunable** `TRIP.cars`), rattling everyone within 9 m (**tunable** `TRIP.shock`), from the mine's spot. One on a roof or deck hurts and rattles only those on that level, its blast stopped where the level ends (a line off its walkable tiles), and does nothing to cars. Going off is an attack by the agent who fixed it, as for a charge. A dead planter's mines stay live.
+- The blast is a frag's at its own size: 1600 at the centre (**tunable** `TRIP.damage`), reaching 5 m (**tunable** `TRIP.radius`), 1200 to cars (**tunable** `TRIP.cars`), rattling everyone within 9 m (**tunable** `TRIP.shock`), from the mine's spot. One on a roof or deck hurts and rattles only those on that level, its blast stopped where the level ends (a line off its walkable tiles), and does nothing to cars. Going off is an attack by the agent who fixed it, as for a charge. A dead planter's mines stay live.
 - Why (decisions.md, 2026-12-17 "Tripwire mines"): Chris, "a tripwire mine where any vertical or semi-vertical surface can be clicked, and it would attach an explosion that is triggered by someone walking through it within a two-meter range."
 - Proximity mines (src/sim/grenades.ts, proximitySpot, inProximity): the same mine set on open ground instead of a wall. A plant order for a mine (mode 3) at a spot with a wall face (tripSpot, above) sets a tripwire mine; at one with none but floor someone can stand on there (open street, or the floor of the roof or deck the order carries the layer of) it sets a proximity mine (the planter's `plant` is 4) exactly on the spot. Same stock (`TRIP.agent`, called mines now), the same walk, reach and fixing time, the same 2 s to go live (waiting while anyone is in its ring), the same fuse and blast, and agents are spared the same way. Anyone on foot on its level within 1.5 m of it (**tunable** `TRIP.ring`, "Proximity ring"), or what the player dragged out, kept between 0.5 m and 4 m (**tunable** `TRIP.ringMin`, `TRIP.ringMax`), sets it off. Why (2026-12-19): Chris, "If the click is on a wall, then dragging out draws a line, and it's a tripwire. If the click is on the ground, it's kind of more like a proximity or landmine, and the dragging should be a red circle that shows the trigger radius. And the resulting, just like the tripwire that kind of like blinks and then activates, the red circle for the landmine should do the same after a delay."
 

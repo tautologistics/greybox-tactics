@@ -36,20 +36,20 @@ export const VEHICLE = {
   // ---- damage
   /** Body strength. Gunfire that misses its target and lands on a car, Fire
    *  here on a car, blasts and crashes wear it down. */
-  hp: 300,
+  hp: 3000,
   /** At or below this it catches fire: anyone inside bails out. */
-  burnAt: 120,
+  burnAt: 1200,
   /** A burning car explodes after this many ticks unless the fire is put out. */
   burnFor: 400,
   /** Blast radius and damage at the centre (falls off to nothing at the edge). */
   blast: 8000,
-  blastDamage: 150,
+  blastDamage: 1500,
   /** Damage to anyone still inside when it blows (Chris: a really high damage
    *  event). Riders bail out once it catches fire, so this is for anyone who
    *  is still in it when it goes up. */
-  blastInside: 220,
+  blastInside: 2200,
   /** Damage a blast does to other cars it reaches (chain reactions). */
-  blastCars: 150,
+  blastCars: 1500,
   /** Percent of a shot at someone inside a car that gets through to them; the car takes the rest. */
   passThrough: 30,
 
@@ -58,9 +58,9 @@ export const VEHICLE = {
   driveBy: 55,
   /** Running someone over: least speed that hurts, and damage per 100 speed. */
   hitSpeed: 120,
-  hitDamage: 28,
+  hitDamage: 280,
   /** Damage the car takes per person hit, and the share of its speed it keeps. */
-  hitSelf: 12,
+  hitSelf: 120,
   hitKeepPct: 70,
 
   // ---- arriving by car

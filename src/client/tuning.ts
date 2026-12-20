@@ -269,7 +269,8 @@ for (const wk of WEAPONS) {
   const tunableId = `weapon.${wk.id}`;
   addTunable('Weapons', weaponLabel, tunableId, wk, 'range', 'm', 'Range', 'Furthest it can hit.');
   addTunable('Weapons', weaponLabel, tunableId, wk, 'effective', 'm', 'Best range', 'How close an agent in Pursue stance gets before it stops closing in.');
-  addTunable('Weapons', weaponLabel, tunableId, wk, 'damage', 'hp', 'Damage', 'Hit points per hit.');
+  addTunable('Weapons', weaponLabel, tunableId, wk, 'damage', 'hp', 'Damage', 'Hit points per hit, out to its effective range.');
+  addTunable('Weapons', weaponLabel, tunableId, wk, 'farDamage', '%', 'Damage at full range', 'Percent of its damage a hit still does at the furthest it can hit, falling evenly from its effective range.');
   addTunable('Weapons', weaponLabel, tunableId, wk, 'rate', '/min', 'Rate of fire', 'Shots a minute, the same as the animation lab\'s Rate of fire for this gun; Fight length > Fire rate slows every gun from this. At most 1200 a minute (one shot a tick) after that.');
   addTunable('Weapons', weaponLabel, tunableId, wk, 'draw', 's', 'Draw time', 'Covert: from put away (holstered or slung) to aimed.');
   addTunable('Weapons', weaponLabel, tunableId, wk, 'swing', '°/s', 'Swing speed', 'How fast an aimed gun turns onto a new target; Pursue holds the gun up, so this is all the delay there.');

@@ -147,7 +147,7 @@
 - A scene description (and later an editor) for a whole scenario that plays out the same way each time: a scripted battle for cutscenes, or a tech demo walking through the game's features. Chris: "a scene editor or scene description where I could develop a whole scenario that gets played out consistently every time... scripted out as potentially cutscenes for a game, but also as like a tech demo showing all the different features of the game and capabilities."
 - Most of the footing is there: the sim is deterministic (integer maths, seeded RNG), every player order is a logged command, and scenarios/*.json already holds a seed, setup and a timed command list that tools/sim-cli.ts replays to the same hash. A scene format would grow that: placed actors and props instead of only a seeded city, camera moves and captions on the timeline, and triggers (when X dies, when someone reaches Y) as well as fixed ticks. "A little bit of variation" would come from changing the seed, not from the sim drifting.
 
-## 2026-12-16 Damage scale and fall-off (Chris, later)
+## 2026-12-16 Damage scale and fall-off (Chris, later) — built 2026-12-20, see decisions
 - Scale everything up: hit points about tenfold (an order of magnitude) so the lower-powered guns get room, instead of SMG and machine pistol hits on agents bottoming out at 1. Chris: "if total hit points went up by a tenfold ... then all of a sudden you've got a lot more range for the lower powered weapons." Damage, armour and heal amounts would scale with it (open point 2 in the rules book).
 - Damage falling off with distance: a round does less the further it flies. Chris: "there's also a need to have a trail off of damage over a distance. Doesn't need to be done now, but something to think about."
 

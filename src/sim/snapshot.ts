@@ -2,7 +2,8 @@
 // Saving and checking runs: a hash of the whole world for determinism tests,
 // snapshots to save and restore, and replays from a command log.
 
-import { DEFAULT_STANCE } from '#theme/content/combat.ts';
+import { DEFAULT_STANCE, UNIT_TYPES } from '#theme/content/combat.ts';
+import { CIV_HABITS } from '#theme/content/crowd.ts';
 import { VEHICLE } from '#theme/content/vehicles.ts';
 import { type Command, LEG } from './commands.ts';
 import { fullMags } from './loadout.ts';
@@ -393,7 +394,7 @@ export function restore(snapshot: Snapshot): World {
       rx: other.rx ?? 0,
       ry: other.ry ?? 0,
       hp: other.hp ?? (other.kind === CIVILIAN ? 30 : 100),
-      maxHp: other.maxHp ?? (other.kind === CIVILIAN ? 30 : 100),
+      maxHp: other.maxHp ?? (other.kind === CIVILIAN ? CIV_HABITS.hp : UNIT_TYPES[0].hp),
       weapon: other.weapon ?? -1,
       cooldown: other.cooldown ?? 0,
       target: other.target ?? 0,

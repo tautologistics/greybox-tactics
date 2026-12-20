@@ -13,24 +13,24 @@ Every agent built from the Squad sheet has a build: five stats on a 1 to 5 scale
 | Aim | hit chance with every weapon (see chapter 3) | 5 points | **fixed** `STAT_EFFECT.aim` (themes/starter/content/agents.ts) |
 | Speed | running speed | 8 % | **fixed** `STAT_EFFECT.speed` |
 | Sight | view radius for fog of war (tiles) and noticing range for the squad's own sight checks (metres) | 2 tiles / 2 m | **fixed** `STAT_EFFECT.sight` |
-| Toughness | health | 15 hp | **fixed** `STAT_EFFECT.tough` |
+| Toughness | health | 150 hp | **fixed** `STAT_EFFECT.tough` |
 | Strength | carrying capacity | 2 kg on top of a 4 kg base | **fixed** `STAT_EFFECT.carryPer`, `STAT_EFFECT.carryBase` |
 
 The four builds (all **fixed** `AGENT_BUILDS` in themes/starter/content/agents.ts):
 
 | Build | Aim | Speed | Sight | Tough | Strength | Starting kit (first in hand) | Health | Capacity |
 |---|---|---|---|---|---|---|---|---|
-| Scout | 2 | 5 | 5 | 1 | 2 | SMG | 70 | 8 kg |
-| Gunner | 3 | 3 | 2 | 4 | 3 | SMG, pistol | 115 | 10 kg |
-| Marksman | 5 | 2 | 4 | 2 | 2 | long rifle | 85 | 8 kg |
-| Heavy | 2 | 2 | 2 | 5 | 4 | SMG, shotgun | 130 | 12 kg |
+| Scout | 2 | 5 | 5 | 1 | 2 | SMG | 700 | 8 kg |
+| Gunner | 3 | 3 | 2 | 4 | 3 | SMG, pistol | 1150 | 10 kg |
+| Marksman | 5 | 2 | 4 | 2 | 2 | long rifle | 850 | 8 kg |
+| Heavy | 2 | 2 | 2 | 5 | 4 | SMG, shotgun | 1300 | 12 kg |
 
 Rules:
-- Health is the agent unit type's base health, 100 (**fixed** `UNIT_TYPES[0].hp`, themes/starter/content/combat.ts), plus 15 per toughness point above 3 (less below). Health and maximum health are both set to this.
+- Health is the agent unit type's base health, 1000 (**fixed** `UNIT_TYPES[0].hp`, themes/starter/content/combat.ts), plus 150 per toughness point above 3 (less below). Health and maximum health are both set to this.
 - Capacity in kg = 4 + 2 x strength.
 - Aim adds 5 hit-chance points per point above 3 (scout and heavy -5, marksman +10). The rest of the hit-chance formula is in chapter 3.
 - Sight: the agent's noticing range for the squad's own checks (used by Pursue closing in and by squad link, sections 2.15 and 2.16) is 28 m (**tunable** `agent.spot`, Tuning > Agents > Senses and fighting > "Closes in on enemies within") plus 2 m per sight point above 3: scout 32 m, marksman 30 m, gunner and heavy 26 m. The fog-of-war view radius is 28 tiles (**fixed** `VIEW_TILES`, themes/starter/content/world.ts) plus 2 tiles per sight point, plus any roof-height bonus.
-- An agent without a build (one added with Settings > Add agent, or a world made without a squad list, as in most tests) is an ordinary operative: 100 health, no stat changes, no weight limit (only the four slots), and a weapon from the agent type's rotation SMG, long rifle, SMG, pistol, handed out by how many agents already exist (**fixed** `UNIT_TYPES[0].weapons`).
+- An agent without a build (one added with Settings > Add agent, or a world made without a squad list, as in most tests) is an ordinary operative: 1000 health, no stat changes, no weight limit (only the four slots), and a weapon from the agent type's rotation SMG, long rifle, SMG, pistol, handed out by how many agents already exist (**fixed** `UNIT_TYPES[0].weapons`).
 - The squad comes from Settings (`settings.squad`, default one agent of each build with its own kit), edited on the Squad sheet, and applies to the next city. At most 12 agents (**fixed** `MAX_AGENTS` (themes/starter/content/agents.ts), used by createWorld in src/sim/spawning.ts and the Squad sheet); members with an unknown build are dropped. Agents start in a block, four to a row, 1 m apart, at the map's spawn point.
 - Every agent starts in Engage stance (**fixed** `DEFAULT_STANCE`, themes/starter/content/combat.ts) with every magazine full.
 

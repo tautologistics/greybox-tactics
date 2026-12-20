@@ -15,7 +15,12 @@ export interface WeaponKind {
   /** Distance an agent in Pursue stance closes to: near enough that most shots
    *  land, and past `close` range for guns that are clumsy up close. */
   effective: number;
+  /** Hit points a hit takes (before FIGHT_PACE), out to `effective`. */
   damage: number;
+  /** Percent of `damage` a round still does at `range`: full out to
+   *  `effective`, falling evenly from there (a round loses its punch the
+   *  further it flies; Chris, 2026-12-16). */
+  farDamage: number;
   /** Shots a minute: while the trigger is held for an automatic, or as fast
    *  as the shooter works the action and fires again. The same number as the
    *  animation lab's Rate of fire for the gun, so the game fires as the lab
@@ -108,7 +113,7 @@ export const NERVE = { peekSlow: 100, peekFast: 6, lookShort: 10, lookLong: 50, 
  * it at an agent it lost sight of in the last `recent` ticks, but never
  * closer than `minThrow` mm or with a friend within `radius` of the spot.
  */
-export const GRENADE = { range: 22000, scatter: 12, windup: 14, speed: 600, over: 30, roll: 20, rollSpeed: 200, wallBack: 35, wallBackMax: 4000, drop: 10, rebound: 50, underhand: 6000, fuse: 20, damage: 140, radius: 5000, cars: 120, suppress: 50, shock: 9000, react: 8, agent: 2, gangPct: 35, recent: 80, minThrow: 7000 };
+export const GRENADE = { range: 22000, scatter: 12, windup: 14, speed: 600, over: 30, roll: 20, rollSpeed: 200, wallBack: 35, wallBackMax: 4000, drop: 10, rebound: 50, underhand: 6000, fuse: 20, damage: 1400, radius: 5000, cars: 1200, suppress: 50, shock: 9000, react: 8, agent: 2, gangPct: 35, recent: 80, minThrow: 7000 };
 
 /**
  * Smoke grenades: thrown like frags (GRENADE's scatter, windup, speed and
@@ -156,7 +161,7 @@ export const STICKY = { range: 15000, grab: 1200, fuse: 50, agent: 2 };
  * frag does. Nobody runs from a charge: it gives no warning. Agents set out
  * with `agent` (timed and remote come from the same stock).
  */
-export const CHARGE = { reach: 1000, plant: 40, timer: 200, timerMin: 60, timerMax: 1200, damage: 220, radius: 7000, cars: 300, shock: 12000, agent: 2 };
+export const CHARGE = { reach: 1000, plant: 40, timer: 200, timerMin: 60, timerMax: 1200, damage: 2200, radius: 7000, cars: 3000, shock: 12000, agent: 2 };
 
 /**
  * Tripwire mines (Chris, 2026-12-17: "a tripwire mine where any vertical or
@@ -179,7 +184,7 @@ export const CHARGE = { reach: 1000, plant: 40, timer: 200, timerMin: 60, timerM
  * dragged out, within `ringMin` and `ringMax`) sets it off, the same stock,
  * arming and blast.
  */
-export const TRIP = { reach: 1000, plant: 30, length: 2000, lengthMin: 500, lengthMax: 8000, near: 250, arm: 40, fuse: 2, damage: 160, radius: 5000, cars: 120, shock: 9000, anyone: 0, agent: 2, ring: 1500, ringMin: 500, ringMax: 4000 };
+export const TRIP = { reach: 1000, plant: 30, length: 2000, lengthMin: 500, lengthMax: 8000, near: 250, arm: 40, fuse: 2, damage: 1600, radius: 5000, cars: 1200, shock: 9000, anyone: 0, agent: 2, ring: 1500, ringMin: 500, ringMax: 4000 };
 
 /** The nerve levels the player picks from for agents. */
 export const NERVE_STEPS = [
@@ -223,11 +228,11 @@ export const AIM = { raise: 7, lower: 60, twistFree: 60, twistBack: 120, backped
 export const CLOSE_RANGE = 10000;
 
 export const WEAPONS: WeaponKind[] = [
-  { id: 'pistol', label: 'Pistol', short: 'PST', color: '#d0d0d0', range: 20000, effective: 12000, damage: 18, rate: 100, climb: 0, accuracy: 80, falloff: 12, moving: 15, noise: 0, mag: 12, reload: 30, kg: 1, suppress: 4, draw: 14, swing: 400, velocity: 360 },
-  { id: 'smg', label: 'SMG', short: 'SMG', color: '#7fd0ff', range: 18000, effective: 10000, damage: 4, rate: 850, climb: 1, accuracy: 75, falloff: 12, moving: 10, noise: 0, mag: 30, reload: 44, kg: 3, suppress: 3, draw: 20, swing: 300, velocity: 400 },
-  { id: 'rifle', label: 'Long rifle', short: 'RFL', color: '#b98cff', range: 45000, effective: 28000, damage: 45, rate: 29, climb: 0, accuracy: 92, falloff: 4, moving: 45, noise: 0, mag: 5, reload: 56, kg: 6, close: 50, suppress: 6, draw: 26, swing: 180, velocity: 850 },
-  { id: 'shotgun', label: 'Shotgun', short: 'SHG', color: '#ffb35a', range: 11000, effective: 7000, damage: 40, rate: 67, climb: 0, accuracy: 88, falloff: 25, moving: 15, noise: 0, mag: 6, reload: 48, kg: 4, suppress: 8, draw: 22, swing: 240, velocity: 400 },
-  { id: 'mpistol', label: 'Machine pistol', short: 'MPL', color: '#7fe0b0', range: 16000, effective: 8000, damage: 3, rate: 1200, climb: 2, accuracy: 70, falloff: 14, moving: 10, noise: 0, mag: 30, reload: 44, kg: 2, suppress: 2, draw: 16, swing: 400, velocity: 340 },
+  { id: 'pistol', label: 'Pistol', short: 'PST', color: '#d0d0d0', range: 20000, effective: 12000, damage: 180, farDamage: 55, rate: 100, climb: 0, accuracy: 80, falloff: 12, moving: 15, noise: 0, mag: 12, reload: 30, kg: 1, suppress: 4, draw: 14, swing: 400, velocity: 360 },
+  { id: 'smg', label: 'SMG', short: 'SMG', color: '#7fd0ff', range: 18000, effective: 10000, damage: 40, farDamage: 45, rate: 850, climb: 1, accuracy: 75, falloff: 12, moving: 10, noise: 0, mag: 30, reload: 44, kg: 3, suppress: 3, draw: 20, swing: 300, velocity: 400 },
+  { id: 'rifle', label: 'Long rifle', short: 'RFL', color: '#b98cff', range: 45000, effective: 28000, damage: 450, farDamage: 80, rate: 29, climb: 0, accuracy: 92, falloff: 4, moving: 45, noise: 0, mag: 5, reload: 56, kg: 6, close: 50, suppress: 6, draw: 26, swing: 180, velocity: 850 },
+  { id: 'shotgun', label: 'Shotgun', short: 'SHG', color: '#ffb35a', range: 11000, effective: 7000, damage: 400, farDamage: 25, rate: 67, climb: 0, accuracy: 88, falloff: 25, moving: 15, noise: 0, mag: 6, reload: 48, kg: 4, suppress: 8, draw: 22, swing: 240, velocity: 400 },
+  { id: 'mpistol', label: 'Machine pistol', short: 'MPL', color: '#7fe0b0', range: 16000, effective: 8000, damage: 30, farDamage: 40, rate: 1200, climb: 2, accuracy: 70, falloff: 14, moving: 10, noise: 0, mag: 30, reload: 44, kg: 2, suppress: 2, draw: 16, swing: 400, velocity: 340 },
 ];
 
 export interface UnitType {
@@ -248,9 +253,9 @@ export interface UnitType {
 
 /** Index 0 = the player's agents, 1 = hostiles, 2 = police. */
 export const UNIT_TYPES: UnitType[] = [
-  { id: 'agent', hp: 100, weapons: [1, 2, 1, 0], spot: 28000, tactics: 70, nerve: 50 },
-  { id: 'hostile', hp: 80, weapons: [0, 4, 4, 3], spot: 24000, tactics: 25, nerve: 60 },
-  { id: 'police', hp: 70, weapons: [0, 3, 0], spot: 26000, tactics: 45, nerve: 40 },
+  { id: 'agent', hp: 1000, weapons: [1, 2, 1, 0], spot: 28000, tactics: 70, nerve: 50 },
+  { id: 'hostile', hp: 800, weapons: [0, 4, 4, 3], spot: 24000, tactics: 25, nerve: 60 },
+  { id: 'police', hp: 700, weapons: [0, 3, 0], spot: 26000, tactics: 45, nerve: 40 },
 ];
 
 /** How the police answer loud trouble. Times in ticks, distances in mm. */
@@ -324,7 +329,7 @@ export const POLICE_HEAT = {
   /** From the report to the squad stepping out of the car, by level (ticks). */
   delay: [360, 360, 300, 240, 180],
   /** Extra officer health, by level (body armour). */
-  armour: [0, 0, 0, 20, 40],
+  armour: [0, 0, 0, 200, 400],
   /** Extra squads sent after the agents every this many ticks (0 = none), by level. */
   reinforce: [0, 0, 900, 600, 400],
   /** Weapon rotation for new officers, by level. */

@@ -34,7 +34,7 @@ Code: src/sim/tick.ts stepWorld; src/sim/movement.ts routeUnit.
 
 - How many: **setting** "Settings > Civilians" (`settings.civs`, default 60; choices 0, 30, 60, 120, 200). It is read when a city is built (it becomes world option `opts.civilians`; headless runs default to 30, the testing ground uses 0).
 - Where they start: each civilian is placed on a random walkable ground tile near the squad's spawn, within 50 tiles on a city of 128 m or less, otherwise within half the city size less 4 tiles. Each placement tries 12 random tiles and is skipped if none is walkable, so slightly fewer civilians than asked for can appear (area **fixed** `CIV_HABITS.spreadSmall`, `CIV_HABITS.spreadEdge` (themes/starter/content/crowd.ts); tries **hard-coded** `WALKABLE_TRIES` (src/sim/spawning.ts): engine).
-- Health: 30 hit points (**fixed** `CIV_HABITS.hp` (themes/starter/content/crowd.ts)). Civilians carry no weapon, never shoot and are never picked as a target by anyone: every "is this an enemy" check returns no for a civilian, and an attack order only takes a gang member or an officer. They are hurt only by car blasts and by being run over (6.9, 6.12).
+- Health: 300 hit points (**fixed** `CIV_HABITS.hp` (themes/starter/content/crowd.ts)). Civilians carry no weapon, never shoot and are never picked as a target by anyone: every "is this an enemy" check returns no for a civilian, and an attack order only takes a gang member or an officer. They are hurt only by car blasts and by being run over (6.9, 6.12).
 - Each starts with a short random pause of 0 to 3 s (0-59 ticks) before its first walk (**fixed** `CIV_HABITS.startIdle` (themes/starter/content/crowd.ts)).
 - Moods: Calm, Curious, Cautious, Fleeing. Speeds:
 
@@ -240,10 +240,10 @@ Cars without an agent driver (traffic, police, gang, emergency) never run anyone
 
 **Running someone over.** Each tick, for each driven car with a rule above 0 moving at 2.4 m/s or more (**tunable** `VEHICLE.hitSpeed`, Tuning > Traffic > From the car > "Hurts from"), everyone alive, on foot, at ground level, of a kind it may hit, and within the car's body plus 0.4 m:
 
-1. Takes damage = speed in mm/tick x 28 / 100 (**tunable** `VEHICLE.hitDamage`, Tuning > Traffic > From the car > "Hit damage"; 112 at the full 8 m/s). This bypasses the burst guard and the fight-pace damage scaling (combat chapter).
+1. Takes damage = speed in mm/tick x 280 / 100 (**tunable** `VEHICLE.hitDamage`, Tuning > Traffic > From the car > "Hit damage"; 1120 at the full 8 m/s). This bypasses the burst guard and the fight-pace damage scaling (combat chapter).
 2. Is thrown 2.2 m to the side the car was passing them on, onto the nearest walkable tile, and stops.
 3. The driver becomes wanted for 20 s (**tunable** `POLICE.wanted`, Tuning > Police > Wanted > "Wanted for"); a "Hit by a car" incident happens at the victim's spot (police are called).
-4. The car keeps 70 % of its speed (**fixed** `VEHICLE.hitKeepPct`) and takes 12 damage (**fixed** `VEHICLE.hitSelf`), which can set it on fire (6.12). Several people can be hit in one tick until the car stops being a driven car.
+4. The car keeps 70 % of its speed (**fixed** `VEHICLE.hitKeepPct`) and takes 120 damage (**fixed** `VEHICLE.hitSelf`), which can set it on fire (6.12). Several people can be hit in one tick until the car stops being a driven car.
 
 Hurting a civilian or officer this way earns the squad wanted points (chapter 4).
 
@@ -276,11 +276,11 @@ Code: src/sim/riding.ts applyExit, unloadCar; src/sim/police.ts arrivals; src/si
 
 ## 6.12 Car damage, fire and explosions
 
-**Strength.** Every car starts with 300 points (**tunable** `VEHICLE.hp`, Tuning > Traffic > Damage > "Car strength"; a car takes the value current when it is made, so parked and starting traffic cars change only in the next city).
+**Strength.** Every car starts with 3000 points (**tunable** `VEHICLE.hp`, Tuning > Traffic > Damage > "Car strength"; a car takes the value current when it is made, so parked and starting traffic cars change only in the next city).
 
-**What wears it down:** stray rounds and Fire here rounds that land on it (full weapon damage), the car's share of hits on its riders (70 %), its own run-overs (12 each), and blasts from other cars. A wreck takes no more damage. The last unit to damage a car is remembered for blame.
+**What wears it down:** stray rounds and Fire here rounds that land on it (the weapon's damage at the distance it flew, chapter 3), the car's share of hits on its riders (70 %), its own run-overs (120 each), and blasts from other cars. A wreck takes no more damage. The last unit to damage a car is remembered for blame.
 
-**Catching fire.** When strength falls to 120 or below (**tunable** `VEHICLE.burnAt`, Tuning > Traffic > Damage > "Catches fire at"), so after 180 damage at default values:
+**Catching fire.** When strength falls to 1200 or below (**tunable** `VEHICLE.burnAt`, Tuning > Traffic > Damage > "Catches fire at"), so after 1800 damage at default values:
 
 1. The car is on fire.
 2. Everyone gets out (bail-out): if it was still bringing a crew, the crew unload first as normal (6.11); then every remaining rider, living or dead, is put out at exit spots and stops (posts set there).
@@ -294,9 +294,9 @@ Agents cannot stay in a burning car.
 
 1. It becomes a wreck (strength 0). An "Explosion" incident happens there (police are called).
 2. Blame goes to the unit that last damaged it, if it still exists; otherwise to no one (a stand-in civilian at the car).
-3. Anyone still inside (normally nobody, since riders bail out) is thrown out at exit spots and takes 220 damage (**tunable** `VEHICLE.blastInside`, Tuning > Traffic > Damage > "Blast damage inside").
-4. Everyone else alive, on foot and at ground level (not on a roof, walkway or platform, not aboard any vehicle) within 8 m (**tunable** `VEHICLE.blast`, Tuning > Traffic > Damage > "Blast radius") takes 150 x (8 m - distance) / 8 m (**tunable** `VEHICLE.blastDamage`, Tuning > Traffic > Damage > "Blast damage"): 150 right beside it, nothing at 8 m.
-5. Every other car that is not a wreck within 8 m plus half a car length (10 m) takes 150 x (10 m - distance) / 8 m (**tunable** `VEHICLE.blastCars`, Tuning > Traffic > Damage > "Blast damage to cars"), so up to about 187 at the centre, blamed on the same unit. That can set it on fire, and it then burns and explodes in turn (a chain reaction, one fire time later each).
+3. Anyone still inside (normally nobody, since riders bail out) is thrown out at exit spots and takes 2200 damage (**tunable** `VEHICLE.blastInside`, Tuning > Traffic > Damage > "Blast damage inside").
+4. Everyone else alive, on foot and at ground level (not on a roof, walkway or platform, not aboard any vehicle) within 8 m (**tunable** `VEHICLE.blast`, Tuning > Traffic > Damage > "Blast radius") takes 1500 x (8 m - distance) / 8 m (**tunable** `VEHICLE.blastDamage`, Tuning > Traffic > Damage > "Blast damage"): 1500 right beside it, nothing at 8 m.
+5. Every other car that is not a wreck within 8 m plus half a car length (10 m) takes 1500 x (10 m - distance) / 8 m (**tunable** `VEHICLE.blastCars`, Tuning > Traffic > Damage > "Blast damage to cars"), so up to about 187 at the centre, blamed on the same unit. That can set it on fire, and it then burns and explodes in turn (a chain reaction, one fire time later each).
 
 Blast and run-over damage go through the normal damage rule, so an agent to blame earns wanted points for civilians and officers hurt (chapter 4).
 

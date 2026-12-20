@@ -9,7 +9,7 @@ list. Found 2026-12-14.
 
 ## Behaviour that looks unintended (the code may need to change)
 1. **Some live tuning edits don't reach agents on the map.** Stance speed and weapon weight apply only after the agent's next stance order or pickup (ch. 2.2). Chris accepts this (2026-12-16): a new city or a testing-ground reset builds the agents with the new values.
-2. **Very small and zero damage.** SMG and machine pistol hits on agents always do 1, so the enemy ramp can't change them. A 1-damage hit on someone in a car does 0 (ch. 3 Damage). Chris (2026-12-16) suggests scaling hit points up about tenfold to give weaker guns room, and damage falling off with distance; both are logged in .context/ideas.md, not built.
+2. ~~**Very small and zero damage.**~~ Settled 2026-12-20: hits are kept in hundredths (since 2026-12-15), every hit point figure is ten times what it was, and damage falls off with distance (ch. 3 Damage).
 3. **Stay out posture still allows extra squads** from the wanted level (ch. 5 Police posture).
 4. **Tuning changed part way through a run** isn't in its replay, which carries only the values in force when copied, so such a replay reports DESYNC. The command-line tool now applies those values (ch. 1 Replays); Chris accepts the rest as a limit (2026-12-16).
 5. **Hideout count depends on lookouts.** Squads picked for a lookout get no hideout, so the default city has one hideout, not two. The help now says so; whether the setting should mean what it says is open (ch. 7.4).

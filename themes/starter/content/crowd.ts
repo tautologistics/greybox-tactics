@@ -15,7 +15,7 @@
  * `eventFuzz` mm off on each axis.
  */
 export const CIV_HABITS = {
-  hp: 30,
+  hp: 300,
   startIdle: 60,
   curiousPct: 130,
   fleeTime: { least: 60, spread: 100 },

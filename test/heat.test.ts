@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Police wanted level, and gangs passing word of the squad to each other.
 import { describe, expect, it } from 'vitest';
-import { POLICE_HEAT, POLICE_RESPONSE, GANG_WORD, AWARE } from '#theme/content/combat.ts';
+import { POLICE_HEAT, POLICE_RESPONSE, GANG_WORD, AWARE, UNIT_TYPES } from '#theme/content/combat.ts';
 import {
   AGENT,
   CAR_POLICE,
@@ -170,7 +170,7 @@ describe('wanted level', () => {
     }
     const cops = w.units.filter((u) => u.kind === POLICE && u.hp > 0);
     expect(cops.length).toBe(H.squad[3]);
-    expect(cops.every((u) => u.maxHp === 70 + H.armour[3])).toBe(true);
+    expect(cops.every((u) => u.maxHp === UNIT_TYPES[2].hp + H.armour[3])).toBe(true);
     expect(new Set(cops.map((u) => u.weapon))).toEqual(new Set(H.kit[3]));
   });
 

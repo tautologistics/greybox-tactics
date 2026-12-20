@@ -260,3 +260,13 @@ export function advanceOn(world: World, unit: Unit, target: Unit): boolean {
   const gy = target.y + idiv((unit.y - target.y) * keep, Math.max(1, now));
   return stepTo(world, unit, gx, gy, now * 2);
 }
+
+/** Hit points a round from `wk` takes `distance` mm from the muzzle (before
+ *  FIGHT_PACE): its full damage out to `effective`, falling evenly to
+ *  `farDamage` percent of it at `range` (and no lower beyond). */
+export function damageAt(wk: { damage: number; effective: number; range: number; farDamage: number }, distance: number): number {
+  if (distance <= wk.effective || wk.range <= wk.effective) return wk.damage;
+  const past = Math.min(distance, wk.range) - wk.effective;
+  const lost = idiv((100 - wk.farDamage) * past, wk.range - wk.effective);
+  return idiv(wk.damage * (100 - lost), 100);
+}

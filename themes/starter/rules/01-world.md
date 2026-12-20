@@ -220,11 +220,11 @@ Every person in the city is a unit of one of four kinds:
 | Kind | Body radius | Base speed | Starting health |
 |---|---|---|---|
 | Agent (player's squad) | 0.35 m | 4.4 m/s (220 mm/tick) | from the agent unit type and build (see the agents chapter) |
-| Civilian | 0.30 m | walks 1.4 m/s (70), runs 3.8 m/s (190) | 30 |
+| Civilian | 0.30 m | walks 1.4 m/s (70), runs 3.8 m/s (190) | 300 |
 | Gang member (hostile) | 0.35 m | 4.4 m/s | from the gang unit type |
 | Police officer | 0.35 m | 4.4 m/s | from the police unit type |
 
-Radius and base speed are **fixed** (`AGENT_RADIUS`, `CIV_RADIUS`, `AGENT_SPEED`, `CIV_SPEED`, `CIV_RUN` in themes/starter/content/movement.ts); civilian health is **fixed** (30, `CIV_HABITS.hp` in themes/starter/content/crowd.ts). The 0.35 m radius and 4.4 m/s apply to every non-civilian kind. Actual moving speed is then set by stance, build, load, patrol pace and so on; those rules are in the agents, gangs and police chapters. Gang members and civilians both read row 1 of the unit-type table for type values; agents read row 0 and police row 2.
+Radius and base speed are **fixed** (`AGENT_RADIUS`, `CIV_RADIUS`, `AGENT_SPEED`, `CIV_SPEED`, `CIV_RUN` in themes/starter/content/movement.ts); civilian health is **fixed** (300, `CIV_HABITS.hp` in themes/starter/content/crowd.ts). The 0.35 m radius and 4.4 m/s apply to every non-civilian kind. Actual moving speed is then set by stance, build, load, patrol pace and so on; those rules are in the agents, gangs and police chapters. Gang members and civilians both read row 1 of the unit-type table for type values; agents read row 0 and police row 2.
 
 - Ids start at 1 and only go up; an id is never reused.
 - Health 0 means down. Fallen units stay in the list as bodies.

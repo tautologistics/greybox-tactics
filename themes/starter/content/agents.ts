@@ -44,7 +44,7 @@ export const STAT_EFFECT = {
   /** Tiles of view, and metres of noticing range, per point of sight. */
   sight: 2,
   /** Health per point of toughness. */
-  tough: 15,
+  tough: 150,
   /** Carrying capacity: base kg plus this many per point of strength. */
   carryBase: 4,
   carryPer: 2,

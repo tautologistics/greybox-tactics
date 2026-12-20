@@ -4,7 +4,7 @@
 
 import { AGENT_BUILDS, type AgentBuild, STAT_EFFECT, capacity } from '#theme/content/agents.ts';
 import { CARRY_MAX, CHARGE, DEFAULT_STANCE, DROP_SPACING, FLASH, GRENADE, PICKUP_REACH, SMOKE, STANCES, STICKY, TRIP, WEAPONS } from '#theme/content/combat.ts';
-import { hitChance, rangeAt } from './cover.ts';
+import { damageAt, hitChance, rangeAt } from './cover.ts';
 import { isBlocked, tileOf } from './map.ts';
 import { dist, idiv } from './math.ts';
 import { nextLoot } from './orders.ts';
@@ -151,7 +151,7 @@ export function bestWeapon(world: World, unit: Unit, target: Unit): number {
     const wk = WEAPONS[weapon];
     if (rangeAt(world, unit, target, wk.range) < distance || unit.ammo[weapon] <= 0) continue;
     // hit chance x damage x shots a minute / 12: the same as x 100 / ticks between shots
-    const score = idiv(hitChance(world, unit, target, weapon) * wk.damage * wk.rate, 12);
+    const score = idiv(hitChance(world, unit, target, weapon) * damageAt(wk, distance) * wk.rate, 12);
     if (score > bs) {
       best = weapon;
       bs = score;

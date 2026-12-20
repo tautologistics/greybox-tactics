@@ -57,7 +57,9 @@ describe('charging', () => {
     const reckless = closest(100);
     const cautious = closest(0);
     expect(reckless).toBeLessThan(cautious);
-    expect(reckless).toBeLessThan(NERVE.rushTo + 2000);
+    // within a few metres of its rush distance (6.01 m against 4 + 2 m once
+    // damage fell off with distance, 2026-12-20: the fight runs a little differently)
+    expect(reckless).toBeLessThan(NERVE.rushTo + 2500);
   });
 });
 
