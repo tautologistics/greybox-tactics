@@ -26,7 +26,7 @@ import { SMOKE, TRIP } from '#theme/content/combat.ts';
 import { EVENT_KINDS } from '#theme/content/events.ts';
 import { THROW_ARC } from '#theme/animation/throw.ts';
 import { BLAST_COLOURS, EXPLOSIVE_COLOURS } from '#theme/look/effects.ts';
-import { CHARGE_REMOTE, CHARGE_TIMED, FLASHBANG, FRAG, NEVER, ONE, PROXIMITY, STICKY_BOMB, TRIPWIRE, cloudRadius, floorAt, unitById, type Cloud, type Throw } from '../../sim/index.ts';
+import { AGENT, CHARGE_REMOTE, CHARGE_TIMED, FLASHBANG, FRAG, NEVER, ONE, PROXIMITY, STICKY_BOMB, TRIPWIRE, cloudRadius, floorAt, unitById, type Cloud, type Throw } from '../../sim/index.ts';
 import { standY, unitY } from '../height.ts';
 import { inSquadSight } from '../visibility.ts';
 import { glowTexture } from './glow.ts';
@@ -318,7 +318,13 @@ export class GrenadeView {
    *  explosion incident each one makes can be told from a frag's. Kept a few ticks
    *  after they go: the sim drops a throw the tick it goes off, before this sees the
    *  incident it made. */
-  private blastSpots = new Map<number, { x: number; y: number; goes: number; charge: boolean; seen: number; floor: number }>();
+  private blastSpots = new Map<number, { x: number; y: number; goes: number; charge: boolean; ours: boolean; white: boolean; seen: number; floor: number }>();
+  /** Each grenade in play as first seen: the floor its thrower stood on, and whether the squad
+   *  threw it. Kept apart from the thrower from then on, so a grenade whose thrower dies,
+   *  or whose body is carried off, flies, is drawn and goes off just the same (Chris,
+   *  2026-12-20: "all any devices, their lifetime is immediately severed from the agent that
+   *  deployed it"). */
+  private thrownBy = new Map<number, { floor: number; ours: boolean; seen: number }>();
   private nextBlast = 0;
   private lights: THREE.PointLight[] = [];
   private nextLight = 0;
@@ -377,6 +383,7 @@ export class GrenadeView {
     const now = world.tick + alpha;
     let count = 0;
     for (const [id, spot] of this.blastSpots) if (spot.seen < world.tick - SPOT_KEEP || spot.seen > world.tick) this.blastSpots.delete(id);
+    for (const [id, by] of this.thrownBy) if (by.seen < world.tick - SPOT_KEEP || by.seen > world.tick) this.thrownBy.delete(id);
     let charges = 0;
     let trips = 0;
     let lasers = 0;
@@ -387,7 +394,16 @@ export class GrenadeView {
       const charge = thrown.kind === CHARGE_TIMED || thrown.kind === CHARGE_REMOTE || thrown.kind === TRIPWIRE || thrown.kind === PROXIMITY;
       // a tripwire mine on a roof edge or deck rail stands on that level's floor
       const floor = thrown.layer ? floorAt(world.map, thrown.layer, Math.floor(thrown.x / 1000), Math.floor(thrown.y / 1000)) / 10 : ground(thrown.x, thrown.y);
-      if (thrown.kind === FLASHBANG || charge) this.blastSpots.set(thrown.id, { x: thrown.x, y: thrown.y, goes: thrown.goes, charge, seen: world.tick, floor });
+      let by = this.thrownBy.get(thrown.id);
+      if (!by) {
+        const thrower = unitById(world, thrown.by);
+        by = { floor: thrower ? unitY(world.map, thrower, thrown.x0, thrown.y0) : ground(thrown.x0, thrown.y0), ours: thrower?.kind === AGENT, seen: world.tick };
+        this.thrownBy.set(thrown.id, by);
+      }
+      by.seen = world.tick;
+      // the squad knows where its own grenades, charges and mines are, fog or not, and sees
+      // them go off: one whose thrower is killed in the meantime still goes off on screen
+      this.blastSpots.set(thrown.id, { x: thrown.x, y: thrown.y, goes: thrown.goes, charge, ours: by.ours || charge, white: thrown.kind === FLASHBANG, seen: world.tick, floor });
       if (thrown.kind === PROXIMITY) {
         // as a tripwire mine: known to the squad, its ring shown once live, blinking on
         if (trips < TRIPS_MAX) {
@@ -413,9 +429,8 @@ export class GrenadeView {
         continue;
       }
       if (count >= GRENADES_MAX || now < thrown.at) continue;
-      if (!visible(thrown.x, thrown.y) && !visible(thrown.x0, thrown.y0)) continue;
-      const thrower = unitById(world, thrown.by);
-      const startY = (thrower ? unitY(world.map, thrower, thrown.x0, thrown.y0) : 0) + (thrown.under ? UNDER_HAND : OVER_HAND);
+      if (!by.ours && !visible(thrown.x, thrown.y) && !visible(thrown.x0, thrown.y0)) continue;
+      const startY = by.floor + (thrown.under ? UNDER_HAND : OVER_HAND);
       // a sticky bomb that hit a wall ends its flight on the wall, not the ground
       const floorY = startY - (thrown.under ? UNDER_HAND : OVER_HAND);
       const endY = thrown.wall ? floorY + STUCK_ON_WALL : ground(thrown.x, thrown.y) + 0.11;
@@ -610,7 +625,10 @@ export class GrenadeView {
         floor = spot.floor;
         // a remote charge's goes was NEVER until detonated: match it by place alone
         if (spot.charge) ours = true;
-        else if (Math.abs(spot.goes - incident.tick) <= 2) white = true;
+        else {
+          if (spot.ours && Math.abs(spot.goes - incident.tick) <= 2) ours = true;
+          if (spot.white && Math.abs(spot.goes - incident.tick) <= 2) white = true;
+        }
       }
       if (!ours && !visible(incident.x, incident.y)) continue;
       const i = this.nextBlast++ % BLASTS;

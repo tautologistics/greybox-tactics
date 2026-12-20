@@ -42,6 +42,9 @@ export class CameraRig {
   /** Lowest the camera may tilt, radians above the ground. */
   minPitch = PITCH_MIN;
   readonly fov = 40;
+  /** For picking: where a building is faded to see through, the height of the ground under
+   *  it (m), so pointAt passes through it as the eye does; null where nothing is see-through. */
+  seeThrough: ((x: number, z: number) => number | null) | null = null;
 
   constructor(x: number, z: number) {
     this.persp = new THREE.PerspectiveCamera(this.fov, 1, 0.5, 2000);
@@ -170,7 +173,9 @@ export class CameraRig {
       const y = origin.y + direction.y * along;
       const x = origin.x + direction.x * along;
       const z = origin.z + direction.z * along;
-      const groundHeight = top(x, z);
+      // a building faded to see through is passed through, to the ground under it
+      const through = this.seeThrough?.(x, z);
+      const groundHeight = through != null ? through : top(x, z);
       // through walls: only a top counts, where the ray was still above it a
       // step before; a ray that comes in through the side goes on past
       if (groundHeight > 0 && y <= groundHeight && (!throughWalls || above > groundHeight)) return out.set(x, groundHeight, z);

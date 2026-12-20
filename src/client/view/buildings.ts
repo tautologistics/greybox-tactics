@@ -121,11 +121,26 @@ export class Buildings {
   private fadeIn = new Float32Array(0);
   /** Buildings fading or faded: the only ones the per-frame fade has to look at. */
   private fading = new Set<number>();
+  /** Per map tile, the building drawn there (its index in boxes, plus one), or 0. */
+  private boxAt = new Int32Array(0);
+  private mapW = 0;
 
   private view: ViewState;
 
   constructor(view: ViewState) {
     this.view = view;
+  }
+
+  /** Is the building on the tile under (x, z) metres faded to see through (half way or more)?
+   *  A tap there passes through it to what is behind and below, as the eye does
+   *  (Chris, 2026-12-20: "When a building's transparent, clicking should pass through to
+   *  whatever's below it that's solid"). */
+  seeThroughAt(x: number, z: number): boolean {
+    const tx = Math.floor(x);
+    const tz = Math.floor(z);
+    if (tx < 0 || tz < 0 || tx >= this.mapW) return false;
+    const k = this.boxAt[tz * this.mapW + tx];
+    return k > 0 && this.fadeOut[k - 1] >= 0.5;
   }
 
   /** Buildings drawn as ghosts right now. */
@@ -152,6 +167,11 @@ export class Buildings {
       if (landmark && landmark.kind === CONTAINER_YARD) return CONTAINER_PAINT[(box.x * 7 + box.y * 13) % CONTAINER_PAINT.length];
       if (landmark && box.z >= 30) return LANDMARK_TINT;
       return DISTRICT_TINT[districtAt(map, box.x, box.y)] ?? DISTRICT_TINT[0];
+    });
+    this.mapW = map.w;
+    this.boxAt = new Int32Array(map.w * map.h);
+    boxes.forEach((box, k) => {
+      for (let y = box.y; y < box.y + box.h; y++) for (let x = box.x; x < box.x + box.w; x++) this.boxAt[y * map.w + x] = k + 1;
     });
     this.drawnAsGhost = new Uint8Array(boxes.length);
     this.inTheWay = new Uint8Array(boxes.length);

@@ -208,8 +208,16 @@ export const CARRY_UP = 2;
  * wherever it's currently pointed has to be swung onto target").
  * `raise`: ticks from pointed down to aimed. `lower`: ticks with no target and
  * no shot before the gun goes back to how the stance carries it.
+ * Aiming off the way one moves (Chris, 2026-12-20: "if someone is running away
+ * and there's a threat behind them, their whole body will twist 180 degrees
+ * backwards ... being able to walk backwards or kind of trot backwards a little
+ * bit might be something that's necessary"): a gun up within `twistFree`
+ * degrees of the way the unit goes is aimed with the torso alone, at full pace;
+ * further round, the body turns to it and the unit sidesteps, slowing as the
+ * gun comes round to `twistBack` degrees and beyond, where it backpedals at
+ * `backpedal` mm a tick at most.
  */
-export const AIM = { raise: 7, lower: 60 };
+export const AIM = { raise: 7, lower: 60, twistFree: 60, twistBack: 120, backpedal: 90 };
 
 /** Distance inside which a weapon's `close` penalty applies. */
 export const CLOSE_RANGE = 10000;

@@ -34,8 +34,17 @@ describe('nearness in the target score', () => {
 
   it('an enemy beyond THREAT.near never takes over from an attack order', () => {
     const { w, a, near, far } = setup(1, true, THREAT.near + 2000);
+    // Both held where they are, so only nearness differs: the near one beyond
+    // THREAT.near and unarmed (being shot at weighs in too, THREAT.onMe), the far one in
+    // the open rather than off to cover. Left to move, how fast each got out of the way
+    // decided it (it began failing when units backing off with their guns up began to
+    // backpedal, 2026-12-20).
+    const [nx, ny, fx, fy] = [near.x, near.y, far.x, far.y];
+    near.weapon = -1;
     let stolen = false;
     for (let i = 0; i < 60; i++) {
+      Object.assign(near, { x: nx, y: ny, path: [], moving: false });
+      Object.assign(far, { x: fx, y: fy, path: [], moving: false });
       step(w);
       if (a.target === near.id && far.hp > 0) stolen = true;
     }

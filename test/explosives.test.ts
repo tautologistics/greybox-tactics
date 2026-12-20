@@ -160,6 +160,34 @@ describe('planted charges', () => {
     expect(near.hp).toBeLessThan(hp);
   });
 
+  it('a remote one stays down once its planter falls, and any living agent can set it off', () => {
+    const { w, agent } = yard();
+    issue(w, { t: 'plant', ids: [agent.id], mode: 2, x: mm(18.5), y: mm(20.5) });
+    stepUntil(w, () => w.throws.length > 0);
+    for (let i = 0; i < CHARGE.timer + 100; i++) step(w);
+    expect(w.throws.length).toBe(1);
+    // a second agent, still standing, after the planter is gone
+    const other: Unit = { ...agent, id: 950, x: mm(2.5), y: mm(30.5), path: [], legs: [], loot: [], inv: [], ammo: [...agent.ammo] };
+    w.units.push(other);
+    agent.hp = 0;
+    for (let i = 0; i < 30; i++) step(w);
+    expect(w.throws.length).toBe(1);
+    issue(w, { t: 'detonate' });
+    step(w);
+    expect(w.throws.length).toBe(0);
+  });
+
+  it('with no agent left standing, detonate does nothing', () => {
+    const { w, agent } = yard();
+    issue(w, { t: 'plant', ids: [agent.id], mode: 2, x: mm(18.5), y: mm(20.5) });
+    stepUntil(w, () => w.throws.length > 0);
+    for (let i = 0; i < CHARGE.timer + 100; i++) step(w);
+    agent.hp = 0;
+    issue(w, { t: 'detonate' });
+    step(w);
+    expect(w.throws.length).toBe(1);
+  });
+
   it('a new order calls it off, and a spot within reach is planted at once', () => {
     const { w, agent } = yard();
     issue(w, { t: 'plant', ids: [agent.id], mode: 1, x: mm(25.5), y: mm(20.5) });

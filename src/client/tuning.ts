@@ -179,6 +179,9 @@ addTunable('Everyone', 'Fight length', 'FIGHT_PACE', FIGHT_PACE, 'burstCut', '%'
 addTunable('Everyone', 'Fight length', 'FIGHT_PACE', FIGHT_PACE, 'span', 's', 'Guard span', 'How long the guard adds up hits before starting again.');
 addTunable('Everyone', 'Aiming', 'AIM', AIM, 'raise', 's', 'Engage: low ready to aimed', 'Time to bring a gun held pointed down up onto a target (Engage stance, and the low half of a draw from Covert).');
 addTunable('Everyone', 'Aiming', 'AIM', AIM, 'lower', 's', 'Lowers the gun after', 'Quiet time with nothing to shoot before a gun goes back to the stance\'s carry.');
+addTunable('Everyone', 'Aiming', 'AIM', AIM, 'twistFree', '°', 'Full pace aiming within', 'Moving with the gun up and pointing within this angle of the way it goes, a person keeps their full pace (the chest twists to aim).');
+addTunable('Everyone', 'Aiming', 'AIM', AIM, 'twistBack', '°', 'Backpedals aiming past', 'With the gun pointing this far off the way it goes or more, a person backpedals at the speed below.');
+addTunable('Everyone', 'Aiming', 'AIM', AIM, 'backpedal', 'm/s', 'Backpedal speed', 'The most a person moves with the gun pointing back behind them; between the two angles above, a sidestep, in between.');
 addTunable('Everyone', 'Mission ramp', 'ENEMY_RAMP', ENEMY_RAMP, 'toughness', '%', 'Enemy toughness, mission 1', 'How much punishment gang members and officers take in the first mission, percent of the usual. Lower makes them go down faster.');
 addTunable('Everyone', 'Mission ramp', 'ENEMY_RAMP', ENEMY_RAMP, 'damage', '%', 'Enemy damage, mission 1', 'How hard their hits on your agents land in the first mission, percent of the usual.');
 addTunable('Everyone', 'Mission ramp', 'ENEMY_RAMP', ENEMY_RAMP, 'step', '%', 'Added each mission', 'Both of the above rise by this much with every mission.');

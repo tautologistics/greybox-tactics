@@ -152,26 +152,34 @@ export class Walker {
    *  body (the feet still land from the body). On a bend, `outward` (a unit
    *  vector away from the bend's centre) and `plant` set the foot on the
    *  outside of the turn down `plant` metres wider, to push off into it. */
-  update(dt: number, body: THREE.Vector3, heading: THREE.Vector3, tune: GaitTune, ground: Ground, lead = 0, outward?: THREE.Vector3, plant = 0, way?: Way): THREE.Vector3 {
+  update(dt: number, body: THREE.Vector3, heading: THREE.Vector3, tune: GaitTune, ground: Ground, lead = 0, outward?: THREE.Vector3, plant = 0, way?: Way, travel?: THREE.Vector3): THREE.Vector3 {
+    // The way the body travels, which the steps follow, and the way the hips face
+    // (`heading`), which the feet are set either side of. They differ when the hips turn
+    // toward a gun aimed well off the way it goes: walking sideways or backwards, keeping
+    // up the fire (Chris, 2026-12-20: "being able to walk backwards or kind of trot
+    // backwards a little bit"). Left out, the body goes the way it faces.
+    const go = travel ?? heading;
+    // the hips' turn off the way of travel, kept as the body comes round a bend
+    const faceOff = Math.atan2(go.x * heading.z - go.z * heading.x, go.x * heading.x + go.z * heading.z);
     // Where the body will be, `d` metres on: along the way it will go when
     // that is given (in play, the sim's route round its turns), so a foot
     // comes down where the body will be after a turn and not where it would
     // be had it gone straight on. Running down a flight that turns a corner
     // round a building, a foot planned straight ahead came down on the roof
     // beyond, 3 m up (Chris's recording, 2026-12-19).
-    const along: Way = way ?? ((d: number) => body.clone().addScaledVector(heading, d));
+    const along: Way = way ?? ((d: number) => body.clone().addScaledVector(go, d));
     const dirAt = (d: number): THREE.Vector3 => {
       const a = along(Math.max(0, d - 0.15));
       const b = along(d + 0.15);
       const v = new THREE.Vector3(b.x - a.x, 0, b.z - a.z);
-      return v.lengthSq() < 1e-8 ? heading.clone() : v.normalize();
+      return v.lengthSq() < 1e-8 ? go.clone() : v.normalize();
     };
     // On a flight of treads, on a floor that doesn't place feet itself, the
     // steps keep time with the treads: the stride becomes a whole number of
     // them (flightStride), so each foot comes down near the middle of one
     // and placeFoot only has to set it there.
     if (!ground.snap && tune.speed > 0.01) {
-      const onFlight = flightStride(ground.height, body, heading, tune.stride, tune.speed);
+      const onFlight = flightStride(ground.height, body, go, tune.stride, tune.speed);
       if (onFlight !== undefined) tune = { ...tune, stride: onFlight };
     }
     const cycleLength = Math.max(0.2, tune.stride * 2);
@@ -202,10 +210,10 @@ export class Walker {
         // landed where it stands: it was set down facing another way, and its
         // old landing distance read as a stance long over, jumping the cycle
         // so the other foot swung first and the hips dropped 4 cm (2026-12-16)
-        if (Number.isNaN(foot.landAhead)) foot.landAhead = (foot.planted.x - body.x) * heading.x + (foot.planted.z - body.z) * heading.z;
+        if (Number.isNaN(foot.landAhead)) foot.landAhead = (foot.planted.x - body.x) * go.x + (foot.planted.z - body.z) * go.z;
         const share = (local - swing) / tune.duty;
-        const covered = foot.landAhead - (foot.planted.x - body.x) * heading.x - (foot.planted.z - body.z) * heading.z;
-        const behind = -((foot.planted.x - body.x) * heading.x + (foot.planted.z - body.z) * heading.z);
+        const covered = foot.landAhead - (foot.planted.x - body.x) * go.x - (foot.planted.z - body.z) * go.z;
+        const behind = -((foot.planted.x - body.x) * go.x + (foot.planted.z - body.z) * go.z);
         const need = Math.min(1, Math.max(covered / planned, behind / trail));
         // at most twice the frame's own step, so the other foot, in the air,
         // is never thrown through its swing in a frame or two (it landed a
@@ -234,9 +242,11 @@ export class Walker {
       // trailing over the back foot.
       const timeLeft = swingingNow ? ((swing - local) * cycleLength) / Math.max(0.01, tune.speed) : 0;
       const aheadBy = tune.speed * timeLeft + (tune.stride * tune.duty - tune.hipLead) * (swingingNow ? 1 : 0);
-      // the way the body will be going there, and its right
-      const landDir = swingingNow ? dirAt(aheadBy) : heading;
-      const landRight = swingingNow ? new THREE.Vector3().crossVectors(landDir, UP).normalize() : right;
+      // the way the body will be going there, and the right of the way its hips will face
+      // then (turned off the way of travel as they are now), which the feet are set either
+      // side of: walking backwards the left foot stays on the hips' left
+      const landDir = swingingNow ? dirAt(aheadBy) : go;
+      const landRight = swingingNow ? new THREE.Vector3().crossVectors(landDir.clone().applyAxisAngle(UP, -faceOff), UP).normalize() : right;
       const landing = (swingingNow ? along(aheadBy).setY(body.y) : body.clone()).addScaledVector(landRight, (i === 0 ? -1 : 1) * BODY.hipHalf);
       // the foot on the outside of a bend goes down wider, to push off
       if (outward && plant > 0 && right.dot(outward) * (i === 0 ? -1 : 1) > 0) landing.addScaledVector(outward, plant);
@@ -291,7 +301,7 @@ export class Walker {
         // the last swing frame can stop just short of the landing: finish it
         if (wasSwinging) {
           foot.at.copy(foot.planted);
-          foot.landAhead = (foot.planted.x - body.x) * heading.x + (foot.planted.z - body.z) * heading.z;
+          foot.landAhead = (foot.planted.x - body.x) * go.x + (foot.planted.z - body.z) * go.z;
         }
         foot.stance = tune.speed > 0.01 ? (local - swing) / Math.max(0.01, 1 - swing) : 0.5;
         // standing still: feet settle under the hips
@@ -346,7 +356,7 @@ export class Walker {
       floor = floorOf(this.feet[last], false) + (floorOf(this.feet[1 - last], true) - floorOf(this.feet[last], false)) * share;
     }
     this.bodyFloor = floor;
-    const pelvis = body.clone().addScaledVector(heading, lead);
+    const pelvis = body.clone().addScaledVector(go, lead);
     pelvis.y = floor + BODY.stand - tune.crouch + tune.bob * (2 * rise - 1);
     // Never higher than the legs reach. Each foot asks the hips to be low
     // enough for its leg to reach it: a foot on the ground fully, from where
@@ -375,7 +385,7 @@ export class Walker {
       // the first 40% of the swing; where it will come down counts more and
       // more all the way there
       ask(i, foot.at, pelvis, 1 - smooth(u / 0.4));
-      ask(i, foot.target, along((1 - u) * swing * cycleLength).addScaledVector(heading, lead).setY(pelvis.y), u);
+      ask(i, foot.target, along((1 - u) * swing * cycleLength).addScaledVector(go, lead).setY(pelvis.y), u);
     });
     // never lower than DROP_MOST under where the floor line puts them: a foot
     // further off than that is out of reach, the leg stopping short of it,

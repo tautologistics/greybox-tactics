@@ -5,6 +5,7 @@
 
 import { CROWD } from '#theme/content/crowd.ts';
 import { ARRIVE_MIN_PACE, FORMATION, SPEED_RAMP, TURN_LOOK, TURN_STRETCH, TURNS } from '#theme/content/movement.ts';
+import { AIM, CARRY_UP } from '#theme/content/combat.ts';
 import { hungarian } from './assign.ts';
 import { LEG, type MoveCmd } from './commands.ts';
 import { type Formation, legalizeSlots, placeSlots, slotOffsets } from './formation.ts';
@@ -624,6 +625,23 @@ function cornerCap(map: GameMap, unit: Unit, down: number, cap: number): number 
   return most;
 }
 
+/** The fastest a unit may go with its gun up and aimed off the way it is going:
+ *  no limit within AIM.twistFree degrees, AIM.backpedal at AIM.twistBack and
+ *  beyond, and in between in step with the cosine of the angle (a sidestep at a
+ *  right angle about half way). Infinity with the gun not up. */
+export function aimPace(unit: Unit): number {
+  if (unit.carry !== CARRY_UP || unit.pathIdx >= unit.path.length) return Infinity;
+  const [tx, ty] = pointAlong(unit, TURN_LOOK);
+  if (tx === unit.x && ty === unit.y) return Infinity;
+  const [gx, gy] = normalize(tx - unit.x, ty - unit.y);
+  const c = idiv(unit.aimX * gx + unit.aimY * gy, ONE);
+  const free = cosDegrees(AIM.twistFree);
+  const back = cosDegrees(AIM.twistBack);
+  if (c >= free) return Infinity;
+  if (c <= back) return AIM.backpedal;
+  return AIM.backpedal + idiv((AGENT_SPEED - AIM.backpedal) * (c - back), free - back);
+}
+
 /**
  * This tick's speed: up toward `speed` by SPEED_RAMP.speedUp's rate, down by
  * slowDown's, and never faster than it can still stop in before the route's
@@ -633,7 +651,7 @@ function cornerCap(map: GameMap, unit: Unit, down: number, cap: number): number 
 export function rampSpeed(unit: Unit, map?: GameMap): number {
   const up = SPEED_RAMP.speedUp > 0 ? Math.ceil(AGENT_SPEED / SPEED_RAMP.speedUp) : Infinity;
   const down = SPEED_RAMP.slowDown > 0 ? Math.ceil(AGENT_SPEED / SPEED_RAMP.slowDown) : Infinity;
-  let want = unit.speed;
+  let want = Math.min(unit.speed, aimPace(unit));
   if (down !== Infinity) {
     // slowing by `down` each tick, k ticks cover down * k(k+1)/2: the most
     // k that fits in the ground left sets the speed now, so the last step in

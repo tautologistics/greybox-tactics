@@ -36,7 +36,7 @@
 // (agents first), and the MAX_BODIES nearest dead; the rest stay boxes.
 
 import * as THREE from 'three';
-import { WEAPONS } from '#theme/content/combat.ts';
+import { AIM, WEAPONS } from '#theme/content/combat.ts';
 import type { Unit, World } from '../../sim/index.ts';
 import { AGENT, DRIVEN, HOSTILE, ONE, POLICE, TICK_HZ, tileOf, type Vehicle } from '../../sim/index.ts';
 import { raiseTicks } from '../../sim/fighting.ts';
@@ -97,6 +97,15 @@ const BEND_MAX = 4;
 /** The body turned this far right of the target for a long gun (left
  *  shoulder forward), and for a pistol held out in both hands. */
 const BLADE = Math.PI / 6;
+/** How fast the hips turn toward or away from where the gun points (rad/s), and how far
+ *  past straight behind the gun may swing before the hips go round the other way (rad). */
+const HIP_TURN = 6;
+const HIP_KEEP = Math.PI / 6;
+
+/** The angle (rad) to turn `a` by about UP (applyAxisAngle) to point along `b`, -pi to pi. */
+function turnTo(a: THREE.Vector3, b: THREE.Vector3): number {
+  return Math.atan2(a.z * b.x - a.x * b.z, a.x * b.x + a.z * b.z);
+}
 const BLADE_PISTOL = Math.PI / 12;
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -218,6 +227,9 @@ class LiveFigure extends Station {
    *  the left), eased: what it banks into and plants its outside foot
    *  against, as the lab's Corners loop does. */
   private bend = 0;
+  /** The hips' turn off the way the figure travels (rad, about UP), toward a gun aimed
+   *  further round than the torso twists (AIM.twistFree): walking sideways or backwards. */
+  private hipOff = 0;
   /** Its tilt into the bend, radians (easeBank). */
   private bank = 0;
   /** Set once it has died: its limp body, and where the unit lay when it fell. */
@@ -381,8 +393,32 @@ class LiveFigure extends Station {
     const gait: GaitTune = { ...g, speed: moving ? this.speed : 0, stride: g.stride * Math.min(1, Math.max(0.5, this.speed / g.speed)), crouch: g.crouch + this.crouchNow };
     const at = drive.at.clone().add(this.leanNow);
     this.root.set(at.x, at.y, at.z);
-    const heading = this.heading;
+    // `travel` is the way the figure goes; `heading` the way its hips face
+    const travel = this.heading;
     const turned = this.turnRound(dt, drive, at, tune);
+    // The torso twists at most AIM.twistFree off the hips. A gun aimed further round than
+    // that from the way the figure travels turns the hips toward it too, so it walks
+    // sideways and, with the gun straight behind, backwards facing it: legs and torso
+    // never more than that apart. (Until 2026-12-20
+    // the torso turned with the gun alone: a runner firing back over its shoulder had its
+    // chest round backwards over running legs; Chris: "their whole body will twist 180
+    // degrees backwards, which is not physically possible".) The sim slows such a figure
+    // to a sidestep or backpedal (AIM.backpedal, chapter 3).
+    const twist = (AIM.twistFree * Math.PI) / 180;
+    const gunNow = this.gunId ? labGun(this.gunId) : null;
+    const aimedNow = !!gunNow && (drive.reloading ? Math.min(0.5, this.liftNow) : this.liftNow) > 0.75;
+    let off = 0;
+    if (!turned && aimedNow && moving) {
+      const torsoWant = this.aimNow.clone().applyAxisAngle(UP, -(gunNow!.model.stock ? BLADE : BLADE_PISTOL));
+      let want = turnTo(travel, torsoWant);
+      // past straight behind, keep turning the side the hips already turn
+      if (this.hipOff !== 0 && Math.sign(want) !== Math.sign(this.hipOff) && Math.abs(want) > Math.PI - HIP_KEEP) want += 2 * Math.PI * Math.sign(this.hipOff);
+      // past the twist the hips come round, slowly at first (a sidestep, the chest still
+      // twisted the most), all the way at straight behind, where it backpedals facing the gun
+      off = Math.sign(want) * Math.max(0, ((Math.abs(want) - twist) * Math.PI) / (Math.PI - twist));
+    }
+    this.hipOff = turned ? 0 : this.hipOff + Math.max(-HIP_TURN * dt, Math.min(HIP_TURN * dt, off - this.hipOff));
+    const heading = turned || this.hipOff === 0 ? travel : travel.clone().applyAxisAngle(UP, this.hipOff);
     let pelvis: THREE.Vector3;
     if (turned) {
       pelvis = turned.pelvis.clone();
@@ -392,11 +428,11 @@ class LiveFigure extends Station {
       // wider to push off, and the body tipped into it from the feet up
       // `left` points to the left of the way it faces; the bend and the tip
       // into it are signed, positive to the left
-      const left = new THREE.Vector3().crossVectors(UP, heading).normalize();
+      const left = new THREE.Vector3().crossVectors(UP, travel).normalize();
       const plant = outsidePlantFor(tune.corners.plant, gait.speed, Math.abs(this.bend));
       // the feet plan along the sim's way ahead, from where the figure is drawn
       const way = drive.route && gait.speed > 0.01 ? wayAlong([at.clone().setY(0), ...drive.route]) : undefined;
-      pelvis = this.walker.update(dt, at.clone(), heading, gait, ground, 0, plant > 0 ? left.clone().multiplyScalar(-Math.sign(this.bend)) : undefined, plant, way);
+      pelvis = this.walker.update(dt, at.clone(), heading, gait, ground, 0, plant > 0 ? left.clone().multiplyScalar(-Math.sign(this.bend)) : undefined, plant, way, travel);
       this.bank = easeBank(this.bank, g.lean, gait.speed, this.bend, dt, tune.corners);
       pelvis.addScaledVector(left, (pelvis.y - at.y) * Math.tan(this.bank));
     }
@@ -412,6 +448,9 @@ class LiveFigure extends Station {
     const aimFlat = up > 0.5 ? this.aimNow.clone() : null;
     const look = aimFlat ?? heading;
     const body = gun && aimFlat ? look.clone().applyAxisAngle(UP, -(long ? BLADE : BLADE_PISTOL)) : look.clone();
+    // never twisted more than AIM.twistFree off the hips (above)
+    const twisted = turnTo(heading, body);
+    if (Math.abs(twisted) > twist) body.copy(heading).applyAxisAngle(UP, Math.sign(twisted) * twist);
     const right = new THREE.Vector3().crossVectors(body, UP).normalize();
     const lean = gun && aimFlat ? 0.04 * tune.shoot.lean + 0.02 * this.speed : g.lean * (0.04 + 0.035 * this.speed);
     // turning round, the turn's own lean and twist unless the gun is up
@@ -421,6 +460,8 @@ class LiveFigure extends Station {
       chest,
       head,
       facing: heading,
+      // the chest twisted toward the gun, never more than AIM.twistFree off the hips
+      chestFacing: body,
       footL: this.walker.feet[0].at.clone(),
       footR: this.walker.feet[1].at.clone(),
       footPitchL: this.walker.feet[0].pitch,

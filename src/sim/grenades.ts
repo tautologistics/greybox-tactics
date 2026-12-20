@@ -948,6 +948,10 @@ function setCharge(world: World, unit: Unit): void {
 /** The player sets off every remote charge their agents have planted: they
  *  go off this tick. */
 export function detonate(world: World): void {
+  // any agent still standing can set them off, whoever planted them, alive or not
+  // (Chris, 2026-12-20: "as long as it's an active agent, a trigger should be able to
+  // be activated by, regardless if the person [who] set it is no longer alive")
+  if (!world.units.some((unit) => unit.kind === AGENT && unit.hp > 0)) return;
   for (const thrown of world.throws) {
     const planter = unitById(world, thrown.by);
     if (thrown.kind === CHARGE_REMOTE && (!planter || planter.kind === AGENT)) thrown.goes = world.tick;

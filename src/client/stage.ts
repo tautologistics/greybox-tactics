@@ -10,6 +10,8 @@ import { CameraRig } from './camera.ts';
 import { Sound } from './sound.ts';
 import { Minimap } from './minimap.ts';
 import { settings } from './settings.ts';
+import { game } from './state.ts';
+import { groundTop } from './height.ts';
 
 
 /** Formation spacings and the squad's size limit: the theme's. */
@@ -46,6 +48,8 @@ export const mini = new Minimap($<HTMLCanvasElement>('mini'));
 
 /** Start-up wiring for this part of the interface; main.ts runs each part's in turn. */
 export function setupStage(): void {
+  // taps pass through buildings faded to show the squad
+  rig.seeThrough = (x, z) => (scene.seeThroughAt(x, z) ? groundTop(game.world.map, x, z) : null);
   sound.setVolume(settings.volume / 100);
   sound.setEnabled(settings.sound);
   // browsers allow sound only once the page has been touched

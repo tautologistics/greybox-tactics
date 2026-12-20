@@ -4,7 +4,9 @@
 // what is around them.
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { AGENT, createWorld, DRIVEN, issue, makeVehicle, step, type World } from '../src/sim/index.ts';
+import { AGENT, HOSTILE, createWorld, DRIVEN, issue, makeVehicle, step, type World } from '../src/sim/index.ts';
+import { addUnit } from '../src/sim/spawning.ts';
+import { AIM } from '#theme/content/combat.ts';
 import { LiveFigures, MAX_BODIES, MAX_LIVE } from '../src/client/view/liveFigures.ts';
 import { unitPose } from '../src/client/view/units.ts';
 import { BODY, type Skeleton } from '../src/client/animLab/figure.ts';
@@ -409,5 +411,44 @@ describe('animated figures in play', () => {
       expect(fig.turnKind).toBeNull();
       expect(fig.heading.x).toBeLessThan(-0.9);
     }
+  });
+
+  // Chris (2026-12-20): "if someone is running away and there's a threat behind them, their
+  // whole body will twist 180 degrees backwards ... There has to be constraints on the torso
+  // rotation, and or ... being able to walk backwards or kind of trot backwards"
+  it('backing away firing at someone behind, it backpedals, the chest never twisted more than AIM.twistFree off the hips', () => {
+    const w = range();
+    const agents = w.units.filter((u) => u.kind === AGENT);
+    const a = agents[0];
+    for (const o of agents.slice(1)) o.hp = 0;
+    a.stance = 2;
+    const foe = addUnit(w, HOSTILE, a.x - 8000, a.y);
+    foe.alert = 1;
+    foe.weapon = -1;
+    foe.hp = foe.maxHp = 100000;
+    const live = new LiveFigures(new THREE.Scene());
+    play(w, live, 40);
+    issue(w, { t: 'move', ids: [a.id], x: a.x + 15000, y: a.y, formation: 'line', spacing: 1500, together: false });
+    let most = 0;
+    let backwards = 0;
+    let slowest = Infinity;
+    const fig = (live as unknown as Figs).figures.get(a.id)!;
+    play(w, live, 120, () => {
+      const s = fig.figure.lastSkeleton;
+      if (!s || !a.moving) return;
+      const hips = Math.atan2(s.hipR.z - s.hipL.z, s.hipR.x - s.hipL.x);
+      const chest = Math.atan2(s.shoulderR.z - s.shoulderL.z, s.shoulderR.x - s.shoulderL.x);
+      most = Math.max(most, Math.abs(Math.atan2(Math.sin(chest - hips), Math.cos(chest - hips))));
+      // facing back the way it came (-x, the hips' right along -z): backpedalling
+      if (s.hipR.z - s.hipL.z < -0.1) backwards++;
+    });
+    for (let t = 0; t < 20; t++) {
+      step(w);
+      if (a.target === foe.id && a.moving) slowest = Math.min(slowest, a.nowSpeed);
+    }
+    expect((most * 180) / Math.PI).toBeLessThan(AIM.twistFree + 2);
+    expect(backwards).toBeGreaterThan(60);
+    // the sim slows it to a backpedal, not a full run with the gun round behind
+    expect(slowest).toBeLessThanOrEqual(AIM.backpedal);
   });
 });

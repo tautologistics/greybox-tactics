@@ -73,6 +73,9 @@ export interface PoseTargets {
   head: THREE.Vector3;
   /** The way the hips face (unit vector on the ground). */
   facing: THREE.Vector3;
+  /** The way the chest faces, twisted off the hips (unit vector on the ground); left out,
+   *  with the hips. The shoulders and elbows go by it. */
+  chestFacing?: THREE.Vector3;
   footL: THREE.Vector3;
   footR: THREE.Vector3;
   /** Each foot's heel raised this many radians (negative: toe raised);
@@ -308,8 +311,11 @@ export class Figure {
     const right = new THREE.Vector3().crossVectors(t.facing, UP).normalize();
     const hipL = t.pelvis.clone().addScaledVector(right, -BODY.hipHalf);
     const hipR = t.pelvis.clone().addScaledVector(right, BODY.hipHalf);
-    const shoulderL = t.chest.clone().addScaledVector(right, -BODY.shoulderHalf);
-    const shoulderR = t.chest.clone().addScaledVector(right, BODY.shoulderHalf);
+    // the shoulders turn with the chest, which may twist off the hips
+    const chestFacing = t.chestFacing ?? t.facing;
+    const chestRight = t.chestFacing ? new THREE.Vector3().crossVectors(t.chestFacing, UP).normalize() : right;
+    const shoulderL = t.chest.clone().addScaledVector(chestRight, -BODY.shoulderHalf);
+    const shoulderR = t.chest.clone().addScaledVector(chestRight, BODY.shoulderHalf);
     const ankleL = t.footL.clone().add(new THREE.Vector3(0, BODY.ankle, 0));
     const ankleR = t.footR.clone().add(new THREE.Vector3(0, BODY.ankle, 0));
     // The knee is a hinge across the body: it bends in the plane of the leg
@@ -325,7 +331,7 @@ export class Figure {
       return hip.clone().add(new THREE.Vector3().crossVectors(right, along.normalize()));
     };
     const elbowPole = (shoulder: THREE.Vector3, side: number): THREE.Vector3 =>
-      shoulder.clone().addScaledVector(t.facing, -0.6).addScaledVector(right, 0.4 * side).add(new THREE.Vector3(0, -0.5, 0));
+      shoulder.clone().addScaledVector(chestFacing, -0.6).addScaledVector(chestRight, 0.4 * side).add(new THREE.Vector3(0, -0.5, 0));
     const poleKL = t.kneePoleL ?? kneePole(hipL, ankleL);
     const poleKR = t.kneePoleR ?? kneePole(hipR, ankleR);
     const [kneeL, footEndL] = solveTwoBone(hipL, ankleL, poleKL, BODY.thigh, BODY.shin, kneeLimit);
@@ -334,7 +340,7 @@ export class Figure {
     let handR = t.handR;
     if (t.aim && t.seated) {
       const along = t.aim.clone().normalize();
-      const grip = seatedGrip(shoulderR, right, along);
+      const grip = seatedGrip(shoulderR, chestRight, along);
       handR = t.handR.clone().lerp(grip, t.seated);
       // a pump carries the support hand back with it
       const pumped = this.model.action.pump ? this.model.action.travel * (t.actionBack ?? 0) : 0;

@@ -14,6 +14,25 @@ function settle(r: CameraRig): void {
 }
 
 describe('camera rig', () => {
+  it('a tap passes through a building faded to see through, to the ground behind it', () => {
+    // Chris (2026-12-20): "When a building's transparent, clicking should pass through to
+    // whatever's below it that's solid"
+    const r = rig();
+    settle(r);
+    // a 20 m tower on every tile nearer the camera than the point looked at
+    const centre = r.groundAt(400, 300)!;
+    const camera = r.persp.position;
+    const near = (x: number, z: number): boolean => Math.hypot(x - camera.x, z - camera.z) < Math.hypot(centre.x - camera.x, centre.z - camera.z) - 4;
+    const tower = (x: number, z: number): number => (near(x, z) ? 20 : 0);
+    const solid = r.pointAt(400, 300, tower)!;
+    expect(solid.y).toBe(20);
+    r.seeThrough = (x, z) => (near(x, z) ? 0 : null);
+    const through = r.pointAt(400, 300, tower)!;
+    expect(through.y).toBe(0);
+    expect(through.x).toBeCloseTo(centre.x, 1);
+    expect(through.z).toBeCloseTo(centre.z, 1);
+  });
+
   it('projects and unprojects consistently', () => {
     const r = rig();
     const g = r.groundAt(300, 380)!;

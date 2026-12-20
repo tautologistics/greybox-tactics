@@ -111,6 +111,11 @@ export class Scene {
     return this.drops.shownCount;
   }
 
+  /** Is the building at (x, z) metres faded to see through? (Buildings.seeThroughAt) */
+  seeThroughAt(x: number, z: number): boolean {
+    return this.buildings.seeThroughAt(x, z);
+  }
+
   /** Buildings drawn as see-through ghosts right now. */
   get ghostCount(): number {
     return this.buildings.ghostCount;

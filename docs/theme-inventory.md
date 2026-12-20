@@ -4,7 +4,7 @@ Phase 1 of the engine/theme split (plan: engine-theme-split.md in the project fi
 
 Rule of thumb used: units of measure, the clock, the grid and per-tick work budgets are engine. Every design number (speeds, ranges, damage, timers, odds, counts, names, colours) is theme.
 
-## Content, animation and look values (themes/starter/content, themes/starter/animation, themes/starter/look): 167 exports, 1521 numbers
+## Content, animation and look values (themes/starter/content, themes/starter/animation, themes/starter/look): 167 exports, 1524 numbers
 
 166 theme, 1 engine. The engine has no values of its own: the build loads a theme, the starter by default. The ones tagged engine are candidates to move back into engine code.
 
@@ -16,7 +16,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `STAT_KEYS` | themes/starter/content/agents.ts | list of 5 | 0 | engine |
 | `STAT_LABELS` | themes/starter/content/agents.ts | 5 fields | 0 | theme |
 | `ADVANCE_TILES` | themes/starter/content/combat.ts | number | 1 | theme |
-| `AIM` | themes/starter/content/combat.ts | 2 fields | 2 | theme |
+| `AIM` | themes/starter/content/combat.ts | 5 fields | 5 | theme |
 | `ALLY_REACH` | themes/starter/content/combat.ts | number | 1 | theme |
 | `AWARE` | themes/starter/content/combat.ts | 11 fields | 11 | theme |
 | `BACK_TO_POST` | themes/starter/content/combat.ts | 2 fields | 2 | theme |
