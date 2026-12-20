@@ -178,14 +178,14 @@ follow-ups; more mission types.
 3. ~~Awareness rises while seen and cools off out of sight~~ done 2026-12-13.
    Follow-ups: Chris to judge the timings (AWARE in combat.ts); police could use
    the same meter; gangs telling each other (shared awareness across gangs).
-4. Pick-up list: tap a body to see what it carried and choose what to take
-   (today: each weapon drops as its own box, picked up by walking over it or
-   tapping it).
+4. ~~Pick-up list: tap a body to see what it carried and choose what to take~~
+   done (guns 2026-12-13; grenades, charges and mines 2026-12-20).
 5. Location orders follow-ups: Chris to play with Fire here, Guard, Patrol and
    riff on them (drag to set the ring size? patrol along a drawn route?).
    Nothing to destroy yet, so Fire here on a car only rattles whoever hides there.
-6. Vehicles follow-ups: hitting people, cars that break or explode, enemies
-   and police arriving by car, hotwire delay, drive-by shooting (decide).
+6. Vehicles follow-ups: ~~hitting people, cars that break or explode, enemies
+   and police arriving by car, drive-by shooting~~ done 2026-12-13; hotwire
+   delay still pushed back.
 7. Tune behaviour follow-ups: escalation factors join the panel with guarded
    zones (item 1); not yet exposed: civilian crowd numbers, agent base speed,
    cover-seek radius, ammo top-up delay. Named presets (e.g. "jumpy gangs")

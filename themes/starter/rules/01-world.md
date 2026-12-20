@@ -45,7 +45,7 @@ Each call to step the world advances exactly one tick. The systems always run in
 25. **Wall push-out**: every unit not riding is pushed out of any wall on its own level.
 26. **Progress check**: each unit's progress toward its goal is checked (stuck units re-path or give up).
 27. **Combat** (resolveCombat): shooting and damage.
-28. **Pick-ups**: agents pick up weapons they were sent for and, with auto pick-up, any they walk over.
+28. **Pick-ups**: agents pick up weapons and kit they were sent for and, with auto pick-up, any they walk over.
 29. **Incidents**: expired incidents are dropped and, if incidents are on, a new random one may start (see below).
 30. **Mission**: the mission state is advanced.
 31. **Squad sight**: on every fourth tick (when the tick number is a multiple of 4, so 5 times a second) the squad's vision is recomputed and every incident is checked for being seen or heard (**hard-coded** `VISION_EVERY` 4, src/sim/tick.ts).

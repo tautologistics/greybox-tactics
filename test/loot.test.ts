@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // The pick-up list: which agent fetches which dropped gun, and when it stops.
 import { describe, expect, it } from 'vitest';
+import { GRENADE, SMOKE } from '#theme/content/combat.ts';
+import { applyDamage } from '../src/sim/fighting.ts';
 import {
   AGENT,
   createWorld,
@@ -137,5 +139,40 @@ describe('pick-up list', () => {
     expect(h.hp).toBe(0);
     expect(w.drops.length).toBeGreaterThan(0);
     expect(w.drops.every((d) => d.from === h.id || d.from === 0)).toBe(true);
+  });
+
+  it('a fallen agent leaves its grenades, charges and mines; another tops up to what it set out with and leaves the rest', () => {
+    const w = field(false);
+    const [a, b] = w.units.filter((u) => u.kind === AGENT);
+    // b falls carrying 2 frags and 1 smoke; a has thrown both its frags and has its smokes
+    b.x = tileCenter(20);
+    b.y = tileCenter(10);
+    Object.assign(b, { frags: 2, smokes: 1, flashes: 0, stickies: 0, charges: 0, trips: 0 });
+    a.frags = 0;
+    a.smokes = SMOKE.agent;
+    applyDamage(w, b, a, b.hp + 1000);
+    const kit = w.drops.filter((d) => d.from === b.id && (d.kit ?? -1) >= 0);
+    expect(kit.map((d) => [d.kit, d.count])).toEqual([[0, 2], [1, 1]]);
+    issue(w, { t: 'loot', ids: [a.id], drops: kit.map((d) => d.id) });
+    run(w, 600);
+    // the frags fit (up to GRENADE.agent); the smoke didn't, so it is still there
+    expect(a.frags).toBe(Math.min(2, GRENADE.agent));
+    expect(a.smokes).toBe(SMOKE.agent);
+    expect(w.drops.some((d) => d.kit === 1 && d.count === 1)).toBe(true);
+    expect(a.pickup).toBe(0);
+    expect(a.loot).toEqual([]);
+  });
+
+  it('kit only part taken keeps the rest on the ground, and survives a save', () => {
+    const w = field(true);
+    const [a] = w.units.filter((u) => u.kind === AGENT);
+    a.frags = GRENADE.agent - 1;
+    w.drops.push({ id: w.nextDrop++, from: 0, weapon: -1, ammo: 0, kit: 0, count: 3, x: tileCenter(8), y: tileCenter(10), tick: 0 });
+    issue(w, { t: 'move', ids: [a.id], x: tileCenter(12), y: tileCenter(10), formation: 'line', spacing: 1500, together: false });
+    run(w, 200);
+    expect(a.frags).toBe(GRENADE.agent);
+    expect(w.drops.find((d) => d.kit === 0)?.count).toBe(2);
+    const w2 = restore(snapshot(w));
+    expect(hashWorld(w2)).toBe(hashWorld(w));
   });
 });

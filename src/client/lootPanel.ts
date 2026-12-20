@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-// Picking up weapons: tapping weapons on the ground opens a list of everything
-// lying at that spot. Tapping a weapon sends the selected agent it suits best and
-// who has room for it; Pick up all shares the whole spot out the same way, each
-// agent fetching its share in turn. With nobody selected, every agent on foot counts.
+// Picking up weapons and kit: tapping a body or weapons on the ground opens a list of
+// everything lying at that spot: the guns, and the grenades, charges and mines the body
+// carried. Tapping a weapon sends the selected agent it suits best and who has room for
+// it; kit goes to whoever has the most room for it. Pick up all shares the whole spot out
+// the same way, each agent fetching its share in turn. With nobody selected, every agent
+// on foot counts.
 
-import { type Drop, type Unit, agents, loadOf, capacityOf, canCarry, issue } from '../sim/index.ts';
+import { type Drop, type Unit, agents, loadOf, capacityOf, canCarry, isKit, issue, KIT, kitRoom } from '../sim/index.ts';
 import { settings } from './settings.ts';
 import { game } from './state.ts';
 import { mm } from './view/kit.ts';
@@ -61,10 +63,25 @@ interface PlannedKit {
   agent: Unit;
   weapons: number[];
   kg: number;
+  /** Room left for each kind of kit (KIT), less what it is already down to fetch. */
+  room: number[];
 }
 
 function planFor(agent: Unit): PlannedKit {
-  return { agent, weapons: [...agent.inv], kg: loadOf(agent) };
+  return { agent, weapons: [...agent.inv], kg: loadOf(agent), room: KIT.map((_, kit) => kitRoom(agent, kit)) };
+}
+
+/** What each kind of kit is called in the list (KIT's order). */
+const KIT_NAMES = ['Frag grenade', 'Smoke grenade', 'Flashbang', 'Sticky bomb', 'Charge', 'Mine'];
+
+/** What lies there, as the list names it. */
+export function dropName(drop: Drop): string {
+  return isKit(drop) ? KIT_NAMES[drop.kit!] : WEAPONS[drop.weapon].label;
+}
+
+/** Weight (kg) a weapon adds; kit weighs nothing that counts. */
+function kgOf(drop: Drop): number {
+  return isKit(drop) ? 0 : WEAPONS[drop.weapon].kg;
 }
 
 function fits(plan: PlannedKit, weapon: number): boolean {
@@ -106,8 +123,22 @@ function suitability(plan: PlannedKit, drop: Drop): number {
 export function planPickups(drops: Drop[]): Map<Drop, Unit> {
   const plans = lootCandidates().map(planFor);
   const assigned = new Map<Drop, Unit>();
-  const heaviestFirst = [...drops].sort((a, b) => WEAPONS[b.weapon].kg - WEAPONS[a.weapon].kg || a.id - b.id);
+  const heaviestFirst = [...drops].sort((a, b) => kgOf(b) - kgOf(a) || a.id - b.id);
   for (const drop of heaviestFirst) {
+    if (isKit(drop)) {
+      // kit: whoever has the most room left for it, the nearest on a tie
+      const kit = drop.kit!;
+      let best: PlannedKit | undefined;
+      for (const plan of plans) {
+        if (plan.room[kit] <= 0) continue;
+        const nearer = best && Math.hypot(plan.agent.x - drop.x, plan.agent.y - drop.y) < Math.hypot(best.agent.x - drop.x, best.agent.y - drop.y);
+        if (!best || plan.room[kit] > best.room[kit] || (plan.room[kit] === best.room[kit] && nearer)) best = plan;
+      }
+      if (!best) continue;
+      assigned.set(drop, best.agent);
+      best.room[kit] -= Math.min(best.room[kit], drop.count ?? 0);
+      continue;
+    }
     let best: PlannedKit | undefined;
     let bestScore = -Infinity;
     for (const plan of plans) {
@@ -142,9 +173,11 @@ export function openLoot(drops: Drop[]): void {
   openSheet('lootSheet');
 }
 
-/** Why nobody can take this weapon now. */
-function nobodyCanTakeReason(weapon: number): string {
+/** Why nobody can take this now. */
+function nobodyCanTakeReason(drop: Drop): string {
   const candidates = lootCandidates();
+  if (isKit(drop)) return candidates.length > 1 ? 'all have their fill' : 'has its fill';
+  const weapon = drop.weapon;
   if (candidates.every((agent) => agent.inv.includes(weapon))) return candidates.length > 1 ? 'all have one' : 'already has one';
   if (candidates.every((agent) => agent.inv.length >= CARRY_MAX)) return 'no free slot';
   return 'too heavy';
@@ -156,18 +189,17 @@ export function renderLoot(): void {
   const candidates = lootCandidates();
   $('lootWho').textContent =
     candidates.length > 1
-      ? `Tap a weapon to send the agent it suits best, out of the ${candidates.length} ${selected.size ? 'selected' : 'on foot'}.`
-      : 'Tap a weapon to fetch it.';
+      ? `Tap something to send the agent it suits best, out of the ${candidates.length} ${selected.size ? 'selected' : 'on foot'}.`
+      : 'Tap something to fetch it.';
   for (const drop of game.lootDrops) {
-    const weapon = WEAPONS[drop.weapon];
     // who would take this one on its own, if tapped
     const taker = planPickups([drop]).get(drop);
     const row = document.createElement('button');
     row.className = 'lootRow';
     row.dataset.drop = String(drop.id);
     row.disabled = !taker;
-    const who = taker ? `agent ${agentNumber(taker)}` : nobodyCanTakeReason(drop.weapon);
-    row.textContent = `${weapon.label}: ${drop.ammo} rounds, ${weapon.kg} kg (${who})`;
+    const who = taker ? `agent ${agentNumber(taker)}` : nobodyCanTakeReason(drop);
+    row.textContent = isKit(drop) ? `${dropName(drop)} x${drop.count ?? 0} (${who})` : `${dropName(drop)}: ${drop.ammo} rounds, ${kgOf(drop)} kg (${who})`;
     row.addEventListener('click', () => sendLooters([drop]));
     list.append(row);
   }
@@ -195,8 +227,8 @@ function sendLooters(drops: Drop[]): void {
   const first = [...plan.keys()][0];
   toast(
     plan.size === 1
-      ? `Agent ${agentNumber(plan.get(first)!)} fetching the ${WEAPONS[first.weapon].label.toLowerCase()}`
-      : `Fetching ${plan.size} weapons${byAgent.size > 1 ? `, ${byAgent.size} agents` : ''}`,
+      ? `Agent ${agentNumber(plan.get(first)!)} fetching the ${dropName(first).toLowerCase()}`
+      : `Fetching ${plan.size} things${byAgent.size > 1 ? `, ${byAgent.size} agents` : ''}`,
   );
 }
 
@@ -212,5 +244,5 @@ export function pickup(drop: number): void {
   if (!dropRecord) return;
   issue(game.world, { t: 'pickup', ids: [...selected].sort((a, b) => a - b), drop });
   scene.flashMarker(mm(dropRecord.x), mm(dropRecord.y));
-  toast(`Fetch the ${WEAPONS[dropRecord.weapon].label.toLowerCase()}`);
+  toast(`Fetch the ${dropName(dropRecord).toLowerCase()}`);
 }

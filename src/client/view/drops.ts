@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-// Weapons lying on the ground: each drawn as the gun itself, the same stand-in shape the
+// Weapons lying on the ground (and a body's grenades, charges and mines, each kind one
+// small can or box in its own colour): each weapon drawn as the gun itself, the same stand-in shape the
 // figures carry (animLab/labWeapons.ts), laid on its side in that weapon's colour, turning
 // slowly and bobbing a little so it reads as something to pick up rather than part of the
 // street. Guns are drawn larger than life (small guns more so), since a 20 cm pistol at
@@ -9,8 +10,8 @@
 
 import * as THREE from 'three';
 import { WEAPONS } from '#theme/content/combat.ts';
-import { DROP_LOOK } from '#theme/look/effects.ts';
-import { unitById } from '../../sim/index.ts';
+import { DROP_LOOK, EXPLOSIVE_COLOURS } from '#theme/look/effects.ts';
+import { type Drop, isKit, unitById } from '../../sim/index.ts';
 import { labGun, type GunModel, type GunPart } from '../animLab/labWeapons.ts';
 import { standY } from '../height.ts';
 import { dropShown } from '../visibility.ts';
@@ -28,6 +29,22 @@ const MOST_ENLARGED = DROP_LOOK.enlarge;
 /** Lying on its side: turned a quarter about the barrel so its side faces up. */
 const ON_ITS_SIDE = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
 const SPIN = new THREE.Quaternion();
+/** Kit on the ground (grenades, charges, mines; KIT in loadout.ts) is keyed past every weapon. */
+const KIT_KEY = 1000;
+/** Each kind of kit's colour: the colours it has when thrown or set (the theme's EXPLOSIVE_COLOURS). */
+const KIT_COLOURS = [EXPLOSIVE_COLOURS.frag, EXPLOSIVE_COLOURS.smoke, EXPLOSIVE_COLOURS.flashbang, EXPLOSIVE_COLOURS.sticky, EXPLOSIVE_COLOURS.chargeTimed, EXPLOSIVE_COLOURS.trip];
+
+/** A kind of kit's shape on the ground, enlarged like a small gun: a grenade a can,
+ *  a charge or a mine a flat box. */
+function kitShape(kit: number): THREE.BufferGeometry {
+  const shape = kit < 4 ? new THREE.CylinderGeometry(0.035, 0.035, 0.11, 10).rotateX(Math.PI / 2) : new THREE.BoxGeometry(0.16, 0.05, 0.11);
+  return shape.scale(MOST_ENLARGED, MOST_ENLARGED, MOST_ENLARGED);
+}
+
+/** The mesh key of what lies there: its weapon, or KIT_KEY plus its kind of kit. */
+function keyOf(drop: Drop): number {
+  return isKit(drop) ? KIT_KEY + drop.kit! : drop.weapon;
+}
 
 /** One gun's parts, action and magazine as a single shape, centred on its middle and
  *  scaled as SHOWN_LENGTH says, in the gun's own space (+z along the barrel, +y up). */
@@ -69,7 +86,8 @@ export class DroppedWeapons {
   private makeMesh(kind: number, capacity: number): THREE.InstancedMesh {
     const weapon = WEAPONS[kind];
     // white material: each instance's colour is the weapon's own, shaded so the shape reads
-    const mesh = emptyInstances(gunShape(labGun(weapon ? weapon.id : 'rifle').model), new THREE.MeshLambertMaterial({ color: 0xffffff }), capacity);
+    const shape = kind >= KIT_KEY ? kitShape(kind - KIT_KEY) : gunShape(labGun(weapon ? weapon.id : 'rifle').model);
+    const mesh = emptyInstances(shape, new THREE.MeshLambertMaterial({ color: 0xffffff }), capacity);
     this.view.scene.add(mesh);
     this.meshes.set(kind, mesh);
     this.capacity.set(kind, capacity);
@@ -99,12 +117,12 @@ export class DroppedWeapons {
     const counts = this.counts;
     // size each kind's mesh for this frame first, since growing one starts it afresh
     counts.length = 0;
-    for (const drop of world.drops) if (dropShown(world, this.view.fogMode, drop)) counts[drop.weapon] = (counts[drop.weapon] ?? 0) + 1;
+    for (const drop of world.drops) if (dropShown(world, this.view.fogMode, drop)) counts[keyOf(drop)] = (counts[keyOf(drop)] ?? 0) + 1;
     counts.forEach((needed, kind) => needed && this.meshFor(kind, needed));
     counts.length = 0;
     for (const drop of world.drops) {
       if (!dropShown(world, this.view.fogMode, drop)) continue;
-      const kind = drop.weapon;
+      const kind = keyOf(drop);
       const at = counts[kind] ?? 0;
       const mesh = this.meshes.get(kind)!;
       // a weapon lies where its owner fell, so a body on a roof leaves its guns on the roof
@@ -115,7 +133,7 @@ export class DroppedWeapons {
       scratch.quat.copy(SPIN).multiply(ON_ITS_SIDE);
       scratch.pos.set(mm(drop.x), floor + REST_HEIGHT + BOB_HEIGHT * Math.sin(seconds * BOB_SPEED + drop.id), mm(drop.y));
       mesh.setMatrixAt(at, scratch.matrix.compose(scratch.pos, scratch.quat, scratch.scale.set(1, 1, 1)));
-      mesh.setColorAt(at, scratch.color.set(WEAPONS[kind]?.color ?? 0xffffff));
+      mesh.setColorAt(at, scratch.color.set(kind >= KIT_KEY ? KIT_COLOURS[kind - KIT_KEY] : (WEAPONS[kind]?.color ?? 0xffffff)));
       counts[kind] = at + 1;
     }
     for (const [kind, mesh] of this.meshes) {

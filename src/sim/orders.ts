@@ -11,7 +11,7 @@ import { crewCar } from './emergency.ts';
 import { chasePoint } from './gangs.ts';
 import { callOffPlant, detonate, orderPlant, orderThrow, restock } from './grenades.ts';
 import { canHit } from './lineOfFire.ts';
-import { canCarry, setStance, takeDrop } from './loadout.ts';
+import { canTake, setStance, takeDrop } from './loadout.ts';
 import { TILE, escapeAt, nearestWalkable, tileCenter, tileOf } from './map.ts';
 import { dist, idiv } from './math.ts';
 import { applyMove, hurry, routeUnit, setPace, ticksToArrive } from './movement.ts';
@@ -156,7 +156,7 @@ export function applyCommand(world: World, command: Command): void {
       let bd = Infinity;
       for (const id of command.ids) {
         const unit = unitById(world, id);
-        if (!unit || unit.kind !== AGENT || unit.hp <= 0 || !canCarry(unit, drop.weapon)) continue;
+        if (!unit || unit.kind !== AGENT || unit.hp <= 0 || !canTake(unit, drop)) continue;
         const dd = dist(unit.x, unit.y, drop.x, drop.y);
         if (dd < bd) {
           best = unit;
@@ -381,7 +381,7 @@ export function nextLoot(world: World, unit: Unit): void {
   while (unit.loot.length) {
     const id = unit.loot.shift()!;
     const drop = world.drops.find((x) => x.id === id);
-    if (!drop || !canCarry(unit, drop.weapon)) continue;
+    if (!drop || !canTake(unit, drop)) continue;
     if (dist(unit.x, unit.y, drop.x, drop.y) <= PICKUP_REACH) {
       takeDrop(world, unit, drop);
       continue;

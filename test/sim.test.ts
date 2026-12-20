@@ -664,6 +664,7 @@ describe('loot', () => {
     const h = w.units[1];
     h.inv = [3, 2];
     h.weapon = 3;
+    h.frags = 1;
     h.hp = 1;
     const a = w.units[0];
     a.x = tileCenter(12);
@@ -672,7 +673,10 @@ describe('loot', () => {
     expect(h.hp).toBe(0);
     expect(h.inv).toEqual([]);
     expect(h.weapon).toBe(-1);
-    expect(w.drops.map((d) => d.weapon).sort()).toEqual([2, 3]);
+    expect(w.drops.filter((d) => d.weapon >= 0).map((d) => d.weapon).sort()).toEqual([2, 3]);
+    // and its grenade, as kit
+    expect(w.drops.filter((d) => d.weapon < 0).map((d) => [d.kit, d.count])).toEqual([[0, 1]]);
+    expect(h.frags).toBe(0);
   });
 
   it('an agent picks up a weapon by walking over it, or when sent for it', () => {

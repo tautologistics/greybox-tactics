@@ -17,9 +17,14 @@ export interface Drop {
   id: number;
   /** The body it fell from (0 = none). */
   from: number;
+  /** The weapon (index into WEAPONS), or -1 for kit. */
   weapon: number;
   /** Rounds left in its magazine. */
   ammo: number;
+  /** Kit instead of a weapon: grenades, charges or mines (index into KIT,
+   *  loadout.ts), and how many. Absent (or -1) for a weapon. */
+  kit?: number;
+  count?: number;
   x: number;
   y: number;
   tick: number;

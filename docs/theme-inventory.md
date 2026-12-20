@@ -278,14 +278,14 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 02-agents | 335 | fixed | `DUTY_REACH.home` | - | With nobody to go after: if more than 1.5 m from its guard point ( | theme |
 | 02-agents | 341 | fixed | `DUTY_REACH.point` | - | Walking on: 3 s after the last fight (**tunable** `DUTY.resume`, Tuning > Agents > Location orders > "Patrol: walks on after"), checked four times ... | theme |
 | 02-agents | 351 | fixed | `DROP_SPACING` | - | The first lands where the body lies, the others 0.45 m off it, one along each direction of the two map axes ( | theme |
-| 02-agents | 353 | fixed | `DROP_LOOK` | - | It is drawn about 0.7 m long, enlarged up to 3 times life but never shrunk ( | theme |
-| 02-agents | 359 | fixed | `PICKUP_REACH` | - | Each tick, after combat, for each living agent on foot, every gun within 1.2 m ( | theme |
-| 02-agents | 374 | fixed | `LOOT_PICK` | - | Suitability, in order of weight: the gun fills a range band the agent has nothing in (under 13 m, 13 to 25 m, over 25 m of range), then long guns t... | theme |
-| 02-agents | 398 | hard-coded | `ONCE_A_SECOND`, `TWICE_A_SECOND` | src/sim/unit.ts | Several steps only run on the agent's own staggered slot: "once a second" means when (tick + agent id) is a multiple of 20, "twice a second" a mult... | engine |
-| 02-agents | 406 | fixed | `THREAT.stand` | - | A close fight: its current target is alive, is not its attack target, is within 4 m ( | theme |
-| 02-agents | 427 | fixed | `SPOT_TAKEN` | - | A spot counts as taken if any other living non-civilian stands within 0.8 m of it, or is walking to a goal within 0.8 m of it ( | theme |
-| 02-agents | 431 | fixed | `COVER_SEEK_TILES` | - | Looks at every walkable tile within 4 tiles each way ( | theme |
-| 02-agents | 445 | fixed | `ADVANCE_TILES` | - | Looks at every walkable tile within 6 tiles each way ( | theme |
+| 02-agents | 354 | fixed | `DROP_LOOK` | - | It is drawn about 0.7 m long, enlarged up to 3 times life but never shrunk ( | theme |
+| 02-agents | 362 | fixed | `PICKUP_REACH` | - | Each tick, after combat, for each living agent on foot, every gun within 1.2 m ( | theme |
+| 02-agents | 377 | fixed | `LOOT_PICK` | - | Suitability, in order of weight: the gun fills a range band the agent has nothing in (under 13 m, 13 to 25 m, over 25 m of range), then long guns t... | theme |
+| 02-agents | 401 | hard-coded | `ONCE_A_SECOND`, `TWICE_A_SECOND` | src/sim/unit.ts | Several steps only run on the agent's own staggered slot: "once a second" means when (tick + agent id) is a multiple of 20, "twice a second" a mult... | engine |
+| 02-agents | 409 | fixed | `THREAT.stand` | - | A close fight: its current target is alive, is not its attack target, is within 4 m ( | theme |
+| 02-agents | 430 | fixed | `SPOT_TAKEN` | - | A spot counts as taken if any other living non-civilian stands within 0.8 m of it, or is walking to a goal within 0.8 m of it ( | theme |
+| 02-agents | 434 | fixed | `COVER_SEEK_TILES` | - | Looks at every walkable tile within 4 tiles each way ( | theme |
+| 02-agents | 448 | fixed | `ADVANCE_TILES` | - | Looks at every walkable tile within 6 tiles each way ( | theme |
 | 03-combat | 13 | hard-coded | `SHOT_KEEP` | src/sim/fighting.ts | Shot records older than 6 ticks (0.3 s) are dropped ( | engine |
 | 03-combat | 18 | hard-coded | `TOPUP_LOOK_EVERY` | src/sim/fighting.ts | If the unit is reloading a gun that is not the one in hand (a top-up of a spare), then every 10 ticks (on ticks where tick + unit id is a multiple ... | engine |
 | 03-combat | 81 | fixed | `STANCES.fireAtWill` | - | An agent with no attack order whose stance does not fire at will (Covert; | theme |

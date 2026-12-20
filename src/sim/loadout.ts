@@ -3,7 +3,7 @@
 // weapons and magazines, picking up and dropping guns, and reloading.
 
 import { AGENT_BUILDS, type AgentBuild, STAT_EFFECT, capacity } from '#theme/content/agents.ts';
-import { CARRY_MAX, DEFAULT_STANCE, DROP_SPACING, PICKUP_REACH, STANCES, WEAPONS } from '#theme/content/combat.ts';
+import { CARRY_MAX, CHARGE, DEFAULT_STANCE, DROP_SPACING, FLASH, GRENADE, PICKUP_REACH, SMOKE, STANCES, STICKY, TRIP, WEAPONS } from '#theme/content/combat.ts';
 import { hitChance, rangeAt } from './cover.ts';
 import { isBlocked, tileOf } from './map.ts';
 import { dist, idiv } from './math.ts';
@@ -111,6 +111,33 @@ export function longestReach(unit: Unit): number {
 }
 
 /** Whether the unit has a free slot, the strength and no copy of this weapon. */
+/** What a unit carries besides its guns, each kind a count on the unit; an agent
+ *  carries up to the number it starts with (its table's `agent`), and can top up to it from
+ *  what a body leaves. */
+export const KIT: readonly { field: 'frags' | 'smokes' | 'flashes' | 'stickies' | 'charges' | 'trips'; table: { agent: number } }[] = [
+  { field: 'frags', table: GRENADE },
+  { field: 'smokes', table: SMOKE },
+  { field: 'flashes', table: FLASH },
+  { field: 'stickies', table: STICKY },
+  { field: 'charges', table: CHARGE },
+  { field: 'trips', table: TRIP },
+];
+
+/** Kit (grenades, charges, mines) rather than a weapon. */
+export function isKit(drop: Drop): boolean {
+  return (drop.kit ?? -1) >= 0;
+}
+
+/** How many more of kit kind `kit` an agent has room for (none for anyone else). */
+export function kitRoom(unit: Unit, kit: number): number {
+  return unit.kind === AGENT ? Math.max(0, KIT[kit].table.agent - unit[KIT[kit].field]) : 0;
+}
+
+/** Can this unit take (some of) what lies there: a weapon it can carry, or kit it has room for. */
+export function canTake(unit: Unit, drop: Drop): boolean {
+  return isKit(drop) ? kitRoom(unit, drop.kit!) > 0 : canCarry(unit, drop.weapon);
+}
+
 export function canCarry(unit: Unit, weapon: number): boolean {
   return unit.inv.length < CARRY_MAX && !unit.inv.includes(weapon) && loadOf(unit) + WEAPONS[weapon].kg <= capacityOf(unit);
 }
@@ -133,22 +160,43 @@ export function bestWeapon(world: World, unit: Unit, target: Unit): number {
   return best;
 }
 
+/** A body leaves everything it carried where it fell: each weapon, and each
+ *  kind of kit it had any of (grenades, charges, mines) as one pile with its count. */
 export function dropWeapons(world: World, unit: Unit): void {
   const d = DROP_SPACING;
-  const offs = [0, 0, d, 0, 0, d, -d, 0, 0, -d];
-  unit.inv.forEach((weapon, i) => {
-    const x = unit.x + offs[(i % 5) * 2];
-    const y = unit.y + offs[(i % 5) * 2 + 1];
-    const [tx, ty] = isBlocked(world.map, tileOf(x), tileOf(y)) ? [tileOf(unit.x), tileOf(unit.y)] : [tileOf(x), tileOf(y)];
-    const px = tx === tileOf(x) && ty === tileOf(y) ? x : unit.x;
-    const py = tx === tileOf(x) && ty === tileOf(y) ? y : unit.y;
-    world.drops.push({ id: world.nextDrop++, from: unit.id, weapon: weapon, ammo: unit.ammo[weapon], x: px, y: py, tick: world.tick });
+  const offs = [0, 0, d, 0, 0, d, -d, 0, 0, -d, d, d, -d, d, -d, -d, d, -d];
+  let n = 0;
+  const place = (): [number, number] => {
+    const k = n++ % (offs.length / 2);
+    const x = unit.x + offs[k * 2];
+    const y = unit.y + offs[k * 2 + 1];
+    return isBlocked(world.map, tileOf(x), tileOf(y)) ? [unit.x, unit.y] : [x, y];
+  };
+  for (const weapon of unit.inv) {
+    const [x, y] = place();
+    world.drops.push({ id: world.nextDrop++, from: unit.id, weapon: weapon, ammo: unit.ammo[weapon], x, y, tick: world.tick });
+  }
+  KIT.forEach((kind, kit) => {
+    const count = unit[kind.field];
+    if (count <= 0) return;
+    const [x, y] = place();
+    world.drops.push({ id: world.nextDrop++, from: unit.id, weapon: -1, ammo: 0, kit, count, x, y, tick: world.tick });
+    unit[kind.field] = 0;
   });
   unit.inv = [];
   unit.weapon = -1;
 }
 
 export function takeDrop(world: World, unit: Unit, drop: Drop): void {
+  if (isKit(drop)) {
+    // as many as it has room for; the rest stays on the ground
+    const kind = KIT[drop.kit!];
+    const take = Math.min(drop.count ?? 0, kitRoom(unit, drop.kit!));
+    unit[kind.field] += take;
+    drop.count = (drop.count ?? 0) - take;
+    if (drop.count <= 0) world.drops.splice(world.drops.indexOf(drop), 1);
+    return;
+  }
   unit.inv.push(drop.weapon);
   unit.ammo[drop.weapon] = drop.ammo;
   if (unit.weapon < 0) unit.weapon = drop.weapon;
@@ -163,11 +211,12 @@ export function pickups(world: World): void {
     if (unit.kind !== AGENT || unit.hp <= 0 || unit.ride) continue;
     for (let i = 0; i < world.drops.length; i++) {
       const drop = world.drops[i];
-      if (dist(unit.x, unit.y, drop.x, drop.y) > PICKUP_REACH || !canCarry(unit, drop.weapon)) continue;
+      if (dist(unit.x, unit.y, drop.x, drop.y) > PICKUP_REACH || !canTake(unit, drop)) continue;
       const wanted = unit.pickup === drop.id || unit.loot.includes(drop.id);
       if (!wanted && !world.opts.autoPickup) continue;
       takeDrop(world, unit, drop);
-      i--;
+      // kit it had room for only some of stays, the rest taken
+      if (world.drops[i] !== drop) i--;
       if (unit.loot.includes(drop.id)) unit.loot.splice(unit.loot.indexOf(drop.id), 1);
       if (unit.pickup === drop.id) {
         unit.pickup = 0;

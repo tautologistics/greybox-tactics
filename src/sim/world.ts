@@ -15,7 +15,7 @@ export { CHARGE_REMOTE, CHARGE_TIMED, FLASHBANG, FRAG, NEVER, SMOKE_GRENADE, PRO
 export { MISSION_RUNNING, MISSION_EXTRACT, MISSION_WON, MISSION_LOST, EXTRACT_RADIUS, MISSION_GUARDS, TARGET_HP_PCT, POSTURES } from './worldState.ts';
 export type { Drop, Shot, Incident, WorldOptions, SquadMember, Mission, PoliceSquad, Dispatch, World, EmsCall, Warn, Zone, Heat, Throw, Cloud } from './worldState.ts';
 export { createWorld, unitById, allAgents as agents } from './spawning.ts';
-export { buildOf, loadOf, capacityOf, speedPct, fitKit, canCarry } from './loadout.ts';
+export { buildOf, loadOf, capacityOf, speedPct, fitKit, canCarry, canTake, isKit, kitRoom, KIT } from './loadout.ts';
 export { zoneOf, zoneLevelAt, zoneAlarm } from './mission.ts';
 export { planMove } from './movement.ts';
 export type { MovePlan } from './movement.ts';

@@ -221,6 +221,11 @@ export function hashWorld(world: World): string {
     hasher.int(drop.id);
     hasher.int(drop.weapon);
     hasher.int(drop.ammo);
+    // kit only (weapons hash as they always have)
+    if ((drop.kit ?? -1) >= 0) {
+      hasher.int(drop.kit!);
+      hasher.int(drop.count ?? 0);
+    }
     hasher.int(drop.x);
     hasher.int(drop.y);
   }
