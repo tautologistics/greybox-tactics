@@ -263,7 +263,7 @@ class LiveFigure extends Station {
     if (this.fresh || drive.at.distanceTo(this.last) > JUMP) {
       // a new figure, or one that jumped: stand it there, facing its way
       this.heading.copy(drive.facing);
-      this.walker = new Walker(drive.at.clone(), this.heading);
+      this.walker = new Walker(drive.at.clone(), this.heading, drive.floor);
       this.teleported = true;
       this.last.copy(drive.at);
       this.speed = 0;
@@ -368,7 +368,7 @@ class LiveFigure extends Station {
     }
     if (this.offLadder) {
       this.offLadder = false;
-      this.walker = new Walker(drive.at.clone(), this.heading);
+      this.walker = new Walker(drive.at.clone(), this.heading, drive.floor);
     }
     const ground: Ground = { height: drive.floor, keepIn: drive.keepIn };
     // from the walk's settings to the run's by degrees as the lab's shuttle

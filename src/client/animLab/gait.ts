@@ -28,6 +28,9 @@ function wholeOn(ground: Ground, at: THREE.Vector3, way: THREE.Vector3): boolean
 /** Share of a steady stride's trail (how far behind the hips a foot is as it
  *  lifts) the hips must be past a planted foot before it may lift (update). */
 const LIFT_PAST = 0.5;
+/** The most (m) the floor may differ from a standing foot's for it to slide
+ *  there as the feet settle under a figure standing still. */
+const SETTLE_STEP = 0.03;
 /** The shortest time, in seconds, a foot's swing may take however far the
  *  step cycle is hurried (catching up with the body). */
 const SWING_LEAST = 0.15;
@@ -163,10 +166,13 @@ export class Walker {
   private lastFloor = 0;
   readonly feet: [Foot, Foot];
 
-  constructor(start: THREE.Vector3, heading: THREE.Vector3) {
+  /** Standing at `start` facing `heading`, each foot on `floor` where given
+   *  (else at the start's height): a figure put on a stair stands on its steps. */
+  constructor(start: THREE.Vector3, heading: THREE.Vector3, floor?: (x: number, z: number) => number) {
     const right = new THREE.Vector3().crossVectors(heading, UP).normalize();
     const make = (side: number): Foot => {
       const at = start.clone().addScaledVector(right, side * BODY.hipHalf);
+      if (floor) at.y = floor(at.x, at.z);
       return { planted: at.clone(), stance: 0.5, from: at.clone(), target: at.clone(), swinging: false, at, fromRel: new THREE.Vector3(), pitch: 0, fromPitch: 0, fromFloor: at.y, landPitch: 0, landAhead: 0, nudge: 0 };
     };
     this.feet = [make(-1), make(1)];
@@ -371,9 +377,14 @@ export class Walker {
           foot.landAhead = (foot.planted.x - body.x) * go.x + (foot.planted.z - body.z) * go.z;
         }
         foot.stance = tune.speed > 0.01 ? (local - swing) / Math.max(0.01, 1 - swing) : 0.5;
-        // standing still: feet settle under the hips
+        // standing still: feet settle under the hips, sliding only over floor
+        // level with where the foot stands (SETTLE_STEP): a foot doesn't slide
+        // over a stair's edge, through the step or out over it in the air
+        // (a figure turning round on a wall stair, 2026-12-20)
         if (tune.speed <= 0.01) {
-          foot.planted.lerp(landing, Math.min(1, dt * 4));
+          const to = foot.planted.clone().lerp(landing, Math.min(1, dt * 4));
+          const floorTo = ground.height(to.x, to.z);
+          if (Math.abs(floorTo - foot.planted.y) <= SETTLE_STEP) foot.planted.copy(to).setY(floorTo);
           foot.at.copy(foot.planted);
           foot.pitch = 0;
         } else {

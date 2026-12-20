@@ -6,8 +6,10 @@
 - Red light under the ladder: an artifact that went away (Chris, 2026-12-16); nothing to do.
 - Car driving physics (Chris, "in the near future"): "The cars currently behave more like a hovercar, magically doing 180s and shifting sideways. I'd like to explore proper driving mechanics with just a front-wheel steering and the need to do K-turns or U-turns. Acceleration rates and braking or deceleration rates and stuff like that will need to be addressed." Likely a bicycle model (rear axle follows heading, front wheels steer with a max angle, so a minimum turning radius), reversing for three-point turns, and route following that plans for it.
 
-## Building flights' footing (found 2026-12-20)
-- A building's stair flight is drawn as two 0.3 m half steps a tile (view/stairs.ts addFlight), but feet take the whole tile's height (footY -> standY, one 0.6 m riser a metre). Coming down a wall stair the leg behind folds under 0.45 m hip to ankle at every step: 1.5 s walking on the audit's wall stair, 1 s at stair pace. Tried 2026-12-20 footing on the drawn halves (flightTreadY): the folds only went to 0.7 s, and feet then stood off the floor where a figure is placed on a tread and where the layer changes at the landing; reverted. Needs one floor for footing, spawn and layer switch, and a look at how deep the hips sink stepping down.
+## Walking down building flights (2026-12-20)
+- Done 2026-12-20: feet stand on each tread's two drawn half steps (height.ts flightTreadY), for anyone on the flight or its foot whatever level the unit is on; a figure put down stands its feet on the floor; standing feet don't slide over a step's edge.
+- Still open: coming down a wall stair at 2 m/s the leg behind folds 1 to 9 cm under 0.45 m hip to ankle at most steps (0.68 s on the audit's wall stair). The public stair at the same pace doesn't; not yet found why.
+- Still open: setting off from standing with the cycle part way through a swing, that foot is drawn most of the way through its swing at once (a 0.7 m jump turning round on the wall stair). Tried rewinding the cycle and drawing the swing from where it started: both made legs short elsewhere (city run, lab); reverted.
 
 ## Squad tactics (Chris, 2026-12-19, "at some point, let's track this")
 - Today one button sends agents to take cover. Expand it into a set of tactics: cover, advance, retreat and flank, with aggressiveness levels.

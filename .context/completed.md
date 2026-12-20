@@ -285,3 +285,4 @@
 - 2026-12-20 Lab station Aim while moving: a runner aiming at a post shows the chest twist, sidestep and backpedal by the game's own rule.
 - 2026-12-20 Feet never lift ahead of the hips, hips follow the feet down steps; aiming hips turn the short way.
 - 2026-12-20 Stair pace cap: 1.5 m/s up, 2 m/s down, in play and the lab (Chris: "Capped").
+- 2026-12-20 Building stair flights stood on as drawn (two half steps a tread); feet put on the floor; standing feet don't slide over step edges.

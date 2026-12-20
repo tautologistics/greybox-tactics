@@ -198,11 +198,14 @@ describe('motion audit', () => {
     expect(worst('wall-hairpin', HIGH)).toBeLessThan(1.2);
     expect(time('wall-hairpin', SHORT)).toBeLessThan(2);
     // at stair pace (Chris, 2026-12-20, "Capped") the runner comes down the
-    // wall stair at 2 m/s, where the leg behind folds a little under 0.45 m
-    // at each 0.6 m step down, as a walk down it already did (1.5 s); it was
-    // 0.3 s at a 4.4 m/s run. Open in .context/tasks.md (building flights'
-    // footing vs their drawn half treads)
-    expect(time('wall-hairpin', FOLDED)).toBeLessThan(1.1);
+    // wall stair at 2 m/s (0.3 s at a 4.4 m/s run); with each tread's two
+    // drawn half steps as the floor the leg behind still folds 1 to 9 cm
+    // under 0.45 m at most steps down (open in .context/tasks.md)
+    expect(time('wall-hairpin', FOLDED)).toBeLessThan(0.8);
+    // a figure that stops on the flight stands on its steps: until
+    // 2026-12-20 its feet slid over a step's edge as they settled, 0.24 m
+    // under the floor for half a second
+    expect(time('wall-hairpin', 'planted foot below the floor (m)')).toBeLessThan(0.1);
     expect(time('wall-hairpin', FLUNG)).toBeLessThan(1.6);
   });
   it('running round the city: arms and legs not flung on turns', () => {

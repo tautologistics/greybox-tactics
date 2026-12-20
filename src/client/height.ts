@@ -120,6 +120,72 @@ function treadY(map: GameMap, i: number, x: number, y: number): number {
   return (lower ? high - quarter : high + quarter) / 10;
 }
 
+/** A building stair flight's tread: its flight (index into the map's flights,
+ *  counted across roofs), roof, the floor of the tread below it and its own
+ *  (decimetres) and the way down (tile offset). */
+interface FlightTread {
+  flight: number;
+  roof: number;
+  below: number;
+  top: number;
+  down: number;
+}
+
+/** Per map: each tread of a building's stair flights by tile, and each tile of
+ *  a flight, its foot included, with the flight it belongs to. */
+const flightTreads = new WeakMap<GameMap, { treads: Map<number, FlightTread>; onFlight: Map<number, number> }>();
+
+function treadsOf(map: GameMap): { treads: Map<number, FlightTread>; onFlight: Map<number, number> } {
+  let found = flightTreads.get(map);
+  if (found) return found;
+  const treads = new Map<number, FlightTread>();
+  const onFlight = new Map<number, number>();
+  const ground = (i: number): number => (map.ground ? map.ground[i] : 0);
+  const floor = (i: number): number => (map.level ? map.level[i] : ground(i) + map.height[i]);
+  let n = 0;
+  (map.roofs ?? []).forEach((roof, r) => {
+    for (const flight of roof.flights ?? []) {
+      onFlight.set(flight[0], n);
+      for (let k = 1; k < flight.length; k++) {
+        const tile = flight[k];
+        const prev = flight[k - 1];
+        treads.set(tile, { flight: n, roof: r + 1, below: k > 1 ? floor(prev) : ground(prev), top: floor(tile), down: prev - tile });
+        onFlight.set(tile, n);
+      }
+      n++;
+    }
+  });
+  found = { treads, onFlight };
+  flightTreads.set(map, found);
+  return found;
+}
+
+/** Height (metres) of a building stair's tread under sim point (x, y), as the
+ *  flight is drawn (view/stairs.ts addFlight): each tread two half steps, the
+ *  half towards the tread below halfway between the two floors, the other at
+ *  the tread's own floor. For a unit on that roof's level or standing on the
+ *  flight itself or at its foot (whatever level it is on at that moment, so
+ *  the floor under a planted foot doesn't change as the unit's level changes
+ *  at the foot). Null anywhere else. Until 2026-12-20 a foot took the whole
+ *  tread's height, one 0.6 m riser a metre where two 0.3 m steps are drawn,
+ *  half the steps standing in the air over the lower half step, and coming
+ *  down a wall stair the leg behind folded to under 0.45 m hip to ankle at
+ *  every step. */
+function flightTreadY(map: GameMap, layer: number, x: number, y: number, own: number): number | null {
+  if (!map.roofs || !map.roof) return null;
+  const tx = Math.floor(x / 1000);
+  const ty = Math.floor(y / 1000);
+  if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) return null;
+  const { treads, onFlight } = treadsOf(map);
+  const tread = treads.get(ty * map.w + tx);
+  if (!tread || (tread.roof !== layer && onFlight.get(own) !== tread.flight)) return null;
+  const d = tread.down;
+  const fx = x / 1000 - tx;
+  const fy = y / 1000 - ty;
+  const lower = d === 1 ? fx >= 0.5 : d === -1 ? fx < 0.5 : d === map.w ? fy >= 0.5 : fy < 0.5;
+  return (lower ? (tread.top + tread.below) / 2 : tread.top) / 10;
+}
+
 /**
  * Height (metres) a unit's foot lands at, at sim point (x, y), for a unit on tile
  * `own`. On open ground a foot over a tile the unit could not walk to from its
@@ -137,6 +203,8 @@ export function footY(map: GameMap, layer: number, x: number, y: number, own: nu
   // layer's height is only where the layer is: a runner turning off a wall
   // stair's foot had a foot sent 8.8 m up to the roof's height over the
   // street (2026-12-19).
+  const tread = flightTreadY(map, layer, x, y, own);
+  if (tread !== null) return tread;
   if (layer && map.roof && map.stair) {
     const tx = Math.floor(x / 1000);
     const ty = Math.floor(y / 1000);
