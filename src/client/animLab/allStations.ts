@@ -3,7 +3,9 @@
 // run along x = 0 to 8.5; the turning stations and the standing figure are
 // in a column at x = -11; the grenade station throws along x from
 // (-11.5, -12), across the far end of the floor. The carved stairs stand
-// beyond the stairs at z = 11.5, the fire escapes off to the right at x = 19.
+// beyond the stairs at z = 11.5, the fire escapes off to the right at x = 19,
+// and the runner aiming while it moves beyond them at (19, -9), its post
+// toward the ladder.
 
 import * as THREE from 'three';
 import { ShapeStation } from './shape.ts';
@@ -11,6 +13,7 @@ import { GrenadeStation } from './throwStation.ts';
 import { LadderStation, LoopStation, ShootStation, type Station, StairsStation, Track } from './stations.ts';
 import { CornerStation, ShuttleStation } from './turns.ts';
 import { carvedStairsStation, fireEscapeStation, stepsStation } from './courses.ts';
+import { AimStation } from './aimStation.ts';
 
 export function makeStations(): Station[] {
   return [
@@ -28,5 +31,6 @@ export function makeStations(): Station[] {
     carvedStairsStation(new THREE.Vector3(-1, 0, 11.5)),
     stepsStation(new THREE.Vector3(19, 0, 12.5)),
     fireEscapeStation(new THREE.Vector3(19, 0, 4)),
+    new AimStation(new THREE.Vector3(19, 0, -9)),
   ];
 }

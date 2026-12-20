@@ -282,3 +282,4 @@
 - 2026-12-20 Climbers keep a gap and never pass on a ladder; the raised quarter is cut away round the squad.
 - 2026-12-20 Bodies leave their grenades, charges and mines as piles in the pick-up list; agents top up to what they set out with.
 - 2026-12-20 Squad tactics first cut: advance, fall back and flank by one spot rating with weights; halves take turns; gangs and police choose them.
+- 2026-12-20 Lab station Aim while moving: a runner aiming at a post shows the chest twist, sidestep and backpedal by the game's own rule.

@@ -635,7 +635,14 @@ export function aimPace(unit: Unit): number {
   const [tx, ty] = pointAlong(unit, TURN_LOOK);
   if (tx === unit.x && ty === unit.y) return Infinity;
   const [gx, gy] = normalize(tx - unit.x, ty - unit.y);
-  const c = idiv(unit.aimX * gx + unit.aimY * gy, ONE);
+  return aimPaceAt(idiv(unit.aimX * gx + unit.aimY * gy, ONE));
+}
+
+/** The pace (mm a tick) allowed with the gun aimed `c` (cosine, ONE = straight
+ *  ahead) off the way it goes: full speed (Infinity) within AIM.twistFree,
+ *  AIM.backpedal from AIM.twistBack round, and evenly between. The animation
+ *  lab's aim station runs at this too. */
+export function aimPaceAt(c: number): number {
   const free = cosDegrees(AIM.twistFree);
   const back = cosDegrees(AIM.twistBack);
   if (c >= free) return Infinity;

@@ -36,13 +36,14 @@
 // (agents first), and the MAX_BODIES nearest dead; the rest stay boxes.
 
 import * as THREE from 'three';
-import { AIM, WEAPONS } from '#theme/content/combat.ts';
+import { WEAPONS } from '#theme/content/combat.ts';
 import type { Unit, World } from '../../sim/index.ts';
 import { AGENT, DRIVEN, HOSTILE, ONE, POLICE, TICK_HZ, tileOf, type Vehicle } from '../../sim/index.ts';
 import { raiseTicks } from '../../sim/fighting.ts';
 import { routeAhead } from '../../sim/movement.ts';
 import { BODY, type PoseTargets, seatedGrip, type Skeleton } from '../animLab/figure.ts';
 import { type GaitTune, type Ground, Walker, wayAlong } from '../animLab/gait.ts';
+import { clampChest, hipTurn } from '../animLab/aimTwist.ts';
 import { labGun } from '../animLab/labWeapons.ts';
 import { loadTune } from '../animLab/savedTune.ts';
 import { walkToRun } from '../animLab/turns.ts';
@@ -97,15 +98,6 @@ const BEND_MAX = 4;
 /** The body turned this far right of the target for a long gun (left
  *  shoulder forward), and for a pistol held out in both hands. */
 const BLADE = Math.PI / 6;
-/** How fast the hips turn toward or away from where the gun points (rad/s), and how far
- *  past straight behind the gun may swing before the hips go round the other way (rad). */
-const HIP_TURN = 6;
-const HIP_KEEP = Math.PI / 6;
-
-/** The angle (rad) to turn `a` by about UP (applyAxisAngle) to point along `b`, -pi to pi. */
-function turnTo(a: THREE.Vector3, b: THREE.Vector3): number {
-  return Math.atan2(a.z * b.x - a.x * b.z, a.x * b.x + a.z * b.z);
-}
 const BLADE_PISTOL = Math.PI / 12;
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -404,20 +396,11 @@ class LiveFigure extends Station {
     // chest round backwards over running legs; Chris: "their whole body will twist 180
     // degrees backwards, which is not physically possible".) The sim slows such a figure
     // to a sidestep or backpedal (AIM.backpedal, chapter 3).
-    const twist = (AIM.twistFree * Math.PI) / 180;
+    // (the rule is shared with the lab's aim station: animLab/aimTwist.ts)
     const gunNow = this.gunId ? labGun(this.gunId) : null;
     const aimedNow = !!gunNow && (drive.reloading ? Math.min(0.5, this.liftNow) : this.liftNow) > 0.75;
-    let off = 0;
-    if (!turned && aimedNow && moving) {
-      const torsoWant = this.aimNow.clone().applyAxisAngle(UP, -(gunNow!.model.stock ? BLADE : BLADE_PISTOL));
-      let want = turnTo(travel, torsoWant);
-      // past straight behind, keep turning the side the hips already turn
-      if (this.hipOff !== 0 && Math.sign(want) !== Math.sign(this.hipOff) && Math.abs(want) > Math.PI - HIP_KEEP) want += 2 * Math.PI * Math.sign(this.hipOff);
-      // past the twist the hips come round, slowly at first (a sidestep, the chest still
-      // twisted the most), all the way at straight behind, where it backpedals facing the gun
-      off = Math.sign(want) * Math.max(0, ((Math.abs(want) - twist) * Math.PI) / (Math.PI - twist));
-    }
-    this.hipOff = turned ? 0 : this.hipOff + Math.max(-HIP_TURN * dt, Math.min(HIP_TURN * dt, off - this.hipOff));
+    const torsoWant = this.aimNow.clone().applyAxisAngle(UP, -(gunNow?.model.stock ? BLADE : BLADE_PISTOL));
+    this.hipOff = turned ? 0 : hipTurn(travel, torsoWant, this.hipOff, dt, aimedNow && moving);
     const heading = turned || this.hipOff === 0 ? travel : travel.clone().applyAxisAngle(UP, this.hipOff);
     let pelvis: THREE.Vector3;
     if (turned) {
@@ -449,8 +432,7 @@ class LiveFigure extends Station {
     const look = aimFlat ?? heading;
     const body = gun && aimFlat ? look.clone().applyAxisAngle(UP, -(long ? BLADE : BLADE_PISTOL)) : look.clone();
     // never twisted more than AIM.twistFree off the hips (above)
-    const twisted = turnTo(heading, body);
-    if (Math.abs(twisted) > twist) body.copy(heading).applyAxisAngle(UP, Math.sign(twisted) * twist);
+    clampChest(heading, body);
     const right = new THREE.Vector3().crossVectors(body, UP).normalize();
     const lean = gun && aimFlat ? 0.04 * tune.shoot.lean + 0.02 * this.speed : g.lean * (0.04 + 0.035 * this.speed);
     // turning round, the turn's own lean and twist unless the gun is up

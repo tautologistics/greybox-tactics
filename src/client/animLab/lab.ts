@@ -7,6 +7,7 @@
 // it is open, and nothing here touches the sim.
 
 import * as THREE from 'three';
+import { AIM_SLIDERS } from './aimStation.ts';
 import { CameraRig } from '../camera.ts';
 import { wheelCamera } from '../wheelCamera.ts';
 import { game } from '../state.ts';
@@ -151,6 +152,16 @@ const GROUPS: { title: string; station?: string; sliders: Slider[] }[] = [
       num('Climb', 'Degrees each shot after the first adds to the aim through a burst, coming back down after it: the muzzle walking up under fast fire.', 0, 3, 0.05, (t) => heldGun(t).climb, (t, v) => (heldGun(t).climb = v)),
       num('Lean', 'Torso lean into the gun (1 = as designed), the same for every gun.', 0, 5, 0.05, (t) => t.shoot.lean, (t, v) => (t.shoot.lean = v)),
       num('Spread', 'The farthest a shot strays from where the barrel points (degrees). Holes on the post fade out by 10 seconds.', 0, 10, 0.1, (t) => heldGun(t).spread, (t, v) => (heldGun(t).spread = v)),
+    ],
+  },
+  {
+    // the game's own settings (AIM, also under Tuning > Everyone > Aiming): changing them here changes play
+    title: 'Aim while moving (lab and game)',
+    station: 'Aim while moving',
+    sliders: [
+      num('Chest twist', 'Furthest (degrees) the chest turns off the hips toward the gun. Aimed further round than this from the way it goes, the hips turn too and the figure sidesteps; within it, it runs at full speed.', 20, 120, 1, () => AIM_SLIDERS.twistFree.get(), (_t, v) => AIM_SLIDERS.twistFree.set(v)),
+      num('Backpedal from', 'Aimed this far (degrees) or more off the way it goes, it backpedals facing the gun at the backpedal speed; between the chest twist and this it slows evenly.', 60, 180, 1, () => AIM_SLIDERS.twistBack.get(), (_t, v) => AIM_SLIDERS.twistBack.set(v)),
+      num('Backpedal speed', 'How fast (m/s) it goes backwards with the gun aimed behind it.', 0.4, 4.4, 0.1, () => AIM_SLIDERS.backpedal.get(), (_t, v) => AIM_SLIDERS.backpedal.set(v)),
     ],
   },
   {

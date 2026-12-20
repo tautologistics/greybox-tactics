@@ -1241,3 +1241,6 @@ runs much worse).
 - Gangs and police choose for themselves (sideTactics, SIDE_TACTICS): fall back when half down and nerve under 60; flank when 3+, nerve 50+ and the agents mostly have cover from them; advance when nerve 60+ and 150% of the agents. 20 s rest between tactics.
 - The player gets them as one-shot orders (buttons, Shift+G/Y/L). Chris's open question (direct control vs macros) stays open: one-shot orders sit under either answer.
 - Balance band "fight length stretches fights" 1.25 -> 1.15: the 6 seeds went 1.42 -> 1.21 because tactic moves take time the pace settings don't scale. Win-rate bands unchanged and passing.
+
+## 2026-12-20 Aim while moving: one rule for the game and the lab
+- Chris asked whether the torso twist shows in the lab (it didn't) and said yes to a station. The hip-turn and chest-clamp rule moved out of liveFigures into animLab/aimTwist.ts, and the sim's pace rule into aimPaceAt, so the lab's Aim while moving station runs exactly the game's rule rather than a copy. Its sliders edit the game's AIM settings directly (lab and play share them).
