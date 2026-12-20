@@ -4,13 +4,13 @@
 // overlapping or clipping walls, and noticing when someone is stuck.
 
 import { CROWD } from '#theme/content/crowd.ts';
-import { ARRIVE_MIN_PACE, FORMATION, SPEED_RAMP, TURN_LOOK, TURN_STRETCH, TURNS } from '#theme/content/movement.ts';
+import { ARRIVE_MIN_PACE, FORMATION, SPEED_RAMP, STAIR_PACE, TURN_LOOK, TURN_STRETCH, TURNS } from '#theme/content/movement.ts';
 import { AIM, CARRY_UP } from '#theme/content/combat.ts';
 import { LADDERS } from '#theme/content/world.ts';
 import { hungarian } from './assign.ts';
 import { LEG, type MoveCmd } from './commands.ts';
 import { type Formation, legalizeSlots, placeSlots, slotOffsets } from './formation.ts';
-import { type GameMap, TILE, circleFree, climbTicks, escapeAt, isBlocked, layerAt, nearestWalkable, tileCenter, tileOf } from './map.ts';
+import { type GameMap, TILE, circleFree, climbTicks, escapeAt, floorAt, isBlocked, layerAt, nearestWalkable, tileCenter, tileOf } from './map.ts';
 import { cosDegrees, dist, idiv, isqrt, normalize, ONE } from './math.ts';
 import { findPath, pathLength, smoothPath } from './path.ts';
 import { unitById } from './spawning.ts';
@@ -626,6 +626,36 @@ function cornerCap(map: GameMap, unit: Unit, down: number, cap: number): number 
   return most;
 }
 
+/**
+ * The fastest (mm a tick) one may go now given the floor along the way:
+ * `floor(s)` is its height (mm) `s` mm ahead. Where the floor over the next
+ * STAIR_PACE.look mm from a point climbs (or drops) more than STAIR_PACE.grade
+ * percent, that point is taken no faster than STAIR_PACE.up (or .down), and
+ * the pace now is slow enough to get down to it by then slowing `down` a tick.
+ * Points every STAIR_PACE.step mm, no further than `cap` mm ahead. Infinity
+ * where nothing ahead is that steep. The animation lab's walkers keep to it too.
+ */
+export function stairCap(floor: (s: number) => number, down: number, cap: number): number {
+  const { look, grade, step, lead } = STAIR_PACE;
+  let most = Infinity;
+  for (let s = 0; s <= cap + lead; s += step) {
+    const rise = floor(s + look) - floor(s);
+    const pace = rise * 100 > grade * look ? STAIR_PACE.up : -rise * 100 > grade * look ? STAIR_PACE.down : Infinity;
+    if (pace !== Infinity) most = Math.min(most, isqrt(pace * pace + 2 * down * Math.max(0, s - lead)));
+  }
+  return most;
+}
+
+/** stairCap along a unit's route, on the floor of the level it is on (its
+ *  roof, walkway or stair, or the ground): skipped on a map with no heights. */
+function stairCapFor(map: GameMap, unit: Unit, down: number, cap: number): number {
+  if (!map.ground && !map.level) return Infinity;
+  return stairCap((s) => {
+    const [x, y] = pointAlong(unit, s);
+    return floorAt(map, unit.layer, Math.floor(x / TILE), Math.floor(y / TILE)) * 100;
+  }, down, cap);
+}
+
 /** The fastest a unit may go with its gun up and aimed off the way it is going:
  *  no limit within AIM.twistFree degrees, AIM.backpedal at AIM.twistBack and
  *  beyond, and in between in step with the cosine of the angle (a sidestep at a
@@ -653,7 +683,8 @@ export function aimPaceAt(c: number): number {
 /**
  * This tick's speed: up toward `speed` by SPEED_RAMP.speedUp's rate, down by
  * slowDown's, and never faster than it can still stop in before the route's
- * end, a hold point or (given the map) a corner too sharp to round. It always
+ * end, a hold point or (given the map) a corner too sharp to round, and no
+ * faster than stairs ahead allow (stairCap). It always
  * keeps at least one tick's slowing so it gets there.
  */
 export function rampSpeed(unit: Unit, map?: GameMap): number {
@@ -669,6 +700,8 @@ export function rampSpeed(unit: Unit, map?: GameMap): number {
     want = Math.min(want, Math.max(down, k * down));
     // and slow enough for any corner ahead it can't round
     if (map) want = Math.min(want, Math.max(down, cornerCap(map, unit, down, idiv(want * want, 2 * down) + want)));
+    // and to stair pace on stairs ahead (STAIR_PACE)
+    if (map && want > Math.min(STAIR_PACE.up, STAIR_PACE.down)) want = Math.min(want, stairCapFor(map, unit, down, idiv(want * want, 2 * down) + want));
   }
   const now = unit.nowSpeed;
   return now < want ? Math.min(want, now + up) : Math.max(want, now - down);

@@ -16,6 +16,9 @@ import { Workings } from './workings.ts';
 import { GRENADE_DEFAULTS, type GrenadeTune } from './grenadeBounce.ts';
 import { TRACER_DEFAULTS, type TracerTune } from '../view/tracerFx.ts';
 import type { MotionSample } from '../motionRecorder.ts';
+import { stairCap } from '../../sim/movement.ts';
+import { AGENT_SPEED, TICK_HZ } from '../../sim/unit.ts';
+import { SPEED_RAMP } from '#theme/content/movement.ts';
 import { BODY_SHAPE, CORNERS, GAITS, JOINT_LIMITS, LADDER, SHOOT, SHUTTLE, SPRINGS } from '#theme/animation/lab.ts';
 
 /** A walking or running figure's settings: its gait in real units, and the
@@ -440,6 +443,9 @@ export interface Pace {
 /** Walks or runs a loop. Also the base for the stairs station. */
 export class LoopStation extends Station {
   protected distance = 0;
+  /** The pace (m/s) the game's stair rule (stairCap) leaves it, easing back up
+   *  at the game's rate after a flight; Infinity where nothing has slowed it. */
+  private stairSpeed = Infinity;
   protected readonly walker: Walker;
   /** Current side tilt into a bend, radians, positive to the left; eases
    *  toward the target. */
@@ -501,10 +507,41 @@ export class LoopStation extends Station {
     return { speed: 1, stride: 1, lead: 0, lean: 0 };
   }
 
+  /** `speed` (m/s) kept to the game's stair pace (stairCap) over the floor
+   *  along the loop ahead, slowing in time as in play and speeding up again
+   *  after at play's rate (SPEED_RAMP). */
+  private stairPace(speed: number, dt: number): number {
+    const toTick = 1000 / TICK_HZ;
+    const down = Math.ceil(AGENT_SPEED / SPEED_RAMP.slowDown);
+    const v = Math.round(speed * toTick);
+    const cap = stairCap(
+      (s) => {
+        const p = this.track.at(this.distance + s / 1000).pos.add(this.offset);
+        return Math.round(this.ground.height(p.x, p.z) * 1000);
+      },
+      down,
+      Math.floor((v * v) / (2 * down)) + v,
+    );
+    const want = Math.min(speed, cap / toTick);
+    const up = (Math.ceil(AGENT_SPEED / SPEED_RAMP.speedUp) / toTick) * TICK_HZ;
+    if (this.stairSpeed === Infinity && want >= speed) return speed;
+    // held back by stairs, or easing back up after them; once back to the
+    // pace it is set to, no longer held (other stations' own speed changes,
+    // such as the shuttle's launch, are left alone)
+    const eased = this.stairSpeed + up * dt;
+    if (want > eased) {
+      this.stairSpeed = eased;
+      return eased;
+    }
+    this.stairSpeed = want >= speed ? Infinity : want;
+    return want;
+  }
+
   protected targets(dt: number, labTune: LabTune): PoseTargets {
     const tune = labTune[this.kind];
     const pace = this.pace(this.distance, tune.stride);
     const gait: GaitTune = { ...tune, speed: tune.speed * pace.speed, stride: Math.max(0.05, tune.stride * pace.stride) };
+    gait.speed = this.stairPace(gait.speed, dt);
     this.distance += gait.speed * dt;
     const { pos, heading, turn, inward } = this.track.at(this.distance);
     pos.add(this.offset);

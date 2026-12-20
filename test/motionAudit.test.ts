@@ -197,7 +197,12 @@ describe('motion audit', () => {
     expect(worst('wall-hairpin', SHORT)).toBeLessThan(0.6);
     expect(worst('wall-hairpin', HIGH)).toBeLessThan(1.2);
     expect(time('wall-hairpin', SHORT)).toBeLessThan(2);
-    expect(time('wall-hairpin', FOLDED)).toBeLessThan(0.3);
+    // at stair pace (Chris, 2026-12-20, "Capped") the runner comes down the
+    // wall stair at 2 m/s, where the leg behind folds a little under 0.45 m
+    // at each 0.6 m step down, as a walk down it already did (1.5 s); it was
+    // 0.3 s at a 4.4 m/s run. Open in .context/tasks.md (building flights'
+    // footing vs their drawn half treads)
+    expect(time('wall-hairpin', FOLDED)).toBeLessThan(1.1);
     expect(time('wall-hairpin', FLUNG)).toBeLessThan(1.6);
   });
   it('running round the city: arms and legs not flung on turns', () => {

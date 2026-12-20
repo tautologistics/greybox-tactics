@@ -3,7 +3,8 @@
 // its roof, walked one tread after another.
 import { describe, expect, it } from 'vitest';
 import { LADDERS, STAIRS } from '#theme/content/world.ts';
-import { climbTicks, escapeAt } from '../src/sim/map.ts';
+import { PUBLIC_STAIR, STAIR_LANDING, climbTicks, escapeAt } from '../src/sim/map.ts';
+import { STAIR_PACE } from '#theme/content/movement.ts';
 import { floorOf } from '../src/sim/lineOfFire.ts';
 import { AGENT, createWorld, findPath, floorAt, generateMap, isBlocked, issue, step, tileCenter, tileOf, type GameMap, type World } from '../src/sim/index.ts';
 
@@ -277,4 +278,48 @@ describe('two on one ladder or fire escape', () => {
       expect(Math.hypot(down.x - out.x, down.y - out.y), `${down.x},${down.y} ${out.x},${out.y} moving ${down.moving}`).toBeLessThan(1500);
     });
   }
+});
+
+describe('stair pace', () => {
+  // Chris (2026-12-20) chose a cap on stairs over full run speed:
+  // 1.5 m/s up, 2 m/s down (STAIR_PACE)
+  it('a running agent climbs a public stair at 1.5 m/s and comes down at 2 m/s, slowing before it', () => {
+    const w = createWorld({ seed: 1, size: 192, civilians: 0, hostiles: 0, police: false, incidents: false, traffic: 0, mission: false });
+    const m = w.map;
+    let foot = -1;
+    let landing = -1;
+    for (let i = 0; i < m.w * m.h && foot < 0; i++) {
+      if (m.terrain![i] !== PUBLIC_STAIR || m.ground![i] !== STAIRS.rise) continue;
+      for (const j of [i + 1, i - 1, i + m.w, i - m.w]) if (m.terrain![j] === STAIR_LANDING) [foot, landing] = [i, j];
+    }
+    expect(foot).toBeGreaterThan(0);
+    const d = foot - landing;
+    let head = foot;
+    while (m.terrain![head + d] === PUBLIC_STAIR) head += d;
+    const start = landing - 6 * d;
+    const top = head + 3 * d;
+    const agent = w.units.find((u) => u.kind === AGENT)!;
+    agent.x = tileCenter(start % m.w);
+    agent.y = tileCenter(Math.floor(start / m.w));
+    const go = (to: number): { onStair: number; before: number } => {
+      issue(w, { t: 'move', ids: [agent.id], x: tileCenter(to % m.w), y: tileCenter(Math.floor(to / m.w)), formation: 'box', spacing: 1400, together: false });
+      let onStair = 0;
+      let before = 0;
+      run(w, 300, () => {
+        const i = tileOf(agent.y) * m.w + tileOf(agent.x);
+        if (m.terrain![i] === PUBLIC_STAIR) onStair = Math.max(onStair, agent.nowSpeed);
+        else before = Math.max(before, agent.nowSpeed);
+      });
+      expect(tileOf(agent.y) * m.w + tileOf(agent.x)).toBe(to);
+      return { onStair, before };
+    };
+    const up = go(top);
+    expect(up.before).toBeGreaterThan(150);
+    expect(up.onStair).toBeGreaterThan(0);
+    expect(up.onStair).toBeLessThanOrEqual(STAIR_PACE.up);
+    const down = go(start);
+    expect(down.before).toBeGreaterThan(150);
+    expect(down.onStair).toBeLessThanOrEqual(STAIR_PACE.down);
+    expect(down.onStair).toBeGreaterThan(STAIR_PACE.up);
+  });
 });

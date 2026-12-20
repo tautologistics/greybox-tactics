@@ -31,6 +31,17 @@ export const SPEED_RAMP = {
  *  two of the widest body's radii plus `slotGap` (mm) and `slotGapPct` percent of the spacing apart. */
 export const FORMATION = { spacings: [1000, 1500, 2200], dragFrom: 2.5, dragMin: 700, dragMax: 6000, slotGap: 150, slotGapPct: 80 };
 
+/**
+ * Stairs are taken no faster than `up` (mm a tick; 75 = 1.5 m/s) climbing and
+ * `down` (100 = 2 m/s) coming down, whatever the move's pace. Stairs are any
+ * floor that climbs or drops more than `grade` percent over `look` mm (a stair
+ * of 0.3 m risers and 0.5 m treads is 60%; the raised quarter's road ramps are
+ * 29%, run at full speed); a unit slows in time to be at that pace `lead` mm
+ * before it starts, looking `step` mm at a time along its route. Chris (2026-12-20)
+ * chose the cap over full run speed on stairs.
+ */
+export const STAIR_PACE = { up: 75, down: 100, grade: 40, look: 1000, step: 250, lead: 500 };
+
 /** The slowest pace (mm a tick) an agent drops to so a group arrives together. */
 export const ARRIVE_MIN_PACE = 40;
 

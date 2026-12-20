@@ -284,3 +284,4 @@
 - 2026-12-20 Squad tactics first cut: advance, fall back and flank by one spot rating with weights; halves take turns; gangs and police choose them.
 - 2026-12-20 Lab station Aim while moving: a runner aiming at a post shows the chest twist, sidestep and backpedal by the game's own rule.
 - 2026-12-20 Feet never lift ahead of the hips, hips follow the feet down steps; aiming hips turn the short way.
+- 2026-12-20 Stair pace cap: 1.5 m/s up, 2 m/s down, in play and the lab (Chris: "Capped").

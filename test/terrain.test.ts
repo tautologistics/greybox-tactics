@@ -381,11 +381,10 @@ describe('raised quarter: walking, sight and fire', () => {
       // goes, not along the flight), up to 22 cm, the heel at the edge
       expect(offs.filter((o) => o > 0.03).length).toBeLessThanOrEqual(2);
       expect(Math.max(...offs)).toBeLessThan(0.22);
-      // at the setting's speed (Chris, 2026-12-18: "Stairs should be traveled
-      // at whatever the setting is ... There shouldn't just be one speed"):
-      // walking a half tread (0.3 m up) a step, running two (0.6 m) so the
-      // steps keep a running pace
-      const rise = walk ? 0.3 : 0.6;
+      // a half tread (0.3 m up) a step, walking or running: a run is slowed
+      // to the stair pace (1.5 m/s up, 2 m/s down; Chris, 2026-12-20,
+      // "Capped"), where until then it took two treads a step at 4.4 m/s
+      const rise = 0.3;
       const steps = onTreads.slice(1).map((y, k) => Math.abs(y - onTreads[k]));
       expect(onTreads.length).toBeGreaterThan(walk ? 15 : 7);
       expect(steps.filter((s) => Math.abs(s - rise) < 0.01).length).toBeGreaterThan(steps.length * 0.6);

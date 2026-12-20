@@ -6,6 +6,9 @@
 - Red light under the ladder: an artifact that went away (Chris, 2026-12-16); nothing to do.
 - Car driving physics (Chris, "in the near future"): "The cars currently behave more like a hovercar, magically doing 180s and shifting sideways. I'd like to explore proper driving mechanics with just a front-wheel steering and the need to do K-turns or U-turns. Acceleration rates and braking or deceleration rates and stuff like that will need to be addressed." Likely a bicycle model (rear axle follows heading, front wheels steer with a max angle, so a minimum turning radius), reversing for three-point turns, and route following that plans for it.
 
+## Building flights' footing (found 2026-12-20)
+- A building's stair flight is drawn as two 0.3 m half steps a tile (view/stairs.ts addFlight), but feet take the whole tile's height (footY -> standY, one 0.6 m riser a metre). Coming down a wall stair the leg behind folds under 0.45 m hip to ankle at every step: 1.5 s walking on the audit's wall stair, 1 s at stair pace. Tried 2026-12-20 footing on the drawn halves (flightTreadY): the folds only went to 0.7 s, and feet then stood off the floor where a figure is placed on a tread and where the layer changes at the landing; reverted. Needs one floor for footing, spawn and layer switch, and a look at how deep the hips sink stepping down.
+
 ## Squad tactics (Chris, 2026-12-19, "at some point, let's track this")
 - Today one button sends agents to take cover. Expand it into a set of tactics: cover, advance, retreat and flank, with aggressiveness levels.
 - Open question (his words): "whether it's more just straight interact, like straight controls, and the person playing is responsible for all tactics directly, or if it might be more fun or interesting to operate optionally at higher levels, almost like macros."
