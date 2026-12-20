@@ -70,6 +70,8 @@ describe('balance bands', () => {
     const slow = time();
     applyChanges({ 'FIGHT_PACE.toughness': 100, 'FIGHT_PACE.agents': 100, 'FIGHT_PACE.damage': 100, 'FIGHT_PACE.rate': 100 });
     const quick = time();
-    expect(slow).toBeGreaterThan(quick * 1.25);
+    // 1.25 until 2026-12-20; squads now move by tactics (falling back, flanking),
+    // time the pace knobs don't scale, so over these 6 seeds 1.42 became 1.21
+    expect(slow).toBeGreaterThan(quick * 1.15);
   });
 });

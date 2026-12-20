@@ -457,6 +457,15 @@ export function policeThink(world: World, unit: Unit): void {
   const sq = world.squads.find((squad) => squad.group === unit.group);
   if (unit.alert) {
     const target = unit.target ? unitById(world, unit.target) : undefined;
+    // carrying out a squad tactic (tactics.ts): it moves where that sends it, shooting as it goes
+    if (unit.tactic) {
+      if (target && canHit(world, unit, target)) {
+        unit.lastX = target.x;
+        unit.lastY = target.y;
+        unit.alertTick = world.tick;
+      }
+      return;
+    }
     if (target && canHit(world, unit, target)) {
       unit.lastX = target.x;
       unit.lastY = target.y;

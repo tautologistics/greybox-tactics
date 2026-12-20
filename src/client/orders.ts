@@ -581,9 +581,16 @@ export function syncHoldBtn(): void {
   holdButton.classList.toggle('on', held);
 }
 
-/** Take cover: each selected agent runs to its own nearby covered spot (sim/takeCover.ts). */
+/** Take cover: each selected agent runs to its own nearby covered spot (sim/tactics.ts). */
 export function takeCoverSelected(): void {
   if (selected.size) issue(game.world, { t: 'cover', ids: [...selected].sort((a, b) => a - b) });
+}
+
+/** A squad tactic for the selection (sim/tactics.ts): advance, fall back or flank. */
+export function tacticSelected(tactic: number): void {
+  if (!selected.size) return;
+  issue(game.world, { t: 'cover', ids: [...selected].sort((a, b) => a - b), tactic });
+  toast(['', 'Advancing by halves', 'Falling back by halves', 'Flanking'][tactic] ?? '');
 }
 
 export function stopSelected(): void {

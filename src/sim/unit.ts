@@ -24,6 +24,11 @@ export const HOSTILE = 2;
 
 export const POLICE = 3;
 
+/** Squad tactics carried out over time (tactics.ts); taking cover is done at once. */
+export const TACTIC_ADVANCE = 1;
+export const TACTIC_FALL_BACK = 2;
+export const TACTIC_FLANK = 3;
+
 /** UNIT_TYPES row for a unit kind. */
 /** Partway along a ladder or fire escape and still going (not stopped on a platform). */
 export function climbing(unit: Unit): boolean {
@@ -193,6 +198,17 @@ export interface Unit {
    *  landing `perchAt`, while it walks there (0 = not). */
   perch: number;
   perchAt: number;
+  /** A squad tactic it is carrying out with others (tactics.ts): 0 none, else
+   *  TACTIC_ADVANCE, TACTIC_FALL_BACK or TACTIC_FLANK. `tacticSet` names the
+   *  group carrying it out together (the lowest id among them); `bound` is 0
+   *  while it is its half's turn to move, 1 while it covers the others;
+   *  `bounds` counts the moves made so far; `tacticAt` is the tick its last
+   *  tactic ended (-1 never), so a side doesn't change its mind every second. */
+  tactic: number;
+  tacticSet: number;
+  bound: number;
+  bounds: number;
+  tacticAt: number;
   /** Weapons carried (indexes into WEAPONS); `weapon` is the one in hand. */
   inv: number[];
   /** Agents: dropped weapon ordered to fetch (0 = none). */

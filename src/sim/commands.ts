@@ -39,11 +39,15 @@ export interface HurryCmd {
 }
 
 /** Agents each run to their own nearby spot that shields them from the enemies the
- *  squad knows about and still gives them shots (sim/takeCover.ts). */
+ *  squad knows about and still gives them shots, or carry out another squad
+ *  tactic (sim/tactics.ts). */
 export interface CoverCmd {
   t: 'cover';
   tick?: number;
   ids: number[];
+  /** A squad tactic instead (sim/tactics.ts): TACTIC_ADVANCE, TACTIC_FALL_BACK
+   *  or TACTIC_FLANK; absent or 0 takes cover. */
+  tactic?: number;
 }
 
 /** Agents: walk (true) or run (false) on their move orders from now on. */

@@ -12,6 +12,7 @@ import { grenadeStep } from './grenades.ts';
 import { joinCorruptAllies, gangBackup, gangWord, hostileThink, huntNearestAgents } from './gangs.ts';
 import { pickups } from './loadout.ts';
 import { updateMission } from './mission.ts';
+import { sideTactics, tacticStep } from './tactics.ts';
 import { checkProgress, moveUnit, paceToArriveTogether, pushOutOfWalls, separate, startPerch, updateLayer } from './movement.ts';
 import { applyCommand } from './orders.ts';
 import { arrivals, dispatchPolice, policeHeat, policeThink } from './police.ts';
@@ -56,6 +57,8 @@ export function stepWorld(world: World): void {
   // a squad can leave the map mid-loop, so walk a copy
   for (const unit of world.units.filter((other) => other.kind === POLICE && other.hp > 0)) policeThink(world, unit);
   for (const unit of world.units) if (unit.kind === AGENT && unit.hp > 0) agentThink(world, unit);
+  sideTactics(world);
+  tacticStep(world);
   paceToArriveTogether(world);
   setRams(world);
   stepVehicles(world);

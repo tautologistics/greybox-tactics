@@ -7,7 +7,7 @@
 // The code is split by system in the files named below; this file only lists
 // what the rest of the game may use.
 
-export { TICK_HZ, TICK_MS, AGENT, CIVILIAN, HOSTILE, POLICE, AGENT_RADIUS, CIV_RADIUS, AGENT_SPEED, CIV_SPEED, CIV_RUN, CALM, CURIOUS, CAUTIOUS, FLEEING, DUTY_NONE, DUTY_FIRE, DUTY_GUARD, DUTY_PATROL } from './unit.ts';
+export { TICK_HZ, TICK_MS, AGENT, CIVILIAN, HOSTILE, POLICE, AGENT_RADIUS, CIV_RADIUS, AGENT_SPEED, CIV_SPEED, CIV_RUN, CALM, CURIOUS, CAUTIOUS, FLEEING, DUTY_NONE, DUTY_FIRE, DUTY_GUARD, DUTY_PATROL, TACTIC_ADVANCE, TACTIC_FALL_BACK, TACTIC_FLANK } from './unit.ts';
 export type { Unit } from './unit.ts';
 export { LEG } from './commands.ts';
 export type { MoveCmd, LootCmd, HoldCmd, StopCmd, SpawnCmd, EventCmd, StanceCmd, PickupCmd, AttackCmd, DutyCmd, EnterCmd, BoardCmd, ExitCmd, PlaceCmd, PostureCmd, ClearCmd, ThrowCmd, PlantCmd, DetonateCmd, RestockCmd, Command } from './commands.ts';

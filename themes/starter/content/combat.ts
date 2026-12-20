@@ -662,6 +662,42 @@ export const TAKE_COVER = {
   tries: 8,
 };
 
+/**
+ * Squad tactics (src/sim/tactics.ts): every one picks spots by the same rating
+ * as Take cover, with its own weights. Points per tile of the way (`perTile`),
+ * per level of cover against each enemy (`cover`), off for each enemy with a
+ * clear line and no cover (`exposed`), for each enemy in gun range with a clear
+ * shot (`shot`); per tile the spot is nearer (`nearer`) or further (`further`)
+ * from the enemies than the unit is now, averaged (either may be negative);
+ * `flank` for coming round to an enemy's side, at most at 90 degrees off the
+ * line from it to the group; `bare` for each enemy the spot can shoot with no
+ * cover of its own from it. `reach` tiles each way is searched; a spot within
+ * `keepOff` tiles of an enemy, and nearer it than the unit is now, is never
+ * picked. Advance and fall back move in halves, one moving while the other
+ * covers it, for at most `bounds` moves each: an advance ends once everyone has
+ * a shot (or nothing is known), a fall back once no enemy is known within
+ * `clearAt` tiles. A flank sends half round while the rest take cover, and ends
+ * once they are there. Chris (2026-12-19): "cover, advance, retreat and flank,
+ * with aggressiveness levels", and police, enemy agents and gangs "will need to
+ * operate on their own and decide when to take different strategies".
+ */
+export const TACTICS = {
+  advance: { reach: 8, perTile: 6, cover: 100, exposed: 120, shot: 120, nearer: 40, further: -60, keepOff: 4, flank: 0, bare: 0, bounds: 6, clearAt: 0 },
+  fallBack: { reach: 10, perTile: 4, cover: 100, exposed: 200, shot: 30, nearer: -200, further: 40, keepOff: 0, flank: 0, bare: 0, bounds: 4, clearAt: 30 },
+  flank: { reach: 12, perTile: 6, cover: 60, exposed: 80, shot: 100, nearer: -10, further: -20, keepOff: 4, flank: 300, bare: 150, bounds: 1, clearAt: 0 },
+};
+
+/**
+ * How gangs and police choose a tactic (src/sim/tactics.ts, sideTactics): every
+ * `every` ticks a squad in a fight with agents, no tactic under way and none
+ * ended in the last `rest` ticks, weighs: fall back once `lossPct` % or more of
+ * it is down and its nerve is under `holdNerve`; else flank with at least
+ * `flankFrom` standing and nerve `flankNerve` or more when the agents it knows
+ * mostly have cover from it; else advance with nerve `advanceNerve` or more
+ * when it stands at least `outnumberPct` % of the agents it knows.
+ */
+export const SIDE_TACTICS = { every: 40, rest: 400, lossPct: 50, holdNerve: 60, flankFrom: 3, flankNerve: 50, advanceNerve: 60, outnumberPct: 150 };
+
 /** How far (tiles) an agent in Pursue stance bounds forward at a time, cover to cover. */
 export const ADVANCE_TILES = 6;
 /** Hostiles step into cover too once alerted. */

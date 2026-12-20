@@ -10,6 +10,7 @@
 - Today one button sends agents to take cover. Expand it into a set of tactics: cover, advance, retreat and flank, with aggressiveness levels.
 - Open question (his words): "whether it's more just straight interact, like straight controls, and the person playing is responsible for all tactics directly, or if it might be more fun or interesting to operate optionally at higher levels, almost like macros."
 - Either way police, enemy agents and gangs need the same tactics, choosing for themselves when to take each one ("they'll need to operate on their own and decide when to take different strategies").
+- 2026-12-20 first cut done (see decisions): advance, fall back and flank as one-shot orders and buttons, halves taking turns; gangs and police choose them. Still open: Chris's control question; enemy agents (no such side yet); covering fire on purpose (suppression aimed by the covering half); tuning after Chris plays.
 - Not started; nothing decided.
 
 ## Open from the refactor (2026-12-14)

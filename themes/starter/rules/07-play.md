@@ -507,6 +507,7 @@ Move orders, waypoints and hold points:
 - Hold button or Shift+H: holds the selected living agents in place (they still shoot), or releases them if any is held. With nobody selected it releases everyone held, or toasts "Select agents to hold them in place". The button reads Release when the relevant agents include a held one.
 - Stop button or H: stop order for the selection.
 - Cover button or Shift+T: the take-cover order for the selection (chapter 3, "Take cover (the Cover order)"). Each agent runs to its own covered spot nearby. Nothing happens with nobody selected.
+- Advance (Shift+G), Fall back (Shift+Y) and Flank (Shift+L) buttons, in the tactics row with Cover above the stance row: that squad tactic for the selection (chapter 3, "Squad tactics"), with a toast "Advancing by halves", "Falling back by halves" or "Flanking". Nothing happens with nobody selected.
 - Ordering agents riding a train toasts "Riders get off at the station nearest there, then walk".
 
 Grenades (Frag button or Shift+X, Smoke button or Shift+C, Flash button or Shift+V; plain X, C and V stay Wedge, Column and Box; src/client/orders.ts, armThrow, giveThrow):
@@ -580,6 +581,9 @@ Keyboard summary (keys are ignored while typing in a box, and while Ctrl or Cmd 
 | H | Stop |
 | Shift+H | Hold / release |
 | Shift+T | Take cover |
+| Shift+G | Advance by halves |
+| Shift+Y | Fall back by halves |
+| Shift+L | Flank |
 | I | Exit car / get off train |
 | K | Cycle stance |
 | Y | Arm Fire here, Guard, Patrol, off |

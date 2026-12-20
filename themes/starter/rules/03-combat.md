@@ -217,7 +217,33 @@ The player's Cover order (the Cover button, or Shift+T) sends each selected agen
 
 Why (decisions.md, 2026-12-15 "Take cover order"): Chris: "There should also be a button to tell them all to take cover, because if there isn't cover within a very close distance, they just stand out in the open. It'd be nice to just tell them to find the closest cover that gives them the best attack angles and also the minimal exposure angle. But to also not all go to the same spot."
 
-Code: `src/sim/takeCover.ts` applyTakeCover, sendToCover, rateSpot, knownThreats; `themes/starter/content/combat.ts` TAKE_COVER.
+Code: `src/sim/tactics.ts` applyTakeCover, applyTactic, sendToSpot, rateSpot, knownThreats; `themes/starter/content/combat.ts` TAKE_COVER.
+
+## Squad tactics: advance, fall back, flank
+
+Take cover is one of four squad tactics, and all four pick spots by the same steps 2 to 6 above, each with its own weights (**fixed** `TACTICS`, themes/starter/content/combat.ts), so one rule decides where anyone goes under any tactic (src/sim/tactics.ts). Under a tactic the score per tile nearer the enemies is `nearer` and per tile further is `further` (either may be negative: Take cover's are -60 and +8), and two more terms count for a flank: `flank` points times how far round to an enemy's side the spot is (1 minus the cosine of the angle at the enemy between the spot and the middle of the group, at most 1, so a right angle scores in full), and `bare` points for each enemy in gun range with a clear line that has no cover of its own against the spot. `reach` is the tiles searched each way and `keepOff` the tiles kept off an enemy.
+
+| Tactic | reach | per tile walked | cover | exposed | shot | nearer | further | keepOff | flank | bare | bounds | clear at |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Advance | 8 | -6 | 100 | -120 | 120 | +40 | -60 | 4 | 0 | 0 | 6 | |
+| Fall back | 10 | -4 | 100 | -200 | 30 | -200 | +40 | 0 | 0 | 0 | 4 | 30 tiles |
+| Flank | 12 | -6 | 60 | -80 | 100 | -10 | -20 | 4 | 300 | 150 | 1 | |
+
+1. A group is given a tactic by the player (the Advance, Fall back and Flank buttons, Shift+G, Shift+Y, Shift+L; agents only) or by a side choosing for itself (below). Members dead, in a car or on a roof or walkway are left out. The group is sorted by id and split by turns: the 1st, 3rd, ... move now (their `bound` is 0), the 2nd, 4th, ... cover them (`bound` 1). A group of one is a mover.
+2. Advance and fall back: the movers each pick a spot under the tactic's weights, one after another, kept clear of each other and of the tiles the covering half stands on, and run there; the covering half stays and fights.
+3. Flank: the covering half takes cover first (Take cover's weights), then the movers pick flanking spots clear of those.
+4. Every 5 ticks, each group whose movers have all stopped is looked at. It is done, and every member's tactic ends where it stands, when: a flank's movers have made their move; an advance or fall back has made `bounds` moves; nobody in it knows of an enemy; an advance's every member has an enemy it knows of within its longest gun's reach with a clear line of fire; a fall back's every member is more than `clearAt` tiles from every enemy it knows of; or a turn moved nobody (nowhere better to go). Otherwise the halves swap: the half that covered picks spots and moves, the other covers.
+5. While a unit is under a tactic it does nothing else of its own accord (no chasing, cover-seeking or walking back to its post) but still shoots. Any other order on foot to it (move, attack, pickup, duty, loot, stop, plant, enter, board, perch) ends its tactic; the rest of the group carries on. One who falls, gets into a car or climbs off the street drops out.
+
+How gangs and police choose (**fixed** `SIDE_TACTICS`, combat.ts; sideTactics): every 40 ticks, each gang squad and police squad with someone alive, someone in it shooting at an agent, nobody in it under a tactic and none ended in the last 400 ticks (20 s) weighs its members on the street who don't hold a lookout post, using their average nerve:
+- Fall back when half or more of the squad (counting the fallen) is down and its nerve is under 60.
+- Otherwise flank when at least 3 can move, its nerve is 50 or more, and more than half of the agents it is shooting at have cover from more than half of those who can move.
+- Otherwise advance when its nerve is 60 or more and its living number is at least 150% of the agents it is shooting at.
+- Otherwise it fights as it always has.
+
+Under a tactic a gang member or officer still tracks where its target was last seen. A gang member or officer knows of an enemy (for rating spots and for ending the tactic) when someone in its squad is shooting at it or being shot by it, or it has a clear line to it itself.
+
+Why (2026-12-20): Chris (2026-12-19): "Today one button sends agents to take cover. Expand it into a set of tactics: cover, advance, retreat and flank, with aggressiveness levels", and "police, enemy agents and gangs ... they'll need to operate on their own and decide when to take different strategies". One rating with weights, rather than separate code for each tactic, so a new tactic is a new row of weights. Whether the player drives tactics directly or gives them as higher-level orders is still Chris's call; these are one-shot orders that work either way. The balance band for fight pace (test/balance.test.ts) moved from 1.25 to 1.15: squads now spend time moving by tactics, which the pace settings don't scale.
 
 ## Hit chance
 

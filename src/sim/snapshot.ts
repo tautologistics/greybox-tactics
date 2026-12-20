@@ -157,6 +157,11 @@ export function hashWorld(world: World): string {
     hasher.int(unit.climbTo);
     hasher.int(unit.perch);
     hasher.int(unit.perchAt);
+    hasher.int(unit.tactic);
+    hasher.int(unit.tacticSet);
+    hasher.int(unit.bound);
+    hasher.int(unit.bounds);
+    hasher.int(unit.tacticAt);
     hasher.int(unit.wanted);
     hasher.int(unit.fired);
     hasher.int(unit.layer);
@@ -441,6 +446,11 @@ export function restore(snapshot: Snapshot): World {
       climbTo: other.climbTo ?? 0,
       perch: other.perch ?? 0,
       perchAt: other.perchAt ?? 0,
+      tactic: other.tactic ?? 0,
+      tacticSet: other.tacticSet ?? 0,
+      bound: other.bound ?? 0,
+      bounds: other.bounds ?? 0,
+      tacticAt: other.tacticAt ?? -1,
       busyTick: other.busyTick ?? -1000,
       wanted: other.wanted ?? -1,
       fired: other.fired ?? other.wanted ?? -1,

@@ -18,7 +18,7 @@ import { applyMove, hurry, routeUnit, setPace, ticksToArrive } from './movement.
 import { applyBoard, applyEnter, applyExit, boardSquad, driveCars, stopHere } from './riding.ts';
 import { nextInt } from './rng.ts';
 import { addUnit, unitById } from './spawning.ts';
-import { applyTakeCover } from './takeCover.ts';
+import { applyTakeCover } from './tactics.ts';
 import { trainState } from './transit.ts';
 import { AGENT, CIVILIAN, DUTY_FIRE, DUTY_GUARD, DUTY_PATROL, HOSTILE, POLICE, setPost, type Unit } from './unit.ts';
 import { PARKED, TRAFFIC, arrivalCar, placeCar, unstamp, vehicleById, CAR_ORDINARY, CAR_POLICE } from './vehicle.ts';
@@ -46,6 +46,18 @@ export function applyCommand(world: World, command: Command): void {
         unit.loot = [];
         unit.pickup = 0;
         unit.perch = 0;
+      }
+    }
+  // any other order on foot calls off a squad tactic (a new one starts afresh)
+  if (command.t === 'move' || command.t === 'attack' || command.t === 'pickup' || command.t === 'duty' || command.t === 'loot' || command.t === 'stop' || command.t === 'plant' || command.t === 'enter' || command.t === 'board' || command.t === 'perch')
+    for (const id of command.ids) {
+      const unit = unitById(world, id);
+      if (unit && unit.tactic) {
+        unit.tactic = 0;
+        unit.tacticSet = 0;
+        unit.bound = 0;
+        unit.bounds = 0;
+        unit.tacticAt = world.tick;
       }
     }
   switch (command.t) {

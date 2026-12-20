@@ -105,6 +105,8 @@ export function agentThink(world: World, unit: Unit): void {
   if (unit.postX < 0) setPost(unit, unit.x, unit.y);
   if (unit.board) return boardThink(world, unit);
   if (unit.rail) return railThink(world, unit);
+  // carrying out a squad tactic (tactics.ts): it goes where that sends it, shooting as it goes
+  if (unit.tactic) return;
   if (unit.duty && dutyThink(world, unit)) return;
   if (closeFight(world, unit)) return;
   if (unit.focus) {

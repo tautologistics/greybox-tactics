@@ -14,7 +14,7 @@ import { setSubgroup, pickGroup, agentList, setSelection, toggleSelected, withGr
 import { toast, jumpToAlert, makeEvent } from './status.ts';
 import type { Formation } from '../sim/index.ts';
 import { refreshButtons, setPaused, setSpeed, setRoute } from './controls.ts';
-import { toggleHold, stopSelected, takeCoverSelected, setStance, armDuty, armHoldPoint, armThrow, detonateCharges, togglePace } from './orders.ts';
+import { toggleHold, stopSelected, takeCoverSelected, tacticSelected, setStance, armDuty, armHoldPoint, armThrow, detonateCharges, togglePace } from './orders.ts';
 import { exitSelected } from './boarding.ts';
 import { STANCES } from '#theme/content/combat.ts';
 import { EVENT_KINDS } from '#theme/content/events.ts';
@@ -126,6 +126,11 @@ export function setupKeyboard(): void {
     }
     if (event.shiftKey && key === 't') {
       takeCoverSelected();
+      return;
+    }
+    // Shift+G advance, Shift+Y fall back, Shift+L flank
+    if (event.shiftKey && (key === 'g' || key === 'y' || key === 'l')) {
+      tacticSelected(key === 'g' ? 1 : key === 'y' ? 2 : 3);
       return;
     }
     if (event.shiftKey && key === 'm') {

@@ -1233,3 +1233,11 @@ runs much worse).
 - Chris's "pick-up list of what a fallen body carried": the guns were already listed (2026-12-13); a body's grenades, charges and mines were lost with it. Now a body drops each kind it had as one pile (Drop.kit, Drop.count; weapon -1), and agents top up to what they set out with (the kind's `agent` count), taking as many as fit and leaving the rest.
 - One table (KIT in loadout.ts) drives dropping, room, taking, the list and the drawing, so a new kind of kit is one line. canTake replaces canCarry wherever a drop of either sort is judged. Kit hashes only when present, so weapon-only states hash as before.
 - Car hits and car fires and explosions were already in (2026-12-13 "Cars: damage, run-overs, drive-bys, arrivals"); hotwiring stays pushed back.
+
+## 2026-12-20 Squad tactics: one spot rating, weights per tactic, halves taking turns
+- Take cover, advance, fall back and flank all pick spots with one rating (tactics.ts rateSpot), each with its own weights (TACTICS; Take cover keeps TAKE_COVER). A new tactic is a row of weights, not new code.
+- Advance and fall back move in halves (alternate ids): one half moves, the other stays and shoots, then they swap, until the job is done (everyone has a shot / nobody close / out of moves / nowhere better). Flank: half go round (angle at the enemy, scored to 90 degrees) while the rest take cover.
+- State on the unit (tactic, tacticSet = lowest id, bound, bounds, tacticAt), hashed and saved. Any other order on foot ends it for that unit.
+- Gangs and police choose for themselves (sideTactics, SIDE_TACTICS): fall back when half down and nerve under 60; flank when 3+, nerve 50+ and the agents mostly have cover from them; advance when nerve 60+ and 150% of the agents. 20 s rest between tactics.
+- The player gets them as one-shot orders (buttons, Shift+G/Y/L). Chris's open question (direct control vs macros) stays open: one-shot orders sit under either answer.
+- Balance band "fight length stretches fights" 1.25 -> 1.15: the 6 seeds went 1.42 -> 1.21 because tactic moves take time the pace settings don't scale. Win-rate bands unchanged and passing.

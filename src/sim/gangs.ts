@@ -307,6 +307,15 @@ export function hostileThink(world: World, unit: Unit): void {
   }
   // alerted: hold and shoot while something is in range, else go to where it was last seen
   const target = unit.target ? unitById(world, unit.target) : undefined;
+  // carrying out a squad tactic (tactics.ts): it moves where that sends it, shooting as it goes
+  if (unit.tactic) {
+    if (target && canHit(world, unit, target)) {
+      unit.lastX = target.x;
+      unit.lastY = target.y;
+      unit.alertTick = world.tick;
+    }
+    return;
+  }
   if (target && canHit(world, unit, target)) {
     unit.lastX = target.x;
     unit.lastY = target.y;
