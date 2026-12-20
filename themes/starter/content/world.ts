@@ -40,8 +40,11 @@ export const STAIRS = { rise: 6, most: 16, step: 8 };
  *  `firstHigh` decimetres to the first platform; flights of steps then zigzag up
  *  an even number of storeys of `storeyLow` to `storeyHigh` decimetres each,
  *  each taking `turnTicks` to step round onto plus `escapePerMetre` ticks a
- *  metre of rise. Without room, or with no such split, it stays a ladder. */
+ *  metre of rise. Without room, or with no such split, it stays a ladder.
+ *  Two on one climb keep `climbGap` decimetres apart (at ladder pace): one's
+ *  head below the other's feet. */
 export const LADDERS = {
+  climbGap: 19,
   ladderPerMetre: 20,
   escapePerMetre: 12,
   escapeFrom: 90,

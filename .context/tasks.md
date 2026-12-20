@@ -97,15 +97,16 @@ Plan: /mnt/project-files/cyberpunk-tactics-plans/climbing-and-terrain.md.
 1. ~~Per-tile floor heights and the step rule~~ done 2026-12-17.
 2. ~~Real stairs: flights along the wall, drawn as treads with a rail~~ done 2026-12-17.
 3. ~~Ladders (slow climb, no shooting on them, drawn as ladders) and fire escapes.~~ done 2026-12-17.
-   Open: two units on one ladder overlap (no queue).
+   ~~Two units on one ladder overlap~~ done 2026-12-20 (climbBlocker; see decisions).
    ~~Fire escape stood on at a middle platform, drawn as zigzag flights~~ done 2026-12-18 (see decisions).
    Open: the climbing figure and platform tap need a look in a real browser (jsdom only here).
 4. ~~Bridges between roofs at any height.~~ done 2026-12-17 (roof bridges; footbridges kept).
 5. ~~A raised quarter (one per city of 192 m and up, 6 m higher, retaining
    wall, road ramps, public stairs, grass and brush as half cover).~~ done 2026-12-18 (see decisions).
    Open: needs a look in a real browser (the height mesh, picking on and below
-   the wall, units walking the ramps and stairs). The camera does not fade the
-   wall when it hides an agent in the street below it.
+   the wall, units walking the ramps and stairs). ~~The camera does not fade the
+   wall when it hides an agent in the street below it.~~ done 2026-12-20 (cutaway;
+   needs a look in a real browser).
    ~~Stairs entered from the side, the jump at either end and the squat~~ done
    2026-12-18 (landing, along-the-run rule, half-step treads, footY; see decisions).
    Lab: Carved stairs and Fire escape loops added the same day. Open: the fire

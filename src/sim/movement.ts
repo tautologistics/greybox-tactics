@@ -6,6 +6,7 @@
 import { CROWD } from '#theme/content/crowd.ts';
 import { ARRIVE_MIN_PACE, FORMATION, SPEED_RAMP, TURN_LOOK, TURN_STRETCH, TURNS } from '#theme/content/movement.ts';
 import { AIM, CARRY_UP } from '#theme/content/combat.ts';
+import { LADDERS } from '#theme/content/world.ts';
 import { hungarian } from './assign.ts';
 import { LEG, type MoveCmd } from './commands.ts';
 import { type Formation, legalizeSlots, placeSlots, slotOffsets } from './formation.ts';
@@ -736,15 +737,41 @@ function turnRound(unit: Unit, map: GameMap): boolean {
   return true;
 }
 
-export function moveUnit(unit: Unit, map?: GameMap): void {
+export function moveUnit(unit: Unit, map?: GameMap, units?: Unit[]): void {
   // on a ladder or fire escape: nothing else until it reaches where it's
   // climbing to; at an end it steps off, at a platform it stays
   if (unit.climb > 0) {
     unit.nowSpeed = 0;
     if (unit.hp <= 0 || unit.climb === unit.climbTo) return;
-    unit.climb += unit.climb < unit.climbTo ? 1 : -1;
+    const dir = unit.climb < unit.climbTo ? 1 : -1;
+    const i = map ? tileOf(unit.y) * map.w + tileOf(unit.x) : -1;
+    const ticks = map ? climbTicks(map, i) : 0;
+    let by = dir;
+    if (map && units) {
+      const other = climbBlocker(map, units, unit, i, unit.climb, unit.climbTo);
+      if (other) {
+        // Someone in the way: following, it waits for the gap to open. Met
+        // head on between platforms, one has to give way: the one with the
+        // higher id backs off to the last platform or end behind it, and the
+        // other comes on, keeping the gap.
+        const headOn = Math.sign(other.climbTo - other.climb) === -dir;
+        if (!headOn) return;
+        if (unit.id < other.id) {
+          if (dir * (other.climb - unit.climb) <= CLIMB_GAP) return;
+        } else by = -dir;
+      }
+    }
+    unit.climb += by;
+    if (by !== dir) {
+      // backed off all the way: off at the end it came on at, to wait there
+      if (unit.climb === 1 || unit.climb === ticks + 1) {
+        unit.layer = unit.climb === 1 ? 0 : map!.stair![i];
+        unit.climb = 0;
+        unit.climbTo = 0;
+      }
+      return;
+    }
     if (unit.climb !== unit.climbTo) return;
-    const ticks = map ? climbTicks(map, tileOf(unit.y) * map.w + tileOf(unit.x)) : 0;
     if (unit.climb === 1 || unit.climb === ticks + 1) {
       unit.climb = 0;
       unit.climbTo = 0;
@@ -754,6 +781,12 @@ export function moveUnit(unit: Unit, map?: GameMap): void {
   if (!unit.moving || unit.pathIdx >= unit.path.length || unit.hp <= 0 || unit.hold) {
     unit.nowSpeed = 0;
     if (!unit.hold) unit.turn = 0;
+    return;
+  }
+  // at the foot or top of a ladder or fire escape it is about to climb, with
+  // someone on it in the way: it waits there
+  if (map && units && waitingToClimb(map, units, unit)) {
+    unit.nowSpeed = 0;
     return;
   }
   if (map && turnRound(unit, map)) return;
@@ -854,7 +887,7 @@ export function moveUnit(unit: Unit, map?: GameMap): void {
  * that roof, on open ground it's on the ground, and on a stair landing it takes
  * the level its route goes to next (staying put keeps the level it came on).
  */
-export function updateLayer(map: GameMap, unit: Unit): void {
+export function updateLayer(map: GameMap, unit: Unit, units: Unit[] = []): void {
   if (!map.roof) return;
   const tx = tileOf(unit.x);
   const ty = tileOf(unit.y);
@@ -881,13 +914,10 @@ export function updateLayer(map: GameMap, unit: Unit): void {
     unit.layer = 0;
     return;
   }
-  // the next waypoint off this tile: onto the roof, or out on the ground
-  let ni = i;
-  for (let k = unit.pathIdx; k < unit.path.length && ni === i; k += 2) ni = tileOf(unit.path[k + 1]) * map.w + tileOf(unit.path[k]);
   const ticks = climbTicks(map, i);
+  const layer = layerNext(map, unit, i);
   // stopped on a fire escape's platform with nowhere to go off it: down
-  if (ni === i && !(ticks && unit.climb > 0)) return;
-  const layer = ni !== i && (map.blocked[ni] || (map.deck && map.deck[ni])) && map.roof[ni] === stair ? stair : 0;
+  if (layer < 0) return;
   if (ticks) {
     // a ladder or fire escape is climbed from one end to the other; on it
     // already (turning back partway, or leaving a platform) it climbs on from
@@ -899,10 +929,74 @@ export function updateLayer(map: GameMap, unit: Unit): void {
       return;
     }
     if (layer === unit.layer) return;
-    unit.climb = layer ? 1 : ticks + 1;
+    const from = layer ? 1 : ticks + 1;
+    // someone on it in the way: it waits at this end (moveUnit holds it)
+    if (climbBlocker(map, units, unit, i, from, end)) return;
+    unit.climb = from;
     unit.climbTo = end;
   }
   unit.layer = layer;
+}
+
+/** On stair landing `i`, the level a unit's route takes it to next: its roof
+ *  (the next waypoint off the tile is on it), else the ground; -1 when the
+ *  route doesn't leave the tile (and it isn't partway up a climb). */
+function layerNext(map: GameMap, unit: Unit, i: number): number {
+  const stair = map.stair![i];
+  // the next waypoint off this tile: onto the roof, or out on the ground
+  let ni = i;
+  for (let k = unit.pathIdx; k < unit.path.length && ni === i; k += 2) ni = tileOf(unit.path[k + 1]) * map.w + tileOf(unit.path[k]);
+  if (ni === i && !(climbTicks(map, i) && unit.climb > 0)) return -1;
+  return ni !== i && (map.blocked[ni] || (map.deck && map.deck[ni])) && map.roof![ni] === stair ? stair : 0;
+}
+
+/** How far apart (climb ticks) two people keep on one ladder or fire escape:
+ *  LADDERS.climbGap decimetres at ladder pace, one below the other's feet. */
+const CLIMB_GAP = Math.ceil((LADDERS.climbGap * LADDERS.ladderPerMetre) / 10);
+
+/** A fire escape's platforms, where two on it can pass each other. */
+function passingAt(map: GameMap, i: number, at: number): boolean {
+  const escape = escapeAt(map, i);
+  if (!escape) return false;
+  for (let k = 1; k + 1 < escape.at.length; k++) if (escape.at[k] + 1 === at) return true;
+  return false;
+}
+
+/**
+ * Whoever, on the ladder or fire escape at landing `i`, is in the way of
+ * `unit` going from climb position `from` to `to`: one coming the other way
+ * anywhere ahead, or one going the same way less than CLIMB_GAP ahead. A ladder
+ * is one person wide, so nobody passes on it; a fire escape's platforms are
+ * wide enough to pass on, so someone stood on one is in nobody's way. The
+ * same rule holds stepping on at an end and at every step after, so two never
+ * meet on a climb and never overlap on it.
+ */
+export function climbBlocker(map: GameMap, units: Unit[], unit: Unit, i: number, from: number, to: number): Unit | null {
+  const dir = Math.sign(to - from);
+  if (!dir) return null;
+  for (const other of units) {
+    if (other === unit || other.hp <= 0 || other.ride || other.climb <= 0) continue;
+    if (tileOf(other.y) * map.w + tileOf(other.x) !== i || passingAt(map, i, other.climb)) continue;
+    const ahead = dir * (other.climb - from);
+    if (ahead < 0) continue;
+    if (Math.sign(other.climbTo - other.climb) === -dir || ahead <= CLIMB_GAP) return other;
+  }
+  return null;
+}
+
+/** On a stair landing, about to climb its ladder or fire escape with someone
+ *  on it in the way (climbBlocker): it waits at the end it is at. */
+export function waitingToClimb(map: GameMap, units: Unit[], unit: Unit): boolean {
+  if (!map.stair || unit.climb > 0 || !unit.moving || unit.kind === CIVILIAN) return false;
+  const tx = tileOf(unit.x);
+  const ty = tileOf(unit.y);
+  if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) return false;
+  const i = ty * map.w + tx;
+  const ticks = map.stair[i] ? climbTicks(map, i) : 0;
+  if (!ticks) return false;
+  const layer = layerNext(map, unit, i);
+  if (layer < 0 || layer === unit.layer) return false;
+  return climbBlocker(map, units, unit, i, layer ? 1 : ticks + 1, layer ? ticks + 1 : 1) !== null;
 }
 
 /**
@@ -910,7 +1004,7 @@ export function updateLayer(map: GameMap, unit: Unit): void {
  * landing, it steps on from the end it came to and climbs to that platform.
  * Stopped anywhere else first, the order lapses.
  */
-export function startPerch(map: GameMap, unit: Unit): void {
+export function startPerch(map: GameMap, unit: Unit, units: Unit[] = []): void {
   if (!unit.perch || unit.climb || unit.hp <= 0 || unit.ride) return;
   const landing = unit.perchAt;
   const escape = escapeAt(map, landing);
@@ -925,8 +1019,12 @@ export function startPerch(map: GameMap, unit: Unit): void {
   }
   const layer = map.stair![landing];
   const top = escape.at[escape.at.length - 1];
-  unit.climb = (unit.layer === layer ? top : 0) + 1;
-  unit.climbTo = escape.at[unit.perch - 1] + 1;
+  const from = (unit.layer === layer ? top : 0) + 1;
+  const to = escape.at[unit.perch - 1] + 1;
+  // someone on it in the way: it waits here, still sent there
+  if (climbBlocker(map, units, unit, landing, from, to)) return;
+  unit.climb = from;
+  unit.climbTo = to;
   unit.layer = layer;
   unit.x = tileCenter(lx);
   unit.y = tileCenter(ly);
@@ -1019,6 +1117,11 @@ export function pushOutOfWalls(map: GameMap, unit: Unit): void {
 export function checkProgress(world: World, unit: Unit): void {
   // climbing isn't being stuck
   if (!unit.moving || unit.hold || unit.turn || unit.climb) return;
+  // nor is waiting for a ladder to clear
+  if (waitingToClimb(world.map, world.units, unit)) {
+    unit.noProgress = 0;
+    return;
+  }
   if (unit.pathIdx >= unit.path.length) {
     finishRoute(unit);
     return;

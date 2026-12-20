@@ -124,6 +124,8 @@ export class Buildings {
   /** Per map tile, the building drawn there (its index in boxes, plus one), or 0. */
   private boxAt = new Int32Array(0);
   private mapW = 0;
+  /** Who is kept in view, as last found: (x, chest y, z) triples, metres. */
+  keepInView: number[] = [];
 
   private view: ViewState;
 
@@ -284,6 +286,7 @@ export class Buildings {
         targets.push(x, unitY(world.map, unit, unit.x, unit.y) + 1.0, z);
       }
     }
+    this.keepInView = targets;
     const eye = camera.getWorldPosition(scratch.pos);
     const [ex, ey, ez] = [eye.x, eye.y, eye.z];
     for (let i = 0; i < this.boxes.length; i++) {

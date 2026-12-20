@@ -174,3 +174,107 @@ describe('ladders and fire escapes', () => {
     });
   }
 });
+
+describe('two on one ladder or fire escape', () => {
+  const GAP = Math.ceil((LADDERS.climbGap * LADDERS.ladderPerMetre) / 10);
+  /** Platforms of the climb at `landing` (climb positions), where two may pass. */
+  const platforms = (m: GameMap, landing: number): Set<number> => new Set((escapeAt(m, landing)?.at ?? []).slice(1, -1).map((t) => t + 1));
+  /** A roof tile of `rid` a few tiles from the landing, and a ground spot out from it. */
+  function ends(m: GameMap, rid: number, landing: number): { roof: number; street: number } {
+    const lx = landing % m.w;
+    const ly = Math.floor(landing / m.w);
+    const height = m.roofs![rid - 1].height;
+    let roof = -1;
+    for (let i = 0; i < m.w * m.h && roof < 0; i++) if (m.roof![i] === rid && m.level![i] === height && Math.abs((i % m.w) - lx) + Math.abs(Math.floor(i / m.w) - ly) > 3) roof = i;
+    let street = -1;
+    for (let r = 3; r < 12 && street < 0; r++)
+      for (const [dx, dy] of [[r, 0], [-r, 0], [0, r], [0, -r]]) {
+        const i = (ly + dy) * m.w + lx + dx;
+        if (street < 0 && !isBlocked(m, lx + dx, ly + dy) && !m.stair![i] && !(m.deck && m.deck[i]) && findPath(m, lx, ly, lx + dx, ly + dy)?.length) street = i;
+      }
+    return { roof, street };
+  }
+  const at = (m: GameMap, i: number) => ({ x: tileCenter(i % m.w), y: tileCenter(Math.floor(i / m.w)) });
+
+  for (const kind of [1, 2]) {
+    const what = kind === 1 ? 'ladder' : 'fire escape';
+    it(`two sent up one ${what} go one after the other, a body length apart, and both get up`, () => {
+      const w = createWorld({ seed: 2, size: 192, civilians: 0, hostiles: 0, police: false, incidents: false, traffic: 0, mission: false });
+      const m = w.map;
+      const { rid, landing } = firstClimb(m, kind);
+      const { roof } = ends(m, rid, landing);
+      const [a, b] = w.units.filter((u) => u.kind === AGENT);
+      const spot = at(m, landing);
+      for (const u of [a, b]) Object.assign(u, { x: spot.x, y: spot.y, layer: 0 });
+      b.x += 200;
+      const goal = at(m, roof);
+      issue(w, { t: 'move', ids: [a.id, b.id], x: goal.x, y: goal.y, formation: 'box', spacing: 1400, together: false });
+      const pass = platforms(m, landing);
+      let both = 0;
+      run(w, 3000, () => {
+        if (a.climb > 0 && b.climb > 0 && !pass.has(a.climb) && !pass.has(b.climb)) {
+          both++;
+          expect(Math.abs(a.climb - b.climb)).toBeGreaterThanOrEqual(GAP);
+        }
+      });
+      expect(both).toBeGreaterThan(0);
+      expect([a.layer, b.layer]).toEqual([rid, rid]);
+      expect([a.climb, b.climb]).toEqual([0, 0]);
+    });
+
+    it(`turned back partway up a ${what} with someone behind, one of them gives way and neither passes the other`, () => {
+      const w = createWorld({ seed: 2, size: 192, civilians: 0, hostiles: 0, police: false, incidents: false, traffic: 0, mission: false });
+      const m = w.map;
+      const { rid, landing } = firstClimb(m, kind);
+      const { roof, street } = ends(m, rid, landing);
+      const [a, b] = w.units.filter((u) => u.kind === AGENT);
+      const spot = at(m, landing);
+      for (const u of [a, b]) Object.assign(u, { x: spot.x, y: spot.y, layer: 0 });
+      b.x += 200;
+      const top = at(m, roof);
+      issue(w, { t: 'move', ids: [a.id, b.id], x: top.x, y: top.y, formation: 'box', spacing: 1400, together: false });
+      const pass = platforms(m, landing);
+      // once both are on it, the one ahead is called back down
+      let i = 0;
+      for (; i < 3000 && !(a.climb > 0 && b.climb > 0 && !pass.has(a.climb) && !pass.has(b.climb)); i++) step(w);
+      const ahead = a.climb > b.climb ? a : b;
+      const behind = ahead === a ? b : a;
+      const out = at(m, street);
+      issue(w, { t: 'move', ids: [ahead.id], x: out.x, y: out.y, formation: 'box', spacing: 1400, together: false });
+      const sign = Math.sign(ahead.climb - behind.climb);
+      run(w, 3000, () => {
+        if (ahead.climb > 0 && behind.climb > 0 && !pass.has(ahead.climb) && !pass.has(behind.climb)) {
+          expect(Math.abs(ahead.climb - behind.climb)).toBeGreaterThanOrEqual(GAP);
+          expect(Math.sign(ahead.climb - behind.climb)).toBe(sign);
+        }
+      });
+      expect(ahead.layer).toBe(0);
+      expect(behind.layer).toBe(rid);
+      expect([ahead.climb, behind.climb]).toEqual([0, 0]);
+    });
+
+    it(`one going up and one coming down a ${what} never meet on it, and both get where they were going`, () => {
+      const w = createWorld({ seed: 2, size: 192, civilians: 0, hostiles: 0, police: false, incidents: false, traffic: 0, mission: false });
+      const m = w.map;
+      const { rid, landing } = firstClimb(m, kind);
+      const { roof, street } = ends(m, rid, landing);
+      const [up, down] = w.units.filter((u) => u.kind === AGENT);
+      const spot = at(m, landing);
+      // one at the foot, one just come up and stood at the top
+      Object.assign(up, { x: spot.x, y: spot.y, layer: 0 });
+      Object.assign(down, { x: spot.x + 300, y: spot.y, layer: rid });
+      const top = at(m, roof);
+      const out = at(m, street);
+      issue(w, { t: 'move', ids: [down.id], x: out.x, y: out.y, formation: 'box', spacing: 1400, together: false });
+      issue(w, { t: 'move', ids: [up.id], x: top.x, y: top.y, formation: 'box', spacing: 1400, together: false });
+      const pass = platforms(m, landing);
+      run(w, 3000, () => {
+        if (up.climb > 0 && down.climb > 0 && !pass.has(up.climb) && !pass.has(down.climb)) expect(Math.abs(up.climb - down.climb)).toBeGreaterThanOrEqual(GAP);
+      });
+      expect(up.layer).toBe(rid);
+      expect(down.layer).toBe(0);
+      expect([up.climb, down.climb]).toEqual([0, 0]);
+      expect(Math.hypot(down.x - out.x, down.y - out.y), `${down.x},${down.y} ${out.x},${out.y} moving ${down.moving}`).toBeLessThan(1500);
+    });
+  }
+});

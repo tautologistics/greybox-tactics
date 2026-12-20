@@ -4,7 +4,7 @@ Phase 1 of the engine/theme split (plan: engine-theme-split.md in the project fi
 
 Rule of thumb used: units of measure, the clock, the grid and per-tick work budgets are engine. Every design number (speeds, ranges, damage, timers, odds, counts, names, colours) is theme.
 
-## Content, animation and look values (themes/starter/content, themes/starter/animation, themes/starter/look): 167 exports, 1524 numbers
+## Content, animation and look values (themes/starter/content, themes/starter/animation, themes/starter/look): 167 exports, 1525 numbers
 
 166 theme, 1 engine. The engine has no values of its own: the build loads a theme, the starter by default. The ones tagged engine are candidates to move back into engine code.
 
@@ -122,7 +122,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `CITY_RECIPES` | themes/starter/content/world.ts | 8 fields | 41 | theme |
 | `DISTRICT_BLOCKS` | themes/starter/content/world.ts | number | 1 | theme |
 | `DISTRICT_MAX` | themes/starter/content/world.ts | number | 1 | theme |
-| `LADDERS` | themes/starter/content/world.ts | 10 fields | 10 | theme |
+| `LADDERS` | themes/starter/content/world.ts | 11 fields | 11 | theme |
 | `LANDMARK_BLOCKS` | themes/starter/content/world.ts | number | 1 | theme |
 | `LOTS` | themes/starter/content/world.ts | list of 4 | 36 | theme |
 | `LOW_MAX` | themes/starter/content/world.ts | number | 1 | theme |
@@ -178,9 +178,9 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `CAR_COLOURS` | themes/starter/look/vehicles.ts | 10 fields | 22 | theme |
 | `TRAIN_COLOURS` | themes/starter/look/vehicles.ts | 6 fields | 6 | theme |
 
-## Hard-coded and fixed values in the rules book: 349 marks
+## Hard-coded and fixed values in the rules book: 351 marks
 
-289 theme, 60 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
+291 theme, 60 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
 
 | Chapter | Line | Mark | Names | Where | Rule (start of sentence) | Tag |
 |---|---|---|---|---|---|---|
@@ -227,17 +227,18 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 01-world | 519 | fixed | `LADDERS` | - | Each fire escape is then laid out against the building, once roof bridges are placed (src/sim/mapEscapes.ts, layEscapes; all numbers | theme |
 | 01-world | 531 | fixed | `STAIRS.step` | - | A walker steps from one tile to the next on its level only if the floor changes by at most 0.8 m ( | theme |
 | 01-world | 535 | fixed | - | - | A fire escape takes its drop ladder at that rate, then for each flight 6 ticks to turn on the platform (`LADDERS.turnTicks`) and its rise (m) x `LA... | theme |
-| 01-world | 551 | fixed | `BRIDGE_EVERY` | - | Number: floor(blocks / 20), at least 1 on a city of 9 or more blocks ( | theme |
-| 01-world | 552 | fixed | `WALK_MIN_WALL` | - | Candidate spots: on every street except the first on each axis, at every position along each block's stretch (kept 3 tiles from the crossings), the... | theme |
-| 01-world | 553 | fixed | `WALK_HEIGHT` | - | Deck height: 1.5 m under the lower wall, but no more than 5 m ( | theme |
-| 01-world | 567 | fixed | `ROOF_BRIDGES.every` | - | Number: floor(blocks / 12), at least 1 on a city of 9 or more blocks ( | theme |
-| 01-world | 580 | fixed | `TRANSIT_MIN` | - | Cities of 20 blocks or more ( | theme |
-| 01-world | 583 | fixed | `RAIL_HEIGHT`, `SKYWAY_HEIGHT` | - | **Heights**: railway 6 m, expressway 9 m ( | theme |
-| 01-world | 585 | fixed | `PILLAR_EVERY` | - | A pillar is blocked and opaque, as tall as its line ( | theme |
-| 01-world | 614 | fixed | `VIEW_TILES` | - | How far: each agent sees a disc of 28 tiles (28 m) radius ( | theme |
-| 01-world | 617 | fixed | `STAT_EFFECT.sight` | - | **Eyesight**: 2 tiles per point of the agent's sight stat above 3, or minus 2 per point below ( | theme |
-| 01-world | 659 | fixed | `HEIGHT.eye` | - | **Either end raised**: the line rises or falls from one eye height to the other (eye height is 1.7 m above each unit's floor, | theme |
-| 01-world | 663 | fixed | `HEIGHT.eye` | - | vision.ts reads the eye height as `EYE`, which is | theme |
+| 01-world | 536 | fixed | `LADDERS.climbGap` | - | Someone else on the same climb, alive and not stood on a fire escape platform, is in the way of a unit going from one place on it to another if the... | theme |
+| 01-world | 552 | fixed | `BRIDGE_EVERY` | - | Number: floor(blocks / 20), at least 1 on a city of 9 or more blocks ( | theme |
+| 01-world | 553 | fixed | `WALK_MIN_WALL` | - | Candidate spots: on every street except the first on each axis, at every position along each block's stretch (kept 3 tiles from the crossings), the... | theme |
+| 01-world | 554 | fixed | `WALK_HEIGHT` | - | Deck height: 1.5 m under the lower wall, but no more than 5 m ( | theme |
+| 01-world | 568 | fixed | `ROOF_BRIDGES.every` | - | Number: floor(blocks / 12), at least 1 on a city of 9 or more blocks ( | theme |
+| 01-world | 581 | fixed | `TRANSIT_MIN` | - | Cities of 20 blocks or more ( | theme |
+| 01-world | 584 | fixed | `RAIL_HEIGHT`, `SKYWAY_HEIGHT` | - | **Heights**: railway 6 m, expressway 9 m ( | theme |
+| 01-world | 586 | fixed | `PILLAR_EVERY` | - | A pillar is blocked and opaque, as tall as its line ( | theme |
+| 01-world | 615 | fixed | `VIEW_TILES` | - | How far: each agent sees a disc of 28 tiles (28 m) radius ( | theme |
+| 01-world | 618 | fixed | `STAT_EFFECT.sight` | - | **Eyesight**: 2 tiles per point of the agent's sight stat above 3, or minus 2 per point below ( | theme |
+| 01-world | 660 | fixed | `HEIGHT.eye` | - | **Either end raised**: the line rises or falls from one eye height to the other (eye height is 1.7 m above each unit's floor, | theme |
+| 01-world | 664 | fixed | `HEIGHT.eye` | - | vision.ts reads the eye height as `EYE`, which is | theme |
 | 02-agents | 13 | fixed | `STAT_EFFECT.aim` | - | / Aim / hit chance with every weapon (see chapter 3) / 5 points / | theme |
 | 02-agents | 14 | fixed | `STAT_EFFECT.speed` | - | / Speed / running speed / 8 % / | theme |
 | 02-agents | 15 | fixed | `STAT_EFFECT.sight` | - | / Sight / view radius for fog of war (tiles) and noticing range for the squad's own sight checks (metres) / 2 tiles / 2 m / | theme |
@@ -497,6 +498,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 07-play | 175 | fixed | `LIGHTING` | - | / Lighting / `settings.lighting` / Dusk (`dusk`) / Picks the colours of the sun, sky and background, and fills in the four Sun settings below from ... | theme |
 | 07-play | 175 | hard-coded | `SHADOW_HALF_PER_METRE`, `SHADOW_HALF_MIN`, `SHADOW_HALF_MAX` | - | Shadows are drawn over a square round the ground point the camera looks at, 0.9 m either way per metre the camera is from that point, 20 to 110 m ( | engine |
 | 07-play | 181 | hard-coded | `SEE_THROUGH_MIN_HEIGHT`, `FIGHT_RANGE` | src/client/view/buildings.ts | Only buildings 2.2 m or taller ( | engine |
+| 07-play | 181 | hard-coded | `CUT_RADIUS`, `CUT_LEFT`, `OWN_LEVEL`, `CUT_MOST` | src/client/view/cutaway.ts | The raised quarter's ground and retaining wall are one shape and can't fade as a whole, so the same people (up to 16) are kept in view through it b... | theme |
 | 07-play | 184 | hard-coded | `EDGE_MARGIN_PX` | src/client/keyboard.ts | / Edge scrolling (mouse) / `settings.edge` / off / Pans when the mouse is within 14 px of a screen edge ( | engine |
 | 07-play | 194 | hard-coded | `TRACER_LIGHTS` | src/client/view/shots.ts | The first 8 tracers in flight ( | engine |
 | 07-play | 221 | fixed | `MAX_AGENTS` | - | Refused past 12 agents, dead ones counted ( | theme |

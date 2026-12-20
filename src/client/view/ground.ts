@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { CITY_COLOURS } from '#theme/look/city.ts';
 import { STAIRS } from '#theme/content/world.ts';
+import { type CutUniforms, cutAway, cutUniforms, setCuts } from './cutaway.ts';
 import { isRoad, PUBLIC_STAIR, STAIR_LANDING, type GameMap, type Vision } from '../../sim/index.ts';
 
 /** Fog overlay opacity (0-255) over unexplored ground, and over explored ground out of sight in full fog. */
@@ -244,13 +245,27 @@ export function terrainGeometry(map: GameMap): THREE.BufferGeometry | null {
 export class Ground {
   private fogCanvas = document.createElement('canvas');
   private fogTexture: THREE.CanvasTexture | null = null;
+  /** Where the raised quarter is cut away to show who it hides (see cutaway.ts). */
+  private cuts: CutUniforms = cutUniforms();
+
+  /** Who to keep in view through the raised quarter: (x, chest y, z) triples, metres. */
+  keepInView(points: readonly number[]): void {
+    setCuts(this.cuts, points);
+  }
 
   /** Make the ground, grid and fog overlay for a new map. */
   build(map: GameMap, group: THREE.Group): void {
     const groundMat = new THREE.MeshLambertMaterial({ map: groundTexture(map) });
     group.add(mapPlane(map, groundMat, 0));
     const terrain = terrainGeometry(map);
-    if (terrain) group.add(new THREE.Mesh(terrain, [groundMat, new THREE.MeshLambertMaterial({ color: CONCRETE })]));
+    if (terrain) {
+      // its own materials, cut away round anyone it hides
+      const tops = new THREE.MeshLambertMaterial({ map: groundMat.map });
+      const faces = new THREE.MeshLambertMaterial({ color: CONCRETE });
+      cutAway(tops, this.cuts);
+      cutAway(faces, this.cuts);
+      group.add(new THREE.Mesh(terrain, [tops, faces]));
+    }
     const grid = new THREE.GridHelper(map.w, map.w, CITY_COLOURS.grid, CITY_COLOURS.grid);
     const gridMat = grid.material as THREE.Material;
     gridMat.transparent = true;
@@ -269,7 +284,8 @@ export class Ground {
     group.add(fog);
     if (terrain) {
       // the fog over the raised quarter: its own mesh, lifted the same small step
-      const fogMat = fog.material as THREE.Material;
+      const fogMat = (fog.material as THREE.Material).clone();
+      cutAway(fogMat, this.cuts);
       const raisedFog = new THREE.Mesh(terrain, [fogMat, fogMat]);
       raisedFog.position.y = 0.015;
       raisedFog.renderOrder = 2;

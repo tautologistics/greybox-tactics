@@ -266,7 +266,10 @@ export class Scene {
     this.grenades.animate(dt);
     this.orders.animate(dt);
     this.markers.animate(time);
-    if (this.frame++ % SEE_THROUGH_EVERY_FRAMES === 0) this.buildings.findBuildingsInTheWay(camera, this.xray);
+    if (this.frame++ % SEE_THROUGH_EVERY_FRAMES === 0) {
+      this.buildings.findBuildingsInTheWay(camera, this.xray);
+      this.ground.keepInView(this.buildings.keepInView);
+    }
     this.transit.showDecks();
     // building fades run on wall-clock time: dt can be zero while paused, and fades should still finish
     const now = performance.now();

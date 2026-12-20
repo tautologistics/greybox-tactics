@@ -67,9 +67,9 @@ export function stepWorld(world: World): void {
   emsStep(world);
   for (const unit of world.units) {
     if (unit.ride) continue;
-    moveUnit(unit, world.map);
-    updateLayer(world.map, unit);
-    startPerch(world.map, unit);
+    moveUnit(unit, world.map, world.units);
+    updateLayer(world.map, unit, world.units);
+    startPerch(world.map, unit, world.units);
   }
   separate(world);
   for (const unit of world.units) if (!unit.ride) pushOutOfWalls(world.map, unit);

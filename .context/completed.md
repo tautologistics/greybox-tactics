@@ -279,3 +279,4 @@
 - 2026-12-19 Sim slows for corners it can't round (stairs, landings); flight treads no longer rounded across buildings; feet plan along the sim's way ahead (routeAhead), never step more than 1 m up or down; motion test covers turns at stair feet.
 - 2026-12-19 Proximity mines: a mine set on open ground triggers within a ring (drag to set 0.5 to 4 m); faint shimmering red ring once live.
 - 2026-12-20 Taps through see-through buildings; chest twist limit with sidestep and backpedal (sim speed cap); own grenades shown fog or not; Detonate needs a living agent.
+- 2026-12-20: Climbers keep a gap and never pass on a ladder; the raised quarter is cut away round the squad.
