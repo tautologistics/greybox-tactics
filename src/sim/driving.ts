@@ -826,6 +826,9 @@ function steerAndPace(world: World, car: Vehicle, ax: number, ay: number): numbe
     // forward round a corner at turning speed, slower on full lock; back up slowly;
     // stopping at the end of a move only where the next goes the other way
     const next = car.turnIdx + 3 < car.turnPlan.length ? car.turnPlan[car.turnIdx + 3] : 0;
+    // (it stops at the end of this move where the next goes the other way, or
+    // in a plan in goes, where the next is on another lock: stopsAfter)
+    const stopNext = next !== 0 && stopsAfter(car.turnPlan, car.turnIdx);
     // Rolling on from one move into the next on another lock, the wheel
     // swings over steadily along the last SWING_MM/2 of the one and the first
     // SWING_MM/2 of the other, by distance however it slows meanwhile, so the
@@ -834,17 +837,17 @@ function steerAndPace(world: World, car: Vehicle, ax: number, ay: number): numbe
     const half = SWING_MM >> 1;
     if (car.speed > 0) {
       const cur = wantSteer;
-      if (next === car.gear && left < half) {
+      if (next === car.gear && !stopNext && left < half) {
         wantSteer = cur + Math.trunc(((car.turnPlan[car.turnIdx + 4] - cur) * (half - left)) / SWING_MM);
         ramping = true;
-      } else if (car.turnIdx >= 3 && car.turnPlan[car.turnIdx - 3] === car.gear && car.turnAt < half) {
+      } else if (car.turnIdx >= 3 && !stopsAfter(car.turnPlan, car.turnIdx - 3) && car.turnAt < half) {
         const prev = car.turnPlan[car.turnIdx - 2];
         wantSteer = prev + Math.trunc(((cur - prev) * (half + Math.max(-half, car.turnAt))) / SWING_MM);
         ramping = true;
       }
     }
     most = planPace(car.turnPlan, car.turnIdx, left);
-    if (left <= car.speed && (next === car.gear || (next === 0 && car.gear > 0))) {
+    if (left <= car.speed && ((next !== 0 && !stopNext) || (next === 0 && car.gear > 0))) {
       // runs on into the next move without stopping (what it drives past the
       // end of this one counts toward the next), or at the end of its last,
       // going forward, drives on along its route
@@ -891,7 +894,8 @@ function steerAndPace(world: World, car: Vehicle, ax: number, ay: number): numbe
       const known = crossingPlan(world, col, row, hin, headingOf(ox, oy));
       if (known && known.length) {
         const along = (sx - car.x) * HEADING_DX[hin] + (sy - car.y) * HEADING_DY[hin];
-        const entry = planPace(known, 0, known[2]);
+        // (a plan in goes starts standing: it stops there to turn the wheel)
+        const entry = stopsAfter([1, 0, 1, ...known], 0) ? 0 : planPace(known, 0, known[2]);
         most = Math.min(most, isqrt(entry * entry + 2 * VEHICLE.brake * Math.max(0, along)));
 
       }
@@ -972,16 +976,29 @@ function planPace(plan: number[], idx: number, left: number): number {
     // forward drives on; going back, it stops)
     let cap: number;
     if (n >= plan.length) cap = gear > 0 ? Infinity : 0;
-    else if (plan[n] !== gear) cap = 0;
+    else if (stopsAfter(plan, m)) cap = 0;
     else {
       const ticks = Math.ceil(Math.abs(plan[n + 1] - plan[m + 1]) / rate);
       cap = Math.min(grip(plan[n + 1]), ticks ? Math.max(VEHICLE.shuffle, Math.floor(SWING_MM / ticks)) : Infinity);
     }
     if (cap !== Infinity) pace = Math.min(pace, isqrt(cap * cap + 2 * VEHICLE.brake * d));
-    if (n >= plan.length || plan[n] !== gear) break;
+    if (n >= plan.length || cap === 0) break;
     d += plan[n + 2];
   }
   return pace;
+}
+
+/** Whether a car making `plan` stops at the end of move `m` before the next:
+ *  where the next goes the other way; and in a plan in goes (one that backs
+ *  up anywhere), where the next is on another lock, so that each go is driven
+ *  on one lock, the wheel turned while it stands (Chris, 2026-12-21). */
+function stopsAfter(plan: number[], m: number): boolean {
+  const n = m + 3;
+  if (n >= plan.length) return false;
+  if (plan[n] !== plan[m]) return true;
+  if (plan[n + 1] === plan[m + 1]) return false;
+  for (let k = 0; k < plan.length; k += 3) if (plan[k] < 0) return true;
+  return false;
 }
 
 /** Give up the moves it was making and plan again from where it stands, at

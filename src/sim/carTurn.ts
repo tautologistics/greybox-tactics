@@ -52,6 +52,10 @@ const MOST_NODES = 30000;
  *  again a second later, maybe from somewhere better). A crossing's own moves,
  *  worked out once, may look at up to MOST_NODES. */
 export const LIVE_NODES = 8000;
+/** planTurn looks for a sweep forward only where the way to go is within this
+ *  many degrees of the way the car faces, among at most SWEEP_NODES places. */
+const SWEEP_WITHIN = 120;
+const SWEEP_NODES = 3000;
 /** Costs, in tenths of a metre: a metre forward, a metre back, changing
  *  direction (stopping and starting), and turning the wheel to another place. */
 const COST_FORWARD = 10;
@@ -188,6 +192,24 @@ export function carStep(x: number, y: number, fx: number, fy: number, step: numb
  *  distance with a cost for each change of direction; null if there is none
  *  within REACH. Each move's path keeps the whole body on open road. */
 export function planTurn(world: World, x0: number, y0: number, fx0: number, fy0: number, gx: number, gy: number, lx = x0, ly = y0, onLine = false, avoid: number[] = [], most = MOST_NODES): number[] | null {
+  // One sweep forward where there is room, steering as it goes (a corner
+  // driven round); else in goes, forward and back, each go one arc on one lock
+  // set while it stands (Chris, 2026-12-21: "Wheels should be turned before
+  // the car moves to get the tightest arc throughout the whole forward or
+  // backward movement"). A sweep is looked for only where the way to go is
+  // within SWEEP_WITHIN degrees of the way it faces (further round, a street
+  // has no room to sweep in, and the search would only use up its places).
+  if (fx0 * gx + fy0 * gy >= cosDegrees(SWEEP_WITHIN) * ONE) {
+    const sweep = searchMoves(world, x0, y0, fx0, fy0, gx, gy, lx, ly, onLine, avoid, Math.min(most, SWEEP_NODES), false);
+    if (sweep) return sweep;
+  }
+  return searchMoves(world, x0, y0, fx0, fy0, gx, gy, lx, ly, onLine, avoid, most, true);
+}
+
+/** planTurn's search: with `goes`, moves forward and back, each go (a run of
+ *  moves one way) one move kind kept throughout (straight or full lock; no
+ *  half lock); without, forward moves only, any lock, changing as it goes. */
+function searchMoves(world: World, x0: number, y0: number, fx0: number, fy0: number, gx: number, gy: number, lx: number, ly: number, onLine: boolean, avoid: number[], most: number, goes: boolean): number[] | null {
   // people on foot to keep clear of (x y each), less any already that close
   // to it where it stands (nothing it does keeps clear of them)
   const keep: number[] = [];
@@ -211,13 +233,17 @@ export function planTurn(world: World, x0: number, y0: number, fx0: number, fy0:
   const turnY = (x: number, y: number): number => Math.trunc((x * rs + y * rc) / ONE);
   const bins: number[] = [b0];
   const best = new Map<number, number>();
-  const keyOf = (x: number, y: number, bin: number): number => {
+  // (in goes, a place is told apart by the move it got there by too: what it
+  // may do next depends on it)
+  const kinds = moves.length + 1;
+  const keyOf = (x: number, y: number, bin: number, last: number): number => {
     const rx = Math.floor((x - x0) / CELL) + span;
     const ry = Math.floor((y - y0) / CELL) + span;
     if (rx < 0 || ry < 0 || rx >= side || ry >= side) return -1;
-    return (rx * side + ry) * BINS + bin;
+    const at = (rx * side + ry) * BINS + bin;
+    return goes ? at * kinds + last + 1 : at;
   };
-  best.set(keyOf(x0, y0, bins[0]), 0);
+  best.set(keyOf(x0, y0, bins[0], -1), 0);
   // a car already a little over the road's edge (brushing the curb) may move
   // off it: from where it starts its first move may go no further off (as the
   // drive step allows, driving.ts moveCar)
@@ -263,6 +289,12 @@ export function planTurn(world: World, x0: number, y0: number, fx0: number, fy0:
       const lastMove = via[n];
       for (let m = 0; m < moves.length; m++) {
         const move = moves[m];
+        if (goes) {
+          // each go one arc: on full lock or straight, kept until it stops
+          // to go the other way
+          if (Math.abs(move.notch) === 1) continue;
+          if (lastMove >= 0 && moves[lastMove].gear === move.gear && lastMove !== m) continue;
+        } else if (move.gear < 0) continue;
         let x = xs[n];
         let y = ys[n];
         let ok = true;
@@ -300,7 +332,7 @@ export function planTurn(world: World, x0: number, y0: number, fx0: number, fy0:
         x += turnX(ex, ey);
         y += turnY(ex, ey);
         const bin = move.endBin[bins[n]];
-        const key = keyOf(x, y, bin);
+        const key = keyOf(x, y, bin, m);
         if (key < 0) continue;
         let cost = g0 + Math.floor(((move.gear > 0 ? COST_FORWARD : COST_BACK) * move.length) / 1000);
         if (lastMove >= 0) {

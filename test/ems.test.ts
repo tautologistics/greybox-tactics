@@ -65,8 +65,12 @@ describe('emergency services', () => {
     hurt.hp = 10;
     dead.hp = 0;
     let came = false;
+    // (the hurt one stays where they are: wandering off down the street while
+    // the ambulance turns in, they could leave the scene before it parks)
+    const [hx, hy] = [hurt.x, hurt.y];
     for (let i = 0; i < 2400 && !(hurt.tended && dead.tended); i++) {
       step(w);
+      if (!hurt.tended) [hurt.x, hurt.y, hurt.path] = [hx, hy, []];
       if (w.vehicles.some((o) => o.role === 4)) came = true;
     }
     expect(came).toBe(true);

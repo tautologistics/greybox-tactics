@@ -89,7 +89,8 @@ describe('vehicles', () => {
     // 2026-12-20 corners taken slowly, in goes at the tightest crossings
     // (each car went 110 to 410 m then); every car keeps going
     for (const v of cars) expect(travelled.get(v.id)!).toBeGreaterThan(90000);
-  });
+    // (100 s of a city's traffic, planning its corners and turns: about 4 s)
+  }, 30000);
 
   it('stops for someone standing in the lane', () => {
     const w = createWorld({ seed: 2, size: 192, civilians: 0, traffic: 6 });
