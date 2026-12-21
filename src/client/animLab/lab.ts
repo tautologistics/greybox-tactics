@@ -19,6 +19,7 @@ import { loadTune, saveTune } from './savedTune.ts';
 import { MotionRecorder, motionFile, saveMotion } from '../motionRecorder.ts';
 import { TUNABLES, displayValue, rawValue, resetOne, setShown } from '../tuning.ts';
 import { saveTuning } from '../settings.ts';
+import { makeFitBar } from '../fitBar.ts';
 
 interface Slider {
   label: string;
@@ -245,7 +246,9 @@ const STYLE = `
 #animLab { position: fixed; inset: 0; z-index: 30; background: #16171b; color: #d8dbe0; font: 13px system-ui, sans-serif; }
 #animLab canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 #animLab .labels div { position: absolute; transform: translate(-50%, -100%); pointer-events: none; font-size: 12px; color: #9aa0aa; white-space: nowrap; }
-#animLab .bar { position: absolute; left: 8px; top: 8px; display: flex; flex-wrap: wrap; gap: 6px; max-width: calc(100% - 16px); }
+#animLab .bar { position: absolute; left: 8px; top: 8px; right: 8px; display: flex; flex-wrap: nowrap; gap: 6px; pointer-events: none; }
+#animLab .bar > *, #animLab .fitMenu { pointer-events: auto; }
+#animLab .bar > * { flex: 0 0 auto; }
 #animLab button { background: #2a2c32; color: inherit; border: 1px solid #3a3d44; border-radius: 8px; padding: 6px 10px; font: inherit; cursor: pointer; }
 #animLab select.views { background: #2a2c32; color: inherit; border: 1px solid #3a3d44; border-radius: 8px; padding: 6px 8px; font: inherit; cursor: pointer; }
 #animLab button.on { border-color: #6aa2ff; }
@@ -369,8 +372,10 @@ export function openAnimLab(hooks: LabHooks = {}): void {
     return b;
   };
   button('Back to game', () => close?.());
+  let picker: HTMLSelectElement | null = null;
   if (hooks.picker) {
     const select = document.createElement('select');
+    picker = select;
     select.className = 'views';
     hooks.picker(select);
     bar.appendChild(select);
@@ -400,9 +405,10 @@ export function openAnimLab(hooks: LabHooks = {}): void {
     const [x, z] = rig.groundBehind(at.x, at.z, height);
     rig.jumpTo(x, z);
   };
-  button('All', () => focus(new THREE.Vector3(3.5, 0, 0), 0.9, 38));
+  const allBtn = button('All', () => focus(new THREE.Vector3(3.5, 0, 0), 0.9, 38));
+  const stationBtns: HTMLButtonElement[] = [];
   for (const station of stations)
-    button(station.label, () => {
+    stationBtns.push(button(station.label, () => {
       // the shooter's view takes in its 10 m range from beside the middle of it
       if (station.label === 'Shoot and reload') focus(station.origin.clone().setZ(station.origin.z - 5), 0.9, 12);
       // the courses go round a building: take it all in
@@ -415,7 +421,7 @@ export function openAnimLab(hooks: LabHooks = {}): void {
         section.open = true;
         section.scrollIntoView?.({ block: 'nearest' });
       }
-    });
+    }));
   // pause and speed, as in the game's speed row, plus a single-frame step
   let paused = false;
   let stepOnce = false;
@@ -479,6 +485,25 @@ export function openAnimLab(hooks: LabHooks = {}): void {
     panelBtn.classList.toggle('on', !panel.classList.contains('hide'));
   });
   panelBtn.classList.add('on');
+  // the bar fits any screen (fitBar.ts): Back and pause always show; the rest
+  // goes into a ⋯ menu while it doesn't fit, the least needed first
+  const speedOrder = [0.1, 2, 0.25, 0.5, 1];
+  const fitted = makeFitBar({
+    bar,
+    rows: [bar],
+    spare: [
+      rec,
+      workingsBtn,
+      ...[...stationBtns].reverse(),
+      allBtn,
+      ...speedOrder.map((v) => speedBtns.find(([s]) => s === v)![1]),
+      stepBtn,
+      ...(picker ? [picker] : []),
+      panelBtn,
+    ],
+    placeMore: (more) => bar.appendChild(more),
+    menuParent: root,
+  });
 
   // panel: one folding group of sliders per animation, then joint markers, reset, copy
   const open = new Set<string>(['All figures']);
@@ -682,6 +707,7 @@ export function openAnimLab(hooks: LabHooks = {}): void {
   close = () => {
     cancelAnimationFrame(frame);
     window.removeEventListener('resize', resize);
+    fitted.stop();
     window.removeEventListener('keydown', onKey);
     window.removeEventListener('keyup', onKeyUp);
     window.removeEventListener('blur', onBlur);

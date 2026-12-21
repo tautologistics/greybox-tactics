@@ -174,11 +174,6 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
 .fold { min-width: 30px; width: 30px; padding: 0; color: var(--mut); border-style: dashed; font-size: 14px; }
 .fold.note { border: 2px solid #ff8a2a; color: #ffd0a8; }
 #brRow { flex-wrap: nowrap; align-items: flex-end; }
-/* the top bar's overflow menu (topBar.ts) */
-#moreMenu { position: fixed; z-index: 30; top: calc(54px + var(--sat)); right: calc(8px + var(--sar)); display: flex; flex-direction: column; align-items: stretch; gap: 6px;
-  padding: 6px; background: rgba(12, 14, 20, 0.94); border: 1px solid var(--line); border-radius: 12px; }
-#moreMenu[hidden] { display: none; }
-#moreMenu > * { min-width: 120px; }
 /* order groups (orderGroups.ts): each group of related orders is one row up the
    side, folded to one button showing what is chosen; a tap slides its options
    out to the left of it on the same row, and they slide back in */
@@ -197,7 +192,7 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
 .grp .gsum.hot { background: rgba(255, 60, 60, 0.55); border-color: #ff5a5a; color: #fff; }
 #brRow > #squadRow { flex: 0 1 auto; min-width: 0; }
 body.fold-tl #speedRow > :not(#foldTL), body.fold-tl #objective, body.fold-tl #range, body.fold-tl #stats,
-body.fold-tr #top > .row:last-child > :not(#foldTR):not(#viewPick),
+body.fold-tr #top > .row:last-child > :not(#foldTR):not(#viewPick):not(#moreBtn),
 body.fold-bl #camPad > :not(#foldBL),
 body.fold-br #orders > :not(#brRow), body.fold-br #squadRow { display: none !important; }
 body.fold-tl #foldTL, body.fold-tr #foldTR, body.fold-bl #foldBL, body.fold-br #foldBR { color: var(--fg); border-style: solid; }

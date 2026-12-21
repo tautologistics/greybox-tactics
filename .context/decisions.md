@@ -1293,3 +1293,8 @@ runs much worse).
 - Chris's phone screenshot: both top-bar halves wrapped, the second lines under the minimap and stats; no gear reachable. Now the halves never wrap; topBar.ts moves the least needed items (slider, clock, Rec, quarter speed, ?, Squad, Back, view picker, gear) into a ⋯ menu one by one until the bar fits, re-checked on resize and every 0.5 s. General: any future item is fitted the same way by adding it to SPARE.
 - Minimap: a quarter of the shorter screen side (84 to 148 px; large a third, up to 220), placed under the top bar's measured bottom.
 - Two fingers dragged up or down together tilt (told after 14 px: both mostly vertical, same way, gap and angle steady); anything else stays pan, pinch and twist.
+
+## 2026-12-21 One fitting bar for every bar of buttons (fitBar.ts)
+- Chris on the phone: the view picker's list closed as it opened from the ⋯ menu; with the top-right corner folded the bar ran off the screen and took the fold button with it; the animation lab's bar was "this huge blast of buttons all over the top".
+- Causes: the fit moved elements twice a second (a moved select closes its list); the fit was skipped while the corner was folded; the lab bar wrapped freely.
+- Generalized rather than patched per bar: src/client/fitBar.ts makes any bar fit. Rows never wrap; spare items go to a ⋯ menu least-needed first and come back when there is room; hidden items take no room; the menu keeps the bar's order; the left row scrolls sideways as a last resort so the ⋯ and fold buttons are always on screen; no refit while the menu is open or when width, page classes (folds) and what shows in the bar are unchanged. Both the game's top bar and the lab's bar use it.

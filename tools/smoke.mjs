@@ -261,6 +261,8 @@ await sleep(300);
   pick('lab');
   const lab = w.document.getElementById('animLab');
   if (!lab) errors.push('Animation lab did not open');
+  // its bar fits any screen: one row, with a ⋯ menu for what doesn't fit
+  else if (!lab.querySelector('.bar > .fitMore') || !lab.querySelector('.fitMenu')) errors.push('Animation lab bar has no ⋯ menu');
   else {
     await sleep(200);
     for (const s of lab.querySelectorAll('input[type=range]')) { s.value = s.max; s.dispatchEvent(new w.Event('input')); }
@@ -268,6 +270,7 @@ await sleep(300);
     [...lab.querySelectorAll('button')].find((b) => b.textContent === 'Reset all')?.click();
     [...lab.querySelectorAll('button')].find((b) => b.textContent === 'Back to game')?.click();
     if (w.document.getElementById('animLab')) errors.push('Animation lab did not close');
+    if (w.document.querySelectorAll('.fitMenu').length !== 1) errors.push('the lab left its ⋯ menu behind');
     if (w.document.getElementById('viewPick').value !== 'city') errors.push('view picker did not go back to City after the lab closed');
     // the lab's own copy of the picker switches back to the city too
     pick('lab');
