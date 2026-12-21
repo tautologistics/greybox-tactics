@@ -51,6 +51,21 @@ function mapPlane(map: GameMap, material: THREE.Material, height: number): THREE
   return plane;
 }
 
+/**
+ * Draw a material over the surface it lies on, whatever way that surface faces.
+ * An overlay drawn exactly on another surface (the fog over the raised quarter's
+ * walls) fights it for every pixel, and the two flicker in streaks and broken
+ * triangles. Lifting the overlay a little only parts surfaces that face up; a
+ * wall lifted is still in the same plane. A depth bias (polygon offset) pulls
+ * the overlay towards the camera on any surface, so it always wins.
+ */
+export function drawOver<T extends THREE.Material>(material: T): T {
+  material.polygonOffset = true;
+  material.polygonOffsetFactor = -2;
+  material.polygonOffsetUnits = -4;
+  return material;
+}
+
 /** The raised quarter's concrete: its retaining wall, the sides of its ramp cuts and its stair risers. */
 const CONCRETE = 0x6e6e72;
 
@@ -202,9 +217,17 @@ export function terrainGeometry(map: GameMap): THREE.BufferGeometry | null {
       const [bx, bz] = at(x, y, 1);
       const [cx, cz] = at(x, y, 2);
       const [dx, dz] = at(x, y, 3);
-      // two triangles, wound counter-clockwise seen from above
-      tops.push(ax, c[0], az, dx, c[3], dz, bx, c[1], bz, bx, c[1], bz, dx, c[3], dz, cx, c[2], cz);
-      tileUv(topUv, x, y, 6);
+      // two triangles, wound counter-clockwise seen from above; a triangle
+      // flat on the street is left to the street's own plane, so the two
+      // never lie in one plane
+      if (c[0] > 0 || c[3] > 0 || c[1] > 0) {
+        tops.push(ax, c[0], az, dx, c[3], dz, bx, c[1], bz);
+        tileUv(topUv, x, y, 3);
+      }
+      if (c[1] > 0 || c[3] > 0 || c[2] > 0) {
+        tops.push(bx, c[1], bz, dx, c[3], dz, cx, c[2], cz);
+        tileUv(topUv, x, y, 3);
+      }
       for (const [i, j, nx, ny] of EDGES) {
         const ox = x + nx;
         const oy = y + ny;
@@ -279,12 +302,13 @@ export class Ground {
     // linear filtering softens the fog's edge into a short gradient
     this.fogTexture.magFilter = THREE.LinearFilter;
     this.fogTexture.minFilter = THREE.LinearFilter;
-    const fog = mapPlane(map, new THREE.MeshBasicMaterial({ map: this.fogTexture, transparent: true, depthWrite: false }), 0.015);
+    const fog = mapPlane(map, drawOver(new THREE.MeshBasicMaterial({ map: this.fogTexture, transparent: true, depthWrite: false })), 0.015);
     fog.renderOrder = 2;
     group.add(fog);
     if (terrain) {
-      // the fog over the raised quarter: its own mesh, lifted the same small step
-      const fogMat = (fog.material as THREE.Material).clone();
+      // the fog over the raised quarter: its own mesh on the same shape, drawn
+      // over it (its walls too) by depth bias, not by the lift alone
+      const fogMat = drawOver((fog.material as THREE.Material).clone());
       cutAway(fogMat, this.cuts);
       const raisedFog = new THREE.Mesh(terrain, [fogMat, fogMat]);
       raisedFog.position.y = 0.015;

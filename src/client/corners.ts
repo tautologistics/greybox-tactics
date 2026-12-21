@@ -46,11 +46,33 @@ function markNews(): void {
   button.classList.toggle('note', news);
 }
 
+/**
+ * The bottom-right corner's room: from the screen's right edge to the camera pad
+ * in the bottom-left, as it is laid out now (folded it is one small button), so
+ * the squad's chips and All fit on one row whenever there is room on the
+ * screen, and nothing runs under the camera pad when there isn't. Measured,
+ * not a fixed margin guessed for one layout. The squad row never wraps: if even
+ * this room is too narrow it scrolls sideways.
+ */
+function fitBottomRight(): void {
+  const pad = $('camPad').getBoundingClientRect();
+  const left = pad.width ? pad.right : 0;
+  const room = Math.max(120, Math.floor(window.innerWidth - left - 22));
+  const value = `${room}px`;
+  const root = document.documentElement.style;
+  if (root.getPropertyValue('--brRoom') !== value) root.setProperty('--brRoom', value);
+}
+
 export function setupCorners(): void {
   if (!Array.isArray(settings.folded)) settings.folded = [];
   for (const corner of Object.keys(CORNERS)) {
     apply(corner);
     $(CORNERS[corner].id).addEventListener('click', () => toggleCorner(corner));
   }
-  setInterval(markNews, 400);
+  setInterval(() => {
+    markNews();
+    fitBottomRight();
+  }, 400);
+  window.addEventListener('resize', fitBottomRight);
+  fitBottomRight();
 }
