@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Order groups (Chris, 2026-12-21: on a phone "all the buttons in the bottom
-// right especially take up way too much room"). Each row of related orders in
-// the bottom-right corner folds to one button. For a row of choices (stance,
-// nerve, formation) that button shows the one chosen; for a row of actions it
-// shows the row's name, or the one that is armed or on (Follow, Hold, a
-// grenade waiting for its tap), lit. A tap opens the row beside it; picking
-// from it folds it again, as does a tap anywhere outside the orders.
-// Explosives turn red while there are remote charges to set off, so Detonate
-// is one tap from being reached. Keyboard shortcuts work whatever is folded;
-// only the buttons are hidden.
+// right especially take up way too much room"). Each group of related orders
+// in the bottom-right corner is one row up the side, folded to one button.
+// For a group of choices (stance, nerve, formation, the order or grenade
+// waiting for its tap) that button shows the one chosen; otherwise the group's
+// name, or the one that is on (Follow, Hold), lit. A tap slides its options out
+// to the left on the same row (Chris, the same day: "each expanding button
+// section or group is one row going up the side"). Picking a choice slides
+// them back in; a group of separate actions (Move, Tactics) stays out until
+// its button is tapped again. Explosives turn red while there are remote
+// charges to set off. Keyboard shortcuts work whatever is folded.
 
 import { $ } from './dom.ts';
 
@@ -21,6 +22,9 @@ interface Group {
   pick: string;
   /** Buttons that leave it open when pressed (switches tapped more than once). */
   stay?: string;
+  /** Separate actions, not one choice among them: the group stays open until
+   *  its button is tapped again. */
+  keep?: boolean;
   /** The folded button shows red while this is true. */
   hot?: () => boolean;
   /** For a row of choices, the chosen one is shown plain; for actions, lit. */
@@ -28,8 +32,8 @@ interface Group {
 }
 
 const GROUPS: Group[] = [
-  { rows: ['actRow'], name: 'Move', pick: 'button' },
-  { rows: ['tacticRow'], name: 'Tactics', pick: 'button' },
+  { rows: ['actRow'], name: 'Move', pick: 'button', keep: true },
+  { rows: ['tacticRow'], name: 'Tactics', pick: 'button', keep: true },
   { rows: ['stanceRow'], name: 'Stance', pick: '[data-stance]', choice: true },
   { rows: ['nerveRow'], name: 'Nerve', pick: '[data-nerve]', choice: true },
   { rows: ['dutyRow'], name: 'Orders', pick: 'button' },
@@ -45,10 +49,6 @@ interface Built {
 }
 
 const built: Built[] = [];
-
-function close(except?: Built): void {
-  for (const b of built) if (b !== except) b.box.classList.remove('open');
-}
 
 /** Bring each folded button up to date with what its row has chosen or on. */
 export function syncOrderGroups(): void {
@@ -88,25 +88,21 @@ export function setupOrderGroups(): void {
     holder.appendChild(box);
     const b: Built = { group, box, summary, shown: '' };
     built.push(b);
+    summary.setAttribute('aria-expanded', 'false');
     summary.addEventListener('click', () => {
       const open = !box.classList.contains('open');
-      close(b);
       box.classList.toggle('open', open);
       summary.setAttribute('aria-expanded', String(open));
     });
-    // picking from the row folds it again (after the button's own handler)
+    // picking a choice folds the group again (after the button's own handler)
     opts.addEventListener('click', (event) => {
       const button = (event.target as HTMLElement).closest('button');
-      if (!button || (group.stay && button.matches(group.stay))) return;
+      if (!button || group.keep || (group.stay && button.matches(group.stay))) return;
       box.classList.remove('open');
       summary.setAttribute('aria-expanded', 'false');
       syncOrderGroups();
     });
   }
-  // a tap anywhere outside the orders folds whatever is open
-  document.addEventListener('pointerdown', (event) => {
-    if (!(event.target as HTMLElement).closest?.('#groups')) close();
-  }, true);
   syncOrderGroups();
   setInterval(syncOrderGroups, 150);
 }

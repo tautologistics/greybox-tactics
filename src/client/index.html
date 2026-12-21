@@ -174,16 +174,20 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
 .fold { min-width: 30px; width: 30px; padding: 0; color: var(--mut); border-style: dashed; font-size: 14px; }
 .fold.note { border: 2px solid #ff8a2a; color: #ffd0a8; }
 #brRow { flex-wrap: nowrap; align-items: flex-end; }
-/* order groups (orderGroups.ts): each row of related orders folds to one button
-   showing what is chosen; a tap opens it, a choice folds it again */
-#groups { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
-.grp { display: flex; gap: 6px; align-items: flex-start; justify-content: flex-end; }
-.grp.open { flex-basis: 100%; }
-.grp > .gopts { display: none; flex-direction: column; gap: 6px; align-items: flex-end; }
-.grp.open > .gopts { display: flex; }
+/* order groups (orderGroups.ts): each group of related orders is one row up the
+   side, folded to one button showing what is chosen; a tap slides its options
+   out to the left of it on the same row, and they slide back in */
+#groups { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.grp { display: flex; gap: 6px; align-items: center; justify-content: flex-end; max-width: 100%; }
+.grp > .gopts { display: flex; flex-wrap: nowrap; gap: 6px; max-width: 0; opacity: 0; overflow: hidden;
+  transition: max-width .22s ease, opacity .18s ease; pointer-events: none; }
+.grp.open > .gopts { max-width: calc(100vw - 150px); opacity: 1; overflow-x: auto; pointer-events: auto; scrollbar-width: none; }
+.grp > .gopts > .row { display: contents; }
+.grp > .gopts button { flex: 0 0 auto; }
+.grp .gsum { flex: 0 0 auto; }
 .grp .gsum { white-space: nowrap; }
-.grp .gsum::after { content: ' ▾'; color: var(--mut); font-size: 11px; }
-.grp.open .gsum::after { content: ' ▸'; }
+.grp .gsum::before { content: '◂ '; color: var(--mut); font-size: 11px; }
+.grp.open .gsum::before { content: '▸ '; }
 .grp .gsum svg { width: 26px; height: 18px; display: inline-block; vertical-align: middle; }
 .grp .gsum.hot { background: rgba(255, 60, 60, 0.55); border-color: #ff5a5a; color: #fff; }
 #brRow > #squadRow { flex: 0 1 auto; min-width: 0; }

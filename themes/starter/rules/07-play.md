@@ -785,7 +785,7 @@ Code: src/client/corners.ts; src/client/index.html (the fold buttons and the fol
 
 ### Order groups
 
-In the bottom-right corner each row of related orders folds to one button (src/client/orderGroups.ts). Folded, they sit side by side, wrapping, above the squad chips:
+In the bottom-right corner each group of related orders is one row up the side, above the squad chips, folded to one button at its right end (src/client/orderGroups.ts):
 
 | Button | Holds | Shows when folded |
 |---|---|---|
@@ -797,9 +797,9 @@ In the bottom-right corner each row of related orders folds to one button (src/c
 | Explosives | Frag, Smoke, Flash, Sticky, Timer, Remote, Mine, Detonate (last) | "Explosives", or the one waiting for its tap, lit; red while any remote charge is down to detonate |
 | Formation | the formations; Spacing, Together, Walking or Running | the formation chosen |
 
-A tap on a group's button opens its row to the left of it (one group at a time, on a line of its own); picking from it folds it again, except Spacing, Together and Walking/Running, which leave it open to be tapped again. A tap on the group's button again, or anywhere outside the groups, folds it. Keyboard shortcuts work whatever is folded.
+A tap on a group's button slides its options out to the left of it on the same row (about a fifth of a second; on a narrow screen the row scrolls sideways); the other rows stay where they are, and several groups can be open at once. In a group of choices (Stance, Nerve, Orders, Explosives, Formation) picking one slides them back in, except Spacing, Together and Walking/Running, which stay out to be tapped again. Move and Tactics, separate actions rather than one choice, stay out until their button is tapped again. Keyboard shortcuts work whatever is folded.
 
-Why (2026-12-21): Chris: "whatever mode is activated should be the single button shown, and clicking it should expand and let one choose another one. Once another one's chosen, it will collapse again ... the collapse button for all those could be like explosives, and if detonate is available, explosives can be like in red in background ... I'm just trying to clear out space because on a mobile app, all the buttons in the bottom right especially take up way too much room. And it covers almost the whole map screen view." 
+Why (2026-12-21): Chris: "whatever mode is activated should be the single button shown, and clicking it should expand and let one choose another one. Once another one's chosen, it will collapse again ... the collapse button for all those could be like explosives, and if detonate is available, explosives can be like in red in background ... I'm just trying to clear out space because on a mobile app, all the buttons in the bottom right especially take up way too much room. And it covers almost the whole map screen view." Then, on the first version (all the folded buttons in one wrapping row, a group opening on a line of its own): "the layout jumps all over the place because it's just one wrapping row of buttons ... each expanding button section or group is one row going up the side. So when you click it, all the options slide out ... if it's a mode switch, they should just slide all back in ... if it's non-mutually exclusive buttons in the group, they'll stay slid out until the button on the right ... is clicked again to collapse." 
 
 ## 7.16 Loot panel (Pick up)
 
