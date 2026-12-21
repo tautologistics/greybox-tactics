@@ -287,3 +287,4 @@
 - 2026-12-20 Stair pace cap: 1.5 m/s up, 2 m/s down, in play and the lab (Chris: "Capped").
 - 2026-12-20 Building stair flights stood on as drawn (two half steps a tread); feet put on the floor; standing feet don't slide over step edges.
 - 2026-12-20 Hit points x10 across the game; damage falls off with distance (farDamage per weapon).
+- 2026-12-20 Front-wheel steering for every car: turns about the rear axle, corners in one sweep or in goes, three-point turns in the street, accelerating and braking at real rates (Chris's car physics request).

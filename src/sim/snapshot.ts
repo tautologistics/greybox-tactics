@@ -76,6 +76,15 @@ export function hashWorld(world: World): string {
     hasher.int(car.mode);
     hasher.int(car.heading);
     hasher.int(car.speed);
+    hasher.int(car.steer ?? 0);
+    hasher.int(car.gear ?? 1);
+    hasher.int(car.turnPlan?.length ?? 0);
+    for (const v of car.turnPlan ?? []) hasher.int(v);
+    hasher.int(car.turnIdx ?? 0);
+    hasher.int(car.turnAt ?? 0);
+    hasher.int(car.turnRetry ?? 0);
+    hasher.int(car.turnStall ?? 0);
+    hasher.int(car.turnSkip ?? -1);
     hasher.int(car.ri);
     hasher.int(car.route.length);
     hasher.int(car.riders.length);

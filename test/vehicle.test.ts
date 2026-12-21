@@ -23,6 +23,17 @@ import {
   type World,
   setPost,
 } from '../src/sim/index.ts';
+import { VEHICLE } from '#theme/content/vehicles.ts';
+import { AGENT_RADIUS } from '#theme/content/movement.ts';
+
+/** How far (mm) the point (x, y) is from car v's body outline (0 inside it). */
+function clearOfBody(v: { x: number; y: number; fx: number; fy: number }, x: number, y: number): number {
+  const rx = x - v.x;
+  const ry = y - v.y;
+  const along = Math.abs(rx * v.fx + ry * v.fy) / 1024;
+  const lat = Math.abs(rx * v.fy - ry * v.fx) / 1024;
+  return Math.hypot(Math.max(0, along - VEHICLE.length / 2), Math.max(0, lat - VEHICLE.width / 2));
+}
 
 function run(w: World, ticks: number): void {
   for (let i = 0; i < ticks; i++) step(w);
@@ -74,14 +85,18 @@ describe('vehicles', () => {
         travelled.set(v.id, (travelled.get(v.id) ?? 0) + dist(v.x, v.y, before[i][0], before[i][1]));
       });
     }
-    // 100 s at about 13 m/s, with stops
-    for (const v of cars) expect(travelled.get(v.id)!).toBeGreaterThan(370000);
+    // 100 s at up to 5.2 m/s, with stops for people and cars, and since
+    // 2026-12-20 corners taken slowly, in goes at the tightest crossings
+    // (each car went 110 to 410 m then); every car keeps going
+    for (const v of cars) expect(travelled.get(v.id)!).toBeGreaterThan(90000);
   });
 
   it('stops for someone standing in the lane', () => {
     const w = createWorld({ seed: 2, size: 192, civilians: 0, traffic: 6 });
     run(w, 20);
-    const v = w.vehicles.find((c) => c.mode === TRAFFIC && c.speed > 0 && c.ri < c.route.length)!;
+    // a car driving straight down its lane (one part way round a corner looks
+    // along the bend it is driving, which may pass someone straight ahead by)
+    const v = w.vehicles.find((c) => c.mode === TRAFFIC && c.speed > 0 && c.ri < c.route.length && !c.turnPlan.length && c.steer === 0)!;
     const a = w.units.find((u) => u.kind === AGENT)!;
     a.x = v.x + ((v.fx * 6) >> 10) * 1000 / 1;
     a.y = v.y + ((v.fy * 6) >> 10) * 1000 / 1;
@@ -95,15 +110,17 @@ describe('vehicles', () => {
     }
     expect(stopped).toBe(true);
     expect(dist(v.x, v.y, a.x, a.y)).toBeGreaterThan(2000);
-    // it never drives through them: after a wait it turns round and goes another way
+    // it never drives through them: after a wait it turns round and goes
+    // another way, its body never touching them (in goes, its nose swinging
+    // past them; Chris, 2026-12-15, cars turn round with front-wheel steering)
     const [fx, fy] = [v.fx, v.fy];
     let closest = Infinity;
-    for (let t = 0; t < 400; t++) {
+    for (let t = 0; t < 600; t++) {
       step(w);
       a.moving = false;
-      closest = Math.min(closest, dist(v.x, v.y, a.x, a.y));
+      closest = Math.min(closest, clearOfBody(v, a.x, a.y));
     }
-    expect(closest).toBeGreaterThan(2000);
+    expect(closest).toBeGreaterThan(AGENT_RADIUS);
     // heading somewhere else now
     expect(v.fx * fx + v.fy * fy).toBeLessThan(1024 * 1024);
   });
@@ -158,7 +175,9 @@ describe('vehicles', () => {
     run(w, 20);
     expect(v.flee).toBeGreaterThan(0);
     const d0 = dist(v.x, v.y, gx, gy);
-    run(w, 120);
+    // it turns round in the street first, in goes (front-wheel steering, Chris
+    // 2026-12-15; some 12 s), then drives off the other way
+    run(w, 400);
     expect(dist(v.x, v.y, gx, gy)).toBeGreaterThan(d0 + 10000);
   });
 

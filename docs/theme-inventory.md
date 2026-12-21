@@ -4,7 +4,7 @@ Phase 1 of the engine/theme split (plan: engine-theme-split.md in the project fi
 
 Rule of thumb used: units of measure, the clock, the grid and per-tick work budgets are engine. Every design number (speeds, ranges, damage, timers, odds, counts, names, colours) is theme.
 
-## Content, animation and look values (themes/starter/content, themes/starter/animation, themes/starter/look): 170 exports, 1580 numbers
+## Content, animation and look values (themes/starter/content, themes/starter/animation, themes/starter/look): 170 exports, 1592 numbers
 
 169 theme, 1 engine. The engine has no values of its own: the build loads a theme, the starter by default. The ones tagged engine are candidates to move back into engine code.
 
@@ -109,7 +109,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `TURNS` | themes/starter/content/movement.ts | 8 fields | 8 | theme |
 | `TURN_LOOK` | themes/starter/content/movement.ts | number | 1 | theme |
 | `TURN_STRETCH` | themes/starter/content/movement.ts | number | 1 | theme |
-| `EMS` | themes/starter/content/vehicles.ts | 13 fields | 13 | theme |
+| `EMS` | themes/starter/content/vehicles.ts | 14 fields | 14 | theme |
 | `GANG_BACKUP` | themes/starter/content/vehicles.ts | 3 fields | 3 | theme |
 | `PAINT_AMBULANCE` | themes/starter/content/vehicles.ts | number | 1 | theme |
 | `PAINT_FIRE` | themes/starter/content/vehicles.ts | number | 1 | theme |
@@ -117,8 +117,8 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `PAINT_POLICE` | themes/starter/content/vehicles.ts | number | 1 | theme |
 | `PLACED_CAR_FROM` | themes/starter/content/vehicles.ts | number | 1 | theme |
 | `RAIL_RIDE` | themes/starter/content/vehicles.ts | 3 fields | 3 | theme |
-| `TRAFFIC_HABITS` | themes/starter/content/vehicles.ts | 14 fields | 14 | theme |
-| `VEHICLE` | themes/starter/content/vehicles.ts | 29 fields | 29 | theme |
+| `TRAFFIC_HABITS` | themes/starter/content/vehicles.ts | 12 fields | 12 | theme |
+| `VEHICLE` | themes/starter/content/vehicles.ts | 42 fields | 42 | theme |
 | `BRIDGE_EVERY` | themes/starter/content/world.ts | number | 1 | theme |
 | `CAR_HEIGHT` | themes/starter/content/world.ts | number | 1 | theme |
 | `CITY_HEIGHTS` | themes/starter/content/world.ts | 19 fields | 22 | theme |
@@ -181,9 +181,9 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `CAR_COLOURS` | themes/starter/look/vehicles.ts | 10 fields | 22 | theme |
 | `TRAIN_COLOURS` | themes/starter/look/vehicles.ts | 6 fields | 6 | theme |
 
-## Hard-coded and fixed values in the rules book: 353 marks
+## Hard-coded and fixed values in the rules book: 359 marks
 
-293 theme, 60 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
+299 theme, 60 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
 
 | Chapter | Line | Mark | Names | Where | Rule (start of sentence) | Tag |
 |---|---|---|---|---|---|---|
@@ -457,35 +457,41 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 06-city | 165 | fixed | - | - | Some gives max(4, floor(size x size / 2400)) cars for a city of `size` metres ( | theme |
 | 06-city | 175 | fixed | `TRAFFIC_HABITS.startAway`, `TRAFFIC_HABITS.apart` | - | **Placing traffic.** Each car is put on a random lane spot, at least 30 m from the squad's spawn, on an open street, and at least 9 m from every ot... | theme |
 | 06-city | 175 | hard-coded | `CAR_TRIES` | src/sim/vehicle.ts | **Placing traffic.** Each car is put on a random lane spot, at least 30 m from the squad's spawn, on an open street, and at least 9 m from every ot... | engine |
-| 06-city | 186 | fixed | `VEHICLE.accel` | - | / Speeding up / +0.6 m/s each tick (30 mm/tick per tick) / | theme |
-| 06-city | 187 | fixed | `TRAFFIC_HABITS.brake` | - | / Slowing down / twice that, 1.2 m/s each tick / | theme |
-| 06-city | 193 | fixed | `TRAFFIC_HABITS.footSide` | - | Someone on foot within 3.2 m ahead and within 1.3 m of the car's line (**tunable** `VEHICLE.footAhead`, Tuning > Traffic > Stopping > "Stops for pe... | theme |
-| 06-city | 194 | fixed | `TRAFFIC_HABITS.carSide` | - | Otherwise another car within 6.5 m ahead and within 1.7 m of its line (**tunable** `VEHICLE.carAhead`, Tuning > Traffic > Stopping > "Stops behind ... | theme |
-| 06-city | 201 | fixed | `TRAFFIC_HABITS.hop` | - | **Facing.** A car faces along its route; a short sideways hop under 2.6 m (changing lanes) keeps its facing ( | theme |
-| 06-city | 211 | fixed | `VEHICLE.seats` | src/client/boarding.ts | A car has 4 seats; the first agent in drives ( | theme |
-| 06-city | 211 | fixed | `VEHICLE.length`, `VEHICLE.width` | - | Body size is 4 m by 2 m ( | theme |
-| 06-city | 246 | fixed | `VEHICLE.hitKeepPct` | - | The car keeps 70 % of its speed ( | theme |
-| 06-city | 246 | fixed | `VEHICLE.hitSelf` | - | The car keeps 70 % of its speed (**fixed** `VEHICLE.hitKeepPct`) and takes 120 damage ( | theme |
-| 06-city | 270 | fixed | `TRAFFIC_HABITS.exitSide`, `TRAFFIC_HABITS.exitBack`, `TRAFFIC_HABITS.exitAlong` | - | **Where they get out:** the i-th person getting out of a car (counted among those leaving that car together) goes to a spot 2.2 m to the left or ri... | theme |
-| 06-city | 287 | fixed | `TRAFFIC_HABITS.bailRun` | - | A traffic car also lets out its driver: a new civilian appears at the first exit spot, fleeing to a point 25 m straight away from the car ( | theme |
-| 06-city | 289 | fixed | `TRAFFIC_HABITS.fireEvery` | - | A "Car fire" incident happens there (not reported to the police), and another every 8 s while it burns ( | theme |
-| 06-city | 311 | fixed | `CAR_HEIGHT` | - | A parked car (from the map, abandoned by its riders, burning, or a wreck, or a crew car that has unloaded) is stamped onto the map: every tile whos... | theme |
-| 06-city | 321 | hard-coded | `TWICE_A_SECOND` | src/sim/unit.ts | **Calls.** Every 10 ticks (0.5 s, | engine |
-| 06-city | 331 | fixed | `TRAFFIC_HABITS.retry` | - | If 3 vehicles are already out (driving in or on scene; fire engines and ambulances together, **tunable** `EMS.max`, Tuning > Traffic > Emergency se... | theme |
-| 06-city | 332 | fixed | `TRAFFIC_HABITS.arriveApart` | - | The spot is the best of 24 random lane points whose straight-line distance is nearest to 70 m and at least 7 m from any other car ( | theme |
-| 06-city | 332 | hard-coded | `CAR_TRIES` | src/sim/vehicle.ts | The spot is the best of 24 random lane points whose straight-line distance is nearest to 70 m and at least 7 m from any other car (**fixed** `TRAFF... | engine |
-| 06-city | 337 | fixed | `EMS.maxOnScene` | - | **On scene.** Each tick, the living crew work, unless the crew is all dead or 2 minutes have passed on scene ( | theme |
-| 06-city | 340 | fixed | `EMS.tendReach` | - | Further than 1.5 m away ( | theme |
-| 06-city | 342 | fixed | `EMS.linger` | - | **Leaving.** After the job the crew stop where they are and hang about for 10 s ( | theme |
-| 06-city | 342 | fixed | `TRAFFIC_HABITS.crewWait` | - | If their vehicle is still usable (not gone, not burning, not a wreck), each crew member further than 3 m from it walks back; once all are within 3 ... | theme |
-| 06-city | 352 | fixed | `PLACED_CAR_FROM` | - | In the testing ground a "Police car" can be placed by hand; it starts about 30 m off ( | theme |
-| 06-city | 360 | fixed | `TRANSIT_MIN` | - | **When a city has them.** A city whose street grid has at least 20 blocks ( | theme |
-| 06-city | 362 | fixed | `RAIL_HEIGHT` | - | Rail deck height 6 m ( | theme |
-| 06-city | 366 | fixed | `SKYWAY` | - | **Expressway traffic** is scenery: cars at 13 m/s, one per 26 m per lane, both ways, looping ( | theme |
-| 06-city | 374 | fixed | `TRAIN` | - | Train numbers (all | theme |
-| 06-city | 421 | fixed | `RAIL_RIDE.rideBy` | - | While the train is moving (not standing at a platform) hit chance is 60 % of normal ( | theme |
-| 06-city | 422 | fixed | `RAIL_RIDE.passThrough` | - | A hit on a train rider does 35 % of its damage, at least 1 ( | theme |
-| 06-city | 424 | fixed | `RAIL_RIDE.arriveNear` | - | **Police and gang backup by train:** when police or gang backup is sent somewhere, it comes by train instead of by car if a train on the map still ... | theme |
+| 06-city | 186 | fixed | `VEHICLE.accel` | - | / Speeding up / 3.2 m/s each second (8 mm/tick per tick) / | theme |
+| 06-city | 187 | fixed | `VEHICLE.brake` | - | / Braking / 8 m/s each second (20 mm/tick per tick) / | theme |
+| 06-city | 188 | fixed | `VEHICLE.lateral` | - | / Round a bend / no faster than its grip holds the bend: sideways pull at most 4 m/s each second (about 3.7 m/s on full lock, 5.3 m/s on half lock) / | theme |
+| 06-city | 190 | fixed | `VEHICLE.reverse` | - | / Backing up / at most 1.6 m/s / **tunable** `VEHICLE.shuffle`; | theme |
+| 06-city | 196 | fixed | `TRAFFIC_HABITS.footSide` | - | Someone on foot within 3.2 m ahead and within 1.3 m of the car's line (**tunable** `VEHICLE.footAhead`, Tuning > Traffic > Stopping > "Stops for pe... | theme |
+| 06-city | 197 | fixed | `TRAFFIC_HABITS.carSide` | - | Otherwise another car within 6.5 m ahead and within 1.7 m of its line (**tunable** `VEHICLE.carAhead`, Tuning > Traffic > Stopping > "Stops behind ... | theme |
+| 06-city | 212 | fixed | `VEHICLE.axleBack` | - | **The car.** Only the front wheels steer, so a car turns about its rear axle, 1.3 m behind its middle ( | theme |
+| 06-city | 212 | fixed | `VEHICLE.wheelBase`, `VEHICLE.track` | - | Wheels 2.5 m apart front to back and 1.5 m side to side ( | theme |
+| 06-city | 216 | fixed | `VEHICLE.look`, `VEHICLE.lookTicks` | - | **Along its route** a car steers for a point on its route 4 m ahead plus 0.4 s of its speed ( | theme |
+| 06-city | 216 | fixed | `VEHICLE.turnSpeed` | - | It slows for bends to the speed its grip holds them, for corners further on to 2 m/s by them ( | theme |
+| 06-city | 222 | fixed | `SWING_MM` | src/sim/driving.ts | Rolling on from one move into the next on another lock, the wheel swings over steadily along the last 40 cm of the one and the first 40 cm of the n... | theme |
+| 06-city | 232 | fixed | `VEHICLE.seats` | src/client/boarding.ts | A car has 4 seats; the first agent in drives ( | theme |
+| 06-city | 232 | fixed | `VEHICLE.length`, `VEHICLE.width` | - | Body size is 4 m by 1.8 m ( | theme |
+| 06-city | 267 | fixed | `VEHICLE.hitKeepPct` | - | The car keeps 70 % of its speed ( | theme |
+| 06-city | 267 | fixed | `VEHICLE.hitSelf` | - | The car keeps 70 % of its speed (**fixed** `VEHICLE.hitKeepPct`) and takes 120 damage ( | theme |
+| 06-city | 291 | fixed | `TRAFFIC_HABITS.exitSide`, `TRAFFIC_HABITS.exitBack`, `TRAFFIC_HABITS.exitAlong` | - | **Where they get out:** the i-th person getting out of a car (counted among those leaving that car together) goes to a spot 2.2 m to the left or ri... | theme |
+| 06-city | 308 | fixed | `TRAFFIC_HABITS.bailRun` | - | A traffic car also lets out its driver: a new civilian appears at the first exit spot, fleeing to a point 25 m straight away from the car ( | theme |
+| 06-city | 310 | fixed | `TRAFFIC_HABITS.fireEvery` | - | A "Car fire" incident happens there (not reported to the police), and another every 8 s while it burns ( | theme |
+| 06-city | 332 | fixed | `CAR_HEIGHT` | - | A parked car (from the map, abandoned by its riders, burning, or a wreck, or a crew car that has unloaded) is stamped onto the map: every tile whos... | theme |
+| 06-city | 342 | hard-coded | `TWICE_A_SECOND` | src/sim/unit.ts | **Calls.** Every 10 ticks (0.5 s, | engine |
+| 06-city | 352 | fixed | `TRAFFIC_HABITS.retry` | - | If 3 vehicles are already out (driving in or on scene; fire engines and ambulances together, **tunable** `EMS.max`, Tuning > Traffic > Emergency se... | theme |
+| 06-city | 353 | fixed | `TRAFFIC_HABITS.arriveApart` | - | The spot is the best of 24 random lane points whose straight-line distance is nearest to 45 m and at least 7 m from any other car ( | theme |
+| 06-city | 353 | hard-coded | `CAR_TRIES` | src/sim/vehicle.ts | The spot is the best of 24 random lane points whose straight-line distance is nearest to 45 m and at least 7 m from any other car (**fixed** `TRAFF... | engine |
+| 06-city | 358 | fixed | `EMS.maxOnScene` | - | **On scene.** Each tick, the living crew work, unless the crew is all dead or 2 minutes have passed on scene ( | theme |
+| 06-city | 361 | fixed | `EMS.tendReach` | - | Further than 1.5 m away ( | theme |
+| 06-city | 363 | fixed | `EMS.linger` | - | **Leaving.** After the job the crew stop where they are and hang about for 10 s ( | theme |
+| 06-city | 363 | fixed | `TRAFFIC_HABITS.crewWait` | - | If their vehicle is still usable (not gone, not burning, not a wreck), each crew member further than 3 m from it walks back; once all are within 3 ... | theme |
+| 06-city | 373 | fixed | `PLACED_CAR_FROM` | - | In the testing ground a "Police car" can be placed by hand; it starts about 30 m off ( | theme |
+| 06-city | 381 | fixed | `TRANSIT_MIN` | - | **When a city has them.** A city whose street grid has at least 20 blocks ( | theme |
+| 06-city | 383 | fixed | `RAIL_HEIGHT` | - | Rail deck height 6 m ( | theme |
+| 06-city | 387 | fixed | `SKYWAY` | - | **Expressway traffic** is scenery: cars at 13 m/s, one per 26 m per lane, both ways, looping ( | theme |
+| 06-city | 395 | fixed | `TRAIN` | - | Train numbers (all | theme |
+| 06-city | 442 | fixed | `RAIL_RIDE.rideBy` | - | While the train is moving (not standing at a platform) hit chance is 60 % of normal ( | theme |
+| 06-city | 443 | fixed | `RAIL_RIDE.passThrough` | - | A hit on a train rider does 35 % of its damage, at least 1 ( | theme |
+| 06-city | 445 | fixed | `RAIL_RIDE.arriveNear` | - | **Police and gang backup by train:** when police or gang backup is sent somewhere, it comes by train instead of by car if a train on the map still ... | theme |
 | 07-play | 15 | fixed | `MISSION_PICK.targetFrom` | - | Pick the target's post at random (seeded) from the farthest 4 crossings, or from all of them if there are fewer ( | theme |
 | 07-play | 16 | hard-coded | `TARGET_GROUP` | src/sim/mission.ts | Put the target there: a gang member (HOSTILE) in its own squad, group 900 ( | engine |
 | 07-play | 16 | fixed | `TARGET_HP_PCT` | - | Its health is 150% of a normal gang member's ( | theme |

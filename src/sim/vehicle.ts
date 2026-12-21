@@ -78,6 +78,27 @@ export interface Vehicle {
   by: number;
   /** Bit k set: the driver runs over people of unit kind k (set each tick by the world). */
   ram: number;
+  /** Steering: how sharply it turns, in ONE per metre (ONE * 1000 / radius in
+   *  mm), positive toward +y from its facing (see driving.ts). */
+  steer: number;
+  /** 1 driving forward, -1 backing up. */
+  gear: number;
+  /** Turning round (carTurn.ts planTurn): its moves, three numbers each (gear,
+   *  steering, mm), empty when driving normally; the move it is on (index of
+   *  its first number), how far into it (mm), and ticks before it looks again
+   *  for a way to turn round where it found none. */
+  turnPlan: number[];
+  turnIdx: number;
+  turnAt: number;
+  turnRetry: number;
+  /** 1 when its last move was refused (it would have gone further off the
+   *  road): the driver plans its way on from where it stands. */
+  turnStall: number;
+  /** Where its route goes on from once the moves round a corner are done (the
+   *  index of the waypoint after the corner), or -1: the route waits at the
+   *  corner until then, so a turn given up part way is planned again round
+   *  the same corner. */
+  turnSkip: number;
   /** CAR_ORDINARY, CAR_POLICE, CAR_GANG, CAR_FIRE or CAR_AMBULANCE. */
   role: number;
   /** Police or gang car: the squad's group, and 1 while still bringing it. */
@@ -128,6 +149,14 @@ export function makeVehicle(id: number, x: number, y: number, heading: number, m
     wreckAt: 0,
     by: 0,
     ram: 0,
+    steer: 0,
+    gear: 1,
+    turnPlan: [],
+    turnIdx: 0,
+    turnAt: 0,
+    turnRetry: 0,
+    turnStall: 0,
+    turnSkip: -1,
     role: CAR_ORDINARY,
     group: 0,
     unload: 0,

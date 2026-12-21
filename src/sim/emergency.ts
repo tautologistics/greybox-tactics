@@ -52,7 +52,7 @@ export function emsStep(world: World): void {
         call.due = world.tick + TRAFFIC_HABITS.retry;
         continue;
       }
-      const car = arrivalCar(world, call.x, call.y, VEHICLE.arriveFrom, call.kind === 1 ? CAR_FIRE : CAR_AMBULANCE, call.kind === 1 ? PAINT_FIRE : PAINT_AMBULANCE);
+      const car = arrivalCar(world, call.x, call.y, EMS.arriveFrom, call.kind === 1 ? CAR_FIRE : CAR_AMBULANCE, call.kind === 1 ? PAINT_FIRE : PAINT_AMBULANCE);
       if (!car) {
         world.calls.splice(i--, 1);
         continue;

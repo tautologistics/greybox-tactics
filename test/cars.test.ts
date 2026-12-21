@@ -143,7 +143,9 @@ describe('running people over', () => {
     const a = w.units.find((u) => u.kind === AGENT)!;
     a.stance = stance;
     const v = squadCar(w, a);
-    const [x, y] = pointAhead(v, 20000);
+    // on its first straight: since 2026-12-20 a car takes a tight crossing's
+    // corner slowly, in goes where it must (carTurn.ts)
+    const [x, y] = pointAhead(v, 9000);
     const t = spawn(w, kind, x, y);
     t.x = x;
     t.y = y;
@@ -195,9 +197,17 @@ describe('drive-by', () => {
     b.stance = PURSUE;
     b.inv = [1];
     b.weapon = 1;
+    // standing in the street past its first corner, a tight one at the map's
+    // edge that it takes in goes (front-wheel steering since 2026-12-20,
+    // carTurn.ts), so it waits there rather than wandering off meanwhile
     const [x, y] = pointAhead(v, 25000);
-    const h = spawn(w, HOSTILE, x + 6000, y + 6000);
-    run(w, 200);
+    const h = spawn(w, HOSTILE, x + 6000, y);
+    for (let t = 0; t < 450; t++) {
+      step(w);
+      // (held where it stands)
+      [h.x, h.y] = [x + 6000, y];
+      h.path = [];
+    }
     expect(w.shots.length + (h.hp < h.maxHp ? 1 : 0)).toBeGreaterThan(0);
     expect(h.hp).toBeLessThan(h.maxHp);
   });

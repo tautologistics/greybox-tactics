@@ -4,6 +4,7 @@
 // shots until it thins, gang members lobbing frags at agents out of sight,
 // banking off walls and bouncing off walls, cars and people as they roll,
 // and grenades surviving a save.
+import { VEHICLE } from '#theme/content/vehicles.ts';
 import { describe, expect, it } from 'vitest';
 import { FLASH, GRENADE, SMOKE, STICKY } from '#theme/content/combat.ts';
 import { gangThrow, grenadeStep, landingSpot, rollOn, rollTo, throwRange } from '../src/sim/grenades.ts';
@@ -337,7 +338,8 @@ describe('banking and bouncing', () => {
     const corners: number[] = [];
     rollOn(w, mm(10.5), mm(20.5), ONE, 0, 8000, corners, out);
     expect(corners.length).toBe(2);
-    expect(corners[0]).toBeLessThan(mm(16) - 1000);
+    // off the car's near side (half its width short of its middle)
+    expect(corners[0]).toBeLessThanOrEqual(mm(16) - VEHICLE.width / 2);
     expect(out.x).toBeLessThan(corners[0]);
     w.vehicles = [];
     foe(mm(14.5), mm(20.5));

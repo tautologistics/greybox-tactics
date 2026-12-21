@@ -208,6 +208,9 @@ addTunable('Everyone', 'High ground', 'HEIGHT', HEIGHT, 'viewMax', 'tiles', 'Mos
 // ---- traffic
 addTunable('Traffic', 'Driving', 'VEHICLE', VEHICLE, 'cruise', 'm/s', 'Cruising speed', 'Speed of traffic going about its business.');
 addTunable('Traffic', 'Driving', 'VEHICLE', VEHICLE, 'drive', 'm/s', 'Squad car speed', 'Speed of a car your agents drive.');
+addTunable('Traffic', 'Driving', 'VEHICLE', VEHICLE, 'turnRadius', 'm', 'Tightest turn', 'Radius of the tightest circle a car drives on full lock (at its rear axle); tighter streets than this make it turn round in goes.');
+addTunable('Traffic', 'Driving', 'VEHICLE', VEHICLE, 'steerTicks', 's', 'Wheel to full lock in', 'How long the driver takes to turn the wheel from straight to full lock.');
+addTunable('Traffic', 'Driving', 'VEHICLE', VEHICLE, 'shuffle', 'm/s', 'Turning-round speed', 'Speed backing up and edging round when turning in goes.');
 addTunable('Traffic', 'Driving', 'VEHICLE', VEHICLE, 'board', 'm', 'Get in from', 'Agents get in once this close to the car.');
 addTunable('Traffic', 'Stopping', 'VEHICLE', VEHICLE, 'carAhead', 'm', 'Stops behind a car within', 'Traffic stops for a car this far ahead in its lane.');
 addTunable('Traffic', 'Stopping', 'VEHICLE', VEHICLE, 'footAhead', 'm', 'Stops for people within', 'Traffic stops for someone on foot this far ahead in its lane.');
@@ -232,6 +235,7 @@ addTunable('Traffic', 'Arrivals', 'VEHICLE', VEHICLE, 'arriveFrom', 'm', 'Police
 addTunable('Traffic', 'Arrivals', 'GANG_BACKUP', GANG_BACKUP, 'every', 's', 'Gang backup every', 'While a gang hunts you, another car of gang members comes this often (0 = never).');
 addTunable('Traffic', 'Arrivals', 'GANG_BACKUP', GANG_BACKUP, 'max', '', 'Most gang backup cars', 'Gang backup cars in one city.');
 addTunable('Traffic', 'Arrivals', 'GANG_BACKUP', GANG_BACKUP, 'squad', '', 'Gang members per car', 'How many gang members each backup car brings.');
+addTunable('Traffic', 'Emergency services', 'EMS', EMS, 'arriveFrom', 'm', 'Fire engines and ambulances start', 'How far off a fire engine or ambulance starts on its way in.');
 addTunable('Traffic', 'Emergency services', 'EMS', EMS, 'fireDelay', 's', 'Fire engine sets off after', 'From a car catching fire to the fire engine setting off.');
 addTunable('Traffic', 'Emergency services', 'EMS', EMS, 'douse', 's', 'Spraying to put a fire out', 'Seconds of spraying by one firefighter (two share it) to put a burning car out.');
 addTunable('Traffic', 'Emergency services', 'EMS', EMS, 'sprayReach', 'm', 'Spray reach', 'Firefighters spray from this close.');

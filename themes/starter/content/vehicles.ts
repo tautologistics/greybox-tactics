@@ -5,14 +5,49 @@
 export const VEHICLE = {
   /** Body size: length along the road and width across it. */
   length: 4000,
-  width: 2000,
+  width: 1800,
   /** Traffic speed, and when it flees gunfire. */
   cruise: 260,
   flee: 420,
   /** Speed of a car the squad drives. */
   drive: 400,
-  /** Speed gained or lost per tick. */
-  accel: 30,
+  /** Speed gained per tick (8: about 3.2 m/s a second), and lost braking (20:
+   *  8 m/s a second). Until 2026-12-20 a car gained or lost 30 a tick. */
+  accel: 8,
+  brake: 20,
+
+  // ---- steering (Chris, 2026-12-15: "proper driving mechanics with just a
+  // front-wheel steering and the need to do K-turns or U-turns")
+  /** Tightest circle the car's rear axle can drive (mm): its full steering lock. */
+  turnRadius: 3500,
+  /** How far behind the car's middle its rear axle is (mm). Only the front
+   *  wheels steer, so the car turns about its rear axle: the rear follows
+   *  inside the front's track and the nose swings wide, as a real car's does. */
+  axleBack: 1300,
+  /** From the rear axle to the front one (mm), and between the left and right
+   *  wheels (mm): the wheels keep to the road, the body may hang over the curb. */
+  wheelBase: 2500,
+  track: 1500,
+  /** Ticks to turn the wheel from straight to full lock. */
+  steerTicks: 10,
+  /** Most sideways grip on a bend (mm a tick, a tick): a car slows for a
+   *  bend to the speed at which it holds it (10: 4 m/s a second, about 4.5 m/s
+   *  round the tightest circle). */
+  lateral: 10,
+  /** How far ahead along its route a driver steers for (mm), plus this many
+   *  ticks of its speed. */
+  look: 4000,
+  lookTicks: 8,
+  /** Turning round or taking a corner in goes: the least speed it edges along
+   *  at between two moves on different locks (mm a tick; 80 = 1.6 m/s). */
+  shuffle: 80,
+  /** Speed it slows to for a corner further ahead than the next one (mm a
+   *  tick; the next it slows for as its planned moves round it allow). */
+  turnSpeed: 100,
+  /** How much room a car wants past where it could stop (mm). */
+  edge: 300,
+  /** Fastest backing up (mm a tick). */
+  reverse: 100,
   /** Seats; the first in drives. */
   seats: 4,
   /** How close an agent has to get to climb in. */
@@ -94,10 +129,8 @@ export const PAINT_AMBULANCE = 9;
 export const TRAFFIC_HABITS = {
   startAway: 30000,
   apart: 9000,
-  brake: 2,
   footSide: 1300,
   carSide: 1700,
-  hop: 2600,
   exitSide: 2200,
   exitBack: 600,
   exitAlong: 1200,
@@ -113,6 +146,11 @@ export const EMS = {
   fireDelay: 80,
   /** From someone going down to the ambulance setting off. */
   ambulanceDelay: 300,
+  /** Fire engines and ambulances start this far from the call (mm, along the
+   *  roads): nearer than police and gang cars come from, so a fire engine
+   *  taking the corners on the way as a real one would still makes a burning
+   *  car in time. */
+  arriveFrom: 45000,
   /** Crew per vehicle. */
   crew: 2,
   /** A firefighter sprays from this close; the fire is out after this many crew-ticks of spraying. */
