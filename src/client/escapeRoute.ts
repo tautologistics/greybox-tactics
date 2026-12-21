@@ -66,15 +66,81 @@ export function escapeRoute(escape: Escape, pos: number): RoutePoint {
   return { s: run.from + (run.to - run.from) * t, o: run.o, y: (stops[k] + (stops[k + 1] - stops[k]) * t) / 10, mode: 'flight', flight: k };
 }
 
-/** The step under a point `s` along flight `f`'s run (m above the ground at
- *  the landing): treads of about TREAD_RISE each, flat beyond its ends. */
-export function flightStep(escape: Escape, f: number, s: number): number {
+/** The platforms' ends along the wall (m, from the landing's middle). */
+export const PLATFORM_FROM = -0.45;
+export function platformTo(escape: Escape): number {
+  return escape.width - 0.55;
+}
+
+/** Flight `f`'s treads: its run, its low end's height and rise (m above the
+ *  ground at the landing), how many steps up (`steps`, of about TREAD_RISE
+ *  each), each tread's depth along the run, and which way the run goes (+1,
+ *  -1 along the wall). Tread i (0 to steps) is flat at low + rise x i / steps
+ *  from i - 1/2 to i + 1/2 treads along the run: tread 0 is the platform it
+ *  leaves from, tread `steps` the one it comes up to. The drawing (stairs.ts)
+ *  and the feet (escapeFloor) both read it from here. */
+export function flightTreads(escape: Escape, f: number): { o: number; from: number; to: number; low: number; rise: number; steps: number; depth: number; way: number } {
   const run = flightRun(escape, f);
   const low = escape.stops[f] / 10;
   const rise = (escape.stops[f + 1] - escape.stops[f]) / 10;
   const steps = Math.max(1, Math.round(rise / TREAD_RISE));
-  const t = Math.max(0, Math.min(1, (s - run.from) / (run.to - run.from)));
-  return low + (rise * Math.min(steps, Math.floor(t * steps + 0.5))) / steps;
+  return { ...run, low, rise, steps, depth: Math.abs(run.to - run.from) / steps, way: run.to > run.from ? 1 : -1 };
+}
+
+/** The step under a point `s` along flight `f`'s run (m above the ground at
+ *  the landing): treads of about TREAD_RISE each, flat beyond its ends. */
+export function flightStep(escape: Escape, f: number, s: number): number {
+  const t = flightTreads(escape, f);
+  const along = Math.max(0, Math.min(1, (s - t.from) / (t.to - t.from)));
+  return t.low + (t.rise * Math.min(t.steps, Math.floor(along * t.steps + 0.5))) / t.steps;
+}
+
+/** Stop `k`'s square at the end of the lane the flight below came up (at the
+ *  first stop, the top of the drop ladder): its lane `o` and its ends along
+ *  the wall. It starts where that flight's top tread starts, so the square and
+ *  the tread are one floor at one height. */
+export function arrivalSquare(escape: Escape, k: number): { o: number; a: number; b: number } {
+  if (k <= 1) return { o: INNER_LANE, a: PLATFORM_FROM, b: FLIGHT_NEAR + 0.35 };
+  const t = flightTreads(escape, k - 1);
+  const edge = t.to - (t.way * t.depth) / 2;
+  return t.way > 0 ? { o: t.o, a: edge, b: platformTo(escape) } : { o: t.o, a: PLATFORM_FROM, b: edge };
+}
+
+/** How far above the body's floor a foot may find the floor it stands on (m). */
+const FOOT_REACH = 0.75;
+
+/**
+ * The floor of fire escape `escape` under a point `s` along the wall and `o`
+ * out from it (m above the ground at the landing), for someone whose body is
+ * at `near`: of every floor there (a platform, the square at a lane's end, a
+ * flight's tread, as stairs.ts draws them), the highest the foot could stand
+ * on, no more than FOOT_REACH above the body. Read from the escape's shape
+ * alone, the same wherever the climber is in its climb (on a flight, turning
+ * on a platform, between the two), so a foot never finds one floor one frame
+ * and another the next under the same spot (Chris's recordings, 2026-12-21:
+ * the long step onto a platform and dips).
+ */
+export function escapeFloor(escape: Escape, s: number, o: number, near: number): number {
+  const lane = o < ESCAPE_DEPTH / 2 ? INNER_LANE : OUTER_LANE;
+  const at = Math.max(PLATFORM_FROM, Math.min(platformTo(escape), s));
+  const last = escape.stops.length - 1;
+  let best = -Infinity;
+  let lowest = Infinity;
+  const consider = (h: number): void => {
+    lowest = Math.min(lowest, h);
+    if (h <= near + FOOT_REACH && h > best) best = h;
+  };
+  for (let k = 1; k <= last; k++) {
+    if (k < last && flightRun(escape, k).o === lane) consider(escape.stops[k] / 10);
+    const square = arrivalSquare(escape, k);
+    if (square.o === lane && at >= square.a - 1e-6 && at <= square.b + 1e-6) consider(escape.stops[k] / 10);
+  }
+  for (let f = 1; f < last; f++) {
+    const t = flightTreads(escape, f);
+    if (t.o === lane && at >= Math.min(t.from, t.to) - 1e-6 && at <= Math.max(t.from, t.to) + 1e-6) consider(flightStep(escape, f, at));
+  }
+  if (best > -Infinity) return best;
+  return lowest < Infinity ? lowest : near;
 }
 
 /** The direction from a landing to the building wall its ladder or escape
@@ -163,14 +229,15 @@ export function climberAt(map: GameMap, unit: Unit, alpha = 1): Climber | null {
   return { x, y: ground + point.y, z, ground, yaw, mode: point.mode, flight: point.flight, wx, wz, ladderX, ladderZ, risen: point.y, escape };
 }
 
-/** Height (m) of the step under world point (fx, fz) for a climber on a fire
- *  escape's flight; the platform's height while it turns; its own height on a ladder. */
+/** Height (m) of the floor under world point (fx, fz) for a climber on a
+ *  fire escape (escapeFloor); its own height on a ladder. */
 export function climberFloor(map: GameMap, climber: Climber, fx: number, fz: number): number {
   const escape = climber.escape;
   if (!escape || climber.mode === 'ladder') return climber.y;
-  if (climber.mode === 'turn') return climber.ground + escape.stops[climber.flight] / 10;
   const lx = escape.landing % map.w;
   const ly = (escape.landing - lx) / map.w;
   const s = (fx - (lx + 0.5)) * escape.ax + (fz - (ly + 0.5)) * escape.ay;
-  return climber.ground + flightStep(escape, climber.flight, s);
+  // out from the wall: the wall's face is half a tile from the landing's middle
+  const o = 0.5 - ((fx - (lx + 0.5)) * escape.wx + (fz - (ly + 0.5)) * escape.wy);
+  return climber.ground + escapeFloor(escape, s, o, climber.y - climber.ground);
 }

@@ -337,6 +337,11 @@ export class Walker {
           landing.y = ground.height(landing.x, landing.z);
           if (Math.abs(landing.y - body.y) <= STEP_MOST) break;
         }
+        // nowhere between there and under the body is such a floor (the body
+        // over an edge, the floor under it read another way): the foot comes
+        // down where it is, rather than on a floor no leg reaches (a figure at
+        // the top of a fire escape set a foot on the street 11 m below, 2026-12-21)
+        if (Math.abs(landing.y - body.y) > STEP_MOST) landing.copy(foot.planted);
       }
       if (ground.snap) ground.snap(landing, heading, this.feet[1 - i].at);
       else if (swingingNow) {

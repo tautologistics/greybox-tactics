@@ -10,7 +10,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { writeFileSync } from 'node:fs';
-import { AGENT, createWorld, issue, step, type World } from '../src/sim/index.ts';
+import { AGENT, createWorld, findPath, isBlocked, issue, step, tileCenter, type World } from '../src/sim/index.ts';
 import { PUBLIC_STAIR, STAIR_LANDING } from '../src/sim/map.ts';
 import { STAIRS } from '#theme/content/world.ts';
 import { LiveFigures } from '../src/client/view/liveFigures.ts';
@@ -54,6 +54,7 @@ const summary = (name: string, frames: RecordedFrame[]): void => {
   // MOTION_AUDIT=1 prints each fault's seconds, count and worst
   if (process.env.MOTION_AUDIT) for (const [k, s] of by) console.log(`${name.padEnd(12)} ${k.padEnd(52)} ${s.dur.toFixed(2)} s  ${s.n}x  worst ${s.worst.toFixed(2)}`);
 };
+let escapeFrames: RecordedFrame[] = [];
 const time = (name: string, kind: string): number => seconds.get(name)?.get(kind) ?? 0;
 const worst = (name: string, kind: string): number => worsts.get(name)?.get(kind) ?? 0;
 
@@ -167,7 +168,39 @@ describe('motion audit', () => {
     if (i >= 180) rec.record(1 / 60, stations.map((st) => st.motionSample()));
   }
   summary('lab', rec.kept());
-  });
+  // A fire escape: the squad sent up one to the roof, then back down to the
+  // street (Chris's recordings, 2026-12-21: a 1.75 m step up onto each
+  // platform, and at the top a foot set on the street 11 m below)
+  {
+    const w = createWorld({ seed: 2, size: 192, civilians: 0, hostiles: 0, police: false, incidents: false, traffic: 0, mission: false });
+    const m = w.map;
+    let rid = 0;
+    let landing = -1;
+    for (let k = 0; k < m.roofs!.length && landing < 0; k++) for (const l of m.roofs![k].landings) if (landing < 0 && m.ladder?.[l] === 2) [rid, landing] = [k + 1, l];
+    const lx = landing % m.w;
+    const ly = Math.floor(landing / m.w);
+    const height = m.roofs![rid - 1].height;
+    let roof = -1;
+    for (let i = 0; i < m.w * m.h && roof < 0; i++) if (m.roof![i] === rid && m.level![i] === height && Math.abs((i % m.w) - lx) + Math.abs(Math.floor(i / m.w) - ly) > 3) roof = i;
+    let street = -1;
+    for (let r = 4; r < 12 && street < 0; r++)
+      for (const [dx, dy] of [[r, 0], [-r, 0], [0, r], [0, -r]]) {
+        const i = (ly + dy) * m.w + lx + dx;
+        if (street < 0 && !isBlocked(m, lx + dx, ly + dy) && !m.stair![i] && findPath(m, lx, ly, lx + dx, ly + dy)?.length) street = i;
+      }
+    const agents = w.units.filter((u) => u.kind === AGENT);
+    for (const u of w.units) if (u.kind !== AGENT) u.hp = 0;
+    agents.forEach((u, k) => Object.assign(u, { x: tileCenter(street % m.w) + k * 300, y: tileCenter(Math.floor(street / m.w)), layer: 0 }));
+    const live = new LiveFigures(new THREE.Scene());
+    const frames: RecordedFrame[] = [];
+    for (const to of [roof, street]) {
+      issue(w, { t: 'move', ids: agents.map((a) => a.id), x: tileCenter(to % m.w), y: tileCenter(Math.floor(to / m.w)), formation: 'box', spacing: 1400, together: false });
+      run(w, 2400, live, frames);
+    }
+    escapeFrames = frames;
+    summary('escape', frames);
+  }
+  }, 120000);
 
   const SHORT = 'leg short of its target (m)';
   const JUMP = 'hips moving up or down fast (m/s)';
@@ -215,6 +248,42 @@ describe('motion audit', () => {
     expect(time('city-run', JUMP)).toBeLessThan(0.1);
     expect(time('city-walk', FLUNG)).toBeLessThan(0.25);
     expect(time('city-walk', SHORT)).toBeLessThan(0.1);
+  });
+  it('up and down a fire escape: each step a few treads, never down off its edge', () => {
+    // every footfall: how far it climbs or drops from where the foot left,
+    // and the hips never thrown down or up a storey in a frame
+    let steepest = 0;
+    let hipJump = 0;
+    const left = new Map<string, number>();
+    const hips = new Map<string, number>();
+    for (const frame of escapeFrames) {
+      for (const fig of frame.figs) {
+        const y = fig.p[1] / 1000;
+        const before = hips.get(fig.id);
+        if (before !== undefined) hipJump = Math.max(hipJump, Math.abs(y - before));
+        hips.set(fig.id, y);
+        const feet = fig.feet;
+        if (!feet) continue;
+        // on a ladder the feet are on the rungs (climbPose), not stepping
+        if (fig.info?.ladder) {
+          for (let j = 0; j < 2; j++) left.delete(`${fig.id}:${j}`);
+          continue;
+        }
+        for (let j = 0; j < 2; j++) {
+          const key = `${fig.id}:${j}`;
+          const swinging = feet[j * 7 + 6] === 1;
+          if (swinging && !left.has(key)) left.set(key, feet[j * 7 + 1] / 1000);
+          if (swinging) steepest = Math.max(steepest, Math.abs(feet[j * 7 + 4] / 1000 - left.get(key)!));
+          if (!swinging) left.delete(key);
+        }
+      }
+    }
+    expect(escapeFrames.length).toBeGreaterThan(1000);
+    expect(steepest).toBeLessThan(1.15);
+    expect(hipJump).toBeLessThan(0.25);
+    // a little over now (2.6 s over four figures up and down); before
+    // 2026-12-21 three times as many spells, and two feet set 4 m off the floor
+    expect(time('escape', SHORT)).toBeLessThan(3);
   });
   it('in the lab', () => {
     expect(time('lab', JUMP)).toBeLessThan(0.45);

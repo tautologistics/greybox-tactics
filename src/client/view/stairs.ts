@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { CITY_COLOURS } from '#theme/look/city.ts';
 import { type Escape, type GameMap, escapeAt } from '../../sim/index.ts';
-import { ESCAPE_DEPTH, FLIGHT_NEAR, FLIGHT_SHORT, INNER_LANE, TREAD_RISE, flightRun } from '../escapeRoute.ts';
+import { ESCAPE_DEPTH, INNER_LANE, PLATFORM_FROM, arrivalSquare, flightRun, flightTreads, platformTo } from '../escapeRoute.ts';
 import { ZERO_SCALE, scratch } from './kit.ts';
 
 const FOUR_SIDES: [number, number][] = [
@@ -206,11 +206,17 @@ export class Stairs {
     const tx = tile % map.w;
     const ty = (tile - tx) / map.w;
     const ground = map.ground ? map.ground[tile] / 10 : 0;
-    const { wx, wy, ax, ay, width, stops } = escape;
+    const { wx, wy, ax, ay, stops } = escape;
     const last = stops.length - 1;
-    const sMin = -0.45;
-    const sMax = width - 0.55;
+    const sMin = PLATFORM_FROM;
+    const sMax = platformTo(escape);
     const half = ESCAPE_DEPTH / 2;
+    // A flight's treads span its lane between its two stringers, which stand
+    // just inside the lane's edges, so seen end on the treads meet them (until
+    // 2026-12-21 the stringers stood a lane's width apart, 0.4 m out past each
+    // end of the treads: Chris, "floating steps ... a huge gap between the
+    // steps and that stringer").
+    const stringer = ESCAPE_DEPTH / 4 - 0.04;
     const along = ax !== 0;
     // a box centred at (s, o, height) sized along the wall, up and out from it
     const box = (s: number, o: number, y: number, long: number, tall: number, out: number): void => {
@@ -223,9 +229,8 @@ export class Stairs {
       // the platform: the lane the next flight leaves from, and the arrival square
       const leave = flightRun(escape, k);
       box((sMin + sMax) / 2, leave.o, y - 0.03, sMax - sMin, 0.06, half);
-      const came = k === 1 ? { o: INNER_LANE, to: FLIGHT_NEAR } : flightRun(escape, k - 1);
-      const [a, b] = came.to < width / 2 ? [sMin, FLIGHT_NEAR + 0.35] : [width - FLIGHT_SHORT - 0.35, sMax];
-      box((a + b) / 2, came.o, y - 0.03, b - a, 0.06, half);
+      const came = arrivalSquare(escape, k);
+      box((came.a + came.b) / 2, came.o, y - 0.03, came.b - came.a, 0.06, half);
       // rails: along the outer edge and across both ends, with posts
       box((sMin + sMax) / 2, ESCAPE_DEPTH, y + 0.95, sMax - sMin, 0.05, 0.05);
       box((sMin + sMax) / 2, ESCAPE_DEPTH, y + 0.5, sMax - sMin, 0.03, 0.03);
@@ -236,16 +241,14 @@ export class Stairs {
     const highest = stops[last - 1] / 10 + 1;
     for (const end of [sMin, sMax]) box(end, ESCAPE_DEPTH, (lowest + highest) / 2 - 0.03, 0.06, highest - lowest, 0.06);
     // a grate at the top, between the last flight and the roof's edge
-    box((sMin + FLIGHT_NEAR) / 2, INNER_LANE, stops[last] / 10 - 0.03, FLIGHT_NEAR - sMin, 0.06, half);
+    const top = arrivalSquare(escape, last);
+    box((top.a + top.b) / 2, top.o, stops[last] / 10 - 0.03, top.b - top.a, 0.06, half);
     for (let f = 1; f < last; f++) {
-      const run = flightRun(escape, f);
-      const low = stops[f] / 10;
-      const rise = (stops[f + 1] - stops[f]) / 10;
+      const run = flightTreads(escape, f);
+      const { low, rise, steps, way } = run;
       const length = Math.abs(run.to - run.from);
-      const way = run.to > run.from ? 1 : -1;
-      const steps = Math.max(1, Math.round(rise / TREAD_RISE));
-      // the treads, flat, each at the height the climber's feet find it (flightStep)
-      for (let i = 1; i < steps; i++) box(run.from + (way * length * i) / steps, run.o, low + (rise * i) / steps - 0.02, length / steps + 0.04, 0.04, half - 0.1);
+      // the treads, flat, each at the height the climber's feet find it (flightStep), out to the stringers
+      for (let i = 1; i < steps; i++) box(run.from + way * run.depth * i, run.o, low + (rise * i) / steps - 0.02, run.depth + 0.04, 0.04, 2 * stringer);
       // two stringers and a handrail on the open side, sloping with the flight
       scratch.quat.setFromAxisAngle(UP, Math.atan2(ax * way, ay * way));
       SLOPE.setFromAxisAngle(ACROSS, -Math.atan2(rise, length));
@@ -256,7 +259,7 @@ export class Stairs {
         scratch.pos.set(tx + 0.5 + wx * (0.5 - o) + ax * mid, ground + y, ty + 0.5 + wy * (0.5 - o) + ay * mid);
         this.addPiece(tile, scratch.pos, slope, scratch.scale.set(0.05, thick, Math.hypot(length, rise)));
       };
-      for (const side of [-1, 1]) slant(run.o + side * (half - 0.06), low + rise / 2 - 0.05, 0.16);
+      for (const side of [-1, 1]) slant(run.o + side * stringer, low + rise / 2 - 0.05, 0.16);
       slant(run.o === INNER_LANE ? half - 0.04 : ESCAPE_DEPTH - 0.04, low + rise / 2 + 0.9, 0.05);
     }
   }

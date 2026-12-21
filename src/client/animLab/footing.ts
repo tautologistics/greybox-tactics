@@ -30,10 +30,22 @@ export const MOST_RISE = 0.5;
 export const MOST_CADENCE = 5;
 /** Most climb or drop in one step (m) when the pace calls for it. */
 export const MOST_BOUND = 0.65;
+/** A floor this far (m) past what a step may climb or drop is never stepped
+ *  onto, even when nothing else is in reach: the foot stays where the stride
+ *  put it. */
+const NEVER_OVER = 0.35;
 /** Least a step goes on past the other foot (m). */
 const AHEAD = 0.1;
 /** Room kept between the foot (heel or toe) and an edge, m. */
 const EDGE_ROOM = 0.03;
+/** The shallowest tread a foot is set on (m along the way): most of the sole,
+ *  the rest over its edge, as people stand on a steep stair's shallow treads
+ *  with the heel or toe over the edge. Requiring the whole sole and room at
+ *  both ends (until 2026-12-21) ruled out every tread of a fire escape (0.26 m
+ *  deep), so no step was placed on a tread at all and the one long patch in
+ *  reach, the platform at the top, took the foot in one 1.75 m step (Chris's
+ *  recording). */
+export const LEAST_TREAD = 0.7 * (FOOT.toe + FOOT.heel);
 /** A change in floor height between two samples this far apart (m) or more
  *  is an edge; anything gentler is a slope walked over (a ramp). */
 const SAMPLE = 0.02;
@@ -109,7 +121,6 @@ export function placeFoot(height: (x: number, z: number) => number, landing: THR
   const at = span;
   const otherAt = (other.x - start.x) * way.x + (other.z - start.z) * way.z;
   const otherY = height(other.x, other.z);
-  const sole = FOOT.toe + FOOT.heel;
   const isShort = (p: Patch): boolean => p.a > 1e-6 && p.b < 2 * span - 1e-6 && p.b - p.a <= CENTRE_UP_TO;
   // the ankle's place to stand a foot in the middle of a patch, or as near
   // to `want` as keeps the whole foot on it
@@ -120,7 +131,7 @@ export function placeFoot(height: (x: number, z: number) => number, landing: THR
   for (const loose of [false, true]) {
     if (Number.isFinite(bestCost)) break;
     for (const [k, p] of patches.entries()) {
-      if (p.b - p.a < sole + 2 * EDGE_ROOM) continue;
+      if (p.b - p.a < LEAST_TREAD) continue;
       const short = isShort(p);
       const spot = short ? middle(p) : keepOn(p, Math.max(at, otherAt + AHEAD));
       if (short && otherAt >= p.a && otherAt <= p.b && Math.abs(otherY - p.y) < EDGE) continue;
@@ -131,8 +142,17 @@ export function placeFoot(height: (x: number, z: number) => number, landing: THR
       const rise = k > 0 ? Math.abs(p.y - patches[k - 1].y) : 0;
       const treads = short ? treadsPerStep(stride, p.b - p.a, rise, speed) : 1;
       const skips = Math.max(0, passed - (treads - 1));
-      const over = Math.max(0, Math.abs(p.y - otherY) - Math.max(MOST_RISE, treads * rise + 0.02));
+      // (what the treads climb counts only up to MOST_BOUND: a drop of 11 m
+      // off a roof's edge read as one tread of 11 m, and so as allowed)
+      const over = Math.max(0, Math.abs(p.y - otherY) - Math.max(MOST_RISE, Math.min(MOST_BOUND, treads * rise) + 0.02));
       const move = spot - at;
+      // never, however little else is left: a floor no step reaches (the
+      // street below a roof's edge). Only weighed against the distance, the
+      // street 11 m down was taken at the top of a fire escape, where every
+      // spot on the roof was behind the other foot, and the figure stood
+      // with one foot on the street (Chris, 2026-12-21: "teleports down to
+      // the ground and ... shoots back up").
+      if (over > NEVER_OVER) continue;
       if (!loose && (over > 0 || skips > 0 || move > MOST_ON || move < -MOST_BACK)) continue;
       // nearest to the plan, a little in favour of going on rather than back
       const cost = Math.abs(move) * (move < 0 ? 1.2 : 1) + 10 * over + 2 * skips;
@@ -172,7 +192,7 @@ export function flightStride(height: (x: number, z: number) => number, body: THR
   for (let k = 1; k < patches.length - 1; k++) {
     const p = patches[k];
     const d = p.b - p.a;
-    if (d > CENTRE_UP_TO || d < FOOT.toe + FOOT.heel) continue;
+    if (d > CENTRE_UP_TO || d < LEAST_TREAD) continue;
     const r = Math.max(Math.abs(p.y - patches[k - 1].y), Math.abs(patches[k + 1].y - p.y));
     if (r > MOST_BOUND * 1.2) continue;
     depth += d;

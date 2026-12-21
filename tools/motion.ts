@@ -88,7 +88,9 @@ export function findFaults(data: MotionFile): Finding[] {
         const miss = dist(at(fig.legs, leg * 2), at(fig.legs, leg * 2 + 1));
         mark(fig.id, `${leg ? 'right' : 'left'} leg short of its target (m)`, t, miss, miss > 0.05);
       }
-      if (fig.feet && fig.floor) {
+      // (on a ladder the hands and feet are on the rungs, drawn apart from
+      // the walking feet recorded here, which aren't checked against a floor)
+      if (fig.feet && fig.floor && !fig.info?.ladder) {
         for (let k = 0; k < 2; k++) {
           // each foot: where it is (3), where it comes down (3), in the air (1)
           const base = k * 7;
