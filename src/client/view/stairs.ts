@@ -17,6 +17,10 @@ const FOUR_SIDES: [number, number][] = [
 ];
 
 const UP = new THREE.Vector3(0, 1, 0);
+/** How far a building's flight is drawn in from its tiles' sides (m), so its
+ *  sides never lie in the plane of the raised ground's faces on the tile
+ *  edges: about twice what the depth buffer tells apart at the farthest zoom. */
+const SIDE_IN = 0.03;
 const ACROSS = new THREE.Vector3(1, 0, 0);
 const SLOPE = new THREE.Quaternion();
 
@@ -155,9 +159,17 @@ export class Stairs {
       const half = (top + below) / 2;
       const cx = tx + 0.5;
       const cz = ty + 0.5;
+      // Solid from the ground under the tile (a little below it, so no gap
+      // shows where the raised quarter's ground slopes), not from street
+      // level, and a few centimetres in from the tile's sides: the raised
+      // quarter's ground (ground.ts) has its faces on the tiles' edges, and a
+      // step's side in the same plane flickered with them (Chris, 2026-12-21:
+      // "Stairs on an elevation change exhibit the same z-fight").
+      const base = ground(tile) / 10 - 0.05;
+      const wide = 1 - 2 * SIDE_IN;
       // the lower step on the half nearer the tile below, the upper one beyond it
-      this.addPiece(tile, scratch.pos.set(cx - dx * 0.25, half / 2, cz - dy * 0.25), scratch.quat.identity(), scratch.scale.set(dx ? 0.5 : 1, half, dy ? 0.5 : 1));
-      this.addPiece(tile, scratch.pos.set(cx + dx * 0.25, top / 2, cz + dy * 0.25), scratch.quat.identity(), scratch.scale.set(dx ? 0.5 : 1, top, dy ? 0.5 : 1));
+      this.addPiece(tile, scratch.pos.set(cx - dx * 0.25, (base + half) / 2, cz - dy * 0.25), scratch.quat.identity(), scratch.scale.set(dx ? 0.5 : wide, half - base, dy ? 0.5 : wide));
+      this.addPiece(tile, scratch.pos.set(cx + dx * 0.25, (base + top) / 2, cz + dy * 0.25), scratch.quat.identity(), scratch.scale.set(dx ? 0.5 : wide, top - base, dy ? 0.5 : wide));
       // the open side: whichever side across the flight isn't the building
       let ox = dy;
       let oz = dx;

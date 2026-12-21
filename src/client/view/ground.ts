@@ -89,11 +89,25 @@ export function terrainGeometry(map: GameMap): THREE.BufferGeometry | null {
   const y1 = Math.min(map.h, q.y1 + 1);
   const g = (x: number, y: number): number => ground[y * map.w + x] / 10;
   const stair = (x: number, y: number): boolean => !!map.terrain && map.terrain[y * map.w + x] === PUBLIC_STAIR;
+  // A building stands on its tiles as a box from their ground up
+  // (buildings.ts), its walls on the tiles' edges. Under it the ground is
+  // flat at that height, and no face of the ground is drawn where a
+  // building's wall stands in front of it: the two lay in one plane and
+  // flickered (Chris, 2026-12-21, of the raised quarter's edge: "there's 2
+  // different shapes there with at the exact same position, and so they're
+  // competing for rendering"). A flight's treads are drawn apart (stairs.ts).
+  const treads = new Set<number>();
+  for (const roof of map.roofs ?? []) for (const flight of roof.flights ?? []) for (let k = 1; k < flight.length; k++) treads.add(flight[k]);
+  const building = (x: number, y: number): boolean => {
+    const i = y * map.w + x;
+    return x >= 0 && y >= 0 && x < map.w && y < map.h && map.blocked[i] === 1 && !!map.roof && map.roof[i] > 0 && !treads.has(i);
+  };
+  const buildingTop = (x: number, y: number): number => (ground[y * map.w + x] + (map.height[y * map.w + x] || 10)) / 10;
   const step = STAIRS.step / 10;
   /** Height of tile (x, y)'s corner at grid point (cx, cy). */
   const corner = (x: number, y: number, cx: number, cy: number): number => {
     const own = g(x, y);
-    if (stair(x, y)) return own;
+    if (stair(x, y) || building(x, y)) return own;
     let sum = 0;
     let n = 0;
     for (let ty = cy - 1; ty <= cy; ty++) {
@@ -213,6 +227,7 @@ export function terrainGeometry(map: GameMap): THREE.BufferGeometry | null {
       }
       const c = cornersOf(x, y);
       if (c[0] + c[1] + c[2] + c[3] <= 0) continue;
+      const under = building(x, y);
       const [ax, az] = at(x, y, 0);
       const [bx, bz] = at(x, y, 1);
       const [cx, cz] = at(x, y, 2);
@@ -220,11 +235,12 @@ export function terrainGeometry(map: GameMap): THREE.BufferGeometry | null {
       // two triangles, wound counter-clockwise seen from above; a triangle
       // flat on the street is left to the street's own plane, so the two
       // never lie in one plane
-      if (c[0] > 0 || c[3] > 0 || c[1] > 0) {
+      // (under a building, its floor hides the ground)
+      if ((c[0] > 0 || c[3] > 0 || c[1] > 0) && !under) {
         tops.push(ax, c[0], az, dx, c[3], dz, bx, c[1], bz);
         tileUv(topUv, x, y, 3);
       }
-      if (c[1] > 0 || c[3] > 0 || c[2] > 0) {
+      if ((c[1] > 0 || c[3] > 0 || c[2] > 0) && !under) {
         tops.push(bx, c[1], bz, dx, c[3], dz, cx, c[2], cz);
         tileUv(topUv, x, y, 3);
       }
@@ -245,6 +261,8 @@ export function terrainGeometry(map: GameMap): THREE.BufferGeometry | null {
           lowI = other[EDGES[k][1]];
         }
         if (c[i] - lowI < 0.005 && c[j] - lowJ < 0.005) continue;
+        // a building's wall stands there, as high as the face or higher
+        if (building(ox, oy) && buildingTop(ox, oy) >= Math.max(c[i], c[j]) - 1e-6) continue;
         const [ix, iz] = at(x, y, i);
         const [jx, jz] = at(x, y, j);
         const li = Math.min(lowI, c[i]);

@@ -393,3 +393,80 @@ describe('raised quarter: walking, sight and fire', () => {
     }
   });
 });
+
+describe('raised quarter drawing', () => {
+  it('draws no face of the ground in the plane of a building wall standing on it', async () => {
+    // Chris, 2026-12-21: the raised quarter's edges and the stairs on it
+    // flickered where the ground's faces lay in the plane of a building's
+    // walls (or a flight's steps, drawn from street level through the ground)
+    const { terrainGeometry } = await import('../src/client/view/ground.ts');
+    let checked = 0;
+    for (const seed of [1, 2]) {
+      const m = generateMap(seed, 192, 192);
+      const geo = terrainGeometry(m);
+      if (!geo) continue;
+      const pos = geo.getAttribute('position');
+      const faces = geo.groups[1];
+      const treads = new Set<number>();
+      for (const roof of m.roofs ?? []) for (const flight of roof.flights ?? []) for (let k = 1; k < flight.length; k++) treads.add(flight[k]);
+      const building = (x: number, y: number): boolean => {
+        const i = y * m.w + x;
+        return x >= 0 && y >= 0 && x < m.w && y < m.h && m.blocked[i] === 1 && m.roof![i] > 0 && !treads.has(i);
+      };
+      for (let v = faces.start; v < faces.start + faces.count; v += 6) {
+        const xs = [0, 1, 2, 3, 4, 5].map((k) => pos.getX(v + k));
+        const zs = [0, 1, 2, 3, 4, 5].map((k) => pos.getZ(v + k));
+        const ys = [0, 1, 2, 3, 4, 5].map((k) => pos.getY(v + k));
+        const top = Math.max(...ys);
+        // only the faces on a tile edge (a stair's inner risers are inside its tile)
+        const alongX = xs.every((x) => Math.abs(x - xs[0]) < 1e-6) && Number.isInteger(xs[0]);
+        const alongZ = zs.every((z) => Math.abs(z - zs[0]) < 1e-6) && Number.isInteger(zs[0]);
+        if (!alongX && !alongZ) continue;
+        const sides: [number, number][] = alongX
+          ? [[xs[0] - 1, Math.floor(Math.min(...zs))], [xs[0], Math.floor(Math.min(...zs))]]
+          : [[Math.floor(Math.min(...xs)), zs[0] - 1], [Math.floor(Math.min(...xs)), zs[0]]];
+        for (const [x, y] of sides) {
+          if (!building(x, y)) continue;
+          checked++;
+          expect(top).toBeLessThanOrEqual(m.ground![y * m.w + x] / 10 + 1e-6);
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(10);
+  });
+
+  it("draws a building's flight on the raised ground from that ground, its sides in from the tile edges", async () => {
+    // until 2026-12-21 each step was a box from street level up, its sides on
+    // the tile's edges, in the plane of the raised ground's own faces there
+    const { Stairs } = await import('../src/client/view/stairs.ts');
+    let raised = 0;
+    for (const seed of [1, 2, 3]) {
+      const m = generateMap(seed, 192, 192);
+      if (!m.ground) continue;
+      const stairs = new Stairs();
+      stairs.build(m, new THREE.Group());
+      const inner = stairs as unknown as { pieceTile: number[]; pieceMatrix: THREE.Matrix4[] };
+      const treads = new Set<number>();
+      for (const roof of m.roofs ?? []) for (const flight of roof.flights ?? []) for (let k = 1; k < flight.length; k++) treads.add(flight[k]);
+      const pos = new THREE.Vector3();
+      const quat = new THREE.Quaternion();
+      const size = new THREE.Vector3();
+      inner.pieceTile.forEach((tile, i) => {
+        if (!treads.has(tile) || !m.ground![tile]) return;
+        inner.pieceMatrix[i].decompose(pos, quat, size);
+        // the steps (axis-aligned, a tile across), not the posts and rails
+        if (Math.abs(quat.w) < 0.9999 || size.y < 0.3 || Math.max(size.x, size.z) < 0.5) return;
+        raised++;
+        const g = m.ground![tile] / 10;
+        expect(pos.y - size.y / 2).toBeGreaterThan(g - 0.1);
+        const tx = tile % m.w;
+        const ty = Math.floor(tile / m.w);
+        // across the flight, its sides at least 2 cm in from the tile's edges
+        const [lo, hi] = size.x >= 0.9 ? [pos.x - size.x / 2 - tx, pos.x + size.x / 2 - tx] : [pos.z - size.z / 2 - ty, pos.z + size.z / 2 - ty];
+        expect(lo).toBeGreaterThan(0.02);
+        expect(hi).toBeLessThan(0.98);
+      });
+    }
+    expect(raised).toBeGreaterThan(0);
+  });
+});
