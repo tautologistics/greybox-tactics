@@ -181,9 +181,9 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `CAR_COLOURS` | themes/starter/look/vehicles.ts | 10 fields | 22 | theme |
 | `TRAIN_COLOURS` | themes/starter/look/vehicles.ts | 6 fields | 6 | theme |
 
-## Hard-coded and fixed values in the rules book: 359 marks
+## Hard-coded and fixed values in the rules book: 360 marks
 
-299 theme, 60 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
+300 theme, 60 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
 
 | Chapter | Line | Mark | Names | Where | Rule (start of sentence) | Tag |
 |---|---|---|---|---|---|---|
@@ -467,6 +467,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 06-city | 212 | fixed | `VEHICLE.wheelBase`, `VEHICLE.track` | - | Wheels 2.5 m apart front to back and 1.5 m side to side ( | theme |
 | 06-city | 216 | fixed | `VEHICLE.look`, `VEHICLE.lookTicks` | - | **Along its route** a car steers for a point on its route 4 m ahead plus 0.4 s of its speed ( | theme |
 | 06-city | 216 | fixed | `VEHICLE.turnSpeed` | - | It slows for bends to the speed its grip holds them, for corners further on to 2 m/s by them ( | theme |
+| 06-city | 218 | hard-coded | `LIVE_NODES`, `MOST_NODES` | src/sim/carTurn.ts | The search looks within 16 m of where the car starts and at no more than 8,000 places (30,000 for a crossing's own moves, worked out once) ( | theme |
 | 06-city | 222 | fixed | `SWING_MM` | src/sim/driving.ts | Rolling on from one move into the next on another lock, the wheel swings over steadily along the last 40 cm of the one and the first 40 cm of the n... | theme |
 | 06-city | 232 | fixed | `VEHICLE.seats` | src/client/boarding.ts | A car has 4 seats; the first agent in drives ( | theme |
 | 06-city | 232 | fixed | `VEHICLE.length`, `VEHICLE.width` | - | Body size is 4 m by 1.8 m ( | theme |

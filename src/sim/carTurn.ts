@@ -38,13 +38,20 @@ const PEOPLE_CLEAR = 400;
 const BINS = 24;
 /** Position cells the search tells apart (mm). */
 const CELL = 500;
-/** One move's length (mm), checked in SUB steps. */
+/** A straight move's length (mm); each move is checked every SAMPLE_GAP or
+ *  less along it (between two checks a curb corner can be skimmed by at most
+ *  a few cm, well inside the room between PLAN_MARGIN and DRIVE_MARGIN). */
 const ARC = 1000;
-const SUB = 4;
+const SAMPLE_GAP = 460;
 /** The search keeps within this far of where the car starts (mm), and looks
  *  at no more than MOST_NODES places. */
 const REACH = 16000;
 const MOST_NODES = 30000;
+/** A car planning where it stands, as it drives, looks at no more than this
+ *  many: a way round that takes more is not worth the pause in play (it looks
+ *  again a second later, maybe from somewhere better). A crossing's own moves,
+ *  worked out once, may look at up to MOST_NODES. */
+export const LIVE_NODES = 8000;
 /** Costs, in tenths of a metre: a metre forward, a metre back, changing
  *  direction (stopping and starting), and turning the wheel to another place. */
 const COST_FORWARD = 10;
@@ -74,6 +81,20 @@ function binOf(fx: number, fy: number): number {
   return best;
 }
 
+/** Per map, 1 for each road tile (isRoad with the map: streets a park or a
+ *  merged block closed are not road), worked out once: roads never change
+ *  once the map is made, and the drive and planning checks look at it often. */
+const roadMasks = new WeakMap<object, Uint8Array>();
+function roadMask(map: World['map']): Uint8Array {
+  let mask = roadMasks.get(map);
+  if (!mask) {
+    mask = new Uint8Array(map.w * map.h);
+    for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) mask[y * map.w + x] = isRoad(x, y, map) ? 1 : 0;
+    roadMasks.set(map, mask);
+  }
+  return mask;
+}
+
 /** A car at (x, y) facing (fx, fy) stands clear on the road: its four wheels
  *  and its middle on road tiles, and its body (corners and sides, a little inside its
  *  outline) clear of anything blocked (a parked car, a building) and inside
@@ -87,28 +108,49 @@ export function bodyFits(world: World, x: number, y: number, fx: number, fy: num
  *  first; `margin` (mm) moves every point that much further out (or in). */
 export function bodyOff(world: World, x: number, y: number, fx: number, fy: number, first = false, margin = 0): number {
   const map = world.map;
+  const road = roadMask(map);
+  const pts = checkPoints(margin);
+  const w = map.w;
   let off = 0;
-  const hl = (VEHICLE.length >> 1) - BODY_SLACK + margin;
-  const hw = (VEHICLE.width >> 1) - BODY_SLACK + margin;
-  const front = VEHICLE.wheelBase - VEHICLE.axleBack + margin;
-  const back = VEHICLE.axleBack + margin;
-  const tw = (VEHICLE.track >> 1) + margin;
-  for (let p = 0; p < 11; p++) {
-    // (the last: its middle, over the road too, so it never cuts across the
-    // corner of a block with its wheels either side of the curb's corner)
-    const wheel = p >= 6;
-    const a = p === 10 ? 0 : wheel ? (p < 8 ? front : -back) : p < 4 ? (p < 2 ? hl : -hl) : 0;
-    const b = p === 10 ? 0 : wheel ? (p & 1 ? tw : -tw) : p & 1 ? hw : -hw;
+  for (let p = 0; p < pts.length; p += 3) {
+    const a = pts[p];
+    const b = pts[p + 1];
     const cx = x + Math.trunc((fx * a - fy * b) / ONE);
     const cy = y + Math.trunc((fy * a + fx * b) / ONE);
     const tx = Math.floor(cx / TILE);
     const ty = Math.floor(cy / TILE);
-    if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h || (wheel ? !isRoad(tx, ty, map) : map.blocked[ty * map.w + tx])) {
+    if (tx < 0 || ty < 0 || tx >= w || ty >= map.h || (pts[p + 2] ? !road[ty * w + tx] : map.blocked[ty * w + tx])) {
       off++;
       if (first) return off;
     }
   }
   return off;
+}
+
+/** bodyOff's check points for a margin, along and across from the car's
+ *  middle, and 1 for a point that must be on road (else clear of anything
+ *  blocked): the four wheels and the middle first (the likeliest to be off,
+ *  so a check that stops at the first finds it soonest), then the body's
+ *  corners and sides. Worked out once for each margin and car size. */
+let pointsMade: { size: number[]; byMargin: Map<number, number[]> } | null = null;
+function checkPoints(margin: number): number[] {
+  const m = pointsMade;
+  if (!m || m.size[0] !== VEHICLE.length || m.size[1] !== VEHICLE.width || m.size[2] !== VEHICLE.wheelBase || m.size[3] !== VEHICLE.axleBack || m.size[4] !== VEHICLE.track) {
+    pointsMade = { size: [VEHICLE.length, VEHICLE.width, VEHICLE.wheelBase, VEHICLE.axleBack, VEHICLE.track], byMargin: new Map() };
+  }
+  let pts = pointsMade!.byMargin.get(margin);
+  if (!pts) {
+    const hl = (VEHICLE.length >> 1) - BODY_SLACK + margin;
+    const hw = (VEHICLE.width >> 1) - BODY_SLACK + margin;
+    const front = VEHICLE.wheelBase - VEHICLE.axleBack + margin;
+    const back = VEHICLE.axleBack + margin;
+    const tw = (VEHICLE.track >> 1) + margin;
+    // (its middle over the road too, so it never cuts across the corner of a
+    // block with its wheels either side of the curb's corner)
+    pts = [front, tw, 1, front, -tw, 1, -back, tw, 1, -back, -tw, 1, 0, 0, 1, hl, hw, 0, hl, -hw, 0, -hl, hw, 0, -hl, -hw, 0, 0, hw, 0, 0, -hw, 0];
+    pointsMade!.byMargin.set(margin, pts);
+  }
+  return pts;
 }
 
 /** Whether (x, y) is within PEOPLE_CLEAR of the body of a car at (cx, cy)
@@ -145,7 +187,7 @@ export function carStep(x: number, y: number, fx: number, fy: number, step: numb
  *  to face (gx, gy) (length ONE) with room to drive off, the shortest by
  *  distance with a cost for each change of direction; null if there is none
  *  within REACH. Each move's path keeps the whole body on open road. */
-export function planTurn(world: World, x0: number, y0: number, fx0: number, fy0: number, gx: number, gy: number, lx = x0, ly = y0, onLine = false, avoid: number[] = []): number[] | null {
+export function planTurn(world: World, x0: number, y0: number, fx0: number, fy0: number, gx: number, gy: number, lx = x0, ly = y0, onLine = false, avoid: number[] = [], most = MOST_NODES): number[] | null {
   // people on foot to keep clear of (x y each), less any already that close
   // to it where it stands (nothing it does keeps clear of them)
   const keep: number[] = [];
@@ -217,7 +259,7 @@ export function planTurn(world: World, x0: number, y0: number, fx0: number, fy0:
       if (costs[n] + guess(n) !== c) continue;
       const g0 = costs[n];
       if (done(n)) return pathTo(n, parent, via, moves);
-      if (xs.length >= MOST_NODES) return null;
+      if (xs.length >= most) return null;
       const lastMove = via[n];
       for (let m = 0; m < moves.length; m++) {
         const move = moves[m];
@@ -231,7 +273,7 @@ export function planTurn(world: World, x0: number, y0: number, fx0: number, fy0:
         // (and from the start, no further off by the drive step's own measure)
         let off = n === 0 ? startOff : 0;
         let on = startOn;
-        for (let k = 0; k < SUB && ok; k++) {
+        for (let k = 0; k < move.sub && ok; k++) {
           const px = x + turnX(path[k * 4], path[k * 4 + 1]);
           const py = y + turnY(path[k * 4], path[k * 4 + 1]);
           const pfx = turnX(path[k * 4 + 2], path[k * 4 + 3]);
@@ -253,8 +295,8 @@ export function planTurn(world: World, x0: number, y0: number, fx0: number, fy0:
           }
         }
         if (!ok) continue;
-        const ex = path[(SUB - 1) * 4];
-        const ey = path[(SUB - 1) * 4 + 1];
+        const ex = path[(move.sub - 1) * 4];
+        const ey = path[(move.sub - 1) * 4 + 1];
         x += turnX(ex, ey);
         y += turnY(ex, ey);
         const bin = move.endBin[bins[n]];
@@ -286,21 +328,22 @@ export function planTurn(world: World, x0: number, y0: number, fx0: number, fy0:
 /** One move the search tries: gear, steering (and its notch, -2 to 2: full
  *  lock, half, straight), length (mm: a lock or half-lock move turns the car
  *  exactly one facing of the lattice, 15 degrees), and for each facing of the
- *  lattice its path (SUB poses, x y fx fy from where it starts) and the facing
- *  it ends on. */
+ *  lattice its path (`sub` poses, x y fx fy from where it starts, the last
+ *  where it ends) and the facing it ends on. */
 interface Move {
   gear: number;
   steer: number;
   notch: number;
   length: number;
+  sub: number;
   paths: number[][];
   endBin: number[];
 }
 
-let movesMade: { radius: number; moves: Move[] } | null = null;
+let movesMade: { radius: number; axle: number; moves: Move[] } | null = null;
 
 function movesFor(): Move[] {
-  if (movesMade && movesMade.radius === VEHICLE.turnRadius) return movesMade.moves;
+  if (movesMade && movesMade.radius === VEHICLE.turnRadius && movesMade.axle === VEHICLE.axleBack) return movesMade.moves;
   const lock = Math.floor((ONE * 1000) / Math.max(1, VEHICLE.turnRadius));
   const half = lock >> 1;
   // a full-lock move as long as turns 15 degrees, a half-lock one twice that
@@ -318,19 +361,22 @@ function movesFor(): Move[] {
   const moves = kinds.map(([gear, steer, notch, length]): Move => {
     const paths: number[][] = [];
     const endBin: number[] = [];
+    const sub = Math.max(1, Math.ceil(length / SAMPLE_GAP));
     for (let k = 0; k < BINS; k++) {
       let [x, y, fx, fy] = [0, 0, DIRS[k][0], DIRS[k][1]];
       const path: number[] = [];
-      for (let s = 0; s < SUB; s++) {
-        [x, y, fx, fy] = carStep(x, y, fx, fy, Math.trunc((gear * length) / SUB), steer);
+      for (let s = 0; s < sub; s++) {
+        // (the last step takes it to the move's end, whatever was rounded off)
+        const step = s < sub - 1 ? Math.trunc(length / sub) : length - (sub - 1) * Math.trunc(length / sub);
+        [x, y, fx, fy] = carStep(x, y, fx, fy, gear * step, steer);
         path.push(x, y, fx, fy);
       }
       paths.push(path);
       endBin.push(binOf(fx, fy));
     }
-    return { gear, steer, notch, length, paths, endBin };
+    return { gear, steer, notch, length, sub, paths, endBin };
   });
-  movesMade = { radius: VEHICLE.turnRadius, moves };
+  movesMade = { radius: VEHICLE.turnRadius, axle: VEHICLE.axleBack, moves };
   return moves;
 }
 

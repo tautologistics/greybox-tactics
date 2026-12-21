@@ -5,7 +5,7 @@
 
 import { EVENT_KINDS } from '#theme/content/events.ts';
 import { TRAFFIC_HABITS, VEHICLE } from '#theme/content/vehicles.ts';
-import { DRIVE_MARGIN, FINE_STEP, FOLLOW_MARGIN, bodyFits, bodyOff, carStep, planTurn } from './carTurn.ts';
+import { DRIVE_MARGIN, FINE_STEP, FOLLOW_MARGIN, LIVE_NODES, bodyFits, bodyOff, carStep, planTurn } from './carTurn.ts';
 import { ROAD_WIDTH, TILE, isRoad } from './map.ts';
 import { ONE, dist, isqrt, normalize } from './math.ts';
 import { nextInt } from './rng.ts';
@@ -270,14 +270,17 @@ export function blockedAhead(world: World, car: Vehicle, way: number[]): number 
     }
   }
   let out = 0;
+  // (nothing further than this from it can be in its way)
+  const near = VEHICLE.carAhead + VEHICLE.length;
   for (const otherCar of world.vehicles) {
-    if (otherCar === car) continue;
+    if (otherCar === car || Math.abs(otherCar.x - car.x) > near || Math.abs(otherCar.y - car.y) > near) continue;
     if (!inWay(poses, otherCar.x, otherCar.y, TRAFFIC_HABITS.carSide, VEHICLE.carAhead)) continue;
     if (otherCar.foot > 0) return 2;
     out = 1;
   }
   for (const unit of world.units) {
     if (unit.hp <= 0 || unit.ride || unit.layer || (car.ram >> unit.kind) & 1) continue;
+    if (Math.abs(unit.x - car.x) > near || Math.abs(unit.y - car.y) > near) continue;
     if (inWay(poses, unit.x, unit.y, TRAFFIC_HABITS.footSide, VEHICLE.footAhead)) return 2;
   }
   return out;
@@ -500,48 +503,105 @@ function turnStart(col: number, row: number, hin: number): [number, number] {
   return [far(col) + TURN_START, laneCentre(row, 3)];
 }
 
-/** Per map, each crossing turn's moves from its start (turnStart, facing the
- *  way in) onto the lane out, with a check over the tiles round it: the moves
- *  are worked out again when any of those tiles has changed (a car parked or
- *  wrecked there), so they are always what planTurn gives for the map as it is
- *  (a pure function of it: replays and saves stay in step). */
-const crossingPlans = new WeakMap<object, Map<string, { sig: number; plan: number[] | null }>>();
+/** Each crossing turn's moves from its start (turnStart, facing the way in)
+ *  onto the lane out, kept by everything planTurn reads in working them out:
+ *  the way in and out, where the start and the lane out sit, the car's size
+ *  and steering, and within PLAN_AROUND tiles of the start the road, the map's
+ *  edge and what blocks next to the road (further from the road nothing of the
+ *  car can reach). So every crossing alike (most of a city's are) shares one
+ *  set, a car parked or wrecked nearby makes a new one, and the moves are
+ *  always exactly what planTurn gives for the map as it is (replays and saves
+ *  stay in step, whatever this process worked out before). */
+const crossingPlans = new Map<string, number[] | null>();
+/** crossingPlans is emptied past this many sets. */
+const MOST_PLANS = 4096;
+/** How far round a turn's start (tiles) its moves can reach: planTurn's REACH
+ *  and half a car's length. */
+const PLAN_AROUND = 19;
+/** Per map, per crossing turn: the tiles round its start as they were when its
+ *  moves were last looked up, and those moves (checked tile by tile each time,
+ *  so a change anywhere there looks them up again). */
+const turnsSeen = new WeakMap<object, Map<string, { tiles: Uint8Array; plan: number[] | null }>>();
 
 export function crossingPlan(world: World, col: number, row: number, hin: number, hout: number): number[] | null {
   const [sx, sy] = turnStart(col, row, hin);
-  const sig = tilesSignature(world, sx, sy);
-  let cache = crossingPlans.get(world.map);
-  if (!cache) {
-    cache = new Map();
-    crossingPlans.set(world.map, cache);
+  const params = `${hin},${hout},${VEHICLE.turnRadius},${VEHICLE.axleBack},${VEHICLE.wheelBase},${VEHICLE.track},${VEHICLE.length},${VEHICLE.width}`;
+  let seen = turnsSeen.get(world.map);
+  if (!seen) {
+    seen = new Map();
+    turnsSeen.set(world.map, seen);
   }
-  // (and the car's size and steering: a change to any of them is a new plan)
-  const key = `${col},${row},${hin},${hout},${VEHICLE.turnRadius},${VEHICLE.axleBack},${VEHICLE.wheelBase},${VEHICLE.track},${VEHICLE.length},${VEHICLE.width}`;
-  const had = cache.get(key);
-  if (had && had.sig === sig) return had.plan;
+  const here = `${col},${row},${params}`;
+  const had = seen.get(here);
+  if (had && sameTiles(world, sx, sy, had.tiles)) return had.plan;
+  const tiles = tilesAround(world, sx, sy);
   const ox = HEADING_DX[hout] * ONE;
   const oy = HEADING_DY[hout] * ONE;
   const vert = (hout & 1) === 0;
   const px = vert ? laneCentre(col, hout) : col * BLOCK_MM + ROAD_MIDDLE_MM;
   const py = vert ? row * BLOCK_MM + ROAD_MIDDLE_MM : laneCentre(row, hout);
-  const plan = planTurn(world, sx, sy, HEADING_DX[hin] * ONE, HEADING_DY[hin] * ONE, ox, oy, px, py, true);
-  cache.set(key, { sig, plan });
+  const key = `${params},${sx % TILE},${sy % TILE},${px - sx},${py - sy},${placesKey(tiles)}`;
+  let plan = crossingPlans.get(key);
+  if (plan === undefined) {
+    plan = planTurn(world, sx, sy, HEADING_DX[hin] * ONE, HEADING_DY[hin] * ONE, ox, oy, px, py, true);
+    if (crossingPlans.size >= MOST_PLANS) crossingPlans.clear();
+    crossingPlans.set(key, plan);
+  }
+  seen.set(here, { tiles, plan });
   return plan;
 }
 
-/** A number standing for the open road and blocked tiles within 17 m of (x, y). */
-function tilesSignature(world: World, x: number, y: number): number {
+/** Each tile within PLAN_AROUND of (x, y), row by row: 0 off the map, 1 road,
+ *  2 road blocked, 3 off the road and blocked, 4 off the road and open. */
+function tileCode(world: World, xx: number, yy: number): number {
   const map = world.map;
+  if (xx < 0 || yy < 0 || xx >= map.w || yy >= map.h) return 0;
+  const road = isRoad(xx, yy, map);
+  const blocked = map.blocked[yy * map.w + xx];
+  return road ? (blocked ? 2 : 1) : blocked ? 3 : 4;
+}
+
+function tilesAround(world: World, x: number, y: number): Uint8Array {
   const tx = Math.floor(x / TILE);
   const ty = Math.floor(y / TILE);
-  let h = 0x811c9dc5;
-  for (let yy = ty - 17; yy <= ty + 17; yy++)
-    for (let xx = tx - 17; xx <= tx + 17; xx++) {
-      const inside = xx >= 0 && yy >= 0 && xx < map.w && yy < map.h;
-      const v = !inside ? 3 : (isRoad(xx, yy, map) ? 1 : 0) + (map.blocked[yy * map.w + xx] ? 2 : 0);
-      h = Math.imul(h ^ v, 0x01000193);
+  const side = 2 * PLAN_AROUND + 1;
+  const out = new Uint8Array(side * side);
+  for (let r = 0; r < side; r++) for (let c = 0; c < side; c++) out[r * side + c] = tileCode(world, tx - PLAN_AROUND + c, ty - PLAN_AROUND + r);
+  return out;
+}
+
+function sameTiles(world: World, x: number, y: number, tiles: Uint8Array): boolean {
+  const tx = Math.floor(x / TILE);
+  const ty = Math.floor(y / TILE);
+  const side = 2 * PLAN_AROUND + 1;
+  for (let r = 0; r < side; r++) for (let c = 0; c < side; c++) if (tiles[r * side + c] !== tileCode(world, tx - PLAN_AROUND + c, ty - PLAN_AROUND + r)) return false;
+  return true;
+}
+
+/** The tiles as the car's moves see them, one letter a tile: off the road,
+ *  only whether it blocks matters, and only next to the road (no part of the
+ *  car reaches further). */
+function placesKey(tiles: Uint8Array): string {
+  const side = 2 * PLAN_AROUND + 1;
+  let out = '';
+  for (let r = 0; r < side; r++)
+    for (let c = 0; c < side; c++) {
+      const v = tiles[r * side + c];
+      if (v !== 3) {
+        out += 'xrBb.'[v];
+        continue;
+      }
+      let nearRoad = false;
+      for (let dr = -1; dr <= 1 && !nearRoad; dr++)
+        for (let dc = -1; dc <= 1 && !nearRoad; dc++) {
+          const rr = r + dr;
+          const cc = c + dc;
+          const w = rr >= 0 && cc >= 0 && rr < side && cc < side ? tiles[rr * side + cc] : 0;
+          nearRoad = w === 1 || w === 2;
+        }
+      out += nearRoad ? 'b' : '.';
     }
-  return h;
+  return out;
 }
 
 /** The moves keep the whole car on open road from where it is now. */
@@ -705,7 +765,7 @@ function steerAndPace(world: World, car: Vehicle, ax: number, ay: number): numbe
           // it would roll on past their start while the wheel swings over)
           car.gear = car.gear || 1;
           return 0;
-        } else plan = planTurn(world, car.x, car.y, car.fx, car.fy, ox, oy, px, py, true, peopleNear(world, car));
+        } else plan = planTurn(world, car.x, car.y, car.fx, car.fy, ox, oy, px, py, true, peopleNear(world, car), LIVE_NODES);
         skipTo = j;
       }
     }
@@ -719,7 +779,7 @@ function steerAndPace(world: World, car: Vehicle, ax: number, ay: number): numbe
         return 0;
       }
       const [gx, gy, px, py] = routeWay(car, VEHICLE.look + ROUTE_WAY_PAST);
-      plan = planTurn(world, car.x, car.y, car.fx, car.fy, gx, gy, px, py, cos < -(ONE >> 2), peopleNear(world, car));
+      plan = planTurn(world, car.x, car.y, car.fx, car.fy, gx, gy, px, py, cos < -(ONE >> 2), peopleNear(world, car), LIVE_NODES);
     }
     if (plan && plan.length) {
       car.turnPlan = plan;

@@ -67,7 +67,9 @@ describe('city blocks', () => {
       }
       expect(off, `seed ${seed}`).toBe(0);
     }
-  });
+    // four busy cities of 125 s each: about 4 to 5 s apiece since cars steer
+    // and plan their corners and turns (2026-12-20), so more than the default
+  }, 120000);
 });
 
 describe('raised walkways', () => {
