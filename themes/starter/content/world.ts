@@ -46,11 +46,11 @@ export const STAIRS = { rise: 6, most: 16, step: 8 };
 export const LADDERS = {
   climbGap: 19,
   ladderPerMetre: 20,
-  escapePerMetre: 12,
+  escapePerMetre: 24,
   escapeFrom: 90,
   escapeWidth: 5,
   escapeLeast: 4,
-  turnTicks: 6,
+  turnTicks: 16,
   firstLow: 24,
   firstHigh: 40,
   storeyLow: 22,

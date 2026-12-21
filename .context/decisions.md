@@ -1316,3 +1316,6 @@ runs much worse).
 ## 2026-12-21 Nothing drawn in the plane of the raised ground's faces
 - Chris: stairs on the raised quarter still z-fought. Cause: building flights (stairs.ts addFlight) were boxes from street level 0 up, full tile width, so on the raised ground their sides lay in the plane of the terrain faces on those tiles' edges.
 - Fix: flight steps stand on the tile's ground (5 cm below) and are drawn SIDE_IN 3 cm in from the tile sides (about twice the depth precision at the farthest zoom). Terrain also keeps building tiles flat at their ground, draws no top under buildings and no face where a building wall of at least that height stands in front. Tests in terrain.test.ts (old code fails the flight one).
+
+## 2026-12-21 Fire escape climb at a brisk walk
+- Chris said yes to slowing it: LADDERS.escapePerMetre 12 -> 24 ticks a metre of rise (0.83 m/s up, ~1 m/s along the flight), turnTicks 6 -> 16 (0.8 s round onto the next flight, ~1 m/s). Climbs take about twice as long. Drop ladder unchanged (ladderPerMetre 20).

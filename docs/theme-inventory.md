@@ -229,7 +229,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 01-world | 518 | fixed | `LADDERS.escapeFrom` | - | A landing with no flight is climbed in place: a **ladder** to a roof under 9 m, a **fire escape** to one of 9 m or more ( | theme |
 | 01-world | 519 | fixed | `LADDERS` | - | Each fire escape is then laid out against the building, once roof bridges are placed (src/sim/mapEscapes.ts, layEscapes; all numbers | theme |
 | 01-world | 532 | fixed | `STAIRS.step` | - | A walker steps from one tile to the next on its level only if the floor changes by at most 0.8 m ( | theme |
-| 01-world | 536 | fixed | - | - | A fire escape takes its drop ladder at that rate, then for each flight 6 ticks to turn on the platform (`LADDERS.turnTicks`) and its rise (m) x `LA... | theme |
+| 01-world | 536 | fixed | - | - | A fire escape takes its drop ladder at that rate, then for each flight 16 ticks to turn on the platform (`LADDERS.turnTicks`, 0.8 s, about 1 m/s ro... | theme |
 | 01-world | 537 | fixed | `LADDERS.climbGap` | - | Someone else on the same climb, alive and not stood on a fire escape platform, is in the way of a unit going from one place on it to another if the... | theme |
 | 01-world | 553 | fixed | `BRIDGE_EVERY` | - | Number: floor(blocks / 20), at least 1 on a city of 9 or more blocks ( | theme |
 | 01-world | 554 | fixed | `WALK_MIN_WALL` | - | Candidate spots: on every street except the first on each axis, at every position along each block's stretch (kept 3 tiles from the crossings), the... | theme |

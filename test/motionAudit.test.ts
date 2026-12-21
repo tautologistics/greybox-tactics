@@ -281,9 +281,13 @@ describe('motion audit', () => {
     expect(escapeFrames.length).toBeGreaterThan(1000);
     expect(steepest).toBeLessThan(1.15);
     expect(hipJump).toBeLessThan(0.25);
-    // a little over now (2.6 s over four figures up and down); before
-    // 2026-12-21 three times as many spells, and two feet set 4 m off the floor
-    expect(time('escape', SHORT)).toBeLessThan(3);
+    // a little over now, four figures up and down at a brisk walk (Chris,
+    // 2026-12-21, yes to slowing the climb: at its old run, 2.6 s of legs
+    // short and 9.7 s of hips moving fast; before the footing fixes that day
+    // three times as many spells of legs short)
+    expect(time('escape', SHORT)).toBeLessThan(1);
+    expect(time('escape', JUMP)).toBeLessThan(2);
+    expect(time('escape', FLUNG)).toBeLessThan(2);
   });
   it('in the lab', () => {
     expect(time('lab', JUMP)).toBeLessThan(0.45);
