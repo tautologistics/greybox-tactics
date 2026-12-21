@@ -132,11 +132,22 @@ export function showPlace(): void {
 }
 
 export function sizeMinimap(): void {
+  // The minimap scales with the screen: about a quarter of its shorter side,
+  // 84 to 148 px (220 when set large, but never over a third of the shorter
+  // side), just under the top bar, its place name under it (Chris, 2026-12-21:
+  // on a phone "the mini map occludes some of the controls")
   const el = $<HTMLCanvasElement>('mini');
-  const small = window.innerWidth < 480;
-  el.classList.toggle('small', small);
-  el.classList.toggle('large', !small && settings.miniLarge);
-  const px = small ? 192 : settings.miniLarge ? 440 : 296;
+  const short = Math.min(window.innerWidth, window.innerHeight);
+  const size = Math.round(Math.max(84, Math.min(settings.miniLarge ? 220 : 148, short * (settings.miniLarge ? 0.33 : 0.24))));
+  el.classList.remove('small', 'large');
+  const top = Math.max(48, Math.round($('top').getBoundingClientRect().bottom) + 6);
+  el.style.width = el.style.height = `${size}px`;
+  el.style.top = `${top}px`;
+  const place = $('place');
+  place.style.top = `${top + size + 4}px`;
+  place.style.width = `${size}px`;
+  place.style.fontSize = size < 120 ? '10px' : '';
+  const px = Math.min(440, Math.round(size * Math.min(2, window.devicePixelRatio || 1)));
   if (el.width !== px) el.width = el.height = px;
 }
 

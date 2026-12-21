@@ -210,6 +210,11 @@ export function tapAt(x: number, y: number, add: boolean, radius: number): void 
   else if (pickedUnreachable) toast('No way up there');
 }
 
+/** A two-finger gesture is told apart (tilt or pan, pinch and twist) once a
+ *  finger has moved this far (px); a tilt turns this much a px (rad). */
+const TELL_PX = 14;
+const TILT_PER_PX = 0.008;
+
 export function multiState(): { mx: number; my: number; d: number; a: number } | null {
   const [a, b] = [...ptrs.values()];
   if (!a || !b) return null;
@@ -405,6 +410,9 @@ export function setupPointerInput(): void {
       game.mode = 'multi';
       game.follow = false;
       game.multiBase = multiState();
+      const [a, b] = [...ptrs.values()];
+      game.multiStart = game.multiBase && { ax: a.x, ay: a.y, bx: b.x, by: b.y, d: game.multiBase.d, a: game.multiBase.a };
+      game.multiKind = '';
     }
   });
   canvas.addEventListener('pointermove', (event) => {
@@ -505,6 +513,30 @@ export function setupPointerInput(): void {
       case 'multi': {
         const multi = multiState();
         if (!multi || !game.multiBase) break;
+        // Two fingers dragged up or down together tilt the camera (Chris,
+        // 2026-12-21: "a double touch up and down should be able to change the
+        // camera angle"); anything else pans, pinches and twists. The kind is
+        // told once the fingers have moved TELL_PX, and kept to the end.
+        if (!game.multiKind && game.multiStart) {
+          const s = game.multiStart;
+          const [a, b] = [...ptrs.values()];
+          const [adx, ady, bdx, bdy] = [a.x - s.ax, a.y - s.ay, b.x - s.bx, b.y - s.by];
+          if (Math.max(Math.hypot(adx, ady), Math.hypot(bdx, bdy)) < TELL_PX) break;
+          let da0 = multi.a - s.a;
+          if (da0 > Math.PI) da0 -= Math.PI * 2;
+          if (da0 < -Math.PI) da0 += Math.PI * 2;
+          const upDown = (dx: number, dy: number): boolean => Math.abs(dy) > 1.5 * Math.abs(dx);
+          const together = ady * bdy > 0 && upDown(adx, ady) && upDown(bdx, bdy);
+          const steady = Math.abs(multi.d - s.d) < 0.15 * s.d && Math.abs(da0) < 0.15;
+          game.multiKind = together && steady ? 'tilt' : 'free';
+          // (a free gesture takes in what it moved while being told)
+          if (game.multiKind === 'free') game.multiBase = { mx: (s.ax + s.bx) / 2, my: (s.ay + s.by) / 2, d: s.d, a: s.a };
+        }
+        if (game.multiKind === 'tilt') {
+          rig.tilt(-(multi.my - game.multiBase.my) * TILT_PER_PX, true);
+          game.multiBase = multi;
+          break;
+        }
         rig.panScreen(game.multiBase.mx, game.multiBase.my, multi.mx, multi.my);
         rig.zoomAt(multi.mx, multi.my, game.multiBase.d / multi.d, true);
         let da = multi.a - game.multiBase.a;

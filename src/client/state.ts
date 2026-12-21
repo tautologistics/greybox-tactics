@@ -100,6 +100,11 @@ export const game = {
   orderPoint: null as [number, number, number] | null,
   orderQueue: false as boolean,
   multiBase: null as { mx: number; my: number; d: number; a: number } | null,
+  /** A two-finger gesture: where it started (the fingers and multiState) and,
+   *  once told apart, which kind it is ('tilt': both dragged up or down
+   *  together; 'free': pan, pinch and twist). */
+  multiStart: null as { ax: number; ay: number; bx: number; by: number; d: number; a: number } | null,
+  multiKind: '' as '' | 'tilt' | 'free',
   panSamples: [] as { t: number; dx: number; dz: number }[],
   lastTap: { t: 0, id: -1 as number | null } as { t: number; id: number | null; },
   /** The last plain move order (when, and where in metres), so a second one on the spot is a double-click. */

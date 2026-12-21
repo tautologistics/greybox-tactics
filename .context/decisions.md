@@ -1288,3 +1288,8 @@ runs much worse).
 - Camera corner (bottom left) folded by default; saved settings fold it once (foldBlDefault2).
 - V1-V3 buttons removed (Chris couldn't re-save with a tap and said they aren't needed); F2-F4 keys stay.
 - Same day, Chris on the first cut: one wrapping row made the layout jump. Now each group is its own row up the side; options slide out to the left (max-width transition) on that row, scrolling sideways if narrow. Choice groups fold on a pick; Move and Tactics (separate actions) stay open until their button is tapped again; no fold on a tap elsewhere; several may be open.
+
+## 2026-12-21 Phone: top bar overflow menu, minimap scaling, two-finger tilt
+- Chris's phone screenshot: both top-bar halves wrapped, the second lines under the minimap and stats; no gear reachable. Now the halves never wrap; topBar.ts moves the least needed items (slider, clock, Rec, quarter speed, ?, Squad, Back, view picker, gear) into a ⋯ menu one by one until the bar fits, re-checked on resize and every 0.5 s. General: any future item is fitted the same way by adding it to SPARE.
+- Minimap: a quarter of the shorter screen side (84 to 148 px; large a third, up to 220), placed under the top bar's measured bottom.
+- Two fingers dragged up or down together tilt (told after 14 px: both mostly vertical, same way, gap and angle steady); anything else stays pan, pinch and twist.
