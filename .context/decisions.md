@@ -1302,3 +1302,7 @@ runs much worse).
 ## 2026-12-21 Squad chips on one row; no coplanar surfaces on the raised quarter
 - Bottom-right room is measured (screen right edge to the camera pad's laid-out right edge, corners.ts --brRoom), not a fixed 190/172 px margin; squad row nowrap, scrolls sideways as a last resort. Chris: four chips sat above All, wasting height.
 - Z-fighting on the raised quarter's walls: the fog's copy of the terrain was lifted 0.015 m, which leaves vertical faces coplanar. Rule: overlays draw over their surface with a depth bias (ground.ts drawOver: polygonOffset), not a positional lift. Also terrain top triangles lying flat at street level are not emitted, so they never share the street plane.
+
+## 2026-12-21 Armed tools own the one-finger drag (armedPress)
+- Chris: dragging a grenade's aim on a phone panned the map. Audit of drag tools: box, guard/patrol ring, timed charge, tripwire, proximity mine already took the drag; thrown grenades (frag, smoke, flash, sticky...) did not (touch: pan; mouse: box select).
+- One rule in pointerInput.ts armedPress for mouse and touch: an armed drag-set tool owns press+drag; new mode 'aim' follows the pointer and throws at release; a mine pressed where it can't go falls back to aim. Tap tools (route points, hold point) still leave drag to the camera. Smoke test: touch drag with smoke armed throws and does not pan.

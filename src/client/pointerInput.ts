@@ -210,6 +210,33 @@ export function tapAt(x: number, y: number, add: boolean, radius: number): void 
   else if (pickedUnreachable) toast('No way up there');
 }
 
+/**
+ * What a press does while a tool is armed (Chris, 2026-12-21: dragging a
+ * grenade's aim on a phone panned the map instead). One rule for every tool,
+ * mouse and touch alike: while a tool that is aimed or sized by dragging is
+ * armed, the press and drag belong to the tool, never to the camera; the camera
+ * is still moved with two fingers (or the mouse's other buttons and keys).
+ * - Box: the drag is the box.
+ * - Guard or patrol: the press is the centre, the drag the ring.
+ * - Timed charge, tripwire or proximity mine: the press is the spot, the drag its
+ *   timer, line or ring; a mine pressed where it can't go is aimed like a throw.
+ * - Any other throw: the drag aims it (the arc follows), and it goes where it is
+ *   released.
+ * Tools placed by single taps (a route's points, a hold point) leave the drag
+ * to the camera, as nothing about them is set by dragging.
+ * Returns null when no such tool is armed.
+ */
+function armedPress(x: number, y: number): Mode | null {
+  if (game.boxArmed) return 'box';
+  if (game.dutyArmed) return beginDutyDrag(x, y);
+  if (!game.throwArmed || !selected.size) return null;
+  if (game.throwArmed === TIMED_ARMED || game.throwArmed === TRIP_ARMED) {
+    const mode = beginTimerDrag(x, y);
+    if (mode === 'timer') return mode;
+  }
+  return 'aim';
+}
+
 /** A two-finger gesture is told apart (tilt or pan, pinch and twist) once a
  *  finger has moved this far (px); a tilt turns this much a px (rad). */
 const TELL_PX = 14;
@@ -259,6 +286,10 @@ export function finishPointer(event: PointerEvent, cancelled: boolean): void {
     switch (game.mode) {
       case 'tap':
         tapAt(pointer.x, pointer.y, event.shiftKey || event.ctrlKey || event.metaKey, touch ? PICK_PX.touch : PICK_PX.mouse);
+        break;
+      case 'aim':
+        // the throw goes where the drag was let go
+        tapAt(pointer.x, pointer.y, false, touch ? PICK_PX.touch : PICK_PX.mouse);
         break;
       case 'duty': {
         const dutyDrag = game.dutyDrag;
@@ -332,7 +363,7 @@ export function setupPointerInput(): void {
     const pointer: Ptr = { x: event.clientX, y: event.clientY, x0: event.clientX, y0: event.clientY, t0: performance.now(), type: event.pointerType };
     ptrs.set(event.pointerId, pointer);
     rig.vx = rig.vz = 0;
-    if (event.pointerType !== 'mouse' && game.throwArmed) game.aimTouch = { x: event.clientX, y: event.clientY };
+    if (event.pointerType !== 'mouse' && game.throwArmed && ptrs.size === 1) game.aimTouch = { x: event.clientX, y: event.clientY };
 
     if (event.pointerType === 'mouse') {
       game.boxAdd = event.shiftKey;
@@ -352,7 +383,11 @@ export function setupPointerInput(): void {
         game.spacePanned = game.spaceHeld;
         canvas.style.cursor = 'grabbing';
       } else if (event.button === 0 && event.altKey) game.mode = 'orbit';
-      else if (event.button === 0) game.mode = game.boxArmed ? 'box' : game.dutyArmed ? beginDutyDrag(pointer.x0, pointer.y0) : (game.throwArmed === TIMED_ARMED || game.throwArmed === TRIP_ARMED) && selected.size ? beginTimerDrag(pointer.x0, pointer.y0) : 'tap';
+      else if (event.button === 0) {
+        const armed = armedPress(pointer.x0, pointer.y0);
+        if (armed === 'box') game.boxAdd = event.shiftKey;
+        game.mode = armed ?? 'tap';
+      }
       // press and hold the left button still, with agents selected and not on an agent:
       // the press becomes the destination and dragging sets the facing and spread, as on touch
       clearTimeout(game.longTimer);
@@ -371,21 +406,12 @@ export function setupPointerInput(): void {
 
     // touch / pen
     if (ptrs.size === 1) {
-      if (game.boxArmed) {
-        game.mode = 'box';
-        game.boxAdd = false;
+      // an armed tool takes the press and drag (no long press, no pan): see armedPress
+      const armed = armedPress(pointer.x0, pointer.y0);
+      if (armed) {
+        if (armed === 'box') game.boxAdd = false;
+        game.mode = armed;
         return;
-      }
-      if (game.dutyArmed) {
-        // no long press while an order waits: the press sets the centre, the drag the ring
-        game.mode = beginDutyDrag(pointer.x0, pointer.y0);
-        return;
-      }
-      if ((game.throwArmed === TIMED_ARMED || game.throwArmed === TRIP_ARMED) && selected.size) {
-        // the same for a timed charge or a tripwire mine: the press is the spot, the drag its
-        // timer or how far its line reaches
-        game.mode = beginTimerDrag(pointer.x0, pointer.y0);
-        if (game.mode === 'timer') return;
       }
       game.mode = 'tap';
       clearTimeout(game.longTimer);
@@ -479,6 +505,9 @@ export function setupPointerInput(): void {
           }
           modeTag.style.display = 'block';
         }
+        break;
+      case 'aim':
+        // the aim follows the pointer (loop.ts draws the arc to aimTouch or the mouse)
         break;
       case 'tap':
         if (moved > (touch ? 10 : 5)) {

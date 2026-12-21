@@ -11,7 +11,7 @@ import { ACTORS } from './tuning.ts';
 /** Camera bookmarks for this city (F2-F4 jump, Shift+F2-F4 save). */
 export type View = { x: number; z: number; yaw: number; pitch: number; dist: number };
 
-export type Mode = 'none' | 'tap' | 'pan' | 'orbit' | 'box' | 'facing' | 'multi' | 'rightPending' | 'duty' | 'timer';
+export type Mode = 'none' | 'tap' | 'pan' | 'orbit' | 'box' | 'facing' | 'multi' | 'rightPending' | 'duty' | 'timer' | 'aim';
 
 export interface Ptr {
   x: number;

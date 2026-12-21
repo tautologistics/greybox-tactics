@@ -794,6 +794,18 @@ if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stan
   const flashLabel = flash.textContent;
   console.log(JSON.stringify({ grenades: { plainArms, fragArmed, smokeArmed, flashArmed, spent, label, flashLabel } }));
   if (plainArms || !fragArmed || !smokeArmed || !flashArmed || !spent || !/^Frag \d+$/.test(label) || !/^Flash \d+$/.test(flashLabel)) errors.push('grenade keys or buttons did not arm and fire');
+  // on touch, a drag with a grenade armed aims it and throws it where let go: it never pans
+  key('0', 'Digit0');
+  key('C', 'KeyC', { shift: true });
+  const rig = w.graybox.rig;
+  const before = [rig.target.x, rig.target.z];
+  const t = { type: 'touch', id: 7 };
+  ptr('pointerdown', canvas, 600, 360, t);
+  for (let i = 1; i <= 6; i++) ptr('pointermove', canvas, 600 + i * 15, 360 + i * 5, t);
+  ptr('pointerup', canvas, 690, 390, t);
+  const aim = { thrown: !smoke.classList.contains('on'), panned: rig.target.x !== before[0] || rig.target.z !== before[1] };
+  console.log(JSON.stringify({ touchAim: aim }));
+  if (!aim.thrown || aim.panned) errors.push('touch drag with a grenade armed: ' + JSON.stringify(aim));
 }
 // pick-up list: tapping guns on the ground lists everything at that spot; tapping one
 // sends an agent for it, and Pick up all sends one agent for everything that fits

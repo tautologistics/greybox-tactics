@@ -624,11 +624,13 @@ One camera rig: a point on the ground it looks at, a turn (yaw), a tilt (pitch) 
 All **hard-coded** in src/client/camera.ts (`PITCH_MIN`, `PITCH_MAX`, `PITCH_ISO`, `DIST_MIN`, `DIST_MAX`, constructor). A new city moves the look-at point to the start point and keeps turn, tilt and distance.
 
 Pan:
-- Touch: one finger drag (after 10 px). Released while moving, it glides: speed from the last 80 ms, capped at 4 x distance per second, decaying by e^(-5t), stopping under 0.2 m/s.
+- Touch: one finger drag (after 10 px), unless a tool set by dragging is armed (below). Released while moving, it glides: speed from the last 80 ms, capped at 4 x distance per second, decaying by e^(-5t), stopping under 0.2 m/s.
 - Two fingers: pan, pinch zoom and twist rotate at once, around the fingers' midpoint. Or, dragged up or down together (both mostly up-and-down, the same way, the gap between them and its angle changing by less than 15% and 0.15 rad), tilt: 0.008 rad a pixel of the midpoint's movement, up to look more from above. The kind is told once a finger has moved 14 px, and kept to the end of the gesture (**hard-coded** `TELL_PX`, `TILT_PER_PX`, src/client/pointerInput.ts). Why (2026-12-21): Chris, "a double touch up and down should be able to change the camera angle"; until then tilting by touch took the camera puck in the folded bottom-left corner.
 - Mouse: middle drag; Space held + left drag; Cmd + left drag; Ctrl + left drag with nobody selected; right drag with nobody selected.
 - Keyboard: W A S D / arrows at 1.1 x distance metres per second, screen-relative.
 - Edge scrolling (setting).
+
+An armed tool takes the press and drag, mouse and touch alike, and never pans; the camera still moves with two fingers, the keys and the mouse's other buttons (src/client/pointerInput.ts, `armedPress`): Box, the drag is the box; Guard or Patrol, the press is the centre and the drag the ring; a timed charge, tripwire or proximity mine, the press is the spot and the drag its timer, line or ring (a mine pressed where it can't go is aimed like a throw); any other grenade, the drag aims it, the arc following the finger or pointer, and it is thrown where it is let go. Tools placed by single taps (a route's points, a hold point) leave the drag to the camera. Why (2026-12-21): Chris, on a phone, "when I went to drag or move it to the like where I wanted to target, it instead engaged the move map instead ... are there any other interactions that also have a requirement to be able to click and drag ... that will have the same issue": a thrown grenade was the only drag tool left out (with the mouse, its drag drew a selection box).
 - Wheel with the trackpad-pan setting.
 - Any pan turns Follow off.
 
