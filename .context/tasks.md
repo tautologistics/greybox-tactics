@@ -232,3 +232,7 @@ follow-ups; more mission types.
 - Done 2026-12-20: front-wheel steering for every car (see decisions, Front-wheel steering for every car).
 - Still open: corners at the map's edge (no road beyond) are tight enough that most cars take them in two or three goes; inner crossings are one sweep. Rounded curb corners would let them sweep; game corners stay square for now (Chris, 2026-12-16).
 - Still open: turning round in a street takes some 10 to 15 s (five or six moves at 1.6 m/s back); real but slow for fleeing traffic. Shorter, wider-lock moves or a faster back-up speed would shorten it.
+
+## Saved views (Chris, 2026-12-21, "a future interaction or UX improvement")
+- The V1-V3 buttons are dropped for now (F2-F4 keys stay). Later: a way to save, overwrite and clear camera views, and quickly jump to saved or preset views for a map ("set viewport like macros or jumps"). His point on the old buttons: "there needs to be a mechanism to set them or unset them or set them to a new view."
+- Not started; nothing decided.
