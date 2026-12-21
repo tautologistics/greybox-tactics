@@ -8,7 +8,7 @@
 import type { Command, Drop, Formation, World } from '../sim/index.ts';
 import { ACTORS } from './tuning.ts';
 
-/** Camera bookmarks for this city: V1-V3 (F2-F4 jump, Shift+F2-F4 save). */
+/** Camera bookmarks for this city (F2-F4 jump, Shift+F2-F4 save). */
 export type View = { x: number; z: number; yaw: number; pitch: number; dist: number };
 
 export type Mode = 'none' | 'tap' | 'pan' | 'orbit' | 'box' | 'facing' | 'multi' | 'rightPending' | 'duty' | 'timer';

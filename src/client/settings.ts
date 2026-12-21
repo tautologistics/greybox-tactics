@@ -77,6 +77,8 @@ export interface Settings {
   tracerEvery: number;
   /** Set once saved settings have moved to tracers on every round (Dec 2026). */
   tracerDefault2: boolean;
+  /** Set once the camera corner has been folded by default (Dec 2026). */
+  foldBlDefault2: boolean;
   /** Screen corners whose controls are folded away (corners.ts): tl, tr, bl, br. */
   folded: string[];
 }
@@ -122,10 +124,11 @@ export const DEFAULTS: Settings = {
   squad: defaultSquad(),
   seed: 1,
   level: 1,
-  folded: [],
+  folded: ['bl'],
   tracers: true,
   tracerEvery: 1,
   tracerDefault2: true,
+  foldBlDefault2: true,
 };
 
 export const KEY = 'graybox-tactics.settings.v1';
@@ -146,6 +149,13 @@ export function loadSettings(): Settings {
         got.tracers = true;
         got.tracerEvery = 1;
         got.tracerDefault2 = true;
+      }
+      // the camera corner starts folded (Chris, 2026-12-21: "by default, I think
+      // the bottom left controls should be collapsed"): settings saved before
+      // then fold it once
+      if (!got.foldBlDefault2) {
+        got.folded = Array.isArray(got.folded) ? [...new Set([...got.folded, 'bl'])] : ['bl'];
+        got.foldBlDefault2 = true;
       }
       return { ...DEFAULTS, ...got };
     }

@@ -73,9 +73,6 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
 #mini.small + #place { top: calc(156px + var(--sat)); width: 96px; font-size: 10px; }
 #mini.large + #place { top: calc(280px + var(--sat)); width: 220px; }
 #camPad { left: calc(10px + var(--sal)); bottom: calc(10px + var(--sab)); display: grid; grid-template-columns: auto auto auto auto; gap: 6px; align-items: end; }
-#viewBtns { display: flex; flex-direction: column; gap: 6px; }
-#viewBtns button { min-width: 36px; padding: 0 4px; font-size: 12px; color: var(--mut); border-style: dashed; }
-#viewBtns button.set { color: inherit; border-style: solid; }
 #puck { width: 104px; height: 104px; border-radius: 50%; background: var(--bg); border: 1px solid var(--line); position: relative; touch-action: none; cursor: grab; }
 #puck::before { content: ""; position: absolute; inset: 16px; border-radius: 50%; border: 1px dashed var(--line); }
 #puckDot { position: absolute; width: 22px; height: 22px; border-radius: 50%; background: var(--acc); left: 41px; top: 41px; box-shadow: 0 0 0 3px rgba(31,182,255,.25); pointer-events: none; }
@@ -177,6 +174,18 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
 .fold { min-width: 30px; width: 30px; padding: 0; color: var(--mut); border-style: dashed; font-size: 14px; }
 .fold.note { border: 2px solid #ff8a2a; color: #ffd0a8; }
 #brRow { flex-wrap: nowrap; align-items: flex-end; }
+/* order groups (orderGroups.ts): each row of related orders folds to one button
+   showing what is chosen; a tap opens it, a choice folds it again */
+#groups { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.grp { display: flex; gap: 6px; align-items: flex-start; justify-content: flex-end; }
+.grp.open { flex-basis: 100%; }
+.grp > .gopts { display: none; flex-direction: column; gap: 6px; align-items: flex-end; }
+.grp.open > .gopts { display: flex; }
+.grp .gsum { white-space: nowrap; }
+.grp .gsum::after { content: ' ▾'; color: var(--mut); font-size: 11px; }
+.grp.open .gsum::after { content: ' ▸'; }
+.grp .gsum svg { width: 26px; height: 18px; display: inline-block; vertical-align: middle; }
+.grp .gsum.hot { background: rgba(255, 60, 60, 0.55); border-color: #ff5a5a; color: #fff; }
 #brRow > #squadRow { flex: 0 1 auto; min-width: 0; }
 body.fold-tl #speedRow > :not(#foldTL), body.fold-tl #objective, body.fold-tl #range, body.fold-tl #stats,
 body.fold-tr #top > .row:last-child > :not(#foldTR):not(#viewPick),
@@ -251,11 +260,6 @@ body.fold-tl #foldTL, body.fold-tr #foldTR, body.fold-bl #foldBL, body.fold-br #
     <button id="isoBtn" title="Isometric view">Iso</button>
     <button id="northBtn" title="Face north">N</button>
   </div>
-  <div id="viewBtns">
-    <button class="viewBtn" data-v="0" title="View 1: tap to save the view here, then tap to come back to it; hold (or Shift+click) to save again (F2, Shift+F2)">V1</button>
-    <button class="viewBtn" data-v="1" title="View 2 (F3, Shift+F3)">V2</button>
-    <button class="viewBtn" data-v="2" title="View 3 (F4, Shift+F4)">V3</button>
-  </div>
 </div>
 
 <div id="orders" class="hud">
@@ -292,12 +296,10 @@ body.fold-tl #foldTL, body.fold-tr #foldTR, body.fold-bl #foldBL, body.fold-br #
     <button id="guardBtn" title="Guard: next tap marks a post (press and drag to size the ring). Selected agents hold it and fight anything that comes inside the ring, then go back (Y twice)">Guard</button>
     <button id="patrolBtn" title="Patrol: next tap marks a centre (press and drag to size the ring). Selected agents keep walking a ring round it (Y three times)">Patrol</button>
   </div>
-  <div class="row" id="throwRow">
+  <div class="row" id="explRow">
     <button id="fragBtn" title="Frag grenade: next tap marks where it goes. The selected agent nearest the spot throws one (up to 22 m; it sails over crates and cars but not buildings). It bounces and rolls on a little, then goes off a second after it stops and hurts everyone within 5 m who isn't behind something solid, your agents too; people near it run when it lands (Shift+X)">Frag</button>
     <button id="smokeBtn" title="Smoke grenade: next tap marks where it goes. The selected agent nearest the spot throws one; a 4.5 m cloud spreads there that nobody can see or shoot through, into or out of, for about 22 s (Shift+C)">Smoke</button>
     <button id="flashBtn" title="Flashbang: next tap marks where it goes. The selected agent nearest the spot throws one; it goes off a moment and a half after it stops rolling and dazes everyone within 9 m with a clear line to it, your agents too, for up to 4 s: they can't aim or throw and stay pinned (Shift+V)">Flash</button>
-  </div>
-  <div class="row" id="chargeRow">
     <button id="stickyBtn" title="Sticky bomb: next tap marks where it goes (tap a gang member to aim at them). The selected agent nearest the spot throws one, like a frag but with no bounce or roll: it sticks to anyone within about a metre of where it comes down, or to a car it hits, goes where they go, and explodes as a frag two and a half seconds after it hits (Shift+Z)">Sticky</button>
     <button id="timerBtn" title="Timed charge: next tap marks where to plant it. The selected agent nearest the spot with a charge walks there and takes 2 s to set it (no firing meanwhile; moving them off it calls it off). It goes off 10 s later: a bigger blast than a frag, hurting everyone within 7 m with nobody warned (Shift+B)">Timer</button>
     <button id="remoteBtn" title="Remote charge: planted like a timed charge, but it waits until you press Detonate (Shift+N)">Remote</button>
@@ -457,7 +459,7 @@ body.fold-tl #foldTL, body.fold-tr #foldTR, body.fold-bl #foldBL, body.fold-br #
       <tr><td>K</td><td>Cycle stance: covert, engage, pursue</td></tr>
       <tr><td>Space (tap) / L</td><td>Focus / follow selection. Hold Space and drag to pan.</td></tr>
       <tr><td>J / Backspace</td><td>Jump to newest alert / back to previous view</td></tr>
-      <tr><td>V1 V2 V3 / F2 F3 F4</td><td>Camera bookmarks: tap an empty one to save the view, tap it again later to come back; hold it (or Shift+click, Shift+F2-F4) to save over it. They last for this city.</td></tr>
+      <tr><td>F2 F3 F4</td><td>Camera bookmarks: press an empty one to save the view, press it again later to come back; Shift+F2-F4 saves over it. They last for this city.</td></tr>
       <tr><td>N</td><td>Test: make an event under the mouse (gunfire, explosion, alarm, siren, hit by a car, car fire in turn)</td></tr>
       <tr><td>P , .</td><td>Pause, slower, faster. Orders work while paused, and every agent's route, waypoints and destination show then (not only the selection's), so you can line up a plan before carrying on.</td></tr>
       <tr><td>O</td><td>Toggle orthographic camera</td></tr>

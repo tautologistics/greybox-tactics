@@ -46,7 +46,6 @@ export function newWorld(seed: number): void {
   rig.target.z = rig.current.z = sz;
   history.length = 0;
   game.views = [null, null, null];
-  document.querySelectorAll('.viewBtn').forEach((button) => button.classList.remove('set'));
   subgroup.clear();
   selected.clear();
   for (const agent of agents(game.world)) selected.add(agent.id);

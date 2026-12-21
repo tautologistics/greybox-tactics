@@ -221,6 +221,9 @@ key('p', 'KeyP');
 {
   const body = w.document.body;
   const out = {};
+  // the camera corner starts folded (2026-12-21)
+  if (!body.classList.contains('fold-bl')) errors.push('the bottom-left camera corner should start folded');
+  w.document.getElementById('foldBL').click();
   for (const c of ['tl', 'tr', 'bl', 'br']) {
     const b = w.document.getElementById('fold' + c.toUpperCase());
     b.click();
@@ -235,6 +238,19 @@ key('p', 'KeyP');
     if (!out[c]) errors.push('corner fold ' + c + ' did not fold and unfold');
   }
   console.log(JSON.stringify({ folds: out }));
+}
+// order groups: each row folds to one button; a tap opens it, a pick folds it and shows the pick
+{
+  const groups = w.document.querySelectorAll('#groups .grp');
+  const stance = [...groups].find((g) => g.querySelector('[data-stance]'));
+  const sum = stance?.querySelector('.gsum');
+  sum?.click();
+  const opened = stance?.classList.contains('open');
+  stance?.querySelector('[data-stance="1"]').click();
+  await sleep(200);
+  const og = { groups: groups.length, opened, closed: !stance?.classList.contains('open'), label: sum?.textContent };
+  if (og.groups !== 7 || !og.opened || !og.closed || og.label !== 'Engage') errors.push('order groups: ' + JSON.stringify(og));
+  console.log(JSON.stringify({ orderGroups: og }));
 }
 // all buttons
 for (const b of w.document.querySelectorAll('button')) { if (b.id === 'replayBtn' || b.id === 'muteBtn' || b.classList.contains('presetBtn')) continue; b.click(); }
@@ -357,13 +373,16 @@ key('n', 'KeyN');
   ptr('pointerup', chips[1], 500, 380, { id: 40 });
   chips[1].click();
   const sent = w.graybox.world.log.slice(before).filter((c) => c.t === 'move' || c.t === 'attack' || c.t === 'enter' || c.t === 'pickup');
-  // camera bookmarks: tap V1 saves, pan away, tap V1 comes back
-  const v1 = w.document.querySelector('.viewBtn');
-  v1.click();
+  // camera bookmarks (keys only since 2026-12-21): F2 saves, pan away, F2 comes back
+  const f2 = () => {
+    w.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'F2', code: 'F2', bubbles: true }));
+    w.dispatchEvent(new w.KeyboardEvent('keyup', { key: 'F2', code: 'F2', bubbles: true }));
+  };
+  f2();
   const saved = w.graybox.rig.target.x;
   w.graybox.rig.target.x += 20;
-  v1.click();
-  viewBack = [v1.classList.contains('set'), Math.abs(w.graybox.rig.target.x - saved) < 0.01];
+  f2();
+  viewBack = [!w.document.querySelector('.viewBtn'), Math.abs(w.graybox.rig.target.x - saved) < 0.01];
   chipDragged = [sent.length, sent[0]?.ids?.join() === chips[1].dataset.id, w.graybox.selected.size === keep, !w.document.querySelector('.chipGhost')];
 }
 await sleep(200);
@@ -633,7 +652,7 @@ if (w.document.getElementById('sFog').value !== 'explored') errors.push('fog of 
 if (st.badges && !st.stems) errors.push('agent numbers float with no line down to their agent');
 if (!st.wanted) errors.push('WANTED button did not show for a wanted agent');
 if (st.subgroupSel !== 2) errors.push('tapping an agent in a subgroup did not select the pair');
-if (st.views.join() !== 'true,true') errors.push(`camera bookmark V1 did not save and come back: ${st.views}`);
+if (st.views.join() !== 'true,true') errors.push(`camera bookmark F2 did not save and come back (or the V1 buttons are back): ${st.views}`);
 if (st.chipDrag.join() !== '1,true,true,true') errors.push(`dragging an agent's button onto the map misbehaved: ${st.chipDrag}`);
 if (st.groupBar.join() !== '1,2,1,2') errors.push(`subgroup bar or Alt keys misbehaved: ${st.groupBar}`);
 if (st.pickupCmds < 1) errors.push('pickup order was not issued');

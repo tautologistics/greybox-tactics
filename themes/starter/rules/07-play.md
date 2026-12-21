@@ -675,7 +675,7 @@ Follow: the Follow button or L toggles it (only switches on with a selection). E
 
 Back: the ↩ button or Backspace returns to the last saved view in the history (position, turn, tilt, distance). The history keeps 20 views; a jump within 2 m of the last saved one adds nothing. "No earlier view" when empty. A new city clears it.
 
-View bookmarks V1, V2, V3 (beside the camera buttons): tapping an empty one saves the current view; tapping a saved one goes there (undoable with Back); holding it 450 ms or Shift+click saves over it; F2 to F4 go, Shift+F2 to F4 save. Saved buttons show solid. They last for the current city only.
+View bookmarks (keyboard only): F2 to F4 go to a saved view (undoable with Back), or save the current view where none is saved yet; Shift+F2 to F4 save over one. They last for the current city only. Their on-screen buttons V1 to V3 went on 2026-12-21: Chris tapped one, could not save it again (that took a long press or Shift+click) and said "I don't think they're needed".
 
 Orthographic: O or the setting. The orthographic view's size follows the distance, so zoom works the same.
 
@@ -774,7 +774,7 @@ Code: src/client/status.ts (toast, updateWanted, updateAware, updateZone, neares
 Each screen corner's cluster of controls has a fold button at its outer end, a dashed square with a corner arrow (src/client/corners.ts):
 - Top left, first in the top bar: folds the pause, speed, sound and clock row, the mission objective, the testing ground panel and the stats readout.
 - Top right, last in the top bar: folds the status buttons (zone, AWARE, WANTED, !), ↩ Back, Squad, ? and ⚙. The view picker and the minimap with its place name stay (Chris, 2026-12-15: "the drop-down view selector ... should not be part of the collapsible control cluster. Neither should the minimap.").
-- Bottom left, at the left of the camera pad: folds the camera puck, zoom and view buttons and the saved views.
+- Bottom left, at the left of the camera pad: folds the camera puck and the zoom and view buttons. Folded by default (Chris, 2026-12-21: "by default, I think the bottom left controls should be collapsed altogether"); settings saved before then are folded there once.
 - Bottom right, at the right of the bottom row: folds every orders row and the squad chips.
 
 A tap folds the corner, leaving only its button (now solid, its arrow turned outward); another tap brings the controls back. Which corners are folded is saved with the settings, so they stay folded on the next visit. Keys, mouse and touch on the view work the same while folded; only the buttons are hidden. While the top-right corner is folded, its button turns orange whenever one of its status buttons (zone, AWARE, WANTED) is showing or the alert count is red, so that news isn't missed.
@@ -782,6 +782,24 @@ A tap folds the corner, leaving only its button (now solid, its arrow turned out
 Why (decisions.md, 2026-12-15 "Corner folds"): Chris: "the view is so cluttered on a mobile device that I almost can't see the screen or interact because of all the buttons and controls ... each quadrant, the four corners have buttons that expand and collapse all of the controls clustered in that corner".
 
 Code: src/client/corners.ts; src/client/index.html (the fold buttons and the fold-tl, fold-tr, fold-bl, fold-br styles).
+
+### Order groups
+
+In the bottom-right corner each row of related orders folds to one button (src/client/orderGroups.ts). Folded, they sit side by side, wrapping, above the squad chips:
+
+| Button | Holds | Shows when folded |
+|---|---|---|
+| Move | Focus, Follow, Box, Route, ⏸ pt, Stop, Hold, Exit car | "Move", or the first of them that is on (Follow, Box, Route, ⏸ pt, Release while held), lit |
+| Tactics | Cover, Advance, Fall back, Flank | "Tactics" |
+| Stance | Covert, Engage, Pursue | the selection's stance ("Stance" when it is mixed) |
+| Nerve | Cautious, Careful, Steady, Bold, Reckless | the selection's nerve ("Nerve" when mixed) |
+| Orders | Fire here, Guard, Patrol | "Orders", or the one waiting for its tap, lit |
+| Explosives | Frag, Smoke, Flash, Sticky, Timer, Remote, Mine, Detonate (last) | "Explosives", or the one waiting for its tap, lit; red while any remote charge is down to detonate |
+| Formation | the formations; Spacing, Together, Walking or Running | the formation chosen |
+
+A tap on a group's button opens its row to the left of it (one group at a time, on a line of its own); picking from it folds it again, except Spacing, Together and Walking/Running, which leave it open to be tapped again. A tap on the group's button again, or anywhere outside the groups, folds it. Keyboard shortcuts work whatever is folded.
+
+Why (2026-12-21): Chris: "whatever mode is activated should be the single button shown, and clicking it should expand and let one choose another one. Once another one's chosen, it will collapse again ... the collapse button for all those could be like explosives, and if detonate is available, explosives can be like in red in background ... I'm just trying to clear out space because on a mobile app, all the buttons in the bottom right especially take up way too much room. And it covers almost the whole map screen view." 
 
 ## 7.16 Loot panel (Pick up)
 

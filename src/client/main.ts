@@ -18,19 +18,18 @@ import { trainUnder } from './boarding.ts';
 import { trainsAt, issue } from '../sim/index.ts';
 import { subgroup, setSubgroup, setupSelection, pickAgent } from './selection.ts';
 import { lootAtSpot, openLoot, pickup } from './lootPanel.ts';
-import { setupCameraViews } from './cameraViews.ts';
 import { setupControls } from './controls.ts';
 import { setupSheets } from './sheets.ts';
 import { setupSettingsSheet } from './settingsSheet.ts';
 import { setupCameraControls } from './cameraControls.ts';
 import { setupPointerInput } from './pointerInput.ts';
 import { setupKeyboard } from './keyboard.ts';
+import { setupOrderGroups } from './orderGroups.ts';
 import { setupCorners } from './corners.ts';
 
 setupSettings();
 setupStage();
 setupWorldSetup();
-setupCameraViews();
 setupSelection();
 setupControls();
 setupSheets();
@@ -40,6 +39,7 @@ setupPointerInput();
 setupKeyboard();
 setupLoop();
 setupCorners();
+setupOrderGroups();
 
 
 rig.useOrtho = settings.ortho;

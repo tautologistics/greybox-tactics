@@ -1282,3 +1282,8 @@ runs much worse).
 - The driver's rule (stopsAfter), for any plan: it stops between two moves that go different ways, and in a plan that backs up anywhere, also between two moves on different locks; stopped, it turns the wheel before setting off (as before). So even a lead-in to a crossing's moves in goes stops at their start. A forward-only sweep still rolls from lock to lock (wheel swinging by distance, SWING_MM).
 - Measured: every crossing turn in the seed-1 city is a sweep (282 of 282); a turn round in a street is 3 to 5 goes, each on full lock (flee test: F lock, B lock, F lock, B lock, F lock).
 - The paramedics test now holds the hurt civilian in place: the ambulance turning round near them in goes took long enough for them to wander out of the scene.
+
+## 2026-12-21 Order groups; camera corner folded by default; view bookmark buttons gone
+- Chris (phone): the bottom-right orders cover the map. Each row of related orders now folds to one button showing what is chosen or armed (orderGroups.ts, one table of groups): Move, Tactics, Stance, Nerve, Orders, Explosives (grenades and charges in one row, Detonate last; red while charges are down), Formation (shapes plus spacing, together, pace). A tap opens a row, a pick folds it, a tap outside folds it. Generic: the folded label is the row's `.on` button (or its name), so any row added later works the same way.
+- Camera corner (bottom left) folded by default; saved settings fold it once (foldBlDefault2).
+- V1-V3 buttons removed (Chris couldn't re-save with a tap and said they aren't needed); F2-F4 keys stay.
