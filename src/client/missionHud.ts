@@ -4,7 +4,10 @@
 
 import { game } from './state.ts';
 import { MISSION_EXTRACT, MISSION_WON, agents, EXTRACT_RADIUS, TICK_HZ, unitById, KIND_ESCORT, KIND_RESCUE, KIND_SABOTAGE } from '../sim/index.ts';
-import { objectiveSpot, objectiveText } from './missionFocus.ts';
+import { objectiveSpot, objectiveText, sabotageAim } from './missionFocus.ts';
+
+/** What was destroyed, by sabotage target (SABOTAGE_TARGETS order). */
+const SABOTAGE_NOUN = ['Vehicle', 'Device', 'Building'];
 import { settings } from './settings.ts';
 import { mm } from './view/kit.ts';
 import { toast } from './status.ts';
@@ -59,7 +62,7 @@ export function watchMission(): void {
   if (ms.state === MISSION_EXTRACT) {
     // (an escort starts here: its briefing said it)
     if (ms.kind === KIND_ESCORT) return;
-    const done = ms.kind === KIND_RESCUE ? 'Hostage freed' : ms.kind === KIND_SABOTAGE ? 'Vehicle destroyed' : 'Target down';
+    const done = ms.kind === KIND_RESCUE ? 'Hostage freed' : ms.kind === KIND_SABOTAGE ? `${SABOTAGE_NOUN[sabotageAim(game.world)] ?? 'Target'} destroyed` : 'Target down';
     const who = ms.kind === KIND_RESCUE ? 'every agent and the hostage' : 'every agent';
     toast(`${done}. Alarm raised. Get ${who} to extraction.`, 4000);
     return;
@@ -70,7 +73,7 @@ export function watchMission(): void {
   const secs = Math.floor(ms.endTick / TICK_HZ);
   $('resultTitle').textContent = won ? 'Mission complete' : 'Mission failed';
   const lv = game.world.opts.level;
-  const deed = ms.kind === KIND_ESCORT ? 'client delivered' : ms.kind === KIND_RESCUE ? 'hostage rescued' : ms.kind === KIND_SABOTAGE ? 'vehicle destroyed' : 'target eliminated';
+  const deed = ms.kind === KIND_ESCORT ? 'client delivered' : ms.kind === KIND_RESCUE ? 'hostage rescued' : ms.kind === KIND_SABOTAGE ? `${(SABOTAGE_NOUN[sabotageAim(game.world)] ?? 'target').toLowerCase()} destroyed` : 'target eliminated';
   const ward = ms.ward ? unitById(game.world, ms.ward) : undefined;
   const lost = live === 0 ? 'every agent is down' : ms.kind === KIND_ESCORT ? 'the client is dead' : 'the hostage is dead';
   $('resultLine').textContent = won

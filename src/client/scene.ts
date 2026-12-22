@@ -12,10 +12,11 @@
 // Units: sim millimetres become scene metres, and sim (x, y) becomes scene (x, z).
 
 import * as THREE from 'three';
-import type { World } from '../sim/index.ts';
+import { FIX_DEVICE, type World } from '../sim/index.ts';
 import { FOG_MODES, hidesUnexplored, type FogMode } from './visibility.ts';
 import { Buildings } from './view/buildings.ts';
 import { Cars } from './view/cars.ts';
+import { FixtureView } from './view/fixtures.ts';
 import { Ground } from './view/ground.ts';
 import { DroppedWeapons } from './view/drops.ts';
 import { disposeTree, type ViewState } from './view/kit.ts';
@@ -46,6 +47,7 @@ export class Scene {
   private buildings: Buildings;
   private stairs = new Stairs();
   private cars: Cars;
+  private fixtures: FixtureView;
   private transit: RaisedTransit;
   private figures: UnitFigures;
   private routes: Routes;
@@ -78,6 +80,7 @@ export class Scene {
     };
     this.buildings = new Buildings(this.view);
     this.cars = new Cars(this.view);
+    this.fixtures = new FixtureView(this.view, (cells) => this.buildings.scorch(cells));
     this.transit = new RaisedTransit(this.view);
     this.figures = new UnitFigures(this.view);
     this.routes = new Routes(this.view);
@@ -130,10 +133,12 @@ export class Scene {
     }
     const map = world.map;
     this.ground.build(map, this.mapGroup);
-    // parked cars are blocked tiles in the sim, but they are drawn as cars, not buildings
+    // parked cars and devices are blocked tiles in the sim, but they are drawn as themselves, not buildings
     const carTiles = new Set<number>();
     for (const car of world.vehicles) for (const tile of car.cells) carTiles.add(tile);
+    for (const fixture of world.fixtures) if (fixture.kind === FIX_DEVICE) for (const tile of fixture.cells) carTiles.add(tile);
     this.buildings.build(map, carTiles, this.mapGroup);
+    this.fixtures.build(this.mapGroup);
     this.stairs.build(map, this.mapGroup);
     this.cars.build(this.mapGroup);
     this.transit.build(map, this.mapGroup);
@@ -203,6 +208,7 @@ export class Scene {
     this.grenades.sync(alpha);
     this.drops.sync();
     this.markers.sync(prev, alpha);
+    this.fixtures.sync();
   }
 
   /** Aiming the armed grenade or sticky bomb (game.throwArmed, 0 for none): a dashed line from

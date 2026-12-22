@@ -10,8 +10,8 @@
 import * as THREE from 'three';
 import { EVENT_KINDS } from '#theme/content/events.ts';
 import { POLICE_RESPONSE, ZONE } from '#theme/content/combat.ts';
-import { EXTRACT_RADIUS, HOSTILE, KIND_SABOTAGE, MISSION_EXTRACT, type Incident } from '../../sim/index.ts';
-import { deedSpot, wardWith } from '../missionFocus.ts';
+import { EXTRACT_RADIUS, HOSTILE, MISSION_EXTRACT, type Incident } from '../../sim/index.ts';
+import { deedSize, deedSpot, wardWith } from '../missionFocus.ts';
 import { incidentView, inSquadSight, intelShown, zoneShown } from '../visibility.ts';
 import { groundRing, mm, type ViewState } from './kit.ts';
 import { standY } from '../height.ts';
@@ -73,7 +73,7 @@ export class MapMarkers {
       const who = mission.target || mission.ward;
       const unit = who ? world.units.find((other) => other.id === who) : undefined;
       const [x, y] = unit && unit.x === spot[0] && unit.y === spot[1] ? eased(unit.id, spot[0], spot[1]) : spot;
-      const size = mission.kind === KIND_SABOTAGE ? 2.2 : 1;
+      const size = deedSize(world);
       target.position.set(mm(x), this.groundY(x, y) + 0.05, mm(y));
       const pulse = size * (1 + 0.12 * Math.sin(performance.now() / 180));
       target.scale.set(pulse, 1, pulse);

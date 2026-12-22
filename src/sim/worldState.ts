@@ -4,6 +4,7 @@
 // data so it can be hashed, snapshotted and restored.
 
 import type { Command } from './commands.ts';
+import type { Fixture } from './fixtures.ts';
 import type { GameMap } from './map.ts';
 import type { RngState } from './rng.ts';
 import type { Unit } from './unit.ts';
@@ -87,6 +88,9 @@ export interface WorldOptions {
   mission?: boolean;
   /** Which mission (index into MISSION_KINDS: eliminate, escort, rescue, sabotage). */
   missionKind?: number;
+  /** A sabotage mission's target (index into SABOTAGE_TARGETS: vehicle,
+   *  device, building); -1 = picked by the seed. */
+  sabotage?: number;
   /** Mission number in the campaign (1 = first): enemies get tougher and hit
    *  harder as it rises (ENEMY_RAMP). 0 = base tuning. */
   level?: number;
@@ -136,6 +140,8 @@ export interface Mission {
   ward: number;
   /** Vehicle id of the car to destroy (0: none). */
   car: number;
+  /** Fixture id of the device or building to destroy (0: none). */
+  fixture: number;
   /** The target's squad, which holds its post instead of patrolling. */
   group: number;
   /** Where the target was posted, in mm. */
@@ -202,6 +208,9 @@ export interface World {
   /** Parked cars, traffic and cars the squad drives. */
   vehicles: Vehicle[];
   nextVehicle: number;
+  /** Things that stand still and can be destroyed: a device, a building (fixtures.ts). */
+  fixtures: Fixture[];
+  nextFixture: number;
   /** Traffic's own random stream, so traffic leaves the rest of the city as it was. */
   trng: RngState;
   /** Hostile squads' awareness of the player's squad (one record per group, made on first use). */

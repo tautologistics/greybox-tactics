@@ -2,10 +2,11 @@
 // The mission and gang zones: the target to eliminate, extraction, and the
 // turf each gang guards with its alarm level.
 
-import { LOOKOUT, MISSION_PICK, STANCES, WARD, ZONE } from '#theme/content/combat.ts';
+import { LOOKOUT, MISSION_PICK, SABOTAGE_TARGETS, STANCES, WARD, ZONE } from '#theme/content/combat.ts';
 import { EVENT_KINDS } from '#theme/content/events.ts';
 import { alertGroup } from './awareness.ts';
 import { addEvent } from './civilians.ts';
+import { addBuilding, addDevice, buildingNear, deviceSpot, fixtureById } from './fixtures.ts';
 import { isEnemy } from './lineOfFire.ts';
 import { tileCenter, tileOf } from './map.ts';
 import { dist, idiv } from './math.ts';
@@ -25,6 +26,11 @@ export const KIND_ELIMINATE = 0;
 export const KIND_ESCORT = 1;
 export const KIND_RESCUE = 2;
 export const KIND_SABOTAGE = 3;
+
+/** Sabotage targets (SABOTAGE_TARGETS, in this order). */
+export const SABOTAGE_VEHICLE = 0;
+export const SABOTAGE_DEVICE = 1;
+export const SABOTAGE_BUILDING = 2;
 
 /** Post guards round (px, py), the mission's squad. */
 function postGuards(world: World, px: number, py: number): void {
@@ -56,8 +62,11 @@ function addWard(world: World, x: number, y: number, ward: number, follow: numbe
  *   and the guards wait half way, on the crossing nearest the middle.
  * - rescue: the hostage is held at the post with its guards; extraction as
  *   for eliminate, open once an agent reaches the hostage, who then goes with them.
- * - sabotage: the post is the parked car nearest the far crossing, guarded;
- *   extraction as for eliminate, open once that car is destroyed.
+ * - sabotage: something to destroy near the far post, guarded (SABOTAGE_TARGETS,
+ *   picked by the seed unless opts.sabotage names one): the parked car nearest
+ *   it, a device set against a wall near it, or the building nearest it (a
+ *   fixture, fixtures.ts); if that kind has none there, the next that has.
+ *   Extraction as for eliminate, open once it is destroyed.
  * A ward's death loses the mission, as losing every agent does.
  */
 export function setupMission(world: World): void {
@@ -83,6 +92,7 @@ export function setupMission(world: World): void {
   let target = 0;
   let ward = 0;
   let car = 0;
+  let fixture = 0;
   let state = MISSION_RUNNING;
   if (kind === KIND_ESCORT) {
     // the far post is where the client is going; the guards wait half way
@@ -104,18 +114,36 @@ export function setupMission(world: World): void {
     ward = addWard(world, start.x, start.y + 1500, WARD_WITH, lead ? lead.id : 0).id;
     state = MISSION_EXTRACT;
   } else if (kind === KIND_SABOTAGE) {
-    // the parked car nearest the far crossing, with its guards round it
-    let chosen: Vehicle | null = null;
-    let cd = Infinity;
-    for (const vehicle of world.vehicles) {
-      if (vehicle.mode !== PARKED || vehicle.role !== CAR_ORDINARY || vehicle.wreck) continue;
-      const d = dist(vehicle.x, vehicle.y, px, py);
-      if (d < cd) [chosen, cd] = [vehicle, d];
-    }
-    if (chosen) {
-      car = chosen.id;
-      px = chosen.x;
-      py = chosen.y;
+    const first = world.opts.sabotage >= 0 ? world.opts.sabotage : nextInt(world.rng, SABOTAGE_TARGETS.length);
+    for (let k = 0; k < SABOTAGE_TARGETS.length && !car && !fixture; k++) {
+      const aim = (first + k) % SABOTAGE_TARGETS.length;
+      if (aim === SABOTAGE_VEHICLE) {
+        // the parked car nearest the far crossing, with its guards round it
+        let chosen: Vehicle | null = null;
+        let cd = Infinity;
+        for (const vehicle of world.vehicles) {
+          if (vehicle.mode !== PARKED || vehicle.role !== CAR_ORDINARY || vehicle.wreck) continue;
+          const d = dist(vehicle.x, vehicle.y, px, py);
+          if (d < cd) [chosen, cd] = [vehicle, d];
+        }
+        if (chosen) {
+          car = chosen.id;
+          px = chosen.x;
+          py = chosen.y;
+        }
+      } else if (aim === SABOTAGE_DEVICE) {
+        const spot = deviceSpot(world, pick[0], pick[1]);
+        if (spot) {
+          const device = addDevice(world, spot[0], spot[1]);
+          fixture = device.id;
+          px = device.x;
+          py = device.y;
+        }
+      } else {
+        // guards stand on the crossing beside it, where its doors face
+        const cells = buildingNear(world, pick[0], pick[1]);
+        if (cells) fixture = addBuilding(world, cells).id;
+      }
     }
     postGuards(world, px, py);
   } else if (kind === KIND_RESCUE) {
@@ -128,7 +156,7 @@ export function setupMission(world: World): void {
     target = unit.id;
     postGuards(world, px, py);
   }
-  world.mission = { kind, target, ward, car, group: TARGET_GROUP, postX: px, postY: py, ex, ey, state, endTick: -1 };
+  world.mission = { kind, target, ward, car, fixture, group: TARGET_GROUP, postX: px, postY: py, ex, ey, state, endTick: -1 };
 }
 
 /** Is the mission's deed done (the target down, the hostage freed, the car destroyed)? */
@@ -139,6 +167,10 @@ function deedDone(world: World): boolean {
     return !!hostage && hostage.ward === WARD_WITH;
   }
   if (ms.kind === KIND_SABOTAGE) {
+    if (ms.fixture) {
+      const thing = fixtureById(world, ms.fixture);
+      return !thing || thing.wreck > 0;
+    }
     const car = world.vehicles.find((vehicle) => vehicle.id === ms.car);
     return !car || car.wreck > 0;
   }

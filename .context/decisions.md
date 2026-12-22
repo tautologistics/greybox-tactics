@@ -1326,3 +1326,14 @@ runs much worse).
 - Escort: client starts with the squad; extraction at the far post; guards half way. Rescue: hostage held at the post, freed by an agent within 2.5 m. Sabotage: the ordinary parked car nearest the far crossing (reuses car damage). Wards are civilians who follow the nearest agent, on the street only, never take fright; alerted gangs shoot them.
 - Client: settings.missionKind (-1 each kind in turn by mission number, default), missionFocus.ts for objective spot/text and the ward, cyan ward ring and minimap dot, per-kind toasts and result lines.
 - Not yet: device or building sabotage; subdue-and-extract.
+
+## 2026-12-22 Sabotage: a device or a building, as fixtures
+- Chris's list for sabotage was "a device or a vehicle or a building". Built device and building as one general system (src/sim/fixtures.ts): a Fixture is anything that stands still and can be destroyed (kind, middle, tiles, hp, by, wreck tick). Every street blast hurts fixtures through one step (fixtureBlast, called from grenades.ts blast): a device like a car (car damage to radius + half a tile, walls block), a building only within 2 m of its walls. New things to destroy are a new fixture kind, not mission code.
+- SABOTAGE_TARGETS (theme): vehicle, device, building; picked by the seed, or opts.sabotage; "each in turn" rotates them every fourth mission. Fallback to the next kind if none is near the post.
+- Device: low 1.4 m cabinet against a tall wall on an open tile (never closes a way through); stamped blocked/low like a parked car; 2400 hp (one charge, about three frags). Building: same-height tall wall tiles joined to the nearest one, 6..300 tiles; 3000 + 20/tile hp; drawn scorched when destroyed (still stands).
+- Snapshot saves fixtures and re-stamps device tiles; hash covers them.
+- Rules 03 CHARGE.cars said 300; code is 3000. Rules fixed to the code.
+
+## 2026-12-22 Subdue: an electric lasso (Chris's pick)
+- Chris: "instead of tase, it could be as like an electrical charge lasso ... a blue staticky electrical line ... goes around like their chest and arms, and the subdued target then is forced to follow whatever agent it's attached to, and they get kind of pulled along. So the objective is to protect the target and the agent guiding or pulling them." Range: "up close or at a slight range, maybe within 3 to 6 meters". Not built yet.
+- Next after item 1 (Chris, 2026-12-22): a quick branch with turn-based genre mechanics (action points, move ranges, cover, overwatch) on the same engine, as a second rules mode/theme. Mechanics only; no other game's names, characters, art, UI look or levels.

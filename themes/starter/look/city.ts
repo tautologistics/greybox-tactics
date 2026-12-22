@@ -25,6 +25,8 @@ export const CITY_COLOURS = {
   tree: [0.62, 1.05, 0.55],
   /** Low cover (0.6 to 1.65 m) reads warm, climbable buildings cool. */
   cover: [1.25, 1.08, 0.78],
+  /** A building destroyed by sabotage: burnt dark. */
+  scorched: [0.32, 0.27, 0.24],
   climbable: [0.86, 1.0, 1.14],
   /** Buildings out of sight are this bright and a little bluer. */
   unseen: 0.5,

@@ -3,7 +3,7 @@
 // player places gangs, police, civilians and cars by hand. Testing-ground
 // placements are kept so Reset can replay them.
 
-import { MISSION_KINDS } from '#theme/content/combat.ts';
+import { MISSION_KINDS, SABOTAGE_TARGETS } from '#theme/content/combat.ts';
 import { game } from './state.ts';
 import { createWorld, agents, issue, type Command, TRAFFIC, AGENT, HOSTILE, POLICE, CIVILIAN, step, POSTURES, enemyRamp, CAR_ORDINARY, CAR_POLICE } from '../sim/index.ts';
 import { settings, saveSettings } from './settings.ts';
@@ -12,6 +12,7 @@ import { NERVE_STEPS } from '#theme/content/combat.ts';
 import { $ } from './dom.ts';
 import { downSeen, incidentsHeard, carried, seenIncidents, scene, mini, rig, history, selected } from './stage.ts';
 import { snapshotPrev, updateObjective } from './missionHud.ts';
+import { sabotageAim } from './missionFocus.ts';
 import { subgroup } from './selection.ts';
 import { buildSquadChips, refreshButtons, setPaused } from './controls.ts';
 import { toast } from './status.ts';
@@ -23,7 +24,7 @@ import { fillViewPicker, type View } from './viewPicker.ts';
 
 export function newWorld(seed: number): void {
   if (game.rangeMode) newRange(seed);
-  else game.world = createWorld({ seed, squad: settings.squad, civilians: settings.civs, incidents: settings.incidents, size: settings.mapSize, hostiles: settings.hostiles, police: settings.police, mission: settings.mission, missionKind: missionKindFor(settings.missionKind, settings.level), level: settings.level, lookouts: settings.lookouts, hideouts: settings.hideouts, autoPickup: settings.autoPickup, arrivals: settings.arrivals, ems: settings.ems, corrupt: settings.corrupt, traffic: settings.traffic ? trafficFor(settings.mapSize) * settings.traffic : 0 });
+  else game.world = createWorld({ seed, squad: settings.squad, civilians: settings.civs, incidents: settings.incidents, size: settings.mapSize, hostiles: settings.hostiles, police: settings.police, mission: settings.mission, missionKind: missionKindFor(settings.missionKind, settings.level), sabotage: sabotageFor(settings.missionKind, settings.level), level: settings.level, lookouts: settings.lookouts, hideouts: settings.hideouts, autoPickup: settings.autoPickup, arrivals: settings.arrivals, ems: settings.ems, corrupt: settings.corrupt, traffic: settings.traffic ? trafficFor(settings.mapSize) * settings.traffic : 0 });
   $('range').classList.toggle('show', game.rangeMode);
   downSeen.clear();
   game.lastShotHeard = -1;
@@ -54,7 +55,18 @@ export function newWorld(seed: number): void {
   buildSquadChips();
   refreshButtons();
   updateObjective();
-  if (game.world.mission) toast(`Mission ${game.world.opts.level}: ${BRIEFINGS[game.world.mission.kind] ?? BRIEFINGS[0]} M or the objective bar jumps there.`, 7000);
+  if (game.world.mission) {
+    const aim = sabotageAim(game.world);
+    const brief = aim >= 0 ? `${SABOTAGE_TARGETS[aim].brief}, then get every agent to the green beacon.` : (BRIEFINGS[game.world.mission.kind] ?? BRIEFINGS[0]);
+    toast(`Mission ${game.world.opts.level}: ${brief} M or the objective bar jumps there.`, 7000);
+  }
+}
+
+/** A sabotage mission's target: by the seed when a kind is picked in Settings;
+ *  each in turn otherwise, so every fourth mission (each sabotage) is the next one. */
+export function sabotageFor(picked: number, level: number): number {
+  if (picked >= 0) return -1;
+  return Math.floor((Math.max(1, level) - 1) / MISSION_KINDS.length) % SABOTAGE_TARGETS.length;
 }
 
 /** The mission kind for a city: the one picked in Settings, or each in turn by mission number. */
@@ -68,7 +80,7 @@ const BRIEFINGS = [
   'eliminate the target (gold ring), then get every agent to the green beacon.',
   'get the client (cyan ring) safely to the green beacon across the city, with every agent; a squad waits on the way.',
   'free the hostage held under guard (gold ring) by reaching them, then bring them and every agent to the green beacon.',
-  'destroy the guarded vehicle (gold ring), then get every agent to the green beacon.',
+  'destroy the guarded target (gold ring), then get every agent to the green beacon.',
 ];
 
 export function newRange(seed: number): void {

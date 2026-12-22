@@ -27,6 +27,7 @@ import { unitById } from './spawning.ts';
 import { AGENT, CIVILIAN, CIV_RUN, HOSTILE, POLICE, setPost, type Unit } from './unit.ts';
 import { onCar, vehicleById } from './vehicle.ts';
 import { smokeBlocks } from './smoke.ts';
+import { fixtureBlast } from './fixtures.ts';
 import { CHARGE_REMOTE, CHARGE_TIMED, FLASHBANG, FRAG, NEVER, PROXIMITY, SMOKE_GRENADE, STICKY_BOMB, TRIPWIRE, type Throw, type World } from './worldState.ts';
 
 /** Where a grenade thrown from (x0, y0) on a floor this high (decimetres) at
@@ -575,6 +576,7 @@ function blast(world: World, x: number, y: number, by: number, size: BlastSize, 
     const distance = dist(car.x, car.y, x, y);
     if (distance < carReach || onCar(car, x, y, 0)) carDamage(world, car, Math.max(1, idiv(size.cars * (carReach - distance), carReach)), thrower ?? null);
   }
+  if (world.fixtures.length) fixtureBlast(world, x, y, size.cars, radius, thrower ?? null, (fx, fy) => blastReaches(world, tx, ty, fx, fy));
 }
 
 /** A flashbang goes off at (x, y): a bang heard as far as an explosion, and

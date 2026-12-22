@@ -889,8 +889,27 @@ export const MISSION_KINDS = [
   { id: 'eliminate', label: 'Eliminate', todo: 'Eliminate the target', after: 'Get every agent to extraction' },
   { id: 'escort', label: 'Escort', todo: 'Escort the client to extraction', after: 'Escort the client to extraction' },
   { id: 'rescue', label: 'Rescue', todo: 'Free the hostage', after: 'Bring the hostage to extraction' },
-  { id: 'sabotage', label: 'Sabotage', todo: 'Destroy the marked vehicle', after: 'Get every agent to extraction' },
+  { id: 'sabotage', label: 'Sabotage', todo: 'Destroy the marked target', after: 'Get every agent to extraction' },
 ] as const;
+/** What a sabotage mission can be sent to destroy (Chris, 2026-12-22: "a
+ *  device or a vehicle or a building"): its objective line and its briefing. */
+export const SABOTAGE_TARGETS = [
+  { id: 'vehicle', todo: 'Destroy the marked vehicle', brief: 'destroy the guarded vehicle (gold ring)' },
+  { id: 'device', todo: 'Destroy the marked device', brief: 'destroy the guarded device (gold ring)' },
+  { id: 'building', todo: 'Blow up the marked building', brief: 'blow up the guarded building (gold ring) with charges set against its walls' },
+] as const;
+/**
+ * Fixtures, things that stand still and can be destroyed (Chris, 2026-12-22):
+ * a device is a squat cabinet on one street tile, `deviceHeight` dm tall (low
+ * cover, like a car), with `deviceHp` health; a blast hurts it as it hurts a
+ * car (its `cars` damage, less further out). A building takes `buildingHp`
+ * and `buildingPerTile` more for each tile of floor, so a bigger one takes more;
+ * only a blast within `buildingReach` mm of its walls hurts it, its `cars`
+ * damage less further out, so it takes charges set against it. A building
+ * is one with walls at least `buildingMin` dm tall and between `footMin` and
+ * `footMax` tiles of floor, picked within `buildingNear` tiles of the post.
+ */
+export const FIXTURE = { deviceHp: 2400, deviceHeight: 14, buildingHp: 3000, buildingPerTile: 20, buildingReach: 2000, buildingMin: 30, footMin: 6, footMax: 300, buildingNear: 12, deviceNear: 10 };
 /** Someone in the squad's charge (escort's client, a freed hostage): keeps
  *  within `near` mm of the agent it follows and heads after them once `far`
  *  away, looking again every `repath` ticks; runs once `run` mm behind. Freed

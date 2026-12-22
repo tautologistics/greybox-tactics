@@ -106,6 +106,9 @@ export class Buildings {
   private climbable: boolean[] = [];
   /** Colour multipliers per box: district, landmark or container paint. */
   private tint: number[][] = [];
+  /** 1 for a building destroyed by sabotage: drawn burnt. */
+  private burnt = new Uint8Array(0);
+  private lastLit: boolean[] = [];
   private fogState = new Int8Array(0);
   private solidMesh!: THREE.InstancedMesh;
   /** Buildings fading in or out, drawn with an opacity each. */
@@ -176,6 +179,8 @@ export class Buildings {
       for (let y = box.y; y < box.y + box.h; y++) for (let x = box.x; x < box.x + box.w; x++) this.boxAt[y * map.w + x] = k + 1;
     });
     this.drawnAsGhost = new Uint8Array(boxes.length);
+    this.burnt = new Uint8Array(boxes.length);
+    this.lastLit = boxes.map(() => true);
     this.inTheWay = new Uint8Array(boxes.length);
     this.fadeOut = new Float32Array(boxes.length);
     this.fadeIn = new Float32Array(boxes.length).fill(1);
@@ -247,9 +252,22 @@ export class Buildings {
       changed = true;
       this.placeSolid(i);
       const lit = state === IN_SIGHT || !dimOutOfSight;
+      this.lastLit[i] = lit;
       this.solidMesh.setColorAt(i, this.colourOf(i, lit, colour));
     });
     if (changed) markInstancesChanged(this.solidMesh);
+  }
+
+  /** Draw the buildings standing on these tiles burnt (a building destroyed by sabotage). */
+  scorch(cells: number[]): void {
+    if (!this.solidMesh) return;
+    for (const tile of cells) {
+      const k = this.boxAt[tile];
+      if (!k || this.burnt[k - 1]) continue;
+      this.burnt[k - 1] = 1;
+      this.solidMesh.setColorAt(k - 1, this.colourOf(k - 1, this.lastLit[k - 1] ?? true, scratch.color));
+    }
+    markInstancesChanged(this.solidMesh);
   }
 
   /** Park water reads blue, hedges and trees green; low cover warm; climbable roofs cool; the rest by district. */
@@ -257,6 +275,7 @@ export class Buildings {
     const metres = this.boxes[i].z / 10;
     const shade = this.shade[i] * (lit ? 1 : TINTS.unseen);
     const tinted = (rgb: number[]) => out.setRGB(shade * rgb[0], shade * rgb[1], shade * rgb[2]);
+    if (this.burnt[i]) return tinted(TINTS.scorched);
     if (this.inPark[i]) return tinted(metres < 0.75 ? TINTS.water : metres < 1.65 ? TINTS.hedge : TINTS.tree);
     if (metres < 1.65 && metres > 0.6) return tinted(TINTS.cover);
     if (this.climbable[i]) return tinted(TINTS.climbable);

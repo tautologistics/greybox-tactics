@@ -16,6 +16,7 @@ import { type ThemeStamp, checkThemeStamp, themeStamp } from './theme.ts';
 import { stepWorld } from './tick.ts';
 import { AGENT, CALM, CIVILIAN, type Unit } from './unit.ts';
 import { PARKED, type Vehicle, applyCells, parkedFromMap, unstamp } from './vehicle.ts';
+import { type Fixture, applyFixture } from './fixtures.ts';
 import { makeVision, packBits, unpackBits, updateVision } from './vision.ts';
 import type { Cloud, Dispatch, Drop, EmsCall, Heat, Incident, Mission, PoliceSquad, Throw, Warn, World, WorldOptions, Zone } from './worldState.ts';
 
@@ -102,6 +103,16 @@ export function hashWorld(world: World): string {
     hasher.int(car.role);
     hasher.int(car.group);
     hasher.int(car.unload);
+  }
+  for (const fixture of world.fixtures) {
+    hasher.int(fixture.id);
+    hasher.int(fixture.kind);
+    hasher.int(fixture.x);
+    hasher.int(fixture.y);
+    hasher.int(fixture.cells.length);
+    hasher.int(fixture.hp);
+    hasher.int(fixture.wreck);
+    hasher.int(fixture.by);
   }
   for (const unit of world.units) {
     hasher.int(unit.id);
@@ -262,6 +273,7 @@ export function hashWorld(world: World): string {
     hasher.int(ms.target);
     hasher.int(ms.ward);
     hasher.int(ms.car);
+    hasher.int(ms.fixture);
     hasher.int(ms.ex);
     hasher.int(ms.ey);
     hasher.int(ms.state);
@@ -313,6 +325,8 @@ export interface Snapshot {
   queue: Command[];
   vehicles?: Vehicle[];
   nextVehicle?: number;
+  fixtures?: Fixture[];
+  nextFixture?: number;
   trng?: number[];
   heat?: Heat[];
   zones?: Zone[];
@@ -361,6 +375,8 @@ export function snapshot(world: World): Snapshot {
       queue: world.queue,
       vehicles: world.vehicles,
       nextVehicle: world.nextVehicle,
+      fixtures: world.fixtures,
+      nextFixture: world.nextFixture,
       trng: Array.from(world.trng),
       heat: world.heat,
       zones: world.zones,
@@ -394,11 +410,13 @@ export function restore(snapshot: Snapshot): World {
   copy.opts.dispatch ??= true;
   copy.opts.mission ??= false;
   copy.opts.missionKind ??= 0;
+  copy.opts.sabotage ??= -1;
   // a mission from before mission kinds: eliminate
   if (copy.mission) {
     copy.mission.kind ??= 0;
     copy.mission.ward ??= 0;
     copy.mission.car ??= 0;
+    copy.mission.fixture ??= 0;
   }
   copy.opts.level ??= 0;
   const world: World = {
@@ -531,6 +549,8 @@ export function restore(snapshot: Snapshot): World {
     stats: { pathsThisTick: 0, pathsTotal: 0 },
     vehicles: [],
     nextVehicle: 1,
+    fixtures: copy.fixtures ?? [],
+    nextFixture: copy.nextFixture ?? 1,
     trng: copy.trng ? Uint32Array.from(copy.trng) : seedRng((copy.opts.seed ^ STREAM_SALTS.traffic) >>> 0),
     heat: copy.heat ?? [],
     zones: copy.zones ?? [],
@@ -574,6 +594,7 @@ export function restore(snapshot: Snapshot): World {
     world.nextVehicle = copy.nextVehicle ?? world.vehicles.length + 1;
     for (const car of world.vehicles) if (car.mode === PARKED) applyCells(map, car.cells);
   }
+  for (const fixture of world.fixtures) applyFixture(world, fixture);
   if (copy.seen && copy.vis) {
     unpackBits(copy.seen, world.vision.seen);
     unpackBits(copy.vis, world.vision.vis);

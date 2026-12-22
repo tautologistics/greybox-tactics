@@ -238,10 +238,10 @@ follow-ups; more mission types.
 - Not started; nothing decided.
 
 ## Next five, in order (Chris, 2026-12-21: "Let's take them in order")
-1. Mission kinds. Done 2026-12-21: eliminate, escort, rescue, sabotage (a vehicle). Still open: subdue and extract (kidnapping; how to subdue is Chris's call: restraints after a stun, a leashed guard drone, or both), sabotage of a device or a building.
+1. Mission kinds. Done 2026-12-21: eliminate, escort, rescue, sabotage (a vehicle); 2026-12-22: sabotage of a device or a building (fixtures). Still open: subdue and extract (kidnapping) with Chris's pick, an electric lasso fired at 3-6 m: blue crackling line, wraps chest and arms, sheen on the target, the target is pulled along behind the agent holding it; protect both to extraction (decisions.md 2026-12-22).
 2. Squad tactics as macros: settle direct control vs higher-level orders (see Squad tactics above).
 3. Saved camera views (see Saved views below).
 4. Police escalation: more squads and heavier weapons the longer the squad stays wanted.
 5. Animation polish: the wall-stair leg fold and the mid-swing start (see Walking down building flights).
-- Side branch to discuss first (Chris, 2026-12-21): a second, turn-based game type on the same engine and renderer, as a test of the engine/theme split. Original mechanics only (the genre, not any one game's content).
+- Side branch next, once item 1 is finished (Chris, 2026-12-22: "after this number 1 is finished ... a quick branch"): a second, turn-based game type on the same engine and renderer (action points, move ranges, cover, hit chances, overwatch), as a test of the engine/theme split. Genre mechanics only; no other game's names, characters, art, UI look or levels.
 - Smoke: "tapping a train did not send the squad to board" failed once (last command 'exit') and passed on rerun; timing-dependent.
