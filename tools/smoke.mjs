@@ -922,6 +922,18 @@ if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stan
   eyes[1].click();
   await sleep(100);
   ey.moved = !frame().hidden && eyes[1].classList.contains('on') && !eyes[0].classList.contains('on');
+  // drag it, size it from its corner, double-tap it back (kept in localStorage)
+  const kept = () => JSON.parse(w.localStorage.getItem('graybox-tactics.eyesOn.v1') || 'null');
+  ptr('pointerdown', frame(), 500, 300); ptr('pointermove', frame(), 400, 350); ptr('pointerup', frame(), 400, 350);
+  await sleep(600);
+  const grip = frame().querySelector('.eyeGrip');
+  ptr('pointerdown', grip, 700, 500); ptr('pointermove', grip, 600, 450); ptr('pointerup', grip, 600, 450);
+  ey.dragged = kept();
+  await sleep(100);
+  ey.placedStyle = frame().style.width;
+  ptr('pointerdown', frame(), 500, 300); ptr('pointerup', frame(), 500, 300);
+  ptr('pointerdown', frame(), 500, 300); ptr('pointerup', frame(), 500, 300);
+  ey.reset = kept() === null;
   eyes[1].click();
   const i1 = w.__insets ?? 0;
   await sleep(300);
@@ -930,6 +942,8 @@ if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stan
   if (ey.buttons !== ey.chips || !ey.buttons) errors.push('no eye button above each agent chip: ' + JSON.stringify(ey));
   if (!ey.on || !(ey.drawn > 0)) errors.push('an eye tap did not show and draw the agent view: ' + JSON.stringify(ey));
   if (!ey.moved) errors.push("another agent's eye did not move the view to them");
+  if (!ey.dragged || ey.placedStyle !== `${ey.dragged.w}px`) errors.push('dragging or sizing the view did not move it or keep it: ' + JSON.stringify(ey));
+  if (!ey.reset) errors.push('a double tap did not put the view back');
   if (!ey.off) errors.push('a second eye tap did not hide the view');
 }
 // testing ground: place squads by tapping, set postures, step, reset, leave

@@ -29,6 +29,43 @@ const TURN = 0.45;
 
 let watching = 0;
 let yaw = NaN;
+/** Where the player dragged and sized the view (CSS px), kept between visits; null: beside the minimap. */
+interface Placed {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+const PLACE_KEY = 'graybox-tactics.eyesOn.v1';
+/** Smallest size it can be made, CSS px. */
+const LEAST = { w: 140, h: 70 };
+let placed: Placed | null = loadPlaced();
+
+function loadPlaced(): Placed | null {
+  try {
+    const raw = localStorage.getItem(PLACE_KEY);
+    const p = raw ? (JSON.parse(raw) as Placed) : null;
+    return p && [p.x, p.y, p.w, p.h].every((n) => typeof n === 'number' && Number.isFinite(n)) ? p : null;
+  } catch {
+    return null;
+  }
+}
+
+function savePlaced(): void {
+  try {
+    if (placed) localStorage.setItem(PLACE_KEY, JSON.stringify(placed));
+    else localStorage.removeItem(PLACE_KEY);
+  } catch {
+    // private browsing: it just isn't kept
+  }
+}
+
+/** Kept on screen, and no smaller than LEAST. */
+function fit(p: Placed): Placed {
+  const w = Math.max(LEAST.w, Math.min(p.w, window.innerWidth - 16));
+  const h = Math.max(LEAST.h, Math.min(p.h, window.innerHeight - 16));
+  return { w, h, x: Math.max(0, Math.min(p.x, window.innerWidth - w)), y: Math.max(0, Math.min(p.y, window.innerHeight - h)) };
+}
 let frame: HTMLDivElement | null = null;
 let label: HTMLSpanElement | null = null;
 const camera = new THREE.PerspectiveCamera(fovFor(WIDE / HIGH), WIDE / HIGH, 0.1, 90);
@@ -37,7 +74,9 @@ const look = new THREE.Vector3();
 const EYE_ICON = '<svg viewBox="0 0 24 14" width="18" height="11" aria-hidden="true"><path d="M1 7C4 2 8 1 12 1s8 1 11 6c-3 5-7 6-11 6S4 12 1 7z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="7" r="3.2" fill="currentColor"/></svg>';
 
 const CSS = `
-#eyesOn { position: fixed; z-index: 5; border: 1px solid rgba(31,182,255,.8); border-radius: 8px; box-shadow: 0 0 0 1px rgba(0,0,0,.5); pointer-events: none; }
+#eyesOn { position: fixed; z-index: 5; border: 1px solid rgba(31,182,255,.8); border-radius: 8px; box-shadow: 0 0 0 1px rgba(0,0,0,.5); touch-action: none; cursor: move; }
+#eyesOn .eyeGrip { position: absolute; right: -1px; bottom: -1px; width: 26px; height: 26px; cursor: nwse-resize; touch-action: none;
+  background: linear-gradient(135deg, transparent 0 55%, rgba(31,182,255,.9) 55% 62%, transparent 62% 72%, rgba(31,182,255,.9) 72% 79%, transparent 79%); border-bottom-right-radius: 8px; }
 #eyesOn[hidden] { display: none; }
 #eyesOn span { position: absolute; left: 6px; top: 4px; font: 600 11px system-ui, sans-serif; color: #dff; text-shadow: 0 1px 2px #000; pointer-events: none; }
 .eyeBtn svg { display: block; margin: 0 auto; }
@@ -55,9 +94,58 @@ function build(): void {
   frame = document.createElement('div');
   frame.id = 'eyesOn';
   frame.hidden = true;
+  frame.title = 'Agent view: drag to move it, drag the corner to size it, double-tap to put it back';
   label = document.createElement('span');
   frame.appendChild(label);
+  const grip = document.createElement('div');
+  grip.className = 'eyeGrip';
+  frame.appendChild(grip);
+  dragWith(frame, false);
+  dragWith(grip, true);
   document.body.appendChild(frame);
+}
+
+/** Two taps on the view this close together (ms) put it back beside the minimap. */
+const DOUBLE_TAP = 350;
+let lastTap = 0;
+
+/** Drag `el` to move the view (or, `sizing`, to size it from its corner). */
+function dragWith(el: HTMLElement, sizing: boolean): void {
+  el.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || !frame) return;
+    event.stopPropagation();
+    event.preventDefault();
+    if (!sizing) {
+      const now = performance.now();
+      if (now - lastTap < DOUBLE_TAP) {
+        lastTap = 0;
+        placed = null;
+        savePlaced();
+        return;
+      }
+      lastTap = now;
+    }
+    const r = frame.getBoundingClientRect();
+    const start = { x: r.left, y: r.top, w: r.width, h: r.height };
+    const [px, py] = [event.clientX, event.clientY];
+    el.setPointerCapture?.(event.pointerId);
+    const move = (ev: PointerEvent): void => {
+      if (ev.pointerId !== event.pointerId) return;
+      const dx = ev.clientX - px;
+      const dy = ev.clientY - py;
+      placed = fit(sizing ? { ...start, w: start.w + dx, h: start.h + dy } : { ...start, x: start.x + dx, y: start.y + dy });
+    };
+    const up = (ev: PointerEvent): void => {
+      if (ev.pointerId !== event.pointerId) return;
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up);
+      el.removeEventListener('pointercancel', up);
+      savePlaced();
+    };
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+  });
 }
 
 /** The eye button that goes above an agent's chip. */
@@ -94,13 +182,22 @@ export function drawEyesOn(prev: Float64Array, alpha: number): void {
   }
   frame.hidden = !unit;
   if (!unit) return;
-  // left of the minimap, its top level with it
-  const mini = $('mini').getBoundingClientRect();
-  const edge = mini.width ? mini.left : window.innerWidth;
-  const width = Math.min(WIDE, Math.max(140, edge - 16));
-  const height = Math.round((width * HIGH) / WIDE);
-  const left = Math.max(8, edge - 8 - width);
-  const top = mini.width ? mini.top : 56;
+  // where the player put it (kept on screen as the window changes), else left
+  // of the minimap with its top level with it
+  let left: number;
+  let top: number;
+  let width: number;
+  let height: number;
+  if (placed) {
+    ({ x: left, y: top, w: width, h: height } = fit(placed));
+  } else {
+    const mini = $('mini').getBoundingClientRect();
+    const edge = mini.width ? mini.left : window.innerWidth;
+    width = Math.min(WIDE, Math.max(LEAST.w, edge - 16));
+    height = Math.round((width * HIGH) / WIDE);
+    left = Math.max(8, edge - 8 - width);
+    top = mini.width ? mini.top : 56;
+  }
   frame.style.left = `${left}px`;
   frame.style.top = `${top}px`;
   frame.style.width = `${width}px`;

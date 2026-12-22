@@ -1385,3 +1385,4 @@ runs much worse).
 - Replaced, not added to: the gang and police blind wedge (GANG_HABITS.blindCos, POLICE_HABITS.blindCos, GANG.closeNotice and its Tuning row) is gone; the cone covers it for everyone.
 - Balance on 16 seeds (cone 360 vs 160): 4 agents vs 1 squad 16/16 both; vs 2 squads 13/16 to 10/16; 2 agents vs 1 squad 2/16 to 1/16. Inside the bands. Test set-ups that put an enemy beside or behind an agent now turn the agent to face it.
 - Later (ideas.md): recognition falling off toward the edge, and augmented vision as upgrades through viewOf.
+- 2026-12-22 (Chris): "The fpv window should be resizable and draggable." Drag the view to move it, drag its corner grip to size it (min 140 x 70), double tap to put it back; kept in localStorage graybox-tactics.eyesOn.v1 and fitted to the screen each frame. The view now takes taps (they no longer pass through to the map). 120 degrees across at any shape.
