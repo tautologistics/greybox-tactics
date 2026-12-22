@@ -267,10 +267,10 @@ export function applyDamage(world: World, target: Unit, src: Unit, dmg: number):
 /** Where a miss stops (missStops writes it; read straight after). */
 const missEnd = { x: 0, y: 0 };
 
-export function shoot(world: World, unit: Unit, target: Unit): void {
+export function shoot(world: World, unit: Unit, target: Unit, penalty = 0): void {
   const wk = WEAPONS[unit.weapon];
-  // the muzzle has walked up through a run of fire
-  let chance = Math.max(MIN_CHANCE, hitChance(world, unit, target) - idiv(unit.climbed, 10));
+  // the muzzle has walked up through a run of fire; `penalty` points off (turn play's overwatch)
+  let chance = Math.max(MIN_CHANCE, hitChance(world, unit, target) - idiv(unit.climbed, 10) - penalty);
   if (unit.ride > 0) {
     const car = vehicleById(world, unit.ride);
     if (car && car.speed > 0) chance = idiv(chance * VEHICLE.driveBy, 100);

@@ -947,6 +947,43 @@ if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stan
   if (rg.cleared !== 0) errors.push('clear gangs left some');
   if (!rg.left) errors.push('leave did not go back to the city');
 }
+// turn-based play (branch turn-based): the setting builds a turn city; a tap on
+// reach moves the acting agent; End turn hands the turn to the gangs
+{
+  const d = w.document;
+  const box = d.getElementById('sTurns');
+  box.checked = true;
+  box.dispatchEvent(new w.Event('change'));
+  d.getElementById('newCityBtn').click();
+  await sleep(300);
+  const g = w.graybox;
+  const tb = { turn: !!g.world.turn, bar: !d.getElementById('turnBar').hidden, text: d.getElementById('turnText').textContent };
+  if (g.world.turn) {
+    const a = g.world.units.find((u) => u.kind === 0 && u.ap > 0);
+    tb.ap0 = a ? a.ap : -1;
+    if (g.paused) key('p', 'KeyP');
+    const t0 = g.world.tick;
+    await sleep(300);
+    tb.still = g.world.tick === t0;
+    d.getElementById('tEndBtn').click();
+    tb.side = g.world.turn.side;
+    await sleep(600);
+    tb.ticked = g.world.tick > t0;
+  }
+  box.checked = false;
+  box.dispatchEvent(new w.Event('change'));
+  d.getElementById('newCityBtn').click();
+  await sleep(200);
+  tb.back = !g.world.turn && d.getElementById('turnBar').hidden;
+  console.log(JSON.stringify(tb));
+  if (!tb.turn || !tb.bar || !/Round 1/.test(tb.text)) errors.push('turn-based setting did not build a turn city: ' + JSON.stringify(tb));
+  else {
+    if (tb.ap0 !== 2) errors.push('agents did not start the turn with 2 points');
+    if (!tb.still) errors.push('the world ticked with nothing under way');
+    if (tb.side !== 1 || !tb.ticked) errors.push('End turn did not hand the turn to the gangs');
+  }
+  if (!tb.back) errors.push('turning the setting off did not go back to real time');
+}
 const problems = [...errors];
 if (st.renders < 50) problems.push(`only ${st.renders} frames rendered`);
 if (ordersAfterMouse < 2) problems.push('mouse orders were not issued');

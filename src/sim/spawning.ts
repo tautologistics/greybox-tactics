@@ -3,6 +3,7 @@
 // police, all drawn from the seeded random stream so a seed always makes the
 // same city.
 
+import { startTurns } from './turns.ts';
 import { MISSION_KINDS, SABOTAGE_TARGETS } from '#theme/content/combat.ts';
 import { AGENT_BUILDS, MAX_AGENTS } from '#theme/content/agents.ts';
 import { CIV_HABITS } from '#theme/content/crowd.ts';
@@ -105,6 +106,9 @@ export function makeUnit(id: number, kind: number, x: number, y: number): Unit {
     lassoWait: 0,
     towing: 0,
     tether: 0,
+    ap: 0,
+    watch: 0,
+    watchPenalty: 0,
     plant: 0,
     plantX: 0,
     plantY: 0,
@@ -181,6 +185,7 @@ export function createWorld(options: WorldOptions): World {
     rail: options.rail ?? false,
     mission: options.mission ?? false,
     missionKind: Math.max(0, Math.min(MISSION_KINDS.length - 1, Math.floor(options.missionKind ?? 0))),
+    turns: options.turns ?? false,
     sabotage: Math.max(-1, Math.min(SABOTAGE_TARGETS.length - 1, Math.floor(options.sabotage ?? -1))),
     level: Math.max(0, Math.min(99, Math.floor(options.level ?? 0))),
     lookouts: options.lookouts ?? false,
@@ -221,6 +226,7 @@ export function createWorld(options: WorldOptions): World {
     nextVehicle: 1,
     fixtures: [],
     nextFixture: 1,
+    turn: null,
     trng: seedRng((opts.seed ^ STREAM_SALTS.traffic) >>> 0),
     heat: [],
     zones: [],
@@ -259,6 +265,7 @@ export function createWorld(options: WorldOptions): World {
   if (opts.mission) setupMission(world);
   makeZones(world);
   if (opts.lookouts) postLookouts(world);
+  if (opts.turns) startTurns(world);
   refreshVision(world);
   return world;
 }

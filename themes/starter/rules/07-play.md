@@ -918,6 +918,21 @@ Why (decisions.md, 2026-12-17 "Look and sound in the theme"): Chris, "Then, from
 
 Code: themes/starter/look/ (city.ts, effects.ts, lighting.ts, people.ts, sound.ts, vehicles.ts), read by src/client/view/units.ts, cars.ts, transit.ts, buildings.ts, ground.ts, stairs.ts, lighting.ts, tracerFx.ts, shots.ts, grenades.ts and src/client/sound.ts.
 
+## 7.18a Turn-based play (branch `turn-based`, a test)
+
+A second way to play the same city (**setting** "Settings > Turn-based play" (`settings.turns`, default off; next city); **world option** `opts.turns`, default off; src/sim/turns.ts, src/client/turnPlay.ts; plan in .context/turn-based.md). Why (2026-12-22): Chris asked for a quick branch with the mechanics of the classic turn-based squad-tactics games, as a test of running two kinds of game on one engine. Genre mechanics only, in this game's own look and names.
+
+- The city is built as usual but with no civilians, traffic, police, incidents, lookouts, hideouts or mission, and the Settings number of gang members (12 if none). The squad wins when every gang member is down and loses when every agent is.
+- The sides take turns, the squad first, then the gangs; a round is one of each. At the start of its side's turn each unit has 2 action points (**fixed** `TURNS.ap`, themes/starter/content/combat.ts), its overwatch from the last turn ends, and its guns are full (no reload in this slice).
+- The world ticks only while an action runs (or on the gangs' turn); otherwise nothing moves and no one fires on their own: no thinking, no combat pass, no reactions. Grenades, damage, vision and walking work as in real time.
+- Move: to any open street tile its path reaches (8 ways, a diagonal 1.414 tiles, never cutting a blocked corner, never through or onto anyone else). Path length within 8 m (**fixed** `TURNS.move`) costs 1 point, within 16 m 2 points. The walk runs at top speed and ends at the tile or when it can go no further.
+- Shoot: at an enemy with a clear line in the gun's range, on the same level: every point left. A burst of rounds (**fixed** `TURNS.burst`: pistol 3, SMG 8, long rifle 1, shotgun 2, machine pistol 8), one every 3 ticks (**fixed** `TURNS.gap`), each fired as in real time (chapter 3, Firing a shot: the same hit chance, cover, scatter and damage). The chance shown over each enemy is that hit chance.
+- Overwatch: every point left. During the other side's turn, the first enemy seen moving in range, checked every other tick of its walk, is fired on once (the walk stops there) with 15 points off each round's chance (**fixed** `TURNS.watchPenalty`).
+- Frag: 1 point, and ends the unit's turn; thrown as in real time; the action lasts until it goes off.
+- End turn: the side's points are dropped and the other side plays.
+- The gangs' turn: in order, each gang member with points, after a half-second pause (**fixed** `TURNS.pause`, 10 ticks): if it sees an agent and its best chance is at least 35 (**fixed** `TURNS.aiShoot`), or it has 1 point left and any shot, it fires on that agent. Otherwise, once alerted (it saw an agent this turn or was alerted before), it walks to the tile within one move that scores best: 6 per blocked tile beside it towards the agent it works against (the nearest seen, else the nearest), less the distance to that agent in tiles, plus 4 if within its gun's range. Not alerted, it stays put. Then the next gang member; none left, the turn ends.
+- On screen: the turn bar shows the round, whose turn it is and how many gang members are left, and holds Overwatch, Frag and End turn. A tap moves the acting agent (the first selected with points; the next with points is selected when it is spent), or fires on the gang member tapped, or throws an armed frag. The tiles the acting agent can reach are drawn on the street, blue within one move and amber within a dash (only with 2 points left); each gang member it could fire on shows the hit chance over its head.
+
 ## 7.19 Mismatches and unclear points
 
 Between the code and the in-game help (src/client/index.html) and the decision log:

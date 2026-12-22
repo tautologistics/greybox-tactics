@@ -24,6 +24,7 @@ import { fillViewPicker, type View } from './viewPicker.ts';
 
 export function newWorld(seed: number): void {
   if (game.rangeMode) newRange(seed);
+  else if (settings.turns) game.world = createWorld({ seed, squad: settings.squad, civilians: 0, incidents: false, size: settings.mapSize, hostiles: settings.hostiles || 12, police: false, mission: false, level: settings.level, lookouts: false, hideouts: 0, autoPickup: settings.autoPickup, arrivals: false, ems: false, traffic: 0, turns: true });
   else game.world = createWorld({ seed, squad: settings.squad, civilians: settings.civs, incidents: settings.incidents, size: settings.mapSize, hostiles: settings.hostiles, police: settings.police, mission: settings.mission, missionKind: missionKindFor(settings.missionKind, settings.level), sabotage: sabotageFor(settings.missionKind, settings.level), level: settings.level, lookouts: settings.lookouts, hideouts: settings.hideouts, autoPickup: settings.autoPickup, arrivals: settings.arrivals, ems: settings.ems, corrupt: settings.corrupt, traffic: settings.traffic ? trafficFor(settings.mapSize) * settings.traffic : 0 });
   $('range').classList.toggle('show', game.rangeMode);
   downSeen.clear();

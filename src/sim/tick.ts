@@ -2,6 +2,7 @@
 // The tick: advancing the world one step (1/20 s) in a fixed order of systems,
 // so the same commands always give the same result.
 
+import { turnStep } from './turns.ts';
 import { lassoStep } from './lasso.ts';
 import { coolHeat, refreshVision } from './awareness.ts';
 import { carFires, runOvers, setRams } from './carDamage.ts';
@@ -31,6 +32,24 @@ export const REACT_PATHS_PER_TICK = 6;
 
 export const VISION_EVERY = 4; // 5 Hz
 
+/** A tick in turn play: only the action under way moves anything (turns.ts);
+ *  no one thinks or fires on their own. */
+function turnTick(world: World): void {
+  turnStep(world);
+  for (const unit of world.units) {
+    if (unit.ride) continue;
+    moveUnit(unit, world.map, world.units);
+    updateLayer(world.map, unit, world.units);
+  }
+  separate(world);
+  for (const unit of world.units) if (!unit.ride) pushOutOfWalls(world.map, unit);
+  grenadeStep(world);
+  if (world.shots.length) world.shots = world.shots.filter((shot) => world.tick - shot.tick < 6);
+  for (const unit of world.units) if (unit.dazed > 0) unit.dazed--;
+  if (world.tick % VISION_EVERY === 0) refreshVision(world);
+  world.tick++;
+}
+
 /** Advance one tick. */
 export function stepWorld(world: World): void {
   // scheduled commands (replays, scenarios)
@@ -46,6 +65,10 @@ export function stepWorld(world: World): void {
   }
   // Reset after commands so live issue() and replayed commands see the same budget.
   world.stats.pathsThisTick = 0;
+  if (world.turn) {
+    turnTick(world);
+    return;
+  }
   gawkers(world);
   for (const unit of world.units) if (unit.kind === CIVILIAN && !unit.tether) civilianThink(world, unit);
   policeHeat(world);

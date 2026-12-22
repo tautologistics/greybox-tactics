@@ -249,6 +249,18 @@ export interface LassoCmd {
   target: number;
 }
 
+/** Turn play (turns.ts): one unit walks to (x, y), fires on a target, goes
+ *  on overwatch or throws a frag at (x, y); or the side ends its turn. */
+export interface TurnCmd {
+  t: 'turn';
+  tick?: number;
+  act: 'move' | 'shoot' | 'watch' | 'throw' | 'end';
+  id: number;
+  x?: number;
+  y?: number;
+  target?: number;
+}
+
 /** The agents named let go of whoever they hold on the lasso. */
 export interface ReleaseCmd {
   t: 'release';
@@ -269,6 +281,7 @@ export interface RestockCmd {
 }
 
 export type Command =
+  | TurnCmd
   | LassoCmd
   | ReleaseCmd
   | PerchCmd

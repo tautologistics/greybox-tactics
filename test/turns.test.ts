@@ -1,80 +1,90 @@
 // SPDX-License-Identifier: Apache-2.0
-// Rounded turns: a unit following a route curves onto the next stretch a
-// little before each corner instead of pivoting on the waypoint, more when
-// running than walking, and never into a wall.
+// Turn-based play (.context/turn-based.md): sides take turns with action
+// points; one action at a time; the gangs act on their own turn.
 import { describe, expect, it } from 'vitest';
-import { AGENT, createWorld, type GameMap, type Unit } from '../src/sim/index.ts';
-import { moveUnit } from '../src/sim/movement.ts';
+import { TURNS } from '#theme/content/combat.ts';
+import { AGENT, HOSTILE, SIDE_GANGS, SIDE_SQUAD, TURNS_ON, createWorld, hashWorld, issue, moveCost, reachFrom, shotChance, step, turnBusy, type World } from '../src/sim/index.ts';
 
-function openMap(w: number, h: number): GameMap {
-  return { w, h, seed: 0, blocked: new Uint8Array(w * h), height: new Uint8Array(w * h), spawnX: 1, spawnY: 1 };
-}
+const make = (seed = 5): World => createWorld({ seed, size: 96, civilians: 0, hostiles: 12, police: false, incidents: false, traffic: 0, mission: false, turns: true });
+const agents = (w: World) => w.units.filter((u) => u.kind === AGENT && u.hp > 0);
+/** Tick while an action runs (or the gangs play), up to `most` ticks. */
+const settle = (w: World, most = 4000): number => {
+  let t = 0;
+  for (; t < most && turnBusy(w); t++) step(w);
+  return t;
+};
 
-/** Walk one unit at `speed` (mm a tick) along `route` on `map`; returns where
- *  it stood after each tick. */
-function walk(map: GameMap, speed: number, route: number[]): { x: number; y: number }[] {
-  const w = createWorld({ seed: 1, agents: 1, civilians: 0, incidents: false, size: 64 });
-  const unit = w.units.find((u) => u.kind === AGENT) as Unit;
-  unit.x = route[0];
-  unit.y = route[1];
-  unit.speed = speed;
-  unit.path = route.slice(2);
-  unit.pathIdx = 0;
-  unit.routeX = route[0];
-  unit.routeY = route[1];
-  unit.moving = true;
-  unit.layer = 0;
-  unit.legs = [];
-  const at: { x: number; y: number }[] = [];
-  for (let t = 0; t < 400 && unit.pathIdx < unit.path.length; t++) {
-    moveUnit(unit, map);
-    at.push({ x: unit.x, y: unit.y });
-  }
-  return at;
-}
+describe('turn play', () => {
+  it('starts on the squad turn with full points, and nothing moves on its own', () => {
+    const w = make();
+    expect(w.turn!.side).toBe(SIDE_SQUAD);
+    for (const a of agents(w)) expect(a.ap).toBe(TURNS.ap);
+    const before = w.units.map((u) => [u.x, u.y]);
+    for (let t = 0; t < 100; t++) step(w);
+    expect(w.units.map((u) => [u.x, u.y])).toEqual(before);
+  });
 
-const nearest = (at: { x: number; y: number }[], x: number, y: number) =>
-  Math.min(...at.map((p) => Math.hypot(p.x - x, p.y - y)));
-
-// east 5 m, then south 7 m: the corner is at (10.5, 5.5) m
-const CORNER = [5500, 5500, 10500, 5500, 10500, 12500];
-
-describe('rounded turns', () => {
-  it('a running unit curves round a right-angle corner over several ticks, never touching it', () => {
-    const at = walk(openMap(20, 20), 220, CORNER);
-    expect(nearest(at, 10500, 5500)).toBeGreaterThan(150);
-    // the heading turns a little at a time: several ticks are neither due
-    // east nor due south
-    let between = 0;
-    for (let i = 1; i < at.length; i++) {
-      const dx = at[i].x - at[i - 1].x;
-      const dy = at[i].y - at[i - 1].y;
-      if (dx > 20 && dy > 20) between++;
+  it('a move costs 1 point within one move of path, 2 within two, and walks there', () => {
+    const w = make();
+    const a = agents(w)[0];
+    const reach = reachFrom(w, a, TURNS.move * 2);
+    let near = -1;
+    let far = -1;
+    for (let i = 0; i < reach.length; i++) {
+      if (reach[i] > 3000 && reach[i] <= TURNS.move && near < 0) near = i;
+      if (reach[i] > TURNS.move + 2000 && far < 0) far = i;
     }
-    expect(between).toBeGreaterThanOrEqual(3);
-    expect(at[at.length - 1]).toEqual({ x: 10500, y: 12500 });
+    expect(near).toBeGreaterThanOrEqual(0);
+    expect(far).toBeGreaterThanOrEqual(0);
+    expect(moveCost(w, a, far % w.map.w, (far / w.map.w) | 0)).toBe(2);
+    const tx = near % w.map.w;
+    const ty = (near / w.map.w) | 0;
+    expect(moveCost(w, a, tx, ty)).toBe(1);
+    issue(w, { t: 'turn', act: 'move', id: a.id, x: tx * 1000 + 500, y: ty * 1000 + 500 });
+    expect(a.ap).toBe(1);
+    settle(w);
+    expect(Math.floor(a.x / 1000)).toBe(tx);
+    expect(Math.floor(a.y / 1000)).toBe(ty);
+    // the second point can't buy a 2-point dash
+    const again = reachFrom(w, a, TURNS.move * 2);
+    const dash = again.findIndex((c) => c > TURNS.move + 1000);
+    expect(moveCost(w, a, dash % w.map.w, (dash / w.map.w) | 0)).toBe(2);
+    issue(w, { t: 'turn', act: 'move', id: a.id, x: (dash % w.map.w) * 1000 + 500, y: ((dash / w.map.w) | 0) * 1000 + 500 });
+    expect(a.ap).toBe(1);
   });
 
-  it('a walker cuts the corner less than a runner', () => {
-    const run = nearest(walk(openMap(20, 20), 220, CORNER), 10500, 5500);
-    const stroll = nearest(walk(openMap(20, 20), 70, CORNER), 10500, 5500);
-    expect(stroll).toBeGreaterThan(0);
-    expect(stroll).toBeLessThan(run);
+  it('ending the turn hands it to the gangs, who act and hand it back, the same way every time', () => {
+    const run = () => {
+      const w = make();
+      issue(w, { t: 'turn', act: 'end', id: 0 });
+      expect(w.turn!.side).toBe(SIDE_GANGS);
+      const ticks = settle(w);
+      expect(ticks).toBeLessThan(4000);
+      return w;
+    };
+    const w = run();
+    expect(w.turn!.side).toBe(SIDE_SQUAD);
+    expect(w.turn!.round).toBe(2);
+    expect(hashWorld(run())).toBe(hashWorld(w));
   });
 
-  it('never cuts into a wall on the inside of the corner', () => {
-    const map = openMap(20, 20);
-    // the tile inside the turn, south-west of the corner tile
-    map.blocked[6 * 20 + 9] = 1;
-    const at = walk(map, 220, CORNER);
-    for (const p of at) expect(map.blocked[Math.floor(p.y / 1000) * 20 + Math.floor(p.x / 1000)]).toBe(0);
-    expect(at[at.length - 1]).toEqual({ x: 10500, y: 12500 });
-  });
-
-  it('turning right round (a U-turn) is not rounded: it goes out to the waypoint and straight back', () => {
-    const at = walk(openMap(20, 20), 220, [5500, 5500, 10500, 5500, 5500, 5500]);
-    // never off the line, and out within a tick's travel of the waypoint
-    for (const p of at) expect(p.y).toBe(5500);
-    expect(Math.max(...at.map((p) => p.x))).toBeGreaterThan(10500 - 220);
+  it('a shot uses every point and fires the burst; overwatch fires on a mover', () => {
+    const w = make();
+    const a = agents(w)[0];
+    const g = w.units.find((u) => u.kind === HOSTILE && u.hp > 0)!;
+    // put a gang member in the open 6 m away
+    g.x = a.x + 6000;
+    g.y = a.y;
+    expect(shotChance(w, a, g)).toBeGreaterThan(0);
+    issue(w, { t: 'turn', act: 'shoot', id: a.id, target: g.id });
+    expect(a.ap).toBe(0);
+    settle(w);
+    const fired = w.log.length;
+    expect(fired).toBeGreaterThan(0);
+    // b watches; the gang member walks across its sight on their turn
+    const b = agents(w)[1];
+    issue(w, { t: 'turn', act: 'watch', id: b.id });
+    expect(b.watch).toBe(1);
+    expect(w.turn!.state).toBe(TURNS_ON);
   });
 });

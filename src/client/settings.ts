@@ -60,6 +60,8 @@ export interface Settings {
   hideouts: number;
   /** Agents pick up any gun they walk over (off: only what you send them for). */
   autoPickup: boolean;
+  /** Turn-based play (test; next city). */
+  turns: boolean;
   /** Police and gang backup drive in by car. */
   arrivals: boolean;
   /** Fire engines and ambulances come out. */
@@ -119,6 +121,7 @@ export const DEFAULTS: Settings = {
   traffic: 1,
   hideouts: 2,
   autoPickup: true,
+  turns: false,
   arrivals: true,
   ems: true,
   corrupt: false,

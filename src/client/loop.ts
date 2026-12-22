@@ -2,6 +2,8 @@
 // The frame loop: stepping the simulation at a fixed rate, pausing on contact,
 // sounds, and refreshing the scene, minimap and HUD every frame.
 
+import { syncTurnPlay } from './turnPlay.ts';
+import { turnBusy } from '../sim/index.ts';
 import { scene, rig, sound, incidentsHeard, seenIncidents, carried, downSeen, selected, mini } from './stage.ts';
 import { refreshButtons, syncExitBtn } from './controls.ts';
 import { TICK_HZ, AGENT, HOSTILE, POLICE, DRIVEN, TICK_MS, step, unitById, CIVILIAN, CAR_AMBULANCE, CAR_FIRE, CAR_POLICE } from '../sim/index.ts';
@@ -126,7 +128,9 @@ export function runFrame(now: number): void {
   if (!game.paused) {
     game.acc += dt * 1000 * game.speed;
     let count = 0;
-    while (game.acc >= TICK_MS && count < 8) {
+    // turn play: the world ticks only while an action runs or the gangs play
+    if (game.world.turn && !turnBusy(game.world)) game.acc = 0;
+    while (game.acc >= TICK_MS && count < 8 && (!game.world.turn || turnBusy(game.world))) {
       snapshotPrev();
       const t0 = performance.now();
       step(game.world);
@@ -245,6 +249,7 @@ export function runFrame(now: number): void {
   scene.updateIncidents();
   scene.render(rig.camera, dt, now / 1000);
   drawOverlays(alpha);
+  syncTurnPlay();
   updatePuck();
   if (!game.miniHeld || !mini.view) mini.view = settings.miniTurn ? { x: rig.current.x, z: rig.current.z, yaw: rig.current.yaw } : null;
   mini.draw(selected, rig.footprint(), now / 1000);

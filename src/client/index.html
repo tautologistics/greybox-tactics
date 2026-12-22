@@ -92,6 +92,10 @@ button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
 .fbtn svg { width: 26px; height: 18px; display: block; }
 .fbtn { padding: 0 7px; }
 #badges { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
+#turnBar { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 58px); transform: translateX(-50%); z-index: 6; display: flex; gap: 6px; align-items: center; background: rgba(20,22,28,0.85); border-radius: 10px; padding: 5px 8px; color: #e8e8ea; font-size: 13px; white-space: nowrap; }
+#turnBar[hidden] { display: none; }
+#turnBar span { padding: 0 6px; font-weight: 600; }
+.hitpct { position: absolute; transform: translate(-50%, -100%); font-size: 12px; font-weight: 700; color: #111; background: #ffd166; border-radius: 6px; padding: 0 5px; line-height: 17px; }
 .badge { position: absolute; transform: translate(-50%, -100%); font-size: 11px; font-weight: 700; color: #111; background: #cfd0d4; border-radius: 6px; padding: 0 5px; line-height: 16px; }
 .badge.sel { background: var(--acc); }
 .stem { position: absolute; width: 1px; transform-origin: 0 0; pointer-events: none; background: linear-gradient(to bottom, rgba(214, 216, 222, 0.55), rgba(214, 216, 222, 0)); }
@@ -215,6 +219,7 @@ body.fold-tl #foldTL, body.fold-tr #foldTR, body.fold-bl #foldBL, body.fold-br #
 <body>
 <canvas id="view" tabindex="0" aria-label="Game view"></canvas>
 <div id="badges"></div>
+<div id="turnBar" hidden><span id="turnText"></span><button id="tWatchBtn" title="Overwatch: the acting agent uses its points to watch; it fires on the first enemy that moves in sight during the gangs' turn, at 15 points less">Overwatch</button><button id="tFragBtn" title="Frag: the next tap throws one (1 point; ends that agent's turn)">Frag</button><button id="tEndBtn" title="End the squad's turn: the gangs move">End turn</button></div>
 <div id="boxsel"></div>
 
 <div id="top" class="hud">
@@ -561,6 +566,7 @@ body.fold-tl #foldTL, body.fold-tr #foldTR, body.fold-bl #foldBL, body.fold-br #
     <div class="set"><label for="sCorrupt">Corrupt police: cops side with the gangs against your agents (off: cops and gangs fight once a gang is shooting; next city)</label><input type="checkbox" id="sCorrupt"></div>
     <div class="set"><label for="sArrivals">Police and gang backup drive in by car (next city)</label><input type="checkbox" id="sArrivals"></div>
     <div class="set"><label for="sEms">Fire engines and ambulances come out (next city)</label><input type="checkbox" id="sEms"></div>
+    <div class="set"><label for="sTurns">Turn-based play (test: the squad and the gangs take turns with action points; no civilians, traffic, police or mission; next city)</label><input type="checkbox" id="sTurns"></div>
     <div class="set"><label for="sAutoPickup">Pick up guns by walking over them (off: only what you send agents for, next city)</label><input type="checkbox" id="sAutoPickup"></div>
     <div class="set"><label for="sLookouts">Rooftop lookouts (every other enemy squad; next city)</label><input type="checkbox" id="sLookouts"></div>
     <div class="set"><label for="sSize">City size (next city)</label>

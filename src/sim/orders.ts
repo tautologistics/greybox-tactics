@@ -3,6 +3,7 @@
 // attack, duty, loot, stance, grenades, placing test units) and the issue() entry point
 // that logs every command for replay.
 
+import { turnEnd, turnMove, turnShoot, turnThrow, turnWatch } from './turns.ts';
 import { orderLasso, orderRelease } from './lasso.ts';
 import { DUTY, DUTY_RING, PICKUP_REACH } from '#theme/content/combat.ts';
 import { PAINT_POLICE, PLACED_CAR_FROM, VEHICLE } from '#theme/content/vehicles.ts';
@@ -125,6 +126,13 @@ export function applyCommand(world: World, command: Command): void {
       break;
     case 'detonate':
       detonate(world);
+      break;
+    case 'turn':
+      if (command.act === 'move') turnMove(world, command.id, command.x ?? 0, command.y ?? 0);
+      else if (command.act === 'shoot') turnShoot(world, command.id, command.target ?? 0);
+      else if (command.act === 'watch') turnWatch(world, command.id);
+      else if (command.act === 'throw') turnThrow(world, command.id, command.x ?? 0, command.y ?? 0);
+      else if (command.act === 'end') turnEnd(world);
       break;
     case 'lasso':
       orderLasso(world, command.ids, command.target);

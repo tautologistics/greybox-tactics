@@ -180,6 +180,11 @@ export interface Unit {
   towing: number;
   /** The agent holding this captive on the line (unit id, 0 not caught). */
   tether: number;
+  /** Turn play (turns.ts): action points left this turn; 1 on overwatch; the
+   *  points off the hit chance of the burst being fired (overwatch's). */
+  ap: number;
+  watch: number;
+  watchPenalty: number;
   /** A charge to plant: 0 none, 1 timed, 2 remote, 3 a tripwire mine, 4 a proximity mine, at (plantX, plantY);
    *  `planting` is the tick it will be set, 0 while still on the way. */
   plant: number;
