@@ -16,7 +16,7 @@
     "sim": "node tools/sim-cli.ts",
     "balance": "node tools/balance.ts",
     "check": "npm run typecheck && npm test && npm run smoke && npm run build",
-    "smoke": "node tools/smoke.mjs",
+    "smoke": "node tools/smoke.mjs && node tools/smoke-turns.mjs",
     "rules:index": "node tools/rules-index.ts"
   },
   "devDependencies": {

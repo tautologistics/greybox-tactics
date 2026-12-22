@@ -950,9 +950,10 @@ export const LASSO = { seek: 15000, look: 10, range: 6000, near: 3000, hitNear: 
  * sight, at `watchPenalty` points less. A frag costs 1 point and ends the
  * unit's turn. Gang members shoot when their best chance is at least `aiShoot`,
  * else move to cover within one move first. `pause` ticks between actions on
- * the gangs' turn, so each can be followed.
+ * the gangs' turn, so each can be followed. A walk ends within `arrive` mm of
+ * its goal, or after `stall` ticks without headway (someone in the way).
  */
-export const TURNS = { ap: 2, move: 8000, burst: [3, 8, 1, 2, 8], gap: 3, watchPenalty: 15, aiShoot: 35, pause: 10 };
+export const TURNS = { ap: 2, move: 8000, burst: [3, 8, 1, 2, 8], gap: 3, watchPenalty: 15, aiShoot: 35, pause: 10, arrive: 300, stall: 10 };
 
 export const WARD = { near: 1800, far: 2800, run: 6000, repath: 10, free: 2500, hpPct: 150 };
 

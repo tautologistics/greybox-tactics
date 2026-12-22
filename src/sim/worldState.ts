@@ -92,7 +92,7 @@ export interface WorldOptions {
   /** A sabotage mission's target (index into SABOTAGE_TARGETS: vehicle,
    *  device, building); -1 = picked by the seed. */
   sabotage?: number;
-  /** Turn-based play (turns.ts): sides take turns with action points. */
+  /** Turn-based play (turns.ts): sides take turns with action points. Default: the theme's GAME.turns. */
   turns?: boolean;
   /** Mission number in the campaign (1 = first): enemies get tougher and hit
    *  harder as it rises (ENEMY_RAMP). 0 = base tuning. */

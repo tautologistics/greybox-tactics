@@ -38,6 +38,8 @@ export const FIGHT_OVER = 20 * TICK_HZ;
 /** Game time after one contact pause before another can happen. */
 export function checkContact(): boolean {
   const world = game.world;
+  // turn play waits on the player anyway: no pause or slow on contact
+  if (world.turn) return false;
   const map = world.map;
   let inSight = 0;
   // a squad passing as people on the street isn't in a fight with gangs who haven't made it

@@ -39,7 +39,6 @@ export function syncSettingsForm(): void {
   ($('sMissionKind') as HTMLSelectElement).value = String(settings.missionKind);
   ($('sLookouts') as HTMLInputElement).checked = settings.lookouts;
   ($('sAutoPickup') as HTMLInputElement).checked = settings.autoPickup;
-  ($('sTurns') as HTMLInputElement).checked = settings.turns;
   ($('sArrivals') as HTMLInputElement).checked = settings.arrivals;
   ($('sCorrupt') as HTMLInputElement).checked = settings.corrupt;
   ($('sEms') as HTMLInputElement).checked = settings.ems;
@@ -197,7 +196,6 @@ export function setupSettingsSheet(): void {
   });
   bindCheck('sLookouts', 'lookouts');
   bindCheck('sAutoPickup', 'autoPickup');
-  bindCheck('sTurns', 'turns');
   bindCheck('sArrivals', 'arrivals');
   bindCheck('sCorrupt', 'corrupt');
   bindCheck('sEms', 'ems');

@@ -4,9 +4,9 @@ Phase 1 of the engine/theme split (plan: engine-theme-split.md in the project fi
 
 Rule of thumb used: units of measure, the clock, the grid and per-tick work budgets are engine. Every design number (speeds, ranges, damage, timers, odds, counts, names, colours) is theme.
 
-## Content, animation and look values (themes/starter/content, themes/starter/animation, themes/starter/look): 175 exports, 1632 numbers
+## Content, animation and look values (themes/starter/content, themes/starter/animation, themes/starter/look): 177 exports, 1645 numbers
 
-174 theme, 1 engine. The engine has no values of its own: the build loads a theme, the starter by default. The ones tagged engine are candidates to move back into engine code.
+176 theme, 1 engine. The engine has no values of its own: the build loads a theme, the starter by default. The ones tagged engine are candidates to move back into engine code.
 
 | Export | File | Shape | Numbers | Tag |
 |---|---|---|---|---|
@@ -89,6 +89,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `TRIP` | themes/starter/content/combat.ts | 17 fields | 17 | theme |
 | `TRIP_EDGE` | themes/starter/content/combat.ts | number | 1 | theme |
 | `TRIP_PICK` | themes/starter/content/combat.ts | number | 1 | theme |
+| `TURNS` | themes/starter/content/combat.ts | 9 fields | 13 | theme |
 | `UNIT_TYPES` | themes/starter/content/combat.ts | list of 3 | 23 | theme |
 | `WALL_GAP` | themes/starter/content/combat.ts | number | 1 | theme |
 | `WARD` | themes/starter/content/combat.ts | 6 fields | 6 | theme |
@@ -100,6 +101,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `EVENT_KINDS` | themes/starter/content/events.ts | list of 6 | 30 | theme |
 | `INCIDENT_EVERY` | themes/starter/content/events.ts | number | 1 | theme |
 | `INCIDENT_FIRST` | themes/starter/content/events.ts | number | 1 | theme |
+| `GAME` | themes/starter/content/game.ts | 2 fields | 0 | theme |
 | `AGENT_RADIUS` | themes/starter/content/movement.ts | number | 1 | theme |
 | `AGENT_SPEED` | themes/starter/content/movement.ts | number | 1 | theme |
 | `AGENT_WALK` | themes/starter/content/movement.ts | number | 1 | theme |
@@ -186,9 +188,9 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `CAR_COLOURS` | themes/starter/look/vehicles.ts | 10 fields | 22 | theme |
 | `TRAIN_COLOURS` | themes/starter/look/vehicles.ts | 6 fields | 6 | theme |
 
-## Hard-coded and fixed values in the rules book: 391 marks
+## Hard-coded and fixed values in the rules book: 401 marks
 
-331 theme, 60 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
+341 theme, 60 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
 
 | Chapter | Line | Mark | Names | Where | Rule (start of sentence) | Tag |
 |---|---|---|---|---|---|---|
@@ -583,6 +585,16 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 07-play | 901 | hard-coded | `MAX_VOICES` | src/client/sound.ts | At most 32 sounds at once count against new gunshots ( | engine |
 | 07-play | 902 | fixed | `SOUND_REACH`, `SHOT_VOICES`, `SIRENS`, `ALARM`, `CLANG`, `CUES` | - | All reaches, the gunshot voices, siren pitches and cycles, the car alarm's notes, the crash's clang and the two cues are | theme |
 | 07-play | 910 | fixed | - | - | What the world looks like is the theme's, in themes/starter/look/ (all | theme |
+| 07-play | 923 | fixed | `GAME.turns` | - | A second kind of game on the same engine (src/sim/turns.ts, src/client/turnPlay.ts; plan in .context/turn-based.md), played by a theme whose | theme |
+| 07-play | 928 | fixed | `TURNS.ap` | - | At the start of its side's turn each unit has 2 action points ( | theme |
+| 07-play | 930 | fixed | `TURNS.move` | - | The length of that walk within 8 m ( | theme |
+| 07-play | 930 | fixed | `TURNS.arrive` | - | The walk runs at top speed and ends within 0.3 m of the tile ( | theme |
+| 07-play | 930 | fixed | `TURNS.stall` | - | The walk runs at top speed and ends within 0.3 m of the tile (**fixed** `TURNS.arrive`) or once it has come no nearer for 10 ticks ( | theme |
+| 07-play | 931 | fixed | `TURNS.burst` | - | A burst of rounds ( | theme |
+| 07-play | 931 | fixed | `TURNS.gap` | - | A burst of rounds (**fixed** `TURNS.burst`: pistol 3, SMG 8, long rifle 1, shotgun 2, machine pistol 8), one every 3 ticks ( | theme |
+| 07-play | 932 | fixed | `TURNS.watchPenalty` | - | During the other side's turn, the first enemy seen moving in range, checked every other tick of its walk, is fired on once (the walk stops there) w... | theme |
+| 07-play | 935 | fixed | `TURNS.pause` | - | The gangs' turn: in order, each gang member with points, after a half-second pause ( | theme |
+| 07-play | 935 | fixed | `TURNS.aiShoot` | - | The gangs' turn: in order, each gang member with points, after a half-second pause (**fixed** `TURNS.pause`, 10 ticks): if it sees an agent and its... | theme |
 
 ## Theme data in the client
 

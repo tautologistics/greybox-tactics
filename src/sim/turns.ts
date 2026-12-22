@@ -39,9 +39,12 @@ export interface TurnAct {
   kind: number;
   unit: number;
   target: number;
-  /** Rounds left to fire (shoot); tick the next is due, or the action ends (throw, wait). */
+  /** Rounds left to fire (shoot), or ticks without headway (move); tick the next is due, or the action ends (throw, wait). */
   left: number;
   next: number;
+  /** The nearest the walker has come to its goal, mm (move). */
+  x: number;
+  y: number;
 }
 
 export interface TurnState {
@@ -152,7 +155,7 @@ export function turnMove(world: World, id: number, x: number, y: number): boolea
   if (!routeUnit(world, unit, tileCenter(tileOf(x)), tileCenter(tileOf(y)), 0)) return false;
   unit.speed = unit.maxSpeed;
   unit.ap -= points;
-  world.turn!.act = { kind: ACT_MOVE, unit: unit.id, target: 0, left: 0, next: world.tick + 2 };
+  world.turn!.act = { kind: ACT_MOVE, unit: unit.id, target: 0, left: 0, next: world.tick + 2, x: Infinity, y: 0 };
   return true;
 }
 
@@ -170,7 +173,7 @@ function beginBurst(world: World, unit: Unit, foe: Unit, penalty = 0): void {
   unit.target = foe.id;
   [unit.fx, unit.fy] = normalize(foe.x - unit.x || 1, foe.y - unit.y);
   unit.watchPenalty = penalty;
-  world.turn!.act = { kind: ACT_SHOOT, unit: unit.id, target: foe.id, left: TURNS.burst[unit.weapon] ?? 1, next: world.tick + TURNS.gap };
+  world.turn!.act = { kind: ACT_SHOOT, unit: unit.id, target: foe.id, left: TURNS.burst[unit.weapon] ?? 1, next: world.tick + TURNS.gap, x: 0, y: 0 };
 }
 
 /** Order: watch for any enemy that moves in sight (uses every point left). */
@@ -189,7 +192,7 @@ export function turnThrow(world: World, id: number, x: number, y: number): boole
   if (!throwGrenade(world, unit, FRAG, x, y)) return false;
   unit.ap = 0;
   const flying = world.throws[world.throws.length - 1];
-  world.turn!.act = { kind: ACT_THROW, unit: unit.id, target: 0, left: 0, next: flying ? flying.goes + 4 : world.tick + 20 };
+  world.turn!.act = { kind: ACT_THROW, unit: unit.id, target: 0, left: 0, next: flying ? flying.goes + 4 : world.tick + 20, x: 0, y: 0 };
   return true;
 }
 
@@ -222,8 +225,17 @@ function runAct(world: World, act: TurnAct): void {
   const turn = world.turn!;
   const unit = unitById(world, act.unit);
   if (act.kind === ACT_MOVE) {
-    // there (the route walked to its end), stopped, down, or stuck
-    if (!unit || unit.hp <= 0 || !unit.moving || unit.pathIdx >= unit.path.length || world.tick > act.next + 400) {
+    // there (the route walked to its end, or within a step of its goal), stopped,
+    // down, or stuck (no headway for TURNS.stall ticks: someone in the way)
+    // headway: the nearest it has come to its goal (act.x), and ticks since that last improved
+    if (unit && unit.hp > 0) {
+      const away = dist(unit.x, unit.y, unit.goalX, unit.goalY);
+      if (away < act.x - 50) {
+        act.x = away;
+        act.left = 0;
+      } else act.left++;
+    }
+    if (!unit || unit.hp <= 0 || !unit.moving || unit.pathIdx >= unit.path.length || dist(unit.x, unit.y, unit.goalX, unit.goalY) <= TURNS.arrive || act.left > TURNS.stall) {
       if (unit && unit.moving) stopHere(unit);
       turn.act = null;
       return;
@@ -342,7 +354,7 @@ export function turnStep(world: World): void {
   if (turn.side === SIDE_GANGS) {
     if (!turn.rested) {
       turn.rested = 1;
-      turn.act = { kind: ACT_WAIT, unit: 0, target: 0, left: 0, next: world.tick + TURNS.pause };
+      turn.act = { kind: ACT_WAIT, unit: 0, target: 0, left: 0, next: world.tick + TURNS.pause, x: 0, y: 0 };
     } else {
       turn.rested = 0;
       gangsAct(world);

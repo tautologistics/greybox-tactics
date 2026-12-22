@@ -245,3 +245,8 @@ follow-ups; more mission types.
 5. Animation polish: the wall-stair leg fold and the mid-swing start (see Walking down building flights).
 - Side branch next, once item 1 is finished (Chris, 2026-12-22: "after this number 1 is finished ... a quick branch"): a second, turn-based game type on the same engine and renderer (action points, move ranges, cover, hit chances, overwatch), as a test of the engine/theme split. Genre mechanics only; no other game's names, characters, art, UI look or levels.
 - Smoke: "tapping a train did not send the squad to board" failed once (last command 'exit') and passed on rerun; timing-dependent.
+
+## Themes (2026-12-22)
+- Two themes in main: starter (real time) and turns (turn play), switched in the view picker's Game list. Each changes on its own now.
+- Open: rules-index and theme-inventory only generate for the starter; turns/rules/08-tunables.md is a copy that will drift. Make both tools run per theme when the turns theme's values start to differ.
+- Turn play next steps (the turns theme): hunker/reload actions, cover markers on tiles, roofs and stairs in reach (ground only now), missions in turn play, police.
