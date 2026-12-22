@@ -10,7 +10,8 @@
 import * as THREE from 'three';
 import { EVENT_KINDS } from '#theme/content/events.ts';
 import { POLICE_RESPONSE, ZONE } from '#theme/content/combat.ts';
-import { EXTRACT_RADIUS, HOSTILE, MISSION_EXTRACT, MISSION_RUNNING, type Incident } from '../../sim/index.ts';
+import { EXTRACT_RADIUS, HOSTILE, KIND_SABOTAGE, MISSION_EXTRACT, type Incident } from '../../sim/index.ts';
+import { deedSpot, wardWith } from '../missionFocus.ts';
 import { incidentView, inSquadSight, intelShown, zoneShown } from '../visibility.ts';
 import { groundRing, mm, type ViewState } from './kit.ts';
 import { standY } from '../height.ts';
@@ -20,6 +21,8 @@ const ZONE_RING_OPACITY = [0.22, 0.32, 0.5];
 
 export class MapMarkers {
   private targetRing = groundRing(1.1, 1.4, 0xffc640, 0.95);
+  /** Round the person in the squad's charge (a mission's client or freed hostage). */
+  private wardRing = groundRing(0.8, 1.05, 0x5fe3ff, 0.9);
   private extractRing = groundRing(EXTRACT_RADIUS / 1000 - 0.2, EXTRACT_RADIUS / 1000, 0x40ff9a, 0.35);
   private extractBeacon = new THREE.Mesh(
     new THREE.CylinderGeometry(0.12, 0.12, 14, 8, 1, true),
@@ -34,7 +37,7 @@ export class MapMarkers {
 
   constructor(view: ViewState) {
     this.view = view;
-    view.scene.add(this.targetRing, this.extractRing, this.extractBeacon, this.incidents);
+    view.scene.add(this.targetRing, this.wardRing, this.extractRing, this.extractBeacon, this.incidents);
   }
 
   /** Each frame the units are drawn. prev and alpha smooth the target's position as for every unit. */
@@ -56,23 +59,31 @@ export class MapMarkers {
     const extract = this.extractRing;
     const beacon = this.extractBeacon;
     target.visible = extract.visible = beacon.visible = !!mission;
+    this.wardRing.visible = false;
     if (!mission) return;
-    const i = world.units.findIndex((other) => other.id === mission.target);
-    const unit = i >= 0 ? world.units[i] : undefined;
-    if (mission.state === MISSION_RUNNING && unit && unit.hp > 0) {
-      let x = mission.postX;
-      let y = mission.postY;
-      if (intelShown(world, this.view.fogMode, unit.x, unit.y)) {
-        const hasPrev = prev.length > i * 2 + 1;
-        const px = hasPrev ? prev[i * 2] : unit.x;
-        const py = hasPrev ? prev[i * 2 + 1] : unit.y;
-        x = px + (unit.x - px) * alpha;
-        y = py + (unit.y - py) * alpha;
-      }
+    // a unit's spot eased between ticks
+    const eased = (id: number, x: number, y: number): [number, number] => {
+      const i = world.units.findIndex((other) => other.id === id);
+      if (i < 0 || prev.length <= i * 2 + 1) return [x, y];
+      return [prev[i * 2] + (x - prev[i * 2]) * alpha, prev[i * 2 + 1] + (y - prev[i * 2 + 1]) * alpha];
+    };
+    // the deed's spot (missionFocus.ts): the target, the hostage, the car to destroy
+    const spot = deedSpot(world, this.view.fogMode);
+    if (spot) {
+      const who = mission.target || mission.ward;
+      const unit = who ? world.units.find((other) => other.id === who) : undefined;
+      const [x, y] = unit && unit.x === spot[0] && unit.y === spot[1] ? eased(unit.id, spot[0], spot[1]) : spot;
+      const size = mission.kind === KIND_SABOTAGE ? 2.2 : 1;
       target.position.set(mm(x), this.groundY(x, y) + 0.05, mm(y));
-      const pulse = 1 + 0.12 * Math.sin(performance.now() / 180);
+      const pulse = size * (1 + 0.12 * Math.sin(performance.now() / 180));
       target.scale.set(pulse, 1, pulse);
     } else target.visible = false;
+    const ward = wardWith(world);
+    if (ward) {
+      const [x, y] = eased(ward.id, ward.x, ward.y);
+      this.wardRing.visible = true;
+      this.wardRing.position.set(mm(x), this.groundY(x, y) + 0.05, mm(y));
+    }
     const open = mission.state >= MISSION_EXTRACT;
     extract.position.set(mm(mission.ex), this.groundY(mission.ex, mission.ey) + 0.05, mm(mission.ey));
     beacon.position.set(mm(mission.ex), this.groundY(mission.ex, mission.ey) + 7, mm(mission.ey));

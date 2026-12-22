@@ -15,10 +15,13 @@ import { randomWalkableTile } from './spawning.ts';
 import { CIV_PATHS_PER_TICK, INCIDENT_EVERY, REACT_PATHS_PER_TICK } from './tick.ts';
 import { AGENT, CALM, CAUTIOUS, CIVILIAN, CIV_RUN, CIV_SPEED, CURIOUS, FLEEING, type Unit } from './unit.ts';
 import { tileLine } from './vision.ts';
+import { wardThink } from './mission.ts';
 import type { Incident, World } from './worldState.ts';
 
 export function civilianThink(world: World, unit: Unit): void {
   if (unit.job) return; // fire crews and paramedics answer to their call (see emsStep)
+  // someone in the squad's charge keeps with it (mission.ts)
+  if (unit.ward) return wardThink(world, unit);
   if (unit.react) {
     // reactions get a bigger path budget than idle wandering
     if (world.stats.pathsThisTick >= CIV_PATHS_PER_TICK + REACT_PATHS_PER_TICK) return;
@@ -94,7 +97,7 @@ export function gawkers(world: World): void {
   const count = new Map<number, number>();
   for (const unit of world.units) if (unit.gawk && unit.hp > 0) count.set(unit.gawk, (count.get(unit.gawk) ?? 0) + 1);
   for (const unit of world.units) {
-    if (unit.kind !== CIVILIAN || unit.job || unit.hp <= 0 || unit.mood !== CALM || unit.react || unit.gawk) continue;
+    if (unit.kind !== CIVILIAN || unit.job || unit.ward || unit.hp <= 0 || unit.mood !== CALM || unit.react || unit.gawk) continue;
     if (world.tick - unit.gawkAt < CROWD.again) continue;
     for (const [key, x, y, chance] of sights) {
       if ((count.get(key) ?? 0) >= CROWD.cap) continue;
@@ -176,7 +179,7 @@ export function reactCrowd(world: World, inc: Incident, kind: EventKind): void {
   const maxX = map.w * TILE;
   const maxY = map.h * TILE;
   for (const unit of world.units) {
-    if (unit.kind !== CIVILIAN || unit.job || unit.hp <= 0) continue;
+    if (unit.kind !== CIVILIAN || unit.job || unit.ward || unit.hp <= 0) continue;
     const distance = dist(unit.x, unit.y, inc.x, inc.y);
     if (distance > kind.hear) continue;
     const los = distance <= VIEW_MM && tileLine(map, tileOf(unit.x), tileOf(unit.y), etx, ety);

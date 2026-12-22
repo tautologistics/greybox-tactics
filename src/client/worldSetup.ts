@@ -3,6 +3,7 @@
 // player places gangs, police, civilians and cars by hand. Testing-ground
 // placements are kept so Reset can replay them.
 
+import { MISSION_KINDS } from '#theme/content/combat.ts';
 import { game } from './state.ts';
 import { createWorld, agents, issue, type Command, TRAFFIC, AGENT, HOSTILE, POLICE, CIVILIAN, step, POSTURES, enemyRamp, CAR_ORDINARY, CAR_POLICE } from '../sim/index.ts';
 import { settings, saveSettings } from './settings.ts';
@@ -22,7 +23,7 @@ import { fillViewPicker, type View } from './viewPicker.ts';
 
 export function newWorld(seed: number): void {
   if (game.rangeMode) newRange(seed);
-  else game.world = createWorld({ seed, squad: settings.squad, civilians: settings.civs, incidents: settings.incidents, size: settings.mapSize, hostiles: settings.hostiles, police: settings.police, mission: settings.mission, level: settings.level, lookouts: settings.lookouts, hideouts: settings.hideouts, autoPickup: settings.autoPickup, arrivals: settings.arrivals, ems: settings.ems, corrupt: settings.corrupt, traffic: settings.traffic ? trafficFor(settings.mapSize) * settings.traffic : 0 });
+  else game.world = createWorld({ seed, squad: settings.squad, civilians: settings.civs, incidents: settings.incidents, size: settings.mapSize, hostiles: settings.hostiles, police: settings.police, mission: settings.mission, missionKind: missionKindFor(settings.missionKind, settings.level), level: settings.level, lookouts: settings.lookouts, hideouts: settings.hideouts, autoPickup: settings.autoPickup, arrivals: settings.arrivals, ems: settings.ems, corrupt: settings.corrupt, traffic: settings.traffic ? trafficFor(settings.mapSize) * settings.traffic : 0 });
   $('range').classList.toggle('show', game.rangeMode);
   downSeen.clear();
   game.lastShotHeard = -1;
@@ -53,8 +54,22 @@ export function newWorld(seed: number): void {
   buildSquadChips();
   refreshButtons();
   updateObjective();
-  if (game.world.mission) toast(`Mission ${game.world.opts.level}: eliminate the target (gold ring), then get every agent to the green beacon. M or the objective bar jumps there.`, 6000);
+  if (game.world.mission) toast(`Mission ${game.world.opts.level}: ${BRIEFINGS[game.world.mission.kind] ?? BRIEFINGS[0]} M or the objective bar jumps there.`, 7000);
 }
+
+/** The mission kind for a city: the one picked in Settings, or each in turn by mission number. */
+export function missionKindFor(picked: number, level: number): number {
+  if (picked >= 0 && picked < MISSION_KINDS.length) return picked;
+  return (((Math.max(1, level) - 1) % MISSION_KINDS.length) + MISSION_KINDS.length) % MISSION_KINDS.length;
+}
+
+/** What each kind of mission asks, said when a city starts (MISSION_KINDS order). */
+const BRIEFINGS = [
+  'eliminate the target (gold ring), then get every agent to the green beacon.',
+  'get the client (cyan ring) safely to the green beacon across the city, with every agent; a squad waits on the way.',
+  'free the hostage held under guard (gold ring) by reaching them, then bring them and every agent to the green beacon.',
+  'destroy the guarded vehicle (gold ring), then get every agent to the green beacon.',
+];
 
 export function newRange(seed: number): void {
   game.world = createWorld({ seed, squad: settings.squad, civilians: 0, incidents: false, size: 80, hostiles: 0, police: true, dispatch: false, rail: true, mission: false, level: settings.level, lookouts: false, hideouts: 0, autoPickup: settings.autoPickup, arrivals: false, ems: false, corrupt: settings.corrupt, traffic: 0 });

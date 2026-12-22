@@ -2,6 +2,7 @@
 // The settings sheet and the buttons that start over: every setting's control,
 // the place name under the minimap, and new city, restart and replay.
 
+import { MISSION_KINDS } from '#theme/content/combat.ts';
 import { $ } from './dom.ts';
 import { settings, type Settings, saveSettings } from './settings.ts';
 import { game } from './state.ts';
@@ -35,6 +36,7 @@ export function syncSettingsForm(): void {
   ($('sInc') as HTMLInputElement).checked = settings.incidents;
   ($('sPolice') as HTMLInputElement).checked = settings.police;
   ($('sMission') as HTMLInputElement).checked = settings.mission;
+  ($('sMissionKind') as HTMLSelectElement).value = String(settings.missionKind);
   ($('sLookouts') as HTMLInputElement).checked = settings.lookouts;
   ($('sAutoPickup') as HTMLInputElement).checked = settings.autoPickup;
   ($('sArrivals') as HTMLInputElement).checked = settings.arrivals;
@@ -178,6 +180,20 @@ export function setupSettingsSheet(): void {
   bindCheck('sInc', 'incidents');
   bindCheck('sPolice', 'police');
   bindCheck('sMission', 'mission');
+  const kinds = $('sMissionKind') as HTMLSelectElement;
+  kinds.textContent = '';
+  for (const [value, label] of [[-1, 'Each kind in turn'], ...MISSION_KINDS.map((kind, i) => [i, kind.label] as const)] as const) {
+    const option = document.createElement('option');
+    option.value = String(value);
+    option.textContent = String(label);
+    kinds.appendChild(option);
+  }
+  kinds.value = String(settings.missionKind);
+  kinds.addEventListener('change', () => {
+    const value = Number(kinds.value);
+    settings.missionKind = Number.isInteger(value) && value >= -1 && value < MISSION_KINDS.length ? value : -1;
+    saveSettings();
+  });
   bindCheck('sLookouts', 'lookouts');
   bindCheck('sAutoPickup', 'autoPickup');
   bindCheck('sArrivals', 'arrivals');

@@ -34,6 +34,8 @@ import { tileLine } from './vision.ts';
 import type { World } from './worldState.ts';
 
 export function isEnemy(world: World, shooter: Unit, target: Unit): boolean {
+  // someone in the squad's charge is fair game to a gang that has woken up
+  if (target.ward && shooter.kind === HOSTILE) return shooter.alert > 0 && !shooter.ride;
   if (shooter.kind === CIVILIAN || target.kind === CIVILIAN) return false;
   // from a car only agents shoot (passengers, or anyone once it stops); those inside can be shot at, the car taking most of it
   if (shooter.ride && !firesFromCar(world, shooter)) return false;

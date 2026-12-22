@@ -8,7 +8,19 @@ A note on marks for client code: values buried in client files (camera speeds, g
 
 ## 7.1 The mission: setup
 
-A mission is set up when a city is built with the mission switched on (**setting** "Settings > Mission (eliminate and extract)" (`settings.mission`, default on); **world option** `opts.mission`, sim default off). Setup runs after the gang squads are placed, so it does not change where they go.
+A mission is set up when a city is built with the mission switched on (**setting** "Settings > Mission" (`settings.mission`, default on); **world option** `opts.mission`, sim default off). Setup runs after the gang squads are placed, so it does not change where they go.
+
+There are four kinds (**fixed** `MISSION_KINDS`, themes/starter/content/combat.ts, which also words each kind's objective lines; **setting** "Settings > Which mission" (`settings.missionKind`): one kind, or each kind in turn, the default, by mission number: mission 1 eliminate, 2 escort, 3 rescue, 4 sabotage, 5 eliminate again and so on; **world option** `opts.missionKind`, default 0, eliminate). Every kind has a guarded post (step 3 below) with the 3 guards of group 900 round it, and an extraction point, and ends with every living agent, and anyone in the squad's charge, at extraction:
+- **Eliminate**: as set out in the steps below.
+- **Escort**: a client starts 1.5 m south of the first agent, in the squad's charge and going with it (below). Extraction is at the far post itself, and the guards are posted half way instead, on the crossing nearest the point midway between the start and the far post. The mission starts in Extract.
+- **Rescue**: the hostage is held at the far post, the guards round them; extraction as for eliminate. An agent on foot at street level within 2.5 m of the hostage frees them (**fixed** `WARD.free`): they then go with that agent, and the deed is done.
+- **Sabotage**: the post is the ordinary parked car nearest the far crossing, the guards round it; extraction as for eliminate. The deed is done when that car is a wreck (burnt out or blown up: gunfire or explosives, chapter 6).
+
+Someone in the squad's charge (the client, the freed hostage; src/sim/mission.ts, wardThink) is a civilian with 150% of a passer-by's health (**fixed** `WARD.hpPct`). They don't wander, take fright or gather to look like passers-by. They keep near the agent they follow (the nearest living agent if theirs is down): within 1.8 m they stop; past 2.8 m they head after the agent, looking again every half second (`WARD.near`, `WARD.far`, `WARD.repath`), at a civilian's walk, or a civilian's run once more than 6 m behind (`WARD.run`). They stay on the street (they don't climb). A gang member on alert counts them as an enemy and shoots at them; agents and police never do. If they die, the mission is lost.
+
+Why (2026-12-21): Chris, asked what to do next, picked more mission kinds first: "there's escort, get someone through a map. Another is rescue. There's also sabotage, you know, a device or a vehicle or a building." A device or building to sabotage, and subduing someone to take them out against their will, are not yet built (.context/tasks.md).
+
+The steps for eliminate (the others share steps 1 to 3 and 6):
 
 1. List the road crossings of the map: the centre tile of every street crossing, leaving out any crossing a park has swallowed.
 2. Sort the crossings by straight-line distance from the agents' start point, farthest first (ties: smaller y, then smaller x).
@@ -34,20 +46,22 @@ Each tick, while the mission is Running or Extract:
 
 1. Count living agents, and how many of them are within 6 m of the extraction point (**fixed** `EXTRACT_RADIUS` 6000 mm, themes/starter/content/combat.ts). Distance is flat (x and y only), so an agent on a roof or in a car above the ring counts.
 2. If no agent is alive, the mission is Lost and the end tick is recorded. This is checked first, so if the last agent and the target fall in the same tick, the mission is lost.
-3. If Running: if the target is still alive, nothing more happens. Otherwise the state becomes Extract, and:
-   - an Alarm event is raised where the target fell (or at its post if the unit is gone). Alarm is a kind that brings police when reported, so with police on a squad is called (see the police chapter);
+3. If the mission has someone in the squad's charge and they are dead (or gone), the mission is Lost.
+4. If Running: until the deed is done (the target down; the hostage freed; the car a wreck), nothing more happens. Then the state becomes Extract, and:
+   - an Alarm event is raised where the target fell (or at the post). Alarm is a kind that brings police when reported, so with police on a squad is called (see the police chapter);
    - the target's whole group (its guards, and its lookout if it has one) is put on alert at that spot, and the group knows the agents by sight (src/sim/awareness.ts, alertGroup).
    The win check does not run in the same tick.
-4. If Extract: when every living agent is within the extraction radius, the mission is Won and the end tick is recorded.
+5. If Extract: when every living agent, and anyone in the squad's charge, is within the extraction radius, the mission is Won and the end tick is recorded.
 
 Agents who are down do not need to reach extraction. Once Won or Lost the mission never changes again, but the simulation keeps running.
 
 Where the mission shows on screen:
-- Objective bar (top left, under the speed buttons): "Eliminate the target" (gold), "Get every agent to extraction" (green, with a count "there/alive"), "Mission complete", "Mission failed" (red). Tapping it, or the M key, jumps the camera to the objective: the target if the squad can see it right now, else the target's post; once extraction is open, the extraction point. The jump keeps the zoom but no further out than 50 m (**hard-coded** `JUMP_MAX_DIST` (src/client/missionHud.ts): engine, a camera control). With no mission: toast "No mission in this city".
-- Minimap: a gold diamond on the target (its live position while in sight, else its post), and a green ring at extraction (faint before extraction opens, pulsing after). Every 3 s (**hard-coded** `PING_PERIOD`, src/client/minimap.ts) a ring sweeps out across the minimap from the target's known spot (gold) while Running, or from extraction (green) once open.
+- Objective bar (top left, under the speed buttons): the kind's line while Running (gold: "Eliminate the target", "Free the hostage", "Destroy the marked vehicle") and once extraction is open (green: "Get every agent to extraction", "Escort the client to extraction", "Bring the hostage to extraction", with a count "there/all", the person in the squad's charge counted), then "Mission complete", "Mission failed" (red). Tapping it, or the M key, jumps the camera to the objective: the deed's spot (the target or hostage if the squad can see them right now, else the post; the car to destroy) while Running; once extraction is open, the extraction point (src/client/missionFocus.ts). The jump keeps the zoom but no further out than 50 m (**hard-coded** `JUMP_MAX_DIST` (src/client/missionHud.ts): engine, a camera control). With no mission: toast "No mission in this city".
+- The person in the squad's charge wears a cyan ring, and a cyan dot on the minimap. The deed's spot wears the gold ring (twice the size round the car to destroy).
+- Minimap: a gold diamond on the deed's spot (the target's live position while in sight, else its post), and a green ring at extraction (faint before extraction opens, pulsing after). Every 3 s (**hard-coded** `PING_PERIOD`, src/client/minimap.ts) a ring sweeps out across the minimap from the target's known spot (gold) while Running, or from extraction (green) once open.
 - The guarded-zone circle for the target's compound is always shown, even on unexplored ground (src/client/visibility.ts, zoneShown).
-- Toasts: on a new city "Mission N: eliminate the target (gold ring), then get every agent to the green beacon. M or the objective bar jumps there." (6 s); on the target falling "Target down. Alarm raised. Get every agent to extraction." (4 s).
-- Result sheet, on Won or Lost: title "Mission complete" or "Mission failed"; text "Mission N: target eliminated and A of B agents extracted in m:ss. Enemies get tougher next mission." or "Mission N: every agent is down." The game pauses if it is not already paused. Buttons:
+- Toasts: on a new city "Mission N: " and the kind's briefing, then "M or the objective bar jumps there." (7 s); on the deed done "Target down." / "Hostage freed." / "Vehicle destroyed." and "Alarm raised. Get every agent (and the hostage) to extraction." (4 s; none for an escort, which starts there).
+- Result sheet, on Won or Lost: title "Mission complete" or "Mission failed"; "Mission N: target eliminated (client delivered, hostage rescued, vehicle destroyed) and A of B agents extracted in m:ss. Enemies get tougher next mission." or "Mission N: every agent is down." (or "the client is dead", "the hostage is dead"). The game pauses if it is not already paused. Buttons:
   - "Play this city again": rebuilds the same seed with the current settings and unpauses.
   - "Mission N+1" after a win (labelled "New city" after a loss): after a win it sets the mission number to the finished mission's number + 1 (at most 99), then, win or loss, builds a new random city and unpauses.
   - "Squad": opens the squad sheet.

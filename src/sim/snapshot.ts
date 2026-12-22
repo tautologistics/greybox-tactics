@@ -126,6 +126,8 @@ export function hashWorld(world: World): string {
     hasher.int(unit.hold);
     hasher.int(unit.loot.length);
     hasher.int(unit.job);
+    hasher.int(unit.ward);
+    hasher.int(unit.follow);
     hasher.int(unit.tended);
     hasher.int(unit.care);
     hasher.int(unit.careT);
@@ -256,7 +258,10 @@ export function hashWorld(world: World): string {
   }
   const ms = world.mission;
   if (ms) {
+    hasher.int(ms.kind);
     hasher.int(ms.target);
+    hasher.int(ms.ward);
+    hasher.int(ms.car);
     hasher.int(ms.ex);
     hasher.int(ms.ey);
     hasher.int(ms.state);
@@ -388,6 +393,13 @@ export function restore(snapshot: Snapshot): World {
   copy.opts.police ??= false;
   copy.opts.dispatch ??= true;
   copy.opts.mission ??= false;
+  copy.opts.missionKind ??= 0;
+  // a mission from before mission kinds: eliminate
+  if (copy.mission) {
+    copy.mission.kind ??= 0;
+    copy.mission.ward ??= 0;
+    copy.mission.car ??= 0;
+  }
   copy.opts.level ??= 0;
   const world: World = {
     opts: copy.opts,
@@ -493,6 +505,8 @@ export function restore(snapshot: Snapshot): World {
       hold: other.hold ?? 0,
       loot: other.loot ?? [],
       job: other.job ?? 0,
+      ward: other.ward ?? 0,
+      follow: other.follow ?? 0,
       tended: other.tended ?? 0,
       care: other.care ?? 0,
       careT: other.careT ?? 0,

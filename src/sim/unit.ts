@@ -8,6 +8,10 @@ import { LEG } from './commands.ts';
 import { AGENT_RADIUS, AGENT_SPEED, AGENT_WALK, CIV_RADIUS, CIV_RUN, CIV_SPEED } from '#theme/content/movement.ts';
 export { AGENT_RADIUS, AGENT_SPEED, AGENT_WALK, CIV_RADIUS, CIV_RUN, CIV_SPEED };
 
+/** Unit.ward: held under guard, waiting to be freed; going with the squad. */
+export const WARD_HELD = 1;
+export const WARD_WITH = 2;
+
 export const TICK_HZ = 20;
 /** Staggered checks: a unit acts on ticks where tick + its id is a multiple of these, so units
  *  don't all act on one tick (work budgets, engine). */
@@ -297,6 +301,11 @@ export interface Unit {
   loot: number[];
   /** Civilians at work: 0 none, 1 firefighter, 2 paramedic. */
   job: number;
+  /** In the squad's charge (a mission's client or hostage): 0 not; WARD_HELD
+   *  held under guard, waiting to be freed; WARD_WITH going with the squad. */
+  ward: number;
+  /** A ward with the squad: the agent it keeps with (unit id, 0 none). */
+  follow: number;
   /** A casualty a paramedic has seen to (treated, or covered if dead). */
   tended: number;
   /** A paramedic: the casualty they're with, and ticks spent with them. */

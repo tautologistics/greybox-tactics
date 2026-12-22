@@ -236,3 +236,12 @@ follow-ups; more mission types.
 ## Saved views (Chris, 2026-12-21, "a future interaction or UX improvement")
 - The V1-V3 buttons are dropped for now (F2-F4 keys stay). Later: a way to save, overwrite and clear camera views, and quickly jump to saved or preset views for a map ("set viewport like macros or jumps"). His point on the old buttons: "there needs to be a mechanism to set them or unset them or set them to a new view."
 - Not started; nothing decided.
+
+## Next five, in order (Chris, 2026-12-21: "Let's take them in order")
+1. Mission kinds. Done 2026-12-21: eliminate, escort, rescue, sabotage (a vehicle). Still open: subdue and extract (kidnapping; how to subdue is Chris's call: restraints after a stun, a leashed guard drone, or both), sabotage of a device or a building.
+2. Squad tactics as macros: settle direct control vs higher-level orders (see Squad tactics above).
+3. Saved camera views (see Saved views below).
+4. Police escalation: more squads and heavier weapons the longer the squad stays wanted.
+5. Animation polish: the wall-stair leg fold and the mid-swing start (see Walking down building flights).
+- Side branch to discuss first (Chris, 2026-12-21): a second, turn-based game type on the same engine and renderer, as a test of the engine/theme split. Original mechanics only (the genre, not any one game's content).
+- Smoke: "tapping a train did not send the squad to board" failed once (last command 'exit') and passed on rerun; timing-dependent.

@@ -738,11 +738,19 @@ if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stan
     w.document.getElementById('objective').click();
     key('m', 'KeyM');
     if (w.graybox.paused) key('p', 'KeyP');
-    gw.units.find((u) => u.id === ms.target).hp = 0;
+    // the deed, whichever kind this city's mission is (eliminate, escort, rescue, sabotage)
+    mission.kind = ms.kind;
+    if (ms.kind === 0) gw.units.find((u) => u.id === ms.target).hp = 0;
+    if (ms.kind === 2) {
+      const hostage = gw.units.find((u) => u.id === ms.ward);
+      const agent = gw.units.find((u) => u.kind === 0 && u.hp > 0);
+      agent.x = hostage.x + 500; agent.y = hostage.y; agent.layer = 0; agent.path = []; agent.moving = false;
+    }
+    if (ms.kind === 3) gw.vehicles.find((v) => v.id === ms.car).wreck = 1;
     await sleep(400);
     mission.text1 = w.document.getElementById('objText').textContent;
     mission.ping2 = w.graybox.mini.activePings().map((p) => p.color).join();
-    for (const u of gw.units) if (u.kind === 0 && u.hp > 0) { u.x = ms.ex; u.y = ms.ey; u.path = []; u.moving = false; u.legs = []; }
+    for (const u of gw.units) if ((u.kind === 0 || u.id === ms.ward) && u.hp > 0) { u.x = ms.ex; u.y = ms.ey; u.path = []; u.moving = false; u.legs = []; u.layer = 0; }
     await sleep(400);
     mission.state = ms.state;
     mission.result = w.document.getElementById('resultSheet').classList.contains('open');
@@ -750,11 +758,13 @@ if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stan
   }
   console.log(JSON.stringify(mission));
   if (!mission.has) errors.push('no mission in the default city');
-  if (ms && mission.ping !== '#ffc640') errors.push('the minimap does not ping the target: ' + mission.ping);
-  if (ms && mission.ping2 !== '#40ff9a') errors.push('the minimap does not ping extraction once the target is down: ' + mission.ping2);
+  const lines = [['Eliminate the target', 'Get every agent to extraction'], ['Escort the client to extraction', 'Escort the client to extraction'], ['Free the hostage', 'Bring the hostage to extraction'], ['Destroy the marked vehicle', 'Get every agent to extraction']][mission.kind ?? 0];
+  // (an escort starts with extraction open)
+  if (ms && mission.ping !== (mission.kind === 1 ? '#40ff9a' : '#ffc640')) errors.push('the minimap does not ping the objective: ' + mission.ping);
+  if (ms && mission.ping2 !== '#40ff9a') errors.push('the minimap does not ping extraction once the deed is done: ' + mission.ping2);
   else {
-    if (!mission.bar || mission.text0 !== 'Eliminate the target') errors.push('objective bar did not show the target');
-    if (mission.text1 !== 'Get every agent to extraction') errors.push('downing the target did not open extraction');
+    if (!mission.bar || mission.text0 !== lines[0]) errors.push('objective bar did not show the objective: ' + mission.text0);
+    if (mission.text1 !== lines[1]) errors.push('the deed did not open extraction: ' + mission.text1);
     if (mission.state !== 2 || !mission.result || mission.title !== 'Mission complete') errors.push('reaching extraction did not win and show the result');
   }
 }

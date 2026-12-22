@@ -5,7 +5,8 @@
 // show as sharp blips at their real spot; events only heard show as radar
 // echoes around a guessed spot. Unexplored ground looks like static.
 
-import { AGENT, EXTRACT_RADIUS, HOSTILE, MISSION_EXTRACT, MISSION_RUNNING, POLICE, type World } from '../sim/index.ts';
+import { deedSpot, wardWith } from './missionFocus.ts';
+import { AGENT, EXTRACT_RADIUS, HOSTILE, MISSION_EXTRACT, POLICE, type World } from '../sim/index.ts';
 import { ROAD_WIDTH, districtAt, isRoad, type Transit } from '../sim/index.ts';
 
 /** Building shade shift by district (Downtown, Housing blocks, Market, Industrial). */
@@ -17,7 +18,7 @@ const DISTRICT_RGB = [
 ];
 import { EVENT_KINDS } from '#theme/content/events.ts';
 import { ZONE } from '#theme/content/combat.ts';
-import { incidentView, FOG_MODES, type FogMode, intelShown, unitKnown, zoneShown } from './visibility.ts';
+import { incidentView, FOG_MODES, type FogMode, unitKnown, zoneShown } from './visibility.ts';
 
 import { SUBGROUP_COLORS } from './groups.ts';
 
@@ -152,14 +153,9 @@ export class Minimap {
     return [view.x + dx * cos - dy * sn, view.z + dx * sn + dy * cos];
   }
 
-  /** Where the target is known to be (mm): live while in sight, else its post; null once it's done. */
+  /** Where the mission's deed is to be done (mm; missionFocus.ts): null once it's done. */
   private targetSpot(): [number, number] | null {
-    const world = this.world;
-    const ms = world.mission;
-    if (!ms || ms.state !== MISSION_RUNNING) return null;
-    const target = world.units.find((other) => other.id === ms.target);
-    const seen = target && intelShown(world, this.fogMode, target.x, target.y);
-    return seen && target ? [target.x, target.y] : [ms.postX, ms.postY];
+    return deedSpot(this.world, this.fogMode);
   }
 
   /** Every place pinging now: the target while it's running, extraction once open, then the caller's. */
@@ -213,6 +209,17 @@ export class Minimap {
       ctx.lineTo(x, y + 6);
       ctx.lineTo(x - 6, y);
       ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    // the person in the squad's charge: a cyan dot with a ring
+    const ward = wardWith(world);
+    if (ward) {
+      ctx.fillStyle = '#5fe3ff';
+      ctx.strokeStyle = '#111';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc((ward.x / 1000) * scale, (ward.y / 1000) * scale, 4, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }

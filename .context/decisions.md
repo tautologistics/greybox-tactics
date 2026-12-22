@@ -1319,3 +1319,10 @@ runs much worse).
 
 ## 2026-12-21 Fire escape climb at a brisk walk
 - Chris said yes to slowing it: LADDERS.escapePerMetre 12 -> 24 ticks a metre of rise (0.83 m/s up, ~1 m/s along the flight), turnTicks 6 -> 16 (0.8 s round onto the next flight, ~1 m/s). Climbs take about twice as long. Drop ladder unchanged (ladderPerMetre 20).
+
+## 2026-12-21 Mission kinds: eliminate, escort, rescue, sabotage
+- Chris picked the five next items in order, starting with more mission kinds ("escort, get someone through a map ... rescue ... sabotage, a device or a vehicle or a building"; subdue-and-extract to come once he picks how subduing works).
+- One objective system (src/sim/mission.ts): every kind has a guarded post (group 900) and extraction; a deed (target down / hostage freed / car wrecked) opens extraction and raises the alarm; won when every living agent and the ward are in the ring; lost when every agent is down or the ward dies. Kinds are theme data (MISSION_KINDS: label and objective lines) and WARD numbers; Unit.ward/follow (engine).
+- Escort: client starts with the squad; extraction at the far post; guards half way. Rescue: hostage held at the post, freed by an agent within 2.5 m. Sabotage: the ordinary parked car nearest the far crossing (reuses car damage). Wards are civilians who follow the nearest agent, on the street only, never take fright; alerted gangs shoot them.
+- Client: settings.missionKind (-1 each kind in turn by mission number, default), missionFocus.ts for objective spot/text and the ward, cyan ward ring and minimap dot, per-kind toasts and result lines.
+- Not yet: device or building sabotage; subdue-and-extract.

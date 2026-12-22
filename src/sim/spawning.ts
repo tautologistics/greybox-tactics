@@ -3,6 +3,7 @@
 // police, all drawn from the seeded random stream so a seed always makes the
 // same city.
 
+import { MISSION_KINDS } from '#theme/content/combat.ts';
 import { AGENT_BUILDS, MAX_AGENTS } from '#theme/content/agents.ts';
 import { CIV_HABITS } from '#theme/content/crowd.ts';
 import { CHARGE, DEFAULT_STANCE, FLASH, GANG_HABITS, STANCES, GRENADE, LOOKOUT, PACE, SMOKE, STICKY, TRIP } from '#theme/content/combat.ts';
@@ -138,6 +139,8 @@ export function makeUnit(id: number, kind: number, x: number, y: number): Unit {
     hold: 0,
     loot: [],
     job: 0,
+    ward: 0,
+    follow: 0,
     tended: 0,
     care: 0,
     careT: 0,
@@ -171,6 +174,7 @@ export function createWorld(options: WorldOptions): World {
     dispatch: options.dispatch ?? true,
     rail: options.rail ?? false,
     mission: options.mission ?? false,
+    missionKind: Math.max(0, Math.min(MISSION_KINDS.length - 1, Math.floor(options.missionKind ?? 0))),
     level: Math.max(0, Math.min(99, Math.floor(options.level ?? 0))),
     lookouts: options.lookouts ?? false,
     squad: (options.squad ?? []).filter((member) => AGENT_BUILDS[member.build]).slice(0, MAX_AGENTS),

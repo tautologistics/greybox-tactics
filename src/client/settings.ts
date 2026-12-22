@@ -38,6 +38,8 @@ export interface Settings {
   police: boolean;
   /** Eliminate a guarded target, then extract. */
   mission: boolean;
+  /** Which mission (index into MISSION_KINDS), or -1: each kind in turn, by mission number. */
+  missionKind: number;
   lookouts: boolean;
   /** Draw the nearest living people as the animation lab's figures (experiment). */
   animFigures: boolean;
@@ -106,6 +108,7 @@ export const DEFAULTS: Settings = {
   hostiles: 8,
   police: true,
   mission: true,
+  missionKind: -1,
   lookouts: true,
   animFigures: true,
   onContact: 'off',

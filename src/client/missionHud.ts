@@ -3,7 +3,8 @@
 // toasts and the result screen.
 
 import { game } from './state.ts';
-import { MISSION_RUNNING, unitById, MISSION_EXTRACT, MISSION_WON, agents, EXTRACT_RADIUS, TICK_HZ } from '../sim/index.ts';
+import { MISSION_EXTRACT, MISSION_WON, agents, EXTRACT_RADIUS, TICK_HZ, unitById, KIND_ESCORT, KIND_RESCUE, KIND_SABOTAGE } from '../sim/index.ts';
+import { objectiveSpot, objectiveText } from './missionFocus.ts';
 import { settings } from './settings.ts';
 import { mm } from './view/kit.ts';
 import { toast } from './status.ts';
@@ -11,21 +12,14 @@ import { jumpCameraTo } from './cameraViews.ts';
 import { rig } from './stage.ts';
 import { $ } from './dom.ts';
 import { setPaused } from './controls.ts';
-import { intelShown } from './visibility.ts';
 
 /** Jumping to the objective keeps the zoom, but no further out than this (m). */
 const JUMP_MAX_DIST = 50;
 
-/** Where the current objective is, in metres: the target (if in sight, else its post), then extraction. */
+/** Where the current objective is, in metres (missionFocus.ts): the deed's spot, then extraction. */
 export function objectiveAt(): [number, number] | null {
-  const ms = game.world.mission;
-  if (!ms) return null;
-  if (ms.state === MISSION_RUNNING) {
-    const target = unitById(game.world, ms.target);
-    const seen = target && intelShown(game.world, settings.fogMode, target.x, target.y);
-    return seen && target ? [mm(target.x), mm(target.y)] : [mm(ms.postX), mm(ms.postY)];
-  }
-  return [mm(ms.ex), mm(ms.ey)];
+  const spot = objectiveSpot(game.world, settings.fogMode);
+  return spot ? [mm(spot[0]), mm(spot[1])] : null;
 }
 
 export function jumpToObjective(): void {
@@ -39,14 +33,7 @@ export function updateObjective(): void {
   const ms = game.world.mission;
   el.style.display = ms ? '' : 'none';
   if (!ms) return;
-  const text =
-    ms.state === MISSION_RUNNING
-      ? 'Eliminate the target'
-      : ms.state === MISSION_EXTRACT
-        ? 'Get every agent to extraction'
-        : ms.state === MISSION_WON
-          ? 'Mission complete'
-          : 'Mission failed';
+  const text = objectiveText(game.world);
   if (el.dataset.t !== text) {
     el.dataset.t = text;
     $('objText').textContent = text;
@@ -55,8 +42,11 @@ export function updateObjective(): void {
   // during extraction, count who is already there
   if (ms.state === MISSION_EXTRACT) {
     const live = agents(game.world).filter((unit) => unit.hp > 0);
-    const there = live.filter((unit) => Math.hypot(unit.x - ms.ex, unit.y - ms.ey) <= EXTRACT_RADIUS).length;
-    $('objCount').textContent = `${there}/${live.length}`;
+    // the person in the squad's charge counts too
+    const ward = ms.ward ? unitById(game.world, ms.ward) : undefined;
+    const all = ward && ward.hp > 0 ? [...live, ward] : live;
+    const there = all.filter((unit) => Math.hypot(unit.x - ms.ex, unit.y - ms.ey) <= EXTRACT_RADIUS).length;
+    $('objCount').textContent = `${there}/${all.length}`;
   } else $('objCount').textContent = '';
 }
 
@@ -67,7 +57,11 @@ export function watchMission(): void {
   game.missionSeen = ms.state;
   updateObjective();
   if (ms.state === MISSION_EXTRACT) {
-    toast('Target down. Alarm raised. Get every agent to extraction.', 4000);
+    // (an escort starts here: its briefing said it)
+    if (ms.kind === KIND_ESCORT) return;
+    const done = ms.kind === KIND_RESCUE ? 'Hostage freed' : ms.kind === KIND_SABOTAGE ? 'Vehicle destroyed' : 'Target down';
+    const who = ms.kind === KIND_RESCUE ? 'every agent and the hostage' : 'every agent';
+    toast(`${done}. Alarm raised. Get ${who} to extraction.`, 4000);
     return;
   }
   if (ms.state < MISSION_WON) return;
@@ -76,9 +70,12 @@ export function watchMission(): void {
   const secs = Math.floor(ms.endTick / TICK_HZ);
   $('resultTitle').textContent = won ? 'Mission complete' : 'Mission failed';
   const lv = game.world.opts.level;
+  const deed = ms.kind === KIND_ESCORT ? 'client delivered' : ms.kind === KIND_RESCUE ? 'hostage rescued' : ms.kind === KIND_SABOTAGE ? 'vehicle destroyed' : 'target eliminated';
+  const ward = ms.ward ? unitById(game.world, ms.ward) : undefined;
+  const lost = live === 0 ? 'every agent is down' : ms.kind === KIND_ESCORT ? 'the client is dead' : 'the hostage is dead';
   $('resultLine').textContent = won
-    ? `Mission ${lv}: target eliminated and ${live} of ${agents(game.world).length} agents extracted in ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}. Enemies get tougher next mission.`
-    : `Mission ${lv}: every agent is down.`;
+    ? `Mission ${lv}: ${deed} and ${live} of ${agents(game.world).length} agents extracted in ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}. Enemies get tougher next mission.`
+    : `Mission ${lv}: ${ward && ward.hp <= 0 && live > 0 ? lost : 'every agent is down'}.`;
   $('nextCityBtn').textContent = won ? `Mission ${lv + 1}` : 'New city';
   $('nextCityBtn').dataset.won = won ? '1' : '';
   $('resultSheet').classList.add('open');

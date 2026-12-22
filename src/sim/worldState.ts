@@ -83,8 +83,10 @@ export interface WorldOptions {
   rail?: boolean;
   /** Loud trouble brings police squads. */
   police?: boolean;
-  /** Set up an eliminate-and-extract mission. */
+  /** Set up a mission, of kind `missionKind`. */
   mission?: boolean;
+  /** Which mission (index into MISSION_KINDS: eliminate, escort, rescue, sabotage). */
+  missionKind?: number;
   /** Mission number in the campaign (1 = first): enemies get tougher and hit
    *  harder as it rises (ENEMY_RAMP). 0 = base tuning. */
   level?: number;
@@ -122,10 +124,18 @@ export const MISSION_WON = 2;
 
 export const MISSION_LOST = 3;
 
-/** Eliminate a guarded target, then get every living agent to extraction. */
+/** A mission: a deed at a guarded post (MISSION_KINDS), then every living
+ *  agent, and anyone in the squad's charge, to extraction. */
 export interface Mission {
-  /** Unit id of the target. */
+  /** Which kind (index into MISSION_KINDS). */
+  kind: number;
+  /** Unit id of the target to eliminate (0: none). */
   target: number;
+  /** Unit id of the person in the squad's charge: the client escorted, the
+   *  hostage rescued (0: none). Their death loses the mission. */
+  ward: number;
+  /** Vehicle id of the car to destroy (0: none). */
+  car: number;
   /** The target's squad, which holds its post instead of patrolling. */
   group: number;
   /** Where the target was posted, in mm. */

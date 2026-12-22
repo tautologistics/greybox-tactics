@@ -880,5 +880,22 @@ export const MISSION_GUARDS = 3;
  *  extraction from the nearest `extractFrom` crossings at least `extractAway` tiles from the start. */
 export const MISSION_PICK = { targetFrom: 4, extractAway: 20, extractFrom: 3 };
 
+/** What a mission sends the squad to do (Chris, 2026-12-21): eliminate a
+ *  guarded target; escort someone across the city; rescue someone held under
+ *  guard; sabotage a guarded vehicle. The label and the line the objective
+ *  shows while it runs (before and after the deed), and what the result sheet
+ *  says. Engine kinds, in this order; the theme words them. */
+export const MISSION_KINDS = [
+  { id: 'eliminate', label: 'Eliminate', todo: 'Eliminate the target', after: 'Get every agent to extraction' },
+  { id: 'escort', label: 'Escort', todo: 'Escort the client to extraction', after: 'Escort the client to extraction' },
+  { id: 'rescue', label: 'Rescue', todo: 'Free the hostage', after: 'Bring the hostage to extraction' },
+  { id: 'sabotage', label: 'Sabotage', todo: 'Destroy the marked vehicle', after: 'Get every agent to extraction' },
+] as const;
+/** Someone in the squad's charge (escort's client, a freed hostage): keeps
+ *  within `near` mm of the agent it follows and heads after them once `far`
+ *  away, looking again every `repath` ticks; runs once `run` mm behind. Freed
+ *  by an agent within `free` mm. `hpPct` of a civilian's health. */
+export const WARD = { near: 1800, far: 2800, run: 6000, repath: 10, free: 2500, hpPct: 150 };
+
 /** The target is tougher than a plain guard (percent of normal health). */
 export const TARGET_HP_PCT = 150;
