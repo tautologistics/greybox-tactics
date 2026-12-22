@@ -250,3 +250,11 @@ follow-ups; more mission types.
 - Two themes in main: starter (real time) and turns (turn play), switched in the view picker's Game list. Each changes on its own now.
 - Open: rules-index and theme-inventory only generate for the starter; turns/rules/08-tunables.md is a copy that will drift. Make both tools run per theme when the turns theme's values start to differ.
 - Turn play next steps (the turns theme): hunker/reload actions, cover markers on tiles, roofs and stairs in reach (ground only now), missions in turn play, police.
+
+## Engine/modes split (Chris, 2026-12-22; plan .context/engine-modes-split.md)
+- Phase 1 done 2026-12-22 (mode interfaces, turn mode moved whole, real-time tick order out, per-mode rules, boundary test).
+- Phase 2: engine events in place of direct calls into real-time reactions (police heat, alerts, noises, incidents) from fighting, grenades, carDamage, fixtures, riding, driving; then gangs, squad, police, civilians, tactics, awareness, emergency, mission, nerve, loadout's stances move to src/modes/realtime/sim. Shrink ALLOWED in test/engineBoundary.test.ts as each goes.
+- Phase 3: real-time HUD, orders, stances, mission HUD to src/modes/realtime/client.
+
+## Next after the engine/modes split (Chris, 2026-12-22)
+- Experiment, not a commitment: an eyes-on inset beside the minimap, "an eyes on view from an agent. So we could see them advancing, aiming their gun, seeing what they see, in another little like heads up display". A second camera at the selected agent's eyes rendered into a small viewport; easy to switch off.

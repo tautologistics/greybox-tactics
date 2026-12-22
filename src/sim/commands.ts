@@ -249,12 +249,13 @@ export interface LassoCmd {
   target: number;
 }
 
-/** Turn play (turns.ts): one unit walks to (x, y), fires on a target, goes
- *  on overwatch or throws a frag at (x, y); or the side ends its turn. */
-export interface TurnCmd {
-  t: 'turn';
+/** A command for the world's game mode (mode.ts), which reads `act` and the
+ *  rest: in turn play one unit walks to (x, y), fires on a target, goes on
+ *  overwatch or throws a frag at (x, y), or the side ends its turn. */
+export interface ModeCmd {
+  t: 'mode';
   tick?: number;
-  act: 'move' | 'shoot' | 'watch' | 'throw' | 'end';
+  act: string;
   id: number;
   x?: number;
   y?: number;
@@ -281,7 +282,7 @@ export interface RestockCmd {
 }
 
 export type Command =
-  | TurnCmd
+  | ModeCmd
   | LassoCmd
   | ReleaseCmd
   | PerchCmd

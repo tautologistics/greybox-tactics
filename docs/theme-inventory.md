@@ -188,67 +188,66 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `CAR_COLOURS` | themes/starter/look/vehicles.ts | 10 fields | 22 | theme |
 | `TRAIN_COLOURS` | themes/starter/look/vehicles.ts | 6 fields | 6 | theme |
 
-## Hard-coded and fixed values in the rules book: 401 marks
+## Hard-coded and fixed values in the rules book: 391 marks
 
-341 theme, 60 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
+332 theme, 59 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
 
 | Chapter | Line | Mark | Names | Where | Rule (start of sentence) | Tag |
 |---|---|---|---|---|---|---|
 | 01-world | 9 | hard-coded | `TICK_HZ`, `TICK_MS` | src/sim/unit.ts | One tick is 50 ms; there are 20 ticks per second ( | engine |
 | 01-world | 10 | hard-coded | `TILE` | src/sim/map.ts | The map is a grid of 1 m tiles ( | engine |
 | 01-world | 12 | hard-coded | `ONE` | src/sim/math.ts | Facings and directions are integer vectors of length 1024 ( | engine |
-| 01-world | 51 | hard-coded | `VISION_EVERY` | src/sim/tick.ts | **Squad sight**: on every fourth tick (when the tick number is a multiple of 4, so 5 times a second) the squad's vision is recomputed and every inc... | engine |
-| 01-world | 56 | hard-coded | `CIV_PATHS_PER_TICK` | src/sim/tick.ts | A calm civilian starts a new wander only while fewer than 3 searches have been made this tick ( | engine |
-| 01-world | 56 | hard-coded | `REACT_PATHS_PER_TICK` | - | A civilian's pending reaction route (running from danger, going to look) is searched only while fewer than 9 have been made (3 plus | engine |
-| 01-world | 57 | fixed | `INCIDENT_EVERY`, `INCIDENT_FIRST` | - | Random incidents: when world option `opts.incidents` is on, one random event kind starts at a random walkable tile within (width/2 - 4) tiles of th... | theme |
-| 01-world | 68 | hard-coded | `SPEEDS` | src/client/stage.ts | Game speeds are 1/4x, 1/2x, 1x and 2x ( | engine |
-| 01-world | 106 | hard-coded | `STREAM_SALTS` | src/sim/rng.ts | All of these are | engine |
-| 01-world | 227 | fixed | `AGENT_RADIUS`, `CIV_RADIUS`, `AGENT_SPEED`, `CIV_SPEED`, `CIV_RUN` | - | Radius and base speed are | theme |
-| 01-world | 227 | fixed | `CIV_HABITS.hp` | - | Radius and base speed are **fixed** (`AGENT_RADIUS`, `CIV_RADIUS`, `AGENT_SPEED`, `CIV_SPEED`, `CIV_RUN` in themes/starter/content/movement.ts); ci... | theme |
-| 01-world | 281 | fixed | `GANG_HABITS` | - | Distances, offsets and waits are | theme |
-| 01-world | 293 | fixed | `LOW_MAX`, `CITY_HEIGHTS.lowFrom` | src/sim/mapGen.ts | It blocks walking but not sight; it blocks fire only when the shot passes below its top and it is more than 2 tiles from both ends (chapter 3, Line... | theme |
-| 01-world | 298 | fixed | `CITY_HEIGHTS`, `LOTS`, `CAR_HEIGHT` | - | Heights used by generation (all | theme |
-| 01-world | 333 | hard-coded | `ROAD_WIDTH`, `ROAD_PERIOD` | src/sim/map.ts | A street is 6 tiles wide and one starts every 26 tiles in both directions ( | engine |
-| 01-world | 378 | fixed | `DISTRICT_BLOCKS`, `DISTRICT_MAX` | - | The number of district seeds is the number of blocks divided by 7, rounded, kept between 2 and 8 ( | theme |
-| 01-world | 397 | fixed | `PARK_EVERY` | - | **Parks** come first: a city of 16 or more blocks gets floor(blocks / 30) parks, at least 1 ( | theme |
-| 01-world | 398 | fixed | `MERGE_PCT` | - | **Long blocks** next: floor(blocks x 12 / 100) of them, at least 1 on a city of 9 or more blocks ( | theme |
-| 01-world | 400 | fixed | `CITY_RECIPES.park` | src/sim/mapLots.ts | All park sizes and counts are | theme |
-| 01-world | 411 | fixed | `MARKET_LANE_BLOCKS` | - | The number wanted is floor(Market blocks / 4), at least 1 if there are 2 or more Market blocks ( | theme |
-| 01-world | 413 | fixed | `CITY_RECIPES.stalls` | - | Stall lengths, the 3 in 4 and the gaps are | theme |
-| 01-world | 422 | fixed | `CITY_RECIPES.plaza` | - | Inside: 4 m pillars on a 5-tile grid starting 3 tiles in (each placed 2 times in 3), 2 or 3 low walls (1 m, 4 to 8 tiles long), and a 2 by 2 monume... | theme |
-| 01-world | 423 | fixed | `LANDMARK_BLOCKS` | - | **Arcology** (cities of 25 blocks or more, | theme |
-| 01-world | 423 | fixed | `CITY_RECIPES.arcology` | - | It fills the whole lot: 25 m outer walls, a hollow hall inside with 25 m columns every 4 tiles from 4 tiles in, 3 to 5 counters (1.1 m, 2 to 4 tile... | theme |
-| 01-world | 424 | fixed | `CITY_RECIPES.containers` | - | Rows of shipping containers along the yard's longer side: rows 2 tiles deep with 2-tile lanes between (a row every 4 tiles), each container 5 tiles... | theme |
-| 01-world | 437 | fixed | `LOTS` | - | The district table (all | theme |
-| 01-world | 454 | fixed | `CITY_RECIPES.yard` | - | Industrial lots at least 8 by 8: 1 in 3 is an open yard instead of a building: crates (1.2 m) along each edge tile 2 times in 3, and 1 + area/32 st... | theme |
-| 01-world | 456 | fixed | `CITY_RECIPES.downtown.podiumOneIn` | - | Downtown lots at least 8 by 8: 1 in 2 ( | theme |
-| 01-world | 470 | fixed | `CITY_RECIPES.clutter` | src/sim/mapLots.ts | All counts and sizes are | theme |
-| 01-world | 488 | fixed | `TERRAIN.minSize` | - | On a city at least 192 m across both ways ( | theme |
-| 01-world | 488 | fixed | `TERRAIN.blocks` | - | On a city at least 192 m across both ways (**fixed** `TERRAIN.minSize` 192, themes/starter/content/world.ts), one corner of 3 by 3 blocks ( | theme |
-| 01-world | 488 | fixed | `TERRAIN.rise` | - | On a city at least 192 m across both ways (**fixed** `TERRAIN.minSize` 192, themes/starter/content/world.ts), one corner of 3 by 3 blocks (**fixed*... | theme |
-| 01-world | 490 | fixed | `STREAM_SALTS.terrain` | src/sim/rng.ts | **Which corner**: the four corners are tried in an order drawn from the map's own terrain stream ( | engine |
-| 01-world | 493 | fixed | `STAIRS.rise` | - | **Public stairs**: beside each block on the edge, a flight of 9 treads, 0.6 m apart ( | theme |
-| 01-world | 494 | fixed | `TERRAIN.brushEvery`, `TERRAIN.brushSize` | - | **Brush**: on the quarter's park grass (not its paths), each open tile rolls 1 in 18 ( | theme |
-| 01-world | 494 | fixed | `TERRAIN.brushHeight` | - | Brush is blocked, 0.9 m tall ( | theme |
-| 01-world | 495 | fixed | `STAIRS.step` | - | **Walking**: walkers step between two tiles only when their ground differs by no more than a step ( | theme |
-| 01-world | 513 | fixed | `ROOF_ACCESS_PCT` | - | It then has a 44% chance ( | theme |
-| 01-world | 516 | fixed | `STAIRS.rise`, `STAIRS.most` | - | A flight needs height / 0.6 m treads, rounded up, less one (a 5 m roof takes 8); a roof needing more than 16 keeps a ladder ( | theme |
-| 01-world | 518 | fixed | `LADDERS.escapeFrom` | - | A landing with no flight is climbed in place: a **ladder** to a roof under 9 m, a **fire escape** to one of 9 m or more ( | theme |
-| 01-world | 519 | fixed | `LADDERS` | - | Each fire escape is then laid out against the building, once roof bridges are placed (src/sim/mapEscapes.ts, layEscapes; all numbers | theme |
-| 01-world | 532 | fixed | `STAIRS.step` | - | A walker steps from one tile to the next on its level only if the floor changes by at most 0.8 m ( | theme |
-| 01-world | 536 | fixed | - | - | A fire escape takes its drop ladder at that rate, then for each flight 16 ticks to turn on the platform (`LADDERS.turnTicks`, 0.8 s, about 1 m/s ro... | theme |
-| 01-world | 537 | fixed | `LADDERS.climbGap` | - | Someone else on the same climb, alive and not stood on a fire escape platform, is in the way of a unit going from one place on it to another if the... | theme |
-| 01-world | 553 | fixed | `BRIDGE_EVERY` | - | Number: floor(blocks / 20), at least 1 on a city of 9 or more blocks ( | theme |
-| 01-world | 554 | fixed | `WALK_MIN_WALL` | - | Candidate spots: on every street except the first on each axis, at every position along each block's stretch (kept 3 tiles from the crossings), the... | theme |
-| 01-world | 555 | fixed | `WALK_HEIGHT` | - | Deck height: 1.5 m under the lower wall, but no more than 5 m ( | theme |
-| 01-world | 569 | fixed | `ROOF_BRIDGES.every` | - | Number: floor(blocks / 12), at least 1 on a city of 9 or more blocks ( | theme |
-| 01-world | 582 | fixed | `TRANSIT_MIN` | - | Cities of 20 blocks or more ( | theme |
-| 01-world | 585 | fixed | `RAIL_HEIGHT`, `SKYWAY_HEIGHT` | - | **Heights**: railway 6 m, expressway 9 m ( | theme |
-| 01-world | 587 | fixed | `PILLAR_EVERY` | - | A pillar is blocked and opaque, as tall as its line ( | theme |
-| 01-world | 616 | fixed | `VIEW_TILES` | - | How far: each agent sees a disc of 28 tiles (28 m) radius ( | theme |
-| 01-world | 619 | fixed | `STAT_EFFECT.sight` | - | **Eyesight**: 2 tiles per point of the agent's sight stat above 3, or minus 2 per point below ( | theme |
-| 01-world | 661 | fixed | `HEIGHT.eye` | - | **Either end raised**: the line rises or falls from one eye height to the other (eye height is 1.7 m above each unit's floor, | theme |
-| 01-world | 665 | fixed | `HEIGHT.eye` | - | vision.ts reads the eye height as `EYE`, which is | theme |
+| 01-world | 28 | hard-coded | `CIV_PATHS_PER_TICK` | src/sim/tick.ts | A calm civilian starts a new wander only while fewer than 3 searches have been made this tick ( | engine |
+| 01-world | 28 | hard-coded | `REACT_PATHS_PER_TICK` | - | A civilian's pending reaction route (running from danger, going to look) is searched only while fewer than 9 have been made (3 plus | engine |
+| 01-world | 29 | fixed | `INCIDENT_EVERY`, `INCIDENT_FIRST` | - | Random incidents: when world option `opts.incidents` is on, one random event kind starts at a random walkable tile within (width/2 - 4) tiles of th... | theme |
+| 01-world | 40 | hard-coded | `SPEEDS` | src/client/stage.ts | Game speeds are 1/4x, 1/2x, 1x and 2x ( | engine |
+| 01-world | 78 | hard-coded | `STREAM_SALTS` | src/sim/rng.ts | All of these are | engine |
+| 01-world | 199 | fixed | `AGENT_RADIUS`, `CIV_RADIUS`, `AGENT_SPEED`, `CIV_SPEED`, `CIV_RUN` | - | Radius and base speed are | theme |
+| 01-world | 199 | fixed | `CIV_HABITS.hp` | - | Radius and base speed are **fixed** (`AGENT_RADIUS`, `CIV_RADIUS`, `AGENT_SPEED`, `CIV_SPEED`, `CIV_RUN` in themes/starter/content/movement.ts); ci... | theme |
+| 01-world | 253 | fixed | `GANG_HABITS` | - | Distances, offsets and waits are | theme |
+| 01-world | 265 | fixed | `LOW_MAX`, `CITY_HEIGHTS.lowFrom` | src/sim/mapGen.ts | It blocks walking but not sight; it blocks fire only when the shot passes below its top and it is more than 2 tiles from both ends (chapter 3, Line... | theme |
+| 01-world | 270 | fixed | `CITY_HEIGHTS`, `LOTS`, `CAR_HEIGHT` | - | Heights used by generation (all | theme |
+| 01-world | 305 | hard-coded | `ROAD_WIDTH`, `ROAD_PERIOD` | src/sim/map.ts | A street is 6 tiles wide and one starts every 26 tiles in both directions ( | engine |
+| 01-world | 350 | fixed | `DISTRICT_BLOCKS`, `DISTRICT_MAX` | - | The number of district seeds is the number of blocks divided by 7, rounded, kept between 2 and 8 ( | theme |
+| 01-world | 369 | fixed | `PARK_EVERY` | - | **Parks** come first: a city of 16 or more blocks gets floor(blocks / 30) parks, at least 1 ( | theme |
+| 01-world | 370 | fixed | `MERGE_PCT` | - | **Long blocks** next: floor(blocks x 12 / 100) of them, at least 1 on a city of 9 or more blocks ( | theme |
+| 01-world | 372 | fixed | `CITY_RECIPES.park` | src/sim/mapLots.ts | All park sizes and counts are | theme |
+| 01-world | 383 | fixed | `MARKET_LANE_BLOCKS` | - | The number wanted is floor(Market blocks / 4), at least 1 if there are 2 or more Market blocks ( | theme |
+| 01-world | 385 | fixed | `CITY_RECIPES.stalls` | - | Stall lengths, the 3 in 4 and the gaps are | theme |
+| 01-world | 394 | fixed | `CITY_RECIPES.plaza` | - | Inside: 4 m pillars on a 5-tile grid starting 3 tiles in (each placed 2 times in 3), 2 or 3 low walls (1 m, 4 to 8 tiles long), and a 2 by 2 monume... | theme |
+| 01-world | 395 | fixed | `LANDMARK_BLOCKS` | - | **Arcology** (cities of 25 blocks or more, | theme |
+| 01-world | 395 | fixed | `CITY_RECIPES.arcology` | - | It fills the whole lot: 25 m outer walls, a hollow hall inside with 25 m columns every 4 tiles from 4 tiles in, 3 to 5 counters (1.1 m, 2 to 4 tile... | theme |
+| 01-world | 396 | fixed | `CITY_RECIPES.containers` | - | Rows of shipping containers along the yard's longer side: rows 2 tiles deep with 2-tile lanes between (a row every 4 tiles), each container 5 tiles... | theme |
+| 01-world | 409 | fixed | `LOTS` | - | The district table (all | theme |
+| 01-world | 426 | fixed | `CITY_RECIPES.yard` | - | Industrial lots at least 8 by 8: 1 in 3 is an open yard instead of a building: crates (1.2 m) along each edge tile 2 times in 3, and 1 + area/32 st... | theme |
+| 01-world | 428 | fixed | `CITY_RECIPES.downtown.podiumOneIn` | - | Downtown lots at least 8 by 8: 1 in 2 ( | theme |
+| 01-world | 442 | fixed | `CITY_RECIPES.clutter` | src/sim/mapLots.ts | All counts and sizes are | theme |
+| 01-world | 460 | fixed | `TERRAIN.minSize` | - | On a city at least 192 m across both ways ( | theme |
+| 01-world | 460 | fixed | `TERRAIN.blocks` | - | On a city at least 192 m across both ways (**fixed** `TERRAIN.minSize` 192, themes/starter/content/world.ts), one corner of 3 by 3 blocks ( | theme |
+| 01-world | 460 | fixed | `TERRAIN.rise` | - | On a city at least 192 m across both ways (**fixed** `TERRAIN.minSize` 192, themes/starter/content/world.ts), one corner of 3 by 3 blocks (**fixed*... | theme |
+| 01-world | 462 | fixed | `STREAM_SALTS.terrain` | src/sim/rng.ts | **Which corner**: the four corners are tried in an order drawn from the map's own terrain stream ( | engine |
+| 01-world | 465 | fixed | `STAIRS.rise` | - | **Public stairs**: beside each block on the edge, a flight of 9 treads, 0.6 m apart ( | theme |
+| 01-world | 466 | fixed | `TERRAIN.brushEvery`, `TERRAIN.brushSize` | - | **Brush**: on the quarter's park grass (not its paths), each open tile rolls 1 in 18 ( | theme |
+| 01-world | 466 | fixed | `TERRAIN.brushHeight` | - | Brush is blocked, 0.9 m tall ( | theme |
+| 01-world | 467 | fixed | `STAIRS.step` | - | **Walking**: walkers step between two tiles only when their ground differs by no more than a step ( | theme |
+| 01-world | 485 | fixed | `ROOF_ACCESS_PCT` | - | It then has a 44% chance ( | theme |
+| 01-world | 488 | fixed | `STAIRS.rise`, `STAIRS.most` | - | A flight needs height / 0.6 m treads, rounded up, less one (a 5 m roof takes 8); a roof needing more than 16 keeps a ladder ( | theme |
+| 01-world | 490 | fixed | `LADDERS.escapeFrom` | - | A landing with no flight is climbed in place: a **ladder** to a roof under 9 m, a **fire escape** to one of 9 m or more ( | theme |
+| 01-world | 491 | fixed | `LADDERS` | - | Each fire escape is then laid out against the building, once roof bridges are placed (src/sim/mapEscapes.ts, layEscapes; all numbers | theme |
+| 01-world | 504 | fixed | `STAIRS.step` | - | A walker steps from one tile to the next on its level only if the floor changes by at most 0.8 m ( | theme |
+| 01-world | 508 | fixed | - | - | A fire escape takes its drop ladder at that rate, then for each flight 16 ticks to turn on the platform (`LADDERS.turnTicks`, 0.8 s, about 1 m/s ro... | theme |
+| 01-world | 509 | fixed | `LADDERS.climbGap` | - | Someone else on the same climb, alive and not stood on a fire escape platform, is in the way of a unit going from one place on it to another if the... | theme |
+| 01-world | 525 | fixed | `BRIDGE_EVERY` | - | Number: floor(blocks / 20), at least 1 on a city of 9 or more blocks ( | theme |
+| 01-world | 526 | fixed | `WALK_MIN_WALL` | - | Candidate spots: on every street except the first on each axis, at every position along each block's stretch (kept 3 tiles from the crossings), the... | theme |
+| 01-world | 527 | fixed | `WALK_HEIGHT` | - | Deck height: 1.5 m under the lower wall, but no more than 5 m ( | theme |
+| 01-world | 541 | fixed | `ROOF_BRIDGES.every` | - | Number: floor(blocks / 12), at least 1 on a city of 9 or more blocks ( | theme |
+| 01-world | 554 | fixed | `TRANSIT_MIN` | - | Cities of 20 blocks or more ( | theme |
+| 01-world | 557 | fixed | `RAIL_HEIGHT`, `SKYWAY_HEIGHT` | - | **Heights**: railway 6 m, expressway 9 m ( | theme |
+| 01-world | 559 | fixed | `PILLAR_EVERY` | - | A pillar is blocked and opaque, as tall as its line ( | theme |
+| 01-world | 588 | fixed | `VIEW_TILES` | - | How far: each agent sees a disc of 28 tiles (28 m) radius ( | theme |
+| 01-world | 591 | fixed | `STAT_EFFECT.sight` | - | **Eyesight**: 2 tiles per point of the agent's sight stat above 3, or minus 2 per point below ( | theme |
+| 01-world | 633 | fixed | `HEIGHT.eye` | - | **Either end raised**: the line rises or falls from one eye height to the other (eye height is 1.7 m above each unit's floor, | theme |
+| 01-world | 637 | fixed | `HEIGHT.eye` | - | vision.ts reads the eye height as `EYE`, which is | theme |
 | 02-agents | 13 | fixed | `STAT_EFFECT.aim` | - | / Aim / hit chance with every weapon (see chapter 3) / 5 points / | theme |
 | 02-agents | 14 | fixed | `STAT_EFFECT.speed` | - | / Speed / running speed / 8 % / | theme |
 | 02-agents | 15 | fixed | `STAT_EFFECT.sight` | - | / Sight / view radius for fog of war (tiles) and noticing range for the squad's own sight checks (metres) / 2 tiles / 2 m / | theme |
@@ -585,16 +584,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 07-play | 901 | hard-coded | `MAX_VOICES` | src/client/sound.ts | At most 32 sounds at once count against new gunshots ( | engine |
 | 07-play | 902 | fixed | `SOUND_REACH`, `SHOT_VOICES`, `SIRENS`, `ALARM`, `CLANG`, `CUES` | - | All reaches, the gunshot voices, siren pitches and cycles, the car alarm's notes, the crash's clang and the two cues are | theme |
 | 07-play | 910 | fixed | - | - | What the world looks like is the theme's, in themes/starter/look/ (all | theme |
-| 07-play | 923 | fixed | `GAME.turns` | - | A second kind of game on the same engine (src/sim/turns.ts, src/client/turnPlay.ts; plan in .context/turn-based.md), played by a theme whose | theme |
-| 07-play | 928 | fixed | `TURNS.ap` | - | At the start of its side's turn each unit has 2 action points ( | theme |
-| 07-play | 930 | fixed | `TURNS.move` | - | The length of that walk within 8 m ( | theme |
-| 07-play | 930 | fixed | `TURNS.arrive` | - | The walk runs at top speed and ends within 0.3 m of the tile ( | theme |
-| 07-play | 930 | fixed | `TURNS.stall` | - | The walk runs at top speed and ends within 0.3 m of the tile (**fixed** `TURNS.arrive`) or once it has come no nearer for 10 ticks ( | theme |
-| 07-play | 931 | fixed | `TURNS.burst` | - | A burst of rounds ( | theme |
-| 07-play | 931 | fixed | `TURNS.gap` | - | A burst of rounds (**fixed** `TURNS.burst`: pistol 3, SMG 8, long rifle 1, shotgun 2, machine pistol 8), one every 3 ticks ( | theme |
-| 07-play | 932 | fixed | `TURNS.watchPenalty` | - | During the other side's turn, the first enemy seen moving in range, checked every other tick of its walk, is fired on once (the walk stops there) w... | theme |
-| 07-play | 935 | fixed | `TURNS.pause` | - | The gangs' turn: in order, each gang member with points, after a half-second pause ( | theme |
-| 07-play | 935 | fixed | `TURNS.aiShoot` | - | The gangs' turn: in order, each gang member with points, after a half-second pause (**fixed** `TURNS.pause`, 10 ticks): if it sees an agent and its... | theme |
+| 07-play | 925 | fixed | `GAME.mode` | - | A theme names its mode ( | theme |
 
 ## Theme data in the client
 

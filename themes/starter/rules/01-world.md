@@ -16,49 +16,21 @@ Code: src/sim/unit.ts (TICK_HZ, TICK_MS), src/sim/map.ts (TILE, tileOf, tileCent
 
 ## The tick: what happens each 1/20 s, in order
 
-Each call to step the world advances exactly one tick. The systems always run in this order:
+Each call to step the world advances exactly one tick. The engine runs these, always in this order:
 
-1. **Scheduled commands.** Any command in the world's queue whose tick is at or before the current tick is taken out of the queue (a command with no tick counts as tick 0), copied into the command log stamped with the current tick, and applied, in queue order. This is how replays and scripted scenarios feed orders in.
+1. **Scheduled commands.** Any command in the world's queue whose tick is at or before the current tick is taken out of the queue (a command with no tick counts as tick 0), copied into the command log stamped with the current tick, and applied, in queue order. This is how replays and scripted scenarios feed orders in. A command the engine doesn't know (`t: 'mode'`) goes to the game mode.
 2. **Path budget reset.** The per-tick count of path searches is set back to 0 (after the commands, so a command issued live between ticks and the same command replayed from the queue see the same budget).
-3. **Onlookers** (gawkers): bodies, burning cars and fresh wrecks draw a ring of onlookers.
-4. **Each civilian thinks**, in unit list order.
-5. **Police wanted level** (policeHeat): note who is wanted, drain wanted points once quiet, send extra squads.
-6. **Police dispatch**: reports waiting for a squad are answered.
-7. **Testing-ground hunting** (huntNearestAgents): sides told to hunt go after the nearest agent.
-8. **Corrupt police** (joinCorruptAllies): officers and gang members who see the other side fighting the agents join in.
-9. **Each living gang member thinks**, in unit list order.
-10. **Cooling awareness** (coolHeat): gang and police awareness meters drain.
-11. **Gang word** (gangWord): gangs that know the agents pass word to nearby squads.
-12. **Each living police officer thinks**. This walks a copy of the list, because a police squad can leave the map during the loop.
-13. **Each living agent thinks**, in unit list order.
-14. **Arrive-together pacing**: each member of an arrive-together order re-paces to hit the group's target tick.
-15. **Run-over permissions** (setRams): each driven car learns who its driver's stance lets it run over.
-16. **Vehicles move** (stepVehicles).
-17. **Train riders** are moved with their carriage and let off where they asked (after vehicles).
-18. **Run-overs**: a squad car going fast enough hurts whoever its driver's stance lets it hit.
-19. **Arrivals**: police and gang cars that reached the end of their run let their squads out.
-20. **Car fires**: burning cars burn on, then blow up.
-21. **Gang backup**: hunting gangs call a car of gang members now and then.
-22. **Emergency services** (emsStep): calls in, fire engines and ambulances out, crews at work, home again.
-23. **Movement**: every unit not riding a vehicle moves one tick along its path, then its level (ground or a roof id) is updated from the tile it now stands on (see "Walkable roofs, stairs and levels").
-24. **Separation**: units push apart from each other.
-25. **Wall push-out**: every unit not riding is pushed out of any wall on its own level.
-26. **Progress check**: each unit's progress toward its goal is checked (stuck units re-path or give up).
-27. **Combat** (resolveCombat): shooting and damage.
-28. **Pick-ups**: agents pick up weapons and kit they were sent for and, with auto pick-up, any they walk over.
-29. **Incidents**: expired incidents are dropped and, if incidents are on, a new random one may start (see below).
-30. **Mission**: the mission state is advanced.
-31. **Squad sight**: on every fourth tick (when the tick number is a multiple of 4, so 5 times a second) the squad's vision is recomputed and every incident is checked for being seen or heard (**hard-coded** `VISION_EVERY` 4, src/sim/tick.ts).
-32. **The tick number goes up by one.**
+3. **The game mode's tick.** The mode named by world option `opts.mode` (the theme's `GAME.mode`, themes/<theme>/content/game.ts) runs its systems in its own order. Each mode's rules hold that order: the real-time mode's in src/modes/realtime/rules/README.md (every side thinks, then vehicles, movement, grenades, combat, pick-ups, incidents, mission, squad sight), the turn mode's in src/modes/turns/rules/README.md.
+4. **The tick number goes up by one.**
 
 Other per-tick budgets and timers defined in the tick file:
 
 - Path searches: every path search by anyone counts against the tick's budget. A calm civilian starts a new wander only while fewer than 3 searches have been made this tick (**hard-coded** `CIV_PATHS_PER_TICK` 3, src/sim/tick.ts). A civilian's pending reaction route (running from danger, going to look) is searched only while fewer than 9 have been made (3 plus **hard-coded** `REACT_PATHS_PER_TICK` 6). Agents, gangs and police are not limited by it. The civilians chapter covers what happens to a civilian who misses out.
 - Random incidents: when world option `opts.incidents` is on, one random event kind starts at a random walkable tile within (width/2 - 4) tiles of the map centre on every tick where tick mod 500 equals 150, so the first at 7.5 s and then every 25 s (**fixed** `INCIDENT_EVERY` 500, themes/starter/content/events.ts; the tick offset 150 is **fixed** `INCIDENT_FIRST`, themes/starter/content/events.ts). If 12 random tries find no walkable tile, none starts that time. The events themselves are in the civilians and events chapter.
 
-Why: "A squad can leave the map mid-loop, so walk a copy" and "Reset after commands so live issue() and replayed commands see the same budget" (code comments, src/sim/tick.ts). Train riders are moved "after stepVehicles" so they ride with their carriage (decisions 2026-12-13, Train boarding). Run-over permissions are worked out each tick so the vehicle code needs no unit knowledge (decisions 2026-12-13, Cars: damage, run-overs).
+Why: "Reset after commands so live issue() and replayed commands see the same budget" (code comment, src/sim/tick.ts). The modes' own orders and their reasons are in their rules (decisions 2026-12-22, Engine and game modes).
 
-Code: src/sim/tick.ts (stepWorld, CIV_PATHS_PER_TICK, REACT_PATHS_PER_TICK, INCIDENT_EVERY, VISION_EVERY), src/sim/civilians.ts (civilianThink, updateIncidents).
+Code: src/sim/tick.ts (stepWorld, CIV_PATHS_PER_TICK, REACT_PATHS_PER_TICK, INCIDENT_EVERY, VISION_EVERY), src/sim/mode.ts (the mode registry), src/modes/realtime/sim/step.ts (the real-time tick), src/sim/civilians.ts (civilianThink, updateIncidents).
 
 ## How the game client drives the clock
 

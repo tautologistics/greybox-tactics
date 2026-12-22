@@ -3,9 +3,9 @@
 // the street: within one move (1 point) blue, within a dash (2 points) amber.
 
 import * as THREE from 'three';
-import type { GameMap } from '../../sim/index.ts';
-import { groundTop } from '../height.ts';
-import { disposeMesh, emptyInstances, markInstancesChanged, scratch } from './kit.ts';
+import type { GameMap } from '../../../sim/index.ts';
+import { groundTop } from '../../../client/height.ts';
+import { disposeMesh, emptyInstances, markInstancesChanged, scratch } from '../../../client/view/kit.ts';
 
 const ONE = 0x3fa9ff;
 const TWO = 0xffb347;
@@ -21,9 +21,10 @@ export class ReachView {
       const geo = new THREE.PlaneGeometry(0.9, 0.9);
       geo.rotateX(-Math.PI / 2);
       const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.28, depthWrite: false });
-      this.mesh = emptyInstances(geo, mat, MOST);
-      this.mesh.renderOrder = 2;
-      group.add(this.mesh);
+      const made = emptyInstances(geo, mat, MOST);
+      made.renderOrder = 2;
+      group.add(made);
+      this.mesh = made;
     }
     const mesh = this.mesh;
     let n = 0;

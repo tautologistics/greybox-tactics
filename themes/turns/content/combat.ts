@@ -942,7 +942,7 @@ export const FIXTURE = { deviceHp: 2400, deviceHeight: 14, buildingHp: 3000, bui
 export const LASSO = { seek: 15000, look: 10, range: 6000, near: 3000, hitNear: 90, hitFar: 55, windup: 10, fly: 4, again: 30, stun: 30, leash: 2200, run: 4000, snap: 9000, repath: 8, show: 12, agent: 3 };
 
 /**
- * Turn-based play (opts.turns; .context/turn-based.md): each unit has `ap`
+ * The turn mode (src/modes/turns/rules/README.md): each unit has `ap`
  * action points at the start of its side's turn. A move costs 1 point within
  * `move` mm of path, 2 within twice that. A shot (all remaining points) fires
  * `burst` rounds of the gun in hand (by WEAPONS order), `gap` ticks apart.

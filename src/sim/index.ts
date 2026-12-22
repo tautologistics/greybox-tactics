@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // The simulation's public surface. The client and tools import the sim only
-// through this file, so anything left out here stays internal to the sim.
+// through this file, so anything left out here stays internal to the sim. It
+// also registers the game modes (src/modes/index.ts), the one sim file that may.
+import '../modes/index.ts';
+export { modeOf, modeById, registerMode, type GameMode } from './mode.ts';
 export * from './math.ts';
 export { setPost } from './unit.ts';
 export { themeStamp, checkThemeStamp, type ThemeStamp } from './theme.ts';

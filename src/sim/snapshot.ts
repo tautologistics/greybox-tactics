@@ -17,7 +17,7 @@ import { stepWorld } from './tick.ts';
 import { AGENT, CALM, CIVILIAN, type Unit } from './unit.ts';
 import { PARKED, type Vehicle, applyCells, parkedFromMap, unstamp } from './vehicle.ts';
 import { type Fixture, applyFixture } from './fixtures.ts';
-import type { TurnState } from './turns.ts';
+import { modeOf } from './mode.ts';
 import { makeVision, packBits, unpackBits, updateVision } from './vision.ts';
 import type { Cloud, Dispatch, Drop, EmsCall, Heat, Incident, Mission, PoliceSquad, Throw, Warn, World, WorldOptions, Zone } from './worldState.ts';
 
@@ -172,8 +172,6 @@ export function hashWorld(world: World): string {
     hasher.int(unit.lassoWait);
     hasher.int(unit.towing);
     hasher.int(unit.tether);
-    hasher.int(unit.ap);
-    hasher.int(unit.watch);
     hasher.int(unit.trips);
     hasher.int(unit.plant);
     hasher.int(unit.plantX);
@@ -276,12 +274,7 @@ export function hashWorld(world: World): string {
     hasher.int(dispatch.x);
     hasher.int(dispatch.y);
   }
-  if (world.turn) {
-    hasher.int(world.turn.side);
-    hasher.int(world.turn.round);
-    hasher.int(world.turn.state);
-    hasher.int(world.turn.act ? world.turn.act.kind * 1000 + world.turn.act.unit : 0);
-  }
+  modeOf(world).hash?.(world, hasher);
   const ms = world.mission;
   if (ms) {
     hasher.int(ms.kind);
@@ -341,7 +334,7 @@ export interface Snapshot {
   vehicles?: Vehicle[];
   nextVehicle?: number;
   fixtures?: Fixture[];
-  turn?: TurnState | null;
+  modeData?: unknown;
   nextFixture?: number;
   trng?: number[];
   heat?: Heat[];
@@ -392,7 +385,7 @@ export function snapshot(world: World): Snapshot {
       vehicles: world.vehicles,
       nextVehicle: world.nextVehicle,
       fixtures: world.fixtures,
-      turn: world.turn,
+      modeData: world.modeData,
       nextFixture: world.nextFixture,
       trng: Array.from(world.trng),
       heat: world.heat,
@@ -428,7 +421,8 @@ export function restore(snapshot: Snapshot): World {
   copy.opts.mission ??= false;
   copy.opts.missionKind ??= 0;
   copy.opts.sabotage ??= -1;
-  copy.opts.turns ??= false;
+  // saves from before game modes: the real-time mode
+  copy.opts.mode ??= 'realtime';
   // a mission from before mission kinds: eliminate
   if (copy.mission) {
     copy.mission.kind ??= 0;
@@ -494,9 +488,6 @@ export function restore(snapshot: Snapshot): World {
       lassoWait: other.lassoWait ?? 0,
       towing: other.towing ?? 0,
       tether: other.tether ?? 0,
-      ap: other.ap ?? 0,
-      watch: other.watch ?? 0,
-      watchPenalty: other.watchPenalty ?? 0,
       trips: other.trips ?? 0,
       plant: other.plant ?? 0,
       plantX: other.plantX ?? 0,
@@ -577,7 +568,7 @@ export function restore(snapshot: Snapshot): World {
     stats: { pathsThisTick: 0, pathsTotal: 0 },
     vehicles: [],
     nextVehicle: 1,
-    turn: copy.turn ?? null,
+    modeData: copy.modeData ?? null,
     fixtures: copy.fixtures ?? [],
     nextFixture: copy.nextFixture ?? 1,
     trng: copy.trng ? Uint32Array.from(copy.trng) : seedRng((copy.opts.seed ^ STREAM_SALTS.traffic) >>> 0),

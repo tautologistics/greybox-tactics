@@ -3,7 +3,7 @@
 // formation, facing and waypoints, attack, stance, location duties (fire here,
 // guard, patrol), hold and stop. Each becomes a sim command through issue().
 
-import { turnTap } from './turnPlay.ts';
+import { clientModeOf } from './clientMode.ts';
 import * as THREE from 'three';
 import { rig, selected, SPACINGS, scene } from './stage.ts';
 import { groundTop, roofTop } from './height.ts';
@@ -599,7 +599,7 @@ export function giveLasso(x: number, z: number): void {
 
 export function orderMove(x: number, z: number, facing?: [number, number], queue = false): void {
   if (selected.size === 0 || !inMap(x, z)) return;
-  if (game.world.turn) return turnTap(x, z);
+  if (clientModeOf(game.world).tap?.(x, z)) return;
   if (game.lassoArmed) return giveLasso(x, z);
   if (game.throwArmed) return giveThrow(x, z);
   if (game.dutyArmed) return giveDuty(x, z);

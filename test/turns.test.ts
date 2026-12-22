@@ -3,9 +3,10 @@
 // points; one action at a time; the gangs act on their own turn.
 import { describe, expect, it } from 'vitest';
 import { TURNS } from '#theme/content/combat.ts';
-import { AGENT, HOSTILE, SIDE_GANGS, SIDE_SQUAD, TURNS_ON, createWorld, hashWorld, issue, moveCost, reachFrom, shotChance, step, turnBusy, type World } from '../src/sim/index.ts';
+import { AGENT, HOSTILE, createWorld, hashWorld, issue, step, type World } from '../src/sim/index.ts';
+import { SIDE_GANGS, SIDE_SQUAD, TURNS_ON, moveCost, reachFrom, seat, shotChance, turnBusy, turnOf } from '../src/modes/turns/sim/turns.ts';
 
-const make = (seed = 5): World => createWorld({ seed, size: 96, civilians: 0, hostiles: 12, police: false, incidents: false, traffic: 0, mission: false, turns: true });
+const make = (seed = 5): World => createWorld({ seed, size: 96, civilians: 0, hostiles: 12, police: false, incidents: false, traffic: 0, mission: false, mode: 'turns' });
 const agents = (w: World) => w.units.filter((u) => u.kind === AGENT && u.hp > 0);
 /** Tick while an action runs (or the gangs play), up to `most` ticks. */
 const settle = (w: World, most = 4000): number => {
@@ -17,8 +18,8 @@ const settle = (w: World, most = 4000): number => {
 describe('turn play', () => {
   it('starts on the squad turn with full points, and nothing moves on its own', () => {
     const w = make();
-    expect(w.turn!.side).toBe(SIDE_SQUAD);
-    for (const a of agents(w)) expect(a.ap).toBe(TURNS.ap);
+    expect(turnOf(w)!.side).toBe(SIDE_SQUAD);
+    for (const a of agents(w)) expect(seat(w, a).ap).toBe(TURNS.ap);
     const before = w.units.map((u) => [u.x, u.y]);
     for (let t = 0; t < 100; t++) step(w);
     expect(w.units.map((u) => [u.x, u.y])).toEqual(before);
@@ -40,31 +41,31 @@ describe('turn play', () => {
     const tx = near % w.map.w;
     const ty = (near / w.map.w) | 0;
     expect(moveCost(w, a, tx, ty)).toBe(1);
-    issue(w, { t: 'turn', act: 'move', id: a.id, x: tx * 1000 + 500, y: ty * 1000 + 500 });
-    expect(a.ap).toBe(1);
+    issue(w, { t: 'mode', act: 'move', id: a.id, x: tx * 1000 + 500, y: ty * 1000 + 500 });
+    expect(seat(w, a).ap).toBe(1);
     settle(w);
     expect(Math.floor(a.x / 1000)).toBe(tx);
     expect(Math.floor(a.y / 1000)).toBe(ty);
     // the second point can't buy a 2-point dash
     const again = reachFrom(w, a, TURNS.move * 2);
-    const dash = again.findIndex((c) => c > TURNS.move + 1000);
+    const dash = again.findIndex((c: number) => c > TURNS.move + 1000);
     expect(moveCost(w, a, dash % w.map.w, (dash / w.map.w) | 0)).toBe(2);
-    issue(w, { t: 'turn', act: 'move', id: a.id, x: (dash % w.map.w) * 1000 + 500, y: ((dash / w.map.w) | 0) * 1000 + 500 });
-    expect(a.ap).toBe(1);
+    issue(w, { t: 'mode', act: 'move', id: a.id, x: (dash % w.map.w) * 1000 + 500, y: ((dash / w.map.w) | 0) * 1000 + 500 });
+    expect(seat(w, a).ap).toBe(1);
   });
 
   it('ending the turn hands it to the gangs, who act and hand it back, the same way every time', () => {
     const run = () => {
       const w = make();
-      issue(w, { t: 'turn', act: 'end', id: 0 });
-      expect(w.turn!.side).toBe(SIDE_GANGS);
+      issue(w, { t: 'mode', act: 'end', id: 0 });
+      expect(turnOf(w)!.side).toBe(SIDE_GANGS);
       const ticks = settle(w);
       expect(ticks).toBeLessThan(4000);
       return w;
     };
     const w = run();
-    expect(w.turn!.side).toBe(SIDE_SQUAD);
-    expect(w.turn!.round).toBe(2);
+    expect(turnOf(w)!.side).toBe(SIDE_SQUAD);
+    expect(turnOf(w)!.round).toBe(2);
     expect(hashWorld(run())).toBe(hashWorld(w));
   });
 
@@ -76,16 +77,16 @@ describe('turn play', () => {
     g.x = a.x + 6000;
     g.y = a.y;
     expect(shotChance(w, a, g)).toBeGreaterThan(0);
-    issue(w, { t: 'turn', act: 'shoot', id: a.id, target: g.id });
-    expect(a.ap).toBe(0);
+    issue(w, { t: 'mode', act: 'shoot', id: a.id, target: g.id });
+    expect(seat(w, a).ap).toBe(0);
     settle(w);
     const fired = w.log.length;
     expect(fired).toBeGreaterThan(0);
     // b watches; the gang member walks across its sight on their turn
     const b = agents(w)[1];
-    issue(w, { t: 'turn', act: 'watch', id: b.id });
-    expect(b.watch).toBe(1);
-    expect(w.turn!.state).toBe(TURNS_ON);
+    issue(w, { t: 'mode', act: 'watch', id: b.id });
+    expect(seat(w, b).watch).toBe(1);
+    expect(turnOf(w)!.state).toBe(TURNS_ON);
   });
 });
 
@@ -95,7 +96,7 @@ describe('turn play reach', () => {
     let checked = 0;
     let longer = 0;
     for (let seed = 1; seed <= 12 && checked < 3; seed++) {
-      const w = createWorld({ seed, size: 256, civilians: 0, hostiles: 0, police: false, incidents: false, traffic: 0, mission: false, turns: true });
+      const w = createWorld({ seed, size: 256, civilians: 0, hostiles: 0, police: false, incidents: false, traffic: 0, mission: false, mode: 'turns' });
       if (!w.map.quarter || !w.map.ground) continue;
       // stand an agent on an open street tile beside the raised quarter's wall
       const a = agents(w)[0];

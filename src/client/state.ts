@@ -76,8 +76,6 @@ export const game = {
   throwArmed: 0 as number,
   /** The shock lasso is armed: the next tap picks who to catch. */
   lassoArmed: false,
-  /** Turn play: a frag is armed, the next tap throws it. */
-  turnFrag: false,
   /** A location order being dragged out: centre in metres, radius in mm. */
   dutyDrag: null as { cx: number; cz: number; r: number; dragged: boolean } | null,
   /** A timed charge being placed with a press and drag: the spot (m) and the timer it sets, s. */

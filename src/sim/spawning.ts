@@ -4,7 +4,7 @@
 // same city.
 
 import { GAME } from '#theme/content/game.ts';
-import { startTurns } from './turns.ts';
+import { modeById } from './mode.ts';
 import { MISSION_KINDS, SABOTAGE_TARGETS } from '#theme/content/combat.ts';
 import { AGENT_BUILDS, MAX_AGENTS } from '#theme/content/agents.ts';
 import { CIV_HABITS } from '#theme/content/crowd.ts';
@@ -107,9 +107,6 @@ export function makeUnit(id: number, kind: number, x: number, y: number): Unit {
     lassoWait: 0,
     towing: 0,
     tether: 0,
-    ap: 0,
-    watch: 0,
-    watchPenalty: 0,
     plant: 0,
     plantX: 0,
     plantY: 0,
@@ -186,8 +183,8 @@ export function createWorld(options: WorldOptions): World {
     rail: options.rail ?? false,
     mission: options.mission ?? false,
     missionKind: Math.max(0, Math.min(MISSION_KINDS.length - 1, Math.floor(options.missionKind ?? 0))),
-    // the theme says what kind of game it is (content/game.ts)
-    turns: options.turns ?? GAME.turns,
+    // the theme says which game mode it plays (content/game.ts)
+    mode: options.mode ?? GAME.mode,
     sabotage: Math.max(-1, Math.min(SABOTAGE_TARGETS.length - 1, Math.floor(options.sabotage ?? -1))),
     level: Math.max(0, Math.min(99, Math.floor(options.level ?? 0))),
     lookouts: options.lookouts ?? false,
@@ -199,6 +196,8 @@ export function createWorld(options: WorldOptions): World {
     hideouts: Math.max(0, Math.min(8, options.hideouts ?? 0)),
     autoPickup: options.autoPickup ?? true,
   };
+  // the mode says what its city holds
+  modeById(opts.mode).options?.(opts);
   if (opts.squad.length) opts.agents = opts.squad.length;
   const map = generateMap(opts.seed, opts.size, opts.size, { rail: opts.rail });
   const world: World = {
@@ -228,7 +227,7 @@ export function createWorld(options: WorldOptions): World {
     nextVehicle: 1,
     fixtures: [],
     nextFixture: 1,
-    turn: null,
+    modeData: null,
     trng: seedRng((opts.seed ^ STREAM_SALTS.traffic) >>> 0),
     heat: [],
     zones: [],
@@ -267,7 +266,7 @@ export function createWorld(options: WorldOptions): World {
   if (opts.mission) setupMission(world);
   makeZones(world);
   if (opts.lookouts) postLookouts(world);
-  if (opts.turns) startTurns(world);
+  modeById(opts.mode).start(world);
   refreshVision(world);
   return world;
 }

@@ -3,7 +3,6 @@
 // player places gangs, police, civilians and cars by hand. Testing-ground
 // placements are kept so Reset can replay them.
 
-import { GAME } from '#theme/content/game.ts';
 import { MISSION_KINDS, SABOTAGE_TARGETS } from '#theme/content/combat.ts';
 import { game } from './state.ts';
 import { createWorld, agents, issue, type Command, TRAFFIC, AGENT, HOSTILE, POLICE, CIVILIAN, step, POSTURES, enemyRamp, CAR_ORDINARY, CAR_POLICE } from '../sim/index.ts';
@@ -25,7 +24,6 @@ import { fillViewPicker, type View } from './viewPicker.ts';
 
 export function newWorld(seed: number): void {
   if (game.rangeMode) newRange(seed);
-  else if (GAME.turns) game.world = createWorld({ seed, squad: settings.squad, civilians: 0, incidents: false, size: settings.mapSize, hostiles: settings.hostiles || 12, police: false, mission: false, level: settings.level, lookouts: false, hideouts: 0, autoPickup: settings.autoPickup, arrivals: false, ems: false, traffic: 0, turns: true });
   else game.world = createWorld({ seed, squad: settings.squad, civilians: settings.civs, incidents: settings.incidents, size: settings.mapSize, hostiles: settings.hostiles, police: settings.police, mission: settings.mission, missionKind: missionKindFor(settings.missionKind, settings.level), sabotage: sabotageFor(settings.missionKind, settings.level), level: settings.level, lookouts: settings.lookouts, hideouts: settings.hideouts, autoPickup: settings.autoPickup, arrivals: settings.arrivals, ems: settings.ems, corrupt: settings.corrupt, traffic: settings.traffic ? trafficFor(settings.mapSize) * settings.traffic : 0 });
   $('range').classList.toggle('show', game.rangeMode);
   downSeen.clear();
@@ -87,7 +85,7 @@ const BRIEFINGS = [
 ];
 
 export function newRange(seed: number): void {
-  game.world = createWorld({ seed, squad: settings.squad, civilians: 0, incidents: false, size: 80, hostiles: 0, police: true, dispatch: false, rail: true, mission: false, level: settings.level, lookouts: false, hideouts: 0, autoPickup: settings.autoPickup, arrivals: false, ems: false, corrupt: settings.corrupt, traffic: 0 });
+  game.world = createWorld({ seed, mode: 'realtime', squad: settings.squad, civilians: 0, incidents: false, size: 80, hostiles: 0, police: true, dispatch: false, rail: true, mission: false, level: settings.level, lookouts: false, hideouts: 0, autoPickup: settings.autoPickup, arrivals: false, ems: false, corrupt: settings.corrupt, traffic: 0 });
   for (const command of game.rangeSetup) issue(game.world, { ...command });
   game.rangeArm = null;
   syncRange();

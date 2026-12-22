@@ -55,11 +55,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 await sleep(400);
 const d = w.document;
 const g = w.graybox;
-const out = { turn: !!g.world.turn, bar: !d.getElementById('turnBar').hidden, text: d.getElementById('turnText').textContent };
-if (g.world.turn) {
+// the turn mode keeps its state in world.modeData (src/modes/turns/sim/turns.ts)
+const turn = () => (g.world.opts.mode === 'turns' ? g.world.modeData : null);
+const ap = (u) => turn().units[u.id]?.ap ?? 0;
+const bar = d.getElementById('turnBar');
+const out = { turn: !!turn(), bar: !!bar && !bar.hidden, text: bar ? d.getElementById('turnText').textContent : '' };
+if (turn()) {
   if (g.paused) d.getElementById('pauseBtn').click();
-  const a = g.world.units.find((u) => u.kind === 0 && u.ap > 0);
-  out.ap = a ? a.ap : -1;
+  const a = g.world.units.find((u) => u.kind === 0 && ap(u) > 0);
+  out.ap = a ? ap(a) : -1;
   const t0 = g.world.tick;
   await sleep(300);
   out.still = g.world.tick === t0;
@@ -75,21 +79,21 @@ if (g.world.turn) {
       for (let dx = -r; dx <= r && !tile; dx++) {
         const tx = Math.floor(a.x / 1000) + dx;
         const ty = Math.floor(a.y / 1000) + dy;
-        if (Math.max(Math.abs(dx), Math.abs(dy)) === r && g.moveCost(a.id, tx, ty) === 1) tile = [tx, ty];
+        if (Math.max(Math.abs(dx), Math.abs(dy)) === r && g.turns.moveCost(a.id, tx, ty) === 1) tile = [tx, ty];
       }
   out.tile = tile;
-  if (tile) g.turnTap(tile[0] + 0.5, tile[1] + 0.5);
+  if (tile) g.turns.tap(tile[0] + 0.5, tile[1] + 0.5);
   // until the walk is over (the headless clock runs slow)
-  for (let i = 0; i < 60 && g.world.turn.act; i++) await sleep(100);
+  for (let i = 0; i < 60 && turn().act; i++) await sleep(100);
   out.moved = Math.hypot(a.x - x0, a.y - y0);
-  out.actBefore = JSON.stringify(g.world.turn.act);
+  out.actBefore = JSON.stringify(turn().act);
   out.paused = g.paused;
   out.tick = g.world.tick;
   out.pos = [Math.round(a.x), Math.round(a.y), Math.round(a.goalX), Math.round(a.goalY), a.moving, a.pathIdx, a.path.length];
   out.disabled = d.getElementById('tEndBtn').disabled;
   d.getElementById('tEndBtn').click();
-  out.side = g.world.turn.side;
-  out.round = g.world.turn.round;
+  out.side = turn().side;
+  out.round = turn().round;
   await sleep(600);
   out.ticked = g.world.tick > t0;
 }

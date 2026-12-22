@@ -6,8 +6,7 @@
 // The interface is split by job into the files imported below; this file only
 // runs their start-up in order and exposes a debugging hook for tests.
 
-import { moveCost, unitById } from '../sim/index.ts';
-import { turnTap } from './turnPlay.ts';
+import '../modes/client.ts';
 import { rig, scene, mini, canvas, selected, setupStage } from './stage.ts';
 import { settings, setupSettings } from './settings.ts';
 import { FOG_MODES } from './visibility.ts';
@@ -63,8 +62,6 @@ setTimeout(() => toast('Tap ? for controls. Your four agents are selected.'), 40
   },
   rig,
   orderAt,
-  turnTap,
-  moveCost: (id: number, tx: number, ty: number) => moveCost(game.world, unitById(game.world, id)!, tx, ty),
   pickAgent,
   trainUnder,
   trains: () => trainsAt(game.world.map, game.world.tick),

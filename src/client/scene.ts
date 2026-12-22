@@ -18,7 +18,6 @@ import { Buildings } from './view/buildings.ts';
 import { Cars } from './view/cars.ts';
 import { FixtureView } from './view/fixtures.ts';
 import { LassoFx } from './view/lassoFx.ts';
-import { ReachView } from './view/reachView.ts';
 import { Ground } from './view/ground.ts';
 import { DroppedWeapons } from './view/drops.ts';
 import { disposeTree, type ViewState } from './view/kit.ts';
@@ -51,7 +50,6 @@ export class Scene {
   private cars: Cars;
   private fixtures: FixtureView;
   private lasso: LassoFx;
-  private reach = new ReachView();
   private transit: RaisedTransit;
   private figures: UnitFigures;
   private routes: Routes;
@@ -229,10 +227,6 @@ export class Scene {
     this.transit.sync(alpha, selected);
   }
 
-  /** Turn play: the tiles the acting agent can reach (see ReachView.show); null clears them. */
-  showReach(map: import('../sim/index.ts').GameMap | null, cost: Int32Array | null, one: number, two: number, points: number): void {
-    this.reach.show(this.scene, map, cost, one, two, points);
-  }
 
   /** Street cars for this frame; prev holds each car's [x, y] from the previous tick. */
   syncVehicles(prev: Float64Array, alpha: number, selected: Set<number>): void {

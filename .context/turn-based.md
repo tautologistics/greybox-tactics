@@ -4,7 +4,7 @@ Chris, 2026-12-22: "after this number 1 is finished, I'd like to explore a quick
 
 ## The slice (first playable)
 - Same city, agents, gang squads, cover, hit chance, vision and fog, rendering, camera, figures, grenades. No traffic, civilians, police or missions in the slice; the objective is to put down every gang member in the city (Clear the area), lost if every agent is down.
-- World option `opts.turns`. The sim still ticks; in turn mode a tick only runs the action under way (a move walking, a burst firing, a grenade flying) and what it touches (vision, reaction fire, grenades, damage). Between actions nothing moves: the client stops stepping when no action is under way.
+- World option `opts.mode` = `turns` (was `opts.turns` until the mode split, 2026-12-22; the canonical rules are now src/modes/turns/rules/README.md). The sim still ticks; in turn mode a tick only runs the action under way (a move walking, a burst firing, a grenade flying) and what it touches (vision, reaction fire, grenades, damage). Between actions nothing moves: the client stops stepping when no action is under way.
 - Sides take turns: the squad's turn, then the gangs'. Each unit has 2 action points (TURNS.ap) at the start of its side's turn.
 - Move: to any tile reachable by path. Within TURNS.move m of path: 1 point; within 2 × that: 2 points (a dash). Path length decides, not straight-line distance.
 - Shoot: needs at least 1 point; uses all remaining points. Fires the gun's burst (TURNS.burst by gun) at the hit chance the client shows (cover.ts hitChance, the real-time game's own rules: cover, distance, height, stats).

@@ -5,7 +5,6 @@
 
 import type { Command } from './commands.ts';
 import type { Fixture } from './fixtures.ts';
-import type { TurnState } from './turns.ts';
 import type { GameMap } from './map.ts';
 import type { RngState } from './rng.ts';
 import type { Unit } from './unit.ts';
@@ -92,8 +91,8 @@ export interface WorldOptions {
   /** A sabotage mission's target (index into SABOTAGE_TARGETS: vehicle,
    *  device, building); -1 = picked by the seed. */
   sabotage?: number;
-  /** Turn-based play (turns.ts): sides take turns with action points. Default: the theme's GAME.turns. */
-  turns?: boolean;
+  /** The game mode (mode.ts, src/modes): 'realtime' or 'turns'. Default: the theme's GAME.mode. */
+  mode?: string;
   /** Mission number in the campaign (1 = first): enemies get tougher and hit
    *  harder as it rises (ENEMY_RAMP). 0 = base tuning. */
   level?: number;
@@ -227,8 +226,8 @@ export interface World {
   /** Things that stand still and can be destroyed: a device, a building (fixtures.ts). */
   fixtures: Fixture[];
   nextFixture: number;
-  /** Turn play's state (opts.turns), else null. */
-  turn: TurnState | null;
+  /** The game mode's own state (mode.ts; null until it starts). Plain data: saved, and hashed by the mode. */
+  modeData: unknown;
   /** Traffic's own random stream, so traffic leaves the rest of the city as it was. */
   trng: RngState;
   /** Hostile squads' awareness of the player's squad (one record per group, made on first use). */

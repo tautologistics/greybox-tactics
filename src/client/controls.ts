@@ -2,7 +2,6 @@
 // The HUD's own controls: formation buttons, the squad chips (tap, drag,
 // subgroup and weapon), pause and speed, and the row of order buttons.
 
-import { setupTurnBar } from './turnPlay.ts';
 import { type Formation, unitById, FORMATIONS, slotOffsets } from '../sim/index.ts';
 import { $ } from './dom.ts';
 import { selected, canvas, scene, SPACING_NAMES, rig, SPACINGS } from './stage.ts';
@@ -250,7 +249,6 @@ export function setRoute(on: boolean): void {
 
 /** Start-up wiring for this part of the interface; main.ts runs each part's in turn. */
 export function setupControls(): void {
-  setupTurnBar();
   for (const formation of FORMATIONS) {
     const offs = slotOffsets(formation, 4, 1000);
     const xs = offs.map((offset) => offset.right);
