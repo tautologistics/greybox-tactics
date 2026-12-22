@@ -10,6 +10,8 @@ import { typeOf, type Unit } from './unit.ts';
 import type { World } from './worldState.ts';
 
 export interface View {
+  /** The cone's angle across, whole degrees. */
+  angle: number;
   /** Cosine (scaled by ONE) of half the cone's angle. */
   cos: number;
   /** Closer than this (mm) it notices all round. */
@@ -20,7 +22,7 @@ export interface View {
  *  vision, ideas.md) can widen or lengthen one unit's view later. */
 export function viewOf(unit: Unit): View {
   const type = typeOf(unit.kind);
-  return { cos: cosDegrees(idiv(type.cone, 2)), near: type.near };
+  return { angle: type.cone, cos: cosDegrees(idiv(type.cone, 2)), near: type.near };
 }
 
 /** The way the unit looks (look.ts), or the way it faces before it has looked. */

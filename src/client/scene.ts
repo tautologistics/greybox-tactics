@@ -25,6 +25,7 @@ import { MapMarkers } from './view/mapMarkers.ts';
 import { ThrowAim } from './view/throwAim.ts';
 import { OrderPreview, type DutyRing, type MovePreview } from './view/orderPreview.ts';
 import { Routes } from './view/routes.ts';
+import type { Panorama, PanoramaView } from './view/panorama.ts';
 import { Lighting, type LightingMode, type SunSettings } from './view/lighting.ts';
 import { Gunfire } from './view/shots.ts';
 import { GrenadeView, type RingPreview, type TripPreview } from './view/grenades.ts';
@@ -298,7 +299,10 @@ export class Scene {
    *  the top left), over the main view; the shadows drawn for the main view are kept.
    *  It is drawn as seen from the street: nothing is faded or cut away to keep
    *  the squad in the overhead camera's view. */
-  renderInset(camera: THREE.Camera, left: number, top: number, width: number, height: number): void {
+  /** Draw the scene from someone's eyes into a box on screen (CSS px from the top left):
+   *  buildings whole (not faded or cut away for the overhead camera), as a panorama
+   *  as wide as `view.across` (./view/panorama.ts). */
+  renderInset(panorama: Panorama, view: PanoramaView, left: number, top: number, width: number, height: number): void {
     const renderer = this.renderer;
     this.buildings.solidView(true);
     this.ground.keepInView([]);
@@ -306,11 +310,7 @@ export class Scene {
     const bottom = size.y - top - height;
     const shadows = renderer.shadowMap.autoUpdate;
     renderer.shadowMap.autoUpdate = false;
-    renderer.setScissorTest(true);
-    renderer.setViewport(left, bottom, width, height);
-    renderer.setScissor(left, bottom, width, height);
-    renderer.render(this.scene, camera);
-    renderer.setScissorTest(false);
+    panorama.draw(renderer, this.scene, view, left, bottom, width, height);
     renderer.setViewport(0, 0, size.x, size.y);
     renderer.shadowMap.autoUpdate = shadows;
     this.buildings.solidView(false);

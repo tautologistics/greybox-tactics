@@ -21,6 +21,7 @@ export * from './assign.ts';
 export * from './formation.ts';
 export * from './world.ts';
 export * from './vision.ts';
+export { viewOf, type View } from './sight.ts';
 export * from './vehicle.ts';
 export { planDrive, stepVehicles } from './driving.ts';
 export { roadNodes } from './roadNetwork.ts';

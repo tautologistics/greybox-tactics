@@ -176,3 +176,9 @@
 ## Sight: falloff and augmented vision (Chris, 2026-12-22)
 - "As a future thing, we could also have chance of or speed of recognition falls off as it goes to the peripheral." Today the view cone (sight.ts) is a hard edge: 160° and in, or out. A falloff would scale the awareness gain and the time to place a target by the angle off the look.
 - "the field of vision could also be something that's an upgrade path or the upgrade ladder later on, where augmented vision can increase recognition distance, accuracy, peripheral range, stuff like that." The hook is sight.ts viewOf(unit): one place that gives each unit its cone and all-round radius; an implant or upgrade on the unit would widen it there, and recognition distance (spot) and accuracy sit beside it.
+
+## Remote eyes: drones, spy cameras, monitors (Chris, 2026-12-22)
+- Chris: the agent view "could be used for like a drone or spy camera, or like a monitor that sits someplace and can be used to watch for activity elsewhere, and could be used to alert agents to where they aren't looking or where they aren't located."
+- Pieces already there: the panorama view (src/client/view/panorama.ts) draws any eye at any width, and sight.ts viewOf/inView decide what a viewer notices. A placed camera or drone would be a viewer that isn't a unit (or a unit that can't fight): its own cone and range, an eye button of its own, and its sightings feeding the squad's fog and awareness like an agent's.
+- Alerting: a sighting by a camera raises a mark on the minimap and the camera's view, and could turn the nearest agent's look toward it (look.ts), so the squad reacts to what it can't see itself.
+- Not built; nothing decided (gadget kinds, how placed, power or range limits, whether enemies can spot and shoot them).

@@ -53,8 +53,9 @@ import { STEP_ROUND_EASE } from '#theme/animation/lab.ts';
 import { easeBank, type LabTune, outsidePlantFor, Station, torso } from '../animLab/stations.ts';
 import { DEATH_PUSH, mapSolids, Ragdoll, type SolidAt } from './ragdoll.ts';
 import { climberFloor } from '../escapeRoute.ts';
-import { footSpot, footY, standY } from '../height.ts';
+import { footSpot, footY } from '../height.ts';
 import { ladderTargets } from './climbPose.ts';
+import { AIM_HEIGHT, aimPoint, targetOf } from './aimPoint.ts';
 import type { UnitPose } from './units.ts';
 import { MotionRecorder, type MotionSample } from '../motionRecorder.ts';
 
@@ -70,8 +71,6 @@ const LAY_OUT_PER_FRAME = 2;
 const UNSEEN_PUSH = 1;
 /** Below this speed (m/s) the figure stands still. */
 const STILL_BELOW = 0.15;
-/** Height on a target the gun points at: chest height on a person. */
-const AIM_HEIGHT = 1.3;
 /** A jump further than this in one frame (boarding, a new city) puts the
  *  figure straight there instead of springing across. */
 const JUMP = 1.5;
@@ -684,12 +683,12 @@ export class LiveFigures {
     if (!figure) figure = this.add(unit);
     this.used.add(unit.id);
     figure.figure.setColour(colour, emissive);
-    const target = unit.target ? world.units.find((other) => other.id === unit.target && other.hp > 0) : undefined;
+    const target = targetOf(world, unit);
     figure.step(
       {
         at,
         facing: new THREE.Vector3(Math.sin(pose.yaw), 0, Math.cos(pose.yaw)),
-        aimAt: target ? new THREE.Vector3(target.x / 1000, (target.layer ? standY(map, target.layer, target.x, target.y) : 0) + AIM_HEIGHT, target.y / 1000) : null,
+        aimAt: target ? aimPoint(world, target) : null,
         lift: liftOf(unit),
         aimDir: unit.aimX || unit.aimY ? new THREE.Vector3(unit.aimX, 0, unit.aimY).normalize() : new THREE.Vector3(Math.sin(pose.yaw), 0, Math.cos(pose.yaw)),
         lookDir: unit.lookX || unit.lookY ? new THREE.Vector3(unit.lookX, 0, unit.lookY).normalize() : null,

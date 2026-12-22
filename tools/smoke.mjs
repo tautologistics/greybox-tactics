@@ -908,22 +908,29 @@ if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stan
   if (!tune.cleared) errors.push('Reset all did not clear the saved tuning');
   if (!(tune.hard > 5) || tune.builtin !== 0) errors.push('tuning presets did not apply or reset: ' + JSON.stringify(tune));
 }
-// eyes on: an agent's eye shows its view, a second tap hides it, another agent's eye moves it
+// eyes on: an agent's eye shows its view, a second tap hides it; each agent's view
+// goes on and off on its own, so two can be open at once
 {
   const d = w.document;
   const eyes = [...d.querySelectorAll('.eyeBtn')];
-  const frame = () => d.getElementById('eyesOn');
+  const views = () => [...d.querySelectorAll('.eyesOn')];
+  const viewOf = (i) => views().find((v) => v.dataset.id === eyes[i].dataset.id);
   const ey = { buttons: eyes.length, chips: d.querySelectorAll('#squadRow .agentChip').length };
+  // earlier checks tap every button, eyes included: start with every view closed
+  eyes.filter((e) => e.classList.contains('on')).forEach((e) => e.click());
+  ey.closedFirst = views().length === 0;
   eyes[0].click();
   const i0 = w.__insets ?? 0;
   await sleep(300);
-  ey.on = !frame().hidden && eyes[0].classList.contains('on');
+  ey.on = views().length === 1 && !!viewOf(0) && eyes[0].classList.contains('on');
   ey.drawn = (w.__insets ?? 0) - i0;
   eyes[1].click();
-  await sleep(100);
-  ey.moved = !frame().hidden && eyes[1].classList.contains('on') && !eyes[0].classList.contains('on');
-  // drag it, size it from its corner, double-tap it back (kept in localStorage)
-  const kept = () => JSON.parse(w.localStorage.getItem('graybox-tactics.eyesOn.v1') || 'null');
+  await sleep(300);
+  ey.both = views().length === 2 && eyes[0].classList.contains('on') && eyes[1].classList.contains('on');
+  ey.stacked = !!viewOf(0)?.style.top && parseFloat(viewOf(1).style.top) > parseFloat(viewOf(0).style.top);
+  // drag the second, size it from its corner, double-tap it back (kept in localStorage per squad slot)
+  const kept = () => JSON.parse(w.localStorage.getItem('graybox-tactics.eyesOn.v2') || '{}')['2'] ?? null;
+  const frame = () => viewOf(1);
   ptr('pointerdown', frame(), 500, 300); ptr('pointermove', frame(), 400, 350); ptr('pointerup', frame(), 400, 350);
   await sleep(600);
   const grip = frame().querySelector('.eyeGrip');
@@ -934,15 +941,21 @@ if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stan
   ptr('pointerdown', frame(), 500, 300); ptr('pointerup', frame(), 500, 300);
   ptr('pointerdown', frame(), 500, 300); ptr('pointerup', frame(), 500, 300);
   ey.reset = kept() === null;
+  eyes[0].click();
+  await sleep(100);
+  ey.oneLeft = views().length === 1 && !!viewOf(1) && !eyes[0].classList.contains('on');
   eyes[1].click();
   const i1 = w.__insets ?? 0;
   await sleep(300);
-  ey.off = frame().hidden && !eyes.some((e) => e.classList.contains('on')) && (w.__insets ?? 0) === i1;
+  ey.off = views().length === 0 && !eyes.some((e) => e.classList.contains('on')) && (w.__insets ?? 0) === i1;
   console.log(JSON.stringify(ey));
   if (ey.buttons !== ey.chips || !ey.buttons) errors.push('no eye button above each agent chip: ' + JSON.stringify(ey));
+  if (!ey.closedFirst) errors.push('tapping each lit eye did not close every view: ' + JSON.stringify(ey));
   if (!ey.on || !(ey.drawn > 0)) errors.push('an eye tap did not show and draw the agent view: ' + JSON.stringify(ey));
-  if (!ey.moved) errors.push("another agent's eye did not move the view to them");
+  if (!ey.both || !ey.stacked) errors.push("another agent's eye did not open a second view below the first: " + JSON.stringify(ey));
+  if (!ey.oneLeft) errors.push("closing one agent's view closed another: " + JSON.stringify(ey));
   if (!ey.dragged || ey.placedStyle !== `${ey.dragged.w}px`) errors.push('dragging or sizing the view did not move it or keep it: ' + JSON.stringify(ey));
+  if (ey.dragged && Math.abs(ey.dragged.w / ey.dragged.h - 320 / 140) > 0.02) errors.push('sizing the view did not keep its shape: ' + JSON.stringify(ey));
   if (!ey.reset) errors.push('a double tap did not put the view back');
   if (!ey.off) errors.push('a second eye tap did not hide the view');
 }

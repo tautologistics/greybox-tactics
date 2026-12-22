@@ -584,15 +584,15 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 07-play | 649 | hard-coded | `TELL_PX`, `TILT_PER_PX` | src/client/pointerInput.ts | The kind is told once a finger has moved 14 px, and kept to the end of the gesture ( | theme |
 | 07-play | 712 | hard-coded | `SPEEDS` | src/client/stage.ts | to step down and up ( | engine |
 | 07-play | 728 | hard-coded | `FIGHT_OVER` | src/client/loop.ts | Otherwise, if the last contact was within 20 s ( | engine |
-| 07-play | 767 | hard-coded | - | src/client/eyesOn.ts | It is the same scene drawn a second time into that box, with the shadows drawn for the main view (all | theme |
-| 07-play | 777 | hard-coded | `KEEP_SECONDS` | src/client/motionRecorder.ts | ⏺ Rec, beside the view picker: saves the last 10 seconds ( | theme |
-| 07-play | 849 | hard-coded | `SPOT_RADIUS` | src/client/lootPanel.ts | Every shown gun within 1.5 m of that spot is listed ( | engine |
-| 07-play | 855 | fixed | `CARRY_MAX` | - | For each, consider every candidate who would still have room once the guns already given out are counted: not already carrying (or planned to carry... | theme |
-| 07-play | 875 | fixed | `STAT_EFFECT.loadFree` | - | Weight line: "X / Y kg", in amber with ", slowed" when the load is over half the capacity ( | theme |
-| 07-play | 909 | hard-coded | `MAX_VOICES` | src/client/sound.ts | At most 32 sounds at once count against new gunshots ( | engine |
-| 07-play | 910 | fixed | `SOUND_REACH`, `SHOT_VOICES`, `SIRENS`, `ALARM`, `CLANG`, `CUES` | - | All reaches, the gunshot voices, siren pitches and cycles, the car alarm's notes, the crash's clang and the two cues are | theme |
-| 07-play | 918 | fixed | - | - | What the world looks like is the theme's, in themes/starter/look/ (all | theme |
-| 07-play | 933 | fixed | `GAME.mode` | - | A theme names its mode ( | theme |
+| 07-play | 773 | hard-coded | - | src/client/eyesOn.ts | Each view is the same scene drawn again, with the shadows drawn for the main view (all | theme |
+| 07-play | 783 | hard-coded | `KEEP_SECONDS` | src/client/motionRecorder.ts | ⏺ Rec, beside the view picker: saves the last 10 seconds ( | theme |
+| 07-play | 855 | hard-coded | `SPOT_RADIUS` | src/client/lootPanel.ts | Every shown gun within 1.5 m of that spot is listed ( | engine |
+| 07-play | 861 | fixed | `CARRY_MAX` | - | For each, consider every candidate who would still have room once the guns already given out are counted: not already carrying (or planned to carry... | theme |
+| 07-play | 881 | fixed | `STAT_EFFECT.loadFree` | - | Weight line: "X / Y kg", in amber with ", slowed" when the load is over half the capacity ( | theme |
+| 07-play | 915 | hard-coded | `MAX_VOICES` | src/client/sound.ts | At most 32 sounds at once count against new gunshots ( | engine |
+| 07-play | 916 | fixed | `SOUND_REACH`, `SHOT_VOICES`, `SIRENS`, `ALARM`, `CLANG`, `CUES` | - | All reaches, the gunshot voices, siren pitches and cycles, the car alarm's notes, the crash's clang and the two cues are | theme |
+| 07-play | 924 | fixed | - | - | What the world looks like is the theme's, in themes/starter/look/ (all | theme |
+| 07-play | 939 | fixed | `GAME.mode` | - | A theme names its mode ( | theme |
 
 ## Theme data in the client
 
