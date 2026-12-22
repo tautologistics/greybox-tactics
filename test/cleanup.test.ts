@@ -21,8 +21,10 @@ function field() {
   w.vehicles = [];
   const agent = w.units[0];
   const second = w.units[1];
-  Object.assign(agent, { x: mm(10.5), y: mm(40.5), layer: 0, ride: 0, focus: 0, outUntil: 0, moving: false, reloading: 0, cooldown: 0, target: 0 });
-  Object.assign(second, { x: mm(10.5), y: mm(42.5), layer: 0, ride: 0, focus: 0, moving: false });
+  // both looking east, where the gang members go (they see in a cone, sight.ts)
+  const east = { fx: 1024, fy: 0, lookX: 1024, lookY: 0 };
+  Object.assign(agent, { x: mm(10.5), y: mm(40.5), layer: 0, ride: 0, focus: 0, outUntil: 0, moving: false, reloading: 0, cooldown: 0, target: 0, ...east });
+  Object.assign(second, { x: mm(10.5), y: mm(42.5), layer: 0, ride: 0, focus: 0, moving: false, ...east });
   let next = 900;
   const foe = (x: number, y: number): Unit => {
     const unit: Unit = { ...agent, id: next++, kind: HOSTILE, group: 5, x: mm(x), y: mm(y), target: 0, focus: 0, outUntil: 0, alert: 1, inv: [0], weapon: 0, ammo: [12, 0, 0, 0, 0] };

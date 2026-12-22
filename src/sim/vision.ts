@@ -5,6 +5,7 @@
 // a roof or other height each tile gets the same sloped test as a line of fire.
 
 import { inBounds, isOpaque, topAt, type GameMap } from './map.ts';
+import { isqrt } from './math.ts';
 import { HEIGHT } from '#theme/content/combat.ts';
 import { VIEW_TILES } from '#theme/content/world.ts';
 export { VIEW_TILES };
@@ -65,14 +66,14 @@ function castSightRay(map: GameMap, vision: Vision, x0: number, y0: number, x1: 
  * building's top, or the street), could be seen from this eye over
  * everything between. Smoke between stops the view, as at street level.
  */
-function seeFromAbove(map: GameMap, vision: Vision, x0: number, y0: number, reach: number, floor: number, smoke: Uint8Array | null): void {
+function seeFromAbove(map: GameMap, vision: Vision, x0: number, y0: number, reach: number, floor: number, smoke: Uint8Array | null, cone: Cone): void {
   const r2 = reach * reach;
   const eye = floor + EYE;
   for (let ty = Math.max(0, y0 - reach); ty <= Math.min(map.h - 1, y0 + reach); ty++) {
     for (let tx = Math.max(0, x0 - reach); tx <= Math.min(map.w - 1, x0 + reach); tx++) {
       const ddx = tx - x0;
       const ddy = ty - y0;
-      if (ddx * ddx + ddy * ddy > r2) continue;
+      if (ddx * ddx + ddy * ddy > r2 || !coneHas(cone, ddx, ddy)) continue;
       const i = ty * map.w + tx;
       if (vision.vis[i]) continue;
       const top = isOpaque(map, i) ? topAt(map, i) : map.ground ? map.ground[i] : 0;
@@ -108,13 +109,29 @@ function smokeBetween(map: GameMap, smoke: Uint8Array, x0: number, y0: number, x
   }
 }
 
+/** A viewer's view cone: look direction (length ONE), the cosine (scaled by
+ *  ONE) of half its angle, and the radius in tiles it sees all round (sight.ts
+ *  viewCone). Without one a viewer sees all round. */
+type Cone = [number, number, number, number] | null;
+
+/** (dx, dy) tiles off the viewer lies in its cone (or there is none). */
+function coneHas(cone: Cone, dx: number, dy: number): boolean {
+  if (!cone) return true;
+  const d2 = dx * dx + dy * dy;
+  if (d2 <= cone[3] * cone[3]) return true;
+  return dx * cone[0] + dy * cone[1] >= cone[2] * isqrt(d2);
+}
+
 /**
  * Recompute visibility from viewer tiles [tx, ty, ...]. `floors` gives each
  * viewer's floor height in decimetres (0 = ground, the default), `extra`
- * each viewer's extra view radius in tiles (from a roof), and `smoke` the
- * tiles inside smoke clouds (smokyTiles), which stop sight.
+ * each viewer's extra view radius in tiles (from a roof), `smoke` the
+ * tiles inside smoke clouds (smokyTiles), which stop sight, and `cones` each
+ * viewer's view cone, four numbers each (look x, look y, cosine of the half
+ * angle, all-round tiles; sight.ts viewCone): tiles outside it are not seen
+ * beyond the all-round radius.
  */
-export function updateVision(map: GameMap, vision: Vision, viewers: number[], radius = VIEW_TILES, floors?: number[], extra?: number[], smoke: Uint8Array | null = null): void {
+export function updateVision(map: GameMap, vision: Vision, viewers: number[], radius = VIEW_TILES, floors?: number[], extra?: number[], smoke: Uint8Array | null = null, cones?: number[]): void {
   vision.vis.fill(0);
   for (let at = 0; at < viewers.length; at += 2) {
     const x0 = viewers[at];
@@ -122,15 +139,20 @@ export function updateVision(map: GameMap, vision: Vision, viewers: number[], ra
     const floor = floors ? floors[at >> 1] : 0;
     const reach = radius + (extra ? extra[at >> 1] : 0);
     const r2 = reach * reach;
+    const k = (at >> 1) * 4;
+    const cone: Cone = cones ? [cones[k], cones[k + 1], cones[k + 2], cones[k + 3]] : null;
+    const near2 = cone ? Math.min(r2, cone[3] * cone[3]) : r2;
     if (floor > 0 || nearRaised(map, x0, y0, reach)) {
-      seeFromAbove(map, vision, x0, y0, reach, floor, smoke);
+      seeFromAbove(map, vision, x0, y0, reach, floor, smoke, cone);
       continue;
     }
+    // a ray outside the cone sees only the all-round radius
+    const ray = (x1: number, y1: number) => castSightRay(map, vision, x0, y0, x1, y1, coneHas(cone, x1 - x0, y1 - y0) ? r2 : near2, smoke);
     for (let offset = -reach; offset <= reach; offset++) {
-      castSightRay(map, vision, x0, y0, x0 + offset, y0 - reach, r2, smoke);
-      castSightRay(map, vision, x0, y0, x0 + offset, y0 + reach, r2, smoke);
-      castSightRay(map, vision, x0, y0, x0 - reach, y0 + offset, r2, smoke);
-      castSightRay(map, vision, x0, y0, x0 + reach, y0 + offset, r2, smoke);
+      ray(x0 + offset, y0 - reach);
+      ray(x0 + offset, y0 + reach);
+      ray(x0 - reach, y0 + offset);
+      ray(x0 + reach, y0 + offset);
     }
   }
   vision.version++;

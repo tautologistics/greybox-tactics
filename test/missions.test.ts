@@ -226,6 +226,8 @@ describe('mission kinds', () => {
     a.y = vip.y;
     a.path = [];
     a.moving = false;
+    // looking west, toward the target (a view cone, sight.ts)
+    Object.assign(a, { fx: -1024, fy: 0, lookX: -1024, lookY: 0 });
     issue(w, { t: 'stance', ids: [a.id], stance: subdue });
     runUntil(w, () => vip.tether > 0, 800);
     expect(vip.tether).toBe(a.id);

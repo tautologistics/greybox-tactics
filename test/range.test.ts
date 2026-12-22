@@ -74,6 +74,8 @@ describe('testing ground', () => {
     const w = range(3);
     const a = w.units.find((u) => u.kind === AGENT)!;
     issue(w, { t: 'posture', side: 0, level: 0 });
+    // the squad looks east, where the gang is put (a view cone, sight.ts)
+    for (const u of w.units) if (u.kind === AGENT) Object.assign(u, { fx: 1024, fy: 0, lookX: 1024, lookY: 0 });
     issue(w, { t: 'place', what: 'gang', x: a.x + 25000, y: a.y });
     run(w, 300);
     expect(w.units.filter((u) => u.kind === HOSTILE && u.alert).length).toBeGreaterThan(0);

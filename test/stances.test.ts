@@ -26,7 +26,8 @@ function arm(unit: Unit, weapon: number): void {
 /**
  * Two tough agents on an open 64x32 map, side by side at x = 10: `a` with a
  * pistol (too short to reach), `b` with a long rifle that can. One tough,
- * alerted hostile 26 m off (inside sight, past the pistol), unarmed unless `armed`.
+ * alerted hostile 26 m off to the east, where they look (inside sight, past the
+ * pistol), unarmed unless `armed`.
  */
 function field(stance: number, armed = false): { w: World; a: Unit; b: Unit; h: Unit } {
   const w = createWorld({ seed: 4, agents: 2, civilians: 0, incidents: false, size: 64 });
@@ -41,6 +42,8 @@ function field(stance: number, armed = false): { w: World; a: Unit; b: Unit; h: 
     agent.hp = agent.maxHp = 1000000;
     agent.path = [];
     agent.moving = false;
+    // looking east, toward the hostile (a view cone, sight.ts)
+    Object.assign(agent, { fx: 1024, fy: 0, lookX: 1024, lookY: 0 });
   }
   arm(a, PISTOL);
   arm(b, RIFLE);

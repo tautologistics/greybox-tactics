@@ -422,6 +422,8 @@ describe('animated figures in play', () => {
     const a = agents[0];
     for (const o of agents.slice(1)) o.hp = 0;
     a.stance = 2;
+    // it has seen the foe (looking west at it) before it is sent off east
+    Object.assign(a, { fx: -1024, fy: 0, lookX: -1024, lookY: 0 });
     const foe = addUnit(w, HOSTILE, a.x - 8000, a.y);
     foe.alert = 1;
     foe.weapon = -1;

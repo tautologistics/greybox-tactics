@@ -38,7 +38,6 @@ function addTunable(actor: string, group: string, name: string, obj: object, key
 // ---- gangs
 const gang = UNIT_TYPES[1];
 addTunable('Gangs', 'Noticing', 'gang', gang, 'spot', 'm', 'Sight range', 'How far a gang member notices an agent in Engage stance. Covert and Pursue scale it (see Agents > Stances).');
-addTunable('Gangs', 'Noticing', 'GANG', GANG, 'closeNotice', 'm', 'Notice all round within', 'Closer than this, a gang member notices an agent whichever way it faces.');
 addTunable('Gangs', 'Awareness', 'AWARE', AWARE, 'know', 'pts', 'Knows you on sight at', 'Meter level (out of 1000) from which the gang recognises Covert agents and attacks them.');
 addTunable('Gangs', 'Awareness', 'AWARE', AWARE, 'suspect', 'pts', 'Suspicious at', 'Meter level from which the gang stops and its leader comes over to look.');
 addTunable('Gangs', 'Awareness', 'AWARE', AWARE, 'gainFar', 'pts', 'Suspicion per look, far', 'Meter added per look (5 looks a second) at a Covert agent at the edge of sight, for watchful gangs.');

@@ -234,7 +234,7 @@ Each police squad has an awareness record like a gang's: a meter from 0 to 1000 
 Suspicion grows only from what police see when they spot no foe. On each look, if the officer spotted nothing:
 1. Every living agent on foot (not riding) that is not Covert is considered.
 2. It must be within reach (sight range times the stance factor, as above).
-3. Beyond 4 m (**tunable** `GANG.closeNotice`, Tuning > Gangs > Noticing > "Notice all round within") it must not be behind the officer: an agent more than about 110 degrees off the officer's facing is not seen (**fixed** `POLICE_HABITS.blindCos` (themes/starter/content/combat.ts): dot product below minus a third of the distance).
+3. It must be in the officer's view cone: 160° round where it looks, all round within 4 m (chapter 1, The view cone; before 2026-12-22, a blind wedge behind beyond 4 m).
 4. There must be a clear line of sight.
 5. The gain falls off with distance: 15 points at the edge of reach (**tunable** `POLICE_AWARE.gainFar`, Tuning > Police > Awareness > "Suspicion per look, far") rising in a straight line to 60 at point blank (**tunable** `POLICE_AWARE.gainNear`, "Suspicion per look, close").
 6. In a stance that does not chase (Engage), the gain is scaled by 0% (**tunable** `POLICE_AWARE.readyPct`, Tuning > Police > Awareness > "Suspicion of Engage agents"), so Engage agents draw no suspicion by default. Only Pursue agents do (**fixed** `STANCES[i].chase`). Covert agents never do.

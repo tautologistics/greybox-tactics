@@ -577,13 +577,21 @@ Code: src/sim/mapRaised.ts (addWalkways: addTransit, line, pillars), src/sim/map
 
 Code: src/sim/map.ts (nearestWalkable, circleFree, segmentClear).
 
+## The view cone: what a unit can notice
+
+Every unit notices only what is in its field of view: 160° across, centred where it looks (chapter 2, 2.5a: round a blind corner ahead, scanning as it walks, at its target in a fight, else the way it faces), and all round within 4 m (**fixed** `UNIT_TYPES[].cone` and `UNIT_TYPES[].near`, themes/starter/content/combat.ts; the same for agents, gang members and officers). A unit riding a car or a train sees out of every window, all round. Beyond that, the usual rules decide: within its range, with a clear line of sight. Why (2026-12-22): Chris, "I say add a generous view cone, maybe 160 to 180 degree, maybe 160." Before, every unit saw all round except an unalerted gang member's or officer's blind wedge behind it (about 141°, beyond 4 m), which the cone replaced.
+
+It applies to every check of whether one unit notices another: the squad's sight (below) and fog of war, an agent placing a target (chapter 3, Placing a target) and a squadmate calling one out, an agent on Guard finding enemies in its ring, Subdue picking someone to lasso, squad tactics weighing an enemy, a gang member noticing or recognising an agent (chapter 4), and an officer seeing a foe, a witness or a suspect (chapter 5). Being fired on gives the shooter away whichever way the unit looks (chapter 3). The cone is worked out per unit in one place (src/sim/sight.ts, viewOf), so a later upgrade can widen or lengthen one unit's view (ideas.md).
+
+Code: src/sim/sight.ts (viewOf, inView, sees, viewCone); src/sim/vision.ts (updateVision cones).
+
 ## Squad sight
 
 What the squad sees is worked out in the simulation, on a tile grid, from every living agent.
 
 When: once when the world is created, then on every fourth tick (5 times a second), at the end of the tick.
 
-Who looks: every agent with health above 0, including agents riding in a car or on a train (they look from the vehicle's position). Fallen agents see nothing.
+Who looks: every agent with health above 0, including agents riding in a car or on a train (they look from the vehicle's position). Fallen agents see nothing. Each agent sees only its view cone (above): beyond 4 m, nothing outside 160° round where it looks, so the fog of war shows each agent's view as a wedge with a small disc round it.
 
 How far: each agent sees a disc of 28 tiles (28 m) radius (**fixed** `VIEW_TILES` 28, themes/starter/content/world.ts), plus:
 

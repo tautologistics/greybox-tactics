@@ -10,10 +10,11 @@ import { senseIncident } from './civilians.ts';
 import { COVERT } from './cover.ts';
 import { wantedLevel } from './police.ts';
 import { chasePoint } from './gangs.ts';
-import { clearLine, floorOf, isEnemy, viewBonus } from './lineOfFire.ts';
+import { floorOf, isEnemy, viewBonus } from './lineOfFire.ts';
 import { statDelta } from './loadout.ts';
 import { TILE, tileOf } from './map.ts';
 import { dist, idiv, normalize } from './math.ts';
+import { sees, viewCone } from './sight.ts';
 import { zoneLevelAt, zoneOf } from './mission.ts';
 import { smokyTiles } from './smoke.ts';
 import { unitById } from './spawning.ts';
@@ -27,14 +28,16 @@ export function refreshVision(world: World): void {
   const viewers: number[] = [];
   const floors: number[] = [];
   const extra: number[] = [];
+  const cones: number[] = [];
   for (const unit of world.units) {
     if (unit.kind !== AGENT || unit.hp <= 0) continue;
     viewers.push(tileOf(unit.x), tileOf(unit.y));
+    cones.push(...viewCone(unit));
     const floor = floorOf(world, unit);
     floors.push(floor);
     extra.push(viewBonus(floor) + STAT_EFFECT.sight * statDelta(unit, 'sight'));
   }
-  updateVision(world.map, world.vision, viewers, undefined, floors, extra, smokyTiles(world));
+  updateVision(world.map, world.vision, viewers, undefined, floors, extra, smokyTiles(world), cones);
   for (const inc of world.incidents) senseIncident(world, inc);
 }
 
@@ -190,12 +193,12 @@ export function agentSight(agent: Unit): number {
 /** The unit sees the hostile, or a squadmate within the squad link does (and tells the others). */
 export function squadSees(world: World, unit: Unit, hostile: Unit): boolean {
   const distance = dist(unit.x, unit.y, hostile.x, hostile.y);
-  if (distance <= agentSight(unit) && clearLine(world, unit, hostile)) return true;
+  if (distance <= agentSight(unit) && sees(world, unit, hostile)) return true;
   const reach = SQUAD_LINK.radius;
   if (reach <= 0) return false;
   for (const agent of world.units) {
     if (agent.kind !== AGENT || agent === unit || agent.hp <= 0 || agent.ride || dist(agent.x, agent.y, unit.x, unit.y) > reach) continue;
-    if (dist(agent.x, agent.y, hostile.x, hostile.y) <= agentSight(agent) && clearLine(world, agent, hostile)) return true;
+    if (dist(agent.x, agent.y, hostile.x, hostile.y) <= agentSight(agent) && sees(world, agent, hostile)) return true;
   }
   return false;
 }

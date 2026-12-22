@@ -4,7 +4,7 @@ Phase 1 of the engine/theme split (plan: engine-theme-split.md in the project fi
 
 Rule of thumb used: units of measure, the clock, the grid and per-tick work budgets are engine. Every design number (speeds, ranges, damage, timers, odds, counts, names, colours) is theme.
 
-## Content, animation and look values (themes/starter/content, themes/starter/animation, themes/starter/look): 178 exports, 1655 numbers
+## Content, animation and look values (themes/starter/content, themes/starter/animation, themes/starter/look): 178 exports, 1658 numbers
 
 177 theme, 1 engine. The engine has no values of its own: the build loads a theme, the starter by default. The ones tagged engine are candidates to move back into engine code.
 
@@ -41,8 +41,8 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `FIGHT_PACE` | themes/starter/content/combat.ts | 8 fields | 8 | theme |
 | `FIXTURE` | themes/starter/content/combat.ts | 10 fields | 10 | theme |
 | `FLASH` | themes/starter/content/combat.ts | 7 fields | 7 | theme |
-| `GANG` | themes/starter/content/combat.ts | 2 fields | 2 | theme |
-| `GANG_HABITS` | themes/starter/content/combat.ts | 17 fields | 21 | theme |
+| `GANG` | themes/starter/content/combat.ts | 1 fields | 1 | theme |
+| `GANG_HABITS` | themes/starter/content/combat.ts | 16 fields | 20 | theme |
 | `GANG_WORD` | themes/starter/content/combat.ts | 5 fields | 5 | theme |
 | `GRENADE` | themes/starter/content/combat.ts | 23 fields | 23 | theme |
 | `GRENADE_ROLL` | themes/starter/content/combat.ts | 3 fields | 3 | theme |
@@ -67,7 +67,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `POINT_BLANK` | themes/starter/content/combat.ts | number | 1 | theme |
 | `POLICE_AWARE` | themes/starter/content/combat.ts | 6 fields | 6 | theme |
 | `POLICE_CROWD` | themes/starter/content/combat.ts | 6 fields | 6 | theme |
-| `POLICE_HABITS` | themes/starter/content/combat.ts | 18 fields | 19 | theme |
+| `POLICE_HABITS` | themes/starter/content/combat.ts | 17 fields | 18 | theme |
 | `POLICE_HEAT` | themes/starter/content/combat.ts | 18 fields | 56 | theme |
 | `POLICE_RESPONSE` | themes/starter/content/combat.ts | 12 fields | 12 | theme |
 | `REACTION` | themes/starter/content/combat.ts | 2 fields | 2 | theme |
@@ -90,7 +90,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `TRIP_EDGE` | themes/starter/content/combat.ts | number | 1 | theme |
 | `TRIP_PICK` | themes/starter/content/combat.ts | number | 1 | theme |
 | `TURNS` | themes/starter/content/combat.ts | 9 fields | 13 | theme |
-| `UNIT_TYPES` | themes/starter/content/combat.ts | list of 3 | 23 | theme |
+| `UNIT_TYPES` | themes/starter/content/combat.ts | list of 3 | 29 | theme |
 | `WALL_GAP` | themes/starter/content/combat.ts | number | 1 | theme |
 | `WARD` | themes/starter/content/combat.ts | 6 fields | 6 | theme |
 | `WEAPONS` | themes/starter/content/combat.ts | list of 5 | 86 | theme |
@@ -189,9 +189,9 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `CAR_COLOURS` | themes/starter/look/vehicles.ts | 10 fields | 22 | theme |
 | `TRAIN_COLOURS` | themes/starter/look/vehicles.ts | 6 fields | 6 | theme |
 
-## Hard-coded and fixed values in the rules book: 399 marks
+## Hard-coded and fixed values in the rules book: 398 marks
 
-340 theme, 59 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
+339 theme, 59 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
 
 | Chapter | Line | Mark | Names | Where | Rule (start of sentence) | Tag |
 |---|---|---|---|---|---|---|
@@ -245,10 +245,11 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 01-world | 554 | fixed | `TRANSIT_MIN` | - | Cities of 20 blocks or more ( | theme |
 | 01-world | 557 | fixed | `RAIL_HEIGHT`, `SKYWAY_HEIGHT` | - | **Heights**: railway 6 m, expressway 9 m ( | theme |
 | 01-world | 559 | fixed | `PILLAR_EVERY` | - | A pillar is blocked and opaque, as tall as its line ( | theme |
-| 01-world | 588 | fixed | `VIEW_TILES` | - | How far: each agent sees a disc of 28 tiles (28 m) radius ( | theme |
-| 01-world | 591 | fixed | `STAT_EFFECT.sight` | - | **Eyesight**: 2 tiles per point of the agent's sight stat above 3, or minus 2 per point below ( | theme |
-| 01-world | 633 | fixed | `HEIGHT.eye` | - | **Either end raised**: the line rises or falls from one eye height to the other (eye height is 1.7 m above each unit's floor, | theme |
-| 01-world | 637 | fixed | `HEIGHT.eye` | - | vision.ts reads the eye height as `EYE`, which is | theme |
+| 01-world | 582 | fixed | - | - | Every unit notices only what is in its field of view: 160° across, centred where it looks (chapter 2, 2.5a: round a blind corner ahead, scanning as... | theme |
+| 01-world | 596 | fixed | `VIEW_TILES` | - | How far: each agent sees a disc of 28 tiles (28 m) radius ( | theme |
+| 01-world | 599 | fixed | `STAT_EFFECT.sight` | - | **Eyesight**: 2 tiles per point of the agent's sight stat above 3, or minus 2 per point below ( | theme |
+| 01-world | 641 | fixed | `HEIGHT.eye` | - | **Either end raised**: the line rises or falls from one eye height to the other (eye height is 1.7 m above each unit's floor, | theme |
+| 01-world | 645 | fixed | `HEIGHT.eye` | - | vision.ts reads the eye height as `EYE`, which is | theme |
 | 02-agents | 13 | fixed | `STAT_EFFECT.aim` | - | / Aim / hit chance with every weapon (see chapter 3) / 5 points / | theme |
 | 02-agents | 14 | fixed | `STAT_EFFECT.speed` | - | / Speed / running speed / 8 % / | theme |
 | 02-agents | 15 | fixed | `STAT_EFFECT.sight` | - | / Sight / view radius for fog of war (tiles) and noticing range for the squad's own sight checks (metres) / 2 tiles / 2 m / | theme |
@@ -416,7 +417,6 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 04-gangs | 87 | fixed | `GANG_HABITS.zoneLeash` | - | If the leader is more than 6 m from the zone's centre ( | theme |
 | 04-gangs | 102 | fixed | `LOOKOUT.weapon` | - | It carries a machine pistol only ( | theme |
 | 04-gangs | 110 | fixed | `GANG_HABITS.postLeash` | - | Every 1 s (staggered by unit id), if it is not moving and is more than 1.5 m from its post ( | theme |
-| 04-gangs | 191 | fixed | `GANG_HABITS.blindCos` | - | An agent is out of view when the angle from the hostile's facing is more than about 109.5 degrees either side (cosine below minus one third), so th... | theme |
 | 04-gangs | 211 | fixed | `AWARE.max` | - | Thresholds, in meter points (the top of the meter is 1000, | theme |
 | 04-gangs | 246 | fixed | `GANG_HABITS.suspectEvery` | - | The leader of a street squad (not a zone squad), when it is more than 6 m (**tunable** `AWARE.investigate`, Tuning > Gangs > Awareness > "Comes to ... | theme |
 | 04-gangs | 292 | fixed | - | - | When an event that gangs look into happens ( | theme |
@@ -446,7 +446,6 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 05-police | 183 | fixed | `POLICE_HEAT.kit` | - | The weapon kits are | theme |
 | 05-police | 199 | hard-coded | `POLICE_LOOK_EVERY` | src/sim/police.ts | Each officer on foot looks every 4 ticks (5 times a second, staggered by unit id) ( | engine |
 | 05-police | 227 | fixed | `AWARE.max` | - | Each police squad has an awareness record like a gang's: a meter from 0 to 1000 ( | theme |
-| 05-police | 237 | fixed | `POLICE_HABITS.blindCos` | - | Beyond 4 m (**tunable** `GANG.closeNotice`, Tuning > Gangs > Noticing > "Notice all round within") it must not be behind the officer: an agent more... | theme |
 | 05-police | 240 | fixed | - | - | Only Pursue agents do ( | theme |
 | 05-police | 242 | hard-coded | `POLICE_LOOK_EVERY` | src/sim/police.ts | The meter is fed at most once every 4 ticks per squad, however many officers are watching ( | engine |
 | 05-police | 335 | hard-coded | `TWICE_A_SECOND` | src/sim/unit.ts | Every 10 ticks ( | engine |

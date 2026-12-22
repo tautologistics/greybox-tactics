@@ -242,6 +242,11 @@ export interface UnitType {
   weapons: number[];
   /** How far this unit notices enemies (before the target's stance changes it). */
   spot: number;
+  /** Its field of view, degrees across, centred where it looks (sight.ts): it
+   *  notices nothing outside it, except within `near` mm, where it notices all
+   *  round. Chris, 2026-12-22: "a generous view cone, maybe 160 to 180 degree, maybe 160". */
+  cone: number;
+  near: number;
   /** 0-100. 0 shoots whoever is closest; 100 picks the biggest threat in range
    *  (most firepower, aiming at it, nearly dead). Later a per-agent skill. */
   tactics: number;
@@ -253,9 +258,9 @@ export interface UnitType {
 
 /** Index 0 = the player's agents, 1 = hostiles, 2 = police. */
 export const UNIT_TYPES: UnitType[] = [
-  { id: 'agent', hp: 1000, weapons: [1, 2, 1, 0], spot: 28000, tactics: 70, nerve: 50 },
-  { id: 'hostile', hp: 800, weapons: [0, 4, 4, 3], spot: 24000, tactics: 25, nerve: 60 },
-  { id: 'police', hp: 700, weapons: [0, 3, 0], spot: 26000, tactics: 45, nerve: 40 },
+  { id: 'agent', hp: 1000, weapons: [1, 2, 1, 0], spot: 28000, cone: 160, near: 4000, tactics: 70, nerve: 50 },
+  { id: 'hostile', hp: 800, weapons: [0, 4, 4, 3], spot: 24000, cone: 160, near: 4000, tactics: 25, nerve: 60 },
+  { id: 'police', hp: 700, weapons: [0, 3, 0], spot: 26000, cone: 160, near: 4000, tactics: 45, nerve: 40 },
 ];
 
 /** How the police answer loud trouble. Times in ticks, distances in mm. */
@@ -509,8 +514,6 @@ export const POLICE_CROWD = {
 export const GANG = {
   /** Hunting without seeing anyone this long sends a squad back to patrolling. */
   search: 500,
-  /** Anyone this close is noticed whichever way a gang member faces. */
-  closeNotice: 4000,
 };
 
 /**
@@ -756,8 +759,7 @@ export const SQUAD_LINK = { radius: 50000, recent: 60, hear: 35000 };
  * check, and the idle after giving up a hunt. Patrol legs go to a road tile `legNear` to `legFar`
  * tiles off, else any walkable tile within `legFallback`. Squads move in a wedge `spacing` mm apart.
  * A zone squad's leader further than `zoneLeash` mm from the centre walks it back; a lookout
- * further than `postLeash` mm from its post walks back. Unalerted, a hostile can't see behind it
- * where the cosine from its facing is below -1/`blindCos`. A suspicious leader re-issues its move
+ * further than `postLeash` mm from its post walks back. What it sees is its view cone (UNIT_TYPES cone and near). A suspicious leader re-issues its move
  * every `suspectEvery` ticks. Hostiles within `hearPct` percent of an event's hearing distance
  * hear it. An alerted hostile further than `lastSeen` mm from where it last saw an agent heads there.
  */
@@ -775,7 +777,6 @@ export const GANG_HABITS = {
   spacing: 1600,
   zoneLeash: 6000,
   postLeash: 1500,
-  blindCos: 3,
   suspectEvery: 40,
   hearPct: 60,
   lastSeen: 2500,
@@ -784,8 +785,7 @@ export const GANG_HABITS = {
 /**
  * Police habits (chapter 5). Officers on foot appear `stand` mm either side of the arrival tile
  * (rows `row` mm apart) and go in a wedge `spacing` mm apart. A squad leaves at now + stay +
- * `leave` ticks, plus `leaveCar` for a car or `leaveTrain` for a train. Unalerted officers can't see
- * behind them where the cosine from their facing is below -1/`blindCos`. Giving up a hunt: a
+ * `leave` ticks, plus `leaveCar` for a car or `leaveTrain` for a train. What they see is their view cone (UNIT_TYPES cone and near). Giving up a hunt: a
  * `giveUpPause` tick pause and leave time at least now + stay / `huntLeaveDiv`. An alerted officer
  * further than `lastSeen` mm from where it last saw an agent heads there. Looking round the
  * scene: a pause of `pause` ticks, then a walkable tile `sceneNear` to `sceneFar` tiles off.
@@ -800,7 +800,6 @@ export const POLICE_HABITS = {
   leave: 600,
   leaveCar: 400,
   leaveTrain: 800,
-  blindCos: 3,
   giveUpPause: 20,
   huntLeaveDiv: 2,
   lastSeen: 2500,

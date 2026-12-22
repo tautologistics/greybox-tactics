@@ -655,6 +655,8 @@ describe('loot', () => {
     const a = w.units[0];
     a.x = tileCenter(5);
     a.y = tileCenter(5);
+    // looking east, where the gang members go (a view cone, sight.ts)
+    Object.assign(a, { fx: 1024, fy: 0, lookX: 1024, lookY: 0 });
     return w;
   }
 
@@ -723,6 +725,7 @@ describe('ammo', () => {
     const a = w.units[0];
     a.x = tileCenter(5);
     a.y = tileCenter(5);
+    Object.assign(a, { fx: 1024, fy: 0, lookX: 1024, lookY: 0 });
     issue(w, { t: 'spawn', kind: HOSTILE, x: tileCenter(12), y: tileCenter(5) });
     const h = w.units[1];
     h.weapon = -1;
@@ -866,7 +869,8 @@ describe('districts and landmarks', () => {
       // about half the cars cover 20 m in 20 s (the rest are parked, queued or waiting at crossings), as before districts
       expect([...went.values()].filter((d) => d > 20000).length).toBeGreaterThan(w.vehicles.length * 0.4);
     }
-  });
+    // four whole cities for 20 s: the time is the machine's, not the code's
+  }, 60000);
 });
 
 describe('narrow alleys', () => {
@@ -1467,6 +1471,8 @@ describe('suppression', () => {
     h.x = a.x + 6000;
     h.y = a.y;
     h.layer = a.layer;
+    // the agent looks its way (a view cone, sight.ts)
+    Object.assign(a, { fx: 1024, fy: 0, lookX: 1024, lookY: 0 });
     const calm = hitChance(w, h, a);
     h.supp = SUPPRESS.max;
     expect(hitChance(w, h, a)).toBeLessThan(calm);

@@ -8,9 +8,10 @@ import { alertGroup, heatOf, watchful } from './awareness.ts';
 import { COVERT, rushIn, seekCover } from './cover.ts';
 import { crewCar } from './emergency.ts';
 import { gangThrow } from './grenades.ts';
-import { canHit, clearLine, floorOf, viewBonus } from './lineOfFire.ts';
+import { canHit, floorOf, viewBonus } from './lineOfFire.ts';
 import { TILE, isBlocked, isRoad, tileCenter, tileOf } from './map.ts';
-import { ONE, dist, idiv, normalize } from './math.ts';
+import { dist, idiv, normalize } from './math.ts';
+import { sees } from './sight.ts';
 import { zoneLevelAt, zoneOf } from './mission.ts';
 import { applyMove, routeUnit } from './movement.ts';
 import { groupCentre } from './police.ts';
@@ -139,9 +140,8 @@ export function hostileWatch(world: World, unit: Unit): void {
     // remembered but too far to be sure: no suspicion either, so watching from afar can't renew it
     if (!knows && remembered) continue;
     if (!knows && !keen && lvl === 0) continue;
-    // a wide forward view, except at very close range
-    if (distance > GANG.closeNotice && unit.fx * (agent.x - unit.x) + unit.fy * (agent.y - unit.y) < -idiv(distance * ONE, GANG_HABITS.blindCos)) continue;
-    if (!clearLine(world, unit, agent)) continue;
+    // only what is in its view cone (all round close up), with a clear line
+    if (!sees(world, unit, agent)) continue;
     if (knows) {
       known = agent;
       kd = distance;

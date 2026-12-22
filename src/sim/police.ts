@@ -3,7 +3,7 @@
 // squads to a scene, holding a cordon, hunting wanted agents, and leaving once
 // it is quiet.
 
-import { AWARE, GANG, PACE, POLICE_AWARE, POLICE_HABITS, POLICE_CROWD, POLICE_HEAT, POLICE_RESPONSE, STANCES } from '#theme/content/combat.ts';
+import { AWARE, PACE, POLICE_AWARE, POLICE_HABITS, POLICE_CROWD, POLICE_HEAT, POLICE_RESPONSE, STANCES } from '#theme/content/combat.ts';
 import { EVENT_KINDS } from '#theme/content/events.ts';
 import { PAINT_POLICE, VEHICLE } from '#theme/content/vehicles.ts';
 import { alertGroup, heatOf } from './awareness.ts';
@@ -11,9 +11,10 @@ import { addEvent } from './civilians.ts';
 import { COVERT, rushIn, seekCover } from './cover.ts';
 import { crewCar } from './emergency.ts';
 import { chasePoint, gangFighting, isLeader, suspiciousThink } from './gangs.ts';
-import { canHit, clearLine } from './lineOfFire.ts';
+import { canHit } from './lineOfFire.ts';
 import { TILE, isBlocked, isRoad, tileCenter, tileOf } from './map.ts';
 import { ONE, dist, idiv, normalize } from './math.ts';
+import { sees } from './sight.ts';
 import { applyMove, clampToMap, hashInt } from './movement.ts';
 import { stopHere, trainArrival, unloadCar } from './riding.ts';
 import { nextInt } from './rng.ts';
@@ -185,7 +186,7 @@ export function policeWitness(world: World, unit: Unit): boolean {
   if (!world.opts.police) return false;
   for (const officer of world.units) {
     if (officer.kind !== POLICE || officer.hp <= 0 || officer.ride || officer === unit) continue;
-    if (dist(officer.x, officer.y, unit.x, unit.y) <= policeReach(world, officer, unit) && clearLine(world, officer, unit)) return true;
+    if (dist(officer.x, officer.y, unit.x, unit.y) <= policeReach(world, officer, unit) && sees(world, officer, unit)) return true;
   }
   return false;
 }
@@ -336,7 +337,7 @@ export function spotWanted(world: World, unit: Unit): Unit | null {
     let reach = policeReach(world, unit, agent);
     // a Covert agent they only remember is recognised only up close
     if (!foe && agent.kind === AGENT && agent.stance === COVERT) reach = idiv(reach * POLICE_AWARE.covertRecognise, 100);
-    if (distance >= bd || distance > reach || !clearLine(world, unit, agent)) continue;
+    if (distance >= bd || distance > reach || !sees(world, unit, agent)) continue;
     best = agent;
     bd = distance;
   }
@@ -428,8 +429,7 @@ export function policeWatch(world: World, unit: Unit): void {
     const distance = dist(unit.x, unit.y, other.x, other.y);
     const reach = policeReach(world, unit, other);
     if (distance > reach) continue;
-    if (distance > GANG.closeNotice && unit.fx * (other.x - unit.x) + unit.fy * (other.y - unit.y) < -idiv(distance * ONE, POLICE_HABITS.blindCos)) continue;
-    if (!clearLine(world, unit, other)) continue;
+    if (!sees(world, unit, other)) continue;
     let gained = POLICE_AWARE.gainFar + idiv((POLICE_AWARE.gainNear - POLICE_AWARE.gainFar) * (reach - distance), Math.max(1, reach));
     if (!STANCES[other.stance].chase) gained = idiv(gained * POLICE_AWARE.readyPct, 100);
     if (gained <= 0) continue;

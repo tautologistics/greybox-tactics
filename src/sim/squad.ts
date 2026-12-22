@@ -7,10 +7,11 @@ import { BACK_TO_POST, DUTY, DUTY_REACH, HEIGHT, SQUAD_LINK, STANCES, THREAT } f
 import { squadSees } from './awareness.ts';
 import { advanceOn, rangeAt, rushIn, seekCover, seekShot } from './cover.ts';
 import { chasePoint } from './gangs.ts';
-import { canHit, clearLine, fireClear, fireLine, floorOf, isEnemy, shotPath } from './lineOfFire.ts';
+import { canHit, fireClear, fireLine, floorOf, isEnemy, shotPath } from './lineOfFire.ts';
 import { longestReach } from './loadout.ts';
 import { groundAtMm, tileOf } from './map.ts';
 import { dist } from './math.ts';
+import { sees } from './sight.ts';
 import { inZone } from './mission.ts';
 import { ringPoint } from './orders.ts';
 import { boardThink, railThink, stopHere } from './riding.ts';
@@ -61,7 +62,7 @@ export function dutyThink(world: World, unit: Unit): boolean {
       for (const hostile of world.units) {
         if (hostile.hp <= 0 || !isEnemy(world, unit, hostile) || !inZone(unit, hostile)) continue;
         const distance = dist(unit.x, unit.y, hostile.x, hostile.y);
-        if (distance < bd && clearLine(world, unit, hostile)) {
+        if (distance < bd && sees(world, unit, hostile)) {
           best = hostile;
           bd = distance;
         }

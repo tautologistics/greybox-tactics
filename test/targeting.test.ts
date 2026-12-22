@@ -15,13 +15,13 @@ function openMap(w: number, h: number): GameMap {
 const mm = (tiles: number): number => Math.round(tiles * 1000);
 const RIFLE = WEAPONS.findIndex((wk) => wk.id === 'rifle');
 
-/** Two agents with long rifles in an open 100 x 40 m yard, far apart, and alerted gang members to add. */
+/** Two agents with long rifles in an open 100 x 40 m yard, far apart, looking down it (east, where the gang members go), and alerted gang members to add. */
 function yard() {
   const w = createWorld({ seed: 2, agents: 2, civilians: 0, incidents: false, size: 64 });
   w.map = openMap(100, 40);
   w.vehicles = [];
   const [agent, mate] = w.units;
-  for (const unit of [agent, mate]) Object.assign(unit, { layer: 0, ride: 0, focus: 0, duty: 0, moving: false, target: 0, inv: [RIFLE], weapon: RIFLE, ammo: [0, 0, 50, 0, 0] });
+  for (const unit of [agent, mate]) Object.assign(unit, { layer: 0, ride: 0, focus: 0, duty: 0, moving: false, target: 0, fx: 1024, fy: 0, lookX: 1024, lookY: 0, inv: [RIFLE], weapon: RIFLE, ammo: [0, 0, 50, 0, 0] });
   Object.assign(agent, { x: mm(5.5), y: mm(20.5) });
   Object.assign(mate, { x: mm(5.5), y: mm(38.5) });
   let next = 900;

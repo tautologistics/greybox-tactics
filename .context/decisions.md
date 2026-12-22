@@ -1379,3 +1379,9 @@ runs much worse).
 - Balance bands unchanged in outcome; they now run with a 60 s limit (16 whole fights each; the default 5 s failed on a slower machine with or without this change).
 
 - 2026-12-22 (Chris): "A wider field of vision for the camera would be good. Also the aspect ratio ... more like a human, like a person's vision." Agent view box 320 x 140 px (about 2.3:1), 120 degrees across, the vertical angle following from the box's shape.
+
+## 2026-12-22 A view cone for every unit
+- Chris: "I say add a generous view cone, maybe 160 to 180 degree, maybe 160." Built as one rule for every unit (src/sim/sight.ts): in view = within half of UNIT_TYPES[].cone (160) of where it looks (look.ts), or within UNIT_TYPES[].near (4 m) all round, or riding (sees out of every window). sees() = in view and a clear line; every noticing check goes through it: squadSees, seesToShoot (and a squadmate's call-out), Guard's ring, Subdue's pick, tactics' known enemies, gang noticing/recognising, police witness, foe spotting and suspicion. The squad's fog grid uses the same cone per agent (updateVision cones; rays outside the cone stop at the all-round radius). Being aimed at still gives the shooter away.
+- Replaced, not added to: the gang and police blind wedge (GANG_HABITS.blindCos, POLICE_HABITS.blindCos, GANG.closeNotice and its Tuning row) is gone; the cone covers it for everyone.
+- Balance on 16 seeds (cone 360 vs 160): 4 agents vs 1 squad 16/16 both; vs 2 squads 13/16 to 10/16; 2 agents vs 1 squad 2/16 to 1/16. Inside the bands. Test set-ups that put an enemy beside or behind an agent now turn the agent to face it.
+- Later (ideas.md): recognition falling off toward the edge, and augmented vision as upgrades through viewOf.

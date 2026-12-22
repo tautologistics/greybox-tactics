@@ -125,3 +125,52 @@ describe('looking while walking, closer in', () => {
     expect(-a.lookY).toBeGreaterThanOrEqual(Math.round(ONE * Math.cos((LOOK.most * Math.PI) / 180)) - 8);
   });
 });
+
+describe('the view cone', async () => {
+  const { inView, sees } = await import('../src/sim/sight.ts');
+  const { refreshVision } = await import('../src/sim/awareness.ts');
+  const { HOSTILE } = await import('../src/sim/unit.ts');
+  const { UNIT_TYPES } = await import('#theme/content/combat.ts');
+
+  it('a unit notices what is within half the cone of where it looks, and all round only close up', async () => {
+    const w = createWorld({ seed: 3, size: 64, civilians: 0, hostiles: 1, police: false, incidents: false, traffic: 0, mission: false });
+    const a = w.units.find((u) => u.kind === AGENT)!;
+    const half = UNIT_TYPES[0].cone / 2;
+    Object.assign(a, { lookX: 0, lookY: -ONE, ride: 0 });
+    const at = (deg: number, d: number): [number, number] => [a.x + Math.round(Math.sin((deg * Math.PI) / 180) * d), a.y - Math.round(Math.cos((deg * Math.PI) / 180) * d)];
+    // 10 m off: in view up to half the cone either side, not past it
+    expect(inView(a, ...at(half - 2, 10000))).toBe(true);
+    expect(inView(a, ...at(-(half - 2), 10000))).toBe(true);
+    expect(inView(a, ...at(half + 2, 10000))).toBe(false);
+    expect(inView(a, ...at(180, 10000))).toBe(false);
+    // close up, all round
+    expect(inView(a, ...at(180, UNIT_TYPES[0].near - 100))).toBe(true);
+    // riding, all round
+    a.ride = 1;
+    expect(inView(a, ...at(180, 10000))).toBe(true);
+    a.ride = 0;
+    // a gang member straight behind on open ground: not seen until it looks round
+    const { addUnit } = await import('../src/sim/spawning.ts');
+    const h = addUnit(w, HOSTILE, ...at(180, 8000));
+    h.layer = a.layer;
+    const seenBehind = sees(w, a, h);
+    Object.assign(a, { lookX: 0, lookY: ONE });
+    expect(seenBehind).toBe(false);
+    // the same spot looking that way is in view (whether a wall is in the way is the line of sight's)
+    expect(inView(a, h.x, h.y)).toBe(true);
+  });
+
+  it("the squad's fog of war is each agent's cone, with a disc all round close up", () => {
+    const w = createWorld({ seed: 3, size: 64, agents: 1, civilians: 0, hostiles: 0, police: false, incidents: false, traffic: 0, mission: false });
+    w.map.blocked.fill(0);
+    if (w.map.ground) w.map.ground.fill(0);
+    w.map.quarter = undefined;
+    const a = w.units.find((u) => u.kind === AGENT)!;
+    Object.assign(a, { x: 32500, y: 32500, layer: 0, ride: 0, lookX: 0, lookY: -ONE });
+    refreshVision(w);
+    const vis = (tx: number, ty: number) => w.vision.vis[ty * w.map.w + tx];
+    expect(vis(32, 22)).toBe(1); // 10 m ahead
+    expect(vis(32, 42)).toBe(0); // 10 m behind
+    expect(vis(32, 34)).toBe(1); // 2 m behind: close up
+  });
+});

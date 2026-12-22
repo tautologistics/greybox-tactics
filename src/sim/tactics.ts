@@ -12,10 +12,11 @@
 import { SIDE_TACTICS, TACTICS, TAKE_COVER } from '#theme/content/combat.ts';
 import type { CoverCmd } from './commands.ts';
 import { coverAgainst } from './cover.ts';
-import { clearLine, fireLine, isEnemy } from './lineOfFire.ts';
+import { fireLine, isEnemy } from './lineOfFire.ts';
 import { longestReach } from './loadout.ts';
 import { TILE, isBlocked, tileCenter, tileOf } from './map.ts';
 import { dist, idiv, isqrt, normalize, ONE } from './math.ts';
+import { sees } from './sight.ts';
 import { legSpeed, routeUnit } from './movement.ts';
 import { nerveOf } from './nerve.ts';
 import { pathLength } from './path.ts';
@@ -85,7 +86,7 @@ export function knownThreats(world: World, unit: Unit): Unit[] {
       const inSight = tx >= 0 && ty >= 0 && tx < map.w && ty < map.h && world.vision.vis[ty * map.w + tx] === 1;
       known = inSight || (other.target > 0 && unitById(world, other.target)?.kind === AGENT);
     } else {
-      known = squadFights(world, unit, other) || clearLine(world, unit, other);
+      known = squadFights(world, unit, other) || sees(world, unit, other);
     }
     if (known) found.push({ unit: other, d });
   }

@@ -7,6 +7,7 @@
 import { LASSO, STANCES } from '#theme/content/combat.ts';
 import { clearLine, isEnemy } from './lineOfFire.ts';
 import { dist, idiv, normalize } from './math.ts';
+import { sees } from './sight.ts';
 import { routeUnit } from './movement.ts';
 import { nextInt } from './rng.ts';
 import { stopHere } from './riding.ts';
@@ -149,7 +150,7 @@ function subdueLook(world: World, unit: Unit): void {
     if (!catchable(other) || other.kind === CIVILIAN || other.layer !== unit.layer) continue;
     const d = dist(unit.x, unit.y, other.x, other.y);
     // any gang member (the one to take alive too), an officer only when the agent would fight them
-    if (d >= bd || (other.kind !== HOSTILE && !isEnemy(world, unit, other)) || !clearLine(world, unit, other)) continue;
+    if (d >= bd || (other.kind !== HOSTILE && !isEnemy(world, unit, other)) || !sees(world, unit, other)) continue;
     if (world.units.some((agent) => agent !== unit && agent.kind === AGENT && agent.lassoAt === other.id)) continue;
     [best, bd] = [other, d];
   }

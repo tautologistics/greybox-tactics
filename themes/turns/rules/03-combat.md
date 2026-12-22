@@ -88,8 +88,8 @@ A unit chooses a target only on ticks when its cooldown is zero (see The combat 
 
 Placing a target (src/sim/fighting.ts, seesToShoot), any one of:
 - the candidate's current target is this shooter: its muzzle gives it away;
-- the candidate is within the shooter's own sight: its type's spotting range (agents 28 m with their sight stat, gang members 24 m, officers 26 m; `agent.spot`, `gang.spot`, `cop.spot`) plus one tile per `HEIGHT.viewPer` of the shooter's floor height, up to `HEIGHT.viewMax` tiles, as for fog;
-- for an agent only: the candidate is within that sight of another living agent on foot who stands within the squad link (`SQUAD_LINK.radius`) of the shooter and has a clear line of sight to it. The squadmate calls the target out.
+- the candidate is in the shooter's view cone (chapter 1, The view cone) and within its own sight: its type's spotting range (agents 28 m with their sight stat, gang members 24 m, officers 26 m; `agent.spot`, `gang.spot`, `cop.spot`) plus one tile per `HEIGHT.viewPer` of the shooter's floor height, up to `HEIGHT.viewMax` tiles, as for fog;
+- for an agent only: the candidate is within that sight, and in the view cone, of another living agent on foot who stands within the squad link (`SQUAD_LINK.radius`) of the shooter and has a clear line of sight to it. The squadmate calls the target out.
 
 Stance and recognition (who counts as an enemy) are separate (above); this only says where the shooter can tell someone is.
 

@@ -9,10 +9,11 @@ import { agentSight, alertGroup, hearShot } from './awareness.ts';
 import { carDamage } from './carDamage.ts';
 import { addEvent } from './civilians.ts';
 import { coverAgainst, damageAt, hitChance, rangeAt } from './cover.ts';
-import { canHit, clearLine, fireClear, fireLean, floorOf, isEnemy, lookOutLine, missStops, viewBonus } from './lineOfFire.ts';
+import { canHit, fireClear, fireLean, floorOf, isEnemy, lookOutLine, missStops, viewBonus } from './lineOfFire.ts';
 import { bestWeapon, dropWeapons, longestReach, startReload, topUp } from './loadout.ts';
 import { TILE, tileOf } from './map.ts';
 import { ONE, dist, idiv, normalize, turnToward } from './math.ts';
+import { inView, sees } from './sight.ts';
 import { inZone, zoneTarget } from './mission.ts';
 import { lookFor, peekEvery, pinned } from './nerve.ts';
 import { addWantedPts, earnWanted, noteAttack, policeHoldsFire } from './police.ts';
@@ -40,11 +41,12 @@ export function shootSight(world: World, unit: Unit): number {
  * sight. Stance and recognition are left to isEnemy.
  */
 export function seesToShoot(world: World, unit: Unit, target: Unit, distance: number): boolean {
-  if (target.target === unit.id || distance <= shootSight(world, unit)) return true;
+  // one aiming at it gives itself away; else it must be in sight and in view
+  if (target.target === unit.id || (distance <= shootSight(world, unit) && inView(unit, target.x, target.y))) return true;
   if (unit.kind !== AGENT || SQUAD_LINK.radius <= 0) return false;
   for (const mate of world.units) {
     if (mate.kind !== AGENT || mate === unit || mate.hp <= 0 || mate.ride || dist(mate.x, mate.y, unit.x, unit.y) > SQUAD_LINK.radius) continue;
-    if (dist(mate.x, mate.y, target.x, target.y) <= shootSight(world, mate) && clearLine(world, mate, target)) return true;
+    if (dist(mate.x, mate.y, target.x, target.y) <= shootSight(world, mate) && sees(world, mate, target)) return true;
   }
   return false;
 }
