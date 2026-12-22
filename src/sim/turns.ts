@@ -5,6 +5,7 @@
 // action points a turn. One action runs at a time, over ticks, so it is seen
 // (a walk, a burst, a grenade's flight); between actions nothing moves.
 
+import { canStep } from './path.ts';
 import { FRAG } from './worldState.ts';
 import { TURNS, WEAPONS } from '#theme/content/combat.ts';
 import { hitChance } from './cover.ts';
@@ -80,8 +81,8 @@ export function startTurns(world: World): void {
 }
 
 /** Path cost (mm) from the unit's tile to every tile it could reach within
- *  `most` mm: 8 ways, a diagonal 1414, never cutting a blocked corner; on the
- *  street (layer 0). -1 where it can't. Indexed by map tile. */
+ *  `most` mm, by the walking rules (path.ts canStep): 8 ways, a diagonal 1414;
+ *  on the street (layer 0). -1 where it can't. Indexed by map tile. */
 export function reachFrom(world: World, unit: Unit, most: number): Int32Array {
   const map = world.map;
   const cost = new Int32Array(map.w * map.h).fill(-1);
@@ -106,8 +107,9 @@ export function reachFrom(world: World, unit: Unit, most: number): Int32Array {
         if (!dx && !dy) continue;
         const nx = x + dx;
         const ny = y + dy;
-        if (isBlocked(map, nx, ny, 0)) continue;
-        if (dx && dy && (isBlocked(map, x + dx, y, 0) || isBlocked(map, x, y + dy, 0))) continue;
+        // the same step rule as every walk (path.ts canStep): walls, rises and
+        // drops of more than a step, stairs only along their treads, no cut corners
+        if (!canStep(map, 0, x, y, dx, dy)) continue;
         const j = ny * map.w + nx;
         const c = cost[i] + (dx && dy ? 1414 : 1000);
         if (c > most || (cost[j] >= 0 && cost[j] <= c)) continue;

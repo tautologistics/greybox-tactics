@@ -88,3 +88,46 @@ describe('turn play', () => {
     expect(w.turn!.state).toBe(TURNS_ON);
   });
 });
+
+describe('turn play reach', () => {
+  it('counts the walk round walls, along stairs and up ramps: the same as a path, never straight-line', async () => {
+    const { findPath } = await import('../src/sim/path.ts');
+    let checked = 0;
+    let longer = 0;
+    for (let seed = 1; seed <= 12 && checked < 3; seed++) {
+      const w = createWorld({ seed, size: 256, civilians: 0, hostiles: 0, police: false, incidents: false, traffic: 0, mission: false, turns: true });
+      if (!w.map.quarter || !w.map.ground) continue;
+      // stand an agent on an open street tile beside the raised quarter's wall
+      const a = agents(w)[0];
+      const g = w.map.ground;
+      let spot = -1;
+      for (let i = w.map.w * 2; i < g.length - w.map.w * 2 && spot < 0; i++) {
+        if (w.map.blocked[i] || g[i] || (w.map.terrain && w.map.terrain[i])) continue;
+        for (let r = 1; r <= 4 && spot < 0; r++) if (g[i + r] > 0 || g[i - r] > 0 || g[i + r * w.map.w] > 0 || g[i - r * w.map.w] > 0) spot = i;
+      }
+      if (spot < 0) continue;
+      checked++;
+      a.x = (spot % w.map.w) * 1000 + 500;
+      a.y = Math.floor(spot / w.map.w) * 1000 + 500;
+      for (const o of w.units) if (o !== a) o.x = o.y = 500;
+      const reach = reachFrom(w, a, TURNS.move * 2);
+      for (let i = 0; i < reach.length; i++) {
+        const tx = i % w.map.w;
+        const ty = Math.floor(i / w.map.w);
+        if (Math.abs(tx - (spot % w.map.w)) > 17 || Math.abs(ty - Math.floor(spot / w.map.w)) > 17) continue;
+        const path = findPath(w.map, spot % w.map.w, Math.floor(spot / w.map.w), tx, ty, 20000, undefined, 0, 0, true);
+        let cost = path ? 0 : -1;
+        if (path) for (let k = 1; k < path.length; k++) cost += (path[k] - path[k - 1]) % w.map.w === 0 || Math.abs(path[k] - path[k - 1]) === 1 ? 1000 : 1414;
+        const pathIn = cost >= 0 && cost <= TURNS.move * 2;
+        expect(reach[i] >= 0, `tile ${tx},${ty}: reach ${reach[i]} path ${cost}`).toBe(pathIn);
+        if (reach[i] >= 0) expect(reach[i]).toBe(cost);
+        const straight = Math.hypot(tx - (spot % w.map.w), ty - Math.floor(spot / w.map.w)) * 1000;
+        // open ground within one move in a straight line that the walk can't get to this turn (up the quarter's wall)
+        if (!w.map.blocked[i] && straight <= TURNS.move && reach[i] < 0) longer++;
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+    // the raised ground close by in a straight line is out of reach: the walk goes round
+    expect(longer).toBeGreaterThan(0);
+  });
+});

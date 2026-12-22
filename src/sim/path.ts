@@ -99,6 +99,23 @@ export interface PathStats {
 }
 
 /**
+ * Can one step from tile (cx, cy) to its neighbour (cx + dx, cy + dy) on
+ * `layer`: not into a wall, no rise or drop of more than a step, along a
+ * public stair's treads only, and no corner cut past a wall or such a rise.
+ * The one rule for a step: findPath walks by it, and so does anything else
+ * that measures how far a walk is (turn play's reach, turns.ts).
+ */
+export function canStep(map: GameMap, layer: number, cx: number, cy: number, dx: number, dy: number): boolean {
+  const nx = cx + dx;
+  const ny = cy + dy;
+  const tile = cy * map.w + cx;
+  if (isBlocked(map, nx, ny, layer) || !steps(map, layer, tile, ny * map.w + nx)) return false;
+  if (dx === 0 || dy === 0) return true;
+  if (isBlocked(map, cx + dx, cy, layer) || isBlocked(map, cx, cy + dy, layer)) return false;
+  return steps(map, layer, tile, cy * map.w + cx + dx) && steps(map, layer, tile, (cy + dy) * map.w + cx);
+}
+
+/**
  * Tile path from (sx,sy) to (gx,gy) inclusive, or null when unreachable or the
  * node budget runs out. Layers: 0 is the ground, otherwise a roof id. The
  * search runs on two planes, the ground and "a roof"; a node on the roof plane
@@ -164,12 +181,8 @@ export function findPath(
       const dy = DIRS[dir + 1];
       const nx = cx + dx;
       const ny = cy + dy;
-      if (isBlocked(map, nx, ny, layer) || !steps(map, layer, tile, ny * map.w + nx)) continue;
-      const diag = dx !== 0 && dy !== 0;
-      // no corner cutting: past a wall, or past a drop or rise of more than a step
-      if (diag && (isBlocked(map, cx + dx, cy, layer) || isBlocked(map, cx, cy + dy, layer))) continue;
-      if (diag && (!steps(map, layer, tile, cy * map.w + cx + dx) || !steps(map, layer, tile, (cy + dy) * map.w + cx))) continue;
-      visit(cur, ny * map.w + nx + base, cg + (diag ? DIAG : ORTHO), nx, ny);
+      if (!canStep(map, layer, cx, cy, dx, dy)) continue;
+      visit(cur, ny * map.w + nx + base, cg + (dx !== 0 && dy !== 0 ? DIAG : ORTHO), nx, ny);
     }
     // stairs: a landing links the ground and its roof; a ladder or fire escape
     // also costs the run an agent could have made in the time it takes to climb
