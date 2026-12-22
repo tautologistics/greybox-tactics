@@ -187,6 +187,17 @@ export function dropNear(x: number, z: number, reach = 1.2): number | null {
 
 export function orderAttack(target: number): void {
   if (selected.size === 0) return;
+  const prey = unitById(game.world, target);
+  // the one a mission wants alive: a tap sends the lasso after them, never gunfire
+  if (prey && game.world.mission && game.world.mission.ward === prey.id) {
+    if (prey.tether) toast('Caught: bring them to extraction');
+    else {
+      issue(game.world, { t: 'lasso', ids: [...selected].sort((a, b) => a - b), target });
+      const going = [...selected].some((id) => unitById(game.world, id)?.lassoAt === target);
+      toast(going ? 'Lasso: going after them (they must be taken alive)' : 'They must be taken alive: nobody selected has a lasso left');
+    }
+    return;
+  }
   issue(game.world, { t: 'attack', ids: [...selected].sort((a, b) => a - b), target });
   const foe = unitById(game.world, target)!;
   scene.flashMarker(mm(foe.x), mm(foe.y));

@@ -3,6 +3,7 @@
 // attack, duty, loot, stance, grenades, placing test units) and the issue() entry point
 // that logs every command for replay.
 
+import { offLimits } from './lineOfFire.ts';
 import { orderLasso, orderRelease } from './lasso.ts';
 import { DUTY, DUTY_RING, PICKUP_REACH } from '#theme/content/combat.ts';
 import { PAINT_POLICE, PLACED_CAR_FROM, VEHICLE } from '#theme/content/vehicles.ts';
@@ -189,6 +190,8 @@ export function applyCommand(world: World, command: Command): void {
     case 'attack': {
       const target = unitById(world, command.target);
       if (!target || target.hp <= 0 || (target.kind !== HOSTILE && target.kind !== POLICE)) break;
+      // no order makes someone off limits a target (a captive, the one to take alive)
+      if (command.ids.some((id) => { const unit = unitById(world, id); return !!unit && offLimits(world, unit, target); })) break;
       let slowest = 0;
       if (command.ids.length > 1)
         for (const id of command.ids) {

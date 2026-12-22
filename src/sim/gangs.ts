@@ -17,7 +17,7 @@ import { groupCentre } from './police.ts';
 import { stopHere, trainArrival } from './riding.ts';
 import { nextInt } from './rng.ts';
 import { randomWalkableTile, unitById } from './spawning.ts';
-import { AGENT, HOSTILE, ONCE_A_SECOND, POLICE, TWICE_A_SECOND, type Unit } from './unit.ts';
+import { AGENT, HOSTILE, ONCE_A_SECOND, POLICE, TWICE_A_SECOND, type Unit, armed } from './unit.ts';
 import { arrivalCar, CAR_GANG } from './vehicle.ts';
 import type { Heat, World } from './worldState.ts';
 import { charges, holdsBack, pinned } from './nerve.ts';
@@ -305,6 +305,16 @@ export function hostileThink(world: World, unit: Unit): void {
     applyMove(world, { t: 'move', ids, x: tileCenter(tile[0]), y: tileCenter(tile[1]), formation: 'wedge', spacing: GANG_HABITS.spacing, together: true });
     return;
   }
+  // alerted with no gun (the one a subdue mission wants alive): it never closes
+  // in on a fight it can't take part in, nor follows a squad tactic; it holds
+  // where it is, behind its guards (Chris, 2026-12-22: the unarmed target ran
+  // up to the squad once the shooting started)
+  // (it still stands down after the search time, below)
+  if (!armed(unit)) {
+    if (unit.moving && (unit.chasing || unit.tactic)) stopHere(unit);
+    unit.chasing = 0;
+    unit.tactic = 0;
+  }
   // alerted: hold and shoot while something is in range, else go to where it was last seen
   const target = unit.target ? unitById(world, unit.target) : undefined;
   // carrying out a squad tactic (tactics.ts): it moves where that sends it, shooting as it goes
@@ -341,8 +351,8 @@ export function hostileThink(world: World, unit: Unit): void {
     unit.idle = GANG_HABITS.calmIdle.least + nextInt(world.rng, GANG_HABITS.calmIdle.spread);
     return;
   }
-  // pinned down, or too careful to push in on a foe it can't hit: hold
-  if (pinned(unit) || holdsBack(unit)) return;
+  // pinned down, too careful to push in on a foe it can't hit, or with no gun: hold
+  if (pinned(unit) || holdsBack(unit) || !armed(unit)) return;
   if ((world.tick + unit.id) % 20 !== 0) return;
   if (nest && dist(unit.lastX, unit.lastY, nest.x, nest.y) > ZONE.radius + ZONE.leash) {
     // defenders don't follow far from home: wait at the edge of the zone

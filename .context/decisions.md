@@ -1346,3 +1346,7 @@ runs much worse).
 
 ## 2026-12-22 Subdue stance
 - Chris: "The shot lasso should also have a button that can be used to engage it ... under the engage button. So there's covert, engage, pursue, and subdue." A fourth stance (STANCES 'subdue', lasso: true): holds fire like Covert; every LASSO.look ticks an idle Subdue agent with a lasso picks the nearest gang member (or officer it would fight) it can see within LASSO.seek (15 m) that no other agent is after, and the lasso order runs as usual. One rule in lasso.ts (subdueLook), no mission special case.
+
+## 2026-12-22 Subdue fixes: off limits, and the unarmed hold their ground
+- Chris: the unarmed target ran up to the squad once shooting started, and once lassoed another agent shot him dead (mission lost). Causes: (1) an alerted gang member with no gun hunted like any other (chasePoint to last seen) and squad tactics moved it; (2) three firing paths skipped isEnemy: an attack order's focus (canHit let focus through), a Fire here zone (zoneTarget took any HOSTILE), keeping on at the last target.
+- Fix at the root: lineOfFire.offLimits (captive on either end, or agent vs the mission's ward) checked by isEnemy, canHit (before the focus exception), zoneTarget and the attack command; client tap on the one to take alive sends the lasso. unit.armed(): alerted unarmed hostiles stop chasing/tactics and hold; tactics' canMove excludes them. Tests fail on the old code.
