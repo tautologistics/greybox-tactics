@@ -383,14 +383,19 @@ export interface Stance {
   /** How the gun is carried with no target (CARRY_AWAY, CARRY_LOW, CARRY_UP):
    *  Covert keeps it put away, Engage holds it pointed down, Pursue has it up. */
   carry: number;
+  /** Goes after enemies it sees with the shock lasso (LASSO.seek) instead of firing. */
+  lasso: boolean;
 }
 
 export const STANCES: Stance[] = [
   // Covert's leash is 0 and not in Tuning: it never moves on its own, so a
   // leash would mean nothing (Chris, 2026-12-16: Covert agents act like any civilian)
-  { id: 'covert', label: 'Covert', speed: 70, noticed: 45, fireAtWill: false, chase: false, seekCover: false, leash: 0, runOver: 0, carry: 0 },
-  { id: 'engage', label: 'Engage', speed: 100, noticed: 100, fireAtWill: true, chase: false, seekCover: true, leash: 5000, runOver: 1, carry: 1 },
-  { id: 'pursue', label: 'Pursue', speed: 100, noticed: 125, fireAtWill: true, chase: true, seekCover: true, leash: 0, runOver: 2, carry: 2 },
+  { id: 'covert', label: 'Covert', speed: 70, noticed: 45, fireAtWill: false, chase: false, seekCover: false, leash: 0, runOver: 0, carry: 0, lasso: false },
+  { id: 'engage', label: 'Engage', speed: 100, noticed: 100, fireAtWill: true, chase: false, seekCover: true, leash: 5000, runOver: 1, carry: 1, lasso: false },
+  { id: 'pursue', label: 'Pursue', speed: 100, noticed: 125, fireAtWill: true, chase: true, seekCover: true, leash: 0, runOver: 2, carry: 2, lasso: false },
+  // Subdue (Chris, 2026-12-22: "there's covert, engage, pursue, and subdue"):
+  // holds its fire and goes after enemies it sees with the shock lasso
+  { id: 'subdue', label: 'Subdue', speed: 100, noticed: 100, fireAtWill: false, chase: false, seekCover: false, leash: 0, runOver: 1, carry: 1, lasso: true },
 ];
 
 /**
@@ -930,8 +935,11 @@ export const FIXTURE = { deviceHp: 2400, deviceHeight: 14, buildingHp: 3000, bui
  * another level, riding, climbing or down, the line snaps and they are
  * stunned `stun` ticks more, then themselves again. The holder can't fire
  * while holding a line, nor while aiming one. A loop is drawn for `show` ticks.
+ * An agent in the Subdue stance, holding no one and with a lasso left, goes
+ * after the nearest enemy it can see within `seek` mm that no other agent is
+ * already after, looking every `look` ticks.
  */
-export const LASSO = { range: 6000, near: 3000, hitNear: 90, hitFar: 55, windup: 10, fly: 4, again: 30, stun: 30, leash: 2200, run: 4000, snap: 9000, repath: 8, show: 12, agent: 3 };
+export const LASSO = { seek: 15000, look: 10, range: 6000, near: 3000, hitNear: 90, hitFar: 55, windup: 10, fly: 4, again: 30, stun: 30, leash: 2200, run: 4000, snap: 9000, repath: 8, show: 12, agent: 3 };
 
 /**
  * Turn-based play (opts.turns; .context/turn-based.md): each unit has `ap`

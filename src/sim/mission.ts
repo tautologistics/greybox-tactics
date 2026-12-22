@@ -7,7 +7,7 @@ import { EVENT_KINDS } from '#theme/content/events.ts';
 import { alertGroup } from './awareness.ts';
 import { addEvent } from './civilians.ts';
 import { addBuilding, addDevice, buildingNear, deviceSpot, fixtureById } from './fixtures.ts';
-import { isEnemy } from './lineOfFire.ts';
+import { isEnemy, offLimits } from './lineOfFire.ts';
 import { tileCenter, tileOf } from './map.ts';
 import { dist, idiv } from './math.ts';
 import { nextInt } from './rng.ts';
@@ -336,7 +336,7 @@ export function zoneTarget(world: World, unit: Unit): Unit | null {
   let best: Unit | null = null;
   let bd = Infinity;
   for (const target of world.units) {
-    if (target.hp <= 0 || (target.kind !== HOSTILE && target.kind !== POLICE) || !inZone(unit, target)) continue;
+    if (target.hp <= 0 || (target.kind !== HOSTILE && target.kind !== POLICE) || !inZone(unit, target) || offLimits(world, unit, target)) continue;
     const distance = dist(unit.x, unit.y, target.x, target.y);
     if (distance < bd && canShoot(world, unit, target)) {
       best = target;

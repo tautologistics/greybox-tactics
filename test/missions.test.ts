@@ -214,6 +214,75 @@ describe('mission kinds', () => {
     expect(vip.dazed).toBeGreaterThan(0);
   });
 
+  it('the Subdue stance holds fire and goes after a gang member it sees with the lasso', async () => {
+    const { STANCES } = await import('#theme/content/combat.ts');
+    const subdue = STANCES.findIndex((s) => s.id === 'subdue');
+    expect(subdue).toBeGreaterThan(0);
+    const w = make(KIND_SUBDUE);
+    const vip = unitById(w, w.mission!.target)!;
+    guardsDown(w);
+    const a = agentsOf(w)[0];
+    a.x = vip.x + 9000;
+    a.y = vip.y;
+    a.path = [];
+    a.moving = false;
+    issue(w, { t: 'stance', ids: [a.id], stance: subdue });
+    runUntil(w, () => vip.tether > 0, 800);
+    expect(vip.tether).toBe(a.id);
+    expect(w.shots.filter((s) => s.from === a.id).length).toBe(0);
+  });
+
+  it('no order or stance fires on the one to take alive, caught or not', () => {
+    const w = make(KIND_SUBDUE);
+    const vip = unitById(w, w.mission!.target)!;
+    const team = agentsOf(w);
+    // the squad stands round them, Engage, with an attack order and a Fire here zone on them
+    team.forEach((a, k) => {
+      a.x = a.goalX = vip.x + 3000 + k * 500;
+      a.y = a.goalY = vip.y + 2000;
+      a.path = [];
+      a.moving = false;
+    });
+    issue(w, { t: 'attack', ids: team.map((a) => a.id), target: vip.id });
+    for (const a of team) expect(a.focus).not.toBe(vip.id);
+    issue(w, { t: 'duty', ids: [team[1].id], duty: 1, x: vip.x, y: vip.y, r: 3000 });
+    issue(w, { t: 'lasso', ids: [team[0].id], target: vip.id });
+    for (let t = 0; t < 400; t++) {
+      step(w);
+      // keep trying to make it a target
+      team[2].focus = vip.id;
+      team[2].target = vip.id;
+    }
+    expect(vip.hp).toBeGreaterThan(0);
+    expect(w.shots.filter((s) => s.to === vip.id).length).toBe(0);
+    expect(vip.tether).toBe(team[0].id);
+  });
+
+  it('the unarmed one to take alive holds its ground when the shooting starts, never running at the squad', () => {
+    const w = make(KIND_SUBDUE);
+    const ms = w.mission!;
+    const vip = unitById(w, ms.target)!;
+    const team = agentsOf(w);
+    team.forEach((a, k) => {
+      a.x = a.goalX = vip.x + 14000 + k * 500;
+      a.y = a.goalY = vip.y;
+      a.path = [];
+      a.moving = false;
+    });
+    const guard = w.units.find((u) => u.group === TARGET_GROUP && u.id !== vip.id)!;
+    issue(w, { t: 'attack', ids: team.map((a) => a.id), target: guard.id });
+    const x0 = vip.x;
+    const y0 = vip.y;
+    let closest = Infinity;
+    for (let t = 0; t < 1200; t++) {
+      step(w);
+      for (const a of team) closest = Math.min(closest, Math.hypot(a.x - vip.x, a.y - vip.y));
+    }
+    expect(vip.alert).toBeGreaterThan(0);
+    // it may run clear of a grenade, but it doesn't head for the squad
+    expect(Math.hypot(vip.x - x0, vip.y - y0)).toBeLessThan(7000);
+  });
+
   it("losing the person in the squad's charge loses the mission", () => {
     for (const kind of [KIND_ESCORT, KIND_RESCUE, KIND_SUBDUE]) {
       const w = make(kind);

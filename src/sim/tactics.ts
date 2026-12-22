@@ -21,7 +21,7 @@ import { nerveOf } from './nerve.ts';
 import { pathLength } from './path.ts';
 import { stopHere } from './riding.ts';
 import { unitById } from './spawning.ts';
-import { AGENT, CIVILIAN, HOSTILE, POLICE, setPost, TACTIC_ADVANCE, TACTIC_FALL_BACK, TACTIC_FLANK, type Unit } from './unit.ts';
+import { AGENT, CIVILIAN, HOSTILE, POLICE, armed, setPost, TACTIC_ADVANCE, TACTIC_FALL_BACK, TACTIC_FLANK, type Unit } from './unit.ts';
 import type { World } from './worldState.ts';
 
 /** The weights a tactic rates spots by (TACTICS and TAKE_COVER, combat.ts). */
@@ -246,7 +246,8 @@ function sendToSpot(world: World, unit: Unit, ids: Set<number>, claimed: number[
 
 /** On foot on the street, alive: someone a tactic can move. */
 function canMove(unit: Unit | undefined): unit is Unit {
-  return !!unit && unit.hp > 0 && !unit.ride && !unit.layer && unit.kind !== CIVILIAN;
+  // no one without a gun is sent forward, round or back with the squad
+  return !!unit && unit.hp > 0 && !unit.ride && !unit.layer && unit.kind !== CIVILIAN && armed(unit);
 }
 
 /** Send each of `movers` in turn (lowest id first) to its best spot, keeping clear of

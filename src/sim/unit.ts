@@ -342,3 +342,8 @@ export const DUTY_FIRE = 1;
 export const DUTY_GUARD = 2;
 /** Walk a ring of eight points round a spot, stopping to fight. */
 export const DUTY_PATROL = 3;
+
+/** Carries a gun at all (the one to take alive in a subdue mission doesn't). */
+export function armed(unit: Unit): boolean {
+  return unit.weapon >= 0 || unit.inv.length > 0;
+}

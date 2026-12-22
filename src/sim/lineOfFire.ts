@@ -33,11 +33,21 @@ import { onCar, vehicleById } from './vehicle.ts';
 import { tileLine } from './vision.ts';
 import type { World } from './worldState.ts';
 
+/**
+ * Never a target, whatever the order (Chris, 2026-12-22: an agent shot dead the
+ * target he had just caught on the lasso): a captive on the lasso fights no one
+ * and no one fires on them; agents never fire on anyone in the squad's charge or
+ * to be taken alive (the mission's ward). Every way a shooter comes to fire at
+ * someone (picking a target, an attack order, a Fire here zone, keeping on at the
+ * last target) asks this first, so no order can get round it.
+ */
+export function offLimits(world: World, shooter: Unit, target: Unit): boolean {
+  if (shooter.tether || target.tether) return true;
+  return shooter.kind === AGENT && !!world.mission && world.mission.ward === target.id;
+}
+
 export function isEnemy(world: World, shooter: Unit, target: Unit): boolean {
-  // a captive on the lasso fights no one and is no one's target; agents never
-  // fire at anyone in the squad's charge or to be taken alive (the mission's ward)
-  if (shooter.tether || target.tether) return false;
-  if (shooter.kind === AGENT && world.mission && world.mission.ward === target.id) return false;
+  if (offLimits(world, shooter, target)) return false;
   // someone in the squad's charge is fair game to a gang that has woken up
   if (target.ward && shooter.kind === HOSTILE) return shooter.alert > 0 && !shooter.ride;
   if (shooter.kind === CIVILIAN || target.kind === CIVILIAN) return false;
@@ -477,7 +487,7 @@ export function fireClear(world: World, shooter: Unit, target: Unit): boolean {
 /** In weapon range with a clear line of fire. */
 export function canHit(world: World, unit: Unit, target: Unit): boolean {
   // an attack order makes its target an enemy, even an officer who isn't after you yet
-  if (target.hp <= 0 || unit.weapon < 0 || (!isEnemy(world, unit, target) && unit.focus !== target.id)) return false;
+  if (target.hp <= 0 || unit.weapon < 0 || offLimits(world, unit, target) || (!isEnemy(world, unit, target) && unit.focus !== target.id)) return false;
   if (dist(unit.x, unit.y, target.x, target.y) > rangeAt(world, unit, target, longestReach(unit))) return false;
   return fireClear(world, unit, target);
 }

@@ -4,14 +4,14 @@
 // fight, until the line snaps or is let go. One link, holder to captive
 // (Unit.towing and Unit.tether), whoever the captive is.
 
-import { LASSO } from '#theme/content/combat.ts';
-import { clearLine } from './lineOfFire.ts';
+import { LASSO, STANCES } from '#theme/content/combat.ts';
+import { clearLine, isEnemy } from './lineOfFire.ts';
 import { dist, idiv, normalize } from './math.ts';
 import { routeUnit } from './movement.ts';
 import { nextInt } from './rng.ts';
 import { stopHere } from './riding.ts';
 import { unitById } from './spawning.ts';
-import { AGENT, type Unit } from './unit.ts';
+import { AGENT, CIVILIAN, HOSTILE, type Unit } from './unit.ts';
 import type { World } from './worldState.ts';
 
 /** Is this unit's line hand busy: holding a captive or aiming the lasso? (No firing then.) */
@@ -138,9 +138,32 @@ function tow(world: World, captive: Unit): void {
   }
 }
 
-/** The tick's lasso pass: agents going after someone, then captives pulled along; old loops cleared. */
+/** An agent in the Subdue stance picks someone to go after: the nearest
+ *  enemy it can see within LASSO.seek that no other agent is after. */
+function subdueLook(world: World, unit: Unit): void {
+  if (unit.lassoAt || unit.towing || unit.lassos <= 0 || unit.ride || unit.climb || unit.hp <= 0) return;
+  if ((world.tick + unit.id) % LASSO.look !== 0) return;
+  let best: Unit | null = null;
+  let bd = LASSO.seek + 1;
+  for (const other of world.units) {
+    if (!catchable(other) || other.kind === CIVILIAN || other.layer !== unit.layer) continue;
+    const d = dist(unit.x, unit.y, other.x, other.y);
+    // any gang member (the one to take alive too), an officer only when the agent would fight them
+    if (d >= bd || (other.kind !== HOSTILE && !isEnemy(world, unit, other)) || !clearLine(world, unit, other)) continue;
+    if (world.units.some((agent) => agent !== unit && agent.kind === AGENT && agent.lassoAt === other.id)) continue;
+    [best, bd] = [other, d];
+  }
+  if (!best) return;
+  unit.lassoAt = best.id;
+  unit.lassoT = 0;
+  unit.lassoWait = 0;
+}
+
+/** The tick's lasso pass: Subdue agents choosing who to go after, agents going
+ *  after someone, then captives pulled along; old loops cleared. */
 export function lassoStep(world: World): void {
   if (world.zaps.length) world.zaps = world.zaps.filter((zap) => world.tick - zap.at < LASSO.show);
+  for (const unit of world.units) if (unit.kind === AGENT && STANCES[unit.stance]?.lasso) subdueLook(world, unit);
   for (const unit of world.units) {
     if (unit.lassoAt) chase(world, unit);
     if (unit.tether) tow(world, unit);

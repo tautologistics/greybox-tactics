@@ -62,7 +62,8 @@ One hostile's think, in order:
    3. If its idle count is above 0: counts it down by one tick and stops.
    4. If it is not the squad leader: stops.
    5. The leader picks the squad's next move (see Patrolling and idling).
-5. Alerted: hunts (see Hunting).
+5. Alerted with no gun at all (none in hand or carried: the one a subdue mission wants alive): stops if it was chasing or carrying out a squad tactic, and does nothing more; it never closes in on the agents or goes where they were last seen, and squad tactics never move it (chapter 3, Squad tactics). It still runs clear of a grenade. Why (2026-12-22): Chris, in a subdue mission, "the red actor, once I started shooting at the enemies, ran up to us": it hunted like any alerted gang member.
+6. Alerted: hunts (see Hunting).
 
 The squad leader is the first living member, in the order units were made, that is not a lookout. Police use the same leader rule for their squads.
 
