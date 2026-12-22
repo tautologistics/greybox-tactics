@@ -8,14 +8,15 @@
 
 import * as THREE from 'three';
 import { CARRY_UP } from '#theme/content/combat.ts';
-import { unitById, viewOf, type Unit } from '../sim/index.ts';
+import { TICK_HZ, unitById, viewOf, type Unit } from '../sim/index.ts';
 import { $ } from './dom.ts';
 import { scene } from './stage.ts';
 import { game } from './state.ts';
 import { agentList } from './selection.ts';
 import { unitPose } from './view/units.ts';
 import { Panorama } from './view/panorama.ts';
-import { aimPoint, pitchToward, targetOf } from './view/aimPoint.ts';
+import { aimPoint, pitchToward, scanPitch, targetOf } from './view/aimPoint.ts';
+import { standY } from './height.ts';
 
 /** Inset size, CSS px (shrunk to fit a narrow screen). Wide and short, more like a
  *  person's view than a screen's (about 2.3 to 1); sizing it keeps this shape. */
@@ -24,12 +25,10 @@ const HIGH = 140;
 const SHAPE = WIDE / HIGH;
 /** Eye height, just ahead of the face (so the head itself isn't in view) and where it looks, metres.
  *  How wide it shows is the agent's own view cone (sim sight.ts viewOf), drawn as a panorama. */
-const EYE = { up: 1.62, ahead: 0.3, ahead2: 10, drop: 0.4 };
+const EYE = { up: 1.62, ahead: 0.3 };
 /** How fast the view turns after the agent, per second (0..1 of the gap closed in 0.1 s). */
 const TURN = 0.45;
 
-/** How far the view tilts up (+) or down, radians, when level: looking EYE.drop down over EYE.ahead2. */
-const LEVEL = Math.atan2(-EYE.drop, EYE.ahead2 - EYE.ahead);
 /** Where the player dragged and sized a view (CSS px), kept between visits; absent: stacked beside the minimap. */
 interface Placed {
   x: number;
@@ -264,9 +263,12 @@ function drawView(view: EyeView, unit: Unit, prev: Float64Array, alpha: number, 
   const fz = Math.cos(view.yaw);
   eye.set(pose.x + fx * EYE.ahead, pose.floor + EYE.up, pose.z + fz * EYE.ahead);
   // up or down: aimed at someone, at their chest (as the figure's gun,
-  // view/aimPoint.ts), so from a roof it looks down into the street; else level
+  // view/aimPoint.ts), so the target is in the middle and from a roof it looks
+  // down into the street; else scanning: mostly down at the street a little
+  // way out, now and then a glance up at the roofs
   const target = aim ? targetOf(world, unit) : undefined;
-  const wantPitch = target ? pitchToward(eye, aimPoint(world, target, aimAt)) : LEVEL;
+  const street = standY(world.map, 0, unit.x, unit.y);
+  const wantPitch = target ? pitchToward(eye, aimPoint(world, target, aimAt)) : scanPitch(eye.y - street, world.tick / TICK_HZ, unit.id * 3.7);
   if (Number.isNaN(view.pitch)) view.pitch = wantPitch;
   view.pitch += (wantPitch - view.pitch) * TURN;
   ahead.set(fx * Math.cos(view.pitch), Math.sin(view.pitch), fz * Math.cos(view.pitch));

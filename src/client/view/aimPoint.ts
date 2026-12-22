@@ -25,3 +25,29 @@ export function aimPoint(world: World, target: Unit, out = new THREE.Vector3()):
 export function pitchToward(from: THREE.Vector3, point: THREE.Vector3): number {
   return Math.atan2(point.y - from.y, Math.max(0.5, Math.hypot(point.x - from.x, point.z - from.z)));
 }
+
+/** Scanning with no one to aim at, how the eyes go up and down (Chris, 2026-12-22:
+ *  "looking up at buildings that could have agents on top, something to check once
+ *  in a while. But ... looking down at the street, looking for threats is more
+ *  ... common"): mostly down at the street a little way out (further out the
+ *  higher the eyes are), and every `every` seconds a glance up at the roofs for
+ *  `up` seconds. Ticks of the sim clock, so it holds still while paused. */
+export const SCAN = {
+  /** Where the eyes rest on the street: this far out, plus the eyes' height above it (m). */
+  out: 12,
+  /** Never looking further down than this while scanning (radians). */
+  steepest: (40 * Math.PI) / 180,
+  /** The glance up: how far up (radians), how long (s), how often (s). */
+  upAngle: (18 * Math.PI) / 180,
+  up: 1.5,
+  every: 9,
+};
+
+/** The scanning tilt (radians, + up) for eyes `above` metres over the street, at sim
+ *  time `seconds`; `phase` (seconds, e.g. from the unit's id) spreads the squad's glances apart. */
+export function scanPitch(above: number, seconds: number, phase: number): number {
+  const t = (((seconds + phase) % SCAN.every) + SCAN.every) % SCAN.every;
+  if (t < SCAN.up) return SCAN.upAngle;
+  const h = Math.max(0, above);
+  return -Math.min(SCAN.steepest, Math.atan2(h, SCAN.out + h));
+}

@@ -289,3 +289,4 @@
 - 2026-12-20 Hit points x10 across the game; damage falls off with distance (farDamage per weapon).
 - 2026-12-20 Front-wheel steering for every car: turns about the rear axle, corners in one sweep or in goes, three-point turns in the street, accelerating and braking at real rates (Chris's car physics request).
 - 2026-12-22 Agent view as wide as the agent's own 160° cone, drawn as a panorama; tilts to the target it aims at (as the gun does); sizing keeps its shape; each agent's view on and off on its own, several at once (Chris).
+- 2026-12-22 Agent view scans mostly down at the street with a glance up at roofs every 9 s; a hit's tracer ends at the chest the gun aims at; test that a roof agent's gun points down at its target (Chris).

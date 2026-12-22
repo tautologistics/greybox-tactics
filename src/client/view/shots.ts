@@ -15,6 +15,7 @@ import { HIT_MARKS, MUZZLE_FLASH } from '#theme/look/effects.ts';
 import { AGENT, unitById } from '../../sim/index.ts';
 import { loadTune } from '../animLab/savedTune.ts';
 import { unitY } from '../height.ts';
+import { AIM_HEIGHT } from './aimPoint.ts';
 import { inSquadSight } from '../visibility.ts';
 import { glowTexture } from './glow.ts';
 import { Z_AXIS, emptyInstances, markInstancesChanged, mm, scratch, type ViewState } from './kit.ts';
@@ -133,7 +134,9 @@ export class Gunfire {
       const shooterFloor = this.floorOf(shot.from, shot.x0, shot.y0);
       const targetFloor = this.floorOf(shot.to, shot.x1, shot.y1);
       const landX = mm(shot.x1);
-      const landY = targetFloor + (shot.hit ? 0.8 : 0.4);
+      // a hit lands where the gun was aimed (the chest, view/aimPoint.ts), so the
+      // tracer runs along the drawn gun; a miss low beside them
+      const landY = targetFloor + (shot.hit ? AIM_HEIGHT : 0.4);
       const landZ = mm(shot.y1);
       // the shot leaves the end of the gun as drawn; a shooter shown as a
       // plain box has no gun drawn, so a raised gun's height is assumed

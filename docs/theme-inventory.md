@@ -189,9 +189,9 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `CAR_COLOURS` | themes/starter/look/vehicles.ts | 10 fields | 22 | theme |
 | `TRAIN_COLOURS` | themes/starter/look/vehicles.ts | 6 fields | 6 | theme |
 
-## Hard-coded and fixed values in the rules book: 398 marks
+## Hard-coded and fixed values in the rules book: 399 marks
 
-339 theme, 59 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
+340 theme, 59 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
 
 | Chapter | Line | Mark | Names | Where | Rule (start of sentence) | Tag |
 |---|---|---|---|---|---|---|
@@ -584,6 +584,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 07-play | 649 | hard-coded | `TELL_PX`, `TILT_PER_PX` | src/client/pointerInput.ts | The kind is told once a finger has moved 14 px, and kept to the end of the gesture ( | theme |
 | 07-play | 712 | hard-coded | `SPEEDS` | src/client/stage.ts | to step down and up ( | engine |
 | 07-play | 728 | hard-coded | `FIGHT_OVER` | src/client/loop.ts | Otherwise, if the last contact was within 20 s ( | engine |
+| 07-play | 771 | hard-coded | `SCAN` | src/client/view/aimPoint.ts | Scanning with no one to aim at, it looks mostly down at the street a little way out: at the point 12 m plus the eyes' height above the street out f... | theme |
 | 07-play | 773 | hard-coded | - | src/client/eyesOn.ts | Each view is the same scene drawn again, with the shadows drawn for the main view (all | theme |
 | 07-play | 783 | hard-coded | `KEEP_SECONDS` | src/client/motionRecorder.ts | ⏺ Rec, beside the view picker: saves the last 10 seconds ( | theme |
 | 07-play | 855 | hard-coded | `SPOT_RADIUS` | src/client/lootPanel.ts | Every shown gun within 1.5 m of that spot is listed ( | engine |

@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { facesNeeded, panoramaDirection } from '../src/client/view/panorama.ts';
-import { pitchToward } from '../src/client/view/aimPoint.ts';
+import { SCAN, pitchToward, scanPitch } from '../src/client/view/aimPoint.ts';
 import { viewOf } from '../src/sim/sight.ts';
 import { AGENT, createWorld } from '../src/sim/index.ts';
 
@@ -46,5 +46,18 @@ describe('agent view panorama', () => {
     expect(pitchToward(eye, chest) / DEG).toBeCloseTo(-45.9, 0);
     // level with the target: level
     expect(pitchToward(new THREE.Vector3(0, 1.3, 0), chest)).toBeCloseTo(0);
+  });
+
+  it('scanning, it looks mostly down at the street, further down from a roof, and now and then up at the roofs', () => {
+    const down = (above: number): number => -scanPitch(above, SCAN.up + 1, 0) / DEG;
+    // on the street a few degrees down; from a 10 m roof well down onto it
+    expect(down(1.62)).toBeGreaterThan(5);
+    expect(down(1.62)).toBeLessThan(10);
+    expect(down(11.6)).toBeGreaterThan(25);
+    expect(down(80)).toBeCloseTo(40, 5);
+    // a glance up for SCAN.up seconds in every SCAN.every, most of the time down
+    let upFrames = 0;
+    for (let t = 0; t < SCAN.every * 10; t += 0.05) if (scanPitch(1.62, t, 0) > 0) upFrames++;
+    expect(upFrames / (SCAN.every * 200)).toBeCloseTo(SCAN.up / SCAN.every, 1);
   });
 });

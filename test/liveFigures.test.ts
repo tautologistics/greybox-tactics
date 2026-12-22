@@ -12,6 +12,8 @@ import { unitPose } from '../src/client/view/units.ts';
 import { BODY, type Skeleton } from '../src/client/animLab/figure.ts';
 import { Ragdoll, type SolidAt } from '../src/client/view/ragdoll.ts';
 import { Gunfire } from '../src/client/view/shots.ts';
+import { aimPoint } from '../src/client/view/aimPoint.ts';
+import { isOpaque } from '../src/sim/map.ts';
 
 function range(seed = 7): World {
   return createWorld({ seed, size: 80, hostiles: 0, civilians: 0, mission: false, lookouts: false, hideouts: 0, incidents: false, traffic: 0 });
@@ -76,6 +78,43 @@ describe('animated figures in play', () => {
     });
     expect(w.shots.length + best).toBeGreaterThan(0);
     expect(best).toBeLessThan(6);
+  });
+
+  it("from a roof, points the gun down at the chest of the one it shoots in the street (Chris: \"the weapon is going to be pointed down at the target\")", () => {
+    const w = createWorld({ seed: 3, civilians: 0, hostiles: 0, mission: false, incidents: false, traffic: 0 });
+    const m = w.map;
+    // a roof at least 6 m up whose edge looks over open street to the east
+    let pick = -1;
+    for (let i = 0; i < m.w * m.h && pick < 0; i++) {
+      if (!m.roof?.[i] || i % m.w + 12 >= m.w) continue;
+      if (!isOpaque(m, i + 1) && !isOpaque(m, i + 10) && m.roofs![m.roof[i] - 1].height >= 60) pick = i;
+    }
+    expect(pick).toBeGreaterThanOrEqual(0);
+    const agent = w.units.find((u) => u.kind === AGENT)!;
+    for (const other of w.units) if (other.kind === AGENT && other !== agent) other.hp = 0;
+    agent.layer = m.roof![pick];
+    agent.x = (pick % m.w) * 1000 + 700;
+    agent.y = Math.floor(pick / m.w) * 1000 + 500;
+    issue(w, { t: 'place', what: 'gang', x: agent.x + 9000, y: agent.y, n: 1 });
+    issue(w, { t: 'posture', side: 0, level: 2 });
+    const live = new LiveFigures(new THREE.Scene());
+    const errors: number[] = [];
+    let steepest = 0;
+    play(w, live, 200, () => {
+      const fig = (live as unknown as { figures: Map<number, { liftNow: number }> }).figures.get(agent.id);
+      if (!agent.target || agent.reloading || !fig || fig.liftNow < 0.99) return;
+      const target = w.units.find((u) => u.id === agent.target)!;
+      const muzzle = (live as unknown as Figs).figures.get(agent.id)?.figure.muzzle();
+      if (!muzzle) return;
+      const to = aimPoint(w, target).sub(muzzle.at).normalize();
+      steepest = Math.max(steepest, -THREE.MathUtils.radToDeg(Math.asin(to.y)));
+      errors.push(THREE.MathUtils.radToDeg(to.angleTo(muzzle.along)));
+    });
+    errors.sort((a, b) => a - b);
+    expect(errors.length).toBeGreaterThan(20);
+    // well below level, and the gun along it
+    expect(steepest).toBeGreaterThan(30);
+    expect(errors[Math.floor(errors.length / 2)]).toBeLessThan(4);
   });
 
   it('starts each muzzle flash and tracer at the tip of the drawn gun', () => {
