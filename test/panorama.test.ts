@@ -60,4 +60,8 @@ describe('agent view panorama', () => {
     for (let t = 0; t < SCAN.every * 10; t += 0.05) if (scanPitch(1.62, t, 0) > 0) upFrames++;
     expect(upFrames / (SCAN.every * 200)).toBeCloseTo(SCAN.up / SCAN.every, 1);
   });
+
+  it('never glances up with the gun up, in a fight (Chris: "that scanning behavior may be continuing while during an engagement")', () => {
+    for (let t = 0; t < SCAN.every * 3; t += 0.05) expect(scanPitch(11.6, t, 0, false)).toBeLessThan(0);
+  });
 });

@@ -15,7 +15,7 @@ import { game } from './state.ts';
 import { agentList } from './selection.ts';
 import { unitPose } from './view/units.ts';
 import { Panorama } from './view/panorama.ts';
-import { aimPoint, pitchToward, scanPitch, targetOf } from './view/aimPoint.ts';
+import { aimedAt, pitchToward, scanPitch } from './view/aimPoint.ts';
 import { standY } from './height.ts';
 
 /** Inset size, CSS px (shrunk to fit a narrow screen). Wide and short, more like a
@@ -262,13 +262,13 @@ function drawView(view: EyeView, unit: Unit, prev: Float64Array, alpha: number, 
   const fx = Math.sin(view.yaw);
   const fz = Math.cos(view.yaw);
   eye.set(pose.x + fx * EYE.ahead, pose.floor + EYE.up, pose.z + fz * EYE.ahead);
-  // up or down: aimed at someone, at their chest (as the figure's gun,
-  // view/aimPoint.ts), so the target is in the middle and from a roof it looks
-  // down into the street; else scanning: mostly down at the street a little
-  // way out, now and then a glance up at the roofs
-  const target = aim ? targetOf(world, unit) : undefined;
+  // up or down: aimed at someone, at their chest, or on Fire here at the spot
+  // (as the figure's gun, view/aimPoint.ts), so what it shoots at is in the
+  // middle and from a roof it looks down into the street; else scanning: mostly down at the street a little
+  // way out, now and then a glance up at the roofs (never with the gun up: in a fight)
+  const aimed = aim ? aimedAt(world, unit, aimAt) : null;
   const street = standY(world.map, 0, unit.x, unit.y);
-  const wantPitch = target ? pitchToward(eye, aimPoint(world, target, aimAt)) : scanPitch(eye.y - street, world.tick / TICK_HZ, unit.id * 3.7);
+  const wantPitch = aimed ? pitchToward(eye, aimed) : scanPitch(eye.y - street, world.tick / TICK_HZ, unit.id * 3.7, !aim);
   if (Number.isNaN(view.pitch)) view.pitch = wantPitch;
   view.pitch += (wantPitch - view.pitch) * TURN;
   ahead.set(fx * Math.cos(view.pitch), Math.sin(view.pitch), fz * Math.cos(view.pitch));

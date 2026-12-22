@@ -14,8 +14,8 @@ import { WEAPONS } from '#theme/content/combat.ts';
 import { HIT_MARKS, MUZZLE_FLASH } from '#theme/look/effects.ts';
 import { AGENT, unitById } from '../../sim/index.ts';
 import { loadTune } from '../animLab/savedTune.ts';
-import { unitY } from '../height.ts';
-import { AIM_HEIGHT } from './aimPoint.ts';
+import { standY, unitY } from '../height.ts';
+import { AIM_HEIGHT, SPOT_HEIGHT } from './aimPoint.ts';
 import { inSquadSight } from '../visibility.ts';
 import { glowTexture } from './glow.ts';
 import { Z_AXIS, emptyInstances, markInstancesChanged, mm, scratch, type ViewState } from './kit.ts';
@@ -110,10 +110,11 @@ export class Gunfire {
     this.look = loadTune().tracer;
   }
 
-  /** Height (metres) that a shot's shooter or target stands at. */
+  /** Height (metres) that a shot's shooter or target stands at, or the street for no one. */
   private floorOf(id: number, x: number, y: number): number {
     const unit = id ? unitById(this.view.world, id) : undefined;
-    return unit ? unitY(this.view.world.map, unit, x, y) : 0;
+    // no one (a shot at a Fire here spot): the street there, hills and all
+    return unit ? unitY(this.view.world.map, unit, x, y) : standY(this.view.world.map, 0, x, y);
   }
 
   /** Draw the tracers and hit marks of recent shots, and start a flash for each new one. */
@@ -135,8 +136,9 @@ export class Gunfire {
       const targetFloor = this.floorOf(shot.to, shot.x1, shot.y1);
       const landX = mm(shot.x1);
       // a hit lands where the gun was aimed (the chest, view/aimPoint.ts), so the
-      // tracer runs along the drawn gun; a miss low beside them
-      const landY = targetFloor + (shot.hit ? AIM_HEIGHT : 0.4);
+      // tracer runs along the drawn gun; a miss, or a shot at a Fire here spot
+      // (no one aimed at), low, where the gun aimed at that spot
+      const landY = targetFloor + (shot.hit ? AIM_HEIGHT : SPOT_HEIGHT);
       const landZ = mm(shot.y1);
       // the shot leaves the end of the gun as drawn; a shooter shown as a
       // plain box has no gun drawn, so a raised gun's height is assumed

@@ -55,7 +55,7 @@ import { DEATH_PUSH, mapSolids, Ragdoll, type SolidAt } from './ragdoll.ts';
 import { climberFloor } from '../escapeRoute.ts';
 import { footSpot, footY } from '../height.ts';
 import { ladderTargets } from './climbPose.ts';
-import { AIM_HEIGHT, aimPoint, targetOf } from './aimPoint.ts';
+import { AIM_HEIGHT, aimedAt, targetOf } from './aimPoint.ts';
 import type { UnitPose } from './units.ts';
 import { MotionRecorder, type MotionSample } from '../motionRecorder.ts';
 
@@ -688,7 +688,7 @@ export class LiveFigures {
       {
         at,
         facing: new THREE.Vector3(Math.sin(pose.yaw), 0, Math.cos(pose.yaw)),
-        aimAt: target ? aimPoint(world, target) : null,
+        aimAt: aimedAt(world, unit),
         lift: liftOf(unit),
         aimDir: unit.aimX || unit.aimY ? new THREE.Vector3(unit.aimX, 0, unit.aimY).normalize() : new THREE.Vector3(Math.sin(pose.yaw), 0, Math.cos(pose.yaw)),
         lookDir: unit.lookX || unit.lookY ? new THREE.Vector3(unit.lookX, 0, unit.lookY).normalize() : null,

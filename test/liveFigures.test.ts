@@ -4,7 +4,7 @@
 // what is around them.
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { AGENT, HOSTILE, createWorld, DRIVEN, issue, makeVehicle, step, type World } from '../src/sim/index.ts';
+import { AGENT, HOSTILE, DUTY_FIRE, createWorld, DRIVEN, issue, makeVehicle, step, type World } from '../src/sim/index.ts';
 import { addUnit } from '../src/sim/spawning.ts';
 import { AIM } from '#theme/content/combat.ts';
 import { LiveFigures, MAX_BODIES, MAX_LIVE } from '../src/client/view/liveFigures.ts';
@@ -12,7 +12,7 @@ import { unitPose } from '../src/client/view/units.ts';
 import { BODY, type Skeleton } from '../src/client/animLab/figure.ts';
 import { Ragdoll, type SolidAt } from '../src/client/view/ragdoll.ts';
 import { Gunfire } from '../src/client/view/shots.ts';
-import { aimPoint } from '../src/client/view/aimPoint.ts';
+import { aimedAt } from '../src/client/view/aimPoint.ts';
 import { isOpaque } from '../src/sim/map.ts';
 
 function range(seed = 7): World {
@@ -40,6 +40,43 @@ function play(w: World, live: LiveFigures, ticks: number, each?: () => void): vo
 }
 
 type Figs = { figures: Map<number, { ragdoll: { settled: boolean } | null; figure: { lastSkeleton?: Skeleton; solved: { end: THREE.Vector3; target: THREE.Vector3 }[]; muzzle(): { at: THREE.Vector3; along: THREE.Vector3 } | undefined }; group: THREE.Group }> };
+
+/** A world with one agent standing near the east edge of a roof at least 6 m up, open street east of it. */
+function onRoof(): { w: World; agent: World['units'][number] } {
+  const w = createWorld({ seed: 3, civilians: 0, hostiles: 0, mission: false, incidents: false, traffic: 0 });
+  const m = w.map;
+  let pick = -1;
+  for (let i = 0; i < m.w * m.h && pick < 0; i++) {
+    if (!m.roof?.[i] || (i % m.w) + 12 >= m.w) continue;
+    if (!isOpaque(m, i + 1) && !isOpaque(m, i + 10) && m.roofs![m.roof[i] - 1].height >= 60) pick = i;
+  }
+  expect(pick).toBeGreaterThanOrEqual(0);
+  const agent = w.units.find((u) => u.kind === AGENT)!;
+  for (const other of w.units) if (other.kind === AGENT && other !== agent) other.hp = 0;
+  agent.layer = m.roof![pick];
+  agent.x = (pick % m.w) * 1000 + 700;
+  agent.y = Math.floor(pick / m.w) * 1000 + 500;
+  return { w, agent };
+}
+
+/** Play 200 ticks; each frame the agent's gun is fully up (not reloading), how far (degrees)
+ *  its drawn barrel is off the line from its muzzle to `point()`, sorted, and the steepest that line went down. */
+function gunAgainst(w: World, agent: World['units'][number], point: () => THREE.Vector3 | null, live = new LiveFigures(new THREE.Scene())): { errors: number[]; steepest: number } {
+  const errors: number[] = [];
+  let steepest = 0;
+  play(w, live, 200, () => {
+    const fig = (live as unknown as { figures: Map<number, { liftNow: number }> }).figures.get(agent.id);
+    const at = point();
+    if (!at || agent.reloading || !fig || fig.liftNow < 0.99) return;
+    const muzzle = (live as unknown as Figs).figures.get(agent.id)?.figure.muzzle();
+    if (!muzzle) return;
+    const to = at.clone().sub(muzzle.at).normalize();
+    steepest = Math.max(steepest, -THREE.MathUtils.radToDeg(Math.asin(to.y)));
+    errors.push(THREE.MathUtils.radToDeg(to.angleTo(muzzle.along)));
+  });
+  errors.sort((a, b) => a - b);
+  return { errors, steepest };
+}
 
 describe('animated figures in play', () => {
   it('walks the agents where they are sent, feet reaching the ground', () => {
@@ -81,38 +118,24 @@ describe('animated figures in play', () => {
   });
 
   it("from a roof, points the gun down at the chest of the one it shoots in the street (Chris: \"the weapon is going to be pointed down at the target\")", () => {
-    const w = createWorld({ seed: 3, civilians: 0, hostiles: 0, mission: false, incidents: false, traffic: 0 });
-    const m = w.map;
-    // a roof at least 6 m up whose edge looks over open street to the east
-    let pick = -1;
-    for (let i = 0; i < m.w * m.h && pick < 0; i++) {
-      if (!m.roof?.[i] || i % m.w + 12 >= m.w) continue;
-      if (!isOpaque(m, i + 1) && !isOpaque(m, i + 10) && m.roofs![m.roof[i] - 1].height >= 60) pick = i;
-    }
-    expect(pick).toBeGreaterThanOrEqual(0);
-    const agent = w.units.find((u) => u.kind === AGENT)!;
-    for (const other of w.units) if (other.kind === AGENT && other !== agent) other.hp = 0;
-    agent.layer = m.roof![pick];
-    agent.x = (pick % m.w) * 1000 + 700;
-    agent.y = Math.floor(pick / m.w) * 1000 + 500;
+    const { w, agent } = onRoof();
     issue(w, { t: 'place', what: 'gang', x: agent.x + 9000, y: agent.y, n: 1 });
     issue(w, { t: 'posture', side: 0, level: 2 });
-    const live = new LiveFigures(new THREE.Scene());
-    const errors: number[] = [];
-    let steepest = 0;
-    play(w, live, 200, () => {
-      const fig = (live as unknown as { figures: Map<number, { liftNow: number }> }).figures.get(agent.id);
-      if (!agent.target || agent.reloading || !fig || fig.liftNow < 0.99) return;
-      const target = w.units.find((u) => u.id === agent.target)!;
-      const muzzle = (live as unknown as Figs).figures.get(agent.id)?.figure.muzzle();
-      if (!muzzle) return;
-      const to = aimPoint(w, target).sub(muzzle.at).normalize();
-      steepest = Math.max(steepest, -THREE.MathUtils.radToDeg(Math.asin(to.y)));
-      errors.push(THREE.MathUtils.radToDeg(to.angleTo(muzzle.along)));
-    });
-    errors.sort((a, b) => a - b);
+    const { errors, steepest } = gunAgainst(w, agent, () => (agent.target ? aimedAt(w, agent) : null));
     expect(errors.length).toBeGreaterThan(20);
     // well below level, and the gun along it
+    expect(steepest).toBeGreaterThan(30);
+    expect(errors[Math.floor(errors.length / 2)]).toBeLessThan(4);
+  });
+
+  it('from a roof on Fire here, points the gun down at the spot it fires on (Chris: "the gun is pointed straight out ahead")', () => {
+    const { w, agent } = onRoof();
+    const spot = { x: agent.x + 9000, y: agent.y };
+    issue(w, { t: 'duty', ids: [agent.id], duty: DUTY_FIRE, x: spot.x, y: spot.y, r: 2000 });
+    const live = new LiveFigures(new THREE.Scene());
+    const { errors, steepest } = gunAgainst(w, agent, () => aimedAt(w, agent), live);
+    expect(w.shots.length + errors.length).toBeGreaterThan(0);
+    expect(errors.length).toBeGreaterThan(20);
     expect(steepest).toBeGreaterThan(30);
     expect(errors[Math.floor(errors.length / 2)]).toBeLessThan(4);
   });
