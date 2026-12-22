@@ -46,6 +46,27 @@ export function cosDegrees(deg: number): number {
   return sign * idiv(ONE * (32400 - 4 * d * d), 32400 + d * d);
 }
 
+/** Turn the direction (x, y) (length ONE) toward (bx, by) (length ONE) by the
+ *  angle whose cos and sin (scaled by ONE) are c and s: the short way round,
+ *  straight behind to the left when `left` is true. Snaps on once within that
+ *  angle. Returns the new direction and whether it now points there. */
+export function turnToward(x: number, y: number, bx: number, by: number, c: number, s: number, left: boolean): [number, number, boolean] {
+  if (x * bx + y * by >= c * ONE) return [bx, by, true];
+  const cross = x * by - y * bx;
+  const toLeft = cross > 0 || (cross === 0 && left);
+  const px = toLeft ? -y : y;
+  const py = toLeft ? x : -x;
+  const [nx, ny] = normalize(x * c + px * s, y * c + py * s);
+  return [nx, ny, false];
+}
+
+/** (x, y) (length ONE) turned by `deg` whole degrees (positive to the left: x toward y). */
+export function rotateDegrees(x: number, y: number, deg: number): [number, number] {
+  const c = cosDegrees(deg);
+  const s = cosDegrees(90 - deg);
+  return normalize(idiv(x * c - y * s, ONE), idiv(x * s + y * c, ONE));
+}
+
 export function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
 }

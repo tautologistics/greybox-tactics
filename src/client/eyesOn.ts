@@ -105,9 +105,10 @@ export function drawEyesOn(prev: Float64Array, alpha: number): void {
   label.textContent = `Agent ${number}${unit.hp <= 0 ? ' (down)' : ''}`;
 
   const pose = unitPose(world, unit, world.units.indexOf(unit), prev, alpha);
-  // look where the gun points while it is up, else where the agent faces
+  // where the gun points while it is up, else where the agent looks (sim look.ts:
+  // round a blind corner ahead, scanning as it walks), else where it faces
   const aim = unit.carry === CARRY_UP && (unit.aimX || unit.aimY);
-  const want = aim ? Math.atan2(unit.aimX, unit.aimY) : pose.yaw;
+  const want = aim ? Math.atan2(unit.aimX, unit.aimY) : unit.lookX || unit.lookY ? Math.atan2(unit.lookX, unit.lookY) : pose.yaw;
   if (Number.isNaN(yaw)) yaw = want;
   let gap = want - yaw;
   while (gap > Math.PI) gap -= Math.PI * 2;

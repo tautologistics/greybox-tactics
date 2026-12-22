@@ -12,6 +12,9 @@ import { resolveCombat } from '../../../sim/fighting.ts';
 import { joinCorruptAllies, gangBackup, gangWord, hostileThink, huntNearestAgents } from '../../../sim/gangs.ts';
 import { grenadeStep } from '../../../sim/grenades.ts';
 import { lassoStep } from '../../../sim/lasso.ts';
+import { lookStep } from '../../../sim/look.ts';
+import { STANCES } from '#theme/content/combat.ts';
+import { LOOK } from '#theme/content/movement.ts';
 import { pickups } from '../../../sim/loadout.ts';
 import { updateMission } from '../../../sim/mission.ts';
 import { checkProgress, moveUnit, paceToArriveTogether, pushOutOfWalls, separate, startPerch, updateLayer } from '../../../sim/movement.ts';
@@ -20,8 +23,17 @@ import { trainRiders } from '../../../sim/riding.ts';
 import { agentThink } from '../../../sim/squad.ts';
 import { sideTactics, tacticStep } from '../../../sim/tactics.ts';
 import { VISION_EVERY } from '../../../sim/tick.ts';
-import { AGENT, CIVILIAN, HOSTILE, POLICE } from '../../../sim/unit.ts';
+import { AGENT, CIVILIAN, HOSTILE, POLICE, type Unit } from '../../../sim/unit.ts';
 import type { World } from '../../../sim/worldState.ts';
+
+/** How wary each unit is while it walks (look.ts): an agent as its stance
+ *  says; an alerted gang member or officer LOOK.wary; anyone else looks the
+ *  way it faces. */
+function realtimeWariness(unit: Unit): number {
+  if (unit.kind === AGENT) return STANCES[unit.stance].scan;
+  if ((unit.kind === HOSTILE || unit.kind === POLICE) && unit.alert) return LOOK.wary;
+  return -1;
+}
 
 /** One real-time tick: the systems in their order. */
 export function realtimeStep(world: World): void {
@@ -60,6 +72,7 @@ export function realtimeStep(world: World): void {
   separate(world);
   for (const unit of world.units) if (!unit.ride) pushOutOfWalls(world.map, unit);
   for (const unit of world.units) checkProgress(world, unit);
+  lookStep(world, realtimeWariness);
   grenadeStep(world);
   resolveCombat(world);
   pickups(world);

@@ -116,6 +116,10 @@ interface Drive {
   lift: number;
   /** The way the sim's gun points, along the ground (unit length). */
   aimDir: THREE.Vector3;
+  /** Where the sim has it look (look.ts: round a blind corner, or scanning),
+   *  along the ground (unit length): the chest and a low-ready gun turn to it.
+   *  Absent: the way it goes. */
+  lookDir?: THREE.Vector3 | null;
   /** The lab gun for its weapon, or null unarmed. */
   gunId: string | null;
   reloading: boolean;
@@ -212,6 +216,8 @@ class LiveFigure extends Station {
    *  points along the ground, eased toward the sim's. */
   private liftNow = 0.5;
   private readonly aimNow = new THREE.Vector3(0, 0, 1);
+  /** The look, eased (drive.lookDir); null follows the heading. */
+  private lookNow: THREE.Vector3 | null = null;
   /** Where it last leaned out to fire from (m, along the ground), for how
    *  much longer (s), and how far out it is now. */
   private readonly leanNow = new THREE.Vector3();
@@ -311,6 +317,12 @@ class LiveFigure extends Station {
       this.aimNow.lerp(drive.aimDir, Math.min(1, dt * SWING_RATE)).setY(0);
       if (this.aimNow.lengthSq() < 1e-6) this.aimNow.copy(drive.aimDir);
       this.aimNow.normalize();
+      if (drive.lookDir) {
+        this.lookNow ??= drive.lookDir.clone();
+        this.lookNow.lerp(drive.lookDir, Math.min(1, dt * SWING_RATE)).setY(0);
+        if (this.lookNow.lengthSq() < 1e-6) this.lookNow.copy(drive.lookDir);
+        this.lookNow.normalize();
+      } else this.lookNow = null;
     }
     if (drive.gunId !== this.gunId) {
       this.gunId = drive.gunId;
@@ -429,7 +441,8 @@ class LiveFigure extends Station {
     const up = gun ? Math.max(0, Math.min(1, lift * 2 - 1)) : 0;
     // the upper body turns with the gun once it is mostly up, else faces the way it goes
     const aimFlat = up > 0.5 ? this.aimNow.clone() : null;
-    const look = aimFlat ?? heading;
+    // else the chest turns where the unit looks (round a corner ahead, scanning)
+    const look = aimFlat ?? this.lookNow?.clone() ?? heading;
     const body = gun && aimFlat ? look.clone().applyAxisAngle(UP, -(long ? BLADE : BLADE_PISTOL)) : look.clone();
     // never twisted more than AIM.twistFree off the hips (above)
     clampChest(heading, body);
@@ -469,8 +482,9 @@ class LiveFigure extends Station {
     const elbowPoleL = chest.clone().addScaledVector(right, -0.4).add(new THREE.Vector3(0, -0.8, 0));
     // carried at a low ready: in front, pointing ahead and down; reloading,
     // the support hand goes to the magazine
-    const lowAim = heading.clone().addScaledVector(UP, -0.7).normalize();
-    const lowGrip = chest.clone().addScaledVector(heading, 0.24).addScaledVector(right, 0.08).addScaledVector(UP, -0.26);
+    // the low ready follows the chest, so it is trained where the unit looks
+    const lowAim = body.clone().addScaledVector(UP, -0.7).normalize();
+    const lowGrip = chest.clone().addScaledVector(body, 0.24).addScaledVector(right, 0.08).addScaledVector(UP, -0.26);
     const magAt = new THREE.Vector3(...gun.model.mag.at);
     const lowSupport = drive.reloading
       ? lowGrip.clone().addScaledVector(lowAim, magAt.z).addScaledVector(UP, magAt.y - 0.1)
@@ -678,6 +692,7 @@ export class LiveFigures {
         aimAt: target ? new THREE.Vector3(target.x / 1000, (target.layer ? standY(map, target.layer, target.x, target.y) : 0) + AIM_HEIGHT, target.y / 1000) : null,
         lift: liftOf(unit),
         aimDir: unit.aimX || unit.aimY ? new THREE.Vector3(unit.aimX, 0, unit.aimY).normalize() : new THREE.Vector3(Math.sin(pose.yaw), 0, Math.cos(pose.yaw)),
+        lookDir: unit.lookX || unit.lookY ? new THREE.Vector3(unit.lookX, 0, unit.lookY).normalize() : null,
         gunId: unit.weapon >= 0 ? (WEAPONS[unit.weapon]?.id ?? null) : null,
         reloading: unit.reloading > 0,
         floor,

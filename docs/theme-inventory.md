@@ -4,9 +4,9 @@ Phase 1 of the engine/theme split (plan: engine-theme-split.md in the project fi
 
 Rule of thumb used: units of measure, the clock, the grid and per-tick work budgets are engine. Every design number (speeds, ranges, damage, timers, odds, counts, names, colours) is theme.
 
-## Content, animation and look values (themes/starter/content, themes/starter/animation, themes/starter/look): 177 exports, 1645 numbers
+## Content, animation and look values (themes/starter/content, themes/starter/animation, themes/starter/look): 178 exports, 1655 numbers
 
-176 theme, 1 engine. The engine has no values of its own: the build loads a theme, the starter by default. The ones tagged engine are candidates to move back into engine code.
+177 theme, 1 engine. The engine has no values of its own: the build loads a theme, the starter by default. The ones tagged engine are candidates to move back into engine code.
 
 | Export | File | Shape | Numbers | Tag |
 |---|---|---|---|---|
@@ -77,7 +77,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `SMOKE` | themes/starter/content/combat.ts | 6 fields | 6 | theme |
 | `SPOT_TAKEN` | themes/starter/content/combat.ts | number | 1 | theme |
 | `SQUAD_LINK` | themes/starter/content/combat.ts | 3 fields | 3 | theme |
-| `STANCES` | themes/starter/content/combat.ts | list of 4 | 20 | theme |
+| `STANCES` | themes/starter/content/combat.ts | list of 4 | 24 | theme |
 | `STICKY` | themes/starter/content/combat.ts | 4 fields | 4 | theme |
 | `SUPPRESS` | themes/starter/content/combat.ts | 4 fields | 4 | theme |
 | `SWITCH_TICKS` | themes/starter/content/combat.ts | number | 1 | theme |
@@ -111,6 +111,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `CIV_SPEED` | themes/starter/content/movement.ts | number | 1 | theme |
 | `CLIMB` | themes/starter/content/movement.ts | number | 1 | theme |
 | `FORMATION` | themes/starter/content/movement.ts | 6 fields | 8 | theme |
+| `LOOK` | themes/starter/content/movement.ts | 6 fields | 6 | theme |
 | `SPEED_RAMP` | themes/starter/content/movement.ts | 2 fields | 2 | theme |
 | `STAIR_PACE` | themes/starter/content/movement.ts | 6 fields | 6 | theme |
 | `TURNS` | themes/starter/content/movement.ts | 8 fields | 8 | theme |
@@ -188,9 +189,9 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `CAR_COLOURS` | themes/starter/look/vehicles.ts | 10 fields | 22 | theme |
 | `TRAIN_COLOURS` | themes/starter/look/vehicles.ts | 6 fields | 6 | theme |
 
-## Hard-coded and fixed values in the rules book: 392 marks
+## Hard-coded and fixed values in the rules book: 399 marks
 
-333 theme, 59 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
+340 theme, 59 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
 
 | Chapter | Line | Mark | Names | Where | Rule (start of sentence) | Tag |
 |---|---|---|---|---|---|---|
@@ -278,25 +279,32 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 02-agents | 198 | fixed | `TURN_STRETCH` | - | A sharp corner is a waypoint on the route, not its last point and not a hold point, where the route turns further than `TURNS.pivotOver` (140°), bo... | theme |
 | 02-agents | 199 | fixed | `TURN_LOOK` | - | A new route (a new order, a regroup, a chase) whose way 1.5 m ahead ( | theme |
 | 02-agents | 224 | hard-coded | `STUCK` | src/sim/movement.ts | Stuck walkers ( | engine |
-| 02-agents | 279 | fixed | `STANCES.fireAtWill` | - | / fireAtWill / fires at enemies on its own; false holds fire even when shot at / no / yes / yes / no / | theme |
-| 02-agents | 280 | fixed | `STANCES.chase` | - | / chase / goes after enemies: closes on gang members the squad sees when idle, and bounds toward a target beyond its gun's best range / no / no / y... | theme |
-| 02-agents | 281 | fixed | `STANCES.seekCover` | - | / seekCover / in a fight, steps into nearby cover when standing in the open / no / yes / yes / no / | theme |
-| 02-agents | 284 | fixed | `STANCES.carry` | - | / carry / how the gun is carried at rest, and so how long before a first shot (chapter 3, Bringing a gun to bear) / put away / low ready / up / low... | theme |
-| 02-agents | 289 | fixed | `LASSO.look` | - | Subdue (2026-12-22) holds its fire as Covert does (only an attack order's target, a Fire here zone or a guarded ring make it fire), and goes after ... | theme |
-| 02-agents | 289 | fixed | `LASSO.seek` | - | Subdue (2026-12-22) holds its fire as Covert does (only an attack order's target, a Fire here zone or a guarded ring make it fire), and goes after ... | theme |
-| 02-agents | 323 | fixed | `DUTY_MIN_R`, `DUTY_MAX_R` | - | The client always sends a radius: a press and drag sets 2 to 40 m ( | theme |
-| 02-agents | 333 | fixed | `DUTY_RING` | - | On giving: the first agent's post is the walkable tile at the point; each other agent's is one of eight points 1.6 m round it, an eighth of a turn ... | theme |
-| 02-agents | 337 | fixed | `DUTY_REACH.home` | - | With nobody to go after: if more than 1.5 m from its guard point ( | theme |
-| 02-agents | 343 | fixed | `DUTY_REACH.point` | - | Walking on: 3 s after the last fight (**tunable** `DUTY.resume`, Tuning > Agents > Location orders > "Patrol: walks on after"), checked four times ... | theme |
-| 02-agents | 353 | fixed | `DROP_SPACING` | - | The first lands where the body lies, the others 0.45 m off it, one along each direction of the two map axes ( | theme |
-| 02-agents | 356 | fixed | `DROP_LOOK` | - | It is drawn about 0.7 m long, enlarged up to 3 times life but never shrunk ( | theme |
-| 02-agents | 364 | fixed | `PICKUP_REACH` | - | Each tick, after combat, for each living agent on foot, every gun within 1.2 m ( | theme |
-| 02-agents | 379 | fixed | `LOOT_PICK` | - | Suitability, in order of weight: the gun fills a range band the agent has nothing in (under 13 m, 13 to 25 m, over 25 m of range), then long guns t... | theme |
-| 02-agents | 403 | hard-coded | `ONCE_A_SECOND`, `TWICE_A_SECOND` | src/sim/unit.ts | Several steps only run on the agent's own staggered slot: "once a second" means when (tick + agent id) is a multiple of 20, "twice a second" a mult... | engine |
-| 02-agents | 411 | fixed | `THREAT.stand` | - | A close fight: its current target is alive, is not its attack target, is within 4 m ( | theme |
-| 02-agents | 432 | fixed | `SPOT_TAKEN` | - | A spot counts as taken if any other living non-civilian stands within 0.8 m of it, or is walking to a goal within 0.8 m of it ( | theme |
-| 02-agents | 436 | fixed | `COVER_SEEK_TILES` | - | Looks at every walkable tile within 4 tiles each way ( | theme |
-| 02-agents | 450 | fixed | `ADVANCE_TILES` | - | Looks at every walkable tile within 6 tiles each way ( | theme |
+| 02-agents | 241 | fixed | `LOOK.wary` | - | How wary it is comes from the game mode: in real time, an agent scans its stance's `scan` degrees each side (section 2.8), an alerted gang member o... | theme |
+| 02-agents | 243 | fixed | `LOOK.every` | - | Walking a route: every 4 ticks ( | theme |
+| 02-agents | 243 | fixed | `LOOK.ahead` | - | Walking a route: every 4 ticks (**fixed** `LOOK.every`, spread by id) it finds the first point of its route within 8 m ( | theme |
+| 02-agents | 243 | fixed | `LOOK.most`, `AIM.twistFree` | - | If there is one ahead of it (in front of its shoulders), it looks toward it: round the blind corner it is coming to, further round as it gets close... | theme |
+| 02-agents | 243 | fixed | `LOOK.period` | - | With nothing hidden ahead it scans: a slow sweep from one side to the other and back over 80 ticks (4 s, | theme |
+| 02-agents | 245 | fixed | `LOOK.turn` | - | The look turns toward where it wants to be at 240° a second ( | theme |
+| 02-agents | 294 | fixed | `STANCES.fireAtWill` | - | / fireAtWill / fires at enemies on its own; false holds fire even when shot at / no / yes / yes / no / | theme |
+| 02-agents | 295 | fixed | `STANCES.chase` | - | / chase / goes after enemies: closes on gang members the squad sees when idle, and bounds toward a target beyond its gun's best range / no / no / y... | theme |
+| 02-agents | 296 | fixed | `STANCES.seekCover` | - | / seekCover / in a fight, steps into nearby cover when standing in the open / no / yes / yes / no / | theme |
+| 02-agents | 299 | fixed | `STANCES.carry` | - | / carry / how the gun is carried at rest, and so how long before a first shot (chapter 3, Bringing a gun to bear) / put away / low ready / up / low... | theme |
+| 02-agents | 300 | fixed | `STANCES.scan` | - | / scan / how far it scans each side of the way it walks, degrees (section 2.5a) / 6° / 14° / 20° / 14° / | theme |
+| 02-agents | 305 | fixed | `LASSO.look` | - | Subdue (2026-12-22) holds its fire as Covert does (only an attack order's target, a Fire here zone or a guarded ring make it fire), and goes after ... | theme |
+| 02-agents | 305 | fixed | `LASSO.seek` | - | Subdue (2026-12-22) holds its fire as Covert does (only an attack order's target, a Fire here zone or a guarded ring make it fire), and goes after ... | theme |
+| 02-agents | 339 | fixed | `DUTY_MIN_R`, `DUTY_MAX_R` | - | The client always sends a radius: a press and drag sets 2 to 40 m ( | theme |
+| 02-agents | 349 | fixed | `DUTY_RING` | - | On giving: the first agent's post is the walkable tile at the point; each other agent's is one of eight points 1.6 m round it, an eighth of a turn ... | theme |
+| 02-agents | 353 | fixed | `DUTY_REACH.home` | - | With nobody to go after: if more than 1.5 m from its guard point ( | theme |
+| 02-agents | 359 | fixed | `DUTY_REACH.point` | - | Walking on: 3 s after the last fight (**tunable** `DUTY.resume`, Tuning > Agents > Location orders > "Patrol: walks on after"), checked four times ... | theme |
+| 02-agents | 369 | fixed | `DROP_SPACING` | - | The first lands where the body lies, the others 0.45 m off it, one along each direction of the two map axes ( | theme |
+| 02-agents | 372 | fixed | `DROP_LOOK` | - | It is drawn about 0.7 m long, enlarged up to 3 times life but never shrunk ( | theme |
+| 02-agents | 380 | fixed | `PICKUP_REACH` | - | Each tick, after combat, for each living agent on foot, every gun within 1.2 m ( | theme |
+| 02-agents | 395 | fixed | `LOOT_PICK` | - | Suitability, in order of weight: the gun fills a range band the agent has nothing in (under 13 m, 13 to 25 m, over 25 m of range), then long guns t... | theme |
+| 02-agents | 419 | hard-coded | `ONCE_A_SECOND`, `TWICE_A_SECOND` | src/sim/unit.ts | Several steps only run on the agent's own staggered slot: "once a second" means when (tick + agent id) is a multiple of 20, "twice a second" a mult... | engine |
+| 02-agents | 427 | fixed | `THREAT.stand` | - | A close fight: its current target is alive, is not its attack target, is within 4 m ( | theme |
+| 02-agents | 448 | fixed | `SPOT_TAKEN` | - | A spot counts as taken if any other living non-civilian stands within 0.8 m of it, or is walking to a goal within 0.8 m of it ( | theme |
+| 02-agents | 452 | fixed | `COVER_SEEK_TILES` | - | Looks at every walkable tile within 4 tiles each way ( | theme |
+| 02-agents | 466 | fixed | `ADVANCE_TILES` | - | Looks at every walkable tile within 6 tiles each way ( | theme |
 | 03-combat | 13 | hard-coded | `SHOT_KEEP` | src/sim/fighting.ts | Shot records older than 6 ticks (0.3 s) are dropped ( | engine |
 | 03-combat | 18 | hard-coded | `TOPUP_LOOK_EVERY` | src/sim/fighting.ts | If the unit is reloading a gun that is not the one in hand (a top-up of a spare), then every 10 ticks (on ticks where tick + unit id is a multiple ... | engine |
 | 03-combat | 82 | fixed | `STANCES.fireAtWill` | - | An agent with no attack order whose stance does not fire at will (Covert; | theme |

@@ -295,9 +295,13 @@ export class Scene {
   }
 
   /** Draw the scene again from `camera` into a box of the screen (CSS px from
-   *  the top left), over the main view; the shadows drawn for the main view are kept. */
+   *  the top left), over the main view; the shadows drawn for the main view are kept.
+   *  It is drawn as seen from the street: nothing is faded or cut away to keep
+   *  the squad in the overhead camera's view. */
   renderInset(camera: THREE.Camera, left: number, top: number, width: number, height: number): void {
     const renderer = this.renderer;
+    this.buildings.solidView(true);
+    this.ground.keepInView([]);
     const size = renderer.getSize(this.insetSize);
     const bottom = size.y - top - height;
     const shadows = renderer.shadowMap.autoUpdate;
@@ -309,6 +313,8 @@ export class Scene {
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, size.x, size.y);
     renderer.shadowMap.autoUpdate = shadows;
+    this.buildings.solidView(false);
+    this.ground.keepInView(this.buildings.keepInView);
   }
 
   private insetSize = new THREE.Vector2();

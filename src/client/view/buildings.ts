@@ -322,6 +322,25 @@ export class Buildings {
     }
   }
 
+  /** Draw every building solid (true), as a unit on the street sees it, with
+   *  none faded for the overhead camera; false puts the fades back. For a view
+   *  drawn from someone's eyes (Scene.renderInset). Cheap: only fading
+   *  buildings change. */
+  solidView(on: boolean): void {
+    if (!this.ghostMesh) return;
+    let changed = false;
+    for (const i of this.fading) {
+      if (!this.drawnAsGhost[i]) continue;
+      this.drawnAsGhost[i] = 0;
+      this.placeSolid(i);
+      this.drawnAsGhost[i] = 1;
+      if (!on) this.placeSolid(i);
+      changed = true;
+    }
+    this.ghostMesh.visible = !on;
+    if (changed) this.solidMesh.instanceMatrix.needsUpdate = true;
+  }
+
   /**
    * Every frame: ease each building in the way towards a faint ghost, each one no longer in
    * the way back to solid, and each one the fog just lifted off from nothing to solid.

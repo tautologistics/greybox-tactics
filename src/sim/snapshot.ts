@@ -221,6 +221,10 @@ export function hashWorld(world: World): string {
     hasher.int(unit.raiseTo);
     hasher.int(unit.aimX);
     hasher.int(unit.aimY);
+    hasher.int(unit.lookX);
+    hasher.int(unit.lookY);
+    hasher.int(unit.peekX);
+    hasher.int(unit.peekY);
     hasher.int(unit.climbed);
     hasher.int(unit.ride);
     hasher.int(unit.board);
@@ -471,6 +475,10 @@ export function restore(snapshot: Snapshot): World {
       raiseTo: other.raiseTo ?? 0,
       aimX: other.aimX ?? other.fx ?? 0,
       aimY: other.aimY ?? other.fy ?? -1024,
+      lookX: other.lookX ?? 0,
+      lookY: other.lookY ?? 0,
+      peekX: other.peekX ?? 0,
+      peekY: other.peekY ?? 0,
       climbed: other.climbed ?? 0,
       cover: other.cover ?? 0,
       inv: other.inv ?? ((other.weapon ?? -1) >= 0 ? [other.weapon] : []),

@@ -11,6 +11,8 @@ import type { ModeCmd } from '../../../sim/commands.ts';
 import type { GameMode } from '../../../sim/mode.ts';
 import { moveUnit, pushOutOfWalls, routeUnit, separate, updateLayer } from '../../../sim/movement.ts';
 import { canStep } from '../../../sim/path.ts';
+import { lookStep } from '../../../sim/look.ts';
+import { LOOK } from '#theme/content/movement.ts';
 import { VISION_EVERY } from '../../../sim/tick.ts';
 import { FRAG } from '../../../sim/worldState.ts';
 import { TURNS, WEAPONS } from '#theme/content/combat.ts';
@@ -410,6 +412,11 @@ function turnCity(opts: Required<WorldOptions>): void {
   if (!opts.hostiles) opts.hostiles = 12;
 }
 
+/** In turn play the squad and the gangs walk warily (LOOK.wary); no one else is on the map. */
+function turnWariness(unit: Unit): number {
+  return unit.kind === AGENT || unit.kind === HOSTILE ? LOOK.wary : -1;
+}
+
 /** A tick in turn play: only the action under way moves anything; no one thinks
  *  or fires on their own. Walking, grenades, daze and vision run as in the engine. */
 function turnTick(world: World): void {
@@ -421,6 +428,7 @@ function turnTick(world: World): void {
   }
   separate(world);
   for (const unit of world.units) if (!unit.ride) pushOutOfWalls(world.map, unit);
+  lookStep(world, turnWariness);
   grenadeStep(world);
   if (world.shots.length) world.shots = world.shots.filter((shot) => world.tick - shot.tick < 6);
   for (const unit of world.units) if (unit.dazed > 0) unit.dazed--;

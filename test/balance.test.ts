@@ -15,7 +15,8 @@ const rate = (sc: Scenario) => {
 };
 const named = (name: string) => [...SKIRMISHES, ...CITY].find((s) => s.name === name)!;
 
-describe('balance bands', () => {
+// each band runs 16 whole fights: their time depends on the machine, not the code
+describe('balance bands', { timeout: 60000 }, () => {
   afterEach(() => applyChanges({}));
 
   it('a full squad beats one gang squad most of the time', () => {

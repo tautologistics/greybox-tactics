@@ -268,6 +268,14 @@ export interface Unit {
    *  the gun's `swing` rate (bringToBear in fighting.ts). */
   aimX: number;
   aimY: number;
+  /** Where its head and chest point, length ONE, and its gun with nothing to
+   *  shoot at (look.ts): round a blind corner ahead, or scanning as it walks. */
+  lookX: number;
+  lookY: number;
+  /** The first point of its route ahead it can't see (mm; 0, 0 none): the blind
+   *  corner it looks round. Worked out every LOOK.every ticks. */
+  peekX: number;
+  peekY: number;
   /** Hit chance (tenths of a point) lost to the muzzle climbing through a
    *  run of fire; settles back each tick (CLIMB_SETTLE). */
   climbed: number;

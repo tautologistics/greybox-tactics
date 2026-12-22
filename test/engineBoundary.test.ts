@@ -35,7 +35,7 @@ const REALTIME_IN_ENGINE = ['awareness', 'civilians', 'emergency', 'gangs', 'loa
 
 /** Engine sim files: what can happen and how. */
 const ENGINE = [
-  'assign', 'carDamage', 'carTurn', 'commands', 'cover', 'driving', 'fighting', 'fixtures', 'formation', 'grenades', 'index', 'lasso', 'lineOfFire',
+  'assign', 'carDamage', 'carTurn', 'commands', 'cover', 'driving', 'fighting', 'fixtures', 'formation', 'grenades', 'index', 'lasso', 'lineOfFire', 'look',
   'map', 'mapEscapes', 'mapGen', 'mapLots', 'mapPlan', 'mapRaised', 'mapRoofs', 'mapTerrain', 'math', 'mode', 'movement', 'orders', 'path', 'riding', 'rng',
   'roadNetwork', 'smoke', 'snapshot', 'spawning', 'theme', 'tick', 'transit', 'unit', 'vehicle', 'vision', 'world', 'worldState',
 ].map((f) => `src/sim/${f}.ts`);

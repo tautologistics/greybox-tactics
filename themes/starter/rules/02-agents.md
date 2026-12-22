@@ -233,6 +233,21 @@ Why: decisions.md, 2026-12-15 "Rounded corners": Chris, "Right now they just abr
 
 Code: themes/starter/content/movement.ts (TURNS); src/sim/movement.ts (routeUnit, appendLeg, rerouteKeepingLegs, moveUnit, turnReach, cornerArc, roundCorner, cornerSpeedAt, cornerCap, routeAhead, plainGround, updateLayer, separate, pushOutOfWalls, checkProgress, skipCrowdedWaypoint, finishRoute); src/sim/path.ts (findPath, smoothPath, pathLength); src/sim/tick.ts (stepWorld).
 
+## 2.5a Looking while walking
+
+A unit's head and chest turn on their own as it walks, and so does the gun it carries with nothing to shoot at: the gun stays pointed where the unit looks (chapter 3, Bringing a gun to bear), so a gun trained round a corner is already most of the way onto anyone waiting there. Sight itself is all round (fog and spotting have no view cone), so looking changes where the gun points and how the figure and the agent's eyes view look, not what the unit notices. Why (2026-12-22): Chris, "depending on like the aggressiveness of the mode, seeing them just while just walking or moving, actively scanning a little bit, like looking left and right just a tiny little bit slowly, but also when it comes to approaching corners ... to not just walk out straight and then pivot, but to at least turn the upper body and especially the head, but also training the gun towards the direction of the turn being made, so that there's faster visibility of threats, but also the gun is trained in the direction of a potential threat that's not seen yet."
+
+Each tick after everyone has moved (src/sim/look.ts, lookStep), for each living unit:
+- How wary it is comes from the game mode: in real time, an agent scans its stance's `scan` degrees each side (section 2.8), an alerted gang member or officer 12 (**fixed** `LOOK.wary`, themes/starter/content/movement.ts), anyone else has no look of its own and looks the way it faces; in turn play the squad and the gangs scan `LOOK.wary` (src/modes/turns/rules/README.md).
+- With a living target it looks at it.
+- Walking a route: every 4 ticks (**fixed** `LOOK.every`, spread by id) it finds the first point of its route within 8 m (**fixed** `LOOK.ahead`), sampled a tile apart, that it cannot see from where it stands (walls and raised ground block, as for sight; smoke and people don't). If there is one ahead of it (in front of its shoulders), it looks toward it: round the blind corner it is coming to, further round as it gets closer, but never more than 60° off the way it is going (**fixed** `LOOK.most`; the most the chest twists off the hips, `AIM.twistFree`); past that, 60° that side. With nothing hidden ahead it scans: a slow sweep from one side to the other and back over 80 ticks (4 s, **fixed** `LOOK.period`), each unit at its own point in the sweep.
+- Standing, riding, or with no look of its own: the way it faces.
+- The look turns toward where it wants to be at 240° a second (**fixed** `LOOK.turn`).
+
+The figure's chest turns to the look (the gun at a low ready with it), never more than `AIM.twistFree` off the hips; with the gun up the chest follows the gun as before. The agent view (7.14a) looks along it.
+
+Code: themes/starter/content/movement.ts (LOOK); src/sim/look.ts (lookStep, hiddenAhead); src/sim/fighting.ts (carryStep); src/modes/realtime/sim/step.ts (realtimeWariness); src/modes/turns/sim/turns.ts (turnWariness); src/client/view/liveFigures.ts (lookDir).
+
 ## 2.6 Stop
 
 For each listed agent:
@@ -282,6 +297,7 @@ A stance order sets the stance of every listed agent (other kinds are ignored, a
 | leash | how far from its post the agent may move on its own, for cover or a shot; 0 is no limit | none (never moves on its own) | 5 m | none | none (moves only after someone with the lasso) | **tunable** `stance.<id>.leash` for Engage and Pursue, Tuning > Agents > Stances > "(Stance): strays from its spot"; Covert's is 0 and not in Tuning |
 | runOver | who a driver in this stance runs over (chapter 6) | 0 | 1 | 2 | 1 | **tunable** `stance.<id>.runOver`, Tuning > Agents > Stances > "(Stance): runs people over" |
 | carry | how the gun is carried at rest, and so how long before a first shot (chapter 3, Bringing a gun to bear) | put away | low ready | up | low ready | **fixed** `STANCES.carry` (themes/starter/content/combat.ts) |
+| scan | how far it scans each side of the way it walks, degrees (section 2.5a) | 6° | 14° | 20° | 14° | **fixed** `STANCES.scan` (themes/starter/content/combat.ts) |
 
 What each stance does in practice:
 - Covert never picks a target on its own, even when shot at. It fires only at an attack order's target, at anything in a Fire here zone, or, on Guard, at enemies inside the guarded ring (sections 2.9, 2.10). It never takes cover, never helps a squadmate, never closes in, and does not turn to gunfire. It still walks back to its post once things are calm (section 2.17).

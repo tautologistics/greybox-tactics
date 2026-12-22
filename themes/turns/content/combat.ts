@@ -385,17 +385,19 @@ export interface Stance {
   carry: number;
   /** Goes after enemies it sees with the shock lasso (LASSO.seek) instead of firing. */
   lasso: boolean;
+  /** While walking, how far it scans each side of the way it goes (degrees; LOOK). */
+  scan: number;
 }
 
 export const STANCES: Stance[] = [
   // Covert's leash is 0 and not in Tuning: it never moves on its own, so a
   // leash would mean nothing (Chris, 2026-12-16: Covert agents act like any civilian)
-  { id: 'covert', label: 'Covert', speed: 70, noticed: 45, fireAtWill: false, chase: false, seekCover: false, leash: 0, runOver: 0, carry: 0, lasso: false },
-  { id: 'engage', label: 'Engage', speed: 100, noticed: 100, fireAtWill: true, chase: false, seekCover: true, leash: 5000, runOver: 1, carry: 1, lasso: false },
-  { id: 'pursue', label: 'Pursue', speed: 100, noticed: 125, fireAtWill: true, chase: true, seekCover: true, leash: 0, runOver: 2, carry: 2, lasso: false },
+  { id: 'covert', label: 'Covert', speed: 70, noticed: 45, fireAtWill: false, chase: false, seekCover: false, leash: 0, runOver: 0, carry: 0, lasso: false, scan: 6 },
+  { id: 'engage', label: 'Engage', speed: 100, noticed: 100, fireAtWill: true, chase: false, seekCover: true, leash: 5000, runOver: 1, carry: 1, lasso: false, scan: 14 },
+  { id: 'pursue', label: 'Pursue', speed: 100, noticed: 125, fireAtWill: true, chase: true, seekCover: true, leash: 0, runOver: 2, carry: 2, lasso: false, scan: 20 },
   // Subdue (Chris, 2026-12-22: "there's covert, engage, pursue, and subdue"):
   // holds its fire and goes after enemies it sees with the shock lasso
-  { id: 'subdue', label: 'Subdue', speed: 100, noticed: 100, fireAtWill: false, chase: false, seekCover: false, leash: 0, runOver: 1, carry: 1, lasso: true },
+  { id: 'subdue', label: 'Subdue', speed: 100, noticed: 100, fireAtWill: false, chase: false, seekCover: false, leash: 0, runOver: 1, carry: 1, lasso: true, scan: 14 },
 ];
 
 /**

@@ -104,3 +104,16 @@ export const CIV_RUN = 190; // 3.8 m/s
 
 /** Cost of climbing the stair between the ground and a roof (a few tiles' walk). */
 export const CLIMB = 40;
+
+/**
+ * Where a wary unit looks while it walks (src/sim/look.ts): its head, chest and
+ * the gun it carries (with nothing to shoot at) turn together. Coming to a
+ * blind corner on its route it looks toward the first point of the route
+ * within `ahead` mm that it cannot see, worked out every `every` ticks; never
+ * more than `most` degrees off the way it is going. With nothing hidden ahead
+ * it scans the way it is going, a few degrees each side (how many is the game
+ * mode's: stances in real time) over `period` ticks a sweep. The look turns at
+ * `turn` degrees a second. `wary` is the scan for an alerted gang member or
+ * officer, and for anyone in turn play.
+ */
+export const LOOK = { ahead: 8000, every: 4, most: 60, period: 80, turn: 240, wary: 12 };

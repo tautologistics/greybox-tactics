@@ -51,6 +51,7 @@ order; then the engine advances the tick number.
 24. **Separation**: units push apart from each other.
 25. **Wall push-out**: every unit not riding is pushed out of any wall on its own level.
 26. **Progress check**: each unit's progress toward its goal is checked (stuck units re-path or give up).
+26a. **Looking** (lookStep): each unit's head, chest and resting gun turn round a blind corner on its route or scan as it walks (rules book 2.5a). How wary each unit is, is this mode's: an agent scans its stance's `scan`, an alerted gang member or officer `LOOK.wary`; civilians and unalerted gang members and officers look the way they face.
 27. **Grenades**: throws in flight, fuses and blasts.
 28. **Combat** (resolveCombat): shooting and damage.
 29. **Pick-ups**: agents pick up weapons and kit they were sent for and, with auto pick-up, any they walk over.

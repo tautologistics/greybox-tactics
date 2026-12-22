@@ -12,7 +12,7 @@ import { coverAgainst, damageAt, hitChance, rangeAt } from './cover.ts';
 import { canHit, clearLine, fireClear, fireLean, floorOf, isEnemy, lookOutLine, missStops, viewBonus } from './lineOfFire.ts';
 import { bestWeapon, dropWeapons, longestReach, startReload, topUp } from './loadout.ts';
 import { TILE, tileOf } from './map.ts';
-import { ONE, dist, idiv, normalize } from './math.ts';
+import { ONE, dist, idiv, normalize, turnToward } from './math.ts';
 import { inZone, zoneTarget } from './mission.ts';
 import { lookFor, peekEvery, pinned } from './nerve.ts';
 import { addWantedPts, earnWanted, noteAttack, policeHoldsFire } from './police.ts';
@@ -459,19 +459,11 @@ export function swingStep(swing: number): [number, number] {
 export function swingAim(unit: Unit, swing: number, tx: number, ty: number): boolean {
   const [bx, by] = normalize(tx - unit.x, ty - unit.y);
   const [c, sn] = swingStep(swing);
-  const dot = unit.aimX * bx + unit.aimY * by;
-  if (dot >= c * ONE) {
-    unit.aimX = bx;
-    unit.aimY = by;
-    return true;
-  }
-  // turn the short way round; straight behind, by the unit's id
-  const cross = unit.aimX * by - unit.aimY * bx;
-  const left = cross > 0 || (cross === 0 && unit.id % 2 === 0);
-  const px = left ? -unit.aimY : unit.aimY;
-  const py = left ? unit.aimX : -unit.aimX;
-  [unit.aimX, unit.aimY] = normalize(unit.aimX * c + px * sn, unit.aimY * c + py * sn);
-  return false;
+  // the short way round; straight behind, by the unit's id
+  const [ax, ay, there] = turnToward(unit.aimX, unit.aimY, bx, by, c, sn, unit.id % 2 === 0);
+  unit.aimX = ax;
+  unit.aimY = ay;
+  return there;
 }
 
 /**
@@ -496,8 +488,9 @@ function carryStep(world: World, unit: Unit): void {
       unit.raising = 0;
       unit.carry = want;
       if (want === CARRY_UP) {
-        unit.aimX = unit.fx;
-        unit.aimY = unit.fy;
+        // it comes up pointing where the unit looks (round the corner it is watching)
+        unit.aimX = unit.lookX || unit.lookY ? unit.lookX : unit.fx;
+        unit.aimY = unit.lookX || unit.lookY ? unit.lookY : unit.fy;
       }
     }
   } else {
@@ -506,9 +499,9 @@ function carryStep(world: World, unit: Unit): void {
   }
   if (unit.carry !== CARRY_UP) return;
   if (!aimAt && !spot) {
-    // nothing to shoot at: the gun points where the unit looks
-    unit.aimX = unit.fx;
-    unit.aimY = unit.fy;
+    // nothing to shoot at: the gun points where the unit looks (look.ts)
+    unit.aimX = unit.lookX || unit.lookY ? unit.lookX : unit.fx;
+    unit.aimY = unit.lookX || unit.lookY ? unit.lookY : unit.fy;
     return;
   }
   if (aimAt) swingAim(unit, wk.swing, aimAt.x, aimAt.y);

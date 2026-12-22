@@ -42,7 +42,9 @@ the world.
   combat pass, no reactions.
 - A tick in this mode, in order: the action under way (or the gangs' next
   move) advances; every unit not riding walks one tick along its path and its
-  level is updated; separation; wall push-out; grenades; shot marks older than
+  level is updated; separation; wall push-out; looking (rules book 2.5a:
+  agents and gang members walk warily, scanning `LOOK.wary` degrees each side
+  and looking round blind corners; this mode's only call is that); grenades; shot marks older than
   6 ticks are cleared; daze counts down; the squad's vision is recomputed every
   4th tick (`VISION_EVERY`). Before it the engine applies the commands due;
   after it the tick number goes up by one.
