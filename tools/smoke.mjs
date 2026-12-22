@@ -26,6 +26,8 @@ const dom = new JSDOM(html, {
       return typeof k === 'string' ? () => {} : undefined;
     }, set() { return true; } });
     w.HTMLCanvasElement.prototype.getContext = function () { return fake; };
+    // the real-time checks first (the turn-based branch's page opens on turn play)
+    w.localStorage.setItem('graybox-tactics.settings.v1', JSON.stringify({ turns: false }));
     w.Element.prototype.setPointerCapture = () => {};
     w.Element.prototype.releasePointerCapture = () => {};
     w.Element.prototype.getBoundingClientRect = function () { return { left: 0, top: 0, width: this.id === 'mini' ? 148 : 1024, height: this.id === 'mini' ? 148 : 768, right: 0, bottom: 0 }; };

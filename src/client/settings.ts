@@ -121,7 +121,8 @@ export const DEFAULTS: Settings = {
   traffic: 1,
   hideouts: 2,
   autoPickup: true,
-  turns: false,
+  // on this branch the page opens on turn play
+  turns: true,
   arrivals: true,
   ems: true,
   corrupt: false,

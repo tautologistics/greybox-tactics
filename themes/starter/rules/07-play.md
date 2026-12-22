@@ -920,7 +920,7 @@ Code: themes/starter/look/ (city.ts, effects.ts, lighting.ts, people.ts, sound.t
 
 ## 7.18a Turn-based play (branch `turn-based`, a test)
 
-A second way to play the same city (**setting** "Settings > Turn-based play" (`settings.turns`, default off; next city); **world option** `opts.turns`, default off; src/sim/turns.ts, src/client/turnPlay.ts; plan in .context/turn-based.md). Why (2026-12-22): Chris asked for a quick branch with the mechanics of the classic turn-based squad-tactics games, as a test of running two kinds of game on one engine. Genre mechanics only, in this game's own look and names.
+A second way to play the same city (**setting** "Settings > Turn-based play" (`settings.turns`, default on on this branch, so its page opens on turn play; next city); **world option** `opts.turns`, default off; src/sim/turns.ts, src/client/turnPlay.ts; plan in .context/turn-based.md). Why (2026-12-22): Chris asked for a quick branch with the mechanics of the classic turn-based squad-tactics games, as a test of running two kinds of game on one engine. Genre mechanics only, in this game's own look and names.
 
 - The city is built as usual but with no civilians, traffic, police, incidents, lookouts, hideouts or mission, and the Settings number of gang members (12 if none). The squad wins when every gang member is down and loses when every agent is.
 - The sides take turns, the squad first, then the gangs; a round is one of each. At the start of its side's turn each unit has 2 action points (**fixed** `TURNS.ap`, themes/starter/content/combat.ts), its overwatch from the last turn ends, and its guns are full (no reload in this slice).
