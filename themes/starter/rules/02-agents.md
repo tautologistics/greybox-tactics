@@ -82,7 +82,7 @@ Player orders to agents:
 | hurry | run the last leg ordered (a double-click) | 2.4 |
 | stop | stop where you stand | 2.6 |
 | hold | hold in place, or release | 2.7 |
-| stance | set Covert, Engage or Pursue | 2.8 |
+| stance | set Covert, Engage, Pursue or Subdue | 2.8 |
 | nerve | set nerve, 0 (Cautious) to 100 (Reckless), kept to 0-100 and rounded down | 2.8 |
 | attack | close in on and shoot one enemy | 2.9 |
 | duty | location order: Fire here, Guard or Patrol | 2.10 |
@@ -270,22 +270,23 @@ Code: src/sim/orders.ts (applyHold); src/sim/movement.ts (moveUnit, holdLegAt, c
 
 ## 2.8 Stances
 
-A stance order sets the stance of every listed agent (other kinds are ignored, as is an unknown stance number). A nerve order sets the nerve of every listed agent (other kinds are ignored); nerve is a separate setting from the stance: how much risk the agent takes (how easily it is pinned, how often it looks out from cover, whether it takes cover at all; chapter 3, Nerve). Setting a stance recomputes top speed (section 2.2); an agent not in an arrive-together group also takes that as its current speed. The K key cycles Covert, Engage, Pursue; with nobody selected it only changes the button.
+A stance order sets the stance of every listed agent (other kinds are ignored, as is an unknown stance number). A nerve order sets the nerve of every listed agent (other kinds are ignored); nerve is a separate setting from the stance: how much risk the agent takes (how easily it is pinned, how often it looks out from cover, whether it takes cover at all; chapter 3, Nerve). Setting a stance recomputes top speed (section 2.2); an agent not in an arrive-together group also takes that as its current speed. The K key cycles Covert, Engage, Pursue, Subdue; with nobody selected it only changes the button.
 
-| Field | What it does | Covert | Engage | Pursue | Marking |
-|---|---|---|---|---|---|
-| speed | movement speed, % of full | 70 % | 100 % | 100 % | **tunable** `stance.<id>.speed`, Tuning > Agents > Stances > "(Stance): speed" |
-| noticed | how far enemies notice the agent, % of their range (chapters 4, 5) | 45 % | 100 % | 125 % | **tunable** `stance.<id>.noticed`, Tuning > Agents > Stances > "(Stance): noticed from" |
-| fireAtWill | fires at enemies on its own; false holds fire even when shot at | no | yes | yes | **fixed** `STANCES.fireAtWill` (themes/starter/content/combat.ts) |
-| chase | goes after enemies: closes on gang members the squad sees when idle, and bounds toward a target beyond its gun's best range | no | no | yes | **fixed** `STANCES.chase` |
-| seekCover | in a fight, steps into nearby cover when standing in the open | no | yes | yes | **fixed** `STANCES.seekCover` |
-| leash | how far from its post the agent may move on its own, for cover or a shot; 0 is no limit | none (never moves on its own) | 5 m | none | **tunable** `stance.<id>.leash` for Engage and Pursue, Tuning > Agents > Stances > "(Stance): strays from its spot"; Covert's is 0 and not in Tuning |
-| runOver | who a driver in this stance runs over (chapter 6) | 0 | 1 | 2 | **tunable** `stance.<id>.runOver`, Tuning > Agents > Stances > "(Stance): runs people over" |
-| carry | how the gun is carried at rest, and so how long before a first shot (chapter 3, Bringing a gun to bear) | put away | low ready | up | **fixed** `STANCES.carry` (themes/starter/content/combat.ts) |
+| Field | What it does | Covert | Engage | Pursue | Subdue | Marking |
+|---|---|---|---|---|---|---|
+| speed | movement speed, % of full | 70 % | 100 % | 100 % | 100 % | **tunable** `stance.<id>.speed`, Tuning > Agents > Stances > "(Stance): speed" |
+| noticed | how far enemies notice the agent, % of their range (chapters 4, 5) | 45 % | 100 % | 125 % | 100 % | **tunable** `stance.<id>.noticed`, Tuning > Agents > Stances > "(Stance): noticed from" |
+| fireAtWill | fires at enemies on its own; false holds fire even when shot at | no | yes | yes | no | **fixed** `STANCES.fireAtWill` (themes/starter/content/combat.ts) |
+| chase | goes after enemies: closes on gang members the squad sees when idle, and bounds toward a target beyond its gun's best range | no | no | yes | no (the lasso does its chasing) | **fixed** `STANCES.chase` |
+| seekCover | in a fight, steps into nearby cover when standing in the open | no | yes | yes | no | **fixed** `STANCES.seekCover` |
+| leash | how far from its post the agent may move on its own, for cover or a shot; 0 is no limit | none (never moves on its own) | 5 m | none | none (moves only after someone with the lasso) | **tunable** `stance.<id>.leash` for Engage and Pursue, Tuning > Agents > Stances > "(Stance): strays from its spot"; Covert's is 0 and not in Tuning |
+| runOver | who a driver in this stance runs over (chapter 6) | 0 | 1 | 2 | 1 | **tunable** `stance.<id>.runOver`, Tuning > Agents > Stances > "(Stance): runs people over" |
+| carry | how the gun is carried at rest, and so how long before a first shot (chapter 3, Bringing a gun to bear) | put away | low ready | up | low ready | **fixed** `STANCES.carry` (themes/starter/content/combat.ts) |
 
 What each stance does in practice:
 - Covert never picks a target on its own, even when shot at. It fires only at an attack order's target, at anything in a Fire here zone, or, on Guard, at enemies inside the guarded ring (sections 2.9, 2.10). It never takes cover, never helps a squadmate, never closes in, and does not turn to gunfire. It still walks back to its post once things are calm (section 2.17).
 - Engage fires at will. On its own it moves only within its leash of its post: into cover when it has a target or has just been hit, and to a spot with a shot when helping a squadmate (sections 2.14, 2.15). With no such spot it stays put.
+- Subdue (2026-12-22) holds its fire as Covert does (only an attack order's target, a Fire here zone or a guarded ring make it fire), and goes after enemies with the shock lasso instead: holding no one and with a lasso left, every half second (**fixed** `LASSO.look`, 10 ticks, spread by id) it picks the nearest gang member (the one a mission wants alive included), or an officer it would fight, within 15 m (**fixed** `LASSO.seek`) with a clear line on its level, alive, on foot and not caught, that no other agent is already after, and goes after them (chapter 3, The shock lasso). Why: Chris, "The shot lasso should also have a button that can be used to engage it. I would argue it belongs under the engage button. So there's covert, engage, pursue, and subdue."
 - Pursue fires at will and has no leash. When idle it closes on the nearest gang member the squad can see; with a target beyond its gun's best range it bounds forward from cover to cover; it goes to look at enemy gunfire it hears; it helps squadmates by walking straight at their enemy.
 
 Covert has no leash: it neither seeks cover nor helps, the only two uses of a leash, so it acts like any civilian and Tuning offers no Covert leash. Why (2026-12-16): Chris, "I'd argue that covert agents shouldn't act like anything other than any other civilian."

@@ -1343,3 +1343,6 @@ runs much worse).
 - One gate for "can't fight": tethered units skip their kind's think (tick.ts) and the combat pass; holders (and agents aiming a loop) don't fire (lassoBusy). isEnemy: no one targets a captive or is targeted by one; agents never target the mission's ward.
 - Mission kind 5 'subdue': an unarmed, tougher target posted with guards; ms.ward = target from the start (death loses, agents hold fire); deed = caught. "Each in turn" now cycles 5 kinds; sabotage target rotates with it.
 - Client: Lasso button (Shift+H; Let go while holding), game.lassoArmed owns the press like the other armed tools; crackling blue line, wrap and sparks (view/lassoFx.ts).
+
+## 2026-12-22 Subdue stance
+- Chris: "The shot lasso should also have a button that can be used to engage it ... under the engage button. So there's covert, engage, pursue, and subdue." A fourth stance (STANCES 'subdue', lasso: true): holds fire like Covert; every LASSO.look ticks an idle Subdue agent with a lasso picks the nearest gang member (or officer it would fight) it can see within LASSO.seek (15 m) that no other agent is after, and the lasso order runs as usual. One rule in lasso.ts (subdueLook), no mission special case.

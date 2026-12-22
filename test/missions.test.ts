@@ -214,6 +214,24 @@ describe('mission kinds', () => {
     expect(vip.dazed).toBeGreaterThan(0);
   });
 
+  it('the Subdue stance holds fire and goes after a gang member it sees with the lasso', async () => {
+    const { STANCES } = await import('#theme/content/combat.ts');
+    const subdue = STANCES.findIndex((s) => s.id === 'subdue');
+    expect(subdue).toBeGreaterThan(0);
+    const w = make(KIND_SUBDUE);
+    const vip = unitById(w, w.mission!.target)!;
+    guardsDown(w);
+    const a = agentsOf(w)[0];
+    a.x = vip.x + 9000;
+    a.y = vip.y;
+    a.path = [];
+    a.moving = false;
+    issue(w, { t: 'stance', ids: [a.id], stance: subdue });
+    runUntil(w, () => vip.tether > 0, 800);
+    expect(vip.tether).toBe(a.id);
+    expect(w.shots.filter((s) => s.from === a.id).length).toBe(0);
+  });
+
   it("losing the person in the squad's charge loses the mission", () => {
     for (const kind of [KIND_ESCORT, KIND_RESCUE, KIND_SUBDUE]) {
       const w = make(kind);
