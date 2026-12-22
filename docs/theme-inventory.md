@@ -4,9 +4,9 @@ Phase 1 of the engine/theme split (plan: engine-theme-split.md in the project fi
 
 Rule of thumb used: units of measure, the clock, the grid and per-tick work budgets are engine. Every design number (speeds, ranges, damage, timers, odds, counts, names, colours) is theme.
 
-## Content, animation and look values (themes/starter/content, themes/starter/animation, themes/starter/look): 174 exports, 1611 numbers
+## Content, animation and look values (themes/starter/content, themes/starter/animation, themes/starter/look): 175 exports, 1625 numbers
 
-173 theme, 1 engine. The engine has no values of its own: the build loads a theme, the starter by default. The ones tagged engine are candidates to move back into engine code.
+174 theme, 1 engine. The engine has no values of its own: the build loads a theme, the starter by default. The ones tagged engine are candidates to move back into engine code.
 
 | Export | File | Shape | Numbers | Tag |
 |---|---|---|---|---|
@@ -49,13 +49,14 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `GUN_NOISE_MERGE` | themes/starter/content/combat.ts | 2 fields | 2 | theme |
 | `HEIGHT` | themes/starter/content/combat.ts | 9 fields | 9 | theme |
 | `HOSTILES_SEEK_COVER` | themes/starter/content/combat.ts | boolean | 0 | theme |
+| `LASSO` | themes/starter/content/combat.ts | 14 fields | 14 | theme |
 | `LOOKOUT` | themes/starter/content/combat.ts | 6 fields | 6 | theme |
 | `LOOT_PICK` | themes/starter/content/combat.ts | 7 fields | 7 | theme |
 | `MAX_CHANCE` | themes/starter/content/combat.ts | number | 1 | theme |
 | `MIN_CHANCE` | themes/starter/content/combat.ts | number | 1 | theme |
 | `MISS` | themes/starter/content/combat.ts | 2 fields | 2 | theme |
 | `MISSION_GUARDS` | themes/starter/content/combat.ts | number | 1 | theme |
-| `MISSION_KINDS` | themes/starter/content/combat.ts | list of 4 | 0 | theme |
+| `MISSION_KINDS` | themes/starter/content/combat.ts | list of 5 | 0 | theme |
 | `MISSION_PICK` | themes/starter/content/combat.ts | 3 fields | 3 | theme |
 | `MOVING_TARGET` | themes/starter/content/combat.ts | number | 1 | theme |
 | `NERVE` | themes/starter/content/combat.ts | 9 fields | 9 | theme |
@@ -185,9 +186,9 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `CAR_COLOURS` | themes/starter/look/vehicles.ts | 10 fields | 22 | theme |
 | `TRAIN_COLOURS` | themes/starter/look/vehicles.ts | 6 fields | 6 | theme |
 
-## Hard-coded and fixed values in the rules book: 375 marks
+## Hard-coded and fixed values in the rules book: 389 marks
 
-315 theme, 60 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
+329 theme, 60 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
 
 | Chapter | Line | Mark | Names | Where | Rule (start of sentence) | Tag |
 |---|---|---|---|---|---|---|
@@ -373,9 +374,23 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 03-combat | 717 | fixed | `EXPLOSIVE_COLOURS.trip` | - | A tripwire mine is a small purple box ( | theme |
 | 03-combat | 717 | hard-coded | - | src/client/view/grenades.ts | A proximity mine is the same purple, as a flat puck 0.12 m across and 0.04 m tall on its floor; once live, a faint red ring of the same laser light... | theme |
 | 03-combat | 717 | fixed | `BLAST_COLOURS` | - | Chris (2026-12-17): "a very, very faint reddish laser line coming straight out of the trigger line that goes out for two to three meters and fades ... | theme |
-| 03-combat | 744 | fixed | `GUN_NOISE_MERGE` | - | Each shot (aimed or at a bare spot) with a gun whose noise kind is not −1 makes a gunfire event at the shooter's position, unless an event of the s... | theme |
-| 03-combat | 754 | fixed | `DROP_SPACING` | - | Dropped guns lie at the body: the first at the body itself, then 0.45 m east, 0.45 m south, 0.45 m west, 0.45 m north, repeating ( | theme |
-| 03-combat | 787 | fixed | `POLICE_HEAT.cap` | - | The total never goes above 400 ( | theme |
+| 03-combat | 725 | fixed | `LASSO.agent` | - | Agents carry 3 shock lassos ( | theme |
+| 03-combat | 726 | fixed | `LASSO.repath` | - | The agent closes in, routed to the person and routed again every 8 ticks ( | theme |
+| 03-combat | 726 | fixed | `LASSO.range` | - | The agent closes in, routed to the person and routed again every 8 ticks (**fixed** `LASSO.repath`), until within 6 m ( | theme |
+| 03-combat | 727 | fixed | `LASSO.windup` | - | In range, the agent stops, faces them and aims for 0.5 s ( | theme |
+| 03-combat | 728 | fixed | `LASSO.hitNear`, `LASSO.near` | - | The loop lands with a chance of 90% within 3 m ( | theme |
+| 03-combat | 728 | fixed | `LASSO.hitFar` | - | The loop lands with a chance of 90% within 3 m (**fixed** `LASSO.hitNear`, `LASSO.near`), falling in a straight line to 55% at 6 m ( | theme |
+| 03-combat | 728 | fixed | `LASSO.again` | - | A miss: the agent fires again 1.5 s later ( | theme |
+| 03-combat | 729 | fixed | `LASSO.stun` | - | Caught: the captive is stunned 1.5 s ( | theme |
+| 03-combat | 730 | fixed | `LASSO.leash` | - | Pulled along, each tick: within 2.2 m of the holder ( | theme |
+| 03-combat | 730 | fixed | `LASSO.run` | - | Pulled along, each tick: within 2.2 m of the holder (**fixed** `LASSO.leash`) the captive stops; further off they are routed after the holder (agai... | theme |
+| 03-combat | 731 | fixed | `LASSO.snap` | - | The line snaps (the captive stunned 1.5 s more, then themselves again) when they are more than 9 m apart ( | theme |
+| 03-combat | 733 | hard-coded | - | - | Drawing (src/client/view/lassoFx.ts): a crackling pale blue line with a blue glow from the holder's hand (1.1 m up) to the captive's chest (1.15 m)... | theme |
+| 03-combat | 733 | fixed | `LASSO.fly` | - | A loop fired flies out along the line in 0.2 s ( | theme |
+| 03-combat | 733 | fixed | `LASSO.show` | - | A loop fired flies out along the line in 0.2 s (**fixed** `LASSO.fly`); one that misses crackles past them to one side and flickers out over 0.6 s ( | theme |
+| 03-combat | 756 | fixed | `GUN_NOISE_MERGE` | - | Each shot (aimed or at a bare spot) with a gun whose noise kind is not −1 makes a gunfire event at the shooter's position, unless an event of the s... | theme |
+| 03-combat | 766 | fixed | `DROP_SPACING` | - | Dropped guns lie at the body: the first at the body itself, then 0.45 m east, 0.45 m south, 0.45 m west, 0.45 m north, repeating ( | theme |
+| 03-combat | 799 | fixed | `POLICE_HEAT.cap` | - | The total never goes above 400 ( | theme |
 | 04-gangs | 24 | fixed | `GANG_HABITS.squad` | - | Squads are four strong ( | theme |
 | 04-gangs | 25 | fixed | `GANG_HABITS.startAway` | - | Each squad stands at a different road crossing at least 45 m from where the agents start ( | theme |
 | 04-gangs | 26 | fixed | `GANG_HABITS.startIdle` | - | Each member starts idle for a random 2 to 12 s (40 to 239 ticks) ( | theme |
@@ -498,7 +513,7 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 06-city | 442 | fixed | `RAIL_RIDE.rideBy` | - | While the train is moving (not standing at a platform) hit chance is 60 % of normal ( | theme |
 | 06-city | 443 | fixed | `RAIL_RIDE.passThrough` | - | A hit on a train rider does 35 % of its damage, at least 1 ( | theme |
 | 06-city | 445 | fixed | `RAIL_RIDE.arriveNear` | - | **Police and gang backup by train:** when police or gang backup is sent somewhere, it comes by train instead of by car if a train on the map still ... | theme |
-| 07-play | 13 | fixed | `MISSION_KINDS`, `settings.missionKind` | - | There are four kinds ( | theme |
+| 07-play | 13 | fixed | `MISSION_KINDS`, `settings.missionKind` | - | There are five kinds ( | theme |
 | 07-play | 16 | fixed | `WARD.free` | - | An agent on foot at street level within 2.5 m of the hostage frees them ( | theme |
 | 07-play | 17 | fixed | `SABOTAGE_TARGETS` | - | What it is ( | theme |
 | 07-play | 19 | fixed | `FIXTURE.deviceNear` | - | **Device**: a squat cabinet set on an open street tile (not road, stairs, a walkway's underside or raised ground) within 10 tiles of the crossing ( | theme |
@@ -510,62 +525,62 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 07-play | 20 | fixed | `FIXTURE.buildingHp`, `FIXTURE.buildingPerTile` | - | Its health is 3000 plus 20 per tile ( | theme |
 | 07-play | 20 | fixed | `FIXTURE.buildingReach` | - | Only a blast within 2 m of its walls hurts it ( | theme |
 | 07-play | 20 | fixed | `CITY_COLOURS.scorched` | - | Destroyed, it is drawn burnt dark ( | theme |
-| 07-play | 23 | fixed | `WARD.hpPct` | - | Someone in the squad's charge (the client, the freed hostage; src/sim/mission.ts, wardThink) is a civilian with 150% of a passer-by's health ( | theme |
-| 07-play | 31 | fixed | `MISSION_PICK.targetFrom` | - | Pick the target's post at random (seeded) from the farthest 4 crossings, or from all of them if there are fewer ( | theme |
-| 07-play | 32 | hard-coded | `TARGET_GROUP` | src/sim/mission.ts | Put the target there: a gang member (HOSTILE) in its own squad, group 900 ( | engine |
-| 07-play | 32 | fixed | `TARGET_HP_PCT` | - | Its health is 150% of a normal gang member's ( | theme |
-| 07-play | 33 | fixed | `MISSION_GUARDS` | - | Put 3 guards ( | theme |
-| 07-play | 34 | fixed | `MISSION_PICK.extractAway` | - | Choose extraction: from all crossings, keep those at least 20 m from the start ( | theme |
-| 07-play | 34 | fixed | `MISSION_PICK.extractFrom` | - | Sort them nearest to the start first (same tie-breaks) and pick at random (seeded) from the nearest 3 ( | theme |
-| 07-play | 51 | fixed | `EXTRACT_RADIUS` | - | Count living agents, and how many of them are within 6 m of the extraction point ( | theme |
-| 07-play | 63 | hard-coded | `JUMP_MAX_DIST` | src/client/missionHud.ts | The jump keeps the zoom but no further out than 50 m ( | engine |
-| 07-play | 65 | hard-coded | `PING_PERIOD` | src/client/minimap.ts | Every 3 s ( | engine |
-| 07-play | 100 | fixed | `ENEMY_RAMP.min` | - | / Floor / 10% / | theme |
-| 07-play | 144 | fixed | `trafficFor` | - | Traffic count: Off gives 0 cars; Some gives trafficFor(size) and Busy twice that, where trafficFor(size) = max(4, floor(size x size / 2400)) ( | theme |
-| 07-play | 151 | fixed | `CIV_HABITS.spreadSmall`, `CIV_HABITS.spreadEdge` | - | Civilians: `opts.civilians` people, each on a random walkable tile within 50 m of the start on maps up to 128 m, or within (size / 2 - 4) m on larg... | theme |
-| 07-play | 152 | fixed | `GANG_HABITS` | - | Gang squads: `opts.hostiles` gang members in squads of four at road crossings at least 45 m from the start ( | theme |
-| 07-play | 165 | fixed | `INCIDENT_EVERY` | - | `opts.incidents`: a random event every 25 s ( | theme |
-| 07-play | 193 | fixed | `LIGHTING` | - | / Lighting / `settings.lighting` / Dusk (`dusk`) / Picks the colours of the sun, sky and background, and fills in the four Sun settings below from ... | theme |
-| 07-play | 193 | hard-coded | `SHADOW_HALF_PER_METRE`, `SHADOW_HALF_MIN`, `SHADOW_HALF_MAX` | - | Shadows are drawn over a square round the ground point the camera looks at, 0.9 m either way per metre the camera is from that point, 20 to 110 m ( | engine |
-| 07-play | 199 | hard-coded | `SEE_THROUGH_MIN_HEIGHT`, `FIGHT_RANGE` | src/client/view/buildings.ts | Only buildings 2.2 m or taller ( | engine |
-| 07-play | 199 | hard-coded | `CUT_RADIUS`, `CUT_LEFT`, `OWN_LEVEL`, `CUT_MOST` | src/client/view/cutaway.ts | The raised quarter's ground and retaining wall are one shape and can't fade as a whole, so the same people (up to 16) are kept in view through it b... | theme |
-| 07-play | 202 | hard-coded | `EDGE_MARGIN_PX` | src/client/keyboard.ts | / Edge scrolling (mouse) / `settings.edge` / off / Pans when the mouse is within 14 px of a screen edge ( | engine |
-| 07-play | 212 | hard-coded | `TRACER_LIGHTS` | src/client/view/shots.ts | The first 8 tracers in flight ( | engine |
-| 07-play | 239 | fixed | `MAX_AGENTS` | - | Refused past 12 agents, dead ones counted ( | theme |
-| 07-play | 305 | fixed | `FORMATION.spacings` | - | Spacing: the Spacing button or G cycles Tight 1 m, Normal 1.5 m, Loose 2.2 m ( | theme |
-| 07-play | 328 | fixed | `PLACED_CAR_FROM` | - | Police car: a police car starts about 30 m away along the roads ( | theme |
-| 07-play | 382 | hard-coded | `TALL_RISE` | src/client/animLab/stations.ts | Stairs: a loop whose first straight crosses four steps up (0.17 m rise, 0.3 m tread), a landing and four down, and whose way back crosses a tall fl... | engine |
-| 07-play | 383 | hard-coded | - | src/client/animLab/courses.ts | The figure walks the loop at the Stairs settings: up the front, across the top, down the back and round on the street to the start ( | theme |
-| 07-play | 386 | hard-coded | `STEPS` | src/client/animLab/courses.ts | Steps: steps 15 cm high of every depth, walked up and back down at the Walk settings: two of 0.3 m, then 0.45, 0.7, 1.0 and 1.4 m and a 2 m top to ... | theme |
-| 07-play | 389 | hard-coded | `POST_DISTANCE` | src/client/animLab/stations.ts | Shoot and reload: in a fighting stance aiming at a post 10 m off (0.8 m wide, 1.8 m tall; | engine |
-| 07-play | 391 | hard-coded | `CORNER_ANGLES`, `LONGEST_SIDE` | src/client/animLab/turns.ts | Corners: a runner goes round a triangle at the Run settings, with inside angles of 30°, 50° and 100° (turns of 150°, 130° and 80°) and its longest ... | engine |
-| 07-play | 397 | fixed | `UNDERHAND.speed`, `UNDERHAND.angle` | - | Overhand, it leaves the hand at Throw speed (10 m/s) and Throw angle (30° above level); underhand, the hand swings back low past the hip as the hip... | theme |
-| 07-play | 410 | hard-coded | `CENTRE_UP_TO` | - | A patch 0.75 m deep or less between two edges (a tread, a step; | theme |
-| 07-play | 414 | hard-coded | `FLIGHT_LOOK` | - | On a flight of treads (short patches within 1.6 m ahead, | theme |
-| 07-play | 414 | hard-coded | `FOLD` | src/client/animLab/gait.ts | A swinging ankle never comes closer to its hip than 0.36 m ( | theme |
-| 07-play | 462 | hard-coded | `MAX_LIVE` | src/client/view/liveFigures.ts | With Settings' Animated figures on (`settings.animFigures`, default on), the living people nearest the point the camera looks at are drawn as the a... | engine |
-| 07-play | 462 | hard-coded | `MAX_BODIES` | - | With Settings' Animated figures on (`settings.animFigures`, default on), the living people nearest the point the camera looks at are drawn as the a... | engine |
-| 07-play | 467 | fixed | `STEP_ROUND_EASE` | - | When the turn ends it eases back into the walk or run (the Shuttle's ease, 0.35 s at the default; 0.15 s after a stop turn, | theme |
-| 07-play | 471 | hard-coded | `BOX_MUZZLE_OUT`, `BOX_MUZZLE_UP` | src/client/view/shots.ts | A shooter drawn as a plain box (beyond the animated figures' limit) has no gun drawn, so its shots start 0.6 m out toward the target and 1.4 m abov... | engine |
-| 07-play | 494 | hard-coded | `PICK_PX`, `PICK_HEIGHT` | src/client/pointerInput.ts | Pick radius 18 px with a mouse, 34 px on touch, measured to the agent's projected position 0.45 m above where it stands ( | engine |
-| 07-play | 536 | hard-coded | `CAR_TOP` | src/client/orders.ts | A tap on (or within 1.6 m of) a visible gang member or officer throws at that person's feet; otherwise at the first thing under the pointer: a buil... | engine |
-| 07-play | 539 | fixed | `AIM_COLOURS` | - | Colour: a light tint of that kind's body colour ( | theme |
-| 07-play | 544 | hard-coded | `TIMER_PX_PER_SECOND` | src/client/orders.ts | A vertical meter stands on the press, 4 px tall for every second up to the most (60 s, so 240 px; | engine |
-| 07-play | 555 | hard-coded | `MOUSE_HOLD_MS` | src/client/pointerInput.ts | Mouse: hold the left button still for 350 ms ( | engine |
-| 07-play | 565 | hard-coded | `HOSTILE_PICK` | src/client/orders.ts | The pick reach is 1.6 m from the tap point ( | engine |
-| 07-play | 569 | fixed | `NERVE_STEPS` | - | Nerve: the Cautious / Careful / Steady / Bold / Reckless buttons (nerve 0, 25, 50, 75, 100; | theme |
-| 07-play | 573 | fixed | `DUTY_MIN_R`, `DUTY_MAX_R` | - | Pressing and dragging more than 5 px (10 px on touch) sizes the ring to the drag, 2 to 40 m ( | theme |
-| 07-play | 643 | hard-coded | `PITCH_MIN`, `PITCH_MAX`, `PITCH_ISO`, `DIST_MIN`, `DIST_MAX` | src/client/camera.ts | All | engine |
-| 07-play | 647 | hard-coded | `TELL_PX`, `TILT_PER_PX` | src/client/pointerInput.ts | The kind is told once a finger has moved 14 px, and kept to the end of the gesture ( | theme |
-| 07-play | 710 | hard-coded | `SPEEDS` | src/client/stage.ts | to step down and up ( | engine |
-| 07-play | 726 | hard-coded | `FIGHT_OVER` | src/client/loop.ts | Otherwise, if the last contact was within 20 s ( | engine |
-| 07-play | 767 | hard-coded | `KEEP_SECONDS` | src/client/motionRecorder.ts | ⏺ Rec, beside the view picker: saves the last 10 seconds ( | theme |
-| 07-play | 839 | hard-coded | `SPOT_RADIUS` | src/client/lootPanel.ts | Every shown gun within 1.5 m of that spot is listed ( | engine |
-| 07-play | 845 | fixed | `CARRY_MAX` | - | For each, consider every candidate who would still have room once the guns already given out are counted: not already carrying (or planned to carry... | theme |
-| 07-play | 865 | fixed | `STAT_EFFECT.loadFree` | - | Weight line: "X / Y kg", in amber with ", slowed" when the load is over half the capacity ( | theme |
-| 07-play | 899 | hard-coded | `MAX_VOICES` | src/client/sound.ts | At most 32 sounds at once count against new gunshots ( | engine |
-| 07-play | 900 | fixed | `SOUND_REACH`, `SHOT_VOICES`, `SIRENS`, `ALARM`, `CLANG`, `CUES` | - | All reaches, the gunshot voices, siren pitches and cycles, the car alarm's notes, the crash's clang and the two cues are | theme |
-| 07-play | 908 | fixed | - | - | What the world looks like is the theme's, in themes/starter/look/ (all | theme |
+| 07-play | 25 | fixed | `WARD.hpPct` | - | Someone in the squad's charge (the client, the freed hostage; src/sim/mission.ts, wardThink) is a civilian with 150% of a passer-by's health ( | theme |
+| 07-play | 33 | fixed | `MISSION_PICK.targetFrom` | - | Pick the target's post at random (seeded) from the farthest 4 crossings, or from all of them if there are fewer ( | theme |
+| 07-play | 34 | hard-coded | `TARGET_GROUP` | src/sim/mission.ts | Put the target there: a gang member (HOSTILE) in its own squad, group 900 ( | engine |
+| 07-play | 34 | fixed | `TARGET_HP_PCT` | - | Its health is 150% of a normal gang member's ( | theme |
+| 07-play | 35 | fixed | `MISSION_GUARDS` | - | Put 3 guards ( | theme |
+| 07-play | 36 | fixed | `MISSION_PICK.extractAway` | - | Choose extraction: from all crossings, keep those at least 20 m from the start ( | theme |
+| 07-play | 36 | fixed | `MISSION_PICK.extractFrom` | - | Sort them nearest to the start first (same tie-breaks) and pick at random (seeded) from the nearest 3 ( | theme |
+| 07-play | 53 | fixed | `EXTRACT_RADIUS` | - | Count living agents, and how many of them are within 6 m of the extraction point ( | theme |
+| 07-play | 65 | hard-coded | `JUMP_MAX_DIST` | src/client/missionHud.ts | The jump keeps the zoom but no further out than 50 m ( | engine |
+| 07-play | 67 | hard-coded | `PING_PERIOD` | src/client/minimap.ts | Every 3 s ( | engine |
+| 07-play | 102 | fixed | `ENEMY_RAMP.min` | - | / Floor / 10% / | theme |
+| 07-play | 146 | fixed | `trafficFor` | - | Traffic count: Off gives 0 cars; Some gives trafficFor(size) and Busy twice that, where trafficFor(size) = max(4, floor(size x size / 2400)) ( | theme |
+| 07-play | 153 | fixed | `CIV_HABITS.spreadSmall`, `CIV_HABITS.spreadEdge` | - | Civilians: `opts.civilians` people, each on a random walkable tile within 50 m of the start on maps up to 128 m, or within (size / 2 - 4) m on larg... | theme |
+| 07-play | 154 | fixed | `GANG_HABITS` | - | Gang squads: `opts.hostiles` gang members in squads of four at road crossings at least 45 m from the start ( | theme |
+| 07-play | 167 | fixed | `INCIDENT_EVERY` | - | `opts.incidents`: a random event every 25 s ( | theme |
+| 07-play | 195 | fixed | `LIGHTING` | - | / Lighting / `settings.lighting` / Dusk (`dusk`) / Picks the colours of the sun, sky and background, and fills in the four Sun settings below from ... | theme |
+| 07-play | 195 | hard-coded | `SHADOW_HALF_PER_METRE`, `SHADOW_HALF_MIN`, `SHADOW_HALF_MAX` | - | Shadows are drawn over a square round the ground point the camera looks at, 0.9 m either way per metre the camera is from that point, 20 to 110 m ( | engine |
+| 07-play | 201 | hard-coded | `SEE_THROUGH_MIN_HEIGHT`, `FIGHT_RANGE` | src/client/view/buildings.ts | Only buildings 2.2 m or taller ( | engine |
+| 07-play | 201 | hard-coded | `CUT_RADIUS`, `CUT_LEFT`, `OWN_LEVEL`, `CUT_MOST` | src/client/view/cutaway.ts | The raised quarter's ground and retaining wall are one shape and can't fade as a whole, so the same people (up to 16) are kept in view through it b... | theme |
+| 07-play | 204 | hard-coded | `EDGE_MARGIN_PX` | src/client/keyboard.ts | / Edge scrolling (mouse) / `settings.edge` / off / Pans when the mouse is within 14 px of a screen edge ( | engine |
+| 07-play | 214 | hard-coded | `TRACER_LIGHTS` | src/client/view/shots.ts | The first 8 tracers in flight ( | engine |
+| 07-play | 241 | fixed | `MAX_AGENTS` | - | Refused past 12 agents, dead ones counted ( | theme |
+| 07-play | 307 | fixed | `FORMATION.spacings` | - | Spacing: the Spacing button or G cycles Tight 1 m, Normal 1.5 m, Loose 2.2 m ( | theme |
+| 07-play | 330 | fixed | `PLACED_CAR_FROM` | - | Police car: a police car starts about 30 m away along the roads ( | theme |
+| 07-play | 384 | hard-coded | `TALL_RISE` | src/client/animLab/stations.ts | Stairs: a loop whose first straight crosses four steps up (0.17 m rise, 0.3 m tread), a landing and four down, and whose way back crosses a tall fl... | engine |
+| 07-play | 385 | hard-coded | - | src/client/animLab/courses.ts | The figure walks the loop at the Stairs settings: up the front, across the top, down the back and round on the street to the start ( | theme |
+| 07-play | 388 | hard-coded | `STEPS` | src/client/animLab/courses.ts | Steps: steps 15 cm high of every depth, walked up and back down at the Walk settings: two of 0.3 m, then 0.45, 0.7, 1.0 and 1.4 m and a 2 m top to ... | theme |
+| 07-play | 391 | hard-coded | `POST_DISTANCE` | src/client/animLab/stations.ts | Shoot and reload: in a fighting stance aiming at a post 10 m off (0.8 m wide, 1.8 m tall; | engine |
+| 07-play | 393 | hard-coded | `CORNER_ANGLES`, `LONGEST_SIDE` | src/client/animLab/turns.ts | Corners: a runner goes round a triangle at the Run settings, with inside angles of 30°, 50° and 100° (turns of 150°, 130° and 80°) and its longest ... | engine |
+| 07-play | 399 | fixed | `UNDERHAND.speed`, `UNDERHAND.angle` | - | Overhand, it leaves the hand at Throw speed (10 m/s) and Throw angle (30° above level); underhand, the hand swings back low past the hip as the hip... | theme |
+| 07-play | 412 | hard-coded | `CENTRE_UP_TO` | - | A patch 0.75 m deep or less between two edges (a tread, a step; | theme |
+| 07-play | 416 | hard-coded | `FLIGHT_LOOK` | - | On a flight of treads (short patches within 1.6 m ahead, | theme |
+| 07-play | 416 | hard-coded | `FOLD` | src/client/animLab/gait.ts | A swinging ankle never comes closer to its hip than 0.36 m ( | theme |
+| 07-play | 464 | hard-coded | `MAX_LIVE` | src/client/view/liveFigures.ts | With Settings' Animated figures on (`settings.animFigures`, default on), the living people nearest the point the camera looks at are drawn as the a... | engine |
+| 07-play | 464 | hard-coded | `MAX_BODIES` | - | With Settings' Animated figures on (`settings.animFigures`, default on), the living people nearest the point the camera looks at are drawn as the a... | engine |
+| 07-play | 469 | fixed | `STEP_ROUND_EASE` | - | When the turn ends it eases back into the walk or run (the Shuttle's ease, 0.35 s at the default; 0.15 s after a stop turn, | theme |
+| 07-play | 473 | hard-coded | `BOX_MUZZLE_OUT`, `BOX_MUZZLE_UP` | src/client/view/shots.ts | A shooter drawn as a plain box (beyond the animated figures' limit) has no gun drawn, so its shots start 0.6 m out toward the target and 1.4 m abov... | engine |
+| 07-play | 496 | hard-coded | `PICK_PX`, `PICK_HEIGHT` | src/client/pointerInput.ts | Pick radius 18 px with a mouse, 34 px on touch, measured to the agent's projected position 0.45 m above where it stands ( | engine |
+| 07-play | 538 | hard-coded | `CAR_TOP` | src/client/orders.ts | A tap on (or within 1.6 m of) a visible gang member or officer throws at that person's feet; otherwise at the first thing under the pointer: a buil... | engine |
+| 07-play | 541 | fixed | `AIM_COLOURS` | - | Colour: a light tint of that kind's body colour ( | theme |
+| 07-play | 546 | hard-coded | `TIMER_PX_PER_SECOND` | src/client/orders.ts | A vertical meter stands on the press, 4 px tall for every second up to the most (60 s, so 240 px; | engine |
+| 07-play | 557 | hard-coded | `MOUSE_HOLD_MS` | src/client/pointerInput.ts | Mouse: hold the left button still for 350 ms ( | engine |
+| 07-play | 567 | hard-coded | `HOSTILE_PICK` | src/client/orders.ts | The pick reach is 1.6 m from the tap point ( | engine |
+| 07-play | 571 | fixed | `NERVE_STEPS` | - | Nerve: the Cautious / Careful / Steady / Bold / Reckless buttons (nerve 0, 25, 50, 75, 100; | theme |
+| 07-play | 575 | fixed | `DUTY_MIN_R`, `DUTY_MAX_R` | - | Pressing and dragging more than 5 px (10 px on touch) sizes the ring to the drag, 2 to 40 m ( | theme |
+| 07-play | 645 | hard-coded | `PITCH_MIN`, `PITCH_MAX`, `PITCH_ISO`, `DIST_MIN`, `DIST_MAX` | src/client/camera.ts | All | engine |
+| 07-play | 649 | hard-coded | `TELL_PX`, `TILT_PER_PX` | src/client/pointerInput.ts | The kind is told once a finger has moved 14 px, and kept to the end of the gesture ( | theme |
+| 07-play | 712 | hard-coded | `SPEEDS` | src/client/stage.ts | to step down and up ( | engine |
+| 07-play | 728 | hard-coded | `FIGHT_OVER` | src/client/loop.ts | Otherwise, if the last contact was within 20 s ( | engine |
+| 07-play | 769 | hard-coded | `KEEP_SECONDS` | src/client/motionRecorder.ts | ⏺ Rec, beside the view picker: saves the last 10 seconds ( | theme |
+| 07-play | 841 | hard-coded | `SPOT_RADIUS` | src/client/lootPanel.ts | Every shown gun within 1.5 m of that spot is listed ( | engine |
+| 07-play | 847 | fixed | `CARRY_MAX` | - | For each, consider every candidate who would still have room once the guns already given out are counted: not already carrying (or planned to carry... | theme |
+| 07-play | 867 | fixed | `STAT_EFFECT.loadFree` | - | Weight line: "X / Y kg", in amber with ", slowed" when the load is over half the capacity ( | theme |
+| 07-play | 901 | hard-coded | `MAX_VOICES` | src/client/sound.ts | At most 32 sounds at once count against new gunshots ( | engine |
+| 07-play | 902 | fixed | `SOUND_REACH`, `SHOT_VOICES`, `SIRENS`, `ALARM`, `CLANG`, `CUES` | - | All reaches, the gunshot voices, siren pitches and cycles, the car alarm's notes, the crash's clang and the two cues are | theme |
+| 07-play | 910 | fixed | - | - | What the world looks like is the theme's, in themes/starter/look/ (all | theme |
 
 ## Theme data in the client
 

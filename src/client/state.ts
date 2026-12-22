@@ -74,6 +74,8 @@ export const game = {
   dutyArmed: 0 as number,
   /** A grenade waiting for its spot: 0 none, 1 frag, 2 smoke (the sim's kind + 1). */
   throwArmed: 0 as number,
+  /** The shock lasso is armed: the next tap picks who to catch. */
+  lassoArmed: false,
   /** A location order being dragged out: centre in metres, radius in mm. */
   dutyDrag: null as { cx: number; cz: number; r: number; dragged: boolean } | null,
   /** A timed charge being placed with a press and drag: the spot (m) and the timer it sets, s. */

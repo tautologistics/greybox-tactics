@@ -155,6 +155,17 @@ export interface Mission {
   endTick: number;
 }
 
+/** A lasso loop fired (LASSO): by an agent at someone, landed (hit 1) or
+ *  not, at tick `at`; where the one aimed at stood. */
+export interface Zap {
+  by: number;
+  to: number;
+  at: number;
+  hit: number;
+  x: number;
+  y: number;
+}
+
 /** A police squad answering a report. */
 export interface PoliceSquad {
   group: number;
@@ -190,6 +201,8 @@ export interface World {
   vision: Vision;
   /** Recent shots, for drawing. */
   shots: Shot[];
+  /** Lasso loops fired lately, for drawing (not saved). */
+  zaps: Zap[];
   /** Tick any agent last took a hit (-1 = never). */
   squadHurtTick: number;
   /** Weapons lying on the ground. */

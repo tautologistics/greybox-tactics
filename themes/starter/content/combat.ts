@@ -890,6 +890,7 @@ export const MISSION_KINDS = [
   { id: 'escort', label: 'Escort', todo: 'Escort the client to extraction', after: 'Escort the client to extraction' },
   { id: 'rescue', label: 'Rescue', todo: 'Free the hostage', after: 'Bring the hostage to extraction' },
   { id: 'sabotage', label: 'Sabotage', todo: 'Destroy the marked target', after: 'Get every agent to extraction' },
+  { id: 'subdue', label: 'Subdue and extract', todo: 'Lasso the target and take them alive', after: 'Bring the target to extraction' },
 ] as const;
 /** What a sabotage mission can be sent to destroy (Chris, 2026-12-22: "a
  *  device or a vehicle or a building"): its objective line and its briefing. */
@@ -914,6 +915,24 @@ export const FIXTURE = { deviceHp: 2400, deviceHeight: 14, buildingHp: 3000, bui
  *  within `near` mm of the agent it follows and heads after them once `far`
  *  away, looking again every `repath` ticks; runs once `run` mm behind. Freed
  *  by an agent within `free` mm. `hpPct` of a civilian's health. */
+/**
+ * The shock lasso (Chris, 2026-12-22: "an electrical charge lasso ... it's
+ * something that just goes around like their chest and arms, and the subdued
+ * target then is forced to follow whatever agent it's attached to"): an agent
+ * walks to within `range` mm of the one to take (with a clear line), stops,
+ * takes `windup` ticks to aim and fire, and the loop flies `fly` ticks. It
+ * lands `hitNear`% of the time within `near` mm, falling in a straight line
+ * to `hitFar`% at `range`; a miss and the agent fires again `again` ticks
+ * later while lassos last (each shot uses one; agents carry `agent`). Caught,
+ * the captive is stunned `stun` ticks and can't fight; they are pulled along
+ * behind the agent holding the line: past `leash` mm they walk after them,
+ * past `run` mm at the holder's top speed; past `snap` mm, or the holder on
+ * another level, riding, climbing or down, the line snaps and they are
+ * stunned `stun` ticks more, then themselves again. The holder can't fire
+ * while holding a line, nor while aiming one. A loop is drawn for `show` ticks.
+ */
+export const LASSO = { range: 6000, near: 3000, hitNear: 90, hitFar: 55, windup: 10, fly: 4, again: 30, stun: 30, leash: 2200, run: 4000, snap: 9000, repath: 8, show: 12, agent: 3 };
+
 export const WARD = { near: 1800, far: 2800, run: 6000, repath: 10, free: 2500, hpPct: 150 };
 
 /** The target is tougher than a plain guard (percent of normal health). */

@@ -3,6 +3,7 @@
 // attack, duty, loot, stance, grenades, placing test units) and the issue() entry point
 // that logs every command for replay.
 
+import { orderLasso, orderRelease } from './lasso.ts';
 import { DUTY, DUTY_RING, PICKUP_REACH } from '#theme/content/combat.ts';
 import { PAINT_POLICE, PLACED_CAR_FROM, VEHICLE } from '#theme/content/vehicles.ts';
 import { addEvent } from './civilians.ts';
@@ -124,6 +125,12 @@ export function applyCommand(world: World, command: Command): void {
       break;
     case 'detonate':
       detonate(world);
+      break;
+    case 'lasso':
+      orderLasso(world, command.ids, command.target);
+      break;
+    case 'release':
+      orderRelease(world, command.ids);
       break;
     case 'restock':
       restock(world);

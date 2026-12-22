@@ -2,6 +2,7 @@
 // Fighting: choosing a target, firing (bursts, cooldowns, suppression),
 // damage, and the tick's combat pass for everyone who carries a gun.
 
+import { lassoBusy } from './lasso.ts';
 import { AIM, CARRY_AWAY, CARRY_LOW, CARRY_UP, CLIMB_SETTLE, DUTY, ENEMY_RAMP, FIGHT_PACE, GUN_NOISE_MERGE, MIN_CHANCE, MISS, NERVE, POLICE_CROWD, POLICE_HEAT, POLICE_RESPONSE, REPICK_TICKS, SQUAD_LINK, STANCES, SUPPRESS, SWITCH_TICKS, THREAT, TOPUP_AFTER, WEAPONS } from '#theme/content/combat.ts';
 import { RAIL_RIDE, VEHICLE } from '#theme/content/vehicles.ts';
 import { agentSight, alertGroup, hearShot } from './awareness.ts';
@@ -559,7 +560,7 @@ export function resolveCombat(world: World): void {
     }
     // dazed by a flashbang (can't see to aim) or climbing (hands full): no
     // target and no shot; stopped on a fire escape's platform it can shoot
-    if (unit.dazed > 0 || climbing(unit)) {
+    if (unit.dazed > 0 || climbing(unit) || unit.tether || lassoBusy(unit)) {
       unit.target = 0;
       continue;
     }

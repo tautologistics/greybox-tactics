@@ -6,7 +6,8 @@ import { MISSION_KINDS } from '#theme/content/combat.ts';
 import { AGENT, EXTRACT_RADIUS, KIND_ESCORT, KIND_RESCUE, KIND_SABOTAGE, MISSION_EXTRACT, MISSION_LOST, MISSION_RUNNING, MISSION_WON, WARD_HELD, WARD_WITH, createWorld, issue, step, unitById, type World } from '../src/sim/index.ts';
 import { damageCar } from '../src/sim/carDamage.ts';
 import { FIX_BUILDING, FIX_DEVICE, SABOTAGE_BUILDING, SABOTAGE_DEVICE, SABOTAGE_VEHICLE, fixtureById } from '../src/sim/index.ts';
-import { TARGET_GROUP } from '../src/sim/mission.ts';
+import { KIND_SUBDUE, TARGET_GROUP } from '../src/sim/mission.ts';
+import * as await_isEnemy from '../src/sim/lineOfFire.ts';
 
 const make = (kind: number, seed = 3, sabotage = -1): World => createWorld({ seed, size: 128, civilians: 0, hostiles: 0, police: false, incidents: false, traffic: 0, mission: true, missionKind: kind, sabotage });
 const agentsOf = (w: World) => w.units.filter((u) => u.kind === AGENT && u.hp > 0);
@@ -14,7 +15,7 @@ const send = (w: World, x: number, y: number): void => {
   issue(w, { t: 'move', ids: agentsOf(w).map((a) => a.id), x, y, formation: 'box', spacing: 1400, together: true });
 };
 const guardsDown = (w: World): void => {
-  for (const u of w.units) if (u.group === TARGET_GROUP) u.hp = 0;
+  for (const u of w.units) if (u.group === TARGET_GROUP && u.id !== w.mission!.target) u.hp = 0;
 };
 const runUntil = (w: World, done: () => boolean, most: number): number => {
   let t = 0;
@@ -24,7 +25,7 @@ const runUntil = (w: World, done: () => boolean, most: number): number => {
 
 describe('mission kinds', () => {
   it('has the four kinds the theme names', () => {
-    expect(MISSION_KINDS.map((k) => k.id)).toEqual(['eliminate', 'escort', 'rescue', 'sabotage']);
+    expect(MISSION_KINDS.map((k) => k.id)).toEqual(['eliminate', 'escort', 'rescue', 'sabotage', 'subdue']);
   });
 
   it('escort: the client keeps with the squad across the city, and arriving with them wins', () => {
@@ -157,8 +158,64 @@ describe('mission kinds', () => {
     expect(back.map.blocked[cell]).toBe(1);
   });
 
+  it('subdue: an agent lassoes the target, who is pulled along to extraction, and that wins', () => {
+    const w = make(KIND_SUBDUE);
+    const ms = w.mission!;
+    const vip = unitById(w, ms.target)!;
+    expect(ms.ward).toBe(vip.id);
+    expect(vip.weapon).toBe(-1);
+    guardsDown(w);
+    const team = agentsOf(w);
+    // agents never fire on the one to take alive
+    const { isEnemy } = await_isEnemy;
+    expect(isEnemy(w, team[0], vip)).toBe(false);
+    // bring the squad 8 m off, then lasso
+    for (const [k, a] of team.entries()) {
+      a.x = a.goalX = vip.x + 8000 + k * 600;
+      a.y = a.goalY = vip.y;
+      a.path = [];
+      a.moving = false;
+    }
+    const before = team[0].lassos;
+    issue(w, { t: 'lasso', ids: [team[0].id], target: vip.id });
+    runUntil(w, () => vip.tether > 0, 600);
+    expect(vip.tether).toBe(team[0].id);
+    expect(team[0].towing).toBe(vip.id);
+    expect(team[0].lassos).toBeLessThan(before);
+    runUntil(w, () => ms.state !== MISSION_RUNNING, 50);
+    expect(ms.state).toBe(MISSION_EXTRACT);
+    send(w, ms.ex, ms.ey);
+    let farthest = 0;
+    runUntil(w, () => {
+      farthest = Math.max(farthest, Math.hypot(team[0].x - vip.x, team[0].y - vip.y));
+      return ms.state !== MISSION_EXTRACT;
+    }, 9000);
+    expect(vip.tether).toBe(team[0].id);
+    expect(farthest).toBeLessThan(9000);
+    expect(ms.state).toBe(MISSION_WON);
+  });
+
+  it('a lasso line snaps when the holder lets go, and the captive is free again', () => {
+    const w = make(KIND_SUBDUE);
+    const vip = unitById(w, w.mission!.target)!;
+    guardsDown(w);
+    const a = agentsOf(w)[0];
+    a.x = vip.x + 2000;
+    a.y = vip.y;
+    a.path = [];
+    a.moving = false;
+    issue(w, { t: 'lasso', ids: [a.id], target: vip.id });
+    runUntil(w, () => vip.tether > 0, 400);
+    expect(vip.tether).toBe(a.id);
+    issue(w, { t: 'release', ids: [a.id] });
+    step(w);
+    expect(vip.tether).toBe(0);
+    expect(a.towing).toBe(0);
+    expect(vip.dazed).toBeGreaterThan(0);
+  });
+
   it("losing the person in the squad's charge loses the mission", () => {
-    for (const kind of [KIND_ESCORT, KIND_RESCUE]) {
+    for (const kind of [KIND_ESCORT, KIND_RESCUE, KIND_SUBDUE]) {
       const w = make(kind);
       unitById(w, w.mission!.ward)!.hp = 0;
       step(w);

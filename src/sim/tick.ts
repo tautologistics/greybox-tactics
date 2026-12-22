@@ -2,6 +2,7 @@
 // The tick: advancing the world one step (1/20 s) in a fixed order of systems,
 // so the same commands always give the same result.
 
+import { lassoStep } from './lasso.ts';
 import { coolHeat, refreshVision } from './awareness.ts';
 import { carFires, runOvers, setRams } from './carDamage.ts';
 import { civilianThink, gawkers, updateIncidents } from './civilians.ts';
@@ -46,17 +47,20 @@ export function stepWorld(world: World): void {
   // Reset after commands so live issue() and replayed commands see the same budget.
   world.stats.pathsThisTick = 0;
   gawkers(world);
-  for (const unit of world.units) if (unit.kind === CIVILIAN) civilianThink(world, unit);
+  for (const unit of world.units) if (unit.kind === CIVILIAN && !unit.tether) civilianThink(world, unit);
   policeHeat(world);
   dispatchPolice(world);
   huntNearestAgents(world);
   joinCorruptAllies(world);
-  for (const unit of world.units) if (unit.kind === HOSTILE && unit.hp > 0) hostileThink(world, unit);
+  for (const unit of world.units) if (unit.kind === HOSTILE && unit.hp > 0 && !unit.tether) hostileThink(world, unit);
   coolHeat(world);
   gangWord(world);
   // a squad can leave the map mid-loop, so walk a copy
-  for (const unit of world.units.filter((other) => other.kind === POLICE && other.hp > 0)) policeThink(world, unit);
+  for (const unit of world.units.filter((other) => other.kind === POLICE && other.hp > 0 && !other.tether)) policeThink(world, unit);
   for (const unit of world.units) if (unit.kind === AGENT && unit.hp > 0) agentThink(world, unit);
+  // agents going after someone with the lasso, and captives pulled along (after
+  // the agents' own orders, so a lasso order outlasts the tick it was given in)
+  lassoStep(world);
   sideTactics(world);
   tacticStep(world);
   paceToArriveTogether(world);

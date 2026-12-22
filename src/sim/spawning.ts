@@ -6,7 +6,7 @@
 import { MISSION_KINDS, SABOTAGE_TARGETS } from '#theme/content/combat.ts';
 import { AGENT_BUILDS, MAX_AGENTS } from '#theme/content/agents.ts';
 import { CIV_HABITS } from '#theme/content/crowd.ts';
-import { CHARGE, DEFAULT_STANCE, FLASH, GANG_HABITS, STANCES, GRENADE, LOOKOUT, PACE, SMOKE, STICKY, TRIP } from '#theme/content/combat.ts';
+import { CHARGE, LASSO, DEFAULT_STANCE, FLASH, GANG_HABITS, STANCES, GRENADE, LOOKOUT, PACE, SMOKE, STICKY, TRIP } from '#theme/content/combat.ts';
 import { refreshVision } from './awareness.ts';
 import { applyBuild, equipNextWeapon, fullMags } from './loadout.ts';
 import { type GameMap, ROAD_PERIOD, ROAD_WIDTH, isBlocked, isRoad, nearestWalkable, tileCenter, tileOf } from './map.ts';
@@ -99,6 +99,12 @@ export function makeUnit(id: number, kind: number, x: number, y: number): Unit {
     stickies: kind === AGENT ? STICKY.agent : 0,
     charges: kind === AGENT ? CHARGE.agent : 0,
     trips: kind === AGENT ? TRIP.agent : 0,
+    lassos: kind === AGENT ? LASSO.agent : 0,
+    lassoAt: 0,
+    lassoT: 0,
+    lassoWait: 0,
+    towing: 0,
+    tether: 0,
     plant: 0,
     plantX: 0,
     plantY: 0,
@@ -200,6 +206,7 @@ export function createWorld(options: WorldOptions): World {
     nextOrder: 1,
     vision: makeVision(map),
     shots: [],
+    zaps: [],
     squadHurtTick: -1,
     drops: [],
     nextDrop: 1,

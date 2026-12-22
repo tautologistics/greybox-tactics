@@ -169,6 +169,17 @@ export interface Unit {
   charges: number;
   /** Mines carried (TRIP), each set as a tripwire or proximity mine. */
   trips: number;
+  /** Shock lassos carried (LASSO). */
+  lassos: number;
+  /** Who this agent is going after with the lasso (unit id, 0 none); ticks
+   *  left aiming it (0 not aiming); no shot before tick `lassoWait` (after a miss). */
+  lassoAt: number;
+  lassoT: number;
+  lassoWait: number;
+  /** The captive this agent holds on the line (unit id, 0 none). */
+  towing: number;
+  /** The agent holding this captive on the line (unit id, 0 not caught). */
+  tether: number;
   /** A charge to plant: 0 none, 1 timed, 2 remote, 3 a tripwire mine, 4 a proximity mine, at (plantX, plantY);
    *  `planting` is the tick it will be set, 0 while still on the way. */
   plant: number;

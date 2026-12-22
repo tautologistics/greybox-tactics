@@ -5,7 +5,7 @@
 import { type Formation, unitById, FORMATIONS, slotOffsets } from '../sim/index.ts';
 import { $ } from './dom.ts';
 import { selected, canvas, scene, SPACING_NAMES, rig, SPACINGS } from './stage.ts';
-import { orderAt, inMap, previewFor, orderMove, syncHoldBtn, stopSelected, takeCoverSelected, tacticSelected, toggleHold, armHoldPoint, setStance, setNerve, armDuty, armThrow, grenadesLeft, detonateCharges, selectionWalks, togglePace } from './orders.ts';
+import { orderAt, inMap, previewFor, orderMove, syncHoldBtn, stopSelected, takeCoverSelected, tacticSelected, toggleHold, armHoldPoint, setStance, setNerve, armDuty, armThrow, grenadesLeft, detonateCharges, lassoButton, lassosLeft, selectedHolder, selectionWalks, togglePace } from './orders.ts';
 import { game } from './state.ts';
 import { toast, jumpToAlert } from './status.ts';
 import { agentList, toggleSelected, setSelection, withGroup, focusSelection, setSubgroup, subgroup, refreshSubgroups } from './selection.ts';
@@ -214,6 +214,8 @@ export function refreshButtons(): void {
   $('timerBtn').textContent = selected.size ? `Timer ${grenadesLeft(5)}` : 'Timer';
   $('remoteBtn').textContent = selected.size ? `Remote ${grenadesLeft(6)}` : 'Remote';
   $('tripBtn').textContent = selected.size ? `Mine ${grenadesLeft(7)}` : 'Mine';
+  $('lassoBtn').classList.toggle('on', game.lassoArmed);
+  $('lassoBtn').textContent = !selected.size ? 'Lasso' : selectedHolder() !== null && !game.lassoArmed ? 'Let go' : `Lasso ${lassosLeft()}`;
   $('pausedBar').classList.toggle('show', game.paused);
   syncExitBtn();
   $('pauseBtn').classList.toggle('on', game.paused);
@@ -320,6 +322,7 @@ export function setupControls(): void {
   $('timerBtn').addEventListener('click', () => armThrow(5));
   $('remoteBtn').addEventListener('click', () => armThrow(6));
   $('tripBtn').addEventListener('click', () => armThrow(7));
+  $('lassoBtn').addEventListener('click', () => lassoButton());
   $('detonateBtn').addEventListener('click', () => detonateCharges());
   $('resumeBtn').addEventListener('click', () => setPaused(false));
   $('spacingBtn').addEventListener('click', () => {

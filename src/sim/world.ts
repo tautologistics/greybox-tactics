@@ -16,7 +16,8 @@ export { MISSION_RUNNING, MISSION_EXTRACT, MISSION_WON, MISSION_LOST, EXTRACT_RA
 export type { Drop, Shot, Incident, WorldOptions, SquadMember, Mission, PoliceSquad, Dispatch, World, EmsCall, Warn, Zone, Heat, Throw, Cloud } from './worldState.ts';
 export { createWorld, unitById, allAgents as agents } from './spawning.ts';
 export { buildOf, loadOf, capacityOf, speedPct, fitKit, canCarry, canTake, isKit, kitRoom, KIT } from './loadout.ts';
-export { zoneOf, zoneLevelAt, zoneAlarm, KIND_ELIMINATE, KIND_ESCORT, KIND_RESCUE, KIND_SABOTAGE, SABOTAGE_VEHICLE, SABOTAGE_DEVICE, SABOTAGE_BUILDING } from './mission.ts';
+export { zoneOf, zoneLevelAt, zoneAlarm, KIND_ELIMINATE, KIND_ESCORT, KIND_RESCUE, KIND_SABOTAGE, KIND_SUBDUE, SABOTAGE_VEHICLE, SABOTAGE_DEVICE, SABOTAGE_BUILDING } from './mission.ts';
+export { lassoChance, lassoBusy } from './lasso.ts';
 export { FIX_DEVICE, FIX_BUILDING, fixtureById, damageFixture, type Fixture } from './fixtures.ts';
 export { WARD_HELD, WARD_WITH } from './unit.ts';
 export { planMove } from './movement.ts';

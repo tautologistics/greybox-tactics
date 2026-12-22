@@ -1337,3 +1337,9 @@ runs much worse).
 ## 2026-12-22 Subdue: an electric lasso (Chris's pick)
 - Chris: "instead of tase, it could be as like an electrical charge lasso ... a blue staticky electrical line ... goes around like their chest and arms, and the subdued target then is forced to follow whatever agent it's attached to, and they get kind of pulled along. So the objective is to protect the target and the agent guiding or pulling them." Range: "up close or at a slight range, maybe within 3 to 6 meters". Not built yet.
 - Next after item 1 (Chris, 2026-12-22): a quick branch with turn-based genre mechanics (action points, move ranges, cover, overwatch) on the same engine, as a second rules mode/theme. Mechanics only; no other game's names, characters, art, UI look or levels.
+
+## 2026-12-22 Shock lasso; subdue and extract
+- Built as Chris described (see "Subdue: an electric lasso" above). src/sim/lasso.ts: a general holder-captive link (Unit.towing / Unit.tether) that works on anyone not an agent, not a mission special case. LASSO in theme content (6 m, 90% within 3 m to 55% at 6 m, 0.5 s aim, 3 per agent, 2.2 m leash, snaps past 9 m or on level change/boarding/climbing/death).
+- One gate for "can't fight": tethered units skip their kind's think (tick.ts) and the combat pass; holders (and agents aiming a loop) don't fire (lassoBusy). isEnemy: no one targets a captive or is targeted by one; agents never target the mission's ward.
+- Mission kind 5 'subdue': an unarmed, tougher target posted with guards; ms.ward = target from the start (death loses, agents hold fire); deed = caught. "Each in turn" now cycles 5 kinds; sabotage target rotates with it.
+- Client: Lasso button (Shift+H; Let go while holding), game.lassoArmed owns the press like the other armed tools; crackling blue line, wrap and sparks (view/lassoFx.ts).

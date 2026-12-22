@@ -7,13 +7,13 @@ import * as THREE from 'three';
 import { rig, selected, SPACINGS, scene } from './stage.ts';
 import { groundTop, roofTop } from './height.ts';
 import { game } from './state.ts';
-import { type MoveCmd, type MovePlan, planMove, HOSTILE, POLICE, issue, unitById, AGENT, CHARGE_REMOTE, TICK_HZ, floorAt, escapeAt, tileCenter as tileCenterMm } from '../sim/index.ts';
+import { type MoveCmd, type MovePlan, planMove, HOSTILE, POLICE, issue, unitById, AGENT, CHARGE_REMOTE, TICK_HZ, floorAt, escapeAt, tileCenter as tileCenterMm, type Unit } from '../sim/index.ts';
 import { ESCAPE_DEPTH } from './escapeRoute.ts';
 import { settings } from './settings.ts';
 import { mm } from './view/kit.ts';
 import { toast } from './status.ts';
 import { $ } from './dom.ts';
-import { CHARGE, TRIP, DUTY, DUTY_MAX_R, DUTY_MIN_R, NERVE_STEPS, WEAPONS, STANCES } from '#theme/content/combat.ts';
+import { CHARGE, LASSO, TRIP, DUTY, DUTY_MAX_R, DUTY_MIN_R, NERVE_STEPS, WEAPONS, STANCES } from '#theme/content/combat.ts';
 import { refreshButtons, setRoute } from './controls.ts';
 import { carAt, enterCar } from './boarding.ts';
 import { carShown } from './visibility.ts';
@@ -243,6 +243,7 @@ export function armDuty(duty: number): void {
   game.dutyArmed = game.dutyArmed === duty ? 0 : duty;
   if (game.dutyArmed) {
     game.throwArmed = 0;
+    game.lassoArmed = false;
     game.boxArmed = false;
     if (game.routeArmed) setRoute(false);
   }
@@ -359,6 +360,7 @@ export function armThrow(kind: number): void {
   game.throwArmed = game.throwArmed === kind ? 0 : kind;
   if (game.throwArmed) {
     game.dutyArmed = 0;
+    game.lassoArmed = false;
     game.boxArmed = false;
     if (game.routeArmed) setRoute(false);
   }
@@ -506,8 +508,86 @@ export function orderPerchAt(sx: number, sy: number): boolean {
   return true;
 }
 
+/** Lassos the selected agents carry between them. */
+export function lassosLeft(): number {
+  let count = 0;
+  for (const id of selected) {
+    const unit = unitById(game.world, id);
+    if (unit && unit.kind === AGENT && unit.hp > 0) count += unit.lassos;
+  }
+  return count;
+}
+
+/** A selected agent holding someone on the lasso, or null. */
+export function selectedHolder(): number | null {
+  for (const id of [...selected].sort((a, b) => a - b)) {
+    const unit = unitById(game.world, id);
+    if (unit && unit.kind === AGENT && unit.hp > 0 && unit.towing) return unit.id;
+  }
+  return null;
+}
+
+/** The lasso button: let go if a selected agent holds someone, else arm the
+ *  lasso (the next tap picks who to catch), or call it off. */
+export function lassoButton(): void {
+  if (!selected.size) {
+    toast('Select agents first');
+    return;
+  }
+  const holder = selectedHolder();
+  if (holder !== null && !game.lassoArmed) {
+    issue(game.world, { t: 'release', ids: [...selected].sort((a, b) => a - b) });
+    refreshButtons();
+    toast('Let go of the lasso');
+    return;
+  }
+  if (!game.lassoArmed && !lassosLeft()) {
+    toast('No lassos left');
+    return;
+  }
+  game.lassoArmed = !game.lassoArmed;
+  if (game.lassoArmed) {
+    game.throwArmed = 0;
+    game.dutyArmed = 0;
+    game.boxArmed = false;
+    if (game.routeArmed) setRoute(false);
+  }
+  refreshButtons();
+  toast(game.lassoArmed ? `Lasso: tap the person to catch (up to ${LASSO.range / 1000} m; the nearest selected agent goes after them)` : 'Lasso cancelled');
+}
+
+/** A living person shown near a ground point (metres) who could be caught: not an agent, on foot. */
+function personNear(x: number, z: number, reach = HOSTILE_PICK): Unit | null {
+  let best: Unit | null = null;
+  let bd = reach * reach;
+  for (const unit of game.world.units) {
+    if (unit.kind === AGENT || unit.hp <= 0 || unit.ride || unit.tether) continue;
+    if (!intelShown(game.world, settings.fogMode, unit.x, unit.y)) continue;
+    const distanceSq = (mm(unit.x) - x) ** 2 + (mm(unit.y) - z) ** 2;
+    if (distanceSq < bd) [best, bd] = [unit, distanceSq];
+  }
+  return best;
+}
+
+/** Send the nearest selected agent with a lasso after the person tapped at (x, z) metres. */
+export function giveLasso(x: number, z: number): void {
+  game.lassoArmed = false;
+  const prey = personNear(x, z);
+  refreshButtons();
+  if (!prey) {
+    toast('Lasso: tap a person to catch');
+    return;
+  }
+  const ids = [...selected].sort((a, b) => a - b);
+  issue(game.world, { t: 'lasso', ids, target: prey.id });
+  scene.flashMarker(mm(prey.x), mm(prey.y));
+  const going = ids.some((id) => unitById(game.world, id)?.lassoAt === prey.id);
+  toast(going ? `Lasso: going after them${game.paused ? ' (paused: press ▶ to carry on)' : ''}` : 'Nobody selected can lasso them');
+}
+
 export function orderMove(x: number, z: number, facing?: [number, number], queue = false): void {
   if (selected.size === 0 || !inMap(x, z)) return;
+  if (game.lassoArmed) return giveLasso(x, z);
   if (game.throwArmed) return giveThrow(x, z);
   if (game.dutyArmed) return giveDuty(x, z);
   if (!facing && !queue) {

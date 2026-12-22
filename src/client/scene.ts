@@ -17,6 +17,7 @@ import { FOG_MODES, hidesUnexplored, type FogMode } from './visibility.ts';
 import { Buildings } from './view/buildings.ts';
 import { Cars } from './view/cars.ts';
 import { FixtureView } from './view/fixtures.ts';
+import { LassoFx } from './view/lassoFx.ts';
 import { Ground } from './view/ground.ts';
 import { DroppedWeapons } from './view/drops.ts';
 import { disposeTree, type ViewState } from './view/kit.ts';
@@ -48,6 +49,7 @@ export class Scene {
   private stairs = new Stairs();
   private cars: Cars;
   private fixtures: FixtureView;
+  private lasso: LassoFx;
   private transit: RaisedTransit;
   private figures: UnitFigures;
   private routes: Routes;
@@ -88,6 +90,7 @@ export class Scene {
     // flashes and tracers leave the end of each figure's drawn gun
     this.gunfire.muzzleOf = (id) => this.figures.live.muzzleOf(id);
     this.grenades = new GrenadeView(this.view);
+    this.lasso = new LassoFx(this.view);
     this.drops = new DroppedWeapons(this.view);
     this.markers = new MapMarkers(this.view);
     this.aim = new ThrowAim(this.view);
@@ -206,6 +209,7 @@ export class Scene {
     this.routes.sync(prev, alpha, selected, showPaths, planAll);
     this.gunfire.sync();
     this.grenades.sync(alpha);
+    this.lasso.sync(alpha);
     this.drops.sync();
     this.markers.sync(prev, alpha);
     this.fixtures.sync();

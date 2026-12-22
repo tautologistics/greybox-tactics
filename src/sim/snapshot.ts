@@ -2,7 +2,7 @@
 // Saving and checking runs: a hash of the whole world for determinism tests,
 // snapshots to save and restore, and replays from a command log.
 
-import { DEFAULT_STANCE, UNIT_TYPES } from '#theme/content/combat.ts';
+import { DEFAULT_STANCE, LASSO, UNIT_TYPES } from '#theme/content/combat.ts';
 import { CIV_HABITS } from '#theme/content/crowd.ts';
 import { VEHICLE } from '#theme/content/vehicles.ts';
 import { type Command, LEG } from './commands.ts';
@@ -165,6 +165,12 @@ export function hashWorld(world: World): string {
     hasher.int(unit.flashes);
     hasher.int(unit.stickies);
     hasher.int(unit.charges);
+    hasher.int(unit.lassos);
+    hasher.int(unit.lassoAt);
+    hasher.int(unit.lassoT);
+    hasher.int(unit.lassoWait);
+    hasher.int(unit.towing);
+    hasher.int(unit.tether);
     hasher.int(unit.trips);
     hasher.int(unit.plant);
     hasher.int(unit.plantX);
@@ -470,6 +476,12 @@ export function restore(snapshot: Snapshot): World {
       flashes: other.flashes ?? 0,
       stickies: other.stickies ?? 0,
       charges: other.charges ?? 0,
+      lassos: other.lassos ?? (other.kind === AGENT ? LASSO.agent : 0),
+      lassoAt: other.lassoAt ?? 0,
+      lassoT: other.lassoT ?? 0,
+      lassoWait: other.lassoWait ?? 0,
+      towing: other.towing ?? 0,
+      tether: other.tether ?? 0,
       trips: other.trips ?? 0,
       plant: other.plant ?? 0,
       plantX: other.plantX ?? 0,
@@ -537,6 +549,7 @@ export function restore(snapshot: Snapshot): World {
     nextOrder: copy.nextOrder,
     vision: makeVision(map),
     shots: [],
+    zaps: [],
     squadHurtTick: copy.squadHurtTick ?? -1,
     drops: copy.drops ?? [],
     nextDrop: copy.nextDrop ?? 1,

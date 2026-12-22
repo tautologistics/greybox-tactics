@@ -81,6 +81,7 @@ const BRIEFINGS = [
   'get the client (cyan ring) safely to the green beacon across the city, with every agent; a squad waits on the way.',
   'free the hostage held under guard (gold ring) by reaching them, then bring them and every agent to the green beacon.',
   'destroy the guarded target (gold ring), then get every agent to the green beacon.',
+  'take the target (gold ring) alive: catch them with the shock lasso (Lasso, Shift+H), then bring them and every agent to the green beacon. Your agents won\'t fire on them.',
 ];
 
 export function newRange(seed: number): void {

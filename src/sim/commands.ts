@@ -241,6 +241,21 @@ export interface PerchCmd {
   stop: number;
 }
 
+/** Of the agents named, the nearest with a lasso left goes after `target` with it (LASSO). */
+export interface LassoCmd {
+  t: 'lasso';
+  tick?: number;
+  ids: number[];
+  target: number;
+}
+
+/** The agents named let go of whoever they hold on the lasso. */
+export interface ReleaseCmd {
+  t: 'release';
+  tick?: number;
+  ids: number[];
+}
+
 /** Set off every remote charge the agents have planted. */
 export interface DetonateCmd {
   t: 'detonate';
@@ -254,6 +269,8 @@ export interface RestockCmd {
 }
 
 export type Command =
+  | LassoCmd
+  | ReleaseCmd
   | PerchCmd
   | ThrowCmd
   | PlantCmd

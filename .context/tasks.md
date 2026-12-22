@@ -238,7 +238,7 @@ follow-ups; more mission types.
 - Not started; nothing decided.
 
 ## Next five, in order (Chris, 2026-12-21: "Let's take them in order")
-1. Mission kinds. Done 2026-12-21: eliminate, escort, rescue, sabotage (a vehicle); 2026-12-22: sabotage of a device or a building (fixtures). Still open: subdue and extract (kidnapping) with Chris's pick, an electric lasso fired at 3-6 m: blue crackling line, wraps chest and arms, sheen on the target, the target is pulled along behind the agent holding it; protect both to extraction (decisions.md 2026-12-22).
+1. Mission kinds. Done 2026-12-21: eliminate, escort, rescue, sabotage (a vehicle); 2026-12-22: sabotage of a device or a building (fixtures). Subdue and extract with the shock lasso done 2026-12-22 (decisions.md). Item 1 complete; next the turn-based side branch, then item 2.
 2. Squad tactics as macros: settle direct control vs higher-level orders (see Squad tactics above).
 3. Saved camera views (see Saved views below).
 4. Police escalation: more squads and heavier weapons the longer the squad stays wanted.

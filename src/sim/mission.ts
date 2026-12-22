@@ -26,6 +26,7 @@ export const KIND_ELIMINATE = 0;
 export const KIND_ESCORT = 1;
 export const KIND_RESCUE = 2;
 export const KIND_SABOTAGE = 3;
+export const KIND_SUBDUE = 4;
 
 /** Sabotage targets (SABOTAGE_TARGETS, in this order). */
 export const SABOTAGE_VEHICLE = 0;
@@ -67,6 +68,10 @@ function addWard(world: World, x: number, y: number, ward: number, follow: numbe
  *   it, a device set against a wall near it, or the building nearest it (a
  *   fixture, fixtures.ts); if that kind has none there, the next that has.
  *   Extraction as for eliminate, open once it is destroyed.
+ * - subdue: someone unarmed is posted with the guards, to be taken alive:
+ *   caught on an agent's lasso (lasso.ts) the deed is done; extraction as for
+ *   eliminate, and they must be in it with the agents. They are the mission's
+ *   ward from the start, so agents never fire on them and their death loses.
  * A ward's death loses the mission, as losing every agent does.
  */
 export function setupMission(world: World): void {
@@ -149,6 +154,16 @@ export function setupMission(world: World): void {
   } else if (kind === KIND_RESCUE) {
     postGuards(world, px, py);
     ward = addWard(world, px, py, WARD_HELD, 0).id;
+  } else if (kind === KIND_SUBDUE) {
+    const unit = addUnit(world, HOSTILE, px, py);
+    unit.group = TARGET_GROUP;
+    unit.maxHp = unit.hp = idiv(unit.hp * TARGET_HP_PCT, 100);
+    unit.inv = [];
+    unit.weapon = -1;
+    unit.frags = 0;
+    target = unit.id;
+    ward = unit.id;
+    postGuards(world, px, py);
   } else {
     const unit = addUnit(world, HOSTILE, px, py);
     unit.group = TARGET_GROUP;
@@ -175,6 +190,7 @@ function deedDone(world: World): boolean {
     return !car || car.wreck > 0;
   }
   const target = unitById(world, ms.target);
+  if (ms.kind === KIND_SUBDUE) return !!target && target.tether > 0;
   return !target || target.hp <= 0;
 }
 

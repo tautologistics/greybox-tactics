@@ -34,6 +34,10 @@ import { tileLine } from './vision.ts';
 import type { World } from './worldState.ts';
 
 export function isEnemy(world: World, shooter: Unit, target: Unit): boolean {
+  // a captive on the lasso fights no one and is no one's target; agents never
+  // fire at anyone in the squad's charge or to be taken alive (the mission's ward)
+  if (shooter.tether || target.tether) return false;
+  if (shooter.kind === AGENT && world.mission && world.mission.ward === target.id) return false;
   // someone in the squad's charge is fair game to a gang that has woken up
   if (target.ward && shooter.kind === HOSTILE) return shooter.alert > 0 && !shooter.ride;
   if (shooter.kind === CIVILIAN || target.kind === CIVILIAN) return false;

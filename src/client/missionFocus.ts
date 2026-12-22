@@ -26,7 +26,8 @@ export function wardWith(world: World): { x: number; y: number; id: number } | n
   const ms = world.mission;
   if (!ms || !ms.ward || ms.state >= MISSION_WON) return null;
   const ward = unitById(world, ms.ward);
-  return ward && ward.hp > 0 && ward.ward === WARD_WITH ? ward : null;
+  // with the squad: following (escort, a freed hostage) or held on the lasso (subdue)
+  return ward && ward.hp > 0 && (ward.ward === WARD_WITH || ward.tether > 0) ? ward : null;
 }
 
 /** What a sabotage mission is sent to destroy (SABOTAGE_TARGETS index), or -1 for another kind. */

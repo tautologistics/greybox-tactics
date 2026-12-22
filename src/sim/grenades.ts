@@ -10,7 +10,7 @@
 // The tick's grenade pass runs just before combat, so a cloud that starts this
 // tick already blocks this tick's shots.
 
-import { AWARE, CHARGE, FLASH, GRENADE, GRENADE_ROLL, HEIGHT, NERVE, POLICE_RESPONSE, SMOKE, STICKY, SUPPRESS, TRIP, TRIP_EDGE, TRIP_PICK, WALL_GAP } from '#theme/content/combat.ts';
+import { AWARE, CHARGE, LASSO, FLASH, GRENADE, GRENADE_ROLL, HEIGHT, NERVE, POLICE_RESPONSE, SMOKE, STICKY, SUPPRESS, TRIP, TRIP_EDGE, TRIP_PICK, WALL_GAP } from '#theme/content/combat.ts';
 import { VEHICLE } from '#theme/content/vehicles.ts';
 import { EV_BOOM, carDamage } from './carDamage.ts';
 import { addEvent } from './civilians.ts';
@@ -1027,6 +1027,7 @@ export function restock(world: World): void {
     unit.stickies = STICKY.agent;
     unit.charges = CHARGE.agent;
     unit.trips = TRIP.agent;
+    unit.lassos = LASSO.agent;
   }
 }
 

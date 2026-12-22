@@ -14,7 +14,7 @@ import { setSubgroup, pickGroup, agentList, setSelection, toggleSelected, withGr
 import { toast, jumpToAlert, makeEvent } from './status.ts';
 import type { Formation } from '../sim/index.ts';
 import { refreshButtons, setPaused, setSpeed, setRoute } from './controls.ts';
-import { toggleHold, stopSelected, takeCoverSelected, tacticSelected, setStance, armDuty, armHoldPoint, armThrow, detonateCharges, togglePace } from './orders.ts';
+import { toggleHold, stopSelected, takeCoverSelected, tacticSelected, setStance, armDuty, armHoldPoint, armThrow, detonateCharges, togglePace, lassoButton } from './orders.ts';
 import { exitSelected } from './boarding.ts';
 import { STANCES } from '#theme/content/combat.ts';
 import { EVENT_KINDS } from '#theme/content/events.ts';
@@ -142,6 +142,11 @@ export function setupKeyboard(): void {
       armThrow(7);
       return;
     }
+    // Shift+H the shock lasso (or let go)
+    if (event.shiftKey && key === 'h') {
+      lassoButton();
+      return;
+    }
     const forms: Record<string, Formation> = { z: 'line', x: 'wedge', c: 'column', v: 'box', b: 'spread' };
     if (forms[key]) {
       game.formation = forms[key];
@@ -227,6 +232,7 @@ export function setupKeyboard(): void {
         } else if (game.holdPtArmed) armHoldPoint();
         else if (game.dutyArmed) armDuty(game.dutyArmed);
         else if (game.throwArmed) armThrow(game.throwArmed);
+        else if (game.lassoArmed) lassoButton();
         else if (game.mode === 'facing') {
           endFacing(0, 0, false);
           game.mode = 'none';

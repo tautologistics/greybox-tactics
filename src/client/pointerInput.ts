@@ -202,9 +202,9 @@ export function tapAt(x: number, y: number, add: boolean, radius: number): void 
     if (loot.length) openLoot(loot);
     return;
   }
-  if (!settings.leftMove && !add && !game.routeArmed && !game.dutyArmed && !game.throwArmed) return;
-  if (!add && !game.routeArmed && !game.dutyArmed && !game.throwArmed && boardTap(x, y)) return;
-  if (!add && !game.routeArmed && orderPerchAt(x, y)) return;
+  if (!settings.leftMove && !add && !game.routeArmed && !game.dutyArmed && !game.throwArmed && !game.lassoArmed) return;
+  if (!add && !game.routeArmed && !game.dutyArmed && !game.throwArmed && !game.lassoArmed && boardTap(x, y)) return;
+  if (!add && !game.routeArmed && !game.lassoArmed && orderPerchAt(x, y)) return;
   const ground = orderAt(x, y);
   if (ground) orderMove(ground.x, ground.z, undefined, wantQueue(add));
   else if (pickedUnreachable) toast('No way up there');
@@ -220,8 +220,8 @@ export function tapAt(x: number, y: number, add: boolean, radius: number): void 
  * - Guard or patrol: the press is the centre, the drag the ring.
  * - Timed charge, tripwire or proximity mine: the press is the spot, the drag its
  *   timer, line or ring; a mine pressed where it can't go is aimed like a throw.
- * - Any other throw: the drag aims it (the arc follows), and it goes where it is
- *   released.
+ * - Any other throw, and the lasso: the drag aims it, and it goes where (to
+ *   whoever) it is released.
  * Tools placed by single taps (a route's points, a hold point) leave the drag
  * to the camera, as nothing about them is set by dragging.
  * Returns null when no such tool is armed.
@@ -229,6 +229,8 @@ export function tapAt(x: number, y: number, add: boolean, radius: number): void 
 function armedPress(x: number, y: number): Mode | null {
   if (game.boxArmed) return 'box';
   if (game.dutyArmed) return beginDutyDrag(x, y);
+  // the lasso: the drag aims it, and it goes to whoever is under the release
+  if (game.lassoArmed && selected.size) return 'aim';
   if (!game.throwArmed || !selected.size) return null;
   if (game.throwArmed === TIMED_ARMED || game.throwArmed === TRIP_ARMED) {
     const mode = beginTimerDrag(x, y);
