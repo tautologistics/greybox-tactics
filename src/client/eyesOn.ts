@@ -16,10 +16,14 @@ import { agentList } from './selection.ts';
 import { unitPose } from './view/units.ts';
 
 /** Inset size, CSS px (shrunk to fit a narrow screen). */
-const WIDE = 230;
-const HIGH = 144;
-/** Eye height, just ahead of the face (so the head itself isn't in view) and where it looks, metres; field of view, degrees. */
-const EYE = { up: 1.62, ahead: 0.3, ahead2: 10, drop: 0.4, fov: 72 };
+/** Wide and short, more like a person's view than a screen's (about 2.3 to 1). */
+const WIDE = 320;
+const HIGH = 140;
+/** Eye height, just ahead of the face (so the head itself isn't in view) and where it looks, metres;
+ *  field of view across, degrees (the height follows from the box's shape). */
+const EYE = { up: 1.62, ahead: 0.3, ahead2: 10, drop: 0.4, across: 120 };
+/** The vertical field of view (degrees) that gives EYE.across across a box this wide for its height. */
+const fovFor = (aspect: number): number => (2 * Math.atan(Math.tan((EYE.across * Math.PI) / 360) / aspect) * 180) / Math.PI;
 /** How fast the view turns after the agent, per second (0..1 of the gap closed in 0.1 s). */
 const TURN = 0.45;
 
@@ -27,7 +31,7 @@ let watching = 0;
 let yaw = NaN;
 let frame: HTMLDivElement | null = null;
 let label: HTMLSpanElement | null = null;
-const camera = new THREE.PerspectiveCamera(EYE.fov, WIDE / HIGH, 0.1, 90);
+const camera = new THREE.PerspectiveCamera(fovFor(WIDE / HIGH), WIDE / HIGH, 0.1, 90);
 const look = new THREE.Vector3();
 
 const EYE_ICON = '<svg viewBox="0 0 24 14" width="18" height="11" aria-hidden="true"><path d="M1 7C4 2 8 1 12 1s8 1 11 6c-3 5-7 6-11 6S4 12 1 7z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="7" r="3.2" fill="currentColor"/></svg>';
@@ -93,7 +97,7 @@ export function drawEyesOn(prev: Float64Array, alpha: number): void {
   // left of the minimap, its top level with it
   const mini = $('mini').getBoundingClientRect();
   const edge = mini.width ? mini.left : window.innerWidth;
-  const width = Math.min(WIDE, Math.max(120, edge - 16));
+  const width = Math.min(WIDE, Math.max(140, edge - 16));
   const height = Math.round((width * HIGH) / WIDE);
   const left = Math.max(8, edge - 8 - width);
   const top = mini.width ? mini.top : 56;
@@ -119,6 +123,7 @@ export function drawEyesOn(prev: Float64Array, alpha: number): void {
   camera.position.set(pose.x + fx * EYE.ahead, pose.floor + EYE.up, pose.z + fz * EYE.ahead);
   look.set(pose.x + fx * EYE.ahead2, pose.floor + EYE.up - EYE.drop, pose.z + fz * EYE.ahead2);
   camera.aspect = width / height;
+  camera.fov = fovFor(camera.aspect);
   camera.updateProjectionMatrix();
   camera.lookAt(look);
   scene.renderInset(camera, left, top, width, height);
