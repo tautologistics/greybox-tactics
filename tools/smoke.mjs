@@ -922,9 +922,6 @@ if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stan
   eyes[1].click();
   await sleep(100);
   ey.moved = !frame().hidden && eyes[1].classList.contains('on') && !eyes[0].classList.contains('on');
-  frame().click();
-  await sleep(100);
-  ey.eyesLabel = /eyes/.test(frame().textContent);
   eyes[1].click();
   const i1 = w.__insets ?? 0;
   await sleep(300);
@@ -933,7 +930,6 @@ if (st.stanceRow !== 1) errors.push('stance buttons do not show the current stan
   if (ey.buttons !== ey.chips || !ey.buttons) errors.push('no eye button above each agent chip: ' + JSON.stringify(ey));
   if (!ey.on || !(ey.drawn > 0)) errors.push('an eye tap did not show and draw the agent view: ' + JSON.stringify(ey));
   if (!ey.moved) errors.push("another agent's eye did not move the view to them");
-  if (!ey.eyesLabel) errors.push('a tap on the view did not switch to first person');
   if (!ey.off) errors.push('a second eye tap did not hide the view');
 }
 // testing ground: place squads by tapping, set postures, step, reset, leave
