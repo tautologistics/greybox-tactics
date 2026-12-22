@@ -257,4 +257,4 @@ follow-ups; more mission types.
 - Phase 3: real-time HUD, orders, stances, mission HUD to src/modes/realtime/client.
 
 ## Next after the engine/modes split (Chris, 2026-12-22)
-- Experiment, not a commitment: an eyes-on inset beside the minimap, "an eyes on view from an agent. So we could see them advancing, aiming their gun, seeing what they see, in another little like heads up display". A second camera at the selected agent's eyes rendered into a small viewport; easy to switch off.
+- Built 2026-12-22 (rules 7.14a; waiting on Chris trying it): an eyes-on inset beside the minimap, "an eyes on view from an agent. So we could see them advancing, aiming their gun, seeing what they see, in another little like heads up display". A second camera at the selected agent's eyes rendered into a small viewport; easy to switch off.

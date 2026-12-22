@@ -762,6 +762,14 @@ Why: "Minimap: turns with the camera (forward up, N on the rim); Settings switch
 
 Code: src/client/minimap.ts, src/client/settingsSheet.ts (sizeMinimap, showPlace), src/client/cameraControls.ts.
 
+## 7.14a Eyes on: one agent's view (an experiment)
+
+A small live view from one agent, left of the minimap with its top level with it, 230 by 144 px (narrower when the screen leaves less room, never under 120 px wide). Each squad chip has an eye button just above it: a tap shows that agent's view, a second tap hides it, and a tap on another agent's eye moves the view to that agent. Only one agent's view shows at a time. A tap on the view switches between over the shoulder (2.4 m behind, 0.55 m right and 1.9 m up, looking 9 m ahead: the agent advancing and aiming) and first person (eye height 1.62 m, looking 10 m ahead and a little down: what it sees); it starts over the shoulder. It looks where the gun points while the gun is up, else where the agent faces, and turns after it smoothly. The label names the agent, "(down)" once it is, and the view kind. It is the same scene drawn a second time into that box, with the shadows drawn for the main view (all **hard-coded**, src/client/eyesOn.ts). It plays the same in every game mode. If the agent leaves the city (a new city), the view closes.
+
+Why (2026-12-22): Chris, "a eyes on view from an agent. So we could see them advancing, aiming their gun, seeing what they see, in another little like heads up display ... I don't want to commit to it, but I think it'd be a really cool experiment to try out"; and for the control, "Perhaps a little above each agent icon at the bottom right. Clicking it once turns it on, clicking it second time turns it off. If it's on one, clicking another just turns it or flips it to the other one."
+
+Code: src/client/eyesOn.ts (eyeButton, drawEyesOn), src/client/scene.ts (renderInset), src/client/controls.ts (buildSquadChips).
+
 ## 7.15 Status buttons, badges, chips and toasts
 
 Top bar, right side, left to right:

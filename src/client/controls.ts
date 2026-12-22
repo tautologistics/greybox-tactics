@@ -8,6 +8,7 @@ import { selected, canvas, scene, SPACING_NAMES, rig, SPACINGS } from './stage.t
 import { orderAt, inMap, previewFor, orderMove, syncHoldBtn, stopSelected, takeCoverSelected, tacticSelected, toggleHold, armHoldPoint, setStance, setNerve, armDuty, armThrow, grenadesLeft, detonateCharges, lassoButton, lassosLeft, selectedHolder, selectionWalks, togglePace } from './orders.ts';
 import { game } from './state.ts';
 import { toast, jumpToAlert } from './status.ts';
+import { eyeButton } from './eyesOn.ts';
 import { agentList, toggleSelected, setSelection, withGroup, focusSelection, setSubgroup, subgroup, refreshSubgroups } from './selection.ts';
 import { AGENT_BUILDS } from '#theme/content/agents.ts';
 import { SUBGROUPS } from './groups.ts';
@@ -139,7 +140,10 @@ export function buildSquadChips(): void {
       setSubgroup([id], ((subgroup.get(id) ?? 0) + 1) % (SUBGROUPS + 1));
     });
     wrap.append(button, sg);
-    row.appendChild(wrap);
+    const column = document.createElement('span');
+    column.className = 'chipCol';
+    column.append(eyeButton(id), wrap);
+    row.appendChild(column);
   });
   const all = document.createElement('button');
   all.className = 'chip';

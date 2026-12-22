@@ -293,4 +293,23 @@ export class Scene {
   resize(width: number, height: number): void {
     this.renderer.setSize(width, height, false);
   }
+
+  /** Draw the scene again from `camera` into a box of the screen (CSS px from
+   *  the top left), over the main view; the shadows drawn for the main view are kept. */
+  renderInset(camera: THREE.Camera, left: number, top: number, width: number, height: number): void {
+    const renderer = this.renderer;
+    const size = renderer.getSize(this.insetSize);
+    const bottom = size.y - top - height;
+    const shadows = renderer.shadowMap.autoUpdate;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.setScissorTest(true);
+    renderer.setViewport(left, bottom, width, height);
+    renderer.setScissor(left, bottom, width, height);
+    renderer.render(this.scene, camera);
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, size.x, size.y);
+    renderer.shadowMap.autoUpdate = shadows;
+  }
+
+  private insetSize = new THREE.Vector2();
 }

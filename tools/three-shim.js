@@ -8,4 +8,9 @@ export class WebGLRenderer {
   setPixelRatio() {}
   setSize() {}
   render() { globalThis.__renders++; }
+  getSize(v) { return v.set(1024, 768); }
+  setViewport() {}
+  setScissor() {}
+  // an inset view (src/client/eyesOn.ts) is drawn inside a scissor box
+  setScissorTest(on) { if (on) globalThis.__insets = (globalThis.__insets ?? 0) + 1; }
 }

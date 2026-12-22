@@ -3,6 +3,7 @@
 // sounds, and refreshing the scene, minimap and HUD every frame.
 
 import { clientModeOf, modeTicking, syncClientMode } from './clientMode.ts';
+import { drawEyesOn } from './eyesOn.ts';
 import { scene, rig, sound, incidentsHeard, seenIncidents, carried, downSeen, selected, mini } from './stage.ts';
 import { refreshButtons, syncExitBtn } from './controls.ts';
 import { TICK_HZ, AGENT, HOSTILE, POLICE, DRIVEN, TICK_MS, step, unitById, CIVILIAN, CAR_AMBULANCE, CAR_FIRE, CAR_POLICE } from '../sim/index.ts';
@@ -249,6 +250,7 @@ export function runFrame(now: number): void {
   scene.syncThrowAim(game.prev, alpha, selected, game.throwArmed, aimAt && game.throwArmed ? throwPointAt(aimAt.x, aimAt.y) : null);
   scene.updateIncidents();
   scene.render(rig.camera, dt, now / 1000);
+  drawEyesOn(game.prev, alpha);
   drawOverlays(alpha);
   syncClientMode(game.world);
   updatePuck();
