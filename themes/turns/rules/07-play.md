@@ -838,6 +838,7 @@ In the bottom-right corner each group of related orders is one row up the side, 
 |---|---|---|
 | Move | Focus, Follow, Box, Route, ⏸ pt, Stop, Hold, Exit car | "Move", or the first of them that is on (Follow, Box, Route, ⏸ pt, Release while held), lit |
 | Tactics | Cover, Advance, Fall back, Flank | "Tactics" |
+| Plans | Take, Pin+flank, Break off, Overwatch (squad plans: arm one, then tap its spot; src/modes/realtime/rules/README.md) | "Plans", or the one waiting for its tap, lit |
 | Stance | Covert, Engage, Pursue | the selection's stance ("Stance" when it is mixed) |
 | Nerve | Cautious, Careful, Steady, Bold, Reckless | the selection's nerve ("Nerve" when mixed) |
 | Orders | Fire here, Guard, Patrol | "Orders", or the one waiting for its tap, lit |

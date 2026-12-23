@@ -5,7 +5,7 @@
 import { type Formation, unitById, FORMATIONS, slotOffsets } from '../sim/index.ts';
 import { $ } from './dom.ts';
 import { selected, canvas, scene, SPACING_NAMES, rig, SPACINGS } from './stage.ts';
-import { orderAt, inMap, previewFor, orderMove, syncHoldBtn, stopSelected, takeCoverSelected, tacticSelected, toggleHold, armHoldPoint, setStance, setNerve, armDuty, armThrow, grenadesLeft, detonateCharges, lassoButton, lassosLeft, selectedHolder, selectionWalks, togglePace } from './orders.ts';
+import { orderAt, inMap, previewFor, orderMove, syncHoldBtn, stopSelected, takeCoverSelected, tacticSelected, armPlan, toggleHold, armHoldPoint, setStance, setNerve, armDuty, armThrow, grenadesLeft, detonateCharges, lassoButton, lassosLeft, selectedHolder, selectionWalks, togglePace } from './orders.ts';
 import { game } from './state.ts';
 import { toast, jumpToAlert } from './status.ts';
 import { eyeButton } from './eyesOn.ts';
@@ -201,6 +201,7 @@ export function refreshButtons(): void {
   $('routeBtn').classList.toggle('on', game.routeArmed);
   $('holdPtBtn').classList.toggle('on', game.holdPtArmed);
   syncHoldBtn();
+  document.querySelectorAll<HTMLButtonElement>('#planRow [data-plan]').forEach((button) => button.classList.toggle('on', game.planArmed === Number(button.dataset.plan)));
   $('fireBtn').classList.toggle('on', game.dutyArmed === 1);
   $('guardBtn').classList.toggle('on', game.dutyArmed === 2);
   $('patrolBtn').classList.toggle('on', game.dutyArmed === 3);
@@ -306,6 +307,7 @@ export function setupControls(): void {
   $('stopBtn').addEventListener('click', stopSelected);
   $('coverBtn').addEventListener('click', takeCoverSelected);
   for (const button of document.querySelectorAll<HTMLButtonElement>('#tacticRow [data-tactic]')) button.addEventListener('click', () => tacticSelected(Number(button.dataset.tactic)));
+  for (const button of document.querySelectorAll<HTMLButtonElement>('#planRow [data-plan]')) button.addEventListener('click', () => armPlan(Number(button.dataset.plan)));
   $('holdBtn').addEventListener('click', toggleHold);
   $('holdPtBtn').addEventListener('click', armHoldPoint);
   $('exitBtn').addEventListener('click', exitSelected);

@@ -34,6 +34,7 @@ interface Group {
 const GROUPS: Group[] = [
   { rows: ['actRow'], name: 'Move', pick: 'button', keep: true },
   { rows: ['tacticRow'], name: 'Tactics', pick: 'button', keep: true },
+  { rows: ['planRow'], name: 'Plans', pick: '[data-plan]' },
   { rows: ['stanceRow'], name: 'Stance', pick: '[data-stance]', choice: true },
   { rows: ['nerveRow'], name: 'Nerve', pick: '[data-nerve]', choice: true },
   { rows: ['dutyRow'], name: 'Orders', pick: 'button' },

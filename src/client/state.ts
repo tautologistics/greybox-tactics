@@ -72,6 +72,8 @@ export const game = {
   lootDrops: [] as Drop[],
   /** Location order waiting for its tap (0 = none). */
   dutyArmed: 0 as number,
+  /** A squad plan waiting for its spot (orders.ts armPlan): 0 none, else the plan's kind. */
+  planArmed: 0 as number,
   /** A grenade waiting for its spot: 0 none, 1 frag, 2 smoke (the sim's kind + 1). */
   throwArmed: 0 as number,
   /** The shock lasso is armed: the next tap picks who to catch. */

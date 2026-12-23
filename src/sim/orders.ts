@@ -61,7 +61,15 @@ export function applyCommand(world: World, command: Command): void {
         unit.bound = 0;
         unit.bounds = 0;
         unit.tacticAt = world.tick;
+        unit.tacticGoalX = unit.tacticGoalY = -1;
       }
+    }
+  // and a squad plan (the player's own order, a tactic or take cover included,
+  // takes that unit out of it; a plan's own steps call tactics directly)
+  if (command.t === 'move' || command.t === 'attack' || command.t === 'pickup' || command.t === 'duty' || command.t === 'loot' || command.t === 'stop' || command.t === 'plant' || command.t === 'enter' || command.t === 'board' || command.t === 'perch' || command.t === 'cover')
+    for (const id of command.ids) {
+      const unit = unitById(world, id);
+      if (unit) unit.plan = 0;
     }
   switch (command.t) {
     case 'perch':

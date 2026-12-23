@@ -23,6 +23,7 @@ import { trainRiders } from '../../../sim/riding.ts';
 import { agentThink } from '../../../sim/squad.ts';
 import { sideTactics, tacticStep } from '../../../sim/tactics.ts';
 import { VISION_EVERY } from '../../../sim/tick.ts';
+import { planStep } from './plans.ts';
 import { AGENT, CIVILIAN, HOSTILE, POLICE, type Unit } from '../../../sim/unit.ts';
 import type { World } from '../../../sim/worldState.ts';
 
@@ -54,6 +55,7 @@ export function realtimeStep(world: World): void {
   lassoStep(world);
   sideTactics(world);
   tacticStep(world);
+  planStep(world);
   paceToArriveTogether(world);
   setRams(world);
   stepVehicles(world);

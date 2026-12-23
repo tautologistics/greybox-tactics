@@ -1386,3 +1386,17 @@ runs much worse).
 - Balance on 16 seeds (cone 360 vs 160): 4 agents vs 1 squad 16/16 both; vs 2 squads 13/16 to 10/16; 2 agents vs 1 squad 2/16 to 1/16. Inside the bands. Test set-ups that put an enemy beside or behind an agent now turn the agent to face it.
 - Later (ideas.md): recognition falling off toward the edge, and augmented vision as upgrades through viewOf.
 - 2026-12-22 (Chris): "The fpv window should be resizable and draggable." Drag the view to move it, drag its corner grip to size it (min 140 x 70), double tap to put it back; kept in localStorage graybox-tactics.eyesOn.v1 and fitted to the screen each frame. The view now takes taps (they no longer pass through to the map). 120 degrees across at any shape.
+
+## 2026-12-23 Squad plans: macros on top of the tactics
+Chris chose higher-level orders layered on the existing controls, "either or
+both". Four plans, each with a spot: take position (advance by halves toward
+it, then guard), pin and flank (half Fire here on it, half flank round it),
+break contact (fall back by halves toward a rally spot, then cover), overwatch
+(cover round the spot, holding). Built only from the tactics and location
+orders, so there is one way anyone moves under fire. Tactics gained a goal
+spot (Unit.tacticGoalX/Y): pulled toward it (advance, fall back) or weighed as
+an enemy (cover, flank). Plans are real-time mode code (src/modes/realtime/sim/plans.ts),
+state in world.modeData, sent as the mode's command; Unit.plan marks members,
+and any player order on foot clears it (orders.ts), so direct control always
+wins for that agent.
+

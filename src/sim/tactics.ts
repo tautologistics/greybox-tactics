@@ -9,7 +9,7 @@
 // cover. Agents get them as orders; gangs and police choose them for
 // themselves (sideTactics) from how the fight is going and their nerve.
 
-import { SIDE_TACTICS, TACTICS, TAKE_COVER } from '#theme/content/combat.ts';
+import { SIDE_TACTICS, SQUAD_PLANS, TACTICS, TAKE_COVER } from '#theme/content/combat.ts';
 import type { CoverCmd } from './commands.ts';
 import { coverAgainst } from './cover.ts';
 import { fireLine, isEnemy } from './lineOfFire.ts';
@@ -37,12 +37,17 @@ interface Profile {
   keepOff: number;
   flank: number;
   bare: number;
+  /** Score for each tile nearer the tactic's goal (Unit.tacticGoalX/Y), when it has one. */
+  goal: number;
 }
+
+/** Where an enemy is, or a spot weighed as though one stood there (a plan's spot). */
+type Threat = Pick<Unit, 'x' | 'y' | 'layer'>;
 
 /** Take cover's weights: nearest, heavily away from danger (TAKE_COVER). */
 function coverProfile(): Profile {
   const c = TAKE_COVER;
-  return { reach: c.reach, perTile: c.perTile, cover: c.cover, exposed: c.exposed, shot: c.shot, nearer: -c.closer, further: c.away, keepOff: c.keepOff, flank: 0, bare: 0 };
+  return { reach: c.reach, perTile: c.perTile, cover: c.cover, exposed: c.exposed, shot: c.shot, nearer: -c.closer, further: c.away, keepOff: c.keepOff, flank: 0, bare: 0, goal: 0 };
 }
 
 function profileOf(tactic: number): Profile {
@@ -50,6 +55,19 @@ function profileOf(tactic: number): Profile {
   if (tactic === TACTIC_FALL_BACK) return TACTICS.fallBack;
   if (tactic === TACTIC_FLANK) return TACTICS.flank;
   return coverProfile();
+}
+
+/** The tactic's goal is pulled toward (advance, fall back) rather than weighed as an enemy (take cover, flank). */
+const pulled = (tactic: number): boolean => tactic === TACTIC_ADVANCE || tactic === TACTIC_FALL_BACK;
+
+/** The unit's tactic has a goal spot. */
+const hasGoal = (unit: Unit): boolean => unit.tacticGoalX >= 0;
+
+/** The enemies to weigh a spot against: those known, and a goal weighed as an enemy (take cover round a spot, flank it). */
+function threatsFor(world: World, unit: Unit, tactic: number): Threat[] {
+  const known: Threat[] = knownThreats(world, unit);
+  if (hasGoal(unit) && !pulled(tactic)) known.push({ x: unit.tacticGoalX, y: unit.tacticGoalY, layer: 0 });
+  return known;
 }
 
 /** Directions used to rate a spot when no enemy is known: the eight around it, far off. */
@@ -105,7 +123,7 @@ function squadFights(world: World, unit: Unit, other: Unit): boolean {
 
 /** Whether tile (x, y) is closer than keepOff to a weighed enemy, and closer to it than the unit
  *  is now: such a spot is never picked, so nobody runs up beside an enemy. */
-function besideThreat(unit: Unit, x: number, y: number, threats: Unit[], keepOff: number): boolean {
+function besideThreat(unit: Unit, x: number, y: number, threats: Threat[], keepOff: number): boolean {
   const cx = tileCenter(x);
   const cy = tileCenter(y);
   for (const threat of threats) {
@@ -121,10 +139,12 @@ function besideThreat(unit: Unit, x: number, y: number, threats: Unit[], keepOff
  * threats it is, plus for a flank how far round their side it comes and how
  * open they are to it. `cx, cy` is the middle of the group (mm), for the flank.
  */
-function rateSpot(world: World, unit: Unit, x: number, y: number, threats: Unit[], range: number, p: Profile, gx: number, gy: number): number {
+function rateSpot(world: World, unit: Unit, x: number, y: number, threats: Threat[], range: number, p: Profile, gx: number, gy: number, pull: boolean): number {
   const map = world.map;
   const walk = Math.max(Math.abs(x - tileOf(unit.x)), Math.abs(y - tileOf(unit.y)));
   let score = -walk * p.perTile;
+  // sent toward a spot: each tile nearer it than the unit is now
+  if (pull && hasGoal(unit)) score += Math.trunc(((dist(unit.x, unit.y, unit.tacticGoalX, unit.tacticGoalY) - dist(tileCenter(x), tileCenter(y), unit.tacticGoalX, unit.tacticGoalY)) * p.goal) / TILE);
   if (threats.length === 0) {
     // nobody known yet: the spot with the most sides shielded
     for (const [dx, dy] of AROUND) score += coverAgainst(map, x, y, x + dx * 8, y + dy * 8) * p.cover;
@@ -190,11 +210,12 @@ function middleOf(units: Unit[]): [number, number] {
  * Send one unit to the best free spot under `profile`; returns the tile it
  * took (where it stands, if that is best), or null if it found none.
  */
-function sendToSpot(world: World, unit: Unit, ids: Set<number>, claimed: number[][], profile: Profile, gx: number, gy: number): number[] | null {
+function sendToSpot(world: World, unit: Unit, ids: Set<number>, claimed: number[][], profile: Profile, gx: number, gy: number, tactic: number): number[] | null {
   const map = world.map;
   const ux = tileOf(unit.x);
   const uy = tileOf(unit.y);
-  const threats = knownThreats(world, unit);
+  const threats = threatsFor(world, unit, tactic);
+  const pull = pulled(tactic);
   const range = longestReach(unit);
   const spots: { x: number; y: number; score: number }[] = [];
   for (let dy = -profile.reach; dy <= profile.reach; dy++) {
@@ -205,7 +226,7 @@ function sendToSpot(world: World, unit: Unit, ids: Set<number>, claimed: number[
       if (claimed.some(([cx, cy]) => Math.max(Math.abs(cx - x), Math.abs(cy - y)) < TAKE_COVER.apart)) continue;
       if (heldByOther(world, ids, tileCenter(x), tileCenter(y))) continue;
       if (besideThreat(unit, x, y, threats, profile.keepOff)) continue;
-      spots.push({ x, y, score: rateSpot(world, unit, x, y, threats, range, profile, gx, gy) });
+      spots.push({ x, y, score: rateSpot(world, unit, x, y, threats, range, profile, gx, gy, pull) });
     }
   }
   // best first; ties go to the nearer tile, then to the lower row and column
@@ -253,11 +274,11 @@ function canMove(unit: Unit | undefined): unit is Unit {
 
 /** Send each of `movers` in turn (lowest id first) to its best spot, keeping clear of
  *  `claimed` and of each other; returns how many set off. */
-function moveHalf(world: World, movers: Unit[], ids: Set<number>, claimed: number[][], profile: Profile, gx: number, gy: number): number {
+function moveHalf(world: World, movers: Unit[], ids: Set<number>, claimed: number[][], profile: Profile, gx: number, gy: number, tactic: number): number {
   let went = 0;
   for (const unit of movers) {
     const before = [tileOf(unit.x), tileOf(unit.y)];
-    const took = sendToSpot(world, unit, ids, claimed, profile, gx, gy);
+    const took = sendToSpot(world, unit, ids, claimed, profile, gx, gy, tactic);
     if (!took) continue;
     claimed.push(took);
     if (took[0] !== before[0] || took[1] !== before[1]) went++;
@@ -271,7 +292,7 @@ function moveHalf(world: World, movers: Unit[], ids: Set<number>, claimed: numbe
  * every other unit (by id) now, the rest covering them; a flank sends every
  * other unit round while the rest take cover.
  */
-export function applyTactic(world: World, ids: number[], tactic: number): void {
+export function applyTactic(world: World, ids: number[], tactic: number, goal?: [number, number]): void {
   const group = [...ids].sort((a, b) => a - b).map((id) => unitById(world, id)).filter(canMove);
   if (!group.length) return;
   const set = new Set(group.map((u) => u.id));
@@ -281,9 +302,12 @@ export function applyTactic(world: World, ids: number[], tactic: number): void {
     unit.tactic = 0;
     unit.bound = 0;
     unit.bounds = 0;
+    // a goal spot (a squad plan's): toward it, or round it as though an enemy stood there
+    [unit.tacticGoalX, unit.tacticGoalY] = goal ?? [-1, -1];
   }
   if (!tactic) {
-    moveHalf(world, group, set, claimed, coverProfile(), gx, gy);
+    moveHalf(world, group, set, claimed, coverProfile(), gx, gy, 0);
+    for (const unit of group) unit.tacticGoalX = unit.tacticGoalY = -1;
     return;
   }
   const movers: Unit[] = [];
@@ -298,9 +322,9 @@ export function applyTactic(world: World, ids: number[], tactic: number): void {
   for (const unit of cover) claimed.push([tileOf(unit.x), tileOf(unit.y)]);
   if (tactic === TACTIC_FLANK) {
     claimed.length = 0;
-    moveHalf(world, cover, set, claimed, coverProfile(), gx, gy);
+    moveHalf(world, cover, set, claimed, coverProfile(), gx, gy, 0);
   }
-  moveHalf(world, movers, set, claimed, profileOf(tactic), gx, gy);
+  moveHalf(world, movers, set, claimed, profileOf(tactic), gx, gy, tactic);
   for (const unit of movers) unit.bounds = 1;
 }
 
@@ -321,12 +345,20 @@ function endTactic(world: World, group: Unit[]): void {
     unit.bound = 0;
     unit.bounds = 0;
     unit.tacticAt = world.tick;
+    unit.tacticGoalX = unit.tacticGoalY = -1;
   }
+}
+
+/** Everyone in the group is within SQUAD_PLANS.near tiles of the goal. */
+export function atGoal(group: Unit[], x: number, y: number): boolean {
+  return group.every((u) => dist(u.x, u.y, x, y) <= SQUAD_PLANS.near * TILE);
 }
 
 /** The tactic has done its job (or run its course). */
 function tacticDone(world: World, group: Unit[], tactic: number): boolean {
   const most = Math.max(...group.map((u) => u.bounds));
+  // toward a spot: there, or as far as it goes
+  if (pulled(tactic) && hasGoal(group[0])) return most >= SQUAD_PLANS.bounds || atGoal(group, group[0].tacticGoalX, group[0].tacticGoalY);
   if (tactic === TACTIC_FLANK) return most >= TACTICS.flank.bounds;
   const profile = tactic === TACTIC_ADVANCE ? TACTICS.advance : TACTICS.fallBack;
   if (most >= profile.bounds) return true;
@@ -379,7 +411,7 @@ export function tacticStep(world: World): void {
     const next = group.filter((u) => u.bound === 0);
     const claimed = group.filter((u) => u.bound === 1).map((u) => [tileOf(u.x), tileOf(u.y)]);
     const [gx, gy] = middleOf(group);
-    const went = moveHalf(world, next, new Set(group.map((u) => u.id)), claimed, profileOf(tactic), gx, gy);
+    const went = moveHalf(world, next, new Set(group.map((u) => u.id)), claimed, profileOf(tactic), gx, gy, tactic);
     for (const unit of next) unit.bounds++;
     // nowhere better for anyone to go: it has gone as far as it can
     if (!went && group.every((u) => !u.moving)) endTactic(world, group);

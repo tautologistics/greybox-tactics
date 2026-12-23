@@ -14,7 +14,7 @@ import { setSubgroup, pickGroup, agentList, setSelection, toggleSelected, withGr
 import { toast, jumpToAlert, makeEvent } from './status.ts';
 import type { Formation } from '../sim/index.ts';
 import { refreshButtons, setPaused, setSpeed, setRoute } from './controls.ts';
-import { toggleHold, stopSelected, takeCoverSelected, tacticSelected, setStance, armDuty, armHoldPoint, armThrow, detonateCharges, togglePace, lassoButton } from './orders.ts';
+import { toggleHold, stopSelected, takeCoverSelected, tacticSelected, setStance, armDuty, armPlan, armHoldPoint, armThrow, detonateCharges, togglePace, lassoButton } from './orders.ts';
 import { exitSelected } from './boarding.ts';
 import { STANCES } from '#theme/content/combat.ts';
 import { EVENT_KINDS } from '#theme/content/events.ts';
@@ -231,6 +231,7 @@ export function setupKeyboard(): void {
           syncRange();
         } else if (game.holdPtArmed) armHoldPoint();
         else if (game.dutyArmed) armDuty(game.dutyArmed);
+        else if (game.planArmed) armPlan(game.planArmed);
         else if (game.throwArmed) armThrow(game.throwArmed);
         else if (game.lassoArmed) lassoButton();
         else if (game.mode === 'facing') {

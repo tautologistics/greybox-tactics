@@ -202,8 +202,8 @@ export function tapAt(x: number, y: number, add: boolean, radius: number): void 
     if (loot.length) openLoot(loot);
     return;
   }
-  if (!settings.leftMove && !add && !game.routeArmed && !game.dutyArmed && !game.throwArmed && !game.lassoArmed) return;
-  if (!add && !game.routeArmed && !game.dutyArmed && !game.throwArmed && !game.lassoArmed && boardTap(x, y)) return;
+  if (!settings.leftMove && !add && !game.routeArmed && !game.dutyArmed && !game.planArmed && !game.throwArmed && !game.lassoArmed) return;
+  if (!add && !game.routeArmed && !game.dutyArmed && !game.planArmed && !game.throwArmed && !game.lassoArmed && boardTap(x, y)) return;
   if (!add && !game.routeArmed && !game.lassoArmed && orderPerchAt(x, y)) return;
   const ground = orderAt(x, y);
   if (ground) orderMove(ground.x, ground.z, undefined, wantQueue(add));
@@ -315,7 +315,7 @@ export function finishPointer(event: PointerEvent, cancelled: boolean): void {
           tapAt(pointer.x, pointer.y, true, PICK_PX.mouse);
           break;
         }
-        if (!event.shiftKey && !game.routeArmed && !game.dutyArmed && !game.throwArmed && boardTap(pointer.x, pointer.y)) break;
+        if (!event.shiftKey && !game.routeArmed && !game.dutyArmed && !game.planArmed && !game.throwArmed && boardTap(pointer.x, pointer.y)) break;
         if (!event.shiftKey && !game.routeArmed && orderPerchAt(pointer.x, pointer.y)) break;
         const ground = orderAt(pointer.x, pointer.y);
         if (ground) orderMove(ground.x, ground.z, undefined, wantQueue(event.shiftKey));

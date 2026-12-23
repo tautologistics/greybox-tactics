@@ -192,6 +192,9 @@ export function hashWorld(world: World): string {
     hasher.int(unit.bound);
     hasher.int(unit.bounds);
     hasher.int(unit.tacticAt);
+    hasher.int(unit.tacticGoalX);
+    hasher.int(unit.tacticGoalY);
+    hasher.int(unit.plan);
     hasher.int(unit.wanted);
     hasher.int(unit.fired);
     hasher.int(unit.layer);
@@ -517,6 +520,9 @@ export function restore(snapshot: Snapshot): World {
       bound: other.bound ?? 0,
       bounds: other.bounds ?? 0,
       tacticAt: other.tacticAt ?? -1,
+      tacticGoalX: other.tacticGoalX ?? -1,
+      tacticGoalY: other.tacticGoalY ?? -1,
+      plan: other.plan ?? 0,
       busyTick: other.busyTick ?? -1000,
       wanted: other.wanted ?? -1,
       fired: other.fired ?? other.wanted ?? -1,

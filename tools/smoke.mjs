@@ -249,7 +249,7 @@ key('p', 'KeyP');
   stance?.querySelector('[data-stance="1"]').click();
   await sleep(200);
   const og = { groups: groups.length, opened, closed: !stance?.classList.contains('open'), label: sum?.textContent };
-  if (og.groups !== 7 || !og.opened || !og.closed || og.label !== 'Engage') errors.push('order groups: ' + JSON.stringify(og));
+  if (og.groups !== 8 || !og.opened || !og.closed || og.label !== 'Engage') errors.push('order groups: ' + JSON.stringify(og));
   console.log(JSON.stringify({ orderGroups: og }));
 }
 // all buttons
@@ -476,6 +476,20 @@ st.stanceRow = w.document.querySelectorAll('[data-stance].on').length;
   const coverCmd = gw.log[gw.log.length - 1];
   if (coverCmd.t !== 'cover' || !coverCmd.ids.length) errors.push('the Cover button did not send a take-cover order: ' + coverCmd.t);
   w.document.getElementById('stopBtn').click();
+  // a squad plan: arm it, then tap its spot; it is sent as the mode's command and disarms
+  {
+    const planBtn = w.document.querySelector('#planRow [data-plan="1"]');
+    planBtn.click();
+    const armed = planBtn.classList.contains('on');
+    const [gx, gy] = openNear(600, 600);
+    ptr('pointerdown', canvas, gx, gy, { id: 45 });
+    ptr('pointerup', canvas, gx, gy, { id: 45 });
+    await sleep(300);
+    const pc = gw.log[gw.log.length - 1];
+    st.plan = { armed, t: pc.t, act: pc.act, kind: pc.id, ids: pc.ids?.length, off: !planBtn.classList.contains('on') };
+    if (!armed || pc.t !== 'mode' || pc.act !== 'plan' || pc.id !== 1 || !pc.ids?.length || !st.plan.off) errors.push('the Take plan did not arm and send for a tapped spot: ' + JSON.stringify(st.plan));
+    w.document.getElementById('stopBtn').click();
+  }
   // first contact pauses: an enemy steps into sight beside an agent
   const sc = w.document.getElementById('sContact');
   sc.value = 'pause';

@@ -254,6 +254,7 @@ export function armDuty(duty: number): void {
   }
   game.dutyArmed = game.dutyArmed === duty ? 0 : duty;
   if (game.dutyArmed) {
+    game.planArmed = 0;
     game.throwArmed = 0;
     game.lassoArmed = false;
     game.boxArmed = false;
@@ -267,6 +268,54 @@ export function armDuty(duty: number): void {
     'Patrol: tap the centre, or press there and drag out the ring',
   ];
   toast(game.dutyArmed ? hint[game.dutyArmed] : `${DUTY_NAMES[duty]} cancelled`);
+}
+
+/**
+ * Squad plans (the real-time mode's plans.ts): higher orders for the selected
+ * agents, each given with a spot, sent as the mode's own command. By kind:
+ * take a position, pin and flank, break contact, overwatch.
+ */
+export const PLAN_NAMES = ['', 'Take position', 'Pin and flank', 'Break contact', 'Overwatch'];
+const PLAN_HINTS = [
+  '',
+  'Take position: tap the spot to take. Half move up cover to cover while the rest cover them, then they guard it',
+  'Pin and flank: tap the enemy or spot. Half fire on it to keep heads down while the rest go round its side',
+  'Break contact: tap where to rally. They pull back by halves, covering each other, and take cover there',
+  'Overwatch: tap the spot to watch. Each takes nearby cover with a line on it and holds',
+];
+const PLAN_SENT = ['', 'Taking position by halves', 'Pinning and flanking', 'Breaking contact by halves', 'Overwatch'];
+
+/** Arm a squad plan (a second press of the same one disarms it); the next tap on the map gives its spot. */
+export function armPlan(kind: number): void {
+  if (!selected.size) {
+    toast('Select agents first');
+    return;
+  }
+  game.planArmed = game.planArmed === kind ? 0 : kind;
+  if (game.planArmed) {
+    game.dutyArmed = 0;
+    game.throwArmed = 0;
+    game.lassoArmed = false;
+    game.boxArmed = false;
+    if (game.routeArmed) setRoute(false);
+  }
+  refreshButtons();
+  toast(game.planArmed ? PLAN_HINTS[kind] : `${PLAN_NAMES[kind]} cancelled`);
+}
+
+/** Give the armed plan its spot (x, z metres; a tapped enemy's own spot). */
+export function givePlan(x: number, z: number): void {
+  const kind = game.planArmed;
+  game.planArmed = 0;
+  refreshButtons();
+  const hostile = hostileNear(x, z);
+  const target = hostile !== null ? unitById(game.world, hostile) : undefined;
+  const px = target ? target.x : Math.round(x * 1000);
+  const py = target ? target.y : Math.round(z * 1000);
+  const ids = [...selected].sort((a, b) => a - b);
+  issue(game.world, { t: 'mode', act: 'plan', id: kind, ids, x: px, y: py });
+  scene.flashMarker(mm(px), mm(py));
+  toast(`${PLAN_SENT[kind]}${game.paused ? ' (paused: press ▶ to carry on)' : ''}`);
 }
 
 export function giveDuty(x: number, z: number, radius = 0): void {
@@ -371,6 +420,7 @@ export function armThrow(kind: number): void {
   }
   game.throwArmed = game.throwArmed === kind ? 0 : kind;
   if (game.throwArmed) {
+    game.planArmed = 0;
     game.dutyArmed = 0;
     game.lassoArmed = false;
     game.boxArmed = false;
@@ -559,6 +609,7 @@ export function lassoButton(): void {
   }
   game.lassoArmed = !game.lassoArmed;
   if (game.lassoArmed) {
+    game.planArmed = 0;
     game.throwArmed = 0;
     game.dutyArmed = 0;
     game.boxArmed = false;
@@ -602,6 +653,7 @@ export function orderMove(x: number, z: number, facing?: [number, number], queue
   if (clientModeOf(game.world).tap?.(x, z)) return;
   if (game.lassoArmed) return giveLasso(x, z);
   if (game.throwArmed) return giveThrow(x, z);
+  if (game.planArmed) return givePlan(x, z);
   if (game.dutyArmed) return giveDuty(x, z);
   if (!facing && !queue) {
     const car = carAt(x, z);

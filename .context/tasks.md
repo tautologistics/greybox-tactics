@@ -239,7 +239,7 @@ follow-ups; more mission types.
 
 ## Next five, in order (Chris, 2026-12-21: "Let's take them in order")
 1. Mission kinds. Done 2026-12-21: eliminate, escort, rescue, sabotage (a vehicle); 2026-12-22: sabotage of a device or a building (fixtures). Subdue and extract with the shock lasso done 2026-12-22 (decisions.md). Item 1 complete; next the turn-based side branch, then item 2.
-2. Squad tactics as macros: settle direct control vs higher-level orders (see Squad tactics above).
+2. Squad tactics as macros: settle direct control vs higher-level orders (see Squad tactics above). Chris 2026-12-23: macros on top of the existing controls, either or both. First cut done 2026-12-23: four squad plans (src/modes/realtime/sim/plans.ts). Open: tuning after Chris plays; plans for gangs and police; drawing a plan's spot and halves on the map.
 3. Saved camera views (see Saved views below).
 4. Police escalation: more squads and heavier weapons the longer the squad stays wanted.
 5. Animation polish: the wall-stair leg fold and the mid-swing start (see Walking down building flights). Done 2026-12-23 (Chris: "Let's fix #3 and then go for the macros"); next squad tactics as macros.

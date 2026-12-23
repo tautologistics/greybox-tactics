@@ -292,3 +292,4 @@
 - 2026-12-22 Agent view scans mostly down at the street with a glance up at roofs every 9 s; a hit's tracer ends at the chest the gun aims at; test that a roof agent's gun points down at its target (Chris).
 - 2026-12-22 Fire here: the gun, the agent view and the tracers aim at the spot (they stayed level when no one was targeted); no glances up with the gun up (Chris, from a recording).
 - 2026-12-23 Standing legs fold far less (wall stair 0.68 s to 0.05, fire escape 1.07 to 0.6); setting off mid-swing no longer jumps the foot (Chris: "Let's fix #3").
+- 2026-12-23 Squad plans (macros): Take position, Pin and flank, Break contact, Overwatch; a Plans row of buttons, arm then tap a spot (Chris).

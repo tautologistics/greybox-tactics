@@ -225,6 +225,15 @@ export interface Unit {
   bound: number;
   bounds: number;
   tacticAt: number;
+  /** Where a tactic heads for (mm), -1 -1 for none: advance or fall back toward
+   *  it as well as by the enemies known, a flank or take cover round it as
+   *  though an enemy stood there (tactics.ts; set by a squad plan). */
+  tacticGoalX: number;
+  tacticGoalY: number;
+  /** The squad plan it is carrying out with others (the game mode's, e.g. the
+   *  real-time mode's plans.ts), 0 none. Any order of the player's own on
+   *  foot calls it off for this unit (orders.ts). */
+  plan: number;
   /** Weapons carried (indexes into WEAPONS); `weapon` is the one in hand. */
   inv: number[];
   /** Agents: dropped weapon ordered to fetch (0 = none). */

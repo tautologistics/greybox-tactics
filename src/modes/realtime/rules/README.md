@@ -37,7 +37,7 @@ order; then the engine advances the tick number.
 10. **Each living police officer thinks** (not a captive). This walks a copy of the list, because a police squad can leave the map during the loop.
 11. **Each living agent thinks**, in unit list order.
 12. **The lasso** (lassoStep): agents going after someone with the lasso, and captives pulled along; after the agents' own orders, so a lasso order outlasts the tick it was given in.
-13. **Side tactics and tactic steps** (sideTactics, tacticStep).
+13. **Side tactics, tactic steps and squad plans** (sideTactics, tacticStep, planStep; Squad plans below).
 14. **Arrive-together pacing**: each member of an arrive-together order re-paces to hit the group's target tick.
 15. **Run-over permissions** (setRams): each driven car learns who its driver's stance lets it run over.
 16. **Vehicles move** (stepVehicles).
@@ -78,6 +78,51 @@ The mode's behaviour is the rules book's, chapter by chapter
   real-time HUD.
 As phase 2 moves each part into src/modes/realtime, its rules move here or are
 pointed to from here.
+
+## Squad plans
+Higher orders for the selected agents, each given with a spot, built from the
+squad tactics (rules book chapter 3, Squad tactics) and the location orders
+(chapter 2), so they sit on top of the direct controls and either or both can
+be used (src/modes/realtime/sim/plans.ts; the Plans row of the order groups, rules book chapter 7).
+Arm one (its button), then tap its spot; tapping an enemy gives its spot. Sent
+as this mode's command (t 'mode', act 'plan', id the plan's kind, ids the
+agents, x y the spot), so it replays.
+
+- **Take position**: the agents advance by halves toward the spot (an advance
+  toward a spot, chapter 3 step 6), cover to cover, the half that stays
+  covering the half that moves. When the bounding stops short, it is started
+  again, up to 3 times in all; then they guard the spot (Guard, ring
+  `SQUAD_PLANS.ring` 6 m), the first holding it and the rest round it, which
+  also walks in any still short of it.
+- **Pin and flank**: every other agent (by id: the 2nd, 4th, ...; one alone)
+  goes round the spot's side (a flank round the spot, chapter 3 step 6) while
+  the rest put Fire here on it (its usual 3 m zone), keeping heads down. Once
+  the flankers have made their move (or fallen) the pinning half stops firing
+  on the spot, and everyone fights as their stance says.
+- **Break contact**: the agents fall back by halves toward the spot (a fall
+  back toward a spot), covering each other; started again up to 3 times if
+  short; then they take cover where they are.
+- **Overwatch**: at once, each takes cover round the spot as though an enemy
+  stood there (a covered spot with a line on it), faces it and holds there.
+
+A plan is looked at every `SQUAD_PLANS.every` (5) ticks and takes its next
+step once its last is done. Any order of the player's own on foot to one of
+its agents (move, attack, pickup, location order, loot, stop, plant, enter,
+board, perch, take cover or a tactic) takes that agent out of it; the rest
+carry on. A new plan takes its agents out of any other. Members who die drop
+out; a plan with nobody left ends. The plans are this mode's state
+(world.modeData: plans and the next plan's number), saved with the world and
+in its hash. Agents on a roof or walkway, or in a car, are left out of the
+tactics, so a plan's bounding passes them by and its last step (guard, take
+cover) still reaches them. (**fixed** `SQUAD_PLANS` near 3 tiles, bounds 24,
+every 5 ticks, ring 6000 mm, combat.ts.)
+
+Why (2026-12-23): Chris had asked (2026-12-19) "whether it's more just
+straight interact, like straight controls, and the person playing is
+responsible for all tactics directly, or if it might be more fun or
+interesting to operate optionally at higher levels, almost like macros"; on
+2026-12-23 he chose the macros as "a set interactions/UX on top of the
+existing basic behaviors and gives the option of using either or both".
 
 ## On screen
 - The clock always runs, at the chosen speed; contact may pause or slow it

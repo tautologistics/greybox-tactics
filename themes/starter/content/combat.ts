@@ -695,11 +695,14 @@ export const TAKE_COVER = {
  * once they are there. Chris (2026-12-19): "cover, advance, retreat and flank,
  * with aggressiveness levels", and police, enemy agents and gangs "will need to
  * operate on their own and decide when to take different strategies".
+ * Sent toward a spot (a squad plan), an advance or fall back also scores
+ * `goal` a tile nearer that spot, and goes on until everyone is within
+ * SQUAD_PLANS.near tiles of it (at most SQUAD_PLANS.bounds moves) instead.
  */
 export const TACTICS = {
-  advance: { reach: 8, perTile: 6, cover: 100, exposed: 120, shot: 120, nearer: 40, further: -60, keepOff: 4, flank: 0, bare: 0, bounds: 6, clearAt: 0 },
-  fallBack: { reach: 10, perTile: 4, cover: 100, exposed: 200, shot: 30, nearer: -200, further: 40, keepOff: 0, flank: 0, bare: 0, bounds: 4, clearAt: 30 },
-  flank: { reach: 12, perTile: 6, cover: 60, exposed: 80, shot: 100, nearer: -10, further: -20, keepOff: 4, flank: 300, bare: 150, bounds: 1, clearAt: 0 },
+  advance: { reach: 8, perTile: 6, cover: 100, exposed: 120, shot: 120, nearer: 40, further: -60, keepOff: 4, flank: 0, bare: 0, bounds: 6, clearAt: 0, goal: 60 },
+  fallBack: { reach: 10, perTile: 4, cover: 100, exposed: 200, shot: 30, nearer: -200, further: 40, keepOff: 0, flank: 0, bare: 0, bounds: 4, clearAt: 30, goal: 60 },
+  flank: { reach: 12, perTile: 6, cover: 60, exposed: 80, shot: 100, nearer: -10, further: -20, keepOff: 4, flank: 300, bare: 150, bounds: 1, clearAt: 0, goal: 0 },
 };
 
 /**
@@ -711,6 +714,17 @@ export const TACTICS = {
  * mostly have cover from it; else advance with nerve `advanceNerve` or more
  * when it stands at least `outnumberPct` % of the agents it knows.
  */
+/**
+ * Squad plans (the real-time mode's plans.ts, rules 3, Squad plans): higher
+ * orders built from the tactics above, given to the selected agents with a
+ * spot. A plan's group has arrived once everyone is within `near` tiles of
+ * its spot; a bounding move toward it makes at most `bounds` moves. The
+ * group's plan is looked at every `every` ticks. Holding a spot it guards a
+ * ring of `ring` mm. Chris (2026-12-23): "a set of interactions/UX on top of
+ * the existing basic behaviors and gives the option of using either or both".
+ */
+export const SQUAD_PLANS = { near: 3, bounds: 24, every: 5, ring: 6000 };
+
 export const SIDE_TACTICS = { every: 40, rest: 400, lossPct: 50, holdNerve: 60, flankFrom: 3, flankNerve: 50, advanceNerve: 60, outnumberPct: 150 };
 
 /** How far (tiles) an agent in Pursue stance bounds forward at a time, cover to cover. */

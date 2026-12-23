@@ -5,10 +5,17 @@
 // (.context/engine-modes-split.md, phase 2 lifts the rest out).
 
 import type { GameMode } from '../../../sim/mode.ts';
+import { hashPlans, planCommand, realtimeState } from './plans.ts';
 import { realtimeStep } from './step.ts';
 
 export const REALTIME: GameMode = {
   id: 'realtime',
-  start() {},
+  start(world) {
+    world.modeData = null;
+    realtimeState(world);
+  },
   step: realtimeStep,
+  // squad plans (plans.ts)
+  command: planCommand,
+  hash: hashPlans,
 };

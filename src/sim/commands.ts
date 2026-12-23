@@ -257,6 +257,8 @@ export interface ModeCmd {
   tick?: number;
   act: string;
   id: number;
+  /** A group the command is for (a squad plan: act 'plan', `id` the plan's kind). */
+  ids?: number[];
   x?: number;
   y?: number;
   target?: number;
