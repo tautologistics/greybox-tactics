@@ -7,8 +7,8 @@
 
 ## Walking down building flights (2026-12-20)
 - Done 2026-12-20: feet stand on each tread's two drawn half steps (height.ts flightTreadY), for anyone on the flight or its foot whatever level the unit is on; a figure put down stands its feet on the floor; standing feet don't slide over a step's edge.
-- Still open: coming down a wall stair at 2 m/s the leg behind folds 1 to 9 cm under 0.45 m hip to ankle at most steps (0.68 s on the audit's wall stair). The public stair at the same pace doesn't; not yet found why.
-- Still open: setting off from standing with the cycle part way through a swing, that foot is drawn most of the way through its swing at once (a 0.7 m jump turning round on the wall stair). Tried rewinding the cycle and drawing the swing from where it started: both made legs short elsewhere (city run, lab); reverted.
+- Done 2026-12-23: the leg behind no longer folds coming down a wall stair (walker carries the hips on over the lower foot; standing legs never drawn folded after the spring). Wall stair 0.68 s to 0.05 s; fire escape still folds about 0.6 s (was 1.07).
+- Done 2026-12-23: setting off mid-swing, the foot swings from where it stood over what is left of the swing (Foot.swingFrom), only when the figure stood still the frame before (applied to every swing it hurt steady gaits, as the earlier rewind tries did). Left: a slow first step can still go two treads up (0.6 m), the hips rising 7 m/s as it lands.
 
 ## Squad tactics (Chris, 2026-12-19, "at some point, let's track this")
 - Today one button sends agents to take cover. Expand it into a set of tactics: cover, advance, retreat and flank, with aggressiveness levels.
@@ -242,7 +242,7 @@ follow-ups; more mission types.
 2. Squad tactics as macros: settle direct control vs higher-level orders (see Squad tactics above).
 3. Saved camera views (see Saved views below).
 4. Police escalation: more squads and heavier weapons the longer the squad stays wanted.
-5. Animation polish: the wall-stair leg fold and the mid-swing start (see Walking down building flights).
+5. Animation polish: the wall-stair leg fold and the mid-swing start (see Walking down building flights). Done 2026-12-23 (Chris: "Let's fix #3 and then go for the macros"); next squad tactics as macros.
 - Side branch next, once item 1 is finished (Chris, 2026-12-22: "after this number 1 is finished ... a quick branch"): a second, turn-based game type on the same engine and renderer (action points, move ranges, cover, hit chances, overwatch), as a test of the engine/theme split. Genre mechanics only; no other game's names, characters, art, UI look or levels.
 - Smoke: "tapping a train did not send the squad to board" failed once (last command 'exit') and passed on rerun; timing-dependent.
 

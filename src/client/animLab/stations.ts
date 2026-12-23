@@ -6,7 +6,7 @@
 // this frame; springs then smooth those targets and IK solves the limbs.
 
 import * as THREE from 'three';
-import { BODY, type BodyShape, Figure, type PoseTargets, seatedGrip } from './figure.ts';
+import { BODY, type BodyShape, Figure, keepLegsUnfolded, type PoseTargets, seatedGrip } from './figure.ts';
 import { burstOf, gunDefaults, type GunTune, type LabGun, labGun, shotGap } from './labWeapons.ts';
 import { type GaitTune, type Ground, Walker } from './gait.ts';
 import { Casings } from './casings.ts';
@@ -172,6 +172,8 @@ export abstract class Station {
   readonly workings = new Workings();
   /** The chest as last drawn, where a shot's push arrow starts. */
   private lastChest = new THREE.Vector3();
+  /** The pelvis height last drawn (for UNFOLD_RISE); NaN after a jump. */
+  private drawnY = NaN;
   private readonly springs = {
     pelvis: new SpringPoint(),
     chest: new SpringPoint(),
@@ -290,10 +292,18 @@ export abstract class Station {
       s.handL.reset(rel(raw.handL));
       s.handR.reset(rel(raw.handR));
       this.teleported = false;
+      this.drawnY = NaN;
     }
     // the chest and head keep their offsets from the pelvis while springing,
     // so a lagging pelvis doesn't stretch the spine
     const pelvis = s.pelvis.update(rel(raw.pelvis), dt, tune.body).clone().add(root);
+    // the legs it stands on never drawn folded, whatever the spring's lag
+    // (keepLegsUnfolded), raised no faster than UNFOLD_RISE so the hips never
+    // jump up (the motion audit's hips moving fast is over 3 m/s)
+    const sprungY = pelvis.y;
+    keepLegsUnfolded(pelvis, raw, (BODY.thigh + BODY.shin) * 0.99, Math.max(pelvis.y, raw.pelvis.y + 0.05));
+    if (pelvis.y > sprungY && Number.isFinite(this.drawnY)) pelvis.y = Math.min(pelvis.y, Math.max(sprungY, this.drawnY + UNFOLD_RISE * dt));
+    this.drawnY = pelvis.y;
     const chestOffset = s.chest.update(raw.chest.clone().sub(raw.pelvis), dt, tune.body).clone().setLength(BODY.spine);
     const chest = pelvis.clone().add(chestOffset);
     const headOffset = s.head.update(raw.head.clone().sub(raw.chest), dt, tune.body).clone().setLength(BODY.neck);
@@ -321,6 +331,9 @@ export abstract class Station {
     });
   }
 }
+
+/** How fast (m/s) the hips may be raised to keep a standing leg from folding (Station.update). */
+const UNFOLD_RISE = 2.5;
 
 /** A torso leaning `forward` and `side` radians from upright: chest and head. */
 export function torso(pelvis: THREE.Vector3, facing: THREE.Vector3, sideDir: THREE.Vector3, forward: number, side: number): [THREE.Vector3, THREE.Vector3] {
@@ -579,6 +592,8 @@ export class LoopStation extends Station {
       footR: this.walker.feet[1].at.clone(),
       footPitchL: this.walker.feet[0].pitch,
       footPitchR: this.walker.feet[1].pitch,
+      standL: !this.walker.feet[0].swinging,
+      standR: !this.walker.feet[1].swinging,
       handL,
       handR,
     };

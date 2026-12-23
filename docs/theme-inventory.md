@@ -189,9 +189,9 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | `CAR_COLOURS` | themes/starter/look/vehicles.ts | 10 fields | 22 | theme |
 | `TRAIN_COLOURS` | themes/starter/look/vehicles.ts | 6 fields | 6 | theme |
 
-## Hard-coded and fixed values in the rules book: 399 marks
+## Hard-coded and fixed values in the rules book: 402 marks
 
-340 theme, 59 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
+343 theme, 59 engine. A **fixed** value already lives in the theme's content; a **hard-coded** one sits inside engine code and gets promoted into theme data in phase 6, chapter by chapter.
 
 | Chapter | Line | Mark | Names | Where | Rule (start of sentence) | Tag |
 |---|---|---|---|---|---|---|
@@ -565,6 +565,9 @@ Rule of thumb used: units of measure, the clock, the grid and per-tick work budg
 | 07-play | 391 | hard-coded | `POST_DISTANCE` | src/client/animLab/stations.ts | Shoot and reload: in a fighting stance aiming at a post 10 m off (0.8 m wide, 1.8 m tall; | engine |
 | 07-play | 393 | hard-coded | `CORNER_ANGLES`, `LONGEST_SIDE` | src/client/animLab/turns.ts | Corners: a runner goes round a triangle at the Run settings, with inside angles of 30°, 50° and 100° (turns of 150°, 130° and 80°) and its longest ... | engine |
 | 07-play | 399 | fixed | `UNDERHAND.speed`, `UNDERHAND.angle` | - | Overhand, it leaves the hand at Throw speed (10 m/s) and Throw angle (30° above level); underhand, the hand swings back low past the hip as the hip... | theme |
+| 07-play | 400 | hard-coded | `STANDING_FOLD` | src/client/animLab/figure.ts | A leg the figure stands on is never drawn folded: after the springs, the pelvis is raised just enough that each standing foot's ankle is at least 0... | theme |
+| 07-play | 400 | hard-coded | `UNFOLD_RISE` | src/client/animLab/stations.ts | A leg the figure stands on is never drawn folded: after the springs, the pelvis is raised just enough that each standing foot's ankle is at least 0... | theme |
+| 07-play | 400 | hard-coded | `PLANTED_FOLD`, `FOLD_LEAD_MOST`, `FOLD_LEAD_RATE` | src/client/animLab/gait.ts | And the walker carries the hips on along the way it goes, up to 0.3 m, eased at 2.5 m/s, just as far as keeps every planted leg between 0.48 m and ... | theme |
 | 07-play | 412 | hard-coded | `CENTRE_UP_TO` | - | A patch 0.75 m deep or less between two edges (a tread, a step; | theme |
 | 07-play | 416 | hard-coded | `FLIGHT_LOOK` | - | On a flight of treads (short patches within 1.6 m ahead, | theme |
 | 07-play | 416 | hard-coded | `FOLD` | src/client/animLab/gait.ts | A swinging ankle never comes closer to its hip than 0.36 m ( | theme |

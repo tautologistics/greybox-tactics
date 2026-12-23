@@ -82,6 +82,10 @@ export interface PoseTargets {
    *  left out, flat. */
   footPitchL?: number;
   footPitchR?: number;
+  /** The foot is on the ground, bearing weight (not swinging); left out, not known.
+   *  A standing leg is never drawn folded (keepLegsUnfolded). */
+  standL?: boolean;
+  standR?: boolean;
   handL: THREE.Vector3;
   handR: THREE.Vector3;
   kneePoleL?: THREE.Vector3;
@@ -105,6 +109,35 @@ export interface PoseTargets {
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
+
+/** Least distance (m) from a hip to the ankle of a foot it stands on: the motion
+ *  audit calls a planted leg under 0.45 folded. */
+export const STANDING_FOLD = 0.48;
+
+/**
+ * Raise `pelvis` (changed in place) just enough that no standing leg in `t`
+ * (standL, standR) is folded under STANDING_FOLD hip to ankle, never so far
+ * that a standing leg can't reach its foot (`leg` m), and never above `cap`.
+ * The drawn pelvis is sprung after the walker's (Station.update), so it lags
+ * the walker's a little; going down a flight at a run that lag alone put it
+ * over the foot behind, a tread up, and folded that leg to under 0.4 m at the
+ * end of nearly every step (2026-12-23). Applied to the pelvis as drawn, after
+ * the spring, so whatever moved it, the legs it stands on stay whole.
+ */
+export function keepLegsUnfolded(pelvis: THREE.Vector3, t: PoseTargets, leg: number, cap: number): void {
+  const right = new THREE.Vector3().crossVectors(t.facing, UP).normalize();
+  let lo = -Infinity;
+  let hi = Infinity;
+  for (const [side, foot, stands] of [[-1, t.footL, t.standL], [1, t.footR, t.standR]] as const) {
+    const hip = pelvis.clone().addScaledVector(right, side * BODY.hipHalf);
+    const apart = Math.hypot(foot.x - hip.x, foot.z - hip.z);
+    const ankle = foot.y + BODY.ankle;
+    // every foot, standing or swinging, stays within reach
+    hi = Math.min(hi, ankle + Math.sqrt(Math.max(0, leg * leg - apart * apart)));
+    if (stands && apart < STANDING_FOLD) lo = Math.max(lo, ankle + Math.sqrt(STANDING_FOLD * STANDING_FOLD - apart * apart));
+  }
+  if (lo > pelvis.y) pelvis.y = Math.max(pelvis.y, Math.min(lo, hi, cap));
+}
 
 /** A drawn foot, from the ankle: the toe 16 cm ahead and 6.4 cm down, the heel
  *  5 cm behind; the sole is 8 cm below the ankle. */

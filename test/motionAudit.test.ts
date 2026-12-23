@@ -231,15 +231,22 @@ describe('motion audit', () => {
     expect(worst('wall-hairpin', HIGH)).toBeLessThan(1.2);
     expect(time('wall-hairpin', SHORT)).toBeLessThan(2);
     // at stair pace (Chris, 2026-12-20, "Capped") the runner comes down the
-    // wall stair at 2 m/s (0.3 s at a 4.4 m/s run); with each tread's two
-    // drawn half steps as the floor the leg behind still folds 1 to 9 cm
-    // under 0.45 m at most steps down (open in .context/tasks.md)
-    expect(time('wall-hairpin', FOLDED)).toBeLessThan(0.8);
+    // wall stair at 2 m/s; until 2026-12-23 the leg behind folded 1 to 9 cm
+    // under 0.45 m at most steps down (0.68 s): the hips were over the foot
+    // behind, a tread up, as the next foot came down. Now the walker carries
+    // the hips on over the lower foot and a standing leg is never drawn
+    // folded (gait.ts No planted leg folded; figure.ts keepLegsUnfolded)
+    expect(time('wall-hairpin', FOLDED)).toBeLessThan(0.1);
     // a figure that stops on the flight stands on its steps: until
     // 2026-12-20 its feet slid over a step's edge as they settled, 0.24 m
     // under the floor for half a second
     expect(time('wall-hairpin', 'planted foot below the floor (m)')).toBeLessThan(0.1);
     expect(time('wall-hairpin', FLUNG)).toBeLessThan(1.6);
+    // setting off back up the flight with the cycle part way through a
+    // swing: until 2026-12-23 that foot jumped 0.7 m in a frame (a toe at 58
+    // m/s) and the hips 11 m/s; it now swings from where it stood
+    expect(worst('wall-hairpin', FLUNG)).toBeLessThan(50);
+    expect(worst('wall-hairpin', JUMP)).toBeLessThan(5);
   });
   it('running round the city: arms and legs not flung on turns', () => {
     // until 2026-12-19 the body flipped sides as a bend turned the other way: 0.8 s of flung joints, legs short 2.2 s
@@ -288,6 +295,8 @@ describe('motion audit', () => {
     expect(time('escape', SHORT)).toBeLessThan(1);
     expect(time('escape', JUMP)).toBeLessThan(2);
     expect(time('escape', FLUNG)).toBeLessThan(2);
+    // a standing leg folded: 1.07 s until 2026-12-23, now about 0.6 s
+    expect(time('escape', FOLDED)).toBeLessThan(0.7);
   });
   it('in the lab', () => {
     expect(time('lab', JUMP)).toBeLessThan(0.45);
@@ -296,5 +305,7 @@ describe('motion audit', () => {
     // until 2026-12-20 a foot coming down the Steps lifted again still 0.3 m
     // in front of the hips, the legs out ahead of the body all the way down
     expect(worst('lab', LIFTED)).toBeLessThan(0.1);
+    // the Steps: a standing leg folded 0.1 s until 2026-12-23
+    expect(time('lab', FOLDED)).toBe(0);
   });
 });

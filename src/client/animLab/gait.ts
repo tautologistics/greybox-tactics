@@ -113,6 +113,11 @@ interface Foot {
   /** How far this swing's landing was moved along the heading from where
    *  the stride put it, to sit well on a tread or step (placeFoot). */
   nudge: number;
+  /** How far through the cycle's swing share this foot's swing began (0 on a
+   *  steady stride; more when the body set off with the cycle part way
+   *  through a swing): the swing is drawn from where the foot was, over what
+   *  is left of it (Walker.swingShare). */
+  swingFrom: number;
 }
 
 /** Where the body will be (on the ground) after going `d` metres more along
@@ -144,6 +149,15 @@ const STEP_MOST = 1;
 /** Least distance (m) a swinging ankle comes to its hip. */
 const FOLD = 0.36;
 
+/** Least distance (m) from a hip to the ankle of a foot it stands on (the motion
+ *  audit calls a planted leg under 0.45 folded), and the most (m) the hips are
+ *  carried on ahead of where they'd be to keep it (Walker.update, No planted
+ *  leg folded). */
+const PLANTED_FOLD = 0.48;
+const FOLD_LEAD_MOST = 0.3;
+/** How fast (m/s) the hips are carried on, or come back, for that. */
+const FOLD_LEAD_RATE = 2.5;
+
 /** How far the heel has come up by the moment the foot leaves the ground. */
 const TOE_OFF = 0.5;
 /** Share of the stance, from its end, over which the heel peels up. */
@@ -163,6 +177,10 @@ export class Walker {
   /** How far on (m, along the way it goes) the planted feet have lately been
    *  from the body, averaged over about a step (SUPPORT_EASE). */
   private support = 0;
+  /** It stood still last frame (setting off now, Foot.swingFrom). */
+  private stood = true;
+  /** How far on (m) the hips are carried to keep a planted leg from folding (update). */
+  private foldLead = 0;
   private lastFloor = 0;
   readonly feet: [Foot, Foot];
 
@@ -173,7 +191,7 @@ export class Walker {
     const make = (side: number): Foot => {
       const at = start.clone().addScaledVector(right, side * BODY.hipHalf);
       if (floor) at.y = floor(at.x, at.z);
-      return { planted: at.clone(), stance: 0.5, from: at.clone(), target: at.clone(), swinging: false, at, fromRel: new THREE.Vector3(), pitch: 0, fromPitch: 0, fromFloor: at.y, landPitch: 0, landAhead: 0, nudge: 0 };
+      return { planted: at.clone(), stance: 0.5, from: at.clone(), target: at.clone(), swinging: false, at, fromRel: new THREE.Vector3(), pitch: 0, fromPitch: 0, fromFloor: at.y, landPitch: 0, landAhead: 0, nudge: 0, swingFrom: 0 };
     };
     this.feet = [make(-1), make(1)];
   }
@@ -306,6 +324,12 @@ export class Walker {
         foot.fromRel.subVectors(foot.at, body).setY(0);
         foot.fromPitch = foot.pitch;
         foot.fromFloor = foot.planted.y;
+        // Setting off with the cycle part way through this foot's swing (it
+        // stopped there), the swing starts from where the foot stands and
+        // takes what is left of it: until 2026-12-23 it was drawn from its
+        // place in the cycle, most of the way through at once (a 0.7 m jump
+        // in a frame as a figure set off back up a wall stair).
+        foot.swingFrom = this.stood ? Math.min(0.95, local / swing) : 0;
       }
       foot.swinging = swingingNow;
       // Land ahead of where the body will be when the foot comes down by half
@@ -367,7 +391,7 @@ export class Walker {
       else if (swingingNow && Math.abs(landing.y - foot.target.y) < 1e-6 && wholeOn(ground, landing, landDir)) foot.target.copy(landing);
       if (swingingNow) landing.copy(foot.target);
       if (swingingNow) {
-        const u = local / swing;
+        const u = this.swingShare(i, tune);
         // where the body will be when this foot lands, so the loop (drawn
         // relative to the body) ends exactly on the landing spot
         const bodyAtLanding = along(tune.speed * timeLeft).setY(0);
@@ -501,6 +525,70 @@ export class Walker {
     const climb = Math.abs(floor - this.lastFloor) / Math.max(dt, 1e-4);
     const most = Math.max(1.2, 2 * climb) * dt;
     if (pelvis.y > this.lastHips + most && pelvis.y - this.lastHips < 0.5 && dt > 0) pelvis.y = this.lastHips + most;
+    // No planted leg folded (after the limit on rising above: a leg that
+    // would fold pushes the hips up at once, as it would). Going down a flight the hips come down for the
+    // lower foot ahead while the foot behind still stands a tread or two up
+    // (its heel peeling higher still); with the hips over that foot, its leg
+    // folded to under 0.4 m hip to ankle at the end of nearly every step at a
+    // run (the motion audit's wall stair, 2026-12-20 to 12-23). As a person
+    // does, the body is carried on over the lower foot instead: the hips are
+    // moved on along the way it goes (at most FOLD_LEAD_MOST, eased in and out
+    // at FOLD_LEAD_RATE) just as far as lets every planted leg be between
+    // PLANTED_FOLD and its full length, and raised as far as that needs (never
+    // above where the floor line puts them, so a crouch keeps its depth).
+    if (tune.speed > 0.01) {
+      // the range of hip heights (lo to hi) that keeps each foot in `feet`
+      // between PLANTED_FOLD and full reach, from hips at `hipsAt` carried `on` further
+      const bounds = (hipsAt: THREE.Vector3, feet: [number, THREE.Vector3][], on: number): [number, number] => {
+        let lo = -Infinity;
+        let hi = Infinity;
+        for (const [i, at] of feet) {
+          const hip = hipsAt.clone().addScaledVector(right, (i === 0 ? -1 : 1) * BODY.hipHalf).addScaledVector(go, on);
+          const apart = Math.hypot(at.x - hip.x, at.z - hip.z);
+          const ankle = at.y + BODY.ankle;
+          hi = Math.min(hi, ankle + Math.sqrt(Math.max(0, leg * leg - apart * apart)));
+          if (apart < PLANTED_FOLD) lo = Math.max(lo, ankle + Math.sqrt(PLANTED_FOLD * PLANTED_FOLD - apart * apart));
+        }
+        return [lo, Math.min(hi, base)];
+      };
+      // the least carry that fits those feet; if none does, the one that comes
+      // nearest (none at all where carrying on only makes it worse, as a foot
+      // a step up ahead does)
+      const fit = (hipsAt: THREE.Vector3, feet: [number, THREE.Vector3][]): number => {
+        if (bounds(hipsAt, feet, 0)[0] <= hipsAt.y) return 0;
+        let best = 0;
+        let bestGap = Infinity;
+        for (let on = 0; on <= FOLD_LEAD_MOST + 1e-9; on += 0.01) {
+          const [lo, hi] = bounds(hipsAt, feet, on);
+          if (lo <= hi) return on;
+          if (lo - hi < bestGap - 1e-3) [best, bestGap] = [on, lo - hi];
+        }
+        return best;
+      };
+      const planted: [number, THREE.Vector3][] = [];
+      this.feet.forEach((foot, i) => {
+        if (!foot.swinging) planted.push([i, foot.at]);
+      });
+      let want = fit(pelvis, planted);
+      // ahead of time: where the hips will be when a swinging foot comes
+      // down, with it and the foot still planted; counted more as the
+      // landing nears, so the hips are already on over the lower foot as it
+      // lands rather than catching up at a lurch
+      this.feet.forEach((foot, i) => {
+        if (!foot.swinging) return;
+        const u = this.swingShare(i, tune);
+        if (u <= 0.4) return;
+        const then = along((1 - u) * swing * cycleLength).addScaledVector(go, lead).add(pelvis.clone().sub(body).setY(0).addScaledVector(go, -lead).projectOnVector(go)).setY(pelvis.y);
+        want = Math.max(want, fit(then, [...planted, [i, foot.target]]) * smooth((u - 0.4) / 0.6));
+      });
+      // never so far on that a planted foot behind is out of reach now
+      while (want > 0 && bounds(pelvis, planted, want)[1] < pelvis.y - 1e-3) want = Math.max(0, want - 0.01);
+      const most = FOLD_LEAD_RATE * dt;
+      this.foldLead += Math.max(-most, Math.min(most, want - this.foldLead));
+      if (this.foldLead > 1e-4) pelvis.addScaledVector(go, this.foldLead);
+      const [lo, hi] = bounds(pelvis, planted, 0);
+      if (lo > pelvis.y) pelvis.y = Math.max(pelvis.y, Math.min(lo, hi));
+    } else this.foldLead = 0;
     this.lastHips = pelvis.y;
     this.lastFloor = floor;
     // A swinging foot never comes up closer to its hip than FOLD: at the
@@ -519,6 +607,7 @@ export class Walker {
       // through the step and back up
       if (foot.at.y > lowest) foot.at.y = Math.max(lowest, ground.height(foot.at.x, foot.at.z));
     });
+    this.stood = tune.speed <= 0.01;
     return pelvis;
   }
 
@@ -526,7 +615,10 @@ export class Walker {
   private swingShare(i: number, tune: GaitTune): number {
     const local = (((this.phase + i * 0.5) % 1) + 1) % 1;
     const swing = 1 - tune.duty;
-    return local < swing ? local / swing : 0;
+    if (local >= swing) return 0;
+    // drawn over what was left of the swing when it began (Foot.swingFrom)
+    const from = this.feet[i].swinging ? this.feet[i].swingFrom : 0;
+    return Math.max(0, (local / swing - from) / (1 - from));
   }
 
   /** Put both feet under the body at once (after a jump back to the start). */

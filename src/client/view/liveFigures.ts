@@ -460,6 +460,8 @@ class LiveFigure extends Station {
       footR: this.walker.feet[1].at.clone(),
       footPitchL: this.walker.feet[0].pitch,
       footPitchR: this.walker.feet[1].pitch,
+      standL: !this.walker.feet[0].swinging,
+      standR: !this.walker.feet[1].swinging,
       handL: new THREE.Vector3(),
       handR: new THREE.Vector3(),
     };
